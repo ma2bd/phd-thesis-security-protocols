@@ -250,7 +250,7 @@ end Subst
 
 section SubstSt
 
-/-- **What the unification algorithm has to give for `|Σμ|¹_st ≤ |Σ|¹_st`** (finding 89): every
+/-- **What the unification algorithm has to give for `|Σμ|¹_st ≤ |Σ|¹_st`**: every
 subterm of what `μ` puts at a variable is a **substituted term of the system**.
 
 The thesis says the bound "découle de la définition de l'unificateur principal `μ`" and marks the
@@ -262,13 +262,13 @@ def XMguClosed (Γ : XSystem S α ι) (i : ι) (μ : Subst S α α) : Prop :=
   ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
     q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xSt Γ i
 
-/-- **And §2.2 supplies it** (finding 89): *every* most general unifier of one pair of the system's
-own terms has every node of every image an *instance* of a node of the pair (`MguClosed.of_mgu`),
-and the system's terms are closed under subterms, so an instance of a node of the pair is an
-instance of a term of the system.
+/-- **And §2.2 supplies it**: *every* most general unifier of one pair of the system's own terms has
+every node of every image an *instance* of a node of the pair (`MguClosed.of_mgu`), and the system's
+terms are closed under subterms, so an instance of a node of the pair is an instance of a term of
+the system.
 
-This is the bridge; what is still owed is the rules recording that their unifier is most general at
-all, which is finding 121's debt. -/
+This is the bridge, and the rules supply its hypothesis: each rule that unifies records that its
+unifier is most general (`hmgu`). -/
 theorem xMguClosed_of_mgu {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι} {τ : S.Srt}
     {u v : Term S α τ} (hu : (⟨τ, u⟩ : STerm S α) ∈ xSt Γ i)
     (hv : (⟨τ, v⟩ : STerm S α) ∈ xSt Γ i)
@@ -283,11 +283,10 @@ theorem xMguClosed_of_mgu {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι} {
   · exact mem_xSt_of_mem_subterms hu hc
   · exact mem_xSt_of_mem_subterms hv hc
 
-/-- **And `Project` supplies it outright** (finding 124): the pair that rule unifies is a rule's
-value against a constraint's, both of them the system's own terms, so `XMguClosed` — which reads
-the images against *the system* — is the right reading there, unlike at the three rules that unify
-against a rewrite rule (finding 123). This is `XPhaseConv`'s `cl` discharged at the only priority
-rule that unifies. -/
+/-- **And `Project` supplies it outright**: the pair that rule unifies is a rule's value against a
+constraint's, both of them the system's own terms, so `XMguClosed` — which reads the images against
+*the system* — is the right reading there, unlike at the three rules that unify against a rewrite
+rule. This is `XPhaseConv`'s `cl` discharged at the only priority rule that unifies. -/
 theorem xMguClosed_of_project {Γ₁ Γ₂ : XSystem S α ι} {i : ι} {τ : S.Srt} {X : α τ}
     {t : Val S α ι τ} {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
     {ts : (k : Fin (S.arity f)) → Val S α ι (S.argSort f k)} {μ : Subst S α α}
@@ -304,7 +303,7 @@ theorem xMguClosed_of_project {Γ₁ Γ₂ : XSystem S α ι} {i : ι} {τ : S.S
 what the bound on the number of them comes to.
 
 The set is a parameter because `XMguClosed` — the images' nodes being instances of the *system's*
-terms — is **too strong at the rules that unify against a rewrite rule** (finding 123): there the
+terms — is **too strong at the rules that unify against a rewrite rule**: there the
 unifier's images may mention the rule's own variables, and the right reading allows the nodes of
 `ℛ` as well, which is exactly what the `+ |ℛ|_st` in the bound pays for. -/
 theorem xSt_substFo_subset_image_of_mem {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
@@ -361,15 +360,14 @@ theorem ncard_xSt_substFo_le {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι
 The thesis' `Narrowing` case reads two things off the rule and calls them obvious: the unifier's
 images are strict subterms of the redex instantiated — "car `l ∉ 𝒳`" (procedure.tex:6940) — and the
 rule's right-hand side lands in `𝒩₁` or is a closed reduced term, which is the subterm property.
-Both are theorems here, and the first needs finding 89's `MguClosed` to say what the images are at
-all.
+Both are theorems here, and the first needs `MguClosed` to say what the images are at all.
 -/
 
 section MguImages
 
 /-- **Every image of the unifier is a node of the instance of either side**, which for a problem
-whose two sides are identified is a node of *one* of them. This is `MguClosed` (finding 89) read at
-the image itself. -/
+whose two sides are identified is a node of *one* of them. This is `MguClosed` read at the image
+itself. -/
 theorem mem_subterms_of_mgu {υ : S.Srt} {t l : Term S α υ} {μ : Subst S α α}
     (hmgu : Mgu μ [(⟨υ, t, l⟩ : Rule S α)]) (hunif : t.subst μ = l.subst μ)
     {x : Sigma α} (hx : μ x.1 x.2 ≠ Term.var x.2) :
@@ -525,7 +523,7 @@ variable {μ : Subst S α α} {xs : List (Sigma α)}
     rfl
 
 /-- **So a step that inserts a block adds at most the block's own terms**, substituted — and a
-substitution adds none of its own, by §4.1's convention on the unifiers (finding 89). -/
+substitution adds none of its own, by §4.1's convention on the unifiers. -/
 theorem ncard_xSt_le_of_block [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {i : ι}
     {T : Set (STerm S α)}
     (hcl : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
@@ -1065,10 +1063,10 @@ theorem xNarrSet_substFo_subset {μ : Subst S α α} {Γ Δ : XSystem S α ι} {
     · exact absurd (mem_xStNorm_of_mem_subterms (hsupp x hfix) hc) hqN
 
 /-- **`lem:subst_phiN` at a unifier that adds no normality condition.** The thesis' hypothesis
-`supp(μ)μ ⊆ st(𝒩₁)` holds of `Narrowing` and of `Constrain`, which mark the unifier's support
-normal as they go, but **not** of `Project`, which adds no normality condition at all — and
-`lem:term_preres` cites the lemma for `Project` too (finding 89). What carries the inclusion there
-is `XMguClosed`: a subterm of an image is a substituted term of the system, so it is already in the
+`supp(μ)μ ⊆ st(𝒩₁)` holds of `Narrowing` and of `Constrain`, which mark the unifier's support normal
+as they go, but **not** of `Project`, which adds no normality condition at all — and
+`lem:term_preres` cites the lemma for `Project` too. What carries the inclusion there is
+`XMguClosed`: a subterm of an image is a substituted term of the system, so it is already in the
 image of the terms the component is read over. -/
 theorem xNarrSet_substFo_subset_of_mgu {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
     (hst : ∀ q ∈ xSt Δ i,
@@ -1192,8 +1190,8 @@ variable [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
 
 /-- **What keeps a value inside `Φ^𝒩`, read at one index.** `XNormBased` quantifies over the
 indices, as `ValsIn` and `Val.Closed` do; at a single index — which is where `xSt` and `xStNorm`
-read everything (finding 48) — it says exactly "a node of `st(𝒩)`, or closed and reduced", which is
-the form `lem:subst_phiN`'s second half speaks in. -/
+read everything — it says exactly "a node of `st(𝒩)`, or closed and reduced", which is the form
+`lem:subst_phiN`'s second half speaks in. -/
 theorem xNormBased_iff {Γ : XSystem S α ι} (i : ι) {τ : S.Srt} {t : Val S α ι τ} :
     XNormBased R Γ t ↔
       ((⟨τ, t i⟩ : STerm S α) ∈ xStNorm Γ i ∨ ClosedRed R (⟨τ, t i⟩ : STerm S α)) := by
@@ -1288,9 +1286,9 @@ theorem xNres_le_of_substFo [Finite ι] {μ : Subst S α α} {Γ : XSystem S α 
 
 /-- **And if it does not drop, the unifier fixes every variable the system's own values mention.**
 `nres` cannot stay equal while one of `Nres(Σ)`'s variables moves: it would leave the set and
-nothing replaces it, the images being fixed. This is the half of finding 106's case split the
-endgame's first branch rests on — where the thesis reads the same conclusion off §2.2's orientation
-convention, which does not apply to the simultaneous problem a `Context` step unifies. -/
+nothing replaces it, the images being fixed. This is the half of the case split the endgame's first
+branch rests on — where the thesis reads the same conclusion off §2.2's orientation convention,
+which does not apply to the simultaneous problem a `Context` step unifies. -/
 theorem fix_of_mem_xNresSet_of_xNres_eq [Finite ι] {μ : Subst S α α} {Γ : XSystem S α ι}
     (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2)
@@ -1451,8 +1449,8 @@ theorem xNres_le_of_block [Finite ι] {μ : Subst S α α} {xs : List (Sigma α)
 
 The bound above asks the step's unifier to **fix** the system's first-order variables, which is what
 `himg` says and what the thesis gets from a convention on the unifier's support. That convention
-cannot be adopted (finding 106): once two of a decomposition's `lᵢ` share a variable, every unifier
-of the simultaneous problem moves a variable of the system.
+cannot be adopted: once two of a decomposition's `lᵢ` share a variable, every unifier of the
+simultaneous problem moves a variable of the system.
 
 What is true is the orientation read at the **images** — the unifier carries no variable of the
 rewrite rule into the system — and it holds of the mgu `exists_mgu_imgIn` builds, not of every mgu.
@@ -1509,9 +1507,8 @@ theorem xNres_le_of_block_mgu [Finite ι] {μ σ : Subst S α α} {eqs : List (R
   · exact Or.inr (hblock p h)
 
 /-- **And it drops as soon as the oriented unifier moves a variable of the system** — the other
-branch of finding 106's repair, and the one the thesis' convention hides: when the problem forces
-two of the system's variables together, the component is strictly smaller and the case closes
-there. -/
+branch of the repair, and the one the thesis' convention hides: when the problem forces two of the
+system's variables together, the component is strictly smaller and the case closes there. -/
 theorem xNres_lt_of_block_mgu [Finite ι] {μ σ : Subst S α α} {eqs : List (Rule S α)}
     {xs : List (Sigma α)} {Γ₁ Γ₂ B : XSystem S α ι} (hμ : Mgu μ eqs) (hσ : Mgu σ eqs)
     (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
@@ -1527,11 +1524,11 @@ theorem xNres_lt_of_block_mgu [Finite ι] {μ σ : Subst S α α} {eqs : List (R
   · exact Or.inr (hblock p h)
 
 /-- **Half of the `Context` rules' convention on their unifier comes free from the rule.** The
-hypothesis `himg` the fifth component is proved from is a conjunction: that an image's variables
-are variables the system's own values already had — §2.2's orientation convention, finding 118 —
-and that they are **fixed** by the unifier. The second half is a consequence of the rule's own
-premises: the support is `xs` and the images' variables avoid `xs`, so an image's variable is
-outside the support and the unifier fixes it. -/
+hypothesis `himg` the fifth component is proved from is a conjunction: that an image's variables are
+variables the system's own values already had — §2.2's orientation convention — and that they are
+**fixed** by the unifier. The second half is a consequence of the rule's own premises: the support
+is `xs` and the images' variables avoid `xs`, so an image's variable is outside the support and the
+unifier fixes it. -/
 theorem fix_of_mem_varFinset_of_supp {μ : Subst S α α} {xs : List (Sigma α)}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) {p : Sigma α}
@@ -1581,7 +1578,7 @@ theorem fix_of_mem_xNresSet_substFo {μ : Subst S α α} {Γ L : XSystem S α ι
     exact absurd hwit (by simp)
 
 /-- **And if the fifth component has not dropped at a block step, the unifier fixes every variable
-the system's own values mention.** This is finding 116's `hμnres`, and the branch is where it comes
+the system's own values mention.** This is the `hμnres` reading, and the branch is where it comes
 from: were one of those variables moved, it would leave `Nres` for good — nothing replaces it, every
 variable of the new system being fixed — so the component would have dropped. -/
 theorem fix_of_xNres_le_of_block [Finite ι] {μ : Subst S α α} {xs : List (Sigma α)}
@@ -1854,9 +1851,9 @@ theorem substFo_eq_id_of_project {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
       (fun p hp => (xNresSet_substFo_subset (Γ := Γ₁ ++ XItem.ded X v :: Γ₂) himg hp).1)
   omega
 
-/-- **`Project` moves none of the four either**, given `XMguClosed` of its unifier (finding 89).
-Its other inputs are the rule's own premises: the support lies inside the two values it unifies,
-the images create no variables outside them, and the unifier is therefore idempotent. -/
+/-- **`Project` moves none of the four either**, given `XMguClosed` of its unifier. Its other inputs
+are the rule's own premises: the support lies inside the two values it unifies, the images create no
+variables outside them, and the unifier is therefore idempotent. -/
 theorem xTermPre_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
     {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
     (ts : (k : Fin (S.arity f)) → Val S α ι (S.argSort f k)) {μ : Subst S α α}
@@ -1921,8 +1918,8 @@ theorem xTermPre_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
 
 /-- **`lem:term_preres` for its four unconditional conclusions, one step.** The hypothesis is
 `XMguClosed` of whatever unifier the step applies — the one thing §4.5 takes from the unification
-algorithm rather than from the system (finding 89); it is vacuous for `Coalesce` and `Imitate`,
-which apply none. -/
+algorithm rather than from the system; it is vacuous for `Coalesce` and `Imitate`, which apply
+none. -/
 theorem xTermPre_of_xStep [Kinds S] {Γ Δ : XSystem S α ι} {i : ι}
     (hstep : XStep Γ (some Δ)) : XTermPre R i Γ Δ := by
   cases hstep with
@@ -1991,7 +1988,7 @@ theorem cCount_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
 
 /-- **`Constrain` does not raise the size either**: the list it substitutes has lost the equality it
 solved and gained a normality condition, which carries no term, so its terms are the old ones — and
-a substitution adds none of its own (finding 89). -/
+a substitution adds none of its own. -/
 theorem ncard_xSt_le_constrain [Finite ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
     {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
     (hcl : XMguClosed (Γ₁ ++ XItem.eq u v :: Γ₂) i μ) :
@@ -2203,14 +2200,14 @@ the replacement is a *function*, `SynReplaces` being total and deterministic —
 replacement puts in, which is the rewrite rule's right-hand side; and the unifier adds only nodes of
 the rule's **left**-hand side, substituted.
 
-Finding 123: the hypothesis is *not* `XMguClosed` of the narrowed system. The unifier here is taken
-of the redex against a rule's left-hand side, whose variables are **fresh**, so its images mention
-variables the system never had and `XMguClosed` is false at perfectly legitimate steps — unify
-`f(x)` with `f(g(y))` and the node `g(y)` of the image is an instance of no term of the system. What
-is true is `MguClosed` at the pair the step unifies: every node of an image is an instance of a node
-of the **redex** or of the **rule**, and both are paid for, the redex's nodes being the system's own
-and the rule's being `st(ℛ)`. The redex itself is the one node of it that the narrowing removes,
-and it is absorbed: `t₀μ = lμ`, so it is an instance of `l`. -/
+The hypothesis is *not* `XMguClosed` of the narrowed system. The unifier here is taken of the redex
+against a rule's left-hand side, whose variables are **fresh**, so its images mention variables the
+system never had and `XMguClosed` is false at perfectly legitimate steps — unify `f(x)` with
+`f(g(y))` and the node `g(y)` of the image is an instance of no term of the system. What is true is
+`MguClosed` at the pair the step unifies: every node of an image is an instance of a node of the
+**redex** or of the **rule**, and both are paid for, the redex's nodes being the system's own and
+the rule's being `st(ℛ)`. The redex itself is the one node of it that the narrowing removes, and it
+is absorbed: `t₀μ = lμ`, so it is an instance of `l`. -/
 theorem ncard_xSt_le_narrowing [Finite ι] {R : Rules S α}
     {e : ElemRepl S α} {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι}
     {μ : Subst S α α} {xs : List (Sigma α)} {i : ι} (hR : R.Finite)
@@ -2898,10 +2895,10 @@ theorem xNres_le_context₁ [Finite ι] (d : Decomp l) {μ : Subst S α α}
   · exact vars_r_subset_xNresSet d himg hrules hunif hr
 
 /-- **So in the branch where the fifth component has not moved, a `Context-2` step's unifier fixes
-every variable the system's own values mention** — finding 116's `hμnres`, which the endgame's
-branch is what supplies. The hypothesis is the component read at the *end* of the phase, which is
-where the branch states it; the step's own reading follows because neither the phase nor the
-`Discard` tail can raise it. -/
+every variable the system's own values mention** — the `hμnres` reading, which the endgame's branch
+supplies. The hypothesis is the component read at the *end* of the phase, which is where the branch
+states it; the step's own reading follows because neither the phase nor the `Discard` tail can raise
+it. -/
 theorem fix_of_xNres_le_context₂ [Finite ι] (d : Decomp l) {μ : Subst S α α}
     {xs : List (Sigma α)} {Γ₁ Γ₂ : XSystem S α ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
@@ -2942,11 +2939,11 @@ theorem fix_of_xNres_le_context₁ [Finite ι] (d : Decomp l) {μ : Subst S α �
 
 What the two `Context` cases read off their unifier is `himg` and, in the branch where the fifth
 component has not moved, that the unifier **fixes** every first-order variable of `Φ;𝒞`. The thesis
-gets both from a convention on the unifier's support that cannot be adopted (finding 106). What
-replaces it is a dichotomy, and the pieces are: the problem's **oriented** most general unifier,
-whose images carry no variable of the rewrite rule into the system (`exists_mgu_imgIn`); the fact
-that such a unifier moves every variable of the `lᵢ`, the rule's variables being fresh; and the
-count, which drops strictly as soon as the oriented unifier moves a variable of the system.
+gets both from a convention on the unifier's support that cannot be adopted. What replaces it is a
+dichotomy, and the pieces are: the problem's **oriented** most general unifier, whose images carry
+no variable of the rewrite rule into the system (`exists_mgu_imgIn`); the fact that such a unifier
+moves every variable of the `lᵢ`, the rule's variables being fresh; and the count, which drops
+strictly as soon as the oriented unifier moves a variable of the system.
 
 So the oriented unifier either fixes the system — and then it is a **matcher**, which is the
 sentence the endgame spends — or the fifth component drops and the case closes there. That is the
@@ -2973,8 +2970,8 @@ theorem vals_subset_xNresSet (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
 /-- **The oriented most general unifier of a `Context` step's problem.** In the branch where each
 `tᵢ` is an instance of `lᵢ`, §2.2's orientation convention read at the images (`exists_mgu_imgIn`)
 gives a most general unifier of the step's own problem whose images mention only variables the
-system's values already had — which is `himg`'s first half, the half finding 118 showed is not free,
-and the one the thesis derives from a convention on the support instead. -/
+system's values already had — which is `himg`'s first half — the half that is not free, and the one
+the thesis derives from a convention on the support instead. -/
 theorem exists_mgu_oriented_context (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
@@ -3107,10 +3104,10 @@ the step's unifier has its support inside the `lᵢ` — the thesis' convention,
 in the form it can, *if the problem has a common matcher then the unifier applied fixes the system*
 — or the step drops the fifth component and the case of `lem:term_princ` closes there.
 
-The second branch is a **theorem**, and this is what replaces the convention finding 106 refutes:
-with no common matcher the problem's oriented most general unifier cannot fix the system, since it
-would be one (`subst_eq_of_mgu_fix`); so it moves a variable the component counts, and the count
-drops (`xNres_lt_of_block_mgu`). -/
+The second branch is a **theorem**, and this is what replaces the convention §4.5 applies where it
+does not hold: with no common matcher the problem's oriented most general unifier cannot fix the
+system, since it would be one (`subst_eq_of_mgu_fix`); so it moves a variable the component counts,
+and the count drops (`xNres_lt_of_block_mgu`). -/
 theorem suppl_or_xNres_lt_context₂ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
@@ -3179,8 +3176,8 @@ end Oriented
 /-! ### And `lem:term_princ`'s **second** conclusion at the two `Context` rules
 
 Once the step's unifier fixes everything the system had — which is what the branch the second
-conclusion lives in gives (finding 118) — a `Context` step adds no term at all, bar the value of the
-one rule `Context-1` derives. -/
+conclusion lives in gives — a `Context` step adds no term at all, bar the value of the one rule
+`Context-1` derives. -/
 
 section StBlock
 
@@ -3310,11 +3307,11 @@ theorem xSt_block₁_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α 
     exact d.mem_subterms_of_mem_pars (List.mem_append_left _ (List.mem_append_right _ hp))
   · exact Set.mem_biUnion hRmem (Or.inr hwq)
 
-/-- **What a `Context` step's unifier puts there** (finding 123): the two `Context` rules unify the
-values `tᵢ` of rules the system has against the decomposition's `lᵢ`, which are nodes of a rewrite
-rule, so — exactly as at `Narrowing` — `XMguClosed` is the wrong reading and `MguClosed` at the
-step's own problem is the right one. A node of an image is then an instance of a node of some `tᵢ`,
-which is a term of the system, or of some `lᵢ`, which is a node of `ℛ`. -/
+/-- **What a `Context` step's unifier puts there**: the two `Context` rules unify the values `tᵢ` of
+rules the system has against the decomposition's `lᵢ`, which are nodes of a rewrite rule, so —
+exactly as at `Narrowing` — `XMguClosed` is the wrong reading and `MguClosed` at the step's own
+problem is the right one. A node of an image is then an instance of a node of some `tᵢ`, which is a
+term of the system, or of some `lᵢ`, which is a node of `ℛ`. -/
 theorem mem_image_of_mgu_context [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
     {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {r : Term S α τ₀} {μ : Subst S α α} (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
@@ -3488,12 +3485,11 @@ end NmatchSubst
 
 /-! ## What the first and the fourth components say about a `Context` step's own rules
 
-Finding 122: the thesis' `Nmatch(Σ)` is read over the **overreduced** frame `Φ^ℱ`
-(procedure.tex:6150–6153) while the two `Context` rules take their `Mᵢ ▷ tᵢ` from plain `Φ`
-(Table 4.2), so the step on its own says nothing about where its `tᵢ` sit — and the sentence the
-fifth component's convention is conditional on, "étant donné la définition de `μ`, cela signifie que
-pour tout `i`, `tᵢ` est une instance `lᵢ`" (procedure.tex:7262–7264), does not follow from the
-fourth component's equality alone.
+The thesis' `Nmatch(Σ)` is read over the **overreduced** frame `Φ^ℱ` (procedure.tex:6150–6153) while
+the two `Context` rules take their `Mᵢ ▷ tᵢ` from plain `Φ` (Table 4.2), so the step on its own says
+nothing about where its `tᵢ` sit — and the sentence the fifth component's convention is conditional
+on, "étant donné la définition de `μ`, cela signifie que pour tout `i`, `tᵢ` est une instance `lᵢ`"
+(procedure.tex:7262–7264), does not follow from the fourth component's equality alone.
 
 The two components together do give it. The **first**'s equality puts each `tᵢ` in `Φ^ℱ`: the step
 marks `lᵢμ = tᵢμ` normal, and `lem:subst_phiN`'s second half carries that back
@@ -3561,9 +3557,9 @@ section ContextMatch
 variable [DecidableEq (Sigma α)] {R : Rules S α} {μ : Subst S α α}
 
 /-- **And then the fourth component's equality makes the value an instance of the term the step
-unified it with**, which is the one sentence finding 118's convention is conditional on. Stated of
-whatever pullback the case has — `Context-2`'s is at the step's target, `Context-1`'s at its
-phase's end — and of whatever rule of `R` and strict subterm of its left-hand side the step used. -/
+unified it with**, which is the one sentence that convention is conditional on. Stated of whatever
+pullback the case has — `Context-2`'s is at the step's target, `Context-1`'s at its phase's end —
+and of whatever rule of `R` and strict subterm of its left-hand side the step used. -/
 theorem exists_matcher_of_nmatch_eq [Finite ι] (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
     (hpull : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Δ M t →
       XNormBased R Δ t → ∃ (M₀ : Term S α υ) (t₀ : Val S α ι υ), XRule Γ M₀ t₀ ∧
@@ -3664,17 +3660,18 @@ end Level
 follows: the rule of the frame comes back by the inverse renaming, and so does the recipe that
 derives its value, the derivation relation being carried by `xDedSyn_ren`.
 
-Clauses (b) and (c) go through the premise the two share, which pulls back along the renaming
-under two side conditions — see `XQaddCtxOk.ren` below for where each comes from. Finding 90 asked
-what had to be said about the binders a renaming moves out of the fixed family naming them;
-finding 102 answers it: nothing about the family, one reservation of the names.
+Clauses (b) and (c) go through the premise the two share, which pulls back along the renaming under
+two side conditions — see `XQaddCtxOk.ren` below for where each comes from. What has to be said
+about the binders a renaming moves out of the fixed family naming them is this: nothing about the
+family, one reservation of the names.
 
 The clauses themselves ask one reservation more — that the renaming fix the variables of the rules
 of `R` — and it is forced by that same family. The binders are named **by the hole**, so renaming
 the decomposition along with the rule would change the equation's own binder list, and an item of
 `Qadd(Σρ)` would be the renaming of nothing; the transport therefore keeps the rule and the
-decomposition and moves only the recipes, which leaves the rule's own variables to be reserved.
-Finding 103 records the two reservations and where §4.1's freshness convention supplies them.
+decomposition and moves only the recipes, which leaves the rule's own variables to be reserved. That
+is one of the two reservations; the other is the names the binders are drawn from, and §4.1's
+freshness convention supplies both.
 -/
 
 section QaddRen
@@ -3738,14 +3735,14 @@ theorem binders_map_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ�
 
 /-- **The premise of the two `Context` clauses pulls back along a renaming** — the mirror of
 `XQaddCtxOk.mono`, with the renaming undone on the recipe assignment, and what clauses (b) and (c)
-of `qadd(Σρ) ≤ qadd(Σ)` rest on. Two side conditions carry it, and findings 101 and 102 say where
+of `qadd(Σρ) ≤ qadd(Σ)` rest on. Two side conditions carry it, and the next two paragraphs say where
 each comes from.
 
 `hfo`, that the renaming fixes the variables the *values* mention, is free at the renaming
-`lem:preres_nounif` produces: that one moves nothing but the `ded` variables, which are
-second-order (`fix_xValVars_of_noUnifOk`). This is the conjunct the pullback cannot do without —
+`lem:preres_nounif` produces: that one moves nothing but the `ded` variables, which are second-order
+(`fix_xValVars_of_noUnifOk`). This is the conjunct the pullback cannot do without —
 `var({l̄, ȳ}μ) ⊆ var(Σ)` is a statement about `Σ` and a renaming moves its variables — and reading
-it at `xValVarsFinset` rather than at `xVars` is finding 102's correction.
+it at `xValVarsFinset` rather than at `xVars` is what makes it go through.
 
 `hZ`, that the inverse fixes the names the binders are drawn from, is the thesis' reservation of
 `𝒴`; `supp_subset_xVars_of_noUnifStar` reduces it to the side condition `⟨q.1, Z q⟩ ∉ var*(Σ)`. -/
@@ -3982,8 +3979,7 @@ theorem xQaddSet_ren (hinv : RenInv ρ σ) {R : Rules S α}
 
 /-- **So the sixth component does not rise under a renaming**, which is what `lem:term_princ`'s
 endgame reads off "`ρ|var(Σ)` est un renommage" — with the two reservations the thesis' convention
-hides: the renaming moves neither the rules' variables nor the names the binders are drawn from
-(finding 103). -/
+hides: the renaming moves neither the rules' variables nor the names the binders are drawn from. -/
 theorem xQadd_le_of_ren [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
     (hinv : RenInv ρ σ) {R : Rules S α} (hR : R.Finite) (hsub : SubtermProperty R)
     {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ} {Γ : XSystem S α ι}
@@ -3997,11 +3993,11 @@ theorem xQadd_le_of_ren [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i�
     (Set.ncard_image_le (xQaddSet_finite i₀ hR hsub Z C Γ))
 
 /-- **The sixth component does not rise at a system the renaming relates to `Σ`**, in the form
-`lem:term_princ`'s endgame uses it. There the system reached is not `Σρ` on the nose: the thesis
-has `Σ₂' = Φ₂'; Ψ₂'; 𝒞ρ; 𝒩 ∪ {l̄μ}ρ; σρ` with `Φ₂' ⊆ Φρ` and `Ψρ ⊆ Ψ₂'` (procedure.tex:7221–7236),
-and says only inequalities on the measure's components will be used of it. This is that reading:
-the four hypotheses are `xQaddSet_mono`'s, taken between the system reached and `Σρ`, and what
-carries the rest is the transport (`xQaddSet_ren`) and finding 103's two reservations. -/
+`lem:term_princ`'s endgame uses it. There the system reached is not `Σρ` on the nose: the thesis has
+`Σ₂' = Φ₂'; Ψ₂'; 𝒞ρ; 𝒩 ∪ {l̄μ}ρ; σρ` with `Φ₂' ⊆ Φρ` and `Ψρ ⊆ Ψ₂'` (procedure.tex:7221–7236), and
+says only inequalities on the measure's components will be used of it. This is that reading: the
+four hypotheses are `xQaddSet_mono`'s, taken between the system reached and `Σρ`, and what carries
+the rest is the transport (`xQaddSet_ren`) and the two reservations. -/
 theorem xQadd_le_of_ren_mono [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
     (hinv : RenInv ρ σ) {R : Rules S α} (hR : R.Finite) (hsub : SubtermProperty R)
     {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ}
@@ -4278,8 +4274,8 @@ renamed and the arities are positional, so they do not move (`parLevel_xRen`, `d
 That is the "no drop" half of `lem:term_princ`'s endgame, and it says where the drop the thesis
 finds there must come from: not from a renaming at all, but from the case where `ρ` is **not** one —
 "sinon, il existe `Y ∈ var*(Σ)` tel que `ar(Yρ) < ar(Y)`" — a second-order substitution sending a
-variable to a recipe of smaller arity. Finding 85 records that this is the thesis' "renommage bien
-formé" written out at an encoding where arity is positional.
+variable to a recipe of smaller arity. That is the thesis' "renommage bien formé" written out at an
+encoding where arity is positional.
 -/
 
 section SarRen
@@ -4564,10 +4560,10 @@ end PrecS
 /-! ## What a well-formed second-order substitution does to the order
 
 `lem:secrets`' transport step needs exactly one thing of `σ'`: that it does not raise `≺`
-(procedure.tex:6480–6486, read through finding 92). The thesis gets it from "`σ'` est bien formée",
-and at this encoding the conditions that say so are already in the development — they are
-**Lemma 4.17(3)'s** `XLevelsOk` and `XRecordOk`, the pair every pre-resolution step is proved to
-satisfy (`xLevelsOk_imitate`, `xRecordOk_coalesce`, `xRecordOk_imitate`, `xRecordOk_project`):
+(procedure.tex:6480–6486). The thesis gets it from "`σ'` est bien formée", and at this encoding the
+conditions that say so are already in the development — they are **Lemma 4.17(3)'s** `XLevelsOk` and
+`XRecordOk`, the pair every pre-resolution step is proved to satisfy (`xLevelsOk_imitate`,
+`xRecordOk_coalesce`, `xRecordOk_imitate`, `xRecordOk_project`):
 
 * `XLevelsOk Γ Γ'` — no parameter moves, and no constraint the system already had gains arity;
 * `XRecordOk Γ Γ' ρ` — the record fixes the parameters, and the recipe it puts at a constraint's
@@ -4929,12 +4925,11 @@ variable `x` whose image the node sits inside, with `X₀ ≺ Mᵢ`. Since `Mᵢ
 gives `X₀ ≺ M₀`, and the induction hypothesis applies at `X₀ ▷ s₀` — whose value `s₀` mentions `x`,
 so `st(xσ') ⊆ st(s₀σ')` carries the node across.
 
-**This is the first-order half.** The thesis writes `M₀σ'` throughout because its `σ'` may also
-move recipes (`Coalesce` and `Imitate` resolve second-order variables), and it then needs "`σ` est
-bien formée" to know that the move does not raise arities. Here the substitution is first-order —
-`xSubstFo` leaves every recipe untouched — so the whole `≺` bookkeeping happens in one system and
-no arity hypothesis is needed. Finding 92 records what the second-order case would additionally
-have to assume.
+**This is the first-order half.** The thesis writes `M₀σ'` throughout because its `σ'` may also move
+recipes (`Coalesce` and `Imitate` resolve second-order variables), and it then needs "`σ` est bien
+formée" to know that the move does not raise arities. Here the substitution is first-order —
+`xSubstFo` leaves every recipe untouched — so the whole `≺` bookkeeping happens in one system and no
+arity hypothesis is needed — which is what the second-order case would have to assume.
 -/
 
 section SubstSplit
@@ -5073,10 +5068,10 @@ section Secrets
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
   {Γ Γ' : XSystem S α ι} {μ : Subst S α α}
 
-/-- **Property (P′).** The hypotheses are `lem:secrets`' own: `Σ` is stratified and well formed
-(1), every derivation of `Σ` replays in `Σ'` through `σ'` (3a), every rule of `Φ'^𝒩'` is a rule of
-`Φ^𝒩` through `σ'` (4), and `σ'` does not raise the order (which is condition (2) together with the
-thesis' "`σ'` est bien formée" — see finding 92; for a first-order `σ'` it is free).
+/-- **Property (P′).** The hypotheses are `lem:secrets`' own: `Σ` is stratified and well formed (1),
+every derivation of `Σ` replays in `Σ'` through `σ'` (3a), every rule of `Φ'^𝒩'` is a rule of `Φ^𝒩`
+through `σ'` (4), and `σ'` does not raise the order (which is condition (2) together with the
+thesis' "`σ'` est bien formée"; for a first-order `σ'` it is free).
 
 The induction is on the **image** recipe `M₀σ'` under `≺`, as the thesis takes it, which
 `wellFounded_xPrecS` supplies; the derivation it carries is the one in `Σ`, so the induction
@@ -5175,7 +5170,7 @@ minimal for `≺` among those, and `q` is a secret of `Σ`:
   whose image is `≺ M₁σ'` in the same set, against the minimality.
 
 The thesis states the lemma as `Secr(Σ') ⊆ Secr(Σ)σ` but proves — and its users need —
-`Secr(Σ') ⊆ Secr(Σ)σ'`; finding 93 records the slip. -/
+`Secr(Σ') ⊆ Secr(Σ)σ'`, which is a slip in the text. -/
 theorem xSecrSet_subset_image_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hprec : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
       ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
@@ -6001,9 +5996,8 @@ theorem xLevelSum_le_of_block (i : ι) (hR : R.Finite) {Γ₁ Γ₂ B : XSystem 
 
 /-- **The fourth component at a `Context` block with no environment rule in it.** For `Context-2`
 that is the block itself; for `Context-1` it is the block cut at the rule it adds, and there the
-bound genuinely needs the rule gone — unlike the third component, which the rule leaves alone.
-That asymmetry is why the thesis' `Context-1` case reads `nmatch` only after the `Discard`
-(finding 98). -/
+bound genuinely needs the rule gone — unlike the third component, which the rule leaves alone. That
+asymmetry is why the thesis' `Context-1` case reads `nmatch` only after the `Discard`. -/
 theorem xNmatch_le_of_blockFree (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} (Ys : (q : Sigma (Hole S α)) → α q.1)
     (Zs : List (Sigma α)) {υ : S.Srt} (A B : Term S α υ)
@@ -6057,8 +6051,8 @@ theorem xLevelSum_le_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Te
     (xNarrSet_subset_of_context₂ d Ys rcp ctx' hsupp) heq
 
 /-- **`Context-2`'s branch data**: in the branch where the first *and* the fourth components have
-not moved, each `tᵢ` is an instance of `lᵢ` — the sentence finding 118's convention is conditional
-on, got from the two components as finding 122 says it has to be. -/
+not moved, each `tᵢ` is an instance of `lᵢ` — the sentence the convention is conditional on, got
+from the two components together, which is the only place it can come from. -/
 theorem exists_matcher_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
     {l r : Term S α τ₀}
     (d : Decomp l) (hproper : d.Proper) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
@@ -6130,14 +6124,13 @@ end BlockLevel
 
 /-! ## `Relate`'s third and fourth components
 
-`Relate` appends a constraint, an equation and a normality condition, and applies no unifier — so
-it is a rule-free block step at `μ = id`, and the two bounds the `Context` rules get from the block
+`Relate` appends a constraint, an equation and a normality condition, and applies no unifier — so it
+is a rule-free block step at `μ = id`, and the two bounds the `Context` rules get from the block
 lemmas it gets from the same ones. The thesis reads these two off "clairement"
-(procedure.tex:6982–6996), with `Σ₁` written *without* the normality condition the rule adds
-(finding 115): with it, the rule `M₀ ▷ t₀` may **enter** `Φ^𝒩`, and then `Nmatch` and the secrets
-can grow. What rules that out is the hypothesis both bounds already carry — that the first component
-has not moved — because a value that enters `Φ^𝒩` here does so by entering `st(𝒩)`, and it leaves
-`Narr` as it does.
+(procedure.tex:6982–6996), with `Σ₁` written *without* the normality condition the rule adds: with
+it, the rule `M₀ ▷ t₀` may **enter** `Φ^𝒩`, and then `Nmatch` and the secrets can grow. What rules
+that out is the hypothesis both bounds already carry — that the first component has not moved —
+because a value that enters `Φ^𝒩` here does so by entering `st(𝒩)`, and it leaves `Narr` as it does.
 -/
 
 section RelateNmatch
@@ -6224,8 +6217,8 @@ bundle for one step of `Coalesce`, `Imitate` or `Project` — the three rules th
 `Fail` producing no system.
 
 The hypotheses are the invariants §4.3 maintains along a derivation: well-formedness of both
-systems, stratification and Proposition 4.16 of the first, and §4.1's convention on the unifier
-(finding 89). The thesis has all of them from "`Σ` accessible".
+systems, stratification and Proposition 4.16 of the first, and §4.1's convention on the unifier. The
+thesis has all of them from "`Σ` accessible".
 -/
 
 section TermPreresDef
@@ -6279,7 +6272,7 @@ theorem xNpsOk_of_prioStar {Γ Γ' : XSystem S α ι} (hok : XNpsOk Γ) (hrun : 
   | refl => exact hok
   | tail _ hstep ih => exact xNpsOk_of_prioStep ih hstep
 
-/-- **And so along a run of pre-resolution rules**, which is one of those (finding 96). -/
+/-- **And so along a run of pre-resolution rules**, which is one of those. -/
 theorem xNpsOk_of_preStar {Γ Γ' : XSystem S α ι} (hok : XNpsOk Γ) (hrun : XPreStar Γ Γ') :
     XNpsOk Γ' := xNpsOk_of_prioStar hok hrun.toPrioStar
 
@@ -6316,9 +6309,9 @@ pre-resolution rules. The thesis reduces it to one step — "Il suffit de montre
 une seule étape de règle" — and that is what `XTermPreStep.trans` does, the conditional pair
 composing because the first component never rises.
 
-The invariants travel by themselves (`xSysWF_of_preStar`, `xStrat_of_preStar`,
-`xNpsOk_of_preStar`); what has to be supplied at each step is §4.1's convention on that step's
-unifier, which is finding 89's `XMguClosed`. -/
+The invariants travel by themselves (`xSysWF_of_preStar`, `xStrat_of_preStar`, `xNpsOk_of_preStar`);
+what has to be supplied at each step is §4.1's convention on that step's unifier, which is
+`XMguClosed`. -/
 theorem xTermPreStep_of_preStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α ι}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
     (hrun : XPreStar Γ Γ') : XTermPreStep R i Γ Γ' := by
@@ -6526,7 +6519,7 @@ variable [DecidableEq (Sigma α)]
 
 
 /-- **`Discard` loses a value and gains none**, so the variables the values mention only shrink.
-This is the form the sixth component's monotonicity reads them in (finding 102). -/
+This is the form the sixth component's monotonicity reads them in. -/
 theorem xValVarsFinset_discard [Fintype ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
     {M N : Term S α τ} {t : Val S α ι τ} :
     xValVarsFinset (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)
@@ -6817,8 +6810,8 @@ theorem xTermPreStep_of_prioStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α
       (xStrat_of_prioStar hwf hstrat hrun) (xNpsOk_of_prioStar hok hrun) hstep)
 
 /-- **`Relate`'s six**: the four it keeps outright (`xTermPre_relate`) and the two the first
-component's equality buys, which are the block lemmas read at `μ = id` (finding 115). With this the
-step side of the `Relate` case is one bundle, to compose with the tail's. -/
+component's equality buys, which are the block lemmas read at `μ = id`. With this the step side of
+the `Relate` case is one bundle, to compose with the tail's. -/
 theorem xTermPreStep_relate (i : ι) (hR : R.Finite) {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ)
     {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hwf : XSysWF Γ)
     (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀,
@@ -6883,8 +6876,8 @@ The later hypotheses are conditional because the thesis' own order of business m
 sixth component and the endgame both rest on the phase being unification-free, and that is read off
 `Nres(Σ₂) = Nres(Σ)`, which is only in hand once the first five have been compared
 (procedure.tex:7013–7017). Both are handed **all five** equalities, not just the fifth: at the two
-`Context` rules the reading of the fifth itself rests on the fourth (finding 118), so the branch a
-case works in has to carry the earlier comparisons with it. -/
+`Context` rules the reading of the fifth itself rests on the fourth, so the branch a case works in
+has to carry the earlier comparisons with it. -/
 theorem measT_lt_or_subsumes_of_main (i : ι) {Γ Δ Δ' : XSystem S α ι}
     (hmain : XTermMain R i Γ Δ')
     (hqadd : xNarr R Δ' i = xNarr R Γ i → cCount Δ' = cCount Γ →
@@ -6976,7 +6969,7 @@ a **node of the value of a rule the system has**, by a recipe `⪯ M'`, so a str
 strict node of that value too — and a secret's two negative conditions, being stated at a recipe,
 hold a fortiori at the smaller one.
 
-Finding 94 records that the thesis flags this step itself.
+The thesis flags this step itself.
 -/
 
 /-! What an inserted environment rule leaves alone, in the five readings the two lemmas below
@@ -7084,12 +7077,11 @@ theorem xVisibleAt_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M'
   · rw [maxpar_congr_of_parLevel (parLevel_insert_know M' v)]
     exact hp
 
-/-- **So a derivation below the recipe of a rule does not read a rule inserted above it**, and is
-a derivation of the system without that rule. This is what the `Discard` phase of
-`lem:term_princ`'s `Context` cases needs (finding 104(3)): the rule `Context-1` adds sits at the
-step's own insertion point, and a `Discard` of a rule below it cannot reach it — `N ⪯ M` bounds
-`N`'s parameters by `maxpar(M)`, and `XDed.restrict_maxpar` says the derivation reads no recipe
-past that bound. -/
+/-- **So a derivation below the recipe of a rule does not read a rule inserted above it**, and is a
+derivation of the system without that rule. This is what the `Discard` phase of `lem:term_princ`'s
+`Context` cases needs: the rule `Context-1` adds sits at the step's own insertion point, and a
+`Discard` of a rule below it cannot reach it — `N ⪯ M` bounds `N`'s parameters by `maxpar(M)`, and
+`XDed.restrict_maxpar` says the derivation reads no recipe past that bound. -/
 theorem xDed_drop_know_of_maxpar_lt {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} {M' : Term S α τ'}
     {v : Val S α ι τ'} {k : ℕ} (hM' : k < maxpar (Γ₁ ++ Γ₂) M')
     {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}
@@ -7109,8 +7101,8 @@ end InsertKnowVisible
 A `Discard` step replaces a rule by the equation that made it redundant, so a derivation that used
 the rule is lost — and replayed, by the recipe that made it redundant. That replay is the thesis'
 "elle le reste tant qu'elle est présente" (procedure.tex:7218–7226), which is what makes the first
-system without the rule a `Context-1` step added exist; finding 104(3) records what it does *not*
-give.
+system without the rule a `Context-1` step added exist. What it does *not* give is that the phase
+removes nothing else.
 -/
 
 section InsertFacts
@@ -7211,10 +7203,10 @@ theorem xDed_of_discardStar {Λ Θ : XSystem S α ι} (hdis : XDiscardStar Λ Θ
   | refl => rfl
   | @tail Δ Θ _ hstep ih => rw [xDed_of_discardStep hstep, ih]
 
-/-- **And it leaves them in order**, which is the reading the endgame's list equality is about
-(finding 112), where `xDed` as a set is not enough: the item the rule takes away is a rule of `Φ`
-and the item it puts there is an equation, and neither is a constraint, so the list is untouched —
-positions and all. -/
+/-- **And it leaves them in order**, which is the reading the endgame's list equality is about,
+where `xDed` as a set is not enough: the item the rule takes away is a rule of `Φ` and the item it
+puts there is an equation, and neither is a constraint, so the list is untouched — positions and
+all. -/
 theorem xDedList_of_discardStep {Λ Θ : XSystem S α ι} (hstep : XDiscardStep Λ Θ) :
     xDedList Θ = xDedList Λ := by
   cases hstep with
@@ -7236,12 +7228,12 @@ section InsertReplay
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **A derivation that uses a rule whose value a smaller recipe derives without it replays
-without that rule**, and no higher: this is `lem:inv_deduc_local`(3) at the facts a system offers
-as written, which is what `Discard` reads. It is the step finding 104(3) was missing — the thesis
-appeals to it in passing ("le lemme … rejoue par un récipient plus petit toute dérivation qu'un tel
-retrait fait perdre") and the endgame needs it to say that the phase after a `Context-1` step
-removes nothing but the rule that step added. -/
+/-- **A derivation that uses a rule whose value a smaller recipe derives without it replays without
+that rule**, and no higher: this is `lem:inv_deduc_local`(3) at the facts a system offers as
+written, which is what `Discard` reads. It is the step that was missing — the thesis appeals to it
+in passing ("le lemme … rejoue par un récipient plus petit toute dérivation qu'un tel retrait fait
+perdre") and the endgame needs it to say that the phase after a `Context-1` step removes nothing but
+the rule that step added. -/
 theorem exists_xDed_lower_of_insert_know {Γ Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt}
     {M' : Term S α τ'} {v : Val S α ι τ'} {N' : Term S α τ'}
     (hN' : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N' v) (hprec' : XPrec Γ N' M') :
@@ -7336,10 +7328,10 @@ section ContextNode
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
 /-- **The node data `Context-1`'s `ℓ` clause needs**, read off the rule's own premises: the thesis'
-`rμ ∈ st(t₁μ,…,tₙμ) ∪ 𝒥[∅]↓` (procedure.tex:7094). In the first branch the rule `Mᵢ ▷ tᵢμ` is
-there — its value is one of the step's own normality conditions, by the unifier — and `Mᵢ ⪯ M'`
-because `Mᵢ` is what the context puts at a hole, hence a subterm of `M'`. In the second `r` is a
-closed reduced right-hand side, so every subterm of it is a secret of every system (finding 99). -/
+`rμ ∈ st(t₁μ,…,tₙμ) ∪ 𝒥[∅]↓` (procedure.tex:7094). In the first branch the rule `Mᵢ ▷ tᵢμ` is there
+— its value is one of the step's own normality conditions, by the unifier — and `Mᵢ ⪯ M'` because
+`Mᵢ` is what the context puts at a hole, hence a subterm of `M'`. In the second `r` is a closed
+reduced right-hand side, so every subterm of it is a secret of every system. -/
 theorem xContext₁_node (i : ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ Δ : XSystem S α ι} {r : Term S α τ₀}
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
@@ -7401,7 +7393,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
 /-- **A rule whose value is a node of another rule's by a no-greater recipe — or a closed reduced
 subterm of a right-hand side of `R` — adds no secret.** The dichotomy is the thesis'
 `rμ ∈ st(t₁μ,…,tₙμ) ∪ 𝒥[∅]↓` (procedure.tex:7094), and the second branch is the one the chapter
-leaves to the reader; finding 99 says what it costs. -/
+leaves to the reader, and what it costs is `Secr`'s unconditional part having to be closed under
+subterms. -/
 theorem xSecrSet_subset_of_rule_sub (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt}
     {M' : Term S α τ'} {v : Val S α ι τ'}
     (hv : (∃ (τ : S.Srt) (M : Term S α τ) (w : Val S α ι τ), XRule (Γ₁ ++ Γ₂) M w ∧
@@ -7666,8 +7659,9 @@ that is exactly `Coalesce`'s premise, so the second firing is undone at once, th
 constraint of smaller arity, which is the first one. The lemma below is that observation: the data
 a repeated `Relate` leaves is `Coalesce`'s data.
 
-This is the evidence for making `Relate` one-shot (idea 3 of the refactor), and it also says why
-the obvious premise for doing so does **not** work — see finding 95.
+This is the evidence for making `Relate` one-shot (idea 3 of the refactor), and it also says why the
+obvious premise for doing so does **not** work: `Relate`'s equation is written at a *fresh*
+variable, so "the equation is new" is vacuous.
 -/
 
 section RelateRepeat
@@ -7703,7 +7697,7 @@ structure XSysOk (Γ : XSystem S α ι) : Prop where
   wf : XSysWF Γ
   /-- And stratified in the sense of Proposition 4.19. -/
   strat : XStrat Γ
-  /-- §4.1's kinds of variable are separated (finding 53). -/
+  /-- §4.1's kinds of variable are separated. -/
   sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
   /-- And what the system leaves not pre-resolved sits inside what it normalises (Lemma 4.15). -/
   nps : XNpsOk Γ
@@ -7884,9 +7878,9 @@ theorem XSysOk.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk
       exact Set.mem_biUnion hq (Finset.mem_coe.mpr hpq)
 
 /-- **And a main rule keeps it, whichever of the six it is.** A phase begins with an `XMainStep` and
-nothing finer, so this is what the derivation-level plank of the bridge needs (finding 127): the
-three rules with bundled relations are rebuilt from the constructor's own fields, `Constrain` and
-`Relate` read their lemmas directly, and `Discard` is a priority step. -/
+nothing finer, so this is what the derivation-level plank of the bridge needs: the three rules with
+bundled relations are rebuilt from the constructor's own fields, `Constrain` and `Relate` read their
+lemmas directly, and `Discard` is a priority step. -/
 theorem XSysOk.mainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk Γ)
     (hstep : XMainStep R Γ Δ) : XSysOk Δ := by
   cases hstep with

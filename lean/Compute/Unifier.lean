@@ -5,11 +5,10 @@ import Procedure.Diagonal
 # The unifier the construction records
 
 §4.4's cases that unify read their unifier at `exists_mgu`, an abstract existence: *some* most
-general unifier, with *some* listing of its support. Finding 140 says that is not enough for the
-search, which records the support the way §2.2's algorithm produces it; and the two readings may
-differ by more than an order, a variable-variable equation having two unifiers, one per orientation
-— which for the two `Context` rules is the difference between meeting their premise `hμfix` and not
-(findings 130 and 142).
+general unifier, with *some* listing of its support. That is not enough for the search, which
+records the support the way §2.2's algorithm produces it; and the two readings may differ by more
+than an order, a variable-variable equation having two unifiers, one per orientation — which for the
+two `Context` rules is the difference between meeting their premise `hμfix` and not.
 
 So the construction has to name the algorithm, and this file is the bridge: `exists_unifier_of_…`'s
 list of side conditions, read at the substitution and the record list `unify` computes. The fuel is
@@ -48,10 +47,10 @@ def eqnOf {τ : S.Srt} (u v : Val S α ι τ) : Eqns S α := [⟨τ, u default, 
 /-! ### The unifier the construction records
 
 `exists_unifier_of_isubst_eq` builds the datum a rule that unifies needs from `exists_mgu`, an
-abstract existence: *some* most general unifier, with *some* listing of its support. Finding 140
-says that is not enough for the search, which records the support the way layer 2's algorithm
-produces it; and the two readings may differ by more than an order, a variable-variable equation
-having two unifiers, one per orientation.
+abstract existence: *some* most general unifier, with *some* listing of its support. That is not
+enough for the search, which records the support the way layer 2's algorithm produces it; and the
+two readings may differ by more than an order, a variable-variable equation having two unifiers, one
+per orientation.
 
 So the construction has to take layer 2's own answer, and this is that reading of
 `exists_unifier_of_isubst_eq`: the same list of side conditions, at the substitution and the record

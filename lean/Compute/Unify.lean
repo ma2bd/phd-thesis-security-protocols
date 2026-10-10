@@ -879,12 +879,12 @@ theorem unify_success_mono {n m : Nat} (hnm : n ≤ m) {eqs : Eqns S α} {acc σ
 
 `Mgu` is not all the rules ask of the unifier they record. §4.1 adds that it "ne crée jamais de
 variables", in two halves: its **support** lies inside the problem's variables, and so do its
-**images**. Neither follows from `Mgu` — an mgu may rename to variables of its own choosing
-(finding 52) — so both are properties of *this* algorithm, and both come from the same invariant:
-no step invents a variable.
+**images**. Neither follows from `Mgu` — an mgu may rename to variables of its own choosing — so
+both are properties of *this* algorithm, and both come from the same invariant: no step invents a
+variable.
 
-The other two conventions do follow from `Mgu`, and the development proves it: finding 89's reading
-of the images' nodes (`MguClosed.of_mgu`) and the symbols they use
+The other two conventions do follow from `Mgu`, and the development proves it: every node of an
+image is an instance of a node of the problem (`MguClosed.of_mgu`), and the symbols they use
 (`Mgu.eqnOccursOp_of_occurs`).
 -/
 
@@ -992,8 +992,8 @@ A `Context` step's problem is a *matching* problem: each left side is a term of 
 each right side the value an environment rule computes, and when the step's premise `hμfix` has its
 hypothesis the two are related by a common matcher `lᵢν = tᵢ` which fixes every variable of the
 system, the rule's being fresh. What the rule then needs of the unifier it records is that it move
-no variable of the system either (finding 130) — and that is a property of *this* algorithm rather
-than of most generality: `varSide` prefers the **left** side's variable (finding 142).
+no variable of the system either — and that is a property of *this* algorithm rather than of most
+generality: `varSide` prefers the **left** side's variable.
 -/
 
 /-- **On a matching problem the algorithm records only variables the matcher moves.** The induction
@@ -1082,7 +1082,8 @@ theorem unify_dom_notMem_of_match {V : Set (Sigma α)} {ν : Subst S α α}
 
 /-- **The unifier's specification**, which is `exists_mgu`'s conclusion made computable: a most
 general — hence idempotent — unifier, with §4.1's two conventions on its support and its images,
-finding 89's reading of its images' nodes, and the symbols it is allowed to use. -/
+every node of an image an instance of a node of the problem, and the symbols it is allowed to
+use. -/
 theorem unify_spec {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
     (h : unify n eqs [] = .success σ) :
     Mgu (Assoc.toSubst σ) eqs ∧ (Assoc.toSubst σ).SuppIn (eqnVars eqs) ∧
@@ -1122,7 +1123,7 @@ the same branches, fail in the same place, and record the same variables **in th
 
 That last clause is what the search's completeness needs beyond the answer's substitution: a rule
 that unifies keeps its records as a *list*, and the covering of such a rule has to compare the
-derivation's list with the enumerator's, read at a renamed system (finding 140).
+derivation's list with the enumerator's, read at a renamed system.
 -/
 
 section Renaming

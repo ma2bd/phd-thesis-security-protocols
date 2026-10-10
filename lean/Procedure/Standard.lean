@@ -463,8 +463,7 @@ inductive XPrePlus : XSystem S α ι → XSystem S α ι → Prop
 
 Table 4.3 reads the priority rules of a standard derivation as Table 4.1's **and** `Discard`, and
 §4.4 needs that: saturation for them is what gives `lem:comp_prio` its property (a), that no
-published rule asks for a bare variable (finding 68). So the run that follows a main rule is a run
-of these four.
+published rule asks for a bare variable. So the run that follows a main rule is a run of these four.
 -/
 
 /-- **A step of the priority phase**: a pre-resolution rule, or `Discard`. Table 4.3 reads the
@@ -668,8 +667,7 @@ theorem XDiscardStar.toPrioStar {Γ Γ' : XSystem S α ι} (h : XDiscardStar Γ 
     | @mk Δ₁ Δ₂ τ M N t hded hN hprec => exact ih.tail (.discard hded hN hprec)
 
 /-- **So the phase a standard derivation runs — the pre-resolution rules to saturation, then
-`Discard` — is a run of the priority rules**, which is the form §4.5's bounds are read along
-(finding 96). -/
+`Discard` — is a run of the priority rules**, which is the form §4.5's bounds are read along. -/
 theorem XPrioStar.trans {Γ Δ Θ : XSystem S α ι} (h : XPrioStar Γ Δ) (h' : XPrioStar Δ Θ) :
     XPrioStar Γ Θ := by
   induction h' with
@@ -879,10 +877,10 @@ This is the form the progression lemma uses it in — it is what confines the pr
 that follow a `Relate` step to the subterms of one value, and so makes `Coalesce`'s semantic
 condition hold wherever that rule applies syntactically.
 
-The indices are where the encoding is more careful than the thesis, as in finding 50: `ValsInStrict`
-relates a component of one value to a component of *another*, so what comes out is a strict subterm
-of the `j`-th component of `t₀` **read at the index `i` the left-hand side was read at**. For
-`ι = Unit` that is the thesis' statement; for a bi-process it is the honest version of it. -/
+The indices are where the encoding is more careful than the thesis: `ValsInStrict` relates a
+component of one value to a component of *another*, so what comes out is a strict subterm of the
+`j`-th component of `t₀` **read at the index `i` the left-hand side was read at**. For `ι = Unit`
+that is the thesis' statement; for a bi-process it is the honest version of it. -/
 theorem isProperSubterm_of_valsInStrict {T : Set (XVal S α ι)} {μ : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ₀ : S.Srt} {t₀ : Val S α ι τ₀}
     (hlv : compFo μ lv = lv) (h : ValsInStrict T (valImg μ {(⟨τ₀, t₀⟩ : XVal S α ι)}))
@@ -1041,10 +1039,10 @@ end AfterContext
 
 /-! ## Normality under the assignment
 
-Proposition 4.16 says that everything the system leaves not pre-resolved, and everything its
-records bind, is a subterm of a term of `𝒩`. A solution makes `𝒩`'s terms `R`-reduced, so it makes
-all of those reduced too — which is the observation `lem:comp_coalesce`'s proof opens with, and what
-lets the progression lemma read `Rfun` at reduced values only (finding 71).
+Proposition 4.16 says that everything the system leaves not pre-resolved, and everything its records
+bind, is a subterm of a term of `𝒩`. A solution makes `𝒩`'s terms `R`-reduced, so it makes all of
+those reduced too — which is the observation `lem:comp_coalesce`'s proof opens with, and what lets
+the progression lemma read `Rfun` at reduced values only.
 -/
 
 section Normal
@@ -1075,9 +1073,9 @@ theorem normal_of_mem_solFo (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ
 
 /-- **And so is every value the system leaves not pre-resolved**, which is the observation
 `lem:comp_coalesce`'s proof opens with: "`tλ` est bien `R`-réduit du fait que `θ,λ ⊨ Σ` et
-`t ∈ nps(Σ) ⊆ st(𝒩)`". It is why `Coalesce`'s semantic condition asks for nothing about the
-*rules*: the thesis' `Rfun` is read at closed `R`-reduced values only, and the values the rule fires
-at are reduced for this reason (finding 71). -/
+`t ∈ nps(Σ) ⊆ st(𝒩)`". It is why `Coalesce`'s semantic condition asks for nothing about the *rules*:
+the thesis' `Rfun` is read at closed `R`-reduced values only, and the values the rule fires at are
+reduced for this reason. -/
 theorem normal_of_mem_xNps (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ)
     (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j)
     {q : XVal S α ι} (hq : q ∈ xNps Γ) (i : ι) : Normal R (Val.isubst lv q.2 i) := by

@@ -120,7 +120,7 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     recipeIn_of_xSatBy hsat hp
   -- the variables a new right-hand side may name: those the system constrains, and those the
   -- *old* assignment already sends to a closed recipe — which is where a step's own fresh
-  -- second-order variables sit (finding 59)
+  -- second-order variables sit
   set V : Set (Sigma α) := {p : Sigma α | p ∈ xDed Γ ∨ RecipeIn (xPars Γ) (rc p.1 p.2)} with hV
   have hVmono : xPars Γ ∪ xDed Γ ⊆ V := by
     intro p hp
@@ -175,7 +175,7 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     | succ n ih =>
       intro p hp hrk
       exact hmain p hp fun q hq hlt => ih q hq (by omega)
-  -- **The arity reading of Lemma 4.18's movement clause** (finding 79). A recipe that moved has
+  -- **The arity reading of Lemma 4.18's movement clause**. A recipe that moved has
   -- a *variable of its own context* that moved: the two assignments solve the same right-hand
   -- side, which for every constraint but the designated one is the context unchanged. That
   -- variable is no parameter — a parameter is its own recipe under either assignment — so total
@@ -509,8 +509,7 @@ structure CtxHole (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.S
       (maxpar Γ (rc z.1 Y) ≤ maxpar Γ (rc τ₀ X₀) ∧ (rc z.1 Y).size < (rc τ₀ X₀).size)
   /-- **And filling the hole on both sides gives a derivation again**: this is the derivation the
   premise is, read at whatever the step puts there. The facts are any set containing the system's,
-  because `Context-1`'s offered recipe derives the reduct only through the rule that step *adds*
-  (finding 59). -/
+  because `Context-1`'s offered recipe derives the reduct only through the rule that step *adds*. -/
   fill : ∀ (F : Set (XFact S α ι)) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ)
     (Q : Term S α υ) (u : Val S α ι υ), RcOk rc' Γ → xFacts rc' lv' Γ ⊆ F →
     XDed F (Q.subst rc') u →
@@ -535,18 +534,17 @@ offers and `uv` the reduct that recipe derives, read symbolically so that the de
 *any* assignment; `λ₁` is `λ ⊎ μ₀`, the assignment extended at the rewrite rule's own variables, and
 `λ₀` is where the hole's value has been reduced. The derivations are read in the facts of `Γf`, the
 system the step **builds**, because `Context-1`'s offered recipe derives the reduct only through the
-rule that step adds (finding 59); what comes out is the pair the step needs — the recipes Lemma 4.18
-moved, the values the first-order problem solves for, the reductions the measure is spent on — with
-the old items' conditions read in `Γf`, which is what `comp_context₁`/`₂` now ask for. The offered
-recipe is asked only to be public and to name variables the *old* assignment already sends to a
-closed recipe — which is where the fresh second-order variables of the block sit, their recipes
-being an input of the step (finding 59) — and not to be legal in the old system, which for
-`Context-1` it is not. The last conclusion is the one the **measure** needs: at the designated
-constraint the value does not merely reduce but *moves*. The hole holds a redex where the step
-leaves the reduct, so the two readings of the context differ there (`subst_eq_of_subst_eq`), and a
-value that reduced to another and back would not have moved at all
-(`ARS.Terminating.eq_of_reflTransGen`) — which is why the hole's occurrence and the termination of
-`R` are inputs (finding 62).
+rule that step adds; what comes out is the pair the step needs — the recipes Lemma 4.18 moved, the
+values the first-order problem solves for, the reductions the measure is spent on — with the old
+items' conditions read in `Γf`, which is what `comp_context₁`/`₂` now ask for. The offered recipe is
+asked only to be public and to name variables the *old* assignment already sends to a closed recipe
+— which is where the fresh second-order variables of the block sit, their recipes being an input of
+the step — and not to be legal in the old system, which for `Context-1` it is not. The last
+conclusion is the one the **measure** needs: at the designated constraint the value does not merely
+reduce but *moves*. The hole holds a redex where the step leaves the reduct, so the two readings of
+the context differ there (`subst_eq_of_subst_eq`), and a value that reduced to another and back
+would not have moved at all (`ARS.Terminating.eq_of_reflTransGen`) — which is why the hole's
+occurrence and the termination of `R` are inputs.
 
 What is asked of `Γf` is deliberately less than its well-formedness: its rules' *recipes* are legal
 where they stand (`XRulesLegal`), and each rule satisfies Proposition 4.19 **at the variables the
@@ -554,8 +552,8 @@ old system covers** (`XRuleOkOn Γ`). That is all the inversion of the designate
 derivation and Lemma 4.20's ranking use, and it is all a `Context-1` block satisfies before the
 unifier has run: the rule the step adds has the rewrite rule's own right-hand side as its value, and
 those variables are fresh for the old system — covered only once the unifier has sent them inside
-the matched terms (finding 60). Reading the ranking at the *old* system is what makes the fresh
-constraints' own recipes irrelevant to it, which is why no condition on them is left here. -/
+the matched terms. Reading the ranking at the *old* system is what makes the fresh constraints' own
+recipes irrelevant to it, which is why no condition on them is left here. -/
 theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt} {W hh : α υ}
     {N : Term S α υ} {uv : Val S α ι υ} {υ₂ : S.Srt} {pat tgt : Term S α υ₂}
     {Γf : XSystem S α ι}
@@ -839,12 +837,13 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc rc' : Subst S α α}
 
 /-- **A `Context` step owes no quadruple at the equations it carried.** This is the thesis'
 `Rfun*(λ′, Φ₁μ, Ψ, t) = ∅` for the case that learns no rule (`procedure.tex:5136`), read as the
-congruence findings 78 and 79 make it: `Ψ` is the *old* list of equations, not enlarged by the one
-the step records, and the hypothesis consumed is `R(λ,Σ,t) = ∅` at the unrestricted frame.
+congruence the arity form of Lemma 4.18's movement clause makes it: `Ψ` is the *old* list of
+equations, not enlarged by the one the step records, and the hypothesis consumed is `R(λ,Σ,t) = ∅`
+at the unrestricted frame.
 
 Read at the block abstractly, and at an **away**-frame: the two `Context` rules insert different
 blocks, and the one that publishes a recipe needs that recipe kept out of the new frame, which is
-the only thing the inclusion `hfacts` has to say (findings 66 and 76). -/
+the only thing the inclusion `hfacts` has to say. -/
 theorem rStar_eq_empty_block {Γ₁ Γ₂ Θ : XSystem S α ι}
     {Ψ : XSystem S α ι} {k : ℕ} {V : Set (Sigma α)}
     {exc : Option ((τ : S.Srt) × Term S α τ)}
@@ -895,10 +894,9 @@ theorem rStar_eq_empty_block {Γ₁ Γ₂ Θ : XSystem S α ι}
 
 /-- **And the same read off the step's own data.** The two sets the previous lemma is parametrised
 by are determined by the system: the variables the frame and the carried equations can see are the
-system's own and none of them is resolved (`not_solSo_of_mem_xPars`,
-`not_solSo_of_mem_recipeVars`), and there the recipes have not moved — which is Lemma 4.18's
-movement clause in the arity form finding 79 gives it, the designated constraint's own arity being
-the cut. -/
+system's own and none of them is resolved (`not_solSo_of_mem_xPars`, `not_solSo_of_mem_recipeVars`),
+and there the recipes have not moved — which is Lemma 4.18's movement clause in its arity form, the
+designated constraint's own arity being the cut. -/
 theorem rStar_eq_empty_block_of_move {Γ₁ Γ₂ Θ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     {Ψ : XSystem S α ι} {rc₁ : Subst S α α}
     {exc : Option ((τ : S.Srt) × Term S α τ)}
@@ -1001,7 +999,7 @@ theorem rStar_eq_empty_context₂_of_move {Γ₁ Γ₂ : XSystem S α ι} {τ₀
 
 /-- **And at `Context-1`'s**, where the rule the step publishes is kept out of the frame
 (`xFactsAway_context₁`) — the one difference between the two branches at this point, and the whole
-of what excusing a rule costs the thesis' `Rfun*(λ′, Φ₁μ, Ψ, t) = ∅` (findings 66 and 76). -/
+of what excusing a rule costs the thesis' `Rfun*(λ′, Φ₁μ, Ψ, t) = ∅`. -/
 theorem rStar_eq_empty_context₁_of_move {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     {ν₀ : S.Srt} {l r : Term S α ν₀} (d : Decomp l)
     {rcp rcp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
@@ -1113,7 +1111,7 @@ side is a subterm of one of the `lᵢ` — or closed and reduced — so the atta
 reduct otherwise, and the step hands it the rule `M' ▷ r` that does. What is assumed of the
 assignment is the **new** system satisfied before the unifier is applied — not the old one, because
 the rule this step adds is what derives the reduct, so the designated constraint's condition can
-only be read where that rule is (finding 59). -/
+only be read where that rule is. -/
 theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
     (hrsub : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
@@ -1713,7 +1711,7 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 /-- **The oriented unifier of a `Context` step's problem fixes the system, as soon as the problem
 has a *common* matcher.** This is what makes the premise the two rules record — *if the problem has
 a common matcher, the unifier applied fixes every variable the system has* — one the construction
-can meet: it takes the oriented unifier (finding 130).
+can meet: it takes the oriented unifier.
 
 The argument is not the obvious one. The common matcher, restricted to the rule's own variables, is
 **itself** a most general unifier (`mgu_of_matcher`): it unifies because the rule's variables are
@@ -1791,7 +1789,8 @@ variable [Subsingleton ι] [Nonempty ι]
 /-- **The premises a `Context` step reads off its unifier**, for whichever most general unifier of
 its problem the layer hands over — all of them come from most generality and from the support and
 the images staying inside the problem's variables (`unifier_data_of_mgu`), so the *choice* of
-unifier is left to the step, which is what finding 130 asks of it. -/
+unifier is left to the step, which the premise `hμfix` makes necessary — no arbitrary most general
+unifier meets it, and the oriented one does. -/
 theorem unifier_data_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} (i₀ : ι) (μ : Subst S α α)
     (hm : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i₀, q.2⟩ : Rule S α)))
@@ -1868,7 +1867,7 @@ theorem unifier_data_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l 
     exact h
 
 /-- **And the step always has a unifier**: §2.2's algorithm on the list, which is the form the
-construction used before finding 130 asked it to choose. -/
+construction used before the step was made to choose the oriented one. -/
 theorem exists_unifier_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -1899,9 +1898,9 @@ theorem exists_unifier_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
   obtain ⟨xs, h⟩ := unifier_data_context d i₀ μ hm hsuppμ himgμ hintro
   exact ⟨μ, xs, h⟩
 
-/-- **And when its problem has a *common* matcher, it has one that fixes the system** (finding 130):
-the **oriented** unifier, which `exists_mgu_imgIn_mem` builds from the instance hypothesis the
-matcher supplies per equation, and which then cannot move a variable the system has
+/-- **And when its problem has a *common* matcher, it has one that fixes the system**: the
+**oriented** unifier, which `exists_mgu_imgIn_mem` builds from the instance hypothesis the matcher
+supplies per equation, and which then cannot move a variable the system has
 (`fix_xVars_of_oriented_of_matcher`). This is the premise the two `Context` rules record in place of
 the convention §4.5 states and nothing can meet. -/
 theorem exists_unifier_context_fix {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
@@ -2203,14 +2202,14 @@ theorem isProperSubterm_rc_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp
       rw [Term.subst_var] at h1
       exact h1.subst rc'
     · -- a variable hole: what the step offers there is a proper sub-context of the replaced one,
-      -- whether it names it by a fresh variable or carries it outright (finding 80)
+      -- whether it names it by a fresh variable or carries it outright
       exact hyz q (List.mem_append_left _ h) p hpq
   · exact hyz q (List.mem_append_right _ h) p hpq
 
 /-- **What `Context-1` offers at the hole derives the reduct from the facts the step leaves.** The
 offered recipe is the recipe of the rule the step adds and the reduct is that rule's own right-hand
 side, so the derivation is the single fact the block inserts — under *any* assignment of recipes and
-values, which is what the value solver quantifies over. This is finding 59 in one line: the recipe
+values, which is what the value solver quantifies over. This is the point in one line: the recipe
 `Context-1` offers derives the reduct only through the rule that step adds, and that is why the
 rule's completeness has to be read in the system the step builds. -/
 theorem xDed_offered_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}

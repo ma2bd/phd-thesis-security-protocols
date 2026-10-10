@@ -27,7 +27,7 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 Two of §4.5's inputs are not consequences of the rules, and the thesis does not state them as
 premises either: they are its conventions. The first is that the unifier a step applies is a *most
-general* one, in the only reading that makes `|Σμ|¹_st ≤ |Σ|¹_st` true (finding 89) — Table 4.1
+general* one, in the only reading that makes `|Σμ|¹_st ≤ |Σ|¹_st` true — Table 4.1
 does not say it, and `Procedure/TermStep.lean` records why the obvious reading is false. The second
 is "quitte à renommer les variables de la règle": the variables of the rewrite rules are not the
 system's. §4.5 needs that of **every** rule of `R`, not only of the one a step fires at, because
@@ -53,13 +53,13 @@ structure XResvd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ :
 /-- **What a phase carries by convention**: at every system it passes through, the variables the
 sixth component is read at are reserved — and *only* that.
 
-It used to carry a second clause, that every unifier the phase applies is closed in the sense of
-finding 89, read off a decomposition `Θ₂ = Lν ++ σ(ν)` of the step's target. That clause is gone,
-and with it some twenty threaded hypotheses (finding 128): the priority rules' only unifier is
-`Project`'s, the pair it unifies is two of the system's own terms, and the rule now records that
-its unifier is most general (finding 124) — so `xMguClosed_of_project` *proves* what the clause
-assumed. Reading it off a decomposition of the target was the wrong shape as well as redundant: a
-target has many decompositions, and the clause asked the condition of every one of them. -/
+It used to carry a second clause, that every unifier the phase applies has its images' nodes among
+the problem's, read off a decomposition `Θ₂ = Lν ++ σ(ν)` of the step's target. That clause is gone,
+and with it some twenty threaded hypotheses: the priority rules' only unifier is `Project`'s, the
+pair it unifies is two of the system's own terms, and the rule now records that its unifier is most
+general — so `xMguClosed_of_project` *proves* what the clause assumed. Reading it off a
+decomposition of the target was the wrong shape as well as redundant: a target has many
+decompositions, and the clause asked the condition of every one of them. -/
 structure XPhaseConv (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
     (Γ : XSystem S α ι) : Prop where
   /-- Every system the phase reaches keeps the reservations. -/
@@ -69,10 +69,10 @@ end Conventions
 
 /-! ### The conventions under a renaming
 
-Finding 125: §4.1's conventions along a phase are conditions on *fixed* variables — the witnesses
-`Z` and the rewrite rules' own names — so they are not equivariant for an arbitrary invertible
-renaming, only for one that fixes those names. That is exactly the renaming the counting compares
-successors by, the fresh choices on both sides avoiding the reserved names.
+§4.1's conventions along a phase are conditions on *fixed* variables — the witnesses `Z` and the
+rewrite rules' own names — so they are not equivariant for an arbitrary invertible renaming, only
+for one that fixes those names. That is exactly the renaming the counting compares successors by,
+the fresh choices on both sides avoiding the reserved names.
 -/
 
 section ConvRen
@@ -81,9 +81,9 @@ variable [DecidableEq (Sigma α)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) 
   {Γ : XSystem S α ι} {ρ σ : Ren S α}
 
 /-- **The variables a phase reserves**: the witnesses `Z` the sixth component is read at, and the
-variables of the rewrite rules. Finding 125 is that `XResvd` is a condition on these *fixed*
-names, so it is **not** equivariant for an arbitrary invertible renaming — one that carries a
-variable of the system onto a reserved name breaks it — but it is for a renaming fixing them. -/
+variables of the rewrite rules. `XResvd` is a condition on these *fixed* names, so it is **not**
+equivariant for an arbitrary invertible renaming — one that carries a variable of the system onto a
+reserved name breaks it — but it is for a renaming fixing them. -/
 def xResvdSet (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) : Set (Sigma α) :=
   {p | (∃ q : Sigma (Hole S α), p = ⟨q.1, Z q⟩) ∨
     ∃ rule ∈ R, p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset}
@@ -166,19 +166,19 @@ so the stopping condition rules it out.
 
 Besides the step's own premises, three things enter: the invariant bundle at the system the step
 fired on and at its target (`XSysOk`, which the phase carries to the end), §4.1's conventions along
-the phase (`XPhaseConv`), and two readings the step alone does not give — `hsuppl`, which is
-§4.1's convention on the unifier, and `hzone`, which is finding 111's position for the block.
+the phase (`XPhaseConv`), and two readings the step alone does not give — `hsuppl`, which is §4.1's
+convention on the unifier, and `hzone`, which is the block's position at the end of an arity zone.
 
 `hsuppl` is now a statement about the unifier and the rule and nothing else: *if each `tᵢ` is an
 instance of `lᵢ`, the support lies in `var(l₁,…,lₙ)`* — the thesis' "nous avons supposé par
 convention que dans ce cas-là" (procedure.tex:7265), with no mention of the measure. Its premise is
 **proved** from the branch: the first component's equality puts each `tᵢ` in `Φ^ℱ` and the fourth's
-then makes it an instance of `lᵢ` (`exists_matcher_context₂`, findings 118 and 122). And everything
-the fifth component's bound used to take as a hypothesis follows from the convention — the `lᵢ`'s
-variables are fresh for the system, so the unifier fixes every variable the system has, and
-`lᵢμ = tᵢ` puts an image's variables inside the value of a rule the system already had
-(`himg_of_supp_lsVars`). What the step gives on its own is read off here too: the unifier's images
-are marked normal by the block (`xStNorm_image_of_block`). -/
+then makes it an instance of `lᵢ` (`exists_matcher_context₂`). And everything the fifth component's
+bound used to take as a hypothesis follows from the convention — the `lᵢ`'s variables are fresh for
+the system, so the unifier fixes every variable the system has, and `lᵢμ = tᵢ` puts an image's
+variables inside the value of a rule the system already had (`himg_of_supp_lsVars`). What the step
+gives on its own is read off here too: the unifier's images are marked normal by the block
+(`xStNorm_image_of_block`). -/
 theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
     {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
@@ -228,16 +228,16 @@ branch being at the target of the `Discard` that takes the rule the step added a
 the derivation passes through, so the stopping condition rules it out.
 
 Four of the case's readings are discharged here from the step's own premises: the unifier's images
-are marked normal by the block and by the block cut at the rule it adds
-(`xStNorm_image_of_block` twice), the narrowable terms the step leaves are the narrowed ones
-(`xNarrSet_subset_of_context₁`), the block cut leaves the system well formed (`xSysWF_block_cut`)
-and leaves the first component where it is (`xNarr_blockFree_of_context₁`). What is left besides the
-step's premises and the three bundles is `hsuppl` (§4.1's convention on the unifier, conditional on
-each `tᵢ` being an instance of `lᵢ` — which the branch proves, here at the **phase's** end, that
-being where this rule's fourth component is read at all: `exists_matcher_context₁`, finding 98; and
-the idempotence the fourth component's own reading needs comes from `hsupp` and `hμimg`), `hadded`
-(the rule the step adds is gone by the phase's end, or was there already), `hzone` (finding 111)
-and the position of the `Discard` the subsumption is built at, finding 108's clause (3). -/
+are marked normal by the block and by the block cut at the rule it adds (`xStNorm_image_of_block`
+twice), the narrowable terms the step leaves are the narrowed ones (`xNarrSet_subset_of_context₁`),
+the block cut leaves the system well formed (`xSysWF_block_cut`) and leaves the first component
+where it is (`xNarr_blockFree_of_context₁`). What is left besides the step's premises and the three
+bundles is `hsuppl` (§4.1's convention on the unifier, conditional on each `tᵢ` being an instance of
+`lᵢ` — which the branch proves, here at the **phase's** end, that being where this rule's fourth
+component is read at all: `exists_matcher_context₁`; and the idempotence the fourth component's own
+reading needs comes from `hsupp` and `hμimg`), `hadded` (the rule the step adds is gone by the
+phase's end, or was there already), `hzone` and the position of the `Discard` the subsumption is
+built at. -/
 theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
     {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
@@ -360,10 +360,10 @@ relation of its own: a main step **together with the readings §4.5 takes of it*
 than the rule does — nothing about legality or freshness that only soundness needs — and more:
 §4.1's convention on the unifier at the two `Context` rules — conditional on each `tᵢ` being an
 instance of `lᵢ`, which is a statement about the unifier and the rule alone, the branch of the
-measure it is spent in being *proved* rather than assumed (findings 118 and 122) — finding 111's
-position for their block, the three side conditions `Narrowing` needs and that `Constrain`'s
-unifier marks its images normal, and, at `Context-1`, that the rule the step adds is gone by the
-phase's end together with the `Discard` that takes it away.
+measure it is spent in being *proved* rather than assumed — the zone-end position for their block,
+the three side conditions `Narrowing` needs and that `Constrain`'s unifier marks its images normal,
+and, at `Context-1`, that the rule the step adds is gone by the phase's end together with the
+`Discard` that takes it away.
 
 So the shape here is **weaker** than "a main rule fired", which is what a termination statement
 wants: the fewer premises it reads, the more derivations it covers. -/
@@ -412,7 +412,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
   | /-- **Context-2**, with §4.1's convention on its unifier — nothing at all unless each `tᵢ` is
     an instance of `lᵢ`, and then only that the support lies in `var(l₁,…,lₙ)` — the decomposition's
     properness, which is what makes the `lᵢ` **strict** subterms of `l` and so terms the fourth
-    component is read over, and finding 111's position for its block. -/
+    component is read over, and its block's position at the end of an arity zone. -/
     context₂ {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
       (hproper : d.Proper)
       {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
@@ -436,9 +436,9 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       XTermSide R i (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
   | /-- **Context-1**, with the same three — the premise of its convention being read at the
-    **phase's** end, which is where this rule's fourth component is read at all (finding 98) — and,
-    besides, the `Discard` that takes the rule it adds away again (finding 108's clause (3), spent
-    at its position), the fact that the rule is gone by the phase's end — or was in the system
+    **phase's** end, which is where this rule's fourth component is read at all — and,
+    besides, the `Discard` that takes the rule it adds away again (spent at its position), the
+    fact that the rule is gone by the phase's end — or was in the system
     already — and `hμimg`, the rule's own premise that its unifier's images avoid the support,
     which is what makes the unifier idempotent. -/
     context₁ {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
@@ -530,9 +530,8 @@ end Princ
 `XTermSide` is weaker than `XMainStep` in what it asks about legality and freshness and stronger in
 what it asks about the measure, so neither implies the other outright. What §4.5 needs, though, is
 only one direction: that a step the procedure makes *satisfies the readings*. At `Narrowing` it
-does, and all three readings are theorems (finding 127) — the rule's own premise that the redex is
-a term of `Φ;𝒞`, its side condition on `𝒩`, its unifier, and the subterm property are between them
-enough.
+does, and all three readings are theorems — the rule's own premise that the redex is a term of
+`Φ;𝒞`, its side condition on `𝒩`, its unifier, and the subterm property are between them enough.
 -/
 
 section SideOfRule
@@ -580,8 +579,8 @@ theorem xTermSide_narrowing_of_rule (i : ι) (hsubt : SubtermProperty R)
     (mem_xStNorm_target_of_subtermProperty i hsubt hR hunif)
 
 /-- **So a `Narrowing` step of the procedure is one `lem:term_princ` reads**, which is the first
-plank of the bridge the plan never recorded as owed (finding 127): until it,
-`wellFounded_xTermPhase` spoke of a relation no derivation was known to satisfy. -/
+plank of the bridge the plan never recorded as owed: until it, `wellFounded_xTermPhase` spoke of a
+relation no derivation was known to satisfy. -/
 theorem xTermSide_of_narrowStep (i : ι) (hsubt : SubtermProperty R) {Γ Θ : XSystem S α ι}
     (hstep : XNarrowStep R Γ Θ) (Δ Δ' : XSystem S α ι) : XTermSide R i Γ Θ Δ Δ' := by
   cases hstep with
@@ -594,17 +593,17 @@ end SideOfRule
 /-! ### And the two `Context` rules, bar their positions
 
 What stood between the two `Context` rules and their planks was §4.5's convention on the unifier,
-which finding 130 shows no rule can carry. What a rule *can* carry is the premise it now does —
-*if the step's problem has a common matcher, the unifier applied fixes every variable the system
-has* — and the convention's conditional form is then a theorem
-(`suppl_or_xNres_lt_context₂`/`₁`): either the support lies in `var(l₁,…,lₙ)`, or the step drops
-the fifth component and the case of `lem:term_princ` closes there.
+which no rule can carry, no unifier having that support at a problem whose `lᵢ` share a variable.
+What a rule *can* carry is the premise it now does — *if the step's problem has a common matcher,
+the unifier applied fixes every variable the system has* — and the convention's conditional form is
+then a theorem (`suppl_or_xNres_lt_context₂`/`₁`): either the support lies in `var(l₁,…,lₙ)`, or the
+step drops the fifth component and the case of `lem:term_princ` closes there.
 
 So the planks below read everything §4.5 asks of the **step** off the rule. What is left is about
-positions, not unifiers: `hzone` is finding 111's place for the block, which the rule does not fix
-but `XContext₂Step.move` does, and at `Context-1` the trio `hadded`, `hlen`, `hcut` is about the
-**phase** — the `Discard` that takes the added rule away again — so it can only come from the
-phase-level plank.
+positions, not unifiers: `hzone` is the block's place at the end of an arity zone, which the rule
+does not fix but `XContext₂Step.move` does, and at `Context-1` the trio `hadded`, `hlen`, `hcut` is
+about the **phase** — the `Discard` that takes the added rule away again — so it can only come from
+the phase-level plank.
 -/
 
 section SideOfContext
@@ -676,13 +675,13 @@ end SideOfContext
 
 /-! ### And the sixth rule: a phase whose main rule is `Discard`
 
-`Discard` is a rule of the procedure, so `XMainStep` carries it — `XTrans` is that relation
-together with the pre-resolution ones — and it is at the same time a **priority** rule of Table
-4.3, above the five rules `lem:term_princ` is about. The encoding of a standard derivation does not
-forbid a phase from taking it as its main step, and §4.5 gives no drop for such a phase: the
-measure's sixth and seventh components are compared only in the endgame branch, where the phase is
-known to be unification-free, so a run of priority rules alone is not even known to leave the
-measure where it was (finding 129).
+`Discard` is a rule of the procedure, so `XMainStep` carries it — `XTrans` is that relation together
+with the pre-resolution ones — and it is at the same time a **priority** rule of Table 4.3, above
+the five rules `lem:term_princ` is about. The encoding of a standard derivation does not forbid a
+phase from taking it as its main step, and §4.5 gives no drop for such a phase: the measure's sixth
+and seventh components are compared only in the endgame branch, where the phase is known to be
+unification-free, so a run of priority rules alone is not even known to leave the measure where it
+was.
 
 What *is* true is that such a phase is a run of priority rules from end to end — `Discard`, then
 the pre-resolution rules, then `Discard` again — and the outer induction has the priority rules'
@@ -698,7 +697,7 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 /-- **The invariant bundle travels along a whole standard derivation.** Each phase is a main rule
 and then priority rules, and `XSysOk` is kept by both (`XSysOk.mainStep`, `.preStar`,
 `.discardStar`), so a derivation from a system that has it lands on systems that have it. This is
-what the derivation-level plank reads the bundle off (finding 127). -/
+what the derivation-level plank reads the bundle off. -/
 theorem XSysOk.stdStar {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk Γ)
     (hd : XStdStar R Γ Δ) : XSysOk Δ := by
   induction hd with
@@ -716,13 +715,12 @@ end DiscardPhase
 /-! ## The phase-level plank: a main rule of the procedure, read as §4.5 reads it
 
 Four of the six rules a phase can take are read off the rule alone — `Narrowing`, `Constrain`,
-`Relate` and, in the disjunction's other branch, `Discard` (finding 129). The two `Context` rules
-owe what is **not** about the rule, and both pieces are properties of the derivation the step sits
-in rather than premises a rule could carry: the **position** of the block (finding 111 — the
-thesis' `𝒞` is a set, so any position inside the arity zone is faithful and the encoding has to
-choose one) and, at `Context-1`, the `Discard` that takes the rule the step adds away again
-(finding 112's clause (3)). They enter here as conditions on the phase, stated over the data a
-block insertion exposes.
+`Relate` and, in the disjunction's other branch, `Discard`. The two `Context` rules owe what is
+**not** about the rule, and both pieces are properties of the derivation the step sits in rather
+than premises a rule could carry: the **position** of the block — the thesis' `𝒞` is a set, so any
+position inside the arity zone is faithful and the encoding has to choose one — and, at `Context-1`,
+the `Discard` that takes the rule the step adds away again. They enter here as conditions on the
+phase, stated over the data a block insertion exposes.
 -/
 
 section PhasePlank
@@ -731,13 +729,13 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, I
   {R : Rules S α}
 
 /-- **What the two `Context` rules owe, as a condition on the phase.** Their premise bundles are
-readings of the rule bar two things, and neither can be a premise: the **position** of the block
-(finding 111 — the thesis' `𝒞` is a set, so any position inside the arity zone is faithful and the
-encoding has to choose one; the end of the zone is the choice that keeps `Coalesce` from permuting
-`𝒞`) and, at `Context-1`, the `Discard` that takes the rule the step adds away again (finding 112's
-clause (3)). So what a phase whose main rule is a `Context` rule owes is exactly the bundle at that
-step, and `xTermSide_context₂_of_rule`/`xTermSide_context₁_of_rule` are what a caller holding a
-zone-end step and the phase's `Discard` gives it with.
+readings of the rule bar two things, and neither can be a premise: the **position** of the block —
+the thesis' `𝒞` is a set, so any position inside the arity zone is faithful and the encoding has to
+choose one, and the end of the zone is the choice that keeps `Coalesce` from permuting `𝒞` — and, at
+`Context-1`, the `Discard` that takes the rule the step adds away again. So what a phase whose main
+rule is a `Context` rule owes is exactly the bundle at that step, and
+`xTermSide_context₂_of_rule`/`xTermSide_context₁_of_rule` are what a caller holding a zone-end step
+and the phase's `Discard` gives it with.
 
 Stating it this way rather than as a condition on the splits of the system is deliberate: the
 condition has to be **dischargeable by whoever built the step**, and the completeness construction
@@ -747,8 +745,8 @@ def XCtxSideOwed (R : Rules S α) (i : ι) (Δ Θ Λ₁ Λ : XSystem S α ι) : 
   XContext₁Step R Δ Θ ∨ XContext₂Step R Δ Θ → XTermSide R i Δ Θ Λ₁ Λ
 
 /-- **A main rule of the procedure is one `lem:term_princ` reads, or it is `Discard`.** This is the
-bridge's last per-step plank (finding 127): every one of §4.5's readings of the step comes off the
-rule's own premises, except the two the derivation owes, which are hypotheses here. -/
+bridge's last per-step plank: every one of §4.5's readings of the step comes off the rule's own
+premises, except the two the derivation owes, which are hypotheses here. -/
 theorem xTermSide_or_discardStep_of_mainStep (i : ι) (hsubt : SubtermProperty R)
     {Δ Θ Λ₁ Λ : XSystem S α ι} (hstep : XMainStep R Δ Θ) (hctx : XCtxSideOwed R i Δ Θ Λ₁ Λ) :
     XTermSide R i Δ Θ Λ₁ Λ ∨ XDiscardStep Δ Θ := by
@@ -888,13 +886,12 @@ theorem xTermSide_narrowing_ren (hinv : RenInv ρ σ) {Γ Γ₁ Δ Δ' : XSystem
       exact ⟨_, hc, rfl⟩
     · exact Or.inr ((closedRed_ren_iff ρ).mpr hc)
 
-/-- **`Context-2` replays.** Every premise but one is a `_ren` lemma of `Procedure/Rename.lean`
-read at the renamed decomposition `d.ren hinv` and the conjugated unifier: the block it inserts
-renames (`Decomp.block₂_ren`), the unification problem is the renamed problem
-(`eqs_ren_of_decomp`), and §4.1's convention on the unifier's support is read through
-`Decomp.lsVars_ren`. The one premise that is not is the rule membership, taken here already
-renamed — which is why the counting needs a renaming that fixes the rewrite rules' variables
-(finding 125). -/
+/-- **`Context-2` replays.** Every premise but one is a `_ren` lemma of `Procedure/Rename.lean` read
+at the renamed decomposition `d.ren hinv` and the conjugated unifier: the block it inserts renames
+(`Decomp.block₂_ren`), the unification problem is the renamed problem (`eqs_ren_of_decomp`), and
+§4.1's convention on the unifier's support is read through `Decomp.lsVars_ren`. The one premise that
+is not is the rule membership, taken here already renamed — which is why the counting needs a
+renaming that fixes the rewrite rules' variables. -/
 theorem xTermSide_context₂_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt}
     {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
@@ -1184,12 +1181,11 @@ first components coincide, the size does not rise **at all**. Only three of the 
 Two cases are vacuous: `Narrowing` drops the first component strictly and `Constrain` the second, so
 the hypothesis is contradictory there. `Relate` never raises the size anyway. And at the two
 `Context` rules the **first, fourth and fifth** components' equality is what makes the step a **pure
-insertion** (finding 118): the first two make each `tᵢ` an instance of `lᵢ`, the convention then
-puts the unifier's support inside `var(l₁,…,lₙ)` so that it fixes everything the system had, and
-then the block's constraints ask for terms the system already has and the only term the step can add
-is the value of the one rule `Context-1` derives. That rule
-is then either still there at the phase's end — and `hadded` says it was in the system to begin
-with — or gone, and then nothing carries that value
+insertion**: the first two make each `tᵢ` an instance of `lᵢ`, the convention then puts the
+unifier's support inside `var(l₁,…,lₙ)` so that it fixes everything the system had, and then the
+block's constraints ask for terms the system already has and the only term the step can add is the
+value of the one rule `Context-1` derives. That rule is then either still there at the phase's end —
+and `hadded` says it was in the system to begin with — or gone, and then nothing carries that value
 (`XStBut`, `xSt_subset_of_xStBut`). -/
 theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
     (hside : XTermSide R i Γ Θ Δ Δ') (hok : XSysOk Γ) (hresΓ : XPreResolved Γ)
@@ -1236,7 +1232,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
       rcases hsuppl (exists_matcher_context₂ i hR d hproper hRmem hnorm hrules hunif hnarrstep
           hnmstep) with hs | hlt
       · exact hs
-      · -- the step dropping the fifth component is finding 130's other branch, which the
+      · -- the step dropping the fifth component is the unifier's other branch, which the
         -- hypothesis that it has not moved excludes
         exfalso
         have h3 := htail.pre.nres
@@ -1351,9 +1347,9 @@ def XTermPhase (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι
     ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ
 
 /-- **A phase of a standard derivation is one of those, as soon as its main step satisfies the
-readings.** This is the assembly the derivation-level plank of the bridge comes down to (finding
-127): the phase enters as `XStdStar.phase` has it, the invariant bundle travels across the main step
-by `XSysOk.mainStep`, and the two conventions — the reservations along the phase and the stopping
+readings.** This is the assembly the derivation-level plank of the bridge comes down to: the phase
+enters as `XStdStar.phase` has it, the invariant bundle travels across the main step by
+`XSysOk.mainStep`, and the two conventions — the reservations along the phase and the stopping
 condition — enter as hypotheses, being what §4.1 and §4.5 assume of the derivation rather than
 consequences of the rules. -/
 theorem xTermPhase_of_side (i : ι) {Δ Θ Λ₁ Λ : XSystem S α ι}
@@ -1367,11 +1363,11 @@ theorem xTermPhase_of_side (i : ι) {Δ Θ Λ₁ Λ : XSystem S α ι}
 /-! ### The relation the chapter's termination is really about
 
 `XTermPhase` is the premise bundle §4.5 invents, and `XStdStar` is the derivations soundness and
-completeness are proved of; neither implies the other (finding 119). What the termination theorem
-should speak of is the two **together**: a phase of a standard derivation — a main rule of the
-procedure, then the priority rules — that satisfies §4.5's readings and the two conventions §4.5
-assumes of the derivation it sits in. That is `XStdTermPhase`, and the bridge (finding 127) is what
-turns a phase of a standard derivation into one of these.
+completeness are proved of; neither implies the other. What the termination theorem should speak of
+is the two **together**: a phase of a standard derivation — a main rule of the procedure, then the
+priority rules — that satisfies §4.5's readings and the two conventions §4.5 assumes of the
+derivation it sits in. That is `XStdTermPhase`, and the bridge is what turns a phase of a standard
+derivation into one of these.
 -/
 
 /-- **A phase of a standard derivation, with §4.5's own readings of it.** The step is an
@@ -1417,9 +1413,9 @@ theorem xTermPhase_of_narrowPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     hrun hres hdisc hconv hstop
 
 /-- **And a phase of a standard derivation is one of the relation the chapter's termination is
-about, or a run of priority rules.** This is finding 127's bridge, assembled: the four rules whose
-readings are their own premises, the two `Context` rules with what the derivation owes them
-(`XCtxSideOwed`), and `Discard` in the other branch (finding 129). What is left as
+about, or a run of priority rules.** This is the bridge from the rules to §4.5's relation,
+assembled: the four rules whose readings are their own premises, the two `Context` rules with what
+the derivation owes them (`XCtxSideOwed`), and `Discard` in the other branch. What is left as
 hypotheses is what §4.5 assumes of the derivation and not of the rule — §4.1's reservations along
 the phase, the stopping condition, and the two conditions above. -/
 theorem xStdTermPhase_or_prioStar [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
@@ -1477,9 +1473,8 @@ theorem wellFounded_xStdTermPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ
 fifth** moves. The split matters because the first two components never rise, and the other two do.
 
 The fourth is in the list because the second conclusion's own reading of the two `Context` rules
-goes through it: the convention their fifth component rests on is one the thesis takes in the
-branch where the fourth is equal (finding 118), so a phase can only be known to leave the size
-alone once *both* are. -/
+goes through it: the convention their fifth component rests on is one the thesis takes in the branch
+where the fourth is equal, so a phase can only be known to leave the size alone once *both* are. -/
 inductive XTermRun (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
     ℕ → ℕ → XSystem S α ι → XSystem S α ι → Prop
   | refl (Γ : XSystem S α ι) : XTermRun R Z i 0 0 Γ Γ
@@ -1529,7 +1524,7 @@ theorem ncard_xSt_le_of_termRun [Nonempty ι] (i : ι) (hR : R.Finite) {m n : �
 never rise along a phase — whatever the step was — so a phase that moves one of them drops their
 sum. They are the only two of the five that are monotone at every rule: the fifth rises at each rule
 that imports a rewrite rule's own variables, which is why the count `n` above is **not** bounded by
-this argument (finding 120). -/
+this argument. -/
 theorem le_of_termRun (i : ι) (hR : R.Finite) {m n : ℕ} {Γ Λ : XSystem S α ι}
     (h : XTermRun R Z i m n Γ Λ) :
     m + xNarr R Λ i + cCount Λ ≤ xNarr R Γ i + cCount Γ := by
@@ -1597,10 +1592,10 @@ theorem finite_reflTransGen_of_wf {β : Type*} {r : β → β → Prop}
 
 `finite_reflTransGen_of_wf` asks for branching to be finite on the nose, and that is **false** of
 the phase relation: a phase chooses fresh variables, so a system has infinitely many successors and
-only finitely many up to renaming, which is why the thesis counts "modulo renommage"
-(finding 121). So the clause has to be read against an equivalence, and the induction is the same
-one: a point's reachable classes are its own class together with the reachable classes of the
-finitely many successors a cover picks out.
+only finitely many up to renaming, which is why the thesis counts "modulo renommage". So the clause
+has to be read against an equivalence, and the induction is the same one: a point's reachable
+classes are its own class together with the reachable classes of the finitely many successors a
+cover picks out.
 
 Two things are asked of the relation `e`, and they are what "modulo renaming" means: it is a
 **bisimulation** for `r` — an equivalent point has an equivalent successor — and each point has a
@@ -1766,10 +1761,10 @@ theorem eq_of_forall₂_eq {A B : Type*} {f g : A → B} :
       · exact ih h' c hc'
 
 /-- **And a finite set of names can be avoided, as many times over as a rule needs.** This is the
-second half: a rule draws fresh variables, and a cover has to pick them canonically. Where §4.1
-says "une variable fraîche" it presupposes a supply, and at this encoding the supply has to avoid
-the **reserved** names too (finding 126), so what is asked is that the unreserved names be
-infinite — which the thesis has for free, its `𝒴` being finite. -/
+second half: a rule draws fresh variables, and a cover has to pick them canonically. Where §4.1 says
+"une variable fraîche" it presupposes a supply, and at this encoding the supply has to avoid the
+**reserved** names too, so what is asked is that the unreserved names be infinite — which the thesis
+has for free, its `𝒴` being finite. -/
 theorem exists_injective_avoiding {A : Type*} {W : Set A} (hW : W.Infinite) (n : ℕ) :
     ∃ f : Fin n → A, Function.Injective f ∧ ∀ i, f i ∈ W := by
   obtain ⟨t, hts, hcard⟩ := hW.exists_subset_card_eq n
@@ -1890,15 +1885,15 @@ theorem finite_reach_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ
 /-- **And the same clause read as the thesis reads it**, modulo renaming: the systems a standard
 derivation respecting the stopping condition reaches are finitely many **up to renaming**, as soon
 as a system's successors are. This is the form the hypothesis is *satisfiable* in — the one above
-asks for branching on the nose, which a phase's fresh variables rule out (finding 121).
+asks for branching on the nose, which a phase's fresh variables rule out.
 
-The renaming reserves `V`, and it has to (finding 125): §4.1's conventions along the phase say that
-the witnesses `Z` and the rewrite rules' own variables are *not* the system's, and an arbitrary
-invertible renaming can carry one of the system's variables onto a reserved name. What is asked of
-`XRenEq V` is then that it be a bisimulation for the phase relation — the relation's equivariance
-under a renaming, whose per-step halves are `xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`,
-`Mgu.ren` and whose run halves are `xPreStar_ren`, `xPrioStar_ren`, `xDiscardStar_ren` — and that a
-cover exist among the successors themselves. -/
+The renaming reserves `V`, and it has to: §4.1's conventions along the phase say that the witnesses
+`Z` and the rewrite rules' own variables are *not* the system's, and an arbitrary invertible
+renaming can carry one of the system's variables onto a reserved name. What is asked of `XRenEq V`
+is then that it be a bisimulation for the phase relation — the relation's equivariance under a
+renaming, whose per-step halves are `xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`, `Mgu.ren` and
+whose run halves are `xPreStar_ren`, `xPrioStar_ren`, `xDiscardStar_ren` — and that a cover exist
+among the successors themselves. -/
 theorem exists_finite_cover_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) (V : Set (Sigma α))
@@ -1945,7 +1940,7 @@ theorem xTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
     xPreResolved_ren hinv.injective hresΔ, xDiscardStar_ren hinv hdis, xStop_ren hinv hstop⟩
 
 /-- **So `XRenEq V` is a bisimulation for the phase**, as soon as `V` holds the reservations. This
-is finding 121's first hypothesis, discharged. -/
+is the first hypothesis the branching count needs, discharged. -/
 theorem xTermPhase_bisim {i : ι} {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
     (Θ Θ' Λ : XSystem S α ι) (hren : XRenEq V Θ Θ') (h : XTermPhase R Z i Θ Λ) :
     ∃ Λ' : XSystem S α ι, XTermPhase R Z i Θ' Λ' ∧ XRenEq V Λ Λ' := by
@@ -1954,10 +1949,9 @@ theorem xTermPhase_bisim {i : ι} {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V
     ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
 
 /-- **And a phase of the procedure's own derivations replays** — the bisimulation
-`prop:terminaison`'s first clause asks for, read at `XStdTermPhase`. Besides what
-`xTermPhase_ren` replays, the **step** itself has to: `xMainStep_ren_resvd` is where the
-reservation of the rewrite rules' variables is spent, `RulesRenClosed` being unavailable at a finite
-`R` (findings 103 and 125). -/
+`prop:terminaison`'s first clause asks for, read at `XStdTermPhase`. Besides what `xTermPhase_ren`
+replays, the **step** itself has to: `xMainStep_ren_resvd` is where the reservation of the rewrite
+rules' variables is spent, `RulesRenClosed` being unavailable at a finite `R`. -/
 theorem xStdTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
     (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2) {Δ Λ : XSystem S α ι}
     (h : XStdTermPhase R Z i Δ Λ) : XStdTermPhase R Z i (xRen ρ Δ) (xRen ρ Λ) := by
@@ -1968,8 +1962,8 @@ theorem xStdTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
     xTermSide_ren hinv (fun rule hrule p hp => hfix p (Or.inr ⟨rule, hrule, hp⟩)) hside,
     xPhaseConv_ren hinv hfix hconv, xStop_ren hinv hstop⟩
 
-/-- **So `XRenEq V` is a bisimulation for it too**, which is finding 121's first hypothesis
-discharged at the relation the chapter's termination is about. -/
+/-- **So `XRenEq V` is a bisimulation for it too**, which is that same hypothesis discharged at the
+relation the chapter's termination is about. -/
 theorem xStdTermPhase_bisim {i : ι} {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
     (Θ Θ' Λ : XSystem S α ι) (hren : XRenEq V Θ Θ') (h : XStdTermPhase R Z i Θ Λ) :
     ∃ Λ' : XSystem S α ι, XStdTermPhase R Z i Θ' Λ' ∧ XRenEq V Λ Λ' := by
@@ -1998,8 +1992,8 @@ along as a condition on the system each phase starts from — which is how `XTer
 too — so the relation counted is "a phase, from a system the invariants hold of"; `XSysOk` is
 preserved (`XSysOk.stdTermPhase`), so no phase of a derivation from such a system falls outside it.
 
-The renaming reserves `V`, and it has to (finding 125). What is left is the cover, and the step's
-own half of it is where a rule's fresh variables are absorbed. -/
+The renaming reserves `V`, and it has to. What is left is the cover, and the step's own half of it
+is where a rule's fresh variables are absorbed. -/
 theorem exists_finite_cover_of_stdTermPhase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
     (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
@@ -2132,9 +2126,9 @@ theorem exists_finite_cover_relate {V : Set (Sigma α)} (Γ : XSystem S α ι) :
 /-- **`Constrain` branches finitely, on the nose.** It invents no variable, and — by
 `Mgu.eq_of_suppIn` — its unifier is *determined* by the equality constraint it fires at and by the
 list `xs` it records: both of the premises that lemma needs are premises of the rule, the support
-being `xs` and the images avoiding it (§4.1's convention, finding 89). So the datum is the
-constraint's **position** (`finite_splits`) together with `xs` (`finite_nodup_lists`), and the
-target is a function of it; no renaming is needed at all.
+being `xs` and the images avoiding it (§4.1's convention). So the datum is the constraint's
+**position** (`finite_splits`) together with `xs` (`finite_nodup_lists`), and the target is a
+function of it; no renaming is needed at all.
 
 This is the payoff of reading §4.1's convention as the rules do: at a rule that only unifies, the
 step is finitely branching outright, and only the variables a rule *invents* ever need a renaming
@@ -2206,8 +2200,7 @@ def STerm.head? : STerm S α → Option S.Op
 is determined by its support (`Mgu.eq_of_suppIn`), the system it narrows to is determined by the
 replacement (`forall₂_narrows_unique`), and the replacement itself is determined by its **redex** —
 a term of the system, so one of finitely many (`xSt_finite`), which is the premise the rule now
-carries (finding 127) — together with the rewrite rule it fires at, one of finitely many since `ℛ`
-is finite. -/
+carries — together with the rewrite rule it fires at, one of finitely many since `ℛ` is finite. -/
 theorem finite_narrowing [Finite ι] (i₀ : ι) (hR : R.Finite) (Γ : XSystem S α ι) :
     {Δ : XSystem S α ι | ∃ (Γ₁ : XSystem S α ι) (e : ElemRepl S α)
         (l : Term S α (S.resSort e.head)) (μ : Subst S α α) (xs : List (Sigma α)),
@@ -2756,12 +2749,12 @@ the reserved set is infinite. What rules those successors out is §4.1's convent
 system of a standard derivation keeps the reservations (`XPhaseConv.resvd`) — so the predicate the
 runs are read along is `XResvd`. -/
 
-/-- **And a pre-resolution step branches finitely up to renaming** — the hypothesis the run cover
-is stated against, discharged. Of Table 4.1's four rules `Fail` produces no system, `Coalesce` and
+/-- **And a pre-resolution step branches finitely up to renaming** — the hypothesis the run cover is
+stated against, discharged. Of Table 4.1's four rules `Fail` produces no system, `Coalesce` and
 `Project` are finite **on the nose** (`finite_coalesce`, `finite_project`: neither invents a name,
-and `Project`'s unifier is determined by its support, finding 131) and `Imitate` is finite up to
-renaming (`exists_finite_cover_imitate`), its invented family being outside the reservations
-because the system it leaves **keeps** them, which is what the predicate says. -/
+and `Project`'s unifier is determined by its support) and `Imitate` is finite up to renaming
+(`exists_finite_cover_imitate`), its invented family being outside the reservations because the
+system it leaves **keeps** them, which is what the predicate says. -/
 theorem exists_finite_cover_xStep {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1} (i₀ : ι)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
@@ -2888,8 +2881,8 @@ theorem exists_finite_cover_discardStar_resvd (i₀ : ι) (Θ : XSystem S α ι)
     (fun _ _ h hres => xResvd_renEq h hres) Θ
 
 /-- **So the priority tail of a phase has finitely many ends up to renaming**: the pre-resolution
-run to a pre-resolved system and then the `Discard` run, which is the order a phase runs them in
-(finding 68). This is a phase's cover bar its main rule. -/
+run to a pre-resolved system and then the `Discard` run, which is the order a phase runs them in.
+This is a phase's cover bar its main rule. -/
 theorem exists_finite_cover_prioTail_resvd (i₀ : ι) (Θ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, (∃ Δ : XSystem S α ι,
@@ -2913,9 +2906,9 @@ section MainCover
 variable [Subsingleton ι] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
 
 /-- **A main rule branches finitely up to renaming**, given the two `Context` rules' covers. Of the
-six, four are in: `Narrowing` and `Constrain` are finite on the nose (finding 131), `Discard` is
-too, and `Relate`'s one invented variable is absorbed by a transposition — and it is outside the
-reservations because the system the step leaves keeps them, which is what the predicate says. -/
+six, four are in: `Narrowing` and `Constrain` are finite on the nose, `Discard` is too, and
+`Relate`'s one invented variable is absorbed by a transposition — and it is outside the reservations
+because the system the step leaves keeps them, which is what the predicate says. -/
 theorem exists_finite_cover_xMainStep (i₀ : ι) (hR : R.Finite)
     (hctx : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Δ, (XContext₁Step R Γ Δ ∨ XContext₂Step R Γ Δ) → XResvd R Z Δ →
@@ -3008,12 +3001,11 @@ end MainCover
 
 A `Context` step is read off more data than any other rule, and all of it is finite: the **split**
 at which the block goes (`finite_splits₂`), the **rewrite rule** (`ℛ` is finite), a
-**decomposition** of its left-hand side (`decomp_univ_finite`, which the thesis asserts in
-passing), the second
-**context** at `Context-2` (`ctxsOver_finite`), the **items** it reuses at the holes — one of the
-system's own rules per hole — and the list `xs`, the unifier being determined by it
-(`Mgu.eq_of_suppIn`, finding 131). What is left over is the family `Ys` of fresh variables the
-block binds, and that is absorbed by a renaming exactly as at `Imitate`.
+**decomposition** of its left-hand side (`decomp_univ_finite`, which the thesis asserts in passing),
+the second **context** at `Context-2` (`ctxsOver_finite`), the **items** it reuses at the holes —
+one of the system's own rules per hole — and the list `xs`, the unifier being determined by it
+(`Mgu.eq_of_suppIn`). What is left over is the family `Ys` of fresh variables the block binds, and
+that is absorbed by a renaming exactly as at `Imitate`.
 -/
 
 section ContextCover
@@ -3181,7 +3173,7 @@ theorem exists_finite_cover_context₂ (i₀ : ι) (hR : R.Finite) (Γ : XSystem
       have h := eq_of_forall₂_eq hitems hitems' q' hq'
       simp only [XItem.know.injEq, heq_eq_eq, true_and] at h
       exact h
-    -- so the two steps unify the same problem, and their unifiers coincide (finding 131)
+    -- so the two steps unify the same problem, and their unifiers coincide
     have hmgu'' : Mgu μ' (d.ls.map fun q' => (⟨q'.1, tv q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) := by
       rw [List.map_congr_left fun q' hq' => by rw [(hrcpls q' hq').2]]
       exact hmgu'
@@ -3327,9 +3319,9 @@ theorem finite_ctx₁Data (hR : R.Finite) :
 /-- **`Context-1` branches finitely up to renaming.** The datum is the same as `Context-2`'s with
 the rule's right-hand side in place of the second context, and the argument is the same, with one
 addition: the second recipe `M'` is pinned too, being the offered one away from the `z_j` and the
-*fixed* constant `c_τ` at them (finding 132) — which is exactly why the thesis fixes that constant
-once and for all, a rule free to choose a closed public recipe each time having infinitely many
-targets even up to renaming. -/
+*fixed* constant `c_τ` at them — which is exactly why the thesis fixes that constant once and for
+all, a rule free to choose a closed public recipe each time having infinitely many targets even up
+to renaming. -/
 theorem exists_finite_cover_context₁ (i₀ : ι) (hR : R.Finite) (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Δ, XContext₁Step R Γ Δ → XResvd R Z Δ →
@@ -3471,7 +3463,7 @@ theorem exists_finite_cover_context₁ (i₀ : ι) (hR : R.Finite) (Γ : XSystem
       have h := eq_of_forall₂_eq hitems hitems' q' hq'
       simp only [XItem.know.injEq, heq_eq_eq, true_and] at h
       exact h
-    -- so the two steps unify the same problem, and their unifiers coincide (finding 131)
+    -- so the two steps unify the same problem, and their unifiers coincide
     have hmgu'' : Mgu μ' (d.ls.map fun q' => (⟨q'.1, tv q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) := by
       rw [List.map_congr_left fun q' hq' => by rw [(hrcpls q' hq').2]]
       exact hmgu'
@@ -3796,9 +3788,9 @@ then phases of the relation the chapter's termination is about (`XStdStar.start`
 What the derivation has to satisfy is listed in one hypothesis, quantified over its phases the way
 `Complete.lean` quantifies its freshness condition: §4.1's reservations and the stopping condition —
 the two conventions §4.5 assumes of the derivation — the two conditions the `Context` rules owe
-(`XCtxSideOwed`), and that no phase takes `Discard` as its **main** rule. The last is
-the one shape the thesis' own derivations cannot have: `Discard` is a priority rule, so there it
-belongs to a phase's tail, and finding 129 is why the encoding has to say so. -/
+(`XCtxSideOwed`), and that no phase takes `Discard` as its **main** rule. The last is the one shape
+the thesis' own derivations cannot have: `Discard` is a priority rule, so there it belongs to a
+phase's tail, and on lists the encoding has to say so. -/
 theorem exists_stdTermPhases_of_stdStar (i : ι) (hsubt : SubtermProperty R)
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
@@ -3824,9 +3816,9 @@ theorem exists_stdTermPhases_of_stdStar (i : ι) (hsubt : SubtermProperty R)
 Of the four conditions above, one is not a convention at all but a **shape**, and the completeness
 construction delivers it: no phase of the derivation it builds takes `Discard` as its main rule
 (`exists_resolved_of_cases_noDisc`). A derivation carrying that shape is `XStdNoDisc`, and read at
-it the two statements below ask for three conditions rather than four — which is finding 129's open
-end closed for the derivations §4.4 produces, the general case staying open because a `Discard`
-phase is a legitimate reading of `XStdStar`.
+it the two statements below ask for three conditions rather than four — which closes the open end
+for the derivations §4.4 produces, the general case staying open because a `Discard` phase is a
+legitimate reading of `XStdStar` (`PLAN-CH4.md`'s finding 129).
 -/
 
 /-- **The shape of a standard derivation none of whose phases takes `Discard`**: the same reading,
@@ -3908,7 +3900,7 @@ opening run of `Discard` has finitely many ends up to renaming
 under the equivalence (`exists_finite_cover_comp`).
 
 Nothing is assumed of the branching; what is assumed is what the derivation owes — the two
-conventions, the two positional conditions, and finding 129's restriction on the main rule. -/
+conventions, the two positional conditions, and that no phase takes `Discard` as its main rule. -/
 theorem exists_finite_cover_of_stdPhases (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι}
     (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
@@ -3942,8 +3934,8 @@ theorem exists_finite_cover_of_stdPhases (i : ι) (hR : R.Finite) (hsubt : Subte
   exact ⟨Δ₀, reflTransGen_resvd_of_discardStar_start hres₀ hd₀, hchain⟩
 
 /-- **Proposition 4.30 at the derivations soundness and completeness speak of**, with what the
-derivation owes assumed of it: the two conventions, the two positional conditions, and finding 129's
-restriction on the main rule. -/
+derivation owes assumed of it: the two conventions, the two positional conditions, and that no phase
+takes `Discard` as its main rule. -/
 theorem exists_finite_cover_stdStar (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι} (hok : XSysOk Γ)
     (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)

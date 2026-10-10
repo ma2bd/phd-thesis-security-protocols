@@ -122,7 +122,7 @@ theorem mem_xVarFinset_of_mem_recipeVars {Γ : XSystem S α ι} {it : XItem S α
   | _ => exact absurd hp (by simp [XItem.recipeVars])
 
 /-- **So the second-order side of the variables is inside them**, which is where
-`prop:syst_resolus`(2)'s inverse is built (finding 137). -/
+`prop:syst_resolus`(2)'s inverse is built. -/
 theorem mem_xVarFinset_of_mem_xSoVars {Γ : XSystem S α ι} {p : Sigma α}
     (hp : p ∈ xSoVars Γ) : p ∈ xVarFinset Γ := by
   rcases hp.1 with h | h | ⟨it, hit, h⟩
@@ -519,9 +519,9 @@ theorem mem_xValVars_xRhsOf [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ)
   | _ => exact absurd hdv (by simp [XItem.dedVar])
 
 /-- **The lookup is injective off the values' variables**, which is what makes `prop:syst_resolus`
-(2)'s second-order inverse exist (finding 137). Two constraints with the same lookup are the same
-constraint (`eq_of_ded_of_preResolved`); a constraint and a non-constraint cannot share one, a
-constraint's lookup being a value's variable and a non-constraint's being itself. -/
+(2)'s second-order inverse exist. Two constraints with the same lookup are the same constraint
+(`eq_of_ded_of_preResolved`); a constraint and a non-constraint cannot share one, a constraint's
+lookup being a value's variable and a non-constraint's being itself. -/
 theorem xRhsOf_inj_of_not_valVars [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ)
     (hpre : XPreResolved Γ) {p q : Sigma α} (hp : p ∉ xValVars Γ) (hq : q ∉ xValVars Γ)
     (h : xRhsOf p Γ = xRhsOf q Γ) : p = q := by
@@ -592,12 +592,11 @@ theorem replaceConsts_backOf' {inv : ∀ τ : S.Srt, S.Op → Option (α τ)} {f
   subst hτ
   exact replaceConsts_backOf h0 hinv
 
-/-- The partial inverse of a family of constants, taken at each sort among a given set of
-variables. The set is a parameter because §4.1.1's construction *pairs* the constant of a
-constraint's second-order variable with the constant of the variable it deduces
-(`FreshConsts.paired`): one constant then has two preimages of different kinds, and a replacement
-can invert only one side. `prop:syst_resolus`(1) inverts the first-order one and
-`prop:syst_resolus`(2) the second (finding 137). -/
+/-- The partial inverse of a family of constants, taken at each sort among a given set of variables.
+The set is a parameter because §4.1.1's construction *pairs* the constant of a constraint's
+second-order variable with the constant of the variable it deduces (`FreshConsts.paired`): one
+constant then has two preimages of different kinds, and a replacement can invert only one side.
+`prop:syst_resolus`(1) inverts the first-order one and `prop:syst_resolus`(2) the second. -/
 noncomputable def invIn (V : Finset (Sigma α)) (c : ∀ τ : S.Srt, α τ → S.Op)
     (τ : S.Srt) (f : S.Op) : Option (α τ) :=
   @dite _ (∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ V ∧ c τ y = f)

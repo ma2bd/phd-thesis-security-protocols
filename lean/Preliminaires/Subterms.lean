@@ -9,9 +9,8 @@ The thesis measures a configuration by "le nombre de sous-termes distincts dans 
 expressions de la configuration (codage des termes avec partage)": terms are shared, so the size
 counts *distinct* subterms, the nodes of a dag. That reading is used in three places far apart —
 §3.5's resource bounds, §4.5's first and fourth components, and §2.2's unification algorithm, whose
-most general unifier puts at a variable a term every node of which is an *instance* of a node of
-the problem (finding 89) — so the notion sits here, upstream of all three, rather than with the
-first of them.
+most general unifier puts at a variable a term every node of which is an *instance* of a node of the
+problem — so the notion sits here, upstream of all three, rather than with the first of them.
 -/
 
 namespace Preliminaires

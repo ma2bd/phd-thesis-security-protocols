@@ -139,12 +139,12 @@ theorem XItemOk.congr_rc {Γ pre : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc'
   | norm t => exact hok
   | solFo x t => exact hok
 
-/-- **And it reads them only where the system actually puts a recipe.** This is the sharp reading
-of the lemma above, and the three places `XItemOk` names `rc` at: a constraint's own variable, a
+/-- **And it reads them only where the system actually puts a recipe.** This is the sharp reading of
+the lemma above, and the three places `XItemOk` names `rc` at: a constraint's own variable, a
 record's own variable, and the recipes the items carry. Nothing else is read — a parameter's rule is
 the parameter itself, not its image — so an assignment may be *trimmed* to the identity everywhere
 else without disturbing the solution, which is the thesis' convention that `dom(λ)` is the
-second-order variables the system has introduced (finding 80). -/
+second-order variables the system has introduced. -/
 theorem XItemOk.congr_rc_of_dom {Γ pre : XSystem S α ι}
     (hded : ∀ p ∈ xDed Γ, rc' p.1 p.2 = rc p.1 p.2)
     (hsol : ∀ p ∈ xSolvedSo Γ, rc' p.1 p.2 = rc p.1 p.2)
@@ -309,9 +309,9 @@ theorem XSatBy.insert_block {Γ₁ Γ₂ Δ : XSystem S α ι}
 
 /-- **Inserting a block when the old items' conditions are already read in the new system**: the
 form `Context-1` needs, its own added rule being what derives the reduct, so that the designated
-constraint's condition cannot be read in the old system at all (finding 59). Everything is in the
-definition: a run of the concatenation is the runs of the parts, and a longer prefix publishes at
-least as much. -/
+constraint's condition cannot be read in the old system at all. Everything is in the definition: a
+run of the concatenation is the runs of the parts, and a longer prefix publishes at least as
+much. -/
 theorem XSatBy.of_runs_insert {Γ₁ Γ₂ Δ : XSystem S α ι}
     (hold : XRunsFrom E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) [] (Γ₁ ++ Γ₂))
     (hblock : XRunsFrom E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) Γ₁ Δ) :
@@ -632,9 +632,9 @@ theorem XSatBy.context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : T
 
 `XSatBy.context₁`/`₂` above read the old items' conditions in the *old* system and transfer them.
 That is not available to `Context-1`, whose designated constraint is met only through the rule the
-step adds (finding 59), so the old items' conditions are read in the new system from the start —
-which is what `exists_xSatBy_context` returns. Gluing them to the block's own conditions is then the
-definition unfolded: `XSatBy.of_runs_insert`. -/
+step adds, so the old items' conditions are read in the new system from the start — which is what
+`exists_xSatBy_context` returns. Gluing them to the block's own conditions is then the definition
+unfolded: `XSatBy.of_runs_insert`. -/
 
 /-- **The system a `Context-1` step builds is satisfied**, the old items' conditions being read
 there and the block's two own conditions holding. -/

@@ -32,7 +32,7 @@ second-order variables, which this encoding writes with one type (`Marking.lean`
 and the thesis, having two, never states them. So they come in as one hypothesis here — `hsep`, that
 no variable of the values is a variable the system introduces — and it is what a *strict* marking
 gives: `VKind.both`, the name a chapter-3 constraint `X ▷? x` uses on both sides, is exactly what
-`hsep` rules out (finding 53 of `PLAN-CH4.md`).
+`hsep` rules out.
 -/
 
 namespace Procedure
@@ -50,7 +50,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 
 /-- **`Project`'s data, at a given unifier of the two values.** Everything `exists_project_data`
 proves once the unifier is chosen — which is left to the caller, the record list being slack the
-rule leaves open and an enumerator fixes (finding 140). -/
+rule leaves open and an enumerator fixes. -/
 theorem project_data_of_unifier {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
     {M : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hstrat : XStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂))

@@ -39,9 +39,9 @@ recipe, so that the equation the step records identifies the quadruple's two rec
 quadruple is retired. Nothing else changes: the appended items offer no rule, so the third
 component's other sets only shrink.
 
-The last conclusion, `rc' X₀ = M₂ρ`, is the one the proof used to turn on and is stated here
-because it settles a design question: `Relate`'s fresh variable is not bookkeeping, it is the
-rule's content (finding 97). -/
+The last conclusion, `rc' X₀ = M₂ρ`, is the one the proof used to turn on and is stated here because
+it settles a design question: `Relate`'s fresh variable is not bookkeeping, it is the rule's
+content. -/
 theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀ t₂ : Val S α ι τ}
     (hwf : XSysWF Γ)
     (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
@@ -137,7 +137,7 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
     · exact ⟨it, hj, hstrat it hj, hfact⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl <;> exact absurd hfact (by simp [XItem.fact])
-  -- the quadruples read over the equations the system had *before* the step (finding 69)
+  -- the quadruples read over the equations the system had *before* the step
   have hleΨ : ∀ (υ : S.Srt) (u : Val S α ι υ),
       rStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
           (xFactsStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))

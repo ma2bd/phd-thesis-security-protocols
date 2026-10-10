@@ -143,8 +143,8 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
       else
         "they do not, and the search for a value is complete " ++
           "(Tool.not_normal_of_dedNormTest?_eq_none), so the refutation needs another member " ++
-          "of this equation's ⋈-class — which is what a resolved system should provide " ++
-          "(findings 148, 151, 153, 154)")
+          "of this equation's ⋈-class — which is what a resolved system should provide, and is "
+            ++ "the one condition this half still owes (PLAN-CH4.md, findings 148 and 154)")
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
       "equations could be read has them holding in the second system's frame too. That is " ++

@@ -6,8 +6,8 @@ import Procedure.Rename
 `prop:syst_equiv_sub` (6) asks: if `Σ' ⟹ Σ₁'` and `Σ ≥ Σ'`, then `Σ ⟹ Σ₁` for some `Σ₁ ≥ Σ₁'`.
 Subsumption is two things at once (procedure.tex:1653–1659): a renaming carrying `Φ, Ψ, 𝒞, σ` onto
 `Φ', Ψ', 𝒞', σ'`, and the slack `𝒩ρ ⊆ 𝒩'` — together with the slack on the **first-order records**
-that finding 109 adds, for the same reasons and read the same way. `Procedure/Rename.lean` does the
-renaming half; this file does the other, and then the two compose.
+that this encoding adds besides, for the same reasons and read the same way. `Procedure/Rename.lean`
+does the renaming half; this file does the other, and then the two compose.
 
 The second half is the statement that a step replays **at a system with fewer of those items** —
 `XSubN`, which is `≥` with the renaming taken out. It is not a formality, because `𝒩` is a *set* in
@@ -180,10 +180,10 @@ theorem XItem.dedVar_of_isSlack {it : XItem S α ι} (h : XItem.isSlack it = tru
   cases it <;> simp_all [XItem.isSlack, XItem.dedVar]
 
 /-- **The support of `σ` only grows.** This is the one reading, with `xIntro` below, that a record
-*is* visible to — and a record is one of the items the order lets the poorer system be missing
-(finding 109), so what holds here is an inclusion and not an equality. It points the right way:
-every premise that reads `supp(σ)` reads it **negatively**, asking a variable to be unresolved, and
-being unresolved in the richer system implies it in the poorer. -/
+*is* visible to — and a record is one of the items the order lets the poorer system be missing, so
+what holds here is an inclusion and not an equality. It points the right way: every premise that
+reads `supp(σ)` reads it **negatively**, asking a variable to be unresolved, and being unresolved in
+the richer system implies it in the poorer. -/
 theorem xSolved_mono {Γ Γ' : XSystem S α ι} (h : ∀ it ∈ Γ, it ∈ Γ') :
     xSolved Γ ⊆ xSolved Γ' := by
   intro p hp
@@ -207,7 +207,7 @@ theorem xDed_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ
     mem_mapOpt_dropSlack (fun _ => XItem.dedVar_of_isSlack) Γ', h]
 
 /-- **And the variables of the values of `Φ` and `𝒞`** — the reading `Narrowing`'s redex premise
-asks for, which is exactly why it has to be that reading and not `var*(Σ)` (finding 88). -/
+asks for, which is exactly why it has to be that reading and not `var*(Σ)`. -/
 theorem xPhiVars_congr [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
     (h : xDropSlack Γ = xDropSlack Γ') : xPhiVars Γ = xPhiVars Γ' := by
   rw [xPhiVars, xPhiVars,
@@ -1047,9 +1047,9 @@ section Replays
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **`prop:syst_equiv_sub` (6)**: if `Σ ≥ Σ'` and `Σ' ⟹ Σ₁'` by a rule **R**, then `Σ ⟹ Σ₁` by
-the same rule, with `Σ₁ ≥ Σ₁'`. Over a rule set closed under renaming its rules (finding 87), which
-`renClosure R` is.
+/-- **`prop:syst_equiv_sub` (6)**: if `Σ ≥ Σ'` and `Σ' ⟹ Σ₁'` by a rule **R**, then `Σ ⟹ Σ₁` by the
+same rule, with `Σ₁ ≥ Σ₁'`. Over a rule set closed under renaming its rules, which `renClosure R`
+is.
 
 This is the hypothesis `lem:comp_std` takes as `hlift`, so with it the stopping condition of a
 standard derivation is a theorem at the concrete order rather than an assumption. -/

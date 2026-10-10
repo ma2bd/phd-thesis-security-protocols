@@ -54,11 +54,10 @@ theorem mem_splits_iff {l : List β} {s : List β × β × List β} :
 
 /-! ## The two-way cuts
 
-The two `Context` rules are stated at a system cut in two, `Γ₁ ++ Γ₂`, and insert their block at
-the cut. That position is *data the rule carries* — the thesis' free arity `k ∈ {0,…,k₀}` — and it
-is not slack: a constraint's arity is its content (finding 12), so the remark that `k = k₀`
-"subsumes" the others is false. An enumerator that took one cut would be incomplete, so it takes
-them all.
+The two `Context` rules are stated at a system cut in two, `Γ₁ ++ Γ₂`, and insert their block at the
+cut. That position is *data the rule carries* — the thesis' free arity `k ∈ {0,…,k₀}` — and it is
+not slack: a constraint's arity is its content, so the remark that `k = k₀` "subsumes" the others is
+false. An enumerator that took one cut would be incomplete, so it takes them all.
 -/
 
 /-- **Every way of cutting a list in two.** -/

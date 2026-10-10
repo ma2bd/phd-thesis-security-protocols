@@ -40,9 +40,9 @@ theorem mem_xDedList {Γ : XSystem S α ι} {p : Sigma α} : p ∈ xDedList Γ �
     fun h => by obtain ⟨it, hit, hd⟩ := List.mem_map.mp h; exact ⟨it, hit, hd⟩⟩
 
 /-- **A sublist that misses one element of the big list is a sublist of what is left.** This is the
-step the fourth part of the endgame's list equality turns on (finding 112): each pre-resolution rule
-deletes one constraint, or replaces it by a block at its own position, so a list of constraints the
-step does not touch stays a sublist of what the step leaves. -/
+step the fourth part of the endgame's list equality turns on: each pre-resolution rule deletes one
+constraint, or replaces it by a block at its own position, so a list of constraints the step does
+not touch stays a sublist of what the step leaves. -/
 theorem sublist_of_append_cons_of_not_mem {γ : Type*} {K L₁ L₂ : List γ} {a : γ}
     (h : K.Sublist (L₁ ++ a :: L₂)) (ha : a ∉ K) : K.Sublist (L₁ ++ L₂) := by
   induction L₁ generalizing K with
@@ -65,8 +65,9 @@ theorem sublist_of_append_cons_of_not_mem' {γ : Type*} {K L₁ L₂ B : List γ
   rw [List.append_assoc]
   exact (List.sublist_append_right B L₂).append_left L₁
 
-/-- **A pair is a sublist exactly when the first stands before the second**, which is how the second
-invariant of finding 112 is carried: `[p, q] <+ xDedList Γ`. These two are the surgery it needs. -/
+/-- **A pair is a sublist exactly when the first stands before the second**, which is how the
+endgame's second invariant — that the constraints a run creates come last in their arity zone — is
+carried: `[p, q] <+ xDedList Γ`. These two are the surgery it needs. -/
 theorem mem_of_pair_sublist_append_cons {γ : Type*} {L₁ L₂ : List γ} {p e : γ}
     (hnd : (L₁ ++ e :: L₂).Nodup) (h : [p, e].Sublist (L₁ ++ e :: L₂)) (hpe : p ≠ e) :
     p ∈ L₁ := by
@@ -107,8 +108,7 @@ theorem pair_sublist_of_mem {γ : Type*} {L₁ L₂ B : List γ} {p b : γ}
   exact (h1.append h2).trans (List.sublist_append_left _ _)
 
 /-! The constraint variables **in order** — `xDedList` (`Procedure/Discard.lean`) read as the thing
-the fourth part of the endgame's list equality is about (finding 112), where `xDed` as a set is not
-enough. -/
+the fourth part of the endgame's list equality is about, where `xDed` as a set is not enough. -/
 
 @[simp] theorem xDedList_append (A B : XSystem S α ι) :
     xDedList (A ++ B) = xDedList A ++ xDedList B := List.filterMap_append ..
@@ -190,7 +190,7 @@ variable [DecidableEq (Sigma α)]
 
 /-- **The order of the constraints bounds their arities**: a constraint standing before another has
 no greater arity, the arity being the number of parameters standing before it. This is the bridge
-between the list order and the levels that finding 112's argument crosses — `Coalesce` keeps the
+between the list order and the levels that the endgame's subsumption crosses — `Coalesce` keeps the
 constraint that comes first *because* that one has the smaller arity. -/
 theorem dedLevel?_le_of_pair_sublist : ∀ (Γ : XSystem S α ι), (xDedList Γ).Nodup →
     ∀ {p q : Sigma α}, [p, q].Sublist (xDedList Γ) →
@@ -261,7 +261,7 @@ theorem dedLevel_le_of_pair_sublist {Γ : XSystem S α ι} (hnd : (xDedList Γ).
 
 /-- **What `Coalesce` does to the list of constraints**: it deletes the later of the two, and its
 record points that one at the earlier — which is the one case where a constraint's image sits
-somewhere else in the list (finding 112). -/
+somewhere else in the list. -/
 theorem xDedList_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} :
     xDedList (xSubstSo (oneSubst X₂ (Term.var X₁))
@@ -296,7 +296,7 @@ theorem xDedList_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
   simp only [xDedList_append,
     xDedList_cons_of_none (rfl : XItem.dedVar (XItem.solSo X M) = none)]
 
-/-- **The run's own constraints come last in their zone** — finding 112's second invariant. `K` is
+/-- **The run's own constraints come last in their zone** — the endgame's second invariant. `K` is
 the list of constraints being tracked; anything else of the same arity stands *after* them, which is
 what keeps `Coalesce`, which prefers the constraint that comes first, from preferring one the run
 created. -/
@@ -306,9 +306,9 @@ def XDedAfter (K : List (Sigma α)) (Γ : XSystem S α ι) : Prop :=
 
 /-! ### What a `Context` rule's block does to the list of constraints
 
-The step that opens a phase inserts its block at the **end of an arity zone** (finding 111), and
-that is what gives finding 112's second invariant at the step: the block's own constraints come last
-among those of their arity, because the ones after the insertion point have a strictly greater one.
+The step that opens a phase inserts its block at the **end of an arity zone**, and that is what
+gives the endgame's second invariant at the step: the block's own constraints come last among those
+of their arity, because the ones after the insertion point have a strictly greater one.
 -/
 
 /-- **The constraints a `Context-2` step leaves**: the old ones with the block's inserted at the
@@ -371,7 +371,7 @@ theorem dedLevel_context₁_fresh [Kinds S] {τ₀ : S.Srt} {l r : Term S α τ�
   rw [dedLevel_substFo_records]
   exact dedLevel_append_block (par_eq_none_of_mem_block₁ d) hnot hmem
 
-/-- **So the block comes last in its arity zone** (finding 112's second invariant, at the step). The
+/-- **So the block comes last in its arity zone** (the endgame's second invariant, at the step). The
 constraints after the insertion point carry a strictly greater arity, which is what the position
 buys (`exists_zone_end`), so an old constraint of the block's own arity stands before it. -/
 theorem xDedAfter_context₂ [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
@@ -464,13 +464,13 @@ def XRcAway (Γ : XSystem S α ι) (p : Sigma α) : Prop :=
 /-- **And the assignment keeps clear of them**: each is its own recipe, and no *other* variable's
 recipe mentions it.
 
-This is the encoding's reading of the thesis' convention that `dom(λ)` is the second-order
-variables the system has *introduced*, and it is the one thing the equation a `Context` step
-records needs of the pair that `RcOk` does not give — `RcOk` constrains the assignment at the
-**parameters** only, while that equation is the first in the development to bind anything and its
-binders are fresh (finding 80). It is carried as a side condition of `lem:comp_prio`'s `Context`
-branch rather than as a ninth condition the whole pre-resolution layer would have to maintain. It
-subsumes `XPhaseOkBut.avoids`, and an initial system satisfies it with the identity. -/
+This is the encoding's reading of the thesis' convention that `dom(λ)` is the second-order variables
+the system has *introduced*, and it is the one thing the equation a `Context` step records needs of
+the pair that `RcOk` does not give — `RcOk` constrains the assignment at the **parameters** only,
+while that equation is the first in the development to bind anything and its binders are fresh. It
+is carried as a side condition of `lem:comp_prio`'s `Context` branch rather than as a ninth
+condition the whole pre-resolution layer would have to maintain. It subsumes `XPhaseOkBut.avoids`,
+and an initial system satisfies it with the identity. -/
 def XRcOff (Γ : XSystem S α ι) (rc : Subst S α α) : Prop :=
   ∀ p : Sigma α, XRcAway Γ p →
     rc p.1 p.2 = Term.var p.2 ∧ ∀ q : Sigma α, q ≠ p → p ∉ (rc q.1 q.2).varFinset
@@ -814,7 +814,7 @@ has introduced, and nothing else. Here `rc` is a total function, so that convent
 imposed — and `XRcOff` is what imposes it. The point of this section is that it costs nothing: an
 assignment may always be trimmed to the identity away from the three places `XItemOk` reads it
 (`XSatBy.congr_rc_of_dom`), and the trimmed one satisfies the convention. So `XRcOff` is not a
-hypothesis the `Context` branch has to be given after all (finding 80). -/
+hypothesis the `Context` branch has to be given after all. -/
 
 /-- **The assignment may be taken to be the identity away from where the system reads it.** It is
 read at a constraint's own variable, at a record's own variable and at the recipes the items carry,
@@ -1050,7 +1050,7 @@ every constraint's value from the frame, and asks for no more parameters than th
 the whole system — once it is patched at the variables the system has *resolved*, which no other
 item notices because no recipe of a well-formed system mentions one. This is what the three rules
 that rebuild their assignment end with; the thesis' "les autres contraintes étant satisfaites par
-construction" (finding 47). -/
+construction". -/
 theorem exists_xSatBy_of_constraints {Γ : XSystem S α ι} {rc rc₁ : Subst S α α} (hwf : XSysWF Γ)
     (hsat : XSatBy E R false rc lv Γ) (hrc₁ : RcOk rc₁ Γ)
     (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
@@ -1678,7 +1678,7 @@ applies, the assignment survives it, and the measure does not rise. The two side
 rule are the thesis' — a recipe `N` that deduces the discarded rule's value from the others, and
 `N ⪯ M₀` — and what the lemma asks beyond them is the invariants a reachable system has: it is well
 formed and stratified, the assignment is legal and avoids the equations' binders, and the third
-component is finite (finding 45). -/
+component is finite. -/
 theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : Term S α τ₀}
     {t₀ : Val S α ι τ₀} {X₀ : α τ₀}
     (hwf : XSysWF (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))

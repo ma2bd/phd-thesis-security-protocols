@@ -37,8 +37,8 @@ item mentions nothing but the four names); the branch where it does not is prove
 (`XStdFrame.coalesce_away`); and the branch where it does is form (b)'s, form (a)'s two constraints
 asking for different variables and a form (c) reading having only one constraint to read. There
 (`xStdC_of_coalesce`, `XStdB.coalesce`) the two merged items are identified with the test's own and
-what the rule leaves is form (c) at whichever name came first — the two readings finding 145 asks
-for. `XStandard.coalesce` puts the seven readings together.
+what the rule leaves is form (c) at whichever name came first — the two readings `XStandard` has to
+carry. `XStandard.coalesce` puts the seven readings together.
 
 **That branch needs two hypotheses the other rules do not.** That the merged constraint has no
 **second copy**, or the target would carry one outside the new list and the clause would fail —
@@ -57,18 +57,18 @@ derivation uses, and that fact's value is part of what is derived. A recipe reac
 constraint would therefore drag that constraint's value into the value of the rule being retired,
 and that rule mentions none of the four names.
 
-So the only rule left is **`Constrain`**, carrying form (a) to form (b), and it waits on
-finding 146's correction to the forms — `Fail` having no target and so nothing to prove.
+So the only rule left is **`Constrain`**, carrying form (a) to form (b), and it waits on the
+correction to the forms below — `Fail` having no target and so nothing to prove.
 
-**`Constrain` waits on a correction to the forms** (finding 146): the rule appends a normalisation
-condition on the value it keeps, so what it leaves at the test is form (b)'s three items *and*
-`norm (var x)`, which mentions `x` and which form (b) does not list — so the clause fails and
-form (b) as written is unreachable. The forms have to list it. That costs nothing here, the rules
-being proved at the **frame**, which does not look at which items a reading lists; it costs
-something in the witness `prop:syst_resolus`(2) builds, which moves `λ` at the test's first-order
-variables and must then keep the condition true. The mgu, by the way, is *not* a further source of
-readings: §4.1's convention on the unifier (`hμvars`) keeps its images inside the two terms
-unified, so it sends both `x` and `y` to one of them — the two readings finding 145 added.
+**`Constrain` waits on a correction to the forms**: the rule appends a normalisation condition on
+the value it keeps, so what it leaves at the test is form (b)'s three items *and* `norm (var x)`,
+which mentions `x` and which form (b) does not list — so the clause fails and form (b) as written is
+unreachable. The forms have to list it. That costs nothing here, the rules being proved at the
+**frame**, which does not look at which items a reading lists; it costs something in the witness
+`prop:syst_resolus`(2) builds, which moves `λ` at the test's first-order variables and must then
+keep the condition true. The mgu, by the way, is *not* a further source of readings: §4.1's
+convention on the unifier (`hμvars`) keeps its images inside the two terms unified, so it sends both
+`x` and `y` to one of them — the two readings `XStandard` carries.
 
 **`Discard` is not as easy as it looks.** It substitutes nothing either, but the equation it writes
 carries a recipe `N` the rule *found*, legal at the position of the rule it retires; its variables
@@ -80,13 +80,12 @@ needs the semantics rather than the shapes. At a **resolved** system only the th
 shape is then possible — form (a) carries an equality constraint, which `XResolved.noEq` forbids,
 and form (b) two constraints on the same value, which `Coalesce` applies to.
 
-**And `XStandard` has been widened** (finding 145): working out the `Coalesce` case showed that the
-disjunction was not closed under the rules — it admitted two of the four readings of form (c) and
-not the two a derivation reaches, because `Constrain` orients its own unifier and `Coalesce` keeps
-whichever constraint comes first. It now reads form (b) at both orientations and form (c) at all
-four, and the **frame** is what makes that cost nothing: a reading is a choice of three items, and
-no rule looks at which choice it is, so each rule is proved once and the seven disjuncts are seven
-lines.
+**And `XStandard` has been widened**: working out the `Coalesce` case showed that the disjunction
+was not closed under the rules — it admitted two of the four readings of form (c) and not the two a
+derivation reaches, because `Constrain` orients its own unifier and `Coalesce` keeps whichever
+constraint comes first. It now reads form (b) at both orientations and form (c) at all four, and the
+**frame** is what makes that cost nothing: a reading is a choice of three items, and no rule looks
+at which choice it is, so each rule is proved once and the seven disjuncts are seven lines.
 -/
 
 namespace Procedure
@@ -247,8 +246,8 @@ section Shape
 /-- **The shape of an item the test may own**: a constraint, an equality constraint, a record or a
 normalisation condition, with a bare variable for its value.
 
-The normalisation condition is there because `Constrain` leaves one on the variable it keeps
-(finding 146), so forms (b) and (c) list it and the frame has to admit it. -/
+The normalisation condition is there because `Constrain` leaves one on the variable it keeps, so
+forms (b) and (c) list it and the frame has to admit it. -/
 def XItem.IsTestShape : XItem S α ι → Prop
   | .ded (τ := υ) _ t => ∃ z : α υ, t = fun _ => Term.var z
   | .eq (τ := υ) u v =>
@@ -259,7 +258,7 @@ def XItem.IsTestShape : XItem S α ι → Prop
   | _ => False
 
 /-- **An item `Constrain` spends has a test shape**, which is why nothing resting on `XTestFresh`
-sees the tolerance finding 147 asks for. -/
+sees the tolerance a surviving duplicate asks for. -/
 theorem XItem.IsTestShape.of_isTestSpent {it : XItem S α ι} (h : XItem.IsTestSpent it) :
     XItem.IsTestShape it := by
   cases it with
@@ -640,8 +639,8 @@ four names, that each listed item has a test shape, that each mentions *nothing 
 and that between them they mention all four. That bundle is the frame, and it is what travels.
 
 Stating it this way is what makes the per-rule proofs form-independent — one proof instead of one
-per reading — and it is also why finding 145's widening of `XStandard` costs nothing: a reading is
-a choice of the three items, and the frame does not look at which choice it is.
+per reading — and it is also why the widening of `XStandard` to its seven readings costs nothing: a
+reading is a choice of the three items, and the frame does not look at which choice it is.
 -/
 
 section Frame
@@ -760,7 +759,7 @@ end Frame
 
 The bridge: each of the three shapes gives the frame at its own three items, and conversely a frame
 at those items is the shape. So a rule proved at the frame is proved at every reading of every
-shape, which is what finding 145's widening needs.
+shape, which is what the widening of `XStandard` needs.
 -/
 
 section Bridge
@@ -1505,7 +1504,7 @@ theorem XStdFrame.coalesce_away {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {υ : S.Sr
 
 /-- **What `Coalesce` leaves when it merges the test's two constraints**: form (c) at the name whose
 constraint came first in the list. Read at an arbitrary pair `X'`, `Y'`, so that it serves both
-orders — which is finding 145's point, and why the disjunction carries both. -/
+orders — which is the point, and why the disjunction carries both. -/
 theorem xStdC_of_coalesce [Nonempty ι] [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {X' Y' : α τ}
     (hXY : (⟨τ, X'⟩ : Sigma α) ≠ ⟨τ, Y'⟩)
     (hwf : XSysWF (Γ₁ ++ XItem.ded X' (fun _ : ι => Term.var x) ::
@@ -1575,8 +1574,8 @@ theorem xStdC_of_coalesce [Nonempty ι] [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S
 
 /-- **`Coalesce` at form (b) does the rule's work.** The two constraints form (b) leaves ask for the
 same variable, so they are the two the rule merges, and what it leaves is form (c) — at `X` if `X`'s
-constraint came first in the list and at `Y` if `Y`'s did. Both readings arise, which is finding 145
-and why `XStandard` carries them. -/
+constraint came first in the list and at `Y` if `Y`'s did. Both readings arise, which is why
+`XStandard` carries them. -/
 theorem XStdB.coalesce [Nonempty ι] [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {υ : S.Srt}
     {Z₁ Z₂ : α υ} {v : Val S α ι υ}
     (hwf : XSysWF (Γ₁ ++ XItem.ded Z₁ v :: (Γ₂ ++ XItem.ded Z₂ v :: Γ₃)))
@@ -1715,24 +1714,23 @@ end Coalesce
 
 The rule reads an equality constraint and solves it by unification, and the clause gives the same
 dichotomy as `Coalesce`: either the equality mentions no name of the test — and then neither does
-the unifier, whose support *and* images stay inside the two values it compares, so the frame
-travels as it does for the eight rules that never touch the test — or the equality is an item the
-shape lists, and form (a) is the only reading that lists one. There the rule does its work: it
-identifies the test's two variables, and what it leaves is form (b), at whichever of the two the
-mgu keeps. Both happen, which is finding 145 and why `XStandard` reads form (b) at both
-orientations.
+the unifier, whose support *and* images stay inside the two values it compares, so the frame travels
+as it does for the eight rules that never touch the test — or the equality is an item the shape
+lists, and form (a) is the only reading that lists one. There the rule does its work: it identifies
+the test's two variables, and what it leaves is form (b), at whichever of the two the mgu keeps.
+Both happen, which is why `XStandard` reads form (b) at both orientations.
 
-`Constrain` is also where finding 146 comes from: the rule appends `u ∈ 𝒩` on the value it keeps,
-so the form it leaves carries a fourth item — `norm (var x)` at one orientation and `norm (var y)`
-at the other.
+`Constrain` is also where the forms' fourth item comes from: the rule appends `u ∈ 𝒩` on the value
+it keeps, so what it leaves carries one — `norm (var x)` at one orientation and `norm (var y)` at
+the other.
 
-One hypothesis below is not the thesis': **the equality the rule solves is the system's only copy
-of it** (finding 147). The thesis' systems are sets, so the question does not arise; on lists a
-second copy would survive the step as `x =? x`, an item that mentions a name of the test and that
-no form lists, and the system the step leaves would not be standard. No rule of the procedure ever
-*creates* an equality constraint, so the condition holds all along a derivation from an encoded
-initial system — but it is an invariant, and it will have to be carried when the travelling proof
-is assembled along `XStdStar`.
+One hypothesis below is not the thesis': **the equality the rule solves is the system's only copy of
+it**. The thesis' systems are sets, so the question does not arise; on lists a second copy would
+survive the step as `x =? x`, an item that mentions a name of the test and that no form lists, and
+the system the step leaves would not be standard. No rule of the procedure ever *creates* an
+equality constraint, so the condition holds all along a derivation from an encoded initial system —
+but it is an invariant, and it will have to be carried when the travelling proof is assembled along
+`XStdStar`.
 -/
 
 section Constrain
@@ -1798,7 +1796,7 @@ theorem XStdFrame.constrain_away {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {u
 /-- **And the branch where the rule fires at an equality it has already solved.** An equation
 between a variable and itself has the identity for its only most general unifier, so the step
 substitutes nothing and records nothing; all it leaves is the normalisation condition it appends,
-which is spent (finding 147). -/
+which is spent. -/
 theorem XStdFrame.constrain_spent {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {u v : Val S α ι υ}
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hsp : XItem.IsTestSpent (XItem.eq u v : XItem S α ι))
@@ -1835,9 +1833,8 @@ theorem XStdFrame.constrain_spent {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {
 /-- **What `Constrain` leaves when it solves the test's own equality**: form (b), at the variable
 `z` the unifier keeps. Read at an arbitrary pair `z`, `w` of the test's two first-order names — the
 hypotheses say only that the two are those two and that the unifier sends both to `z` — so that one
-application serves both orientations of the mgu, which is finding 145 and why the disjunction
-carries both. The fourth item is the normalisation condition the rule appends, read at `z` as
-everything else is (finding 146). -/
+application serves both orientations of the mgu, which is why the disjunction carries both. The
+fourth item is the normalisation condition the rule appends, read at `z` as everything else is. -/
 theorem xStdB_of_constrain [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {μ : Subst S α α}
     {xs : List (Sigma α)} {z w : α τ}
     (hset : ∀ p : Sigma α, (p = (⟨τ, x⟩ : Sigma α) ∨ p = (⟨τ, y⟩ : Sigma α)) ↔
@@ -1923,7 +1920,7 @@ theorem xStdB_of_constrain [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {μ : S
           rcases hjL with rfl | rfl | rfl
           · exact Or.inl (by rw [XItem.substFo_ded_apply, hμx]; simp)
           · exact Or.inl (by rw [XItem.substFo_ded_apply, hμy]; simp)
-          · -- a second copy of the test's equality, which the rule has just spent (finding 147)
+          · -- a second copy of the test's equality, which the rule has just spent
             refine Or.inr (Or.inl ?_)
             rw [XItem.substFo_eq_apply, hμx, hμy]
             exact ⟨z, rfl, rfl⟩
@@ -3016,8 +3013,8 @@ The criterion reads **form (c)** at its resolved system, and that is not an extr
 three forms only form (c) survives resolution. Form (a) keeps the equality constraint, which a
 resolved system has none of (Definition 4.4's `noEq`), and form (b) keeps two constraints asking for
 the *same* variable, which a *pre*-resolved one does not — its constraints cover disjoint sets of
-variables. What is left is the four readings of form (c), and that is where finding 145's widening
-is finally paid for.
+variables. What is left is the four readings of form (c), and that is where the widening of
+`XStandard` is finally paid for.
 -/
 
 /-- **Two distinct items of a list sit at two distinct positions**, which is how a condition stated
@@ -3116,7 +3113,7 @@ theorem xStdC_of_stdStar_ofCSystemW {Γ₀ : CSystem S α ι} {τ : S.Srt} {x y 
 
 end Capstone
 
-/-! ## Definition 4.7's arity condition travels (finding 157)
+/-! ## Definition 4.7's arity condition travels
 
 `XStdArity` is the clause of Definition 4.7 the three forms leave out: a constraint the test owns
 has **maximal** arity. It is what the forward half spends on the witness' recipe, which has to be
@@ -3430,7 +3427,7 @@ theorem XStdArity.preStar [Nonempty ι] {Γ Δ : XSystem S α ι} {τ : S.Srt} {
 /-- **Definition 4.7's arity clause travels along a standard derivation.** With
 `xStdArity_ofCSystemW` for the base case, the test's constraints are of maximal arity at every
 system the search reaches — which is what `xRecipe_at_of_dedLevel_eq` spends to make the witness'
-recipe legal *at* the surviving constraint and not merely at the system (finding 157). -/
+recipe legal *at* the surviving constraint and not merely at the system. -/
 theorem XStdArity.stdStar [Nonempty ι] {Γ Λ : XSystem S α ι} {R : Rules S α} {τ : S.Srt}
     {X Y x y : α τ} (hok : XSysOk Γ) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hder : XStdStar R Γ Λ) (hstd : XStandard X Y x y Γ) (h : XStdArity X Y Γ) :
@@ -3443,11 +3440,11 @@ theorem XStdArity.stdStar [Nonempty ι] {Γ Λ : XSystem S α ι} {R : Rules S �
       ((hok.stdStar hd).mainStep hstep).wf hxy hrun
       (hstdΔ.mainStep hxy hstep)).discardStar hdisc
 
-/-- **And the arity clause holds at everything the derivation reaches**, from the question chapter
-3 poses: `xStdArity_ofCSystemW` is the base case and `XStdArity.stdStar` the travel. This is
+/-- **And the arity clause holds at everything the derivation reaches**, from the question chapter 3
+poses: `xStdArity_ofCSystemW` is the base case and `XStdArity.stdStar` the travel. This is
 Definition 4.7's `ar(X*) = ar(Y*) = k₀` discharged rather than assumed, and with
 `xRecipe_at_of_dedLevel_eq` it is what makes the witness' recipe legal *at* the test's surviving
-constraint (finding 157). -/
+constraint. -/
 theorem xStdArity_of_stdStar_ofCSystemW [Nonempty ι] {W : ∀ υ : S.Srt, α υ → α υ}
     {R : Rules S α} {Γ₀ : CSystem S α ι} {τ : S.Srt} {x y : α τ} {Λ : XSystem S α ι}
     (hW : WFresh W (Γ₀ ++ sTest x y)) (hwf : SysWF (Γ₀ ++ sTest x y))

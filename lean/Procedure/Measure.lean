@@ -792,12 +792,11 @@ abbrev eSubst (ρ : Subst S α α) (e : Option ((τ : S.Srt) × Term S α τ)) :
 
 /-- **The thesis' `Φ₁` with one recipe kept out.** The frame the phase a `Context-1` step opens
 reads `Rfun*` over is the cut *minus the rule that step created*. Keeping it out of the **frame**,
-rather than out of the cut by an arity side condition, is finding 76: this development
-reconstructs the frame from the system (`xFactsStrat`), where the thesis' `Φ₁σ′` is the image of a
-fixed subset of `Φ`, and the two readings part company exactly at a rule that is not totally
-stratified in the old system while its image is in the new one — which Proposition 4.28(ii)
-permits. With the exclusion inside the frame the inclusion `lem:rfun` rests on is clean and needs
-no arity condition at all. -/
+rather than out of the cut by an arity side condition, is forced: this development reconstructs the
+frame from the system (`xFactsStrat`), where the thesis' `Φ₁σ′` is the image of a fixed subset of
+`Φ`, and the two readings part company exactly at a rule that is not totally stratified in the old
+system while its image is in the new one — which Proposition 4.28(ii) permits. With the exclusion
+inside the frame the inclusion `lem:rfun` rests on is clean and needs no arity condition at all. -/
 def xFactsAway (Γ : XSystem S α ι) (k : ℕ) (e : Option ((τ : S.Srt) × Term S α τ)) :
     Set (XFact S α ι) :=
   {q | q ∈ xFactsStrat Γ ∧ maxpar Γ q.2.1 ≤ k ∧
@@ -895,10 +894,10 @@ end Missing
 
 The thesis justifies the finiteness of `R(λ,Σ,t)` in one sentence — "car d'une part `Φ^S` est fini,
 et d'autre part il existe un nombre fini de `t₂` tels que `t₂λ = t`, puis un nombre fini de `M₂`
-tels que `M₂ ▷_{Φ^S} t₂`" — and these are those two counts (finding 45). The second is the one with
-content: the *instance* a derivation computes says whether the derivation can end with a public
-application and, if it does, what its arguments' instances are, so the count is a structural
-induction on that instance over a finite set of facts. -/
+tels que `M₂ ▷_{Φ^S} t₂`" — and these are those two counts. The second is the one with content: the
+*instance* a derivation computes says whether the derivation can end with a public application and,
+if it does, what its arguments' instances are, so the count is a structural induction on that
+instance over a finite set of facts. -/
 
 section Counting
 
@@ -1009,9 +1008,9 @@ theorem rFinite_support (Γ : XSystem S α ι) (rc : Subst S α α)
   change (⟨q.1, Val.isubst lv p.2.1⟩ : SVal S α ι) = q
   rw [hval₁]
 
-/-- **The third component's finiteness, discharged.** The thesis' two counting arguments
-(finding 45) are `facts_pairs_finite` and `finite_xDed_eq`, so the hypothesis every per-rule lemma
-carries holds of every pair `(λ, Σ)`. -/
+/-- **The third component's finiteness, discharged.** The thesis' two counting arguments are
+`facts_pairs_finite` and `finite_xDed_eq`, so the hypothesis every per-rule lemma carries holds of
+every pair `(λ, Σ)`. -/
 theorem rFinite_all [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : RFinite Γ rc lv :=
   ⟨rFinite_sets i₀ Γ rc lv, rFinite_support Γ rc lv⟩

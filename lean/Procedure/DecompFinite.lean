@@ -13,7 +13,7 @@ file proves it.
 The argument is two steps, and the first carries the content.
 
 **The contexts over a term are finitely many.** A decomposition's `ctx` is a term over *holes that
-are the terms they stand for* (finding 16), and the one condition that ties it to `l` is that
+are the terms they stand for*, and the one condition that ties it to `l` is that
 reading every hole as its term gives `l` back. So a context over `l` is `l` with some occurrences
 of subterms abstracted, and the induction on `l` is immediate: over a variable the only context is
 the bare hole, and over `f(u₁,…,uₙ)` a context is either the bare hole or `f` applied to contexts

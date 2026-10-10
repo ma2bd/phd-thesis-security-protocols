@@ -221,7 +221,7 @@ theorem xLevelsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
 /-- **And the record it applies is legal at the arities**, read at the same shape: this is
 `xRecordOk_coalesce` with the two constraints' positions written as the rule writes them. It is what
 gives the equations a phase carries their total stratification at the system the step leaves
-(`xTotStratEqn_subst`, finding 69). -/
+(`xTotStratEqn_subst`). -/
 theorem xRecordOk_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
     XRecordOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
@@ -238,8 +238,8 @@ theorem xRecordOk_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {
   exact xRecordOk_coalesce hwf hlev
 
 /-- **And so is the excused form of Proposition 4.28 that the step carries**, at the same shape:
-this is `xTotStratBut_coalesce` with the two constraints' positions written as the rule writes
-them, which is how the dispatch of the three lemmas hands the step in (findings 76 and 77). -/
+this is `xTotStratBut_coalesce` with the two constraints' positions written as the rule writes them,
+which is how the dispatch of the three lemmas hands the step in. -/
 theorem xTotStratBut_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
     (hwf' : XSysWF (xSubstSo (oneSubst X₂ (Term.var X₁))
@@ -645,7 +645,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 /-- **A satisfied constraint's derivation, read over the system's own totally stratified rules.**
 This is the global reading of what the thesis' `cor:appl_*` give in restricted form: the third
 conclusion of Corollaries 4.25 to 4.27 says the derivation can be read over a *subset* of the frame,
-which is what `exists_eqns_replace_recipe` is stated over (finding 66). -/
+which is what `exists_eqns_replace_recipe` is stated over. -/
 theorem exists_syn_strat_of_sat {Γ : XSystem S α ι} (hstrat : XTotStratSys Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {Y : α τ} {u : Val S α ι τ}
     (hit : XItem.ded Y u ∈ Γ) :
@@ -1077,7 +1077,7 @@ variable [DecidableEq (Sigma α)]
 /-- **The equations a phase carries**: a list of equations of the system, each one totally
 stratified. This is the thesis' `Ψ` in `Rfun*(λ, Φ₁, Ψ, t)` — the equations the system had *before*
 the main rule that opened the phase, which are the ones Proposition 4.29 covers, the one that rule
-records being in flight until the constraint it created is resolved (finding 69). -/
+records being in flight until the constraint it created is resolved. -/
 structure XEqnsOk (Ψ Γ : XSystem S α ι) : Prop where
   /-- Every item of it is an equation. -/
   isEqn : ∀ it ∈ Ψ, XItem.isEqn it

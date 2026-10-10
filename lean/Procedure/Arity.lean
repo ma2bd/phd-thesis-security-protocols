@@ -602,7 +602,7 @@ theorem XPrec.app {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
 gives every *second-order* variable a recipe legal at that variable's own arity. A parameter needs
 no clause of its own: its image being itself, the first half of `M₁ ⪯ M₂` already bounds the
 parameters `M₁` names by what `M₂` asks for. The thesis states the condition for every variable of
-`M₁`, which for a parameter would read `parlevel(w) ≤ 0` (finding 46 of `PLAN-CH4.md`). -/
+`M₁`, which for a parameter would read `parlevel(w) ≤ 0`. -/
 theorem XPrec.subst {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term S α τ₂} (h : XPrec Γ M₁ M₂)
     (hpars : ∀ p ∈ xPars Γ, σ p.1 p.2 = Term.var p.2)
     (hlevel : ∀ p ∈ M₁.varFinset, p ∉ xPars Γ → maxpar Γ (σ p.1 p.2) ≤ dedLevel Γ p)

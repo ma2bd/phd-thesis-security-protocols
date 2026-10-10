@@ -17,10 +17,10 @@ carries it as an **index** of the relation rather than as an existential: the le
 conclusions are all statements about `ρ`, and a run composes with `compSo`.
 
 `PLAN-CH4.md`'s §4d records how the thesis' statement reads here. The short version: the thesis'
-`𝒳²`, `var²(𝒞₁)` and `var¹(𝒞')` are *roles*, not types, in an encoding with one supply of
-variables per sort (finding 53), and the roles are already separated by an invariant
-(`XPhaseOkBut.sep`) — so `supp(ρ) ⊆ 𝒳²` is read as "`ρ` moves only a constraint's variable or one
-the system does not have", and the partition `𝒞 = 𝒞₀ ⊎ 𝒞₁` as a set of constraint variables.
+`𝒳²`, `var²(𝒞₁)` and `var¹(𝒞')` are *roles*, not types, in an encoding with one supply of variables
+per sort, and the roles are already separated by an invariant (`XPhaseOkBut.sep`) — so
+`supp(ρ) ⊆ 𝒳²` is read as "`ρ` moves only a constraint's variable or one the system does not have",
+and the partition `𝒞 = 𝒞₀ ⊎ 𝒞₁` as a set of constraint variables.
 -/
 
 open Preliminaires Specification
@@ -522,12 +522,12 @@ theorem XNoUnifStep.recordOk {Δ Θ : XSystem S α ι} {ρ' : Subst S α α} (hw
       (by simpa using (xLevelsOk_project (μ := Term.idSubst) (M := M) (xs := xs) hwf))
     simpa using h1
 
-/-- **A step does not raise the arity of a variable it keeps as a variable.** This is the
-inequality `ar(Yρ) ≤ ar(Y)` that `lem:term_princ`'s endgame reads its dichotomy off (finding 85),
-and it is generic: the record's own `XRecordOk` bounds the arity of what it puts at a constraint by
-that constraint's, and at anything else the record is the identity, so the question is only whether
-the step *introduces* the variable — which it does only for `Imitate`'s fresh ones, which are
-outside the system altogether. -/
+/-- **A step does not raise the arity of a variable it keeps as a variable.** This is the inequality
+`ar(Yρ) ≤ ar(Y)` that `lem:term_princ`'s endgame reads its dichotomy off, and it is generic: the
+record's own `XRecordOk` bounds the arity of what it puts at a constraint by that constraint's, and
+at anything else the record is the identity, so the question is only whether the step *introduces*
+the variable — which it does only for `Imitate`'s fresh ones, which are outside the system
+altogether. -/
 theorem levStep_of_recordOk {Δ Θ : XSystem S α ι} {ρ' : Subst S α α}
     (hstep : XNoUnifStep Δ ρ' Θ) (hrec : XRecordOk Δ Θ ρ') {q : Sigma α} (hq : q ∈ xVars Δ)
     {x : α q.1} (hx : ρ' q.1 q.2 = Term.var x) :
@@ -722,9 +722,9 @@ theorem supp_subset_xVars_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S 
           (mem_xDed_of_noUnifStep_supp hstep hc))))
 
 /-- **So a variable the run never reaches is fixed by the record.** This is clause 2 of the `Qadd`
-transport (finding 101), and it is where the thesis' reservation of `𝒴` enters: the binders of
-`∀Z̄. M ⋈ N` are taken from a family fixed once, and the clause to state is that the derivation
-never invents one of its names — after which the record fixes them, and the equations transport. -/
+transport, and it is where the thesis' reservation of `𝒴` enters: the binders of `∀Z̄. M ⋈ N` are
+taken from a family fixed once, and the clause to state is that the derivation never invents one of
+its names — after which the record fixes them, and the equations transport. -/
 theorem fix_of_not_mem_xVars {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (h : XNoUnifStar Γ ρ Δ)
     {p : Sigma α} (hp : p ∉ xVars Δ) : ρ p.1 p.2 = Term.var p.2 := by
   by_contra hc
@@ -783,8 +783,8 @@ theorem fix_of_not_mem_xDed {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (h : 
 **derived** for the equations the system already carries: a binder is introduced by its own
 equation, a well-formed system introduces each variable once, so a binder is not a constraint's
 variable — and the record moves nothing else the system has. The reservation is therefore needed
-only for the family `Qadd`'s two `Context` clauses draw *their* binders from (finding 103), which
-sits in no system. -/
+only for the family `Qadd`'s two `Context` clauses draw *their* binders from, which sits in no
+system. -/
 theorem fix_binders_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (hwf : XSysWF Γ)
     (h : XNoUnifStar Γ ρ Δ) {Zs : List (Sigma α)} {τ : S.Srt} {A B : Term S α τ}
     (hit : XItem.eqn Zs A B ∈ Γ) {p : Sigma α} (hp : p ∈ Zs) :
@@ -855,8 +855,8 @@ theorem xSolvedSo_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
 /-- **A step that resolves no tracked constraint keeps the tracked ones where they are.** Each of
 the three rules changes the list of constraints at one position — deleting the one it resolves, or
 replacing it by a block there — so a list of constraints that the step's records do **not** mention
-stays a sublist of what the step leaves (finding 112). Reading the condition off the records rather
-than off the substitution is what makes it monotone along a run. -/
+stays a sublist of what the step leaves. Reading the condition off the records rather than off the
+substitution is what makes it monotone along a run. -/
 theorem dedList_sublist_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
     (hstep : XNoUnifStep Γ ρ Δ) {K : List (Sigma α)} (hK : K.Sublist (xDedList Γ))
     (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) : K.Sublist (xDedList Δ) := by
@@ -1089,7 +1089,7 @@ theorem xDedAfter_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α} {
 
 
 /-- **And a whole run preserves it.** With it and the sublist invariant, the fourth part of the
-endgame's list equality is an induction and nothing more (finding 112). -/
+endgame's list equality is an induction and nothing more. -/
 theorem xDedAfter_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
     (h : XNoUnifStar Γ ρ Δ) (hwf : XSysWF Γ) (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ)
     (hK : K.Sublist (xDedList Γ)) (hafter : XDedAfter K Γ) : XDedAfter K Δ := by
@@ -1152,9 +1152,9 @@ structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α
   variables a later `Imitate` invents miss it. -/
   img : ∀ p ∈ xVars Γ, p ∉ V → ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
     (⟨p.1, x⟩ : Sigma α) ∈ xVars Δ
-  /-- And it does not raise the arity, which is the inequality `lem:term_princ`'s endgame reads
-  its dichotomy off: either every arity is kept, and the record is an invertible well-formed
-  renaming, or one of them strictly drops (finding 85). -/
+  /-- And it does not raise the arity, which is the inequality `lem:term_princ`'s endgame reads its
+  dichotomy off: either every arity is kept, and the record is an invertible well-formed renaming,
+  or one of them strictly drops. -/
   lev : ∀ p ∈ xVars Γ, p ∉ V → ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
     dedLevel Δ (⟨p.1, x⟩ : Sigma α) ≤ dedLevel Γ p
   /-- **(i)** and the shape: every item of `Σ` that is not a constraint reappears in `Δ` with its
@@ -1164,16 +1164,16 @@ structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α
   cov : xCovered Δ ⊆ xCovered Γ
   /-- **(iv)**, the half the endgame's comparison with `Σρ` needs: the constraints of `𝒞₀` do not
   merely stay pre-resolved, they **survive** — each reappears in `Δ` at the image of its variable,
-  asking for the same value. This is the thesis' `𝒞₀ρ ⊆ 𝒞₂` (finding 105), and `Coalesce` is the
-  case with content: the record sends the resolved constraint's variable to one that asks for the
-  very same value. -/
+  asking for the same value. This is the thesis' `𝒞₀ρ ⊆ 𝒞₂`, and `Coalesce` is the case with
+  content: the record sends the resolved constraint's variable to one that asks for the very same
+  value. -/
   dedImg : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
     (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, ρ τ X = Term.var x ∧ XItem.ded x t ∈ Δ
   /-- **And the constraints it keeps, it keeps where they were**: a list `K` of constraints of `Σ`
   outside `𝒞₁` whose own creations come last in their zone (`XDedAfter`) and whose arities the run
   has *all* kept is a list the run never records &mdash; so the record is the identity on them, and
-  they are still constraints of what it leaves. This is finding 112's exclusions, and it is what
-  turns `𝒞₂ = 𝒞₀ρ` as a set into the equality **in order** that the subsumption needs. -/
+  they are still constraints of what it leaves. These are the endgame's exclusions, and they are
+  what turns `𝒞₂ = 𝒞₀ρ` as a set into the equality **in order** that the subsumption needs. -/
   dedTrack : ∀ K : List (Sigma α), K.Sublist (xDedList Γ) → (∀ p ∈ K, p ∉ V) →
     (∀ p ∈ K, p ∉ xSolvedSo Γ) → XDedAfter K Γ → (xDedList Γ).Nodup →
     (∀ p ∈ K, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
@@ -1787,7 +1787,7 @@ theorem XNoUnifOk.stepCoalesceNew [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
                 simpa [XItem.dedVar] using congrArg XItem.dedVar heq'
               · exact List.mem_append_right _ (List.mem_cons_of_mem _
                   (List.mem_append_right _ (List.mem_cons_of_mem _ he')))
-  · -- **and the tracked constraints stay put**, which is finding 112's one real exclusion: the
+  · -- **and the tracked constraints stay put**, which is the one exclusion with content: the
     -- constraint this rule resolves is *not* one of them. Its arity is the one the constraint the
     -- rule keeps carries — the step moves none, and the kept one stands first, so no arity
     -- separates them — and `XDedAfter` would then put the tracked constraint before the kept
@@ -1945,11 +1945,11 @@ theorem exists_noUnifOk_of_step [Kinds S] [Nonempty ι] {V : Set (Sigma α)}
 
 
 /-- **The record of a unification-free run fixes every variable the values mention.** This is the
-first of the two clauses the `Qadd` transport needs (finding 101), and it is free: conclusion (ii)
-says the record moves only a constraint's variable or one no value mentions, and §4.1's separation
-of the kinds of variable — carried as `XPhaseOkBut.sep` — says a value's variable is never a
-constraint's. Where the thesis gets the clause from `supp(ρ) ⊆ 𝒳²` by typing, this encoding gets
-it from an invariant it carries anyway. -/
+first of the two clauses the `Qadd` transport needs, and it is free: conclusion (ii) says the record
+moves only a constraint's variable or one no value mentions, and §4.1's separation of the kinds of
+variable — carried as `XPhaseOkBut.sep` — says a value's variable is never a constraint's. Where the
+thesis gets the clause from `supp(ρ) ⊆ 𝒳²` by typing, this encoding gets it from an invariant it
+carries anyway. -/
 theorem fix_xValVars_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
     (h : XNoUnifOk V Γ ρ Δ V') (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     {p : Sigma α} (hp : p ∈ xValVars Γ) : ρ p.1 p.2 = Term.var p.2 := by
@@ -1970,10 +1970,9 @@ variable [DecidableEq (Sigma α)] [Finite ι]
 `ρ|var(Σ)−{Y₁,…,Y_p}` to be a well-formed invertible renaming (procedure.tex:7288–7290) and both
 `XSubsumes` and the `Qadd` transport ask for a global `Ren`; the two are the same thing here. The
 record is a variable map on the variables outside `𝒞₁` (`ren`) and injective there (`inj`), so it
-extends (`exists_renInv_of_injOn_fix`), and the extension **fixes everything the run never
-reaches** — which is the form finding 103's two reservations are stated in: a name outside
-`var*(Σ₁)` and outside `var*(Σ₂)` is left alone, the images of the record landing in the second
-(`img`). -/
+extends (`exists_renInv_of_injOn_fix`), and the extension **fixes everything the run never reaches**
+— which is the form the two reservations are stated in: a name outside `var*(Σ₁)` and outside
+`var*(Σ₂)` is left alone, the images of the record landing in the second (`img`). -/
 theorem exists_ren_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι}
     {ρ₀ : Subst S α α} (h : XNoUnifOk V Γ ρ₀ Δ V') :
     ∃ ρ σ : Ren S α, RenInv ρ σ ∧
@@ -2080,9 +2079,8 @@ theorem xDedNorm_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
 
 /-- **Every constraint of the system a run starts from is derivable in the system it reaches**, by
 the image of its own variable — the derivation the two `Context` clauses of `Qadd` ask for at the
-`yⱼ` (finding 104(2)): the rule puts the fresh `Yⱼ` there and adds the constraint `Yⱼ ▷? yⱼμ`, and
-the pre-resolution phase that follows resolves it, which is this statement read at that
-constraint. -/
+`yⱼ`: the rule puts the fresh `Yⱼ` there and adds the constraint `Yⱼ ▷? yⱼμ`, and the pre-resolution
+phase that follows resolves it, which is this statement read at that constraint. -/
 theorem xDedNorm_ded_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
     (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XNoUnifStar Γ ρ Δ)
     {τ : S.Srt} {Y : α τ} {u : Val S α ι τ} (hit : XItem.ded Y u ∈ Γ) :
@@ -2387,7 +2385,7 @@ and a well-formed system asks for one value per variable — so the covered vari
 constraint and the two sets have the same size.
 
 This is the counting the thesis' `card(𝒞₂) = card(𝒞₀')` rests on, the step that turns
-`var¹(𝒞₂) = var¹(𝒞ρ)` into `𝒞₂ = 𝒞ρ` (finding 104(2)). -/
+`var¹(𝒞₂) = var¹(𝒞ρ)` into `𝒞₂ = 𝒞ρ`. -/
 theorem ncard_xDed_eq_xCovered {Γ : XSystem S α ι} (hwf : XSysWF Γ)
     (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
       ∃ x : α τ, t = fun _ => Term.var x)
@@ -2579,9 +2577,9 @@ theorem exists_ded_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι}
   exact ⟨p.2, hs, hp.2, (hg p hp.1 hp.2).1⟩
 
 /-- **And so the constraints of the target are `𝒞₀`'s, in order** — the endgame's list equality at
-the constraints, which is finding 112 closed. `K` is `𝒞₀` read as a list: a sublist of the start's
-constraints holding exactly those outside `𝒞₁`, which at a pre-resolved start is the whole list and
-in the endgame is the start's own constraints, the `Context` step's block being `𝒞₁`.
+the constraints, closed. `K` is `𝒞₀` read as a list: a sublist of the start's constraints holding
+exactly those outside `𝒞₁`, which at a pre-resolved start is the whole list and in the endgame is
+the start's own constraints, the `Context` step's block being `𝒞₁`.
 
 Three of the four parts say where the constraints of `K` can be: they keep their positions
 (`dedList_sublist_of_noUnifStar`), they come last in their arity zone (`xDedAfter_of_noUnifStar`),
@@ -2679,7 +2677,7 @@ What the step must supply is five readings of "the step added nothing that survi
 values are the old ones (`hvalΓ`), its items include the old ones (`hsub0`), a rule of its target
 whose image survives the `Discard` phase was already there (`hknow0` — the rule `Context-1` adds is
 the one the phase removes), a constraint outside `V` was already there (`hded0`), and `V` itself
-avoids `Γ₀` (`hfresh`). The last two hypotheses are finding 103's reservations, in the form
+avoids `Γ₀` (`hfresh`). The last two hypotheses are the two reservations, in the form
 `exists_ren_of_noUnifOk` discharges them: a name the run never reaches. -/
 theorem xQadd_le_of_run [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
     {R : Rules S α} (hR : R.Finite) (hsubt : SubtermProperty R)
@@ -2827,13 +2825,12 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Fintype ι]
 every variable `var*(Σ)` reads — and is then the invertible well-formed renaming whose existence
 contradicts the derivation's stopping condition — or `sar` strictly drops.
 
-This is finding 85's dichotomy with everything the run supplies discharged. The thesis reads it off
+This is the renaming dichotomy with everything the run supplies discharged. The thesis reads it off
 `var*(Σ₂') = var*(Σ)ρ` (procedure.tex:7290–7297), which this encoding does not give: `var*` is read
-at **every** second-order record, so a constraint the run resolves leaves its variable behind
-(finding 107). What replaces the equality is `arity_eq_or_xSar_lt_of_zero`'s hypothesis, and
-`exists_ded_of_noUnifOk` — the thesis' `𝒞₂ = 𝒞₀ρ` — is exactly what discharges it: a variable of
-`var*(Σ₂')` that is **not** an image is no constraint of `Σ₂'`, so its arity is `0` and the sum does
-not see it.
+at **every** second-order record, so a constraint the run resolves leaves its variable behind. What
+replaces the equality is `arity_eq_or_xSar_lt_of_zero`'s hypothesis, and `exists_ded_of_noUnifOk` —
+the thesis' `𝒞₂ = 𝒞₀ρ` — is exactly what discharges it: a variable of `var*(Σ₂')` that is **not** an
+image is no constraint of `Σ₂'`, so its arity is `0` and the sum does not see it.
 
 As at `qadd`, the system compared with is the one the **step** started from. What the step must
 supply is three readings of "the step added nothing that survives": a constraint of its target
@@ -2902,12 +2899,11 @@ end SarRun
 
 /-! ### Pulling the endgame's hypotheses back along a run
 
-The exclusions of finding 112 are an induction on the run, and `lem:preres_nounif`'s clauses are
-stated at the run's **end**. Each of the three the argument uses pulls back to a prefix, which is
-what lets the induction go through: an application stays an application under any further
-substitution, so a variable image at the end was one all along; two images that agree at a prefix
-agree at the end; and an arity that is already right at the end was right at every point, arities
-only falling. -/
+The endgame's exclusions are an induction on the run, and `lem:preres_nounif`'s clauses are stated
+at the run's **end**. Each of the three the argument uses pulls back to a prefix, which is what lets
+the induction go through: an application stays an application under any further substitution, so a
+variable image at the end was one all along; two images that agree at a prefix agree at the end; and
+an arity that is already right at the end was right at every point, arities only falling. -/
 
 /-- **A variable image at the end was a variable image all along.** -/
 theorem exists_var_of_compSo {ρ ρ' : Subst S α α} {τ : S.Srt} {y : α τ} {x : α τ}
@@ -3023,7 +3019,7 @@ section FrameRun
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **And neither does a run of the pre-resolution rules change it**, beyond substituting the
-recipes: each of the three rules inserts and deletes constraints and records only (finding 112). -/
+recipes: each of the three rules inserts and deletes constraints and records only. -/
 theorem xFrameList_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
     (h : XNoUnifStep Γ ρ Δ) : xFrameList Δ = xSubstSo ρ (xFrameList Γ) := by
   cases h with
@@ -3105,8 +3101,8 @@ theorem keptList_sublist_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S �
       xKeptList_cons_slack K (rfl : XItem.isSlack (XItem.solSo X M) = true)]
     exact List.Sublist.refl _
 
-/-- **And so does a whole run.** The condition is read at the run's end, as everywhere in finding
-112: records only accumulate. -/
+/-- **And so does a whole run.** The condition is read at the run's end, as everywhere in the
+endgame: records only accumulate. -/
 theorem keptList_sublist_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
     (h : XNoUnifStar Γ ρ Δ) {K : List (Sigma α)} (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) :
     (xSubstSo ρ (xKeptList K Γ)).Sublist (xKeptList K Δ) := by
@@ -3118,7 +3114,7 @@ theorem keptList_sublist_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S �
       hres p hp (xSolvedSo_of_noUnifStep hstep hc))).trans
       (keptList_sublist_of_noUnifStep hstep hres)
 
-/-- **What `≥` compares, in order** — finding 112's conclusion in the one shape the subsumption
+/-- **What `≥` compares, in order** — the endgame's list equality in the one shape the subsumption
 order reads. `xDropSlack` is a single list, interleaving the rules of `Φ` with the constraints, so
 the two part-equalities do not compose into it directly: what does is the run's **sublist**
 (`keptList_sublist_of_noUnifStar`) together with a **count**, and the count is exactly what the two
@@ -3190,10 +3186,9 @@ that opened the phase started from.
 
 `hkept` is what that step contributes — `xKeptList_context₂` and `xKeptList_relate` give it for the
 two rules that add no rule of `Φ`, and `Context-1` gives it at the one-step target of the `Discard`
-that takes its own rule away again (finding 108's clause (3), spent exactly once). Everything else
-is the run's: the list equality (`xDropSlack_eq_of_noUnifOk`), the record's being the identity on
-`Σ` (`fix_of_noUnifOk_of_mem_xVars`), and the slack items' survival
-(`mem_of_slack_of_noUnifOk`). -/
+that takes its own rule away again, spent exactly once. Everything else is the run's: the list
+equality (`xDropSlack_eq_of_noUnifOk`), the record's being the identity on `Σ`
+(`fix_of_noUnifOk_of_mem_xVars`), and the slack items' survival (`mem_of_slack_of_noUnifOk`). -/
 theorem xSubsumes_of_noUnifOk [Nonempty ι] [Finite ι] {V V' : Set (Sigma α)}
     {Γ₀ Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
     (hwf : XSysWF Γ) (hwfΔ : XSysWF Δ) (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
@@ -3460,11 +3455,11 @@ theorem context₂_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} 
 
 /-- **The four readings `Context-1`'s block gives for free.** Everything `context₂_readings` says
 holds of `Context-1`'s block too, except at the two readings that mention the rule the step adds:
-the values (which need the step's premise on `r`) and the rules themselves (which need
-finding 104(3)'s hypothesis). The other four — that the step's fresh constraint variables are new,
-that the old items survive, that a constraint outside them is an old one, and that the new ones ask
-only for variables of the reused rules' values — ask nothing of the added rule at all. This is what
-lets the **seventh** component close at `Context-1` outright while the sixth waits (finding 107). -/
+the values (which need the step's premise on `r`) and the rules themselves (which need the added
+rule to be gone again). The other four — that the step's fresh constraint variables are new, that
+the old items survive, that a constraint outside them is an old one, and that the new ones ask only
+for variables of the reused rules' values — ask nothing of the added rule at all. This is what lets
+the **seventh** component close at `Context-1` outright while the sixth waits. -/
 theorem context₁_readings_free [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α} {r : Term S α τ₀}
@@ -3574,13 +3569,13 @@ value is the rule's right-hand side, whose variables the step's own premise puts
 so it is a system term too — and the one reading that does not come for free is that the rule
 itself is not an old rule, which is what the `Discard` phase has to supply.
 
-`hadded` is **clause (3) of §4.3.5's definition of standard derivations, localised** (finding 108):
-`Discard` goes to the most recently added rules first, so the phase that closes this one removes
-the rule the step added before any other — and the thesis spends that clause at exactly this point
-("par définition des dérivations standard, deux cas sont donc possibles", procedure.tex:7212–7217).
-It is a side condition on derivations, discharged where they are built, not something the endgame
-proves; and the sentence the thesis offers in its place — that the added rule "stays discardable
-while it is present" — is false, which is why the clause is needed and not merely convenient. -/
+`hadded` is **clause (3) of §4.3.5's definition of standard derivations, localised**: `Discard` goes
+to the most recently added rules first, so the phase that closes this one removes the rule the step
+added before any other — and the thesis spends that clause at exactly this point ("par définition
+des dérivations standard, deux cas sont donc possibles", procedure.tex:7212–7217). It is a side
+condition on derivations, discharged where they are built, not something the endgame proves; and the
+sentence the thesis offers in its place — that the added rule "stays discardable while it is
+present" — is false, which is why the clause is needed and not merely convenient. -/
 theorem context₁_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α} {r : Term S α τ₀}
@@ -3909,7 +3904,7 @@ theorem xKeptList_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l
   exact hμ p (mem_xVars_of_mem_xValVars (Set.mem_biUnion (xKeptList_subset hit) hp'))
 
 /-- **And `Context-1` leaves it alone but for the rule it derives**, which sits at the block's own
-place — the one item finding 108's clause (3) then takes away again. -/
+place — the one item the phase's `Discard` then takes away again. -/
 theorem xKeptList_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
     {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α}
@@ -3990,11 +3985,10 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {R : Rules S α} {μ : 
   {xs : List (Sigma α)}
 
 /-- **`Context-2`'s sixth component**: `qadd` does not rise across a `Context-2` step, the
-pre-resolution phase that follows it and the `Discard`s that close it. This is
-`lem:term_princ`'s endgame at `qadd`, in the branch where the fifth component has not dropped —
-where the unifier therefore fixes the system's variables (finding 106's first branch) and the step
-is a pure insertion, so that the five readings `xQadd_le_of_run` asks for are the step's own
-premises. -/
+pre-resolution phase that follows it and the `Discard`s that close it. This is `lem:term_princ`'s
+endgame at `qadd`, in the branch where the fifth component has not dropped — where the unifier
+therefore fixes the system's variables and the step is a pure insertion, so that the five readings
+`xQadd_le_of_run` asks for are the step's own premises. -/
 theorem xQadd_le_context₂ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
     (hR : R.Finite) (hsubt : SubtermProperty R)
     {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ}
@@ -4045,8 +4039,8 @@ theorem xQadd_le_context₂ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Inf
 pre-resolution phase that follows it and the `Discard`s that close it. Everything is `Context-2`'s
 (`xQadd_le_context₂`) but the rule the step adds, and what is asked of it is the one thing the
 thesis spends two pages on: that it is gone from the system the endgame compares with `Σρ`
-(`hadded`). Findings 104(3) and 108 record what that costs — it is the thesis' clause (3) on
-standard derivations, read at the one rule the endgame reads it at. -/
+(`hadded`). What that costs is the thesis' clause (3) on standard derivations, read at the one rule
+the endgame reads it at. -/
 theorem xQadd_le_context₁ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
     (i₀ : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ}
@@ -4148,7 +4142,8 @@ Everything `arity_eq_or_xSar_lt_of_run` asks is the step's own premises, three o
 the sixth component (`context₂_readings`) and the fourth being that the step moves no arity the old
 system's variables carry (`dedLevel_context₂`): its block publishes no parameter, and the only
 constraints it adds are the fresh `Yⱼ`. Unlike the sixth component this needs **no** hypothesis
-about the rules, so `Context-1` will come out the same way: finding 107 records why. -/
+about the rules, so `Context-1` will come out the same way, `sar` summing arities and never looking
+at the rules. -/
 theorem arity_eq_or_xSar_lt_context₂ [Nonempty ι] [Subsingleton ι]
     {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
@@ -4191,9 +4186,9 @@ theorem arity_eq_or_xSar_lt_context₂ [Nonempty ι] [Subsingleton ι]
 /-- **`Context-1`'s seventh component, closed outright.** `Context-1` differs from `Context-2` in
 the rule it adds, and the seventh component never looks at the rules: `sar` sums the arities of the
 constraints' variables, and `𝒞₂ = 𝒞₀ρ` is what bounds those. So the hypothesis the sixth component
-cannot shake — that the added rule is gone from the system compared with `Σρ`, finding 104(3) —
-does not appear here, and the four readings `context₁_readings_free` gives for free are all the
-step has to supply. -/
+cannot shake — that the added rule is gone from the system compared with `Σρ` — does not appear
+here, and the four readings `context₁_readings_free` gives for free are all the step has to
+supply. -/
 theorem arity_eq_or_xSar_lt_context₁ [Nonempty ι] [Subsingleton ι]
     {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
@@ -4469,7 +4464,7 @@ end RelatePrinc
 The case has the same shape as `Relate`'s, and the only piece that is its own is the subsumption:
 the step inserts a block, and what `≥` compares has to come out of the comparison. The block's
 constraints are `𝒞₁` here — the set `V` the run's invariant is indexed by — and they are gone from
-`Σ₂` by the counting, which is finding 112 at this rule.
+`Σ₂` by the counting, which is the endgame's list equality at this rule.
 -/
 
 section Context2Princ
@@ -4562,12 +4557,12 @@ either the measure drops across the step and its priority phase, or the system t
 pre-resolved is subsumed by the one the step started from, which a standard derivation's stopping
 condition forbids.
 
-The four arguments the shared skeleton asks for: the five main components
-(`xTermMain_context₂` composed with the tail's bundle), the sixth (`xQadd_le_context₂`, on finding
-108's clause (3), vacuous here), the seventh's dichotomy (`arity_eq_or_xSar_lt_context₂`), and the
-subsumption its first branch builds (`xSubsumes_context₂`). The step's own readings — that the
-unifier fixes everything the system had, and what its block contributes — are read off its premises
-by `context₂_insert_data` and `context₂_readings`, so they are not hypotheses here. -/
+The four arguments the shared skeleton asks for: the five main components (`xTermMain_context₂`
+composed with the tail's bundle), the sixth (`xQadd_le_context₂`, whose condition on the added rule
+is vacuous here), the seventh's dichotomy (`arity_eq_or_xSar_lt_context₂`), and the subsumption its
+first branch builds (`xSubsumes_context₂`). The step's own readings — that the unifier fixes
+everything the system had, and what its block contributes — are read off its premises by
+`context₂_insert_data` and `context₂_readings`, so they are not hypotheses here. -/
 theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype ι]
     [∀ τ' : S.Srt, Infinite (α τ')] (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ' : S.Srt) → Term S α τ'}
@@ -4645,14 +4640,14 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
     rcases hsuppl (exists_matcher_context₂ i hR d hproper hRmem hnorm hrules hunif hnarrstep
         (by omega)) with hs | hlt
     · exact himg_of_supp_lsVars d i hs hqfresh hrules hunif
-    · -- the step dropping the fifth component is the other branch of finding 130's dichotomy, and
+    · -- the step dropping the fifth component is the other branch of the unifier's dichotomy, and
       -- the phase cannot raise it back: so this branch is empty here
       exfalso
       have h5 := xNres_le_of_preStar i hphase
       have h6 := (xTermPre_of_discardStar (R := R) (i := i) hdis).nres
       omega
   -- in the branch where the fifth component has not moved, the step's unifier fixes every variable
-  -- the system's own values mention: this is where finding 116's `hμnres` comes from, and it is
+  -- the system's own values mention: this is where the `hμnres` reading comes from, and it is
   -- what the step's five readings take as their input
   have hμnres : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i →
       xNmatch R Δ' i = xNmatch R (Γ₁ ++ Γ₂) i → xNres Δ' = xNres (Γ₁ ++ Γ₂) →
@@ -4704,12 +4699,12 @@ end Context2Princ
 
 /-! ## `lem:subst_phiN`'s second half along a phase
 
-`Context-1`'s fourth component needs the rules of `Φ'^{𝒩'}` pulled back to rules of `Φ^𝒩`, and
-the thesis gets that from the **first** component alone: "comme nous avons supposé
-`narr(Σ₂)=narr(Σ₁)=narr(Σ)`, on a `(Φσ₂)^{𝒩₂} ⊆ (Φ₂)^{𝒩₂} ⊆ (Φ^𝒩)σ₂`"
-(procedure.tex:7240–7251). Finding 117 records what the development had instead: a pullback along
-the *unification-free* run, which is a cleaner statement but needs the **fifth** component's
-equality — and the cascade reads the fourth before the fifth.
+`Context-1`'s fourth component needs the rules of `Φ'^{𝒩'}` pulled back to rules of `Φ^𝒩`, and the
+thesis gets that from the **first** component alone: "comme nous avons supposé
+`narr(Σ₂)=narr(Σ₁)=narr(Σ)`, on a `(Φσ₂)^{𝒩₂} ⊆ (Φ₂)^{𝒩₂} ⊆ (Φ^𝒩)σ₂`" (procedure.tex:7240–7251).
+What the development had instead was a pullback along the *unification-free* run, which is a cleaner
+statement but needs the **fifth** component's equality — and the cascade reads the fourth before the
+fifth.
 
 So here is the pullback the thesis uses: along one pre-resolution step, and then along a whole
 priority phase, conditional on the first component only. A step carries two substitutions — its
@@ -4740,8 +4735,8 @@ record, value through its unifier — and the value is a node of `𝒩` there to
 `Coalesce` and `Imitate` apply no unifier at all, so for them the value is unmoved and `𝒩` is the
 same set; `Project` is the case with content, and it is exactly `lem:subst_phiN`'s second half,
 whose hypothesis is that the first component has not moved. What makes the narrowable terms of the
-new system the narrowed ones is §4.1's convention on the unifier (`XMguClosed`, finding 89), which
-enters as `hcl`. -/
+new system the narrowed ones is §4.1's convention on the unifier (`XMguClosed`), which enters as
+`hcl`. -/
 theorem exists_xRule_of_xStep (i : ι) {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ))
     (heq : xNarr R Δ i = xNarr R Γ i) :
     ∃ ρ ν : Subst S α α, ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
@@ -4829,10 +4824,10 @@ end RulePull
 
 `Context-1` differs from `Context-2` in one item — the rule it derives — and that difference is
 where its case is built: not at `Σ₂` but at the **one-step target of the `Discard` that takes that
-rule away again** (finding 112), which is finding 108's clause (3) spent exactly once. The splice
-needs the rule's **position** and not merely the item: deleting one occurrence of the same item at
-two positions of a list gives two different lists, and a `know` item binds nothing, so
-well-formedness does not make the rules distinct. The position enters as a length.
+rule away again**, spent exactly once. The splice needs the rule's **position** and not merely the
+item: deleting one occurrence of the same item at two positions of a list gives two different lists,
+and a `know` item binds nothing, so well-formedness does not make the rules distinct. The position
+enters as a length.
 -/
 
 section Context1Princ
@@ -4847,9 +4842,9 @@ reading, generic because the phase's record and unifier are whatever the phase m
 Unlike that reading this needs **nothing of the step's unifier but its idempotence**: the old part
 of the target is the old system's items substituted, whatever the unifier does to them
 (`mem_know_of_mem_block₁`), and the block's one rule is the step's own, which `hadded` excuses. That
-is what lets the fourth component be read before the fifth (finding 117), the thesis reading it off
-the first alone — and the idempotence it does ask for is free from the rule
-(`fix_of_mem_varFinset_of_supp`), so no convention enters here. -/
+is what lets the fourth component be read before the fifth, the thesis reading it off the first
+alone — and the idempotence it does ask for is free from the rule (`fix_of_mem_varFinset_of_supp`),
+so no convention enters here. -/
 theorem know_of_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ Δ' : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α}
@@ -4877,11 +4872,11 @@ theorem know_of_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l
     exact (Val.isubst_diag_eq_self fun q hq => fix_of_mem_vars_isubst hμfix hq).symm
 
 /-- **Every rule of `Φ'^{𝒩'}` at the end of `Context-1`'s phase is an old rule of `Φ^𝒩`** — the
-fourth component's hypothesis, read where the thesis reads it (finding 98(b)): at the phase's end,
-where the rule the step added is gone. Two legs: the phase's own pullback, which is
-`lem:subst_phiN` along the whole priority run and is conditional on the **first** component alone
-(`exists_xRule_of_prioStar`), and the step's, where the block's one rule is excused
-(`know_of_context₁`). The composite substitution is the step's unifier followed by the phase's. -/
+fourth component's hypothesis, read where the thesis reads it: at the phase's end, where the rule
+the step added is gone. Two legs: the phase's own pullback, which is `lem:subst_phiN` along the
+whole priority run and is conditional on the **first** component alone (`exists_xRule_of_prioStar`),
+and the step's, where the block's one rule is excused (`know_of_context₁`). The composite
+substitution is the step's unifier followed by the phase's. -/
 theorem exists_xRule_context₁ [Subsingleton ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
     {l r : Term S α τ₀} {d : Decomp l} {Γ₁ Γ₂ Δ' : XSystem S α ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
@@ -4953,10 +4948,9 @@ theorem xNmatch_le_context₁ [Subsingleton ι] (i : ι) (hR : R.Finite) {τ₀ 
 
 /-- **`Context-1`'s branch data**: in the branch where the first *and* the fourth components have
 not moved, each `tᵢ` is an instance of `lᵢ`. Same two components as at `Context-2`
-(`exists_matcher_context₂`, findings 118 and 122), read at the **phase's end**, which is where this
-rule's fourth component is read at all (finding 98) — so the substitution the pullback goes through
-is the step's unifier **then** the phase's, and the identity `tᵢμ = lᵢμ` survives being substituted
-again. -/
+(`exists_matcher_context₂`), read at the **phase's end**, which is where this rule's fourth
+component is read at all — so the substitution the pullback goes through is the step's unifier
+**then** the phase's, and the identity `tᵢμ = lᵢμ` survives being substituted again. -/
 theorem exists_matcher_context₁ [Subsingleton ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
     {l r : Term S α τ₀} {d : Decomp l} (hproper : d.Proper)
     (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) {Γ₁ Γ₂ Δ' : XSystem S α ι}
@@ -5000,12 +4994,12 @@ theorem exists_matcher_context₁ [Subsingleton ι] (i : ι) (hR : R.Finite) {τ
       (List.mem_append_left _ (List.mem_append_left _ hq))) ?_
   rw [Term.subst_compSo, Term.subst_compSo, subst_val_eq_of_mem_ls hunif hq]
 
-/-- **`Context-1`'s five main components**, for the step **and its phase** together — which is
-where they have to be read, the fourth one not holding at the step at all (finding 98(b)): the rule
-the step adds puts a pair into `Nmatch`, and only the `Discard` that takes the rule away again
-brings it back down. The other four compose as everywhere else, the step's with the tail's, and the
-third goes through the thesis' detour `Σ₁'` — the block cut at its rule — which is why its three
-hypotheses are read there. -/
+/-- **`Context-1`'s five main components**, for the step **and its phase** together — which is where
+they have to be read, the fourth one not holding at the step at all: the rule the step adds puts a
+pair into `Nmatch`, and only the `Discard` that takes the rule away again brings it back down. The
+other four compose as everywhere else, the step's with the tail's, and the third goes through the
+thesis' detour `Σ₁'` — the block cut at its rule — which is why its three hypotheses are read
+there. -/
 theorem xTermMain_context₁ [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finite)
     {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) {Γ₁ Γ₂ Δ' : XSystem S α ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
@@ -5178,7 +5172,7 @@ theorem xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l r : T
       (List.mem_append_left _ hq) (hvars _ hc)) hμ
     (fun p hp => by rw [xDedList_append]; exact List.mem_append_left _ hp)
     (fun p hp => by rw [xDedList_append]; exact List.mem_append_right _ hp)] at heq
-  -- the record is the identity on the system the step started from (finding 114)
+  -- the record is the identity on the system the step started from
   have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), ρ₀ p.1 p.2 = Term.var p.2 := fun p hp =>
     fix_of_noUnifOk_of_mem_xVars hwfΓ₁ hrun hok hK hKV hKall
       (xDedAfter_context₁ d hYnew hzone) hlev hfresh hsub0 hp
@@ -5217,16 +5211,15 @@ two pages on: either the measure drops across the step and its priority phase, o
 which a standard derivation's stopping condition forbids.
 
 The four arguments the shared skeleton asks for are `xTermMain_context₁` (whose fourth component is
-read across the step *and* its phase, finding 98(b)), `xQadd_le_context₁`,
-`arity_eq_or_xSar_lt_context₁` and `xSubsumes_context₁`. The `Discard` the subsumption is built at
-enters as its decomposition and the position of the rule it removes (a length), which is finding
-108's clause (3) spent exactly once.
+read across the step *and* its phase), `xQadd_le_context₁`, `arity_eq_or_xSar_lt_context₁` and
+`xSubsumes_context₁`. The `Discard` the subsumption is built at enters as its decomposition and the
+position of the rule it removes (a length), spent exactly once.
 
-Like the other two cases this reads at **derivation** level: the phase enters as it is
-(`XPreStar` to a pre-resolved system, then `XDiscardStar`), and the unification-free run, its
-invariant and its renaming are derived inside the branch that has them — the one where the fifth
-component has not moved (`exists_noUnif_data`). Finding 117 records what had to be built for the
-fourth component to come before that branch. -/
+Like the other two cases this reads at **derivation** level: the phase enters as it is (`XPreStar`
+to a pre-resolved system, then `XDiscardStar`), and the unification-free run, its invariant and its
+renaming are derived inside the branch that has them — the one where the fifth component has not
+moved (`exists_noUnif_data`). The pullback above is what had to be built for the fourth component to
+come before that branch. -/
 theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype ι]
     [∀ τ' : S.Srt, Infinite (α τ')] (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ' : S.Srt) → Term S α τ'}
@@ -5331,7 +5324,7 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
         (know_of_context₁ d hμfix hadded)
         hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (by omega) hnm) with hs | hlt
     · exact himg_of_supp_lsVars d i hs hqfresh hrules hunif
-    · -- the step dropping the fifth component is finding 130's other branch, which the phase
+    · -- the step dropping the fifth component is the unifier's other branch, which the phase
       -- cannot raise back: so this branch is empty here
       exfalso
       have h3 := (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hprio).pre.nres

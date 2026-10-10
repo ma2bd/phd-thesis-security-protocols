@@ -9,12 +9,12 @@ which recipes compute it. `prop:syst_resolus`(2)'s witness needs the search the 
 compute more than one value: the frame may offer a rule for one of the recipe's subterms, and
 taking that rule instead of evaluating the subterm gives a different answer.
 
-That is not a curiosity. `examples/handshake.txt` reports the equation
-`enc(f(dec(w0,w2)),w2) ⋈ w1`, whose first side evaluates — reading only the frame's parameters —
-to a **reducible** term, while the rule `Context-1` made available for `dec(w0,w2)` gives it a
-normal value. Definition 4.3(i) asks the frame to derive the recipe to the value `λ` gives, not to
-evaluate it, so the witness is free to take the second; findings 148, 151 and 153 are the three
-places that freedom turned out to be needed.
+That is not a curiosity. `examples/handshake.txt` reports the equation `enc(f(dec(w0,w2)),w2) ⋈ w1`,
+whose first side evaluates — reading only the frame's parameters — to a **reducible** term, while
+the rule `Context-1` made available for `dec(w0,w2)` gives it a normal value. Definition 4.3(i) asks
+the frame to derive the recipe to the value `λ` gives, not to evaluate it, so the witness is free to
+take the second — which is why this file searches the values a recipe *can* be derived to rather
+than computing the one `xEval` gives.
 
 The recursion is the same as `deduceTerm`'s, `XDed`'s `app` rule reading the recipe's head and the
 value's together, so the enumeration is finite for the same reason.

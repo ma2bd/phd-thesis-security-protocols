@@ -47,9 +47,9 @@ non-variable term of an environment rule or an equality constraint (`Narrowing`)
 what the rule's lemma asks for: it makes the *other* terms of the system whose instances sit below
 `t₀λ` reduced, so the reduction `t₀λ` admits is at its root.
 
-`st(Σ)` is read at one index, as finding 48 reads everything: a term of the system is a subterm of
-one of the components of the values the system carries — the very values the measure's first
-component reads. -/
+`st(Σ)` is read at one index, as everything in this development is: a term of the system is a
+subterm of one of the components of the values the system carries — the very values the measure's
+first component reads. -/
 
 section St
 
@@ -1044,9 +1044,9 @@ theorem xSubstFo_eq_self_of_fix {μ : Subst S α α} {Γ : XSystem S α ι}
   exact XItem.substFo_eq_self fun p hp => hfix p (Set.mem_biUnion hit hp)
 
 
-/-- **And a whole system's.** This is what says a step whose unifier the system's variables
-escape is a pure *insertion* — the reading `lem:term_princ`'s endgame needs of a `Context` step in
-the branch where the fifth component has not dropped (finding 106). -/
+/-- **And a whole system's.** This is what says a step whose unifier the system's variables escape
+is a pure *insertion* — the reading `lem:term_princ`'s endgame needs of a `Context` step in the
+branch where the fifth component has not dropped. -/
 theorem xSubstFo_eq_self {μ : Subst S α α} {Γ : XSystem S α ι}
     (hfix : ∀ p ∈ xValVars Γ, μ p.1 p.2 = Term.var p.2) : xSubstFo μ Γ = Γ := by
   rw [xSubstFo]
@@ -1187,15 +1187,14 @@ theorem xFactsBelow_subset_substs {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α
   refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
   exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
 
-/-- **The inclusion with the excused recipe kept inside the frame** (finding 76). `Φ^S` is by
-definition the *totally stratified* rules, so a rule Proposition 4.28 excuses is not in the old
-system's frame at all; and because this development **reconstructs** the frame from the system
-where the thesis takes the image of a fixed subset of `Φ`, the rule the new system offers in its
-place has to be kept out — not out of the *cut* by an arity side condition, but out of the
-**frame**. Then the inclusion is immediate: a fact of the new system below the cut and away from
-the image of the excused recipe has a preimage below the cut and away from the excused recipe
-itself, and that preimage `XTotStratBut Γ e` stratifies. At `e = none` nothing is excused and this
-is the plain inclusion. -/
+/-- **The inclusion with the excused recipe kept inside the frame**. `Φ^S` is by definition the
+*totally stratified* rules, so a rule Proposition 4.28 excuses is not in the old system's frame at
+all; and because this development **reconstructs** the frame from the system where the thesis takes
+the image of a fixed subset of `Φ`, the rule the new system offers in its place has to be kept out —
+not out of the *cut* by an arity side condition, but out of the **frame**. Then the inclusion is
+immediate: a fact of the new system below the cut and away from the image of the excused recipe has
+a preimage below the cut and away from the excused recipe itself, and that preimage
+`XTotStratBut Γ e` stratifies. At `e = none` nothing is excused and this is the plain inclusion. -/
 theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
     {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
     (_hwf : XSysWF Γ) (hstrat : XTotStratBut Γ e)
@@ -1225,11 +1224,11 @@ theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
     exact hc
   | _ => exact absurd hp (by simp [XItem.fact])
 
-/-- **And the inclusion a step that *publishes* a recipe needs** (findings 66 and 76). There the
-old system has nothing excused — a `Context-1` step fires on a pre-resolved system, where
-Proposition 4.28 holds in full — and it is the **new** frame that keeps one recipe out: the one the
-step just published, which has no preimage. So `himg` is asked only of the items the new frame
-still reads, and the rule the step added is exactly the one it is not asked of. -/
+/-- **And the inclusion a step that *publishes* a recipe needs**. There the old system has nothing
+excused — a `Context-1` step fires on a pre-resolved system, where Proposition 4.28 holds in full —
+and it is the **new** frame that keeps one recipe out: the one the step just published, which has no
+preimage. So `himg` is asked only of the items the new frame still reads, and the rule the step
+added is exactly the one it is not asked of. -/
 theorem xFactsAway_subset_of_totStratSys [Kinds S] {Γ Γ' : XSystem S α ι}
     {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
     (hstrat : XTotStratSys Γ)
@@ -1506,7 +1505,7 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
 /-- **`Context-2`'s inclusion**: the block it inserts offers no environment rule — constraints,
 normalisation conditions and the equation between the two readings of the decomposition — so the
 rules of the new system are the old ones with the unifier applied to their values. `Context-1`'s is
-the one that needs the excused form, its block carrying the rule the step derives (finding 76). -/
+the one that needs the excused form, its block carrying the rule the step derives. -/
 theorem xFactsStrat_context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
@@ -1536,10 +1535,10 @@ theorem xFactsStrat_context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ 
   · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
     simp [XItem.fact]
 
-/-- **`Context-1`'s inclusion, with the recipe it publishes kept out of the new frame** (finding
-76): every *other* rule of the system it builds is an old one with the unifier applied to its
-value. The published rule is the only item of the block that offers a rule at all, and `xFactsAway`
-is precisely the frame that leaves it out — which is why the old system can be read with nothing
+/-- **`Context-1`'s inclusion, with the recipe it publishes kept out of the new frame**: every
+*other* rule of the system it builds is an old one with the unifier applied to its value. The
+published rule is the only item of the block that offers a rule at all, and `xFactsAway` is
+precisely the frame that leaves it out — which is why the old system can be read with nothing
 excused, as a pre-resolved system must be. -/
 theorem xFactsAway_context₁ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l r : Term S α τ₀} (d : Decomp l) {rcp rcp' : Subst S (Hole S α) α}

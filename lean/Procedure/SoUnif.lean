@@ -671,19 +671,19 @@ theorem exists_rank_bound (U : SoSys S α) : ∃ k : ℕ, ∀ p ∈ U.vars, U.ra
   omega
 
 /-- **Lemma 4.18.** From a solution `λ` of the system where `X₀` is replaced by `M` — no right-hand
-side being a variable *the system constrains*, and `Mλ` lying outside the images of `N`'s
-variables — the unfolding of the system where `X₀` is replaced by `N`, composed with `λ`, is a
-solution `λ'` of that system. It agrees with `λ` away from the variables the system constrains
-(d), leaves `Mλ` (b) and `Nλ` (c) alone, changes an image only where `Mλ` is inside it, only along
-the equation `Mλ ⋈ Nλ` — which by (b) and (c) is the equation `Mλ' ⋈ Nλ'` — and never asks for
-more parameters, this last point under the other half of hypothesis (2). Conclusion (a) is about
-domains, which this encoding does not track; in its place comes the last conclusion, that the
-unfolding invents no variable — every variable of a new image is one of the old image or of a new
-right-hand side's instance — which is how a caller knows the new recipes are still legal where the
-old ones were. The thesis asks of the right-hand sides that none be a variable at all; that is
-more than its own applications have, a constraint's recipe being allowed to be a bare parameter,
-and more than the proof uses — what it needs is that a right-hand side which is a variable is not
-one of the variables the system constrains (finding 46 of `PLAN-CH4.md`). -/
+side being a variable *the system constrains*, and `Mλ` lying outside the images of `N`'s variables
+— the unfolding of the system where `X₀` is replaced by `N`, composed with `λ`, is a solution `λ'`
+of that system. It agrees with `λ` away from the variables the system constrains (d), leaves `Mλ`
+(b) and `Nλ` (c) alone, changes an image only where `Mλ` is inside it, only along the equation
+`Mλ ⋈ Nλ` — which by (b) and (c) is the equation `Mλ' ⋈ Nλ'` — and never asks for more parameters,
+this last point under the other half of hypothesis (2). Conclusion (a) is about domains, which this
+encoding does not track; in its place comes the last conclusion, that the unfolding invents no
+variable — every variable of a new image is one of the old image or of a new right-hand side's
+instance — which is how a caller knows the new recipes are still legal where the old ones were. The
+thesis asks of the right-hand sides that none be a variable at all; that is more than its own
+applications have, a constraint's recipe being allowed to be a bare parameter, and more than the
+proof uses — what it needs is that a right-hand side which is a variable is not one of the variables
+the system constrains. -/
 theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
@@ -750,13 +750,13 @@ variable [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι} {σ : Subst
 
 /-- **Lemma 4.17(5), the direction the completeness proof uses**: when `M₁ ⪯ M₂` and `M₂` is not a
 variable of `M₁`, no image of a variable of `M₁` holds `M₂σ`. A variable of `M₁` is either a
-parameter — and then its image is itself, so holding `M₂σ` would make `M₂` that parameter, which
-the hypothesis forbids — or one of `M₂`'s, and then its image is a node of `M₂σ`, so holding `M₂σ`
-would make the two equal, hence `M₂` that very variable — or of too small an arity for its image
-to need the parameters `M₂σ` needs. The parameters are the case the thesis leaves out, reading
-`M₂` as a term that is not a variable at all (finding 46 of `PLAN-CH4.md`); here the level
-condition is asked of the second-order variables only, which is all an assignment satisfies, and
-`M₂` is asked not to be a second-order variable, which is what stratification gives. -/
+parameter — and then its image is itself, so holding `M₂σ` would make `M₂` that parameter, which the
+hypothesis forbids — or one of `M₂`'s, and then its image is a node of `M₂σ`, so holding `M₂σ` would
+make the two equal, hence `M₂` that very variable — or of too small an arity for its image to need
+the parameters `M₂σ` needs. The parameters are the case the thesis leaves out, reading `M₂` as a
+term that is not a variable at all; here the level condition is asked of the second-order variables
+only, which is all an assignment satisfies, and `M₂` is asked not to be a second-order variable,
+which is what stratification gives. -/
 theorem not_mem_subterms_subst_of_xPrec {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term S α τ₂}
     (h : XPrec Γ M₁ M₂) (hnot : ∀ y : α τ₂, M₂ = Term.var y → (⟨τ₂, y⟩ : Sigma α) ∉ M₁.varFinset)
     (hpar₂ : ∀ y : α τ₂, M₂ = Term.var y → (⟨τ₂, y⟩ : Sigma α) ∈ xPars Γ)

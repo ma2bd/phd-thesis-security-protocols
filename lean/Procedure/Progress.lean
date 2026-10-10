@@ -90,10 +90,11 @@ The case picks a term of the system whose instance still reduces and is **minima
 order, and reads the rule off its shape: a non-variable term is a redex at the root and `Narrowing`
 fires there (`exists_narrowing_of_redex`); a variable that no constraint asks for may simply be
 normalised (`comp_norm_free_vars`); and a variable some constraint asks for is where the `Context`
-rules fire, which is the one branch this file takes as a hypothesis — finding 54 is its data chain.
-The dichotomy that makes the dispatch sound is `exists_mem_xSt_min_cases`: minimising the instance's
-size and *then* asking whether a non-variable term attains the minimum, so that in the variable
-branch no non-variable term of the system computes the same value. -/
+rules fire, which is the one branch this file takes as a hypothesis, its data chain being
+`Procedure/ContextStep.lean`'s. The dichotomy that makes the dispatch sound is
+`exists_mem_xSt_min_cases`: minimising the instance's size and *then* asking whether a non-variable
+term attains the minimum, so that in the variable branch no non-variable term of the system computes
+the same value. -/
 
 section Case3
 
@@ -368,9 +369,9 @@ theorem xStdSpec_trivial [Nonempty ι] [Subsingleton ι] (R : Rules S α) :
   covNarrow _ _ := trivial
 
 /-- **The reading §4.5 asks for**: nothing is reported of the *unifiers*, and what the derivation
-records is that no phase takes `Discard` as its main rule (finding 129) — which is one of the four
-conditions `exists_finite_cover_stdStar` assumes of a derivation, and the one the construction can
-discharge, none of `lem:comp_prio`'s five rules dropping the number of environment rules. -/
+records is that no phase takes `Discard` as its main rule — which is one of the four conditions
+`exists_finite_cover_stdStar` assumes of a derivation, and the one the construction can discharge,
+none of `lem:comp_prio`'s five rules dropping the number of environment rules. -/
 theorem xStdSpec_noDisc [Nonempty ι] [Subsingleton ι] (R : Rules S α) :
     XStdSpec (ι := ι) R (fun _ _ _ _ => True) (fun _ _ => True) (fun _ _ => True) XPreStar
       (XStdNoDisc R) where
@@ -406,14 +407,14 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {E R : Rules S α}
 two halves ask of the system, the assignment and the values besides pre-resolvedness: the main step
 reads it, the run carries it.
 
-The main step offers its drop in one of two readings, and the run is read to match (finding 67).
-Either it lowers the measure outright — `Relate` and `Constrain`, which publish no recipe, so the
-whole of `≥_c` survives the run that follows — or it lowers the **first** component strictly, which
-is where `Narrowing` and the two `Context` rules drop it, and then all the run has to promise is not
-to raise that component, the lexicographic order reading it first. The second reading is what a
-phase a `Context-1` step opens needs: the rule it publishes joins the frame the third component
-counts over as soon as the run makes it totally stratified, so the third component may rise there,
-and no reading of `≥_c` per step would survive. -/
+The main step offers its drop in one of two readings, and the run is read to match. Either it lowers
+the measure outright — `Relate` and `Constrain`, which publish no recipe, so the whole of `≥_c`
+survives the run that follows — or it lowers the **first** component strictly, which is where
+`Narrowing` and the two `Context` rules drop it, and then all the run has to promise is not to raise
+that component, the lexicographic order reading it first. The second reading is what a phase a
+`Context-1` step opens needs: the rule it publishes joins the frame the third component counts over
+as soon as the run makes it totally stratified, so the third component may rise there, and no
+reading of `≥_c` per step would survive. -/
 theorem exists_phase_of_main_of_step
     {Inv Data : XSystem S α ι → Subst S α α → (∀ τ : S.Srt, α τ → Val S α ι τ) → Prop}
     {MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
@@ -505,7 +506,7 @@ quadruple missing an equation and holding of everything the system leaves not pr
 (`SubClosed`, `XPreData`), and lower the measure, outright or on the first component.
 
 Which class is what separates `lem:comp_prio`'s cases: the `R`-reduced values where `Relate` has
-been run to exhaustion, and `sst(t₀)` where it has just fired (findings 69 to 71). -/
+been run to exhaustion, and `sst(t₀)` where it has just fired. -/
 theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
     (i₀ : ι)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
@@ -559,8 +560,8 @@ inside `sst(t₀)`. Every piece of that is now a theorem: the step and the minim
 Proposition 4.29 and the equations it inherits (`XPhaseOkBut.relate`, `xEqnsOk_relate`), the phase
 itself (`exists_prioResolved_seq_of_single`), and Proposition 4.29 at the pre-resolved end
 (`xTotStratEqns_relate`). Property (a) is read at *every* rule of the frame, one index at a time,
-which since the split of the `pub` item (finding 72) is `XPrioResolved.rules` with the index
-quantified inside the inequality instead of outside — and `ι` is a subsingleton (finding 84).
+which since the split of the `pub` item is `XPrioResolved.rules` with the index quantified inside
+the inequality instead of outside — and `ι` is a subsingleton.
 -/
 
 section Relate
@@ -700,8 +701,8 @@ an equality constraint and `Narrowing` guesses the reduction. What the phase tha
 the **restricted** frame: the step rewrites the values, so a rule whose value held the redex is no
 longer the image of the rule it came from, and Corollary 4.27 is what keeps those rules out. Its
 three conclusions are `xNps_of_narrowing`, `sup_dedLevel_lt_maxpar_narrowing` and
-`rStar_eq_empty_narrowing`, and the one new thing the step costs is that the assignment *moves*:
-the restricted frame is exactly the part of the system where it does not (finding 75).
+`rStar_eq_empty_narrowing`, and the one new thing the step costs is that the assignment *moves*: the
+restricted frame is exactly the part of the system where it does not.
 -/
 
 section NarrowPhase
@@ -814,10 +815,10 @@ end FreeVars
 The step is taken, and what the phase after it runs on is the frame cut at the **designated
 constraint's own arity** — the thesis' `Φ₁ = {(M ▷ t) ∈ Φ | maxpar(M) ≤ ar(X₀)}`. Everything the
 pre-resolution run then needs of the step is what `exists_context_step` hands out with it: the two
-conditions of the invariant that read the pair, Corollary 4.26's bound at the cut, and the
-`Rfun*` transfer, which for this branch is a *congruence* and so closes at the equations the
-system already carried (findings 78–80). Proposition 4.29 comes back at the pre-resolved end,
-which is finding 69.
+conditions of the invariant that read the pair, Corollary 4.26's bound at the cut, and the `Rfun*`
+transfer, which for this branch is a *congruence* and so closes at the equations the system already
+carried. Proposition 4.29 comes back at the pre-resolved end, where the constraint the step created
+is resolved.
 -/
 
 section ContextPhase
@@ -885,8 +886,9 @@ it (`xAwayOk_context₁`), and the `Rfun*` transfer is read over the frame that 
 (`rStar_eq_empty_context₁_of_move`). Both propositions come back at the pre-resolved end
 (`XContext₁Step.totStratSys`, `.totStratEqns`).
 
-So the phase runs at `b := False` and is carried by the measure's **first** component alone, which
-is finding 67 — and which is all the statement needs, the step's own drop being in `tMulti`. -/
+So the phase runs at `b := False` and is carried by the measure's **first** component alone, the
+third being free to rise there — and that is all the statement needs, the step's own drop being in
+`tMulti`. -/
 theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : Subst S α α}
     {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {k : ℕ} {ν₀ : S.Srt} {M₀ : Term S α ν₀}
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hstep : XContext₁Step R Γ Δ)
@@ -1052,9 +1054,9 @@ The three questions the lemma opens on — a reduced value **missing an equation
 terms are all **reduced**, or a term that still reduces — are now three theorems and one hypothesis,
 the `Context` branch. One condition is carried beside the invariant: §4.1's renaming convention,
 which is a statement about the system reached rather than about a single step, so the induction of
-Proposition 4.30 carries it as a hypothesis on the derivation. Property (a) is no longer among
-them — since the split of the `pub` item a rule of the frame is a `know` item, so the condition is
-`XPrioResolved.rules`, which every phase re-establishes (finding 84).
+Proposition 4.30 carries it as a hypothesis on the derivation. Property (a) is no longer among them
+— since the split of the `pub` item a rule of the frame is a `know` item, so the condition is
+`XPrioResolved.rules`, which every phase re-establishes.
 -/
 
 section Cases
@@ -1080,18 +1082,16 @@ def XContextPhase (E R : Rules S α) (i₀ : ι) (Γ : XSystem S α ι) (rc : Su
 /-- **And the `Context` branch delivers it** (`lem:comp_context`, both halves): the step is taken
 with everything `exists_context_step` proves of it, and whichever of the two rules fired, the four
 priority rules then run to saturation — `exists_phase_of_context₂` where no rule is published,
-`exists_phase_of_context₁` where one is, and there the phase runs with it excused throughout
-(findings 66, 67 and 76).
+`exists_phase_of_context₁` where one is, and there the phase runs with it excused throughout.
 
 With this `lem:comp_prio` has no hypothesis left beyond the three §4.1 asks of the rules of `R` —
 the subterm property, termination, and the renaming convention.
 
-The side condition finding 80 carried, that the recipes keep clear of the equations' bound
-variables, is **discharged here**: the assignment is trimmed to the identity away from the four
-places the system reads it (`exists_rcOff_of_satBy`), which changes neither the solution nor the
-arity bound nor the measure, and the trimmed one satisfies the condition. That is the thesis'
-convention that `dom(λ)` is the second-order variables the system has introduced, read off the
-encoding instead of assumed. -/
+The side condition that the recipes keep clear of the equations' bound variables is **discharged
+here**: the assignment is trimmed to the identity away from the four places the system reads it
+(`exists_rcOff_of_satBy`), which changes neither the solution nor the arity bound nor the measure,
+and the trimmed one satisfies the condition. That is the thesis' convention that `dom(λ)` is the
+second-order variables the system has introduced, read off the encoding instead of assumed. -/
 theorem xContextPhase_of_data {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
     (hterm : Terminating R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
@@ -1151,9 +1151,9 @@ lists and so cannot be read off a clause of the bundle (`exists_context_step_cov
 search makes them).
 
 What is left beside the invariant is **one** condition on the system reached rather than on a step,
-§4.1's renaming convention: property (a) is `XPrioResolved.rules`, which the phase re-establishes
-(finding 84), and the recipes' keeping clear of the equations' binders is discharged inside the
-`Context` branch (finding 80). -/
+§4.1's renaming convention: property (a) is `XPrioResolved.rules`, which the phase re-establishes,
+and the recipes' keeping clear of the equations' binders is discharged inside the `Context`
+branch. -/
 theorem exists_phase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -1292,8 +1292,9 @@ own measure for it: `Discard` turns an environment rule into an equation and so 
 while `Relate`, `Constrain` and `Narrowing` leave it alone and the two `Context` rules can only add
 to it.
 
-This is finding 129's open end closed **for the derivations completeness builds** — which is all
-§4.5 needs, the condition being one on the derivation rather than on the rules. -/
+This closes **for the derivations completeness builds** the open end a `Discard` phase leaves, that
+being a legitimate reading of `XStdStar` — which is all §4.5 needs, the condition being one on the
+derivation rather than on the rules. -/
 theorem exists_resolved_of_cases_noDisc {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)

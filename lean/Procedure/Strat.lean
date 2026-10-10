@@ -1443,7 +1443,7 @@ theorem xIntro_forall₂ : ∀ {B A : XSystem S α ι}, List.Forall₂ (XItem.Na
     rw [xIntro_cons, xIntro_cons, XItem.intro_narrows hhd, xIntro_forall₂ htl]
 
 /-- And conversely every old constraint survives, which is what reading the assignment *away from*
-the constraints needs (finding 80). -/
+the constraints needs. -/
 theorem mem_xDed_narrowing' {μ : Subst S α α} {xs : List (Sigma α)} {B A : XSystem S α ι}
     (hnar : List.Forall₂ (XItem.Narrows ρ) B A) {p : Sigma α} (hp : p ∈ xDed B) :
     p ∈ xDed (xSubstFo μ (A ++ xNorms ρ) ++ xRecordsFo (ι := ι) xs μ) := by

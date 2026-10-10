@@ -618,7 +618,7 @@ end Total
 fraîche `l → r` issue de `R` telle que `t₀λ = lμ₀`". Two sentences are packed in there. The redex is
 at the **root** (`exists_rule_of_not_normal`), so some rule of `R` matches it; and the rule is taken
 **fresh**, which is a property of `R` and of the system, not something the encoding can produce — so
-it is a hypothesis here, as the same convention is a premise of the rules (finding 37).
+it is a hypothesis here, as the same convention is a premise of the rules.
 
 What the step then runs on is not `λ` but `λ ⊎ μ₀`, the assignment extended at the rule's own
 variables by the matcher — the `Context` rules' `λ ⊎ μ₀` exactly. The extension is invisible to the
@@ -835,9 +835,9 @@ variable [Kinds S]
 /-- **Corollary 4.27's second conclusion, as the cut the restricted frame is taken at.** The
 corollary bounds the arity of every constraint a further pre-resolution step could touch by the
 `maxpar` of *any* rule whose value held the redex; so the largest of those arities is below it, and
-**strictly** — the rule being totally stratified, both readings of `X ⪯ M` give a strict bound
-(finding 74). The bound is read on a system a pre-resolution rule can still fire on, which is where
-the corollary says anything at all: on a pre-resolved one `vnps` is empty. -/
+**strictly** — the rule being totally stratified, both readings of `X ⪯ M` give a strict bound. The
+bound is read on a system a pre-resolution rule can still fire on, which is where the corollary says
+anything at all: on a pre-resolved one `vnps` is empty. -/
 theorem sup_dedLevel_lt_maxpar_narrowing [Nonempty ι] [Subsingleton ι] {Γ Γ'' Δ : XSystem S α ι}
     {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {xs : List (Sigma α)}
     (hdec : Δ = xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ)
@@ -875,9 +875,9 @@ theorem sup_dedLevel_lt_maxpar_narrowing [Nonempty ι] [Subsingleton ι] {Γ Γ'
 /-- **Corollary 4.27's third conclusion, in the form the phase reads it**: the quadruples the system
 a `Narrowing` step leaves owes over the restricted frame are the images of those it owed before, so
 if there were none there are none. Three things make it work: the cut at `k` keeps only the rules
-the replacement did not touch (`xFactsBelow_subset_narrowing`, finding 74), the step records no
-equation (`mem_eqn_narrowing`), and the assignment does not move where the frame's values are read
-(`hagree`, finding 75). -/
+the replacement did not touch (`xFactsBelow_subset_narrowing`), the step records no equation
+(`mem_eqn_narrowing`), and the assignment does not move where the frame's values are read
+(`hagree`). -/
 theorem rStar_eq_empty_narrowing {Γ Γ'' : XSystem S α ι} {μ : Subst S α α}
     {xs : List (Sigma α)} {k : ℕ} {Ψ : XSystem S α ι}
     {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -1122,9 +1122,9 @@ the two with a given listing of its support.
 
 Splitting the case here leaves the step's two free choices to the caller — which copy of the rule,
 and which listing of the unifier's support — and exposes the datum the step was built from, which a
-derivation the enumerators make has to compare with the enumerator's own (finding 140). The
-replacement itself is *not* a choice: `XItem.Narrows` determines the system the step leaves, which
-is what the `Γ''` the conclusion exposes records. -/
+derivation the enumerators make has to compare with the enumerator's own. The replacement itself is
+*not* a choice: `XItem.Narrows` determines the system the step leaves, which is what the `Γ''` the
+conclusion exposes records. -/
 theorem exists_narrowing_of_unifier {Γ : XSystem S α ι} {it : XItem S α ι} (i₀ : ι)
     {ρ : ElemRepl S α} {υ₀ : S.Srt} {w : Val S α ι υ₀} {l : Term S α (S.resSort ρ.head)}
     {lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}

@@ -128,7 +128,7 @@ inductive XItem (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
   | /-- `wₖ`: the frame publishes a **new parameter**, and nothing else. The rule `wₖ ▷ t` that
     goes with it is an ordinary `know` item beside it — the thesis' `Discard` removes `M ▷ t` from
     `Φ` while the parameter stays in `𝒲`, and here the two live in one list, so they have to be two
-    items for the rule to be removable without renumbering every later arity (finding 72). -/
+    items for the rule to be removable without renumbering every later arity. -/
     pub {τ : S.Srt} (w : α τ) : XItem S α ι
   | /-- `X ▷? t`: the attacker must build `t`, by a recipe of arity the number of `pub` items
     before this one. -/
@@ -1407,10 +1407,9 @@ variable {Γ Δ : XSystem S α ι}
 
 /-! ### What a reordering does not change
 
-A list is the encoding's system, and the *order* of its items carries the arities — which is why
-`≥` is read on the list (finding 85). But every reading that is a **set** of variables is blind to
-the order, and that is what makes a `pub`-free block movable (finding 111): the arities are the only
-thing to check. -/
+A list is the encoding's system, and the *order* of its items carries the arities — which is why `≥`
+is read on the list. But every reading that is a **set** of variables is blind to the order, and
+that is what makes a `pub`-free block movable: the arities are the only thing to check. -/
 
 theorem xPars_perm (h : Γ.Perm Δ) : xPars Γ = xPars Δ := by
   ext p; exact (h.map _).mem_iff
@@ -2176,7 +2175,7 @@ section OfCSystem
 
 /-- Chapter 3's items as extended ones. A `pub` item becomes **two**: the parameter it declares,
 which is what the arities count, and the rule it offers, which is an ordinary `know` item like any
-rule the procedure derives — so that `Discard` can reach it (finding 72).
+rule the procedure derives — so that `Discard` can reach it.
 
 A constraint `X ▷? x` keeps chapter 3's reading, where the second-order variable is named by the
 variable it deduces. -/
@@ -2372,8 +2371,8 @@ because `Narrowing`'s own premise reads it: the rule fires at a term
 `t₀ ∈ st¹(Φ,𝒞) − st(𝒩) − 𝒳` (procedure.tex:1230–1236), and the first of those three conditions is
 a condition on the *system*, not on the step's data.
 
-Read at one index, as finding 48 reads everything: a term of the system is a subterm of one of the
-components of the values the system carries.
+Read at one index, as everything in this development is: a term of the system is a subterm of one of
+the components of the values the system carries.
 -/
 
 section St
@@ -2396,14 +2395,14 @@ the constraints' own terms, which is the set `Narr(Σ)` is carved out of
 (procedure.tex:6073) and the one §4.5's first and fourth components are read over.
 
 It is **not** the thesis' `st(Σ)`, whose representation (procedure.tex:5939–5963) gives a vertex of
-`Σ¹` to every term of `𝒩` and to every value of `σ` as well; `xStSys` is that whole dag and
-`xStSol` its records' part, and finding 134 in `PLAN-CH4.md` says where the difference is read. -/
+`Σ¹` to every term of `𝒩` and to every value of `σ` as well; `xStSys` is that whole dag and `xStSol`
+its records' part, and §4.6 is where the difference between the two is read. -/
 def xSt (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
   ⋃ q ∈ Γ.flatMap XItem.measVals, Term.subterms (q.2 i)
 
 /-- **Every value an item carries**, the records of `σ` and the normality conditions included — the
-values the thesis' representation of a system gives a vertex of `Σ¹` to (procedure.tex:5939–5963,
-finding 134). `measVals` is the half of it that `Narr(Σ)` and `Nmatch(Σ)` are read over. -/
+values the thesis' representation of a system gives a vertex of `Σ¹` to (procedure.tex:5939–5963).
+`measVals` is the half of it that `Narr(Σ)` and `Nmatch(Σ)` are read over. -/
 def XItem.sysVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
   | .ded (τ := τ) _ t => [⟨τ, t⟩]
   | .know (τ := τ) _ t => [⟨τ, t⟩]
@@ -2416,7 +2415,7 @@ def XItem.sysVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
 /-- **The thesis' `st(Σ)` and its size `|Σ|¹_st`**, at the index the values are read at: the
 nodes of every value the system carries. This is what `lem:term_princ`'s second and third
 conclusions and `prop:terminaison`'s second clause are stated at, and what §4.6 reads its witness
-off — `λ` on `var¹(Σ₀)` being the records (finding 134). -/
+off — `λ` on `var¹(Σ₀)` being the records. -/
 def xStSys (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
   ⋃ q ∈ Γ.flatMap XItem.sysVals, Term.subterms (q.2 i)
 

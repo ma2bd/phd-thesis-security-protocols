@@ -1,7 +1,7 @@
 import Procedure.Extended
 
 /-!
-# Finding 48's bridge: with one index, a value is a term
+# With one index, a value is a term
 
 The rules that unify — `Project`, `Constrain`, `Narrowing` and the two `Context` rules — ask for a
 first-order substitution `μ` that unifies two **values**, read diagonally: `t(diag μ) = u(diag μ)`.
@@ -84,11 +84,11 @@ theorem isubst_eq_iff {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Sr
 
 /-- **The unifier the rules ask for exists**, as soon as the assignment identifies the two values.
 With one index the problem is a first-order one, so §2.2's algorithm gives a most general unifier
-whose support *and* images lie inside the two values' variables — §4.1's convention in both halves
-(finding 52) — and its support, listed, is the `xs` the rules record. What comes out is exactly the
-list of side conditions `XStep.project`, `XMainStep.constrain` and their fellows carry, the last
-clause being the one they ask of the *assignment*: it absorbs the unifier (`compFo_of_mgu`, read at
-the one index), so the rules that unify do not move the values. -/
+whose support *and* images lie inside the two values' variables — §4.1's convention in both halves —
+and its support, listed, is the `xs` the rules record. What comes out is exactly the list of side
+conditions `XStep.project`, `XMainStep.constrain` and their fellows carry, the last clause being the
+one they ask of the *assignment*: it absorbs the unifier (`compFo_of_mgu`, read at the one index),
+so the rules that unify do not move the values. -/
 theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt} {u v : Val S α ι τ}
     (heq : Val.isubst lv u = Val.isubst lv v) :
@@ -136,8 +136,8 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
       rw [Subsingleton.elim i i₀]
     rw [this]
     exact hunif
-  · -- and it is a *most general* unifier of the pair, read at any index — from which finding 89's
-    -- reading of it follows, `MguClosed.of_mgu`
+  · -- and it is a *most general* unifier of the pair, read at any index — from which the reading
+    -- of its images' nodes follows, `MguClosed.of_mgu`
     rw [Subsingleton.elim i i₀]
     exact hm
 
@@ -188,8 +188,7 @@ generality at every index — comes from three facts about it and nothing else: 
 general, and that its support and its images stay inside the problem's variables. So the step is
 stated that way, and *which* most general unifier the layer hands over is left open: `exists_mgu`
 gives one always, and `exists_mgu_imgIn` gives the **oriented** one when each left side is an
-instance of its right side, which is the choice §4.5 needs a `Context` step to make (finding
-130). -/
+instance of its right side, which is the choice §4.5 needs a `Context` step to make. -/
 theorem unifier_data_of_mgu [DecidableEq (Sigma α)]
     (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ)) (i₀ : ι) (μ : Subst S α α)
     (hm : Mgu μ (es.map fun e => (⟨e.1, e.2.1 i₀, e.2.2 i₀⟩ : Rule S α)))
@@ -242,7 +241,7 @@ theorem unifier_data_of_mgu [DecidableEq (Sigma α)]
     exact hm
 
 /-- **And such a unifier always exists**: §2.2's algorithm on the list, which is what the rules'
-construction used before finding 130 asked a `Context` step to choose its unifier. -/
+construction used before a `Context` step was made to choose the oriented one. -/
 theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ))
     (heq : ∀ e ∈ es, Val.isubst lv e.2.1 = Val.isubst lv e.2.2) :

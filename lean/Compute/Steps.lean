@@ -335,10 +335,10 @@ What the general statement still owes is the *choice of that list*. The rule all
 complement `μ` fixes, so it allows a longer one — padded with records `x ↦ x` for variables the
 unifier does not move — and it allows the other orientation of a variable-variable equation, which
 is a different unifier related to this one by a renaming. The thesis' own notation `supp(σ)σ` means
-the first is not intended (finding 134 reads it that way), and §2.2's orientation convention pins
-the second; the enumerator records exactly the support and fixes an orientation, so the statement
-below is the rule read at the thesis' intended datum. The covering statement for an arbitrary `xs`
-is `XRenEq`-shaped and belongs with the other nine rules' coverings.
+the first is not intended, and §2.2's orientation convention pins the second; the enumerator records
+exactly the support and fixes an orientation, so the statement below is the rule read at the thesis'
+intended datum. The covering statement for an arbitrary `xs` is `XRenEq`-shaped and belongs with the
+other nine rules' coverings.
 -/
 
 /-- **Completeness at the record list the enumerator makes.** -/

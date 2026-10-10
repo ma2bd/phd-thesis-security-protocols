@@ -1,7 +1,7 @@
 import Procedure.TermPrinc
 
 /-!
-# The thesis' size, and what a phase does to it (§4.5, finding 134)
+# The thesis' size, and what a phase does to it (§4.5)
 
 §4.5 opens by fixing a representation of a constraint system and a size for it: the first-order
 subterms of `Σ` are a dag, and the thesis' third bullet gives **every value of `σ`** a vertex of it,
@@ -11,14 +11,14 @@ the frame, the constraints, the normality conditions and the records.
 `xSt` counts the first two, which is the right reading for the *components* — the thesis defines
 `Narr(Σ)` over `st¹(Φ;𝒞)` and `Nres(Σ)` over `var¹(Φ;𝒞)` — but `lem:term_princ`'s second and third
 conclusions are stated at the whole dag, and §4.6 reads its witness there: `λ` on `var¹(Σ₀)` is the
-records, the initial system's variables having been substituted away along the derivation
-(finding 134).
+records, the initial system's variables having been substituted away along the derivation.
 
 This file is that reading, `xStSys`, with the same structure as `xSt`'s and the same per-rule
 hypotheses. The recurrence closes on the wide set for the same reason it closes on the narrow one:
 what a step writes into the values is the old values substituted, the block's own terms, and the
 unifier's images — and the images' nodes are instances of the problem's nodes, which is all
-`XMguClosed` and finding 123's reading of it say.
+`XMguClosed` — and, at the rules that unify against a rewrite rule, `MguClosed` at the step's own
+problem — say.
 -/
 
 namespace Procedure
@@ -679,7 +679,7 @@ The priority rules raise no component, the size included (`XTermPre.st`), and th
 wide reading. Three of the four add no value at all — `Coalesce` and `Discard` replace an item by
 one that carries none, `Imitate` adds the arguments of the term it takes apart — and the fourth,
 `Project`, substitutes and records, which is `ncard_xStSys_le_of_subset` with the unifier read
-through `xMguClosed_of_project` (finding 124).
+through `xMguClosed_of_project`.
 -/
 
 /-- **Nor does `Discard`**: the equation it leaves in the rule's place carries no value. -/
@@ -792,7 +792,7 @@ narrow ones. One datum the narrow bound never needed has to be supplied: that th
 writes are records of the unifier's **support**, `σ` keeping no `x ↦ x`. The thesis builds that into
 the notation (`supp(σ)σ`, procedure.tex:5963) and the development gets it from Definition 4.1's own
 condition on `σ` — a record `x ↦ x` would be a value mentioning a resolved variable, which
-`XSigmaOk` forbids. So the premise is an invariant, not a new assumption (finding 134).
+`XSigmaOk` forbids. So the premise is an invariant, not a new assumption.
 -/
 
 section Records
@@ -802,7 +802,7 @@ variable [DecidableEq (Sigma α)]
 /-- **`σ` records only its support**: §4.1's separation of the kinds of variable asks that no value
 of the system mention a variable the system binds, and a record `x ↦ x` is a value mentioning the
 variable its own item binds. So the thesis' notation `supp(σ)σ` is an invariant here, not an extra
-assumption — which is what the size clause needs of the records (finding 134). -/
+assumption — which is what the size clause needs of the records. -/
 theorem ne_var_of_mem_xs_of_sep [Nonempty ι] {L : XSystem S α ι} {μ : Subst S α α}
     {xs : List (Sigma α)}
     (hsep : ∀ p ∈ xValVars (L ++ xRecordsFo (ι := ι) xs μ),
@@ -828,7 +828,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : R
 /-- **`lem:term_princ`'s third conclusion at the size the thesis defines**: along the phase the
 whole dag — the frame, the constraints, the normality conditions and the records — rises by at most
 `|ℛ|_st`. This is `ncard_xSt_le_of_phase` read at `xStSys`; the narrow statement is the sub-dag
-version of it, and finding 134 says why the difference matters to §4.6. -/
+version of it, and §4.6 is where the difference between them matters. -/
 theorem ncard_xStSys_le_of_phase [Nonempty ι] (i : ι) (hR : R.Finite)
     {Γ Θ Δ Δ' : XSystem S α ι} (hside : XTermSide R i Γ Θ Δ Δ') (hok : XSysOk Γ)
     (hoktgt : XSysOk Θ) (hphase : XPreStar Θ Δ) (hdis : XDiscardStar Δ Δ') :
@@ -866,12 +866,12 @@ theorem ncard_xStSys_le_of_phase [Nonempty ι] (i : ι) (hR : R.Finite)
       hadded hzone hcut hlen =>
     exact ncard_xStSys_le_context₁ d hR hRmem hrules (ne_var_of_mem_xs_of_sep hoktgt.sep) hmgu
 
-/-- **And along a run, one `|ℛ|_st` per phase.** The narrow bound is sharper — by
-`lem:term_princ`'s *second* conclusion a phase that moves none of the first four components raises
-no size at all, so `ncard_xSt_le_of_termRun` pays only for the phases that move one
-(`XTermRun`'s `n`). That sharpening is read through the `XStBut` invariant and is not here: at the
-wide reading it would have to be re-proved for the normality conditions and the records, and its one
-consumer — §4.6's polynomial bound — is blocked on finding 120 anyway. -/
+/-- **And along a run, one `|ℛ|_st` per phase.** The narrow bound is sharper — by `lem:term_princ`'s
+*second* conclusion a phase that moves none of the first four components raises no size at all, so
+`ncard_xSt_le_of_termRun` pays only for the phases that move one (`XTermRun`'s `n`). That sharpening
+is read through the `XStBut` invariant and is not here: at the wide reading it would have to be
+re-proved for the normality conditions and the records, and its one consumer — §4.6's polynomial
+bound — is blocked anyway (`PLAN-CH4.md`'s finding 120). -/
 inductive XTermPhaseStar (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
     ℕ → XSystem S α ι → XSystem S α ι → Prop
   | refl (Γ : XSystem S α ι) : XTermPhaseStar R Z i 0 Γ Γ

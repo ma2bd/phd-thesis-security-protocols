@@ -7,7 +7,7 @@ import Procedure.Complete
 `Compute/Complete.lean` proves the ten coverings and reduces the search's completeness to one
 statement: that a standard derivation to a resolved system can be replaced by one **the enumerators
 make** (`XStdEnum`). That is not a consequence of the coverings, because two of the things a rule
-leaves free are fixed by an enumerator and no renaming relates two of its readings (finding 140):
+leaves free are fixed by an enumerator and no renaming relates two of its readings:
 
 * the **record list** every rule that unifies keeps — the thesis writes `supp(σ)σ`, a set;
 * the **order** a decomposition lists each group of holes in, for the two `Context` rules.
@@ -18,8 +18,8 @@ that re-run, one rule at a time. Nothing here is a new fact about the world: eac
 chapter's own case with its free choice instantiated.
 
 A third stood with them, the **cut** a `Context` block goes at, and it is gone the other way round:
-it was not slack at all, and the enumerators now range over the cuts (finding 141). Finding 142 is
-the same kind of correction at the *orientation* of the `Context` rules' problem.
+it was not slack at all, and the enumerators now range over the cuts. The *orientation* of the
+`Context` rules' problem needed the same kind of correction.
 
 **Where the re-run stands.** All five of `lem:comp_prio`'s main steps are done, each stated in the
 shape §4.4's own lemma has — the per-rule statements below, which say that the enumerator does not
@@ -228,9 +228,9 @@ end Narrow
 Those two rules make two choices the enumerators fix, and this is the first of them: the record
 list. It costs more than `Constrain`'s and `Narrowing`'s because the rules carry a premise no other
 does — `hμfix`, that the unifier move no variable of the system as soon as the problem has a common
-matcher (finding 130) — and that premise is about the *orientation* of the problem §2.2's algorithm
-is run on (finding 142). With the hole's term on the left the computed answer meets it
-(`toSubst_eq_var_of_match`), so the construction can record §2.2's own answer here too.
+matcher — and that premise is about the *orientation* of the problem §2.2's algorithm is run on.
+With the hole's term on the left the computed answer meets it (`toSubst_eq_var_of_match`), so the
+construction can record §2.2's own answer here too.
 -/
 
 section ContextUnifier
@@ -849,8 +849,8 @@ The re-run's conclusion: an initial system with a solution admits a **resolved**
 from it by a standard derivation **the enumerators make**, at every fuel from some point on. Every
 choice the ten rules leave free is settled the enumeration's way — the record list each of the six
 rules that unify keeps is §2.2's own answer, the decomposition the two `Context` rules read is the
-one `decompList` lists, and the cut their block goes at is one of `cuts` (finding 141) — so no
-renaming and no re-derivation stands between the chapter's derivation and the search's.
+one `decompList` lists, and the cut their block goes at is one of `cuts` — so no renaming and no
+re-derivation stands between the chapter's derivation and the search's.
 -/
 
 section Enumerable

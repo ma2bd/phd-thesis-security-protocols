@@ -831,17 +831,16 @@ form the `Context` branch of the progression lemma needs, and it differs from
 `rStar_subst_subset_of_eqns` in its **conclusion**: the family of equations a new quadruple is
 missing is drawn from the images of the *old* equations alone, the one the step records not being
 needed. That matters, because the equation a `Context` step records is not totally stratified until
-the constraints the step created are resolved (finding 69), so it cannot be part of the list a
-phase carries.
+the constraints the step created are resolved, so it cannot be part of the list a phase carries.
 
-The thesis' second chaining step in `lem:comp_context` is exactly this (findings 78 and 79). The
-frame is cut at `maxpar(M) ≤ k` and is totally stratified, so every variable it can reach has the
-arity of its own constraint *strictly* below `k`: in a rule's own recipe directly, in the recipe a
-derivation over the frame builds because every variable of that recipe is a variable of one of the
-rules used (`exists_fact_of_xDed`), and in an equation `Rfun*`'s side condition admits because that
-condition bounds the equation's `maxpar` by the two recipes'. An equation's *bound* variables no
-constraint introduces at all (`not_mem_xDed_of_binder`), so there the condition is vacuous. A step
-whose recipes move only at arity `k` and above therefore leaves every one of them alone. -/
+The thesis' second chaining step in `lem:comp_context` is exactly this. The frame is cut at
+`maxpar(M) ≤ k` and is totally stratified, so every variable it can reach has the arity of its own
+constraint *strictly* below `k`: in a rule's own recipe directly, in the recipe a derivation over
+the frame builds because every variable of that recipe is a variable of one of the rules used
+(`exists_fact_of_xDed`), and in an equation `Rfun*`'s side condition admits because that condition
+bounds the equation's `maxpar` by the two recipes'. An equation's *bound* variables no constraint
+introduces at all (`not_mem_xDed_of_binder`), so there the condition is vacuous. A step whose
+recipes move only at arity `k` and above therefore leaves every one of them alone. -/
 theorem rStar_subst_subset_of_below {F : Set (XFact S α ι)} {Ψ : XSystem S α ι} {k : ℕ}
     {V : Set (Sigma α)}
     (hwfΓ : XSysWF Γ) (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ)
@@ -1004,7 +1003,7 @@ theorem rStar_filter_isEqn {Γ : XSystem S α ι} {rc : Subst S α α}
 
 /-- **`lem:rfun` with `Ψ₀` empty, at a named set of equations**: this is the form the three
 pre-resolution rules and the main rules that record no equation have, and the form the progression
-lemma carries between phases (finding 69). -/
+lemma carries between phases. -/
 theorem rStar_le_of_step_simple {Γ Γ' Ψ Ψ' : XSystem S α ι} {F F' : Set (XFact S α ι)}
     (hlev : XLevelsOk Γ Γ')
     (hrcc : compSo ρ rc = rc) (hlvv : compFo μ lv = lv)
@@ -1123,7 +1122,7 @@ at a named set of equations are the images of those the old one owed at the equa
 The thesis states exactly this — `Rfun*(λ', Φ₁σ', (Ψ₀ ∪ Ψ₁)σ', t) ⊆ Rfun*(λ, Φ₁, Ψ₁, t)σ'` in
 `lem:comp_coalesce`, and `Φ₁μ` and `Ψ` in the two cases of `lem:comp_prio` that open with a
 `Context` or a `Narrowing` step — and the reason it has to be stated at a *named* `Ψ` rather than at
-the system's own equations is finding 69: the equation a `Relate` or a `Context` step records is not
+the system's own equations is this: the equation a `Relate` or a `Context` step records is not
 totally stratified until the constraint it created is resolved, and the completeness lemma of
 `Coalesce` reads total stratification off `Ψ`. -/
 theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} {F F' : Set (XFact S α ι)}
@@ -1235,8 +1234,7 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableE
 the value they derive and the values *below* it: the induction descends into the arguments, and it
 is there, not everywhere, that the quadruples must not be missing an equation. `P` is any property
 of closed values closed under taking an argument — the thesis takes "being a subterm of `t₀`", `t₀`
-being the value `Relate` fired at, which is what makes `lem:comp_prio`'s first case work
-(finding 64). -/
+being the value `Relate` fired at, which is what makes `lem:comp_prio`'s first case work. -/
 theorem exists_eqns_of_rSet_empty_on {Γ Ψ : XSystem S α ι} {P : SVal S α ι → Prop}
     {F : Set (XFact S α ι)}
     (hclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
@@ -1329,8 +1327,8 @@ end Missing
 `lem:comp_prio`'s first case takes a closed `R`-reduced `t₀` with `R(λ,Σ,t₀) ≠ ∅` **minimal for the
 subterm order** and applies `Relate` there: minimality is exactly what makes the sets empty at every
 *strict* subterm of `t₀`, which is what the lemmas of the rules that follow it ask for. The subterm
-order on values is the order on their components (finding 48), and the minimal element exists
-because the size of a component drops along it. -/
+order on values is the order on their components, and the minimal element exists because the size of
+a component drops along it. -/
 
 section Minimal
 
@@ -1340,7 +1338,7 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableE
 /-- **Some value of a class misses an equation, so a minimal one does.** The index is an argument
 rather than an instance: at `ι = Unit` it is the only one, and the statement is the thesis'. The
 class is there because the thesis' `Rfun` is read at closed **`R`-reduced** values only, and so the
-minimality it needs is minimality among those (finding 71). -/
+minimality it needs is minimality among those. -/
 theorem exists_rSet_nonempty_min_on {Γ : XSystem S α ι} (i₀ : ι) {Q : SVal S α ι → Prop}
     (h : ∃ q : SVal S α ι, Q q ∧ (rSet Γ rc lv q.2).Nonempty) :
     ∃ q : SVal S α ι, Q q ∧ (rSet Γ rc lv q.2).Nonempty ∧

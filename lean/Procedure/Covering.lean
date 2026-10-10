@@ -10,8 +10,7 @@ applications need, and it is what chapter 3's regularity condition becomes. The 
 invariant in the pre-order instead: every variable of an environment rule `M ▷ t` is covered by a
 constraint `X ▷? t'` with **`X ⪯ M`**. For an initial system the two agree — there every recipe *is*
 a parameter, so `maxpar(M)` is the position of the item itself — but for a rule `Context-1` derives
-they are genuinely different statements, and the sharp one is what §4.3.5 and §4.4 use (see finding
-33 of `PLAN-CH4.md`).
+they are genuinely different statements, and the sharp one is what §4.3.5 and §4.4 use.
 
 This file builds the sharp invariant `XStrat` and proves it preserved along every rule. The tools
 are the arity layer of `Procedure/Arity.lean` and the machinery `Procedure/Strat.lean` already has
@@ -64,11 +63,11 @@ def XRuleOk (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α
     ∀ x ∈ Val.vars t, ∃ p, XCovers Γ p x ∧
       (p ∈ M.varFinset ∨ dedLevel Γ p < maxpar Γ M)
 
-/-- **The same condition, read only at the variables the system already covers.** This is all
-Lemma 4.20's ranking ever looks at — the clause it feeds quantifies over the variables a constraint
-of the system asks for — and it is what the rule a `Context` step *adds* satisfies **before** the
-unifier has run: that rule's value is the rewrite rule's own right-hand side, whose variables are
-fresh for the system, so the condition on them is vacuous (finding 60). -/
+/-- **The same condition, read only at the variables the system already covers.** This is all Lemma
+4.20's ranking ever looks at — the clause it feeds quantifies over the variables a constraint of the
+system asks for — and it is what the rule a `Context` step *adds* satisfies **before** the unifier
+has run: that rule's value is the rewrite rule's own right-hand side, whose variables are fresh for
+the system, so the condition on them is vacuous. -/
 def XRuleOkOn (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
   (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
     ∀ x ∈ Val.vars t, x ∈ xCovered Γ → ∃ p, XCovers Γ p x ∧
@@ -117,7 +116,7 @@ The point is that the premise one would put on a *one-shot* `Relate` — fire on
 value no constraint already asks for — is therefore nothing but the thesis' struck-out `t ∉ ᵯ`
 (procedure.tex:1282), so it costs no completeness; and it also bounds nothing, because the
 pre-resolution phase that follows a `Relate` substitutes that constraint's value away before the
-next main rule fires (finding 97). -/
+next main rule fires. -/
 theorem exists_ded_iff_varRhs [Nonempty ι] {Γ : XSystem S α ι}
     (hpre : XPreResolved Γ) (hstrat : XStrat Γ) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
     (hit : XItem.know M t ∈ Γ) :
@@ -173,7 +172,7 @@ well-formedness and stratification (`xRulesLegal_of_wf`), but they are *all* the
 which is what matters for a system a `Context` step has built and the unifier has not yet closed.
 There the rule the step adds has the rewrite rule's own right-hand side as its value, whose
 variables the system covers only through the unifier, so that system is not yet well formed and not
-yet stratified; its rules' *recipes*, on the other hand, are legal where they stand (finding 60). -/
+yet stratified; its rules' *recipes*, on the other hand, are legal where they stand. -/
 def XRulesLegal [Kinds S] (Γ : XSystem S α ι) : Prop :=
   ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
     (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧ XRecipeOpen Γ M
@@ -1061,19 +1060,19 @@ theorem subset_xCovered_of_xRuleOk {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF
 
 /-! ### The end of an arity zone
 
-Finding 111: a block of constraints inserted inside a zone has to go **after** every constraint
-of that zone the system already has, or `Coalesce` — which keeps the constraint that comes first —
-can prefer one of the block's and leave the system's own constraint resolved to it, at another
-position. The position always exists, which is what this says; moving a given step to it is the
-other half, and needs the solution to survive a par-free block's being moved — true, because a
-prefix is read only through its parameters, and not proved yet. -/
+A block of constraints inserted inside a zone has to go **after** every constraint of that zone the
+system already has, or `Coalesce` — which keeps the constraint that comes first — can prefer one of
+the block's and leave the system's own constraint resolved to it, at another position. The position
+always exists, which is what this says; moving a given step to it is the other half, and needs the
+solution to survive a par-free block's being moved — true, because a prefix is read only through its
+parameters, and not proved yet. -/
 
-/-- **The end of an arity zone.** Any split of a well-formed system can be pushed to the right
-until every constraint after it has a **strictly greater** arity, and without crossing a parameter,
-so a block of constraints inserted there keeps the arity it would have had. This is the position
-finding 111 asks the `Context` rules to insert their block at: every constraint of the block's own
-arity then stands **before** it, and `Coalesce` — which keeps the constraint that comes first —
-prefers the system's own. -/
+/-- **The end of an arity zone.** Any split of a well-formed system can be pushed to the right until
+every constraint after it has a **strictly greater** arity, and without crossing a parameter, so a
+block of constraints inserted there keeps the arity it would have had. This is the position the
+`Context` rules insert their block at: every constraint of the block's own arity then stands
+**before** it, and `Coalesce` — which keeps the constraint that comes first — prefers the system's
+own. -/
 theorem exists_zone_end {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) :
     ∃ C B : XSystem S α ι, Γ₂ = C ++ B ∧ (∀ it ∈ C, XItem.par it = none) ∧
       nPars (Γ₁ ++ C) = nPars Γ₁ ∧
@@ -2163,7 +2162,7 @@ theorem xRule_block₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term
 /-- **So `Context-2` leaves both of the per-rule conditions the inversion of a constraint's
 derivation needs** exactly where the old system had them — which is the rule's whole point: it
 learns no new rule, so its offered recipe derives the reduct from the facts the system already
-had (finding 59). -/
+had. -/
 theorem xRulesLegal_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} (hwf : XSysWF (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂)) :
@@ -2389,9 +2388,9 @@ theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
 `xSysWF_context₁` and `xStrat_context₁` above are statements about the system the step leaves once
 the unifier has run, and that is not an accident of their formulation: the rule a `Context-1` step
 derives has the rewrite rule's own right-hand side for its value, and the system covers those
-variables only through the unifier (finding 60). The facts the designated constraint's derivation
-is read in, on the other hand, live in the system **before** it. What that reading needs is the two
-per-rule conditions below, and both hold where the block stands. -/
+variables only through the unifier. The facts the designated constraint's derivation is read in, on
+the other hand, live in the system **before** it. What that reading needs is the two per-rule
+conditions below, and both hold where the block stands. -/
 
 /-- A proper decomposition's context is an application, so no reading of it is a variable. -/
 theorem subst_ctx_ne_var {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} (hproper : d.Proper)

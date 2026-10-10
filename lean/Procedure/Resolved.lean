@@ -70,11 +70,11 @@ def XItem.solvedSo : XItem S α ι → Option (Sigma α)
 /-- The support of `σ` on the second-order side. -/
 def xSolvedSo (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.solvedSo}
 
-/-- **The second-order side of a system's variables**: those it mentions otherwise than in a value
-— as a constraint's variable, as one `σ` resolves, or inside a recipe. §4.1.1's construction is
+/-- **The second-order side of a system's variables**: those it mentions otherwise than in a value —
+as a constraint's variable, as one `σ` resolves, or inside a recipe. §4.1.1's construction is
 injective there (`paired` identifies a constraint's constant with the constant of the variable it
 deduces, so it is the *values*' side that the two inverses disagree on), and that is where
-`prop:syst_resolus`(2)'s `ρ²` inverts — finding 137. -/
+`prop:syst_resolus`(2)'s `ρ²` inverts. -/
 def xSoVars (Γ : XSystem S α ι) : Set (Sigma α) :=
   {p | (p ∈ xDed Γ ∨ p ∈ xSolvedSo Γ ∨ ∃ it ∈ Γ, p ∈ XItem.recipeVars it) ∧ p ∉ xValVars Γ}
 
@@ -133,11 +133,11 @@ section Pairwise
 
 variable [DecidableEq (Sigma α)]
 
-/-- **Where a system reads the assignment**: at its parameters, at its constraints, at the
-variables its records resolve, and at the recipes its items carry. Those are the only four places
-`XItemOk` and `rStar` name `rc`, so two assignments agreeing there are indistinguishable to the
-system — which is what makes the thesis' convention that `dom(λ)` is the second-order variables the
-system has *introduced* free rather than a hypothesis (finding 80). -/
+/-- **Where a system reads the assignment**: at its parameters, at its constraints, at the variables
+its records resolve, and at the recipes its items carry. Those are the only four places `XItemOk`
+and `rStar` name `rc`, so two assignments agreeing there are indistinguishable to the system — which
+is what makes the thesis' convention that `dom(λ)` is the second-order variables the system has
+*introduced* free rather than a hypothesis. -/
 def XRcDom (Γ : XSystem S α ι) : Set (Sigma α) :=
   xPars Γ ∪ xDed Γ ∪ xSolvedSo Γ ∪ {p : Sigma α | ∃ it ∈ Γ, p ∈ XItem.recipeVars it}
 
@@ -550,8 +550,7 @@ structure FreshConsts (E : Rules S α) (Γ : XSystem S α ι) where
     replaceConsts back (constTerm (arity τ x) (sort τ x)) = .var x
   /-- **And the replacement undoing it on the second-order side**: the thesis' `ρ²`, which
   `prop:syst_resolus`(2) needs. It is *not* `back`: `paired` makes one constant serve both a
-  constraint and the variable it deduces, so the two inverses differ on exactly that constant
-  (finding 137). -/
+  constraint and the variable it deduces, so the two inverses differ on exactly that constant. -/
   backSo : ∀ f : S.Op, Option (Term S α (S.resSort f))
   backSo_free : ∀ f, Replaced backSo f → FreeSem E f
   backSo_arity : ∀ f, Replaced backSo f → S.arity f = 0

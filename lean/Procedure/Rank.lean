@@ -6,10 +6,10 @@ import Procedure.Nps
 # §4.3.3's Lemma 4.20, second half: the dependency between the constraints decreases
 
 Lemma 4.20's first half says that the first-order problem a satisfied system's constraints describe
-is in DAG-solved form, which in this encoding is `XSysWF`'s positional discipline (finding 24). Its
-second half is the *measure* that says so, and it is what §4.4's constructions need: along the
-dependency — a constraint asks for a value the derivation of another constraint computes — the
-recipes get smaller, either in the parameters they need or, those being equal, as subterms.
+is in DAG-solved form, which in this encoding is `XSysWF`'s positional discipline. Its second half
+is the *measure* that says so, and it is what §4.4's constructions need: along the dependency — a
+constraint asks for a value the derivation of another constraint computes — the recipes get smaller,
+either in the parameters they need or, those being equal, as subterms.
 
 The dependency is read on the values, the conclusion on the recipes, and what bridges them is
 Proposition 4.19 in its sharp form (`XStrat`): every variable an environment rule's value mentions

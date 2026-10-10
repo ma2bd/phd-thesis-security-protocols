@@ -726,10 +726,10 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       XMainStep R (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
 
 /-- **The `Context-1` rule read as a relation of its own**, its premises bundled, for the same
-reason `XNarrowStep` and `XContext₂Step` are: a hypothesis `XMainStep R Γ Γ'` cannot be taken
-apart without answering for the other five rules. `Context-1` is the half of §4.1's `Context` that
-**adds an environment rule**, so the phase it opens is the one that needs Proposition 4.28 in its
-excused form and the frame with that rule's recipe kept out of the cut (findings 76 and 77). -/
+reason `XNarrowStep` and `XContext₂Step` are: a hypothesis `XMainStep R Γ Γ'` cannot be taken apart
+without answering for the other five rules. `Context-1` is the half of §4.1's `Context` that **adds
+an environment rule**, so the phase it opens is the one that needs Proposition 4.28 in its excused
+form and the frame with that rule's recipe kept out of the cut. -/
 inductive XContext₁Step (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | mk {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
@@ -780,11 +780,11 @@ theorem XContext₁Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
       hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix
 
 /-- **The `Context-2` rule read as a relation of its own**, its premises bundled, for the same
-reason `XNarrowStep` is: a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without answering
-for the other five rules, and the invariant this one keeps is read off its data. `Context-2` is the
-half of §4.1's `Context` that adds **no** environment rule, so Proposition 4.28 survives it
+reason `XNarrowStep` is: a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without answering for
+the other five rules, and the invariant this one keeps is read off its data. `Context-2` is the half
+of §4.1's `Context` that adds **no** environment rule, so Proposition 4.28 survives it
 (`xTotStratSys_context₂`) and the phase it opens needs nothing of §4.3 that the other branches do
-not (finding 76). -/
+not. -/
 inductive XContext₂Step (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | mk {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
@@ -834,9 +834,9 @@ theorem XContext₂Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
 
 `XContext₁Step` and `XContext₂Step` pack their premises existentially, which is what a *consumer* of
 the rule wants. A *producer* that has to report which datum it fired at wants them named instead —
-the search's completeness reads a step's covering at the datum (findings 140 to 142) — and this is
-that reading. The two are interchangeable (`XContext₁Prem.toStep`, `XContext₂Prem.toStep`), the
-structure being the constructor's binder list with the data moved into the parameters.
+the search's completeness reads a step's covering at the datum — and this is that reading. The two
+are interchangeable (`XContext₁Prem.toStep`, `XContext₂Prem.toStep`), the structure being the
+constructor's binder list with the data moved into the parameters.
 -/
 
 /-- **`Context-1`'s premises as data.** -/
@@ -897,7 +897,7 @@ structure XContext₁Prem (R : Rules S α) (Γ₁ Γ₂ : XSystem S α ι) {τ�
     ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset
   /-- And it is most general. -/
   hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))
-  /-- Where the problem has a common matcher, it moves nothing of the system (finding 130). -/
+  /-- Where the problem has a common matcher, it moves nothing of the system. -/
   hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
     ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2
 
@@ -965,7 +965,7 @@ structure XContext₂Prem (R : Rules S α) (Γ₁ Γ₂ : XSystem S α ι) {τ�
     ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset
   /-- And it is most general. -/
   hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))
-  /-- Where the problem has a common matcher, it moves nothing of the system (finding 130). -/
+  /-- Where the problem has a common matcher, it moves nothing of the system. -/
   hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
     ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2
 

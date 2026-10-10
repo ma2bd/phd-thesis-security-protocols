@@ -22,26 +22,25 @@ pair is appended at chapter 3's level, so the encoding is Definition 4.7's form 
 (c) survives resolution, so the system the tool prints is in form (c) at one of its four readings
 (`xStdC_of_equivFind`). The equation's *failing* side is this file's business and is decided by
 layer 1's oracle — under the solution the criterion compares it under, which is what `fo` is doing
-here (`equivTest?_sound`, finding 149). Its *holding* side is **not** proved: `XItemOk` makes an
-`eqn` item vacuous — Definition 4.3's only use of `Ψ` is condition (vi), which relates `θ` and `λ`
-through `⋈_Ψ` and does not say the equations are true in the frame — so "the equations of `Ψ` hold
-in `Σ`'s own frame" is an invariant the development still owes (finding 154). The forward half does
-not need it in that form; what it needs is the one condition on the witness' recipe below, which is
-the same fact in the shape the witness spends it.
+here (`equivTest?_sound`). Its *holding* side is **not** proved: `XItemOk` makes an `eqn` item
+vacuous — Definition 4.3's only use of `Ψ` is condition (vi), which relates `θ` and `λ` through
+`⋈_Ψ` and does not say the equations are true in the frame — so "the equations of `Ψ` hold in `Σ`'s
+own frame" is an invariant the development still owes (`PLAN-CH4.md`'s finding 154). The forward
+half does not need it in that form; what it needs is the one condition on the witness' recipe below,
+which is the same fact in the shape the witness spends it.
 
-And the step from those pieces to "inclusion fails" is assembled:
-`exists_xSol_not_sol_of_equivFind` instantiates the chapter's forward half
-(`exists_xSol_not_sol_of_eqn_cases`) at what the tool computes, discharging fifteen of its sixteen
-hypotheses from the construction of the question — the test's own freshness, the canonical
-solution, and the oracle's answer with the equation's binders already closed. The sixteenth is the
-recipe the witness puts on the `λ` side (findings 148, 151, 153), and it is three statements about a
-term the tool has in hand, all three **decidable** at the system the tool has in hand. So the tool
-decides them: `dedNormTest?` for the frame deriving the recipe to a value in normal form,
-`recipeTest` for its legality, which is now all the legality asks
-(finding 155). On a run where the three answer yes — which they do on every example of
-`examples/`, `handshake.txt` and `guessing.txt` included, which are the ones finding 148 was raised
-at — `exists_xSol_not_sol_of_equivFind_of_tests` gives the refutation of inclusion with nothing left
-over but the chapter's own hypotheses about `ℛ`. The verdict reports which way they went.
+And the step from those pieces to "inclusion fails" is assembled: `exists_xSol_not_sol_of_equivFind`
+instantiates the chapter's forward half (`exists_xSol_not_sol_of_eqn_cases`) at what the tool
+computes, discharging fifteen of its sixteen hypotheses from the construction of the question — the
+test's own freshness, the canonical solution, and the oracle's answer with the equation's binders
+already closed. The sixteenth is the recipe the witness puts on the `λ` side, and it is three
+statements about a term the tool has in hand, all three **decidable** at the system the tool has in
+hand. So the tool decides them: `dedNormTest?` for the frame deriving the recipe to a value in
+normal form, `recipeTest` for its legality, which is now all the legality asks. On a run where the
+three answer yes — which they do on every example of `examples/`, `handshake.txt` and `guessing.txt`
+included, the two that raised the question — `exists_xSol_not_sol_of_equivFind_of_tests` gives the
+refutation of inclusion with nothing left over but the chapter's own hypotheses about `ℛ`. The
+verdict reports which way they went.
 
 And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half,
 three of whose hypotheses are still the thesis' own assumptions rather than theorems
@@ -90,7 +89,7 @@ Closing **here**, before the equation is evaluated, rather than leaving it to th
 what makes the test the right one. The inequality the criterion spends is between the two *closed*
 sides; testing the open ones instead and closing afterwards would need the binders to be fresh for
 the **second** system as well, since the closing has to commute with that system's frame, and the
-procedure's freshness — being relative to `Σ` — does not give that (finding 152). -/
+procedure's freshness — being relative to `Σ` — does not give that. -/
 def closeOf (Zs : List (Sigma var)) : Subst sig var var :=
   fun τ z => if (⟨τ, z⟩ : Sigma var) ∈ Zs then pcT z else Term.var z
 
@@ -111,8 +110,8 @@ And that reading is `Φ'λ₀'`, **not** `Φ'`: `prop:syst_resolus`(2) compares 
 other system's first-order solution, which is `fo (csRead W Γ₂ θ₀) Γ₂` — the frame's published
 values instantiated by the recipes the first system's solution gives. Reading them under the
 identity instead is right only when the other frame's values are closed, which Definition 3.12 does
-not require (finding 149), so the tool computes `fo`: `csRead` is decidable
-(`decidableMemCsPars`) and `fo` is a fold.
+not require, so the tool computes `fo`: `csRead` is decidable (`decidableMemCsPars`) and `fo` is a
+fold.
 -/
 
 /-- **A recipe evaluated in the other system's frame, under the solution the criterion compares it
@@ -131,7 +130,7 @@ it runs at every system the search reaches and its cost is multiplied by the who
 canonical solution is a fold along the system whose result is a pair of closures, so it is built
 **once** here rather than once — three times, in fact — per equation.
 
-Finding 148 is why the *normality* of the equation's own value is **not** tested here. It is an
+The *normality* of the equation's own value is **not** tested here, and here is why. It is an
 obligation on the witness `prop:syst_resolus`(2) builds, but it is an obligation on the recipe the
 witness puts at `X*`, which may be either side of the equation or any recipe `⋈`-related to them —
 and in `examples/handshake.txt` the side the tool reports first is precisely the reducible one, so
@@ -206,7 +205,7 @@ two names it gives them at residue 1, which it writes `X…`.
 The bound is a parameter and not `maxVar Γ₀` because the test has to be fresh for **both** systems
 of an S-equivalence question: `prop:syst_resolus`(2) appends it to `Σ'` as well, and asks there that
 its two variables be unbound (`hxb`) and not parameters (`hxpar`). Taking it above the first system
-only would let it collide with a name of the second (finding 150). -/
+only would let it collide with a name of the second. -/
 def testFo (n : ℕ) : var () × var () := (3 * n, 3 * n + 3)
 
 @[simp] theorem testFo_fst (n : ℕ) : (testFo n).1 = 3 * n := rfl
@@ -305,8 +304,8 @@ theorem xSysOk_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} (hwf : SysWF
   xSysOk_ofCSystemW (wfresh_Wof _) (sysWF_withTestCS hwf hn)
 
 /-- **So a standard derivation from the tool's input reaches a system in form (c)** once it is
-resolved — at one of the four readings finding 145 forced. This is the criterion's hypothesis on
-`Σ`, discharged. -/
+resolved — at one of the four readings form (c) has. This is the criterion's hypothesis on `Σ`,
+discharged. -/
 theorem xStdC_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} {E R : Rules sig var}
     {Λ : XSystem sig var Unit} (hwf : SysWF Γ₀) (hn : maxVar Γ₀ ≤ n)
     (hder : XStdStar R (encodedTest n Γ₀) Λ) (hres : XResolved E R Λ) :
@@ -327,7 +326,7 @@ theorem xStdC_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} {E
 question chapter 3 poses, the test being appended last, and it travels
 (`xStdArity_of_stdStar_ofCSystemW`). So the witness' recipe needs only to be a recipe of the
 *system*, not of the prefix before the test's constraint — nothing positional is left to assume or
-to decide (finding 157). -/
+to decide. -/
 theorem xStdArity_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} {R : Rules sig var}
     {Λ : XSystem sig var Unit} (hwf : SysWF Γ₀) (hn : maxVar Γ₀ ≤ n)
     (hder : XStdStar R (encodedTest n Γ₀) Λ) :
@@ -421,16 +420,16 @@ sixteen hypotheses, and all but one of them is settled by the construction of th
   (`canonSol_spec_encodedTest`);
 * `hlink` — the canonical solution is its own `θ`, so this is reflexivity;
 * `hxpar`, `hypar`, `hxded`, `hyded`, `hxb` — the test pair sits above `maxVar Γ₂` as well as
-  `maxVar Γ₀`, which is exactly what finding 150 asked the bound for;
+  `maxVar Γ₀`, which is exactly what the bound is for;
 * `hit`, `hμ`, `hne` — `equivTest?_sound`, with the binders closed before the equation is evaluated
   (`closeOf`), so nothing stands between the oracle's answer and the inequality the criterion
   spends.
 
-What is left is the **one** condition finding 151 isolated, on the recipe the witness puts on the
-`λ` side: a representative of the equation's `⋈`-class that the frame derives, whose value is
-normal, and which is legal where the test's surviving constraint stands. That stays a hypothesis
-here — findings 148, 153 and 154 — and it is the open mathematics of this half; its positional
-half is decided below rather than assumed (finding 155).
+What is left is **one** condition on the recipe the witness puts on the `λ` side: a representative
+of the equation's `⋈`-class that the frame derives, whose value is normal, and which is legal where
+the test's surviving constraint stands. That stays a hypothesis here, and it is the open mathematics
+of this half (`PLAN-CH4.md`'s findings 148 and 154); its positional half is decided below rather
+than assumed.
 -/
 
 section Forward
@@ -472,10 +471,10 @@ theorem canonSol_spec_encodedTest {R : Rules sig var}
 
 /-! ### The witness' recipe, decided
 
-Finding 151's one condition on the recipe the witness puts on the `λ` side is three statements about
-a term the tool has in hand, and all three are **decidable** at the system it has in hand. So the
-tool decides them rather than assuming them, as it does for well-formedness (`sysWFTest`), for
-§4.1's kinds (`kindsTest`) and for Definition 4.4 (`resolvedTest?`).
+The one condition on the recipe the witness puts on the `λ` side is three statements about a term
+the tool has in hand, and all three are **decidable** at the system it has in hand. So the tool
+decides them rather than assuming them, as it does for well-formedness (`sysWFTest`), for §4.1's
+kinds (`kindsTest`) and for Definition 4.4 (`resolvedTest?`).
 
 Taking the recipe to be the equation's own first side, closed, makes `hAeq` reflexivity. What is
 left is that the frame **derives** it to a value in normal form — `values` enumerates the values a
@@ -492,8 +491,8 @@ def dedNormTest? (E : List (Rule sig var)) (Λ : XSystem sig var Unit) (rc : Sub
     Option (Val sig var Unit ()) :=
   (values (frameFacts rc lv Λ) A).find? fun v => (step? E (v ())).isNone
 
-/-- **And what it decides**: `hAded` and `hAnorm`, the two halves of finding 151's condition that
-are about the frame. -/
+/-- **And what it decides**: `hAded` and `hAnorm`, the two halves of the witness' condition that are
+about the frame. -/
 theorem dedNormTest?_sound {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
     {rc : Subst sig var var} {lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ}
     {A : Term sig var ()} {v : Val sig var Unit ()}
@@ -532,12 +531,12 @@ def recipeTest (Λ : XSystem sig var Unit) (A : Term sig var ()) : Bool := decid
 theorem xRecipe_of_recipeTest {Λ : XSystem sig var Unit} {A : Term sig var ()}
     (h : recipeTest Λ A = true) : XRecipe Λ A := of_decide_eq_true h
 
-/-- **`prop:syst_resolus`(2)'s forward half, at the system the search stops on.** What it hands
-back is the witness the criterion asks for: a solution of `Σ` under which the test's two
-constraints take the two sides of the refuting equation, and which therefore does *not* solve `Σ'`
-with the same test appended. The one hypothesis it still carries is the recipe the witness puts on
-the `λ` side (findings 148, 151, 153), with its positional half decided rather than assumed
-(finding 155); everything else about the question is discharged. -/
+/-- **`prop:syst_resolus`(2)'s forward half, at the system the search stops on.** What it hands back
+is the witness the criterion asks for: a solution of `Σ` under which the test's two constraints take
+the two sides of the refuting equation, and which therefore does *not* solve `Σ'` with the same test
+appended. The one hypothesis it still carries is the recipe the witness puts on the `λ` side, with
+its positional half decided rather than assumed; everything else about the question is
+discharged. -/
 theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
@@ -598,10 +597,10 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
       absurd (lt_maxVar (csBound_subset_xVars hc)) (by simpa using not_lt_testFo_fst hn₂)
   · exact fun hc => hne (hc ())
 
-/-- **And at the tool's entry point.** `equivFind?` takes its bound above *both* systems
-(finding 150), which is what makes the test pair fresh for the second as well as the first, so the
-theorem above applies to what the tool actually computes. The hypotheses that remain are the
-chapter's own about `ℛ` and the one condition on the witness' recipe. -/
+/-- **And at the tool's entry point.** `equivFind?` takes its bound above *both* systems, which is
+what makes the test pair fresh for the second as well as the first, so the theorem above applies to
+what the tool actually computes. The hypotheses that remain are the chapter's own about `ℛ` and the
+one condition on the witness' recipe. -/
 theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma var)}
     {M N : Term sig var ()} {n : ℕ} (hn : n = max (maxVar Γ₀) (maxVar Γ₂))
     (hconf : Confluent (RuleList.toRules E))
@@ -638,9 +637,9 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
 recipe to be the equation's own first side, closed: `hAeq` is then reflexivity, and the three
 statements that remain about it — the frame derives it, the value it derives it to is in normal
 form, and it is a legal recipe where the test's surviving constraint stands — are *decided*, by
-`dedNormTest?` and `recipeTest`. So on a run where those two answer yes, a
-positive answer of `equivFind?` **is** a refutation of inclusion, and what is left over is only the
-chapter's own hypotheses about `ℛ` (findings 151, 153, 155). -/
+`dedNormTest?` and `recipeTest`. So on a run where those two answer yes, a positive answer of
+`equivFind?` **is** a refutation of inclusion, and what is left over is only the chapter's own
+hypotheses about `ℛ`. -/
 theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : List (Sigma var)}
     {M N : Term sig var ()} {n : ℕ} (hn : n = max (maxVar Γ₀) (maxVar Γ₂))
     (hconf : Confluent (RuleList.toRules E))

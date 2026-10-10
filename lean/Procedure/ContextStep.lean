@@ -10,18 +10,17 @@ is one of the two `Context` rules. This file is that case, end to end: from the 
 minimality it was chosen with, a main step, a pair satisfying the system it produces, and a measure
 that drops.
 
-The chain is the one `PLAN-CH4.md`'s findings 59–62 record. The constraint's derivation is read as a
-public context over the rules it uses and the redex is cut out of it
-(`exists_context_data`); the rules the context stands over are legal at the constraint's own
-position (`xRecipeOpen_of_pub_ctx`); the hole data is assembled with the fresh second-order
-variables (`exists_hole_data`), each carrying the public sub-context Lemma 4.6 left at its hole; the
-assignment is extended at the rewrite rule's own variables by the matcher (`exists_lv_match`) and at
-the hole by the redex's value; the unifier of the matched subterms with the matched rules' values is
-taken (`exists_unifier_context`); the fresh variables get the holes' own contexts for recipes
-(`exists_rc_fam`); the premise structure is built (`exists_ctxHole`); the pair the step moves to is
-built (`exists_xSatBy_context`); the block's own two conditions are checked
-(`xItemOk_ded_hole`, `xItemOk_norm_hole`) and glued to the old items' (`xSatBy_block₁`/`₂`); and the
-thesis' two lemmas (`comp_context₁`, `comp_context₂`) close it.
+The chain runs like this. The constraint's derivation is read as a public context over the rules it
+uses and the redex is cut out of it (`exists_context_data`); the rules the context stands over are
+legal at the constraint's own position (`xRecipeOpen_of_pub_ctx`); the hole data is assembled with
+the fresh second-order variables (`exists_hole_data`), each carrying the public sub-context Lemma
+4.6 left at its hole; the assignment is extended at the rewrite rule's own variables by the matcher
+(`exists_lv_match`) and at the hole by the redex's value; the unifier of the matched subterms with
+the matched rules' values is taken (`exists_unifier_context`); the fresh variables get the holes'
+own contexts for recipes (`exists_rc_fam`); the premise structure is built (`exists_ctxHole`); the
+pair the step moves to is built (`exists_xSatBy_context`); the block's own two conditions are
+checked (`xItemOk_ded_hole`, `xItemOk_norm_hole`) and glued to the old items' (`xSatBy_block₁`/`₂`);
+and the thesis' two lemmas (`comp_context₁`, `comp_context₂`) close it.
 
 Both `Context` rules are here, dispatched on `decomp_rule_cases`: the reduct is a public context
 over the decomposition's holes — and then no rule is learnt — or it sits strictly inside one of
@@ -38,12 +37,12 @@ section Move
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
-/-- **A `Context-2` step can be taken at the end of its arity zone** (finding 111): its block goes
-after every constraint of the same arity the system already has, so that `Coalesce` — which keeps
-the constraint that comes first — prefers the system's own. The step's premises either speak of the
-system it starts from, which the move does not change, or of the prefix standing before the block,
-where they are monotone; and the two systems differ by a `pub`-free block's position, which moves
-no level (`xLevelsOk_move_block`) and no solution (`xSatBy_move_block`). -/
+/-- **A `Context-2` step can be taken at the end of its arity zone**: its block goes after every
+constraint of the same arity the system already has, so that `Coalesce` — which keeps the constraint
+that comes first — prefers the system's own. The step's premises either speak of the system it
+starts from, which the move does not change, or of the prefix standing before the block, where they
+are monotone; and the two systems differ by a `pub`-free block's position, which moves no level
+(`xLevelsOk_move_block`) and no solution (`xSatBy_move_block`). -/
 theorem XContext₂Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XContext₂Step R Γ Δ) :
     ∃ Δ' A C Δ₀ B : XSystem S α ι, XContext₂Step R Γ Δ' ∧
       Δ = A ++ Δ₀ ++ C ++ B ∧ Δ' = A ++ C ++ Δ₀ ++ B ∧
@@ -213,8 +212,7 @@ it and the decomposition of the matched rule along it are in hand (`exists_conte
 
 Splitting the case here leaves the **decomposition** to the caller, which is what the search's
 completeness needs: the order a decomposition lists each group of holes in is slack the rules leave
-open and an enumerator fixes (finding 140), and every clause below reads the three lists by
-membership. -/
+open and an enumerator fixes, and every clause below reads the three lists by membership. -/
 theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
     (hsubp : SubtermProperty R) (hterm : Terminating R)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
@@ -409,7 +407,7 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
         (mem_xVars_of_mem_xIntro hc)
   -- and the unifier of the matched subterms with the matched rules' values
   -- the rewrite rule's own variables are fresh for the system, and the matched rules' values are
-  -- the system's own: what the unifier's choice is read against (finding 130)
+  -- the system's own: what the unifier's choice is read against
   have hlsfresh : ∀ q ∈ d.ls, ∀ p ∈ (q.2).varFinset,
       p ∉ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
     fun q hq p hp => hlfresh p (Finset.mem_coe.mp (hholevars q (by
@@ -714,9 +712,9 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
     -- sub-context over the rules' recipes rather than the fresh second-order variable the block
     -- names it by. This is the thesis' `C''` (`procedure.tex:5195`), and the point of reading it
     -- this way is that it mentions no variable the equation the step records **binds**, so the
-    -- assignment never has to be extended at one — which is what the invariant's `avoids` asks
-    -- (finding 80). At a hole holding one of the matched terms the two readings agree already
-    -- (`hPls`), the public part there being a bare parameter.
+    -- assignment never has to be extended at one — which is what the invariant's `avoids` asks.
+    -- At a hole holding one of the matched terms the two readings agree already (`hPls`), the
+    -- public part there being a bare parameter.
     obtain ⟨rpc, hrpc⟩ : ∃ rr : Subst S (Hole S α) α,
         ∀ q : Sigma (Hole S α), rr q.1 q.2 = (cf q).subst rcp :=
       ⟨fun υ m => (cf ⟨υ, m⟩).subst rcp, fun _ => rfl⟩
@@ -1131,7 +1129,7 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
         · exact Or.inr ⟨Zs, ⟨υ, A, B, List.mem_append_right _ hk⟩, hpZ⟩
       · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
         exact absurd heq (by simp)
-    -- so it keeps clear of what it kept clear of, which is what the equations ask (finding 80)
+    -- so it keeps clear of what it kept clear of, which is what the equations ask
     have hoffΔ : ∀ p : Sigma α,
         (∃ Zs ∈ xBinders (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
           ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
@@ -1667,7 +1665,7 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
         · exact Or.inr ⟨Zs, ⟨υ, A, B, List.mem_append_right _ hk⟩, hpZ⟩
       · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
         exact absurd heq (by simp)
-    -- so it keeps clear of what it kept clear of, which is what the equations ask (finding 80)
+    -- so it keeps clear of what it kept clear of, which is what the equations ask
     have hoffΔ : ∀ p : Sigma α,
         (∃ Zs ∈ xBinders (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r
           ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)

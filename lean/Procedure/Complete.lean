@@ -12,30 +12,28 @@ constraint systems read as an extended one (`ofCSystem`) — and the statement t
 
 The thesis gets there by running `Discard` first: "étant donné un système initial (et donc
 pré-résolu) `Σ₀`, la seule règle prioritaire pouvant s'appliquer est `Discard`"
-(`procedure.tex:5913`). Since the split of the `pub` item (finding 72) this encoding's frame holds
-exactly the rules the thesis' `Φ` does — a published value is a `know` item standing *beside* the
-parameter it declares, not inside it — so `Discard` can reach them, and that opening run is taken
-here too: it is `XStdStar`'s own base case (`XStdStar.start`), §4.4's priority order putting the
-priority rules above the main ones, and `exists_discarded_of_preResolved` runs it.
+(`procedure.tex:5913`). Since the split of the `pub` item this encoding's frame holds exactly the
+rules the thesis' `Φ` does — a published value is a `know` item standing *beside* the parameter it
+declares, not inside it — so `Discard` can reach them, and that opening run is taken here too: it is
+`XStdStar`'s own base case (`XStdStar.start`), §4.4's priority order putting the priority rules
+above the main ones, and `exists_discarded_of_preResolved` runs it.
 
 That leaves **nothing** beside the solution, and the three conventions of §4.1 this encoding had
 to state because it has one kind of variable where the thesis has three are each discharged:
 
-* **property (a) at every rule of the frame** (finding 72) — delivered by the opening `Discard`
-  run, and at every later system by the one that closes each phase: with the `pub` item split a
-  rule of the frame *is* a `know` item, so property (a) is `XPrioResolved.rules`, which every
-  phase re-establishes (finding 84);
-* **the renaming convention** (`XRulesFresh`) — a rewrite rule may be taken with its variables
-  fresh for the system. Discharged in `exists_resolved_of_initial_renClosure`: §4.1.2's rules read
-  a "règle fraîche issue de `R`", so the set they read is `renClosure R`, over which the convention
-  is a theorem (finding 83);
-* **the separation of the kinds of variable** (finding 53) — no value mentions a variable the
-  system introduces. This one is *false* of `ofCSystem Γ₀` as it stands, and for a reason the
-  encoding is explicit about (`Procedure/Marking.lean`'s `VKind.both`): chapter 3's constraint
-  `X ▷? x` is written with one name, `XItem.ded x (fun _ => .var x)`, so `x` is both a variable of
-  its own constraint's value and the variable that constraint introduces. Discharged in
-  `exists_resolved_of_initial` by reading the initial system with the thesis' **two** names
-  (`ofCSystemW`), which is what §4.1 gives.
+* **property (a) at every rule of the frame** — delivered by the opening `Discard` run, and at every
+  later system by the one that closes each phase: with the `pub` item split a rule of the frame *is*
+  a `know` item, so property (a) is `XPrioResolved.rules`, which every phase re-establishes;
+* **the renaming convention** (`XRulesFresh`) — a rewrite rule may be taken with its variables fresh
+  for the system. Discharged in `exists_resolved_of_initial_renClosure`: §4.1.2's rules read a
+  "règle fraîche issue de `R`", so the set they read is `renClosure R`, over which the convention is
+  a theorem;
+* **the separation of the kinds of variable** — no value mentions a variable the system introduces.
+  This one is *false* of `ofCSystem Γ₀` as it stands, and for a reason the encoding is explicit
+  about (`Procedure/Marking.lean`'s `VKind.both`): chapter 3's constraint `X ▷? x` is written with
+  one name, `XItem.ded x (fun _ => .var x)`, so `x` is both a variable of its own constraint's value
+  and the variable that constraint introduces. Discharged in `exists_resolved_of_initial` by reading
+  the initial system with the thesis' **two** names (`ofCSystemW`), which is what §4.1 gives.
 -/
 
 namespace Procedure
@@ -56,7 +54,7 @@ first-order variable it deduces (`Procedure/Marking.lean`'s header says so) — 
 
 So the embedding below takes the second-order names as data, a family `W` fresh for the system and
 injective on its constraints. It is the thesis' initial system to the letter, and with it `sep` is a
-theorem rather than a hypothesis (finding 53). -/
+theorem rather than a hypothesis. -/
 
 variable {W : ∀ τ : S.Srt, α τ → α τ}
 
@@ -445,10 +443,9 @@ theorem xCovers_ofCSystemW [Nonempty ι] {Γ : CSystem S α ι} {x : Sigma α} (
 
 /-! ### The invariant at the renamed system -/
 
-/-- **And so the two names separate the kinds** (finding 53): no value mentions a variable the
-renamed system introduces. A value's variable is a constraint's — chapter 3's own name, which the
-renaming has moved out of the way — and a parameter is no constraint's
-(`SysWF.csDed_not_csPars`). -/
+/-- **And so the two names separate the kinds**: no value mentions a variable the renamed system
+introduces. A value's variable is a constraint's — chapter 3's own name, which the renaming has
+moved out of the way — and a parameter is no constraint's (`SysWF.csDed_not_csPars`). -/
 theorem sep_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ) :
     ∀ p ∈ xValVars (ofCSystemW W Γ), p ∉ xIntro (ofCSystemW W Γ) := by
   intro p hp hc
@@ -640,8 +637,8 @@ theorem xFacts_ofCSystemW (Γ : CSystem S α ι) (rc rc' : Subst S α α)
 
 open scoped Classical in
 /-- The assignment read at the second-order names: `W x` gets what `x` had, and everything else is
-its own recipe — which is finding 80's convention, so the trimming of `exists_rcOff_of_satBy` has
-nothing left to do here. -/
+its own recipe — which is the avoidance convention an equation's binders ask for, so the trimming of
+`exists_rcOff_of_satBy` has nothing left to do here. -/
 noncomputable def rcW (W : ∀ τ : S.Srt, α τ → α τ) (rc : Subst S α α) : Subst S α α :=
   fun τ y => if h : ∃ x : α τ, y = W τ x then rc τ h.choose else Term.var y
 
@@ -936,8 +933,8 @@ theorem xPreResolved_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf :
   exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
     (by simp [XItem.intro, XItem.bound])
 
-/-- **And the whole of the invariant `lem:comp_prio` reads** — `sep` included, which is the point
-of the two names (finding 53). -/
+/-- **And the whole of the invariant `lem:comp_prio` reads** — `sep` included, which is the point of
+the two names. -/
 theorem xPhaseOk_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ)
     (hsat : XSatBy E R false rc lv (ofCSystemW W Γ)) : XPhaseOk (ofCSystemW W Γ) rc :=
   ⟨⟨xSysWF_ofCSystemW hW hwf, xStrat_ofCSystemW hW hwf, sep_ofCSystemW hW hwf,
@@ -1033,9 +1030,9 @@ theorem xPreResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) :
       exact fun p hp => absurd hp (by simp [XItem.covered])
 
 /-- **The whole of the invariant `lem:comp_prio` reads, at an initial system** — bar the separation
-of the kinds, which is finding 53 and is taken as a hypothesis. Everything else is a theorem: the
-system is well formed and stratified (§4.3), it resolves nothing, it carries no equation, and the
-recipes of a solution are legal where they stand, which is the arity bound. -/
+of the kinds, which is taken as a hypothesis. Everything else is a theorem: the system is well
+formed and stratified (§4.3), it resolves nothing, it carries no equation, and the recipes of a
+solution are legal where they stand, which is the arity bound. -/
 theorem xPhaseOk_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ)
     (hsat : XSatBy E R false rc lv (ofCSystem Γ))
     (hsep : ∀ p ∈ xValVars (ofCSystem Γ), p ∉ xIntro (ofCSystem Γ)) :

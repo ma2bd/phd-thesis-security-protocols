@@ -37,7 +37,7 @@ here and once there. That is the reading §4.4 already took for `>_c`, where it 
 one — a count that can only be larger is harder to lower — and the rules that touch `𝒞_=` remove a
 named item, so nothing in either measure reads the difference.
 
-Everything here is at **one index** `i`, as finding 48 reads everything: the values a system
+Everything here is at **one index** `i`, as everything in this development is: the values a system
 carries are indexed, and a term of the system is a subterm of one of their components.
 -/
 
@@ -222,9 +222,10 @@ theorem xRulesClosedRhs_finite (hR : R.Finite) : (xRulesClosedRhs R).Finite :=
     rintro q ⟨⟨p, hp, rfl⟩, -⟩
     exact ⟨p, hp, rfl⟩
 
-/-- **And `𝒡^∅` closed under subterms**, which is what `Secr` has to be read over: finding 99 says
-why. The thesis' bound `ℓ(Σ) ≤ (k₀+1)(|Σ|¹_st + |𝒡^∅|_st)` (procedure.tex:6130) already counts
-the **subterms** of `𝒡^∅`, so nothing downstream of it moves. -/
+/-- **And `𝒡^∅` closed under subterms**, which is what `Secr` has to be read over,
+`lem:term_princ`'s `Context-1` case being false in one branch without it. The thesis' bound
+`ℓ(Σ) ≤ (k₀+1)(|Σ|¹_st + |𝒡^∅|_st)` (procedure.tex:6130) already counts the **subterms** of `𝒡^∅`,
+so nothing downstream of it moves. -/
 def xRulesClosedSub (R : Rules S α) : Set (STerm S α) :=
   {q | (∃ p ∈ R, q ∈ (p.rhs).subterms) ∧ ClosedRed R q}
 
@@ -321,7 +322,7 @@ variable {R : Rules S α}
 
 /-- **`st(R)`**: the subterms of the rules of `R`, both sides. §4.5's bounds are read over it, and
 it is finite exactly when `R` is — which is the one place §4.5 needs `R` **finite** and §4.4 never
-did (finding 83). -/
+did. -/
 def xStRules (R : Rules S α) : Set (STerm S α) :=
   ⋃ p ∈ R, (Term.subterms p.lhs ∪ Term.subterms p.rhs)
 
@@ -525,18 +526,17 @@ def xZFacts {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
 decomposition `l = D[l̄, ȳ, z̄]` of a rule's left-hand side, a substitution `μ` moving only
 variables of `l` that are none of the `z̄`, whose images on the `l̄` and the `ȳ` stay inside the
 *values* already mention — which is how the thesis' `var(Σ)` reads at those variables, they being
-first-order and a first-order variable of `Σ` occurring only in a value (finding 102) — binders
-`Z̄` pairwise distinct, and a recipe assignment giving
-each `lᵢ` a rule
-of `Φ`, each `yⱼ` a derivation over `Φ, 𝒞`, and each `zₖ` its own binder — so that the recipe for
-`l` is `M = D[M₁,…,Mₙ,N₁,…,N_p,Z₁…Z_q]`, which is `d.ctx.subst rcp`.
+first-order and a first-order variable of `Σ` occurring only in a value — binders `Z̄` pairwise
+distinct, and a recipe assignment giving each `lᵢ` a rule of `Φ`, each `yⱼ` a derivation over
+`Φ, 𝒞`, and each `zₖ` its own binder — so that the recipe for `l` is
+`M = D[M₁,…,Mₙ,N₁,…,N_p,Z₁…Z_q]`, which is `d.ctx.subst rcp`.
 
 Two readings to record. The binders are **named by a family `Z` fixed once**, which is this
 encoding's stand-in for the thesis' finite `𝒴`: read with the binders existential, `Qadd(Σ)` is
-infinite here and `qadd(Σ)` is not a number at all (finding 86). And the thesis' "`Z̄` d'arité
-`k₀`" is dropped, arity being positional here and the `Z̄` sitting in no system — it is a condition
-that only *shrinks* the set, so it is one to re-check when `lem:term_princ` is proved rather than a
-difference that could make the component too small. -/
+infinite here and `qadd(Σ)` is not a number at all. And the thesis' "`Z̄` d'arité `k₀`" is dropped,
+arity being positional here and the `Z̄` sitting in no system — it is a condition that only
+*shrinks* the set, so it is one to re-check when `lem:term_princ` is proved rather than a difference
+that could make the component too small. -/
 def XQaddCtxOk (Γ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (μ : Subst S α α) (Z : (q : Sigma (Hole S α)) → α q.1)
     (rcp : Subst S (Hole S α) α) : Prop :=
@@ -575,10 +575,10 @@ def XQaddContext₂ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (�
 
 /-- **The substitution clause (c) closes the binders with**: the fixed constant of its sort at each
 `Zₖ`, and the identity elsewhere. The thesis writes `N = M{Zₖ ↦ c_{sort(Zₖ)}}`, with one closed
-public constant `c_τ` fixed per sort — the same device as the fixed `𝒴` (finding 86), and §4.4
-already carries the family's existence as a hypothesis (`hconst`). Taking it as a parameter rather
-than existentially is what makes `N` a *function* of `M`, and so `Qadd(Σ)` finite: a sort has in
-general infinitely many closed public terms. -/
+public constant `c_τ` fixed per sort — the same device as the fixed `𝒴`, and §4.4 already carries
+the family's existence as a hypothesis (`hconst`). Taking it as a parameter rather than
+existentially is what makes `N` a *function* of `M`, and so `Qadd(Σ)` finite: a sort has in general
+infinitely many closed public terms. -/
 noncomputable def cstOf {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (Z : (q : Sigma (Hole S α)) → α q.1) (C : (τ : S.Srt) → Term S α τ) : Subst S α α :=
   open scoped Classical in
@@ -946,7 +946,7 @@ theorem xSar_le_of_subset {Γ Δ : XSystem S α ι} (hvars : xVarStarFinset Δ �
 
 /-- **The seventh component under a renaming of `var*(Σ)`**: if the map is injective there, carries
 `var*(Σ)` *onto* `var*(Σ')`, and lowers no arity, then `sar` does not rise — and if it lowers one,
-`sar` strictly drops. This is the shape `lem:term_princ`'s endgame reads finding 85's dichotomy in:
+`sar` strictly drops. This is the shape `lem:term_princ`'s endgame reads the renaming dichotomy in:
 `ρ|var*(Σ)` either keeps every arity, and is an invertible well-formed renaming, or lowers one. -/
 theorem xSar_le_of_ren {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
@@ -965,10 +965,10 @@ theorem xSar_lt_of_ren {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
   rw [xSar, xSar, himg, Finset.sum_image hinj]
   exact Finset.sum_lt_sum hle ⟨q, hq, hlt⟩
 
-/-- **Finding 85's dichotomy, as `lem:term_princ`'s endgame uses it**: a map that is injective on
-`var*(Σ)`, carries it onto `var*(Σ')` and raises no arity either **keeps every arity** — and is
-then an invertible well-formed renaming, so that `Σ ≥ Σ'` and the derivation's stopping condition
-is contradicted — **or lowers one, and then `sar` strictly drops**. The thesis states it as "si le
+/-- **The renaming dichotomy, as `lem:term_princ`'s endgame uses it**: a map that is injective on
+`var*(Σ)`, carries it onto `var*(Σ')` and raises no arity either **keeps every arity** — and is then
+an invertible well-formed renaming, so that `Σ ≥ Σ'` and the derivation's stopping condition is
+contradicted — **or lowers one, and then `sar` strictly drops**. The thesis states it as "si le
 renommage `ρ|var*(Σ)` est bien formé inversible … ; sinon, il existe `Y ∈ var*(Σ)` tel que
 `ar(Yρ) < ar(Y)`" (procedure.tex:7290–7297); here it is a consequence of `ar(Yρ) ≤ ar(Y)`, which
 `lem:preres_nounif` now carries. -/
@@ -993,12 +993,12 @@ theorem arity_eq_or_xSar_lt {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α
 
 /-- **The seventh component under a map that need not be onto `var*(Σ')`.** `xSar_le_of_ren` asks
 for `var*(Σ') = var*(Σ)f`, which is the thesis' reading of `𝒴σ` — the records read at the reserved
-family only. This encoding reads them at **every** second-order record
-(`XItem.varsStarFinset`), so a run that resolves a second-order variable the thesis would not read
-leaves that variable in `var*(Σ')` and the equality fails (finding 107). It is harmless, and this is
-why: `sar` sums `ar`, a variable that is no longer a constraint has `ar = 0`, and a sum does not see
-its zero terms. Note what is *not* asked for either: the image need not be contained in `var*(Σ')`,
-because a variable the renaming carries nowhere only makes the target's sum smaller. -/
+family only. This encoding reads them at **every** second-order record (`XItem.varsStarFinset`), so
+a run that resolves a second-order variable the thesis would not read leaves that variable in
+`var*(Σ')` and the equality fails. It is harmless, and this is why: `sar` sums `ar`, a variable that
+is no longer a constraint has `ar = 0`, and a sum does not see its zero terms. Note what is *not*
+asked for either: the image need not be contained in `var*(Σ')`, because a variable the renaming
+carries nowhere only makes the target's sum smaller. -/
 theorem xSar_le_of_ren_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
     (hzero : ∀ q ∈ xVarStarFinset Δ, q ∉ (xVarStarFinset Γ).image f → dedLevel Δ q = 0)
@@ -1028,7 +1028,7 @@ theorem xSar_lt_of_ren_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma
   rw [Finset.sum_image hinj]
   exact Finset.sum_lt_sum hle ⟨q, hq, hlt⟩
 
-/-- **Finding 85's dichotomy at that reading**, which is the form `lem:term_princ`'s endgame can
+/-- **The renaming dichotomy at that reading**, which is the form `lem:term_princ`'s endgame can
 actually supply: either the renaming keeps every arity of `var*(Σ)` — and is then invertible and
 well formed, so the derivation's stopping condition is contradicted — or one arity drops and `sar`
 drops with it, whatever `var*(Σ')` holds beyond the image. -/
@@ -1074,11 +1074,11 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
 /-- **§4.5's termination measure** (procedure.tex:6252–6267):
 `𝔪_t(Σ) = (narr(Σ), c(Σ), ℓ(Σ), nmatch(Σ), nres(Σ), qadd(Σ), sar(Σ))`.
 
-Two of the seven are read at an index, as everything in this development is (finding 48): the
-narrowable terms and the matches a `Context` rule has still to try. The binders of `Qadd`'s
-equations are named by the family `Z`, fixed once — this encoding's stand-in for the thesis' finite
-set `𝒴` of second-order variables (finding 86) — and `C` is the family of closed public constants
-its `Context-1` clause closes them off with, fixed the same way. -/
+Two of the seven are read at an index, as everything in this development is: the narrowable terms
+and the matches a `Context` rule has still to try. The binders of `Qadd`'s equations are named by
+the family `Z`, fixed once — this encoding's stand-in for the thesis' finite set `𝒴` of second-order
+variables — and `C` is the family of closed public constants its `Context-1` clause closes them off
+with, fixed the same way. -/
 noncomputable def measT (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
     (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) (i : ι) : MeasT :=
   (xNarr R Γ i, cCount Γ, xLevelSum R Γ, xNmatch R Γ i, xNres Γ, xQadd R Z C Γ, xSar Γ)
@@ -1171,10 +1171,10 @@ structure XTermMain (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop w
   /-- `nmatch(Σ') ≤ nmatch(Σ)`, under the same condition. -/
   nmatch : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i ≤ xNmatch R Γ i
   /-- `nres(Σ') ≤ nres(Σ)`, once the **fourth** has not moved either — which is where the thesis
-  states it (procedure.tex:7262–7266, finding 118): the two `Context` rules' bound on the fifth
-  component rests on a convention on their unifier that the thesis takes in the branch where the
-  fourth component is equal, and the cascade reads the fourth one component earlier, so the
-  conditioning costs it nothing. -/
+  states it (procedure.tex:7262–7266): the two `Context` rules' bound on the fifth component rests
+  on a convention on their unifier that the thesis takes in the branch where the fourth component is
+  equal, and the cascade reads the fourth one component earlier, so the conditioning costs it
+  nothing. -/
   nres : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i = xNmatch R Γ i → xNres Δ ≤ xNres Γ
 
 /-- **And they compose**, the conditional ones for the same reason as before: the first component
@@ -1302,11 +1302,11 @@ end Meas2
 
 /-! ## Which components notice the closure
 
-§4.1's rules ask for a "règle fraîche issue de `ℛ`" — a rule of `ℛ` with its variables renamed
-fresh — and this development presents that renaming as a **rule set**, `renClosureInj ℛ`, so that
-the convention is a theorem rather than finding 101's false hypothesis. §4.5's measure, on the other
-hand, is about `ℛ` itself, which the thesis asks to be finite. Finding 144 is that the two have to
-be two parameters and are at present one.
+§4.1's rules ask for a "règle fraîche issue de `ℛ`" — a rule of `ℛ` with its variables renamed fresh
+— and this development presents that renaming as a **rule set**, `renClosureInj ℛ`, so that the
+convention is a theorem rather than a hypothesis a fixed finite rule set makes false. §4.5's
+measure, on the other hand, is about `ℛ` itself, which the thesis asks to be finite. The two have to
+be two parameters and are at present one (`PLAN-CH4.md`'s finding 144).
 
 This section settles how much of the measure the difference costs, and the answer is: **five
 components of seven, nothing**. They read `ℛ` only through `Normal ℛ` — which the two rule sets

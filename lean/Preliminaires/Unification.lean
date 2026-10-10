@@ -86,7 +86,7 @@ theorem Subst.SuppIn.mono {σ : Subst S α α} {V W : Finset (Sigma α)} (hsub :
 /-- **The images stay inside `V`**: what the substitution puts at a variable of `V` mentions only
 variables of `V`. This is the other half of §4.1's convention that the unification algorithm "ne
 crée jamais de variables" — the half that is a property of the algorithm rather than a theorem about
-most general unifiers (finding 52 of `PLAN-CH4.md`). -/
+most general unifiers. -/
 def Subst.ImgIn [DecidableEq (Sigma α)] (σ : Subst S α α) (V : Finset (Sigma α)) : Prop :=
   ∀ p ∈ V, ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ V
 
@@ -142,7 +142,7 @@ theorem unifiesAll_swap {σ : Subst S α α} {eqs : List (Rule S α)} :
 /-- **So an mgu of a system is an mgu of the system read the other way round.** §2.2's algorithm is
 *not* indifferent to the orientation — `varSide` prefers the **left** side's variable, which is what
 decides which of the two variables of a variable-variable equation the answer moves — but `Mgu` is,
-and that is what lets a rule's premise be read at either orientation (finding 142). -/
+and that is what lets a rule's premise be read at either orientation. -/
 theorem Mgu.swap {σ : Subst S α α} {eqs : List (Rule S α)} (h : Mgu σ eqs) :
     Mgu σ (eqs.map fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α)) :=
   h.congr fun _ => unifiesAll_swap.symm
@@ -621,12 +621,12 @@ end Idem
 
 /-! ## The nodes of a problem, and what the algorithm's images are made of
 
-Finding 89: the thesis says the bound `|Σμ|¹_st ≤ |Σ|¹_st` "découle de la définition de
-l'unificateur principal `μ`" and marks the step with a query of its own. The reading that first
-suggests itself — *the images of a most general unifier are subterms of the two terms unified* — is
-false: unifying `f(x,y)` with `f(g(y),h(z))` gives `{x ↦ g(h(z)), y ↦ h(z)}`, and `g(h(z))` is a
-subterm of neither side. What is true, and what the algorithm gives, is that every node of an image
-is an **instance** of a node of the problem: `g(h(z)) = (g(y))μ`.
+The thesis says the bound `|Σμ|¹_st ≤ |Σ|¹_st` "découle de la définition de l'unificateur principal
+`μ`" and marks the step with a query of its own. The reading that first suggests itself — *the
+images of a most general unifier are subterms of the two terms unified* — is false: unifying
+`f(x,y)` with `f(g(y),h(z))` gives `{x ↦ g(h(z)), y ↦ h(z)}`, and `g(h(z))` is a subterm of neither
+side. What is true, and what the algorithm gives, is that every node of an image is an **instance**
+of a node of the problem: `g(h(z)) = (g(y))μ`.
 
 That is `MguClosed` below, and it is conditional on the support exactly as the system-level reading
 is: unconditionally it fails at the identity, a problem with no variables having no variable among
@@ -658,8 +658,8 @@ theorem eqnSubterms_mono {eqs eqs' : List (Rule S α)} (h : ∀ e ∈ eqs, e ∈
   obtain ⟨e, he, hq'⟩ := Set.mem_iUnion₂.mp hq
   exact Set.mem_biUnion (h e he) hq'
 
-/-- **What the algorithm's images are made of** (finding 89): every node of an image of the
-unifier is an **instance** of a node of the problem. -/
+/-- **What the algorithm's images are made of**: every node of an image of the unifier is an
+**instance** of a node of the problem. -/
 def MguClosed (σ : Subst S α α) (eqs : List (Rule S α)) : Prop :=
   ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (σ p.1 p.2).subterms,
     ∃ w ∈ eqnSubterms eqs, q = (⟨w.1, w.2.subst σ⟩ : (υ : S.Srt) × Term S α υ)
@@ -1134,14 +1134,14 @@ substituted — and those are instances of nodes of the problem, by the algorith
 `σμ = μ` — or a node of `μ z` for `z` a variable of `σ p`, and there `μ z` is a single variable,
 which is `(var z)μ` with `var z` a node of the problem.
 
-So finding 89's reading is not a property of *that* algorithm, as `SuppIn` and `ImgIn` are
-(finding 52): it is a theorem about most general unifiers.
+So that reading is not a property of *that* algorithm, as `SuppIn` and `ImgIn` are: it is a theorem
+about most general unifiers.
 -/
 
 section ClosedMgu
 
-/-- **Every most general unifier is closed** (finding 89): every node of every image is an instance
-of a node of the problem. -/
+/-- **Every most general unifier is closed**: every node of every image is an instance of a node of
+the problem. -/
 theorem MguClosed.of_mgu {μ : Subst S α α} {eqs : List (Rule S α)} (h : Mgu μ eqs) :
     MguClosed μ eqs := by
   classical
@@ -1199,13 +1199,12 @@ end ClosedMgu
 /-! ## Two most general unifiers differ by a renaming
 
 §2.2 says an mgu is unique "à un renommage près" and leaves it there; `prop:terminaison`'s first
-clause needs it, because that is what makes a system's successors finitely many **modulo
-renaming** (finding 121). The proof is the factorisation read both ways. `Mgu.general` gives
-`μ = σμ` and `σ = μσ`, so at a variable `p` that `σ` fixes, `(μ p)σ = p`: a term whose instance is a
-variable is a variable, so `μ p` is some `y`, and reading the same equation back gives `σ y = p`
-while idempotence gives `μ y = y`. So `μ` and `σ` restrict to mutually inverse maps between the
-variables each of them fixes, and the substitution one composes with to get the other is that
-renaming.
+clause needs it, because that is what makes a system's successors finitely many **modulo renaming**.
+The proof is the factorisation read both ways. `Mgu.general` gives `μ = σμ` and `σ = μσ`, so at a
+variable `p` that `σ` fixes, `(μ p)σ = p`: a term whose instance is a variable is a variable, so
+`μ p` is some `y`, and reading the same equation back gives `σ y = p` while idempotence gives
+`μ y = y`. So `μ` and `σ` restrict to mutually inverse maps between the variables each of them
+fixes, and the substitution one composes with to get the other is that renaming.
 -/
 
 section Unique
@@ -1237,10 +1236,10 @@ unifiers of the same problem move only the variables of one list `xs`, and one o
 `μ' p = (μ p)μ'` reads the second unifier inside the first's image, where it is the identity.
 
 Read at the rules that unify, this is what makes `prop:terminaison`'s branching clause finite with
-no renaming at all on the unifier's part: both conditions are premises of the rules — the support
-is `xs` and the images avoid it (§4.1's convention, finding 89) — so the unifier a step applies is a
-function of the problem and of `xs`, and only the variables a rule *invents* have to be absorbed by
-a renaming. -/
+no renaming at all on the unifier's part: both conditions are premises of the rules — the support is
+`xs` and the images avoid it (§4.1's convention) — so the unifier a step applies is a function of
+the problem and of `xs`, and only the variables a rule *invents* have to be absorbed by a
+renaming. -/
 theorem Mgu.eq_of_suppIn [DecidableEq (Sigma α)] {eqs : List (Rule S α)} {μ μ' : Subst S α α}
     {xs : List (Sigma α)}
     (hμ : Mgu μ eqs) (hμ' : Mgu μ' eqs)
@@ -1304,8 +1303,8 @@ end Unique
 
 `exists_mgu` fixes no orientation, and §2.2 does: "l'algorithme substitue en priorité les variables
 de son second argument", stated per equation (procedure.tex:1069–1073). §4.5 spends that convention
-at a *simultaneous* problem, where its support form is false (finding 106) and its **image** form is
-what the measure argument needs. This section proves the image form.
+at a *simultaneous* problem, where its support form is false and its **image** form is what the
+measure argument needs. This section proves the image form.
 -/
 
 section Orient
@@ -1655,11 +1654,11 @@ problem each of whose equations has its left side an *instance* of its right sid
 being terms over `L`, has a most general unifier whose support lies in the problem's variables and
 all of whose images are terms over `L`.
 
-This is what §4.5 spends where it writes `supp(μ) ⊆ var(l₁,…,lₙ)` (finding 106). The support claim
-itself is **false** at a simultaneous problem whose right sides share variables — which a
-decomposition's `ȳ` make them do — and this is the claim that is true and that the measure argument
-needs: read at a `Context` step, it says the unifier carries no variable of the rewrite rule into
-the system, so `Nres(Σμ) ⊆ Nres(Σ)`. -/
+This is what §4.5 spends where it writes `supp(μ) ⊆ var(l₁,…,lₙ)`. The support claim itself is
+**false** at a simultaneous problem whose right sides share variables — which a decomposition's `ȳ`
+make them do — and this is the claim that is true and that the measure argument needs: read at a
+`Context` step, it says the unifier carries no variable of the rewrite rule into the system, so
+`Nres(Σμ) ⊆ Nres(Σ)`. -/
 theorem exists_mgu_imgIn {eqs : List (Rule S α)}
     (hu : ∃ θ : Subst S α α, UnifiesAll θ eqs)
     (hL : ∀ e ∈ eqs, ↑e.lhs.varFinset ⊆ (L : Set (Sigma α)))
@@ -1685,9 +1684,9 @@ end Orient
 
 §4.5's fifth component is a **count** of variables, and what the measure needs of a step's unifier
 is that the count does not rise. The thesis asks for that through a convention on the unifier's
-*support* which cannot be adopted (finding 106); what is true is the orientation read at the
-**images**, and `exists_mgu_imgIn` proves it — of *an* mgu of the problem, the one the algorithm
-produces with §2.2's orientation.
+*support* which cannot be adopted; what is true is the orientation read at the **images**, and
+`exists_mgu_imgIn` proves it — of *an* mgu of the problem, the one the algorithm produces with
+§2.2's orientation.
 
 The unifier a step applies need not be that one, and the two differ by a renaming (`Mgu.unique`'s
 section). This is where that is spent: wherever the oriented mgu fixes a variable, any other mgu of
@@ -1788,9 +1787,9 @@ theorem ncard_varImg_le_of_mgu_oriented {N A : Set (Sigma α)} (hμ : Mgu μ eqs
     (Set.ncard_le_ncard Set.inter_subset_left hN)
 
 /-- **And it drops as soon as the oriented unifier moves a variable of `N`.** This is the other
-branch of finding 106's repair: either the oriented most general unifier fixes the system — and then
-it is a *matcher*, which is what §4.5's endgame reads — or it does not, and the fifth component is
-strictly smaller. -/
+branch of the repair §4.5's endgame needs: either the oriented most general unifier fixes the system
+— and then it is a *matcher*, which is what §4.5's endgame reads — or it does not, and the fifth
+component is strictly smaller. -/
 theorem ncard_varImg_lt_of_mgu_oriented {N A : Set (Sigma α)} (hμ : Mgu μ eqs) (hσ : Mgu σ eqs)
     (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
       ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ N)
@@ -1806,7 +1805,7 @@ sides' variables and which fixes the left sides' (that is, the two sides' variab
 which §4.1's "quitte à renommer" makes them). Then `ν` unifies, and it is most general: any unifier
 `θ` satisfies `lᵢντ = lᵢτ`, so `ν` followed by `θ` is `θ` at every variable the right sides have,
 and elsewhere `ν` is the identity. This is the branch where §4.5's convention on the support is
-really true (finding 130). -/
+really true. -/
 theorem mgu_of_matcher {eqs : List (Rule S α)} {ν : Subst S α α}
     (hmatch : ∀ e ∈ eqs, e.rhs.subst ν = e.lhs)
     (hsupp : ∀ p : Sigma α, (∀ e ∈ eqs, p ∉ e.rhs.varFinset) → ν p.1 p.2 = Term.var p.2)

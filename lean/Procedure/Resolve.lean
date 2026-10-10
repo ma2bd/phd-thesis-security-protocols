@@ -579,7 +579,7 @@ variable [Subsingleton ι]
 lemma concludes, at a given most general unifier of the two values and a given listing of its
 support. Splitting the case here leaves the *choice* of unifier to the caller — the abstract one
 `exists_unifier_of_isubst_eq` builds, or the one §2.2's algorithm computes, which is what a
-derivation the enumerators make has to record (finding 140). -/
+derivation the enumerators make has to record. -/
 theorem exists_constrain_of_unifier {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
     {μ : Subst S α α} {xs : List (Sigma α)} (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
     (hrc : RcOk rc (Γ₁ ++ XItem.eq u v :: Γ₂))

@@ -284,10 +284,10 @@ theorem xValVars_xSubstSo (ρ : Subst S α α) (Δ : XSystem S α ι) :
 /-! ### §4.1's separation of the kinds, as an invariant
 
 The condition `hsep` of `lem:comp_project`'s encoding — no variable a value mentions is one the
-system introduces — is the price §4.1's three kinds of variable are paid with (finding 53). It is a
-condition on the system alone, and the pre-resolution rules keep it: they add no value the old
-system did not have, and what they introduce is either a variable the old system already introduced
-or one the step invents, which no value of the new system mentions.
+system introduces — is the price §4.1's three kinds of variable are paid with. It is a condition on
+the system alone, and the pre-resolution rules keep it: they add no value the old system did not
+have, and what they introduce is either a variable the old system already introduced or one the step
+invents, which no value of the new system mentions.
 -/
 
 /-- **Coalesce keeps it**: the constraint it resolves becomes a record, which carries no value and

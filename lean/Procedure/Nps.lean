@@ -153,7 +153,7 @@ def xNps (Γ : XSystem S α ι) : Set (XVal S α ι) :=
   {p | (∃ X : α p.1, XItem.ded X p.2 ∈ Γ ∧ ∀ x : α p.1, p.2 ≠ fun _ => Term.var x) ∨
     ∃ X Y : α p.1, XItem.ded X p.2 ∈ Γ ∧ XItem.ded Y p.2 ∈ Γ ∧ X ≠ Y}
 
-/-- **A reordering does not change them**, the reading being a set (finding 111). -/
+/-- **A reordering does not change them**, the reading being a set. -/
 theorem xNps_perm {Γ Δ : XSystem S α ι} (h : Γ.Perm Δ) : xNps Γ = xNps Δ := by
   ext p
   simp only [xNps, Set.mem_ofPred_eq, h.mem_iff]

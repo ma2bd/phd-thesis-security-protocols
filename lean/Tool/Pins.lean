@@ -90,10 +90,9 @@ The point of `exists_xSol_not_sol_of_equivFind` is a *count*: `prop:syst_resolus
 has sixteen hypotheses and fifteen of them are discharged from the construction of the question, so
 what the tool owes for a negative-inclusion verdict is **one** condition on the recipe the witness
 puts on the `λ` side — a representative of the equation's `⋈`-class that the frame derives to a
-normal value (findings 148, 151, 153) — whose *positional* half, legality where the test's
-constraint stands, is decided here rather than assumed (finding 155). This pin makes that count a
-fact about the code rather than a claim in prose: any hypothesis added back to the statement breaks
-it.
+normal value — whose *positional* half, legality where the test's constraint stands, is decided here
+rather than assumed. This pin makes that count a fact about the code rather than a claim in prose:
+any hypothesis added back to the statement breaks it.
 -/
 
 /--
@@ -121,8 +120,8 @@ n Γ₀ () (testFo n).2) A) Λ) (Preliminaires.Term.subst (closeOf Zs) (Prelimin
 
 What that condition left is two statements about a term the tool has in hand — the frame derives the
 recipe to a value in normal form (`dedNormTest?`), and the recipe is legal (`recipeTest`) — both
-decidable at the system the tool printed. The positional half of the legality used to be a third;
-it is now a theorem about what the search reaches (`xStdArity_of_stdStar_encodedTest`, finding 157).
+decidable at the system the tool printed. The positional half of the legality used to be a third; it
+is now a theorem about what the search reaches (`xStdArity_of_stdStar_encodedTest`).
 
 This pin is the consequence: on a run where the two tests answer yes, a positive answer of
 `equivFind?` gives the refutation with **no** hypothesis beyond the chapter's own about `ℛ` —

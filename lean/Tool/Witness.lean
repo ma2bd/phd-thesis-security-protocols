@@ -20,8 +20,8 @@ Three things make it come out short.
 * `rep` is the **pairing** of `FreshConsts.paired`: a constraint's second-order variable goes to
   the variable it deduces, and everything else to itself. Reading the pairing off the system, rather
   than choosing constants and then matching them, is what makes `paired` hold by construction.
-* The two inverses are `backOf` applied to two partial maps on indices, which is where finding
-  137's observation lives: `rep` collapses `X` and `x` onto one constant, so the first-order inverse
+* The two inverses are `backOf` applied to two partial maps on indices, which is where the pairing's
+  one subtlety lives: `rep` collapses `X` and `x` onto one constant, so the first-order inverse
   sends it back to `x` and the second-order one to `X`.
 
 What the construction asks of the system is that its kinds be separated — no variable both deduced
@@ -108,7 +108,7 @@ def invFo (Γ : XSystem sig var Unit) (E : List (Rule sig var)) :
     ∀ τ : sig.Srt, sig.Op → Option (var τ) := fun _ f =>
   (pcIndex f).bind fun i => if bound Γ E ≤ i then some (i - bound Γ E) else none
 
-/-- And the second-order one, which differs exactly at a paired constant (finding 137). -/
+/-- And the second-order one, which differs exactly at a paired constant. -/
 def invSo (Γ : XSystem sig var Unit) (E : List (Rule sig var)) :
     ∀ τ : sig.Srt, sig.Op → Option (var τ) := fun _ f =>
   (pcIndex f).bind fun i => if bound Γ E ≤ i then some (soOf Γ (i - bound Γ E)) else none
@@ -291,9 +291,9 @@ def freshConstsOf (Γ : XSystem sig var Unit) (E : List (Rule sig var))
 
 /-! ## The canonical solution
 
-With the data in hand the assignment of §4.1.1 **computes**: `canonFrom` is a fold along the
-system, and `rc₀` and `lv₀` were noncomputable only for want of a decision about being a parameter
-(finding 138). So the tool can print a solution and not merely assert one.
+With the data in hand the assignment of §4.1.1 **computes**: `canonFrom` is a fold along the system,
+and `rc₀` and `lv₀` were noncomputable only for want of a decision about being a parameter. So the
+tool can print a solution and not merely assert one.
 -/
 
 /-- **The canonical solution of a resolved system, as data.** -/

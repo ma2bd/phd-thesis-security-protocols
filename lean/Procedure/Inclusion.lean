@@ -119,19 +119,18 @@ end Commute
 
 section Spent
 
-/-- **An item at the test that every assignment settles, or that the forms do not have to list**
-(finding 147). `Constrain` leaves two kinds of item behind that no reading of Definition 4.7 lists:
-the equality it fires at, substituted, when its two sides were already the same variable — which is
-what a *second* copy of the test's equality becomes — and the normalisation condition it appends on
-the value it keeps, when it fires at such an equality.
+/-- **An item at the test that every assignment settles, or that the forms do not have to list**.
+`Constrain` leaves two kinds of item behind that no reading of Definition 4.7 lists: the equality it
+fires at, substituted, when its two sides were already the same variable — which is what a *second*
+copy of the test's equality becomes — and the normalisation condition it appends on the value it
+keeps, when it fires at such an equality.
 
 Tolerating them is what makes the three forms closed under the ten rules with no multiplicity
 invariant beside them, and it costs little for two reasons. Both kinds are **test-shaped**
 (`XItem.IsTestShape.of_isTestSpent`), so every avoidance fact the eight rules that leave the test
 alone read off `XTestFresh` does not notice them. And both are about **one** name: an equality
-between a variable and itself holds under every assignment, and a normalisation condition is
-finding 146's obligation on the witness of `prop:syst_resolus`(2), which that witness has to meet
-at the listed one anyway. -/
+between a variable and itself holds under every assignment, and a normalisation condition is the
+obligation `prop:syst_resolus`(2)'s witness has to meet at the listed name anyway. -/
 def XItem.IsTestSpent : XItem S α ι → Prop
   | .eq (τ := υ) u v => ∃ z : α υ, u = (fun _ => Term.var z) ∧ v = fun _ => Term.var z
   | .norm (τ := υ) t => ∃ z : α υ, t = fun _ => Term.var z
@@ -186,7 +185,8 @@ def xTestVars (X Y x y : α τ) : Set (Sigma α) :=
   {(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩, ⟨τ, x⟩, ⟨τ, y⟩}
 
 /-- **Nothing but the listed items — and the ones `Constrain` spends — mentions the four names.**
-The second tolerance is finding 147's: it is what makes the three forms closed under the rules. -/
+The second tolerance is for the duplicate `Constrain` leaves behind: it is what makes the three
+forms closed under the rules. -/
 def XTestOnly (X Y x y : α τ) (Γ : XSystem S α ι) (L : List (XItem S α ι)) : Prop :=
   ∀ it ∈ Γ, it ∉ L → ¬ XItem.IsTestSpent it →
     ∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars it
@@ -204,13 +204,13 @@ def XStdA (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
 /-- **Form (b)**: `Constrain` has solved the test, so the two constraints ask for the same value
 and `σ` records `y ↦ x`.
 
-The **fourth** item is finding 146: the rule also appends a normalisation condition on the value
-it keeps — `XMainStep.constrain`'s target carries `XItem.norm u`, always — so what it leaves at
-the test is the three items the thesis names *and* `norm (var x)`, which mentions `x`. Without
-listing it `XTestOnly` fails there and the form is not reachable at all. The condition it asserts
-is a real obligation on the witness `prop:syst_resolus`(2) builds, which moves `λ` at the test's
-first-order variables: that is `xItemOk_retest`'s `hAnorm`, the new recipe's evaluation having to
-be in normal form (finding 135). -/
+The **fourth** item is the rule's own: it also appends a normalisation condition on the value it
+keeps — `XMainStep.constrain`'s target carries `XItem.norm u`, always — so what it leaves at the
+test is the three items the thesis names *and* `norm (var x)`, which mentions `x`. Without listing
+it `XTestOnly` fails there and the form is not reachable at all. The condition it asserts is a real
+obligation on the witness `prop:syst_resolus`(2) builds, which moves `λ` at the test's first-order
+variables: that is `xItemOk_retest`'s `hAnorm`, the new recipe's evaluation having to be in normal
+form. -/
 def XStdB (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
   XItem.ded X (fun _ : ι => Term.var x) ∈ Γ ∧
     XItem.ded Y (fun _ : ι => Term.var x) ∈ Γ ∧
@@ -235,13 +235,13 @@ def XStdC (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
 /-- **Definition 4.7's `standard`**: one of the three forms, with the roles of `X*` and `Y*`
 interchangeable at the last — "quitte à inverser les rôles de `X*` et de `Y*`".
 
-The disjunction is read at **every** way the two pairs can be inverted, and that is forced
-(finding 145): the two swaps come apart, because `Constrain` takes an arbitrary mgu of `x ≟ y` and
-so may record `x ↦ y` as well as `y ↦ x`, and `Coalesce` keeps whichever of the two constraints
-comes first, which the forms do not fix. Reading only the two *correlated* inversions — as this
-definition first did — leaves a disjunction not closed under the rules, and in particular missing
-the reading a derivation reaches when `Constrain` orients the other way. So form (b) is read at both
-orientations and form (c) at all four combinations.
+The disjunction is read at **every** way the two pairs can be inverted, and that is forced: the two
+swaps come apart, because `Constrain` takes an arbitrary mgu of `x ≟ y` and so may record `x ↦ y` as
+well as `y ↦ x`, and `Coalesce` keeps whichever of the two constraints comes first, which the forms
+do not fix. Reading only the two *correlated* inversions — as this definition first did — leaves a
+disjunction not closed under the rules, and in particular missing the reading a derivation reaches
+when `Constrain` orients the other way. So form (b) is read at both orientations and form (c) at all
+four combinations.
 
 Form (a) needs no inversion: its equality constraint is an item, `eq (var x) (var y)`, and the
 reduction appends that one and no other. -/
@@ -263,7 +263,7 @@ it by the record `Y* ↦ X*` — so the condition has to be read only where a co
 there, which is what `p ∈ xDed Γ` says.
 
 The forward half spends it on the witness' recipe, which Definition 4.3(i) asks to be legal **at**
-the surviving constraint and not merely at the system (`xRecipe_at_of_dedLevel_eq`, finding 157). -/
+the surviving constraint and not merely at the system (`xRecipe_at_of_dedLevel_eq`). -/
 def XStdArity (X Y : α τ) (Γ : XSystem S α ι) : Prop :=
   ∀ p ∈ ({(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩} : Set (Sigma α)), p ∈ xDed Γ →
     dedLevel Γ p = nPars Γ
@@ -357,7 +357,7 @@ theorem xStdArity_ofCSystemW {Γ : CSystem S α ι} {x y : α τ}
 
 end OfCSystem
 
-/-! ## Re-pointing the test pair (finding 135)
+/-! ## Re-pointing the test pair
 
 `prop:syst_resolus`(2) builds its witness by sending the test pair's two recipes somewhere new, and
 form (c) is what pays for it: nothing but the one constraint `X* ▷? x` and the two records
@@ -366,14 +366,13 @@ untouched by the move.
 
 What the thesis' displayed witness leaves out is that the move has to carry the two **first-order**
 variables along: Definition 4.3(i) asks `X*λ ▷_{Φλ} xλ` *syntactically*, so putting a new recipe at
-`X*` and leaving `xλ` where it was breaks the very constraint the form keeps (finding 135). The
-repair is below: the new value at `x` — and so at `y`, which the record ties to it — is a value
-`v` the frame **derives** the new recipe to, and in normal form. Taking `v` to be `A`'s own
-evaluation in the frame is one choice, and then `xDed_xEval` supplies the derivation; but it is not
-the only one, and not the useful one — a `Discard` equation's first side is derived to the value of
-the rule the step retired, which is not what evaluating it in the remaining frame gives
-(finding 153). So the value is a parameter here, with the two conditions Definition 4.3(i) and (iv)
-read at the one constraint form (c) keeps.
+`X*` and leaving `xλ` where it was breaks the very constraint the form keeps. The repair is below:
+the new value at `x` — and so at `y`, which the record ties to it — is a value `v` the frame
+**derives** the new recipe to, and in normal form. Taking `v` to be `A`'s own evaluation in the
+frame is one choice, and then `xDed_xEval` supplies the derivation; but it is not the only one, and
+not the useful one — a `Discard` equation's first side is derived to the value of the rule the step
+retired, which is not what evaluating it in the remaining frame gives. So the value is a parameter
+here, with the two conditions Definition 4.3(i) and (iv) read at the one constraint form (c) keeps.
 -/
 
 section Retest
@@ -613,13 +612,12 @@ section Keep
 
 variable [Kinds S] {v : Val S α ι τ}
 
-/-- **One item survives the move.** The four form (c) names are the only ones that need an
-argument: the constraint `X* ▷? x` because its recipe and its value both change — and they change
-together, the new value being the new recipe's evaluation, which is what `xDed_xEval` deduces and
-what finding 135 says the thesis' witness omits — the two records because they tie the moved names
-to each other, and the normalisation condition `Constrain` left behind (finding 146) because the
-new value has to meet it, which is `hAnorm` and the one hypothesis on `A` that is not about
-deducing it. -/
+/-- **One item survives the move.** The four form (c) names are the only ones that need an argument:
+the constraint `X* ▷? x` because its recipe and its value both change — and they change together,
+the new value being the new recipe's evaluation, which is what `xDed_xEval` deduces and what the
+thesis' witness omits — the two records because they tie the moved names to each other, and the
+normalisation condition `Constrain` left behind because the new value has to meet it, which is
+`hAnorm` and the one hypothesis on `A` that is not about deducing it. -/
 theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hAded : XDed (xFacts rc lv Γ) A v) (hAnorm : ∀ i : ι, Normal R (v i))
@@ -646,7 +644,7 @@ theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
       rw [isubst_var, retestLv_fst hxy]
       exact hAnorm
   by_cases hspent : XItem.IsTestSpent it
-  · -- an item `Constrain` spent (finding 147): an equality between a variable and itself, which
+  · -- an item `Constrain` spent: an equality between a variable and itself, which
     -- every assignment settles, or a normalisation condition, which is `hAnorm`'s business
     cases it with
     | @eq υ u w =>
@@ -712,12 +710,12 @@ theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
           fun q hq => hrc q (Or.inl (Or.inr (Finset.mem_coe.mpr hq)))]
       exact h
 
-/-- **And so does the whole system** (finding 135's repair, proved): at a system in form (c), an
+/-- **And so does the whole system** (the re-pointing, proved): at a system in form (c), an
 assignment may send the test pair's two recipes to any legal recipe `A` and the two variables they
 deduce to any normal value the frame derives `A` to, and it still satisfies every condition of
-Definition 4.3(i)–(v).
-This is the half of `prop:syst_resolus`(2)'s witness that is about `Σ`; what makes it `θ₁`'s rather
-than `λ₁`'s is `XLinked`, Definition 4.3(vi), which may send `Y*` elsewhere. -/
+Definition 4.3(i)–(v). This is the half of `prop:syst_resolus`(2)'s witness that is about `Σ`; what
+makes it `θ₁`'s rather than `λ₁`'s is `XLinked`, Definition 4.3(vi), which may send `Y*`
+elsewhere. -/
 theorem xSatBy_retest (hstd : XStdC X Y x y Γ)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hAded : XDed (xFacts rc lv Γ) A v) (hAnorm : ∀ i : ι, Normal R (v i))
@@ -741,13 +739,13 @@ theorem xSatBy_retest (hstd : XStdC X Y x y Γ)
       exact hA pre rest (by rw [← hpre, he])
   exact key Γ [] (List.nil_append Γ) hsat
 
-/-- **`prop:syst_resolus`(2)'s witness, the half that concerns `Σ`** (finding 135's repair,
-proved). At a system in form (c) a solution may be re-pointed: its `λ` sends both names of the test
-pair to any legal recipe `A` and both variables they deduce to any normal value the frame derives
-`A` to, and its `θ` sends `X*` to `A` and `Y*` to any recipe the equations of `Ψ` relate to `A`.
-The thesis' displayed witness moves the recipes and not the variables, which breaks 4.3(i) at the
-constraint form (c) keeps; this is the corrected statement, and nothing but the three items form (c)
-names has to be looked at to prove it. -/
+/-- **`prop:syst_resolus`(2)'s witness, the half that concerns `Σ`** (the re-pointing, proved). At a
+system in form (c) a solution may be re-pointed: its `λ` sends both names of the test pair to any
+legal recipe `A` and both variables they deduce to any normal value the frame derives `A` to, and
+its `θ` sends `X*` to `A` and `Y*` to any recipe the equations of `Ψ` relate to `A`. The thesis'
+displayed witness moves the recipes and not the variables, which breaks 4.3(i) at the constraint
+form (c) keeps; this is the corrected statement, and nothing but the three items form (c) names has
+to be looked at to prove it. -/
 theorem xSol_retest (hstd : XStdC X Y x y Γ)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hXp : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hYp : (⟨τ, Y⟩ : Sigma α) ∉ xPars Γ)
@@ -769,12 +767,11 @@ off.
 The recipe the witness puts on the **`λ`** side is a parameter `A` of the statement and not the
 equation's first side, because condition (vi) lets it be any recipe the equations relate to them and
 the first side will not always do: `examples/handshake.txt` reports an equation whose first side has
-a reducible value, and `Discard` can retire the rule of a parameter that side mentions
-(findings 148, 151). So what the witness asks of `A` is one thing read three ways — the frame
-derives it **to some value**, that value is normal, and `A` is legal where the surviving constraint
-stands — and `hAeq` is what ties it to the equation. The value is a parameter too, and that is
-finding 153: the derivation a `Discard` step hands over ends at the value of the rule it retired,
-not at what evaluating the recipe in the remaining frame gives.
+a reducible value, and `Discard` can retire the rule of a parameter that side mentions. So what the
+witness asks of `A` is one thing read three ways — the frame derives it **to some value**, that
+value is normal, and `A` is legal where the surviving constraint stands — and `hAeq` is what ties it
+to the equation. The value is a parameter too: the derivation a `Discard` step hands over ends at
+the value of the rule it retired, not at what evaluating the recipe in the remaining frame gives.
 
 What is left of the (2) ⇒ (1) half is the other system — that the inequality the criterion hands
 over survives the closing (stability of `E` under replacement of free constants) and that `Σ'`'s own
@@ -839,9 +836,9 @@ section Read
 
 variable [DecidableEq (Sigma α)] {W : ∀ υ : S.Srt, α υ → α υ}
 
-/-- **The chapter-3 reading of an extended assignment.** It **computes**: membership in `csPars`
-is decidable (`decidableMemCsPars`), so a tool can evaluate an equation under the solution the
-criterion compares it under rather than under the identity (finding 149). -/
+/-- **The chapter-3 reading of an extended assignment.** It **computes**: membership in `csPars` is
+decidable (`decidableMemCsPars`), so a tool can evaluate an equation under the solution the
+criterion compares it under rather than under the identity. -/
 def csRead (W : ∀ υ : S.Srt, α υ → α υ) (Γ : CSystem S α ι)
     (rc : Subst S α α) : Subst S α α := fun υ z =>
   if (⟨υ, z⟩ : Sigma α) ∈ csPars Γ then Term.var z else rc υ (W υ z)
@@ -908,12 +905,12 @@ end Read
 /-! ## `prop:syst_resolus`(2)'s forward half
 
 (2) ⇒ (1): a refuting equation of `Ψ` yields a solution of `Σ` that misses `Σ'`. Everything the
-thesis' proof does is here — the witness at `Σ` (`xSol_retest_of_eqn`, with finding 135's repair),
-the frame of `Σ'` not seeing the move (`fo_csRead_congr`, the determinacy step made definitional)
-and the test constraint failing (`not_sol_sTest_of_neqv`) — and what is left outside is the
-refutation's own passage from the open equation to the closed one, which is
-`dsubst_subst_comm_of_closing` composed with `not_conv_subst_of_replaceConsts`, and finding 136's
-coercion when the equation is of another sort. -/
+thesis' proof does is here — the witness at `Σ` (`xSol_retest_of_eqn`, with the test pair
+re-pointed), the frame of `Σ'` not seeing the move (`fo_csRead_congr`, the determinacy step made
+definitional) and the test constraint failing (`not_sol_sTest_of_neqv`) — and what is left outside
+is the refutation's own passage from the open equation to the closed one, which is
+`dsubst_subst_comm_of_closing` composed with `not_conv_subst_of_replaceConsts`, and a coercion when
+the equation is of another sort. -/
 
 section Closing
 
@@ -947,9 +944,9 @@ theorem not_eqv_subst_of_closing [∀ υ : S.Srt, Infinite (α υ)]
 
 /-- **A normal value stays normal when the equation's binders are closed off.** The closing replaces
 variables by public constants no rule mentions, and that keeps a term normal (`normal_subst`); it
-commutes with the frame (`dsubst_subst_comm_of_closing`). So finding 146's obligation on the
-witness — the recipe it re-points the test pair to has its evaluation in `R`-normal form — can be
-read at the **open** equation, which is where it is decidable (finding 148). -/
+commutes with the frame (`dsubst_subst_comm_of_closing`). So the obligation on the witness — the
+recipe it re-points the test pair to has its evaluation in `R`-normal form — can be read at the
+**open** equation, which is where it is decidable. -/
 theorem norm_dsubst_subst_of_closing {R : Rules S α}
     {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
     (harity : ∀ f, Replaced g f → S.arity f = 0)
@@ -975,7 +972,7 @@ section Legality
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-! ### And the recipe's legality (finding 111)
+/-! ### And the recipe's legality
 
 `hA` asks the witness' recipe to be legal **where the test's surviving constraint stands**: a public
 term over the parameters published *before* that constraint, which is the thesis' maximal-arity
@@ -985,8 +982,8 @@ of what is positional.
 `XRecipe` is `PubTerm` plus "the variables are parameters of the prefix", and that is the thesis'
 `maxpar(A) ≤ ar(X*)` — `subset_xPars_iff_maxpar_le` says the two readings agree. So a recipe of the
 *whole* system is a recipe at the position as soon as the constraint's arity is **maximal**, which
-is `XStdArity`, Definition 4.7's own clause (finding 157). That is
-`xRecipe_at_of_dedLevel_eq`, and it is all that is needed from the arity reading.
+is `XStdArity`, Definition 4.7's own clause. That is `xRecipe_at_of_dedLevel_eq`, and it is all that
+is needed from the arity reading.
 
 And `XStdArity` is an invariant: it holds at the system the question is asked of, the test being
 appended **last** (`xStdArity_ofCSystemW`), and it travels along a standard derivation
@@ -1065,9 +1062,9 @@ theorem not_sol_sTest_retest' {Γ₂ : CSystem S α ι} {τ : S.Srt} {X Y x y : 
 the test's surviving constraint stands: a recipe legal there is legal for the whole system, and
 `xDed_xEval` then deduces its value. It is *not* how the forward half gets its `hAded`, because
 `hfr` — every parameter of the system has a rule — is false exactly where it matters: `Discard`
-retires a parameter's rule along with the constraint it closes (finding 151). What this records is
-therefore where the burden sits, namely on finding a representative of the equation's `⋈`-class the
-frame still derives; what a resolved system provides is the open part. -/
+retires a parameter's rule along with the constraint it closes. What this records is therefore where
+the burden sits, namely on finding a representative of the equation's `⋈`-class the frame still
+derives; what a resolved system provides is the open part. -/
 theorem xDed_xEval_of_recipe_at {Γ : XSystem S α ι} {rc : Subst S α α}
     {lv : ∀ υ : S.Srt, α υ → Val S α ι υ} {τ : S.Srt} {X x : α τ}
     (hmem : XItem.ded X (fun _ : ι => Term.var x) ∈ Γ)
@@ -1082,12 +1079,12 @@ theorem xDed_xEval_of_recipe_at {Γ : XSystem S α ι} {rc : Subst S α α}
   exact Set.subset_union_left
 
 /-- **(2) ⇒ (1)**, with the refutation given at the closed equation. The recipe the witness puts on
-the `λ` side is the parameter `A`, carrying the **one** condition of finding 151 — the frame derives
-it, with a normal value, and it is legal where the test's surviving constraint stands — together
-with `hAeq`, which says it is in the equation's `⋈`-class. Taking `A` to be the equation's own first
-side, and `v` its evaluation, makes `hAeq` reflexivity and lets `xDed_xEval_of_recipe_at` derive
-`hAded` from `hA`; what the general form buys is the freedom conditions (vi) and (iv) grant, which
-`examples/handshake.txt` needs. -/
+the `λ` side is the parameter `A`, carrying the **one** condition the witness owes — the frame
+derives it, with a normal value, and it is legal where the test's surviving constraint stands —
+together with `hAeq`, which says it is in the equation's `⋈`-class. Taking `A` to be the equation's
+own first side, and `v` its evaluation, makes `hAeq` reflexivity and lets `xDed_xEval_of_recipe_at`
+derive `hAded` from `hA`; what the general form buys is the freedom conditions (vi) and (iv) grant,
+which `examples/handshake.txt` needs. -/
 theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α ι} {τ : S.Srt}
     {X Y x y : α τ} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
     {θ : Subst S α α} {V : Set (Sigma α)}
@@ -1119,14 +1116,14 @@ theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α 
           (List.mem_append_right _ (List.mem_cons_self ..)))) hA Γ₁ Γ₃ hd) hAeq,
     not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
 
-/-- **(2) ⇒ (1), at whichever of the four readings of form (c) the derivation left** — finding 145's
-bill, and the last link of the forward half. The two readings that invert `x` and `y` give the
-**same** witness, `retestLv` moving both variables of the test; the two that invert `X*` and `Y*`
-give it the other way round, and then the test at `Σ'` reads the equation's two sides exchanged and
-the refutation is read symmetrically. The one hypothesis that has to be stated for all four is the
-recipe's legality, which is about *where* the surviving constraint stands — so `hA` quantifies over
-the two names either reading can put the constraint on, and `retestRc_comm` is what lets the
-inverted readings reuse the same `hAeq`. -/
+/-- **(2) ⇒ (1), at whichever of the four readings of form (c) the derivation left** — what the
+widening of `XStandard` bills, and the last link of the forward half. The two readings that invert
+`x` and `y` give the **same** witness, `retestLv` moving both variables of the test; the two that
+invert `X*` and `Y*` give it the other way round, and then the test at `Σ'` reads the equation's two
+sides exchanged and the refutation is read symmetrically. The one hypothesis that has to be stated
+for all four is the recipe's legality, which is about *where* the surviving constraint stands — so
+`hA` quantifies over the two names either reading can put the constraint on, and `retestRc_comm` is
+what lets the inverted readings reuse the same `hAeq`. -/
 theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem S α ι} {τ : S.Srt}
     {X Y x y : α τ} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
     {θ : Subst S α α} {V : Set (Sigma α)}
@@ -1178,13 +1175,13 @@ theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem
 
 end Forward
 
-/-! ## Where the one remaining condition comes from (finding 154)
+/-! ## Where the one remaining condition comes from
 
 The forward half asks one thing of the equation it reads: a representative of its `⋈`-class the
-frame derives to a normal value (findings 151, 153). The chapter's own name for that is `Ψ`'s
-**visibility**, and it is not part of Definition 4.3 — `XItemOk` makes an `eqn` item vacuous,
-condition (vi) being the only place `Ψ` is used — so it is an invariant of the *procedure*, and this
-section separates the two pieces of it.
+frame derives to a normal value. The chapter's own name for that is `Ψ`'s **visibility**, and it is
+not part of Definition 4.3 — `XItemOk` makes an `eqn` item vacuous, condition (vi) being the only
+place `Ψ` is used — so it is an invariant of the *procedure*, and this section separates the two
+pieces of it.
 
 The first piece is a change of level and it is a corollary of what is already here: a derivation
 read on the system **as written** gives one read **under the assignment**
@@ -1196,13 +1193,13 @@ statement in the currency the witness spends: `xDed_inst_of_discard`.
 The second piece is the invariant, and it is **not** proved here. Two things about it are already
 visible. `Discard` is where it is born — the step's premise is precisely that the rule it retires
 has its recipe derivable from the frame that survives — and `Discard` is also the one rule that can
-*destroy* such a derivation, by retiring a rule an earlier equation's derivation used. What saves
-it there is that the step records an equation between the two recipes, so what travels is the
-`⋈`-class and not the representative; that is why finding 151's condition is stated about the class.
-For the normality half the route is §4.3's own `Φ^𝒩`, and it is taken here
-(`normal_isubst_of_normBased`): a value `Φ^𝒩` keeps is normal under any assignment satisfying the
-system's normalisation constraints, so what is owed there is that the rule `Discard` retires is a
-rule of `Φ^𝒩`. `xDed_norm_of_discard` puts the three together and says what the step gives.
+*destroy* such a derivation, by retiring a rule an earlier equation's derivation used. What saves it
+there is that the step records an equation between the two recipes, so what travels is the `⋈`-class
+and not the representative; that is why the witness' condition is stated about the class. For the
+normality half the route is §4.3's own `Φ^𝒩`, and it is taken here (`normal_isubst_of_normBased`): a
+value `Φ^𝒩` keeps is normal under any assignment satisfying the system's normalisation constraints,
+so what is owed there is that the rule `Discard` retires is a rule of `Φ^𝒩`. `xDed_norm_of_discard`
+puts the three together and says what the step gives.
 -/
 
 section Visible
@@ -1210,9 +1207,9 @@ section Visible
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
 
-/-- **A derivation on the system as written reads under the assignment** — finding 154's change of
-level. `▷_{Φ,𝒞}` becomes `▷_{Φλ}`: a use of an environment rule is the same rule instantiated, and
-a use of a constraint is replaced by the derivation `θ,λ ⊨ Σ` supplies for that constraint. -/
+/-- **A derivation on the system as written reads under the assignment** — the change of level.
+`▷_{Φ,𝒞}` becomes `▷_{Φλ}`: a use of an environment rule is the same rule instantiated, and a use of
+a constraint is replaced by the derivation `θ,λ ⊨ Σ` supplies for that constraint. -/
 theorem xDed_inst_of_xFactsSyn {Γ : XSystem S α ι} (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
     (h : XDed (xFactsSyn Γ) M t) :
@@ -1221,10 +1218,10 @@ theorem xDed_inst_of_xFactsSyn {Γ : XSystem S α ι} (hrc : RcOk rc Γ)
     (fun _ _ _ _ hit => xDed_of_xSatBy hsat hit) h fun _ _ => Set.mem_univ _
 
 /-- **And `Discard` hands the forward half its derivation**, at the system the step produces: the
-equation it records has its first side derived by the frame — read under any solution of that
-system — to the value the rule it retired carried. This is `hAded` at the one place the procedure
-creates an equation; what finding 154 owes is that a standard derivation carries it from there to
-the system the search stops on. -/
+equation it records has its first side derived by the frame — read under any solution of that system
+— to the value the rule it retired carried. This is `hAded` at the one place the procedure creates
+an equation; what is still owed is that a standard derivation carries it from there to the system
+the search stops on (`PLAN-CH4.md`'s finding 154). -/
 theorem xDed_inst_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
     {t : Val S α ι τ} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
     (hrc : RcOk rc (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂))
@@ -1233,9 +1230,9 @@ theorem xDed_inst_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N :
       (Val.isubst lv t) :=
   xDed_inst_of_xFactsSyn hrc hsat (hded.mono (xFactsSyn_subset_discard M N))
 
-/-- **A value `Φ^𝒩` keeps is normal under the assignment** — finding 154's third piece. Either the
-value is closed and already in normal form, and the assignment does not touch it, or it is a
-subterm of one of the system's own normalised values, and a subterm of a normal term is normal
+/-- **A value `Φ^𝒩` keeps is normal under the assignment** — the invariant's third piece. Either the
+value is closed and already in normal form, and the assignment does not touch it, or it is a subterm
+of one of the system's own normalised values, and a subterm of a normal term is normal
 (`normal_of_mem_norm`, `normal_of_mem_subterms`). The index bookkeeping is `normal_of_mem_solFo`'s:
 `𝒩` is a set of *terms*, so the invariant relates a component of one value to a component of
 another, and `hdiag` — the normalised values a procedure system carries are diagonal — brings the
@@ -1256,8 +1253,8 @@ theorem normal_isubst_of_normBased {Γ : XSystem S α ι} (hsat : XSatBy E R fal
 the equation it records has its first side derived by the frame — read under any solution of that
 system — to the value the rule it retired carried, and that value is normal as soon as the rule was
 a rule of `Φ^𝒩`. So `hAded` and `hAnorm` are both discharged at the one place the procedure creates
-an equation (findings 153, 154); what remains owed is their travel to the system the search stops
-on, and that the retired rule is a rule of `Φ^𝒩`. -/
+an equation; what remains owed is their travel to the system the search stops on, and that the
+retired rule is a rule of `Φ^𝒩`. -/
 theorem xDed_norm_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
     {t : Val S α ι τ} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
     (hrc : RcOk rc (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂))
@@ -1271,13 +1268,13 @@ theorem xDed_norm_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N :
 
 end Visible
 
-/-! ### What `Discard` does to a derivation (finding 154(2))
+/-! ### What `Discard` does to a derivation
 
 `Discard` is the one rule that **removes** a fact, so it is the one rule a derivation need not
 survive. What saves the invariant is that the step records an equation between the recipe it retires
 and the one that replaces it: a derivation that used the retired rule can use the replacement
 instead, and the recipe it computes by changes to one the equations relate to it. So what travels is
-the `⋈`-**class**, not the representative — which is why finding 151's condition is stated about the
+the `⋈`-**class**, not the representative — which is why the witness' condition is stated about the
 class in the first place.
 
 The first lemma is the general form of that argument, and it is the general form of
@@ -1348,9 +1345,9 @@ theorem XDed.discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N₀ 
 /-! ### The invariant itself
 
 With the `Discard` case in hand the invariant can be stated. `Ψ`'s **visibility** is what the
-chapter means by collecting *visible* equations, and it is what finding 151's one condition on the
-witness' recipe comes from: every equation the system carries has a member of its first side's
-`⋈`-class that the frame derives, to a value `Φ^𝒩` keeps.
+chapter means by collecting *visible* equations, and it is what the one condition on the witness'
+recipe comes from: every equation the system carries has a member of its first side's `⋈`-class that
+the frame derives, to a value `Φ^𝒩` keeps.
 
 The three parts are the three the witness spends, each at its own level: `XEqv` is `hAeq` read
 syntactically, `XDed (xFactsSyn Γ)` becomes `hAded` under the assignment
@@ -1360,7 +1357,7 @@ syntactically, `XDed (xFactsSyn Γ)` becomes `hAded` under the assignment
 variable [DecidableEq (Sigma α)]
 
 /-- **`Ψ`'s visibility.** Definition 4.3 does not ask for it — `XItemOk` makes an `eqn` item vacuous
-— so it is an invariant of the *procedure*, and this is the statement of it (finding 154). -/
+— so it is an invariant of the *procedure*, and this is the statement of it. -/
 def XEqnsVis (R : Rules S α) (Γ : XSystem S α ι) : Prop :=
   ∀ (τ : S.Srt) (Zs : List (Sigma α)) (M N : Term S α τ), XItem.eqn Zs M N ∈ Γ →
     ∃ (A : Term S α τ) (t : Val S α ι τ),
@@ -1640,10 +1637,10 @@ end Backward
 
 /-! ### The induction along the other system
 
-With the three steps in hand the half is an induction along `Σ'`, maintaining
-`λ'(y) =ᴱ κ(λ₀'(y))` for the replacement finding 137 corrects. The `pub` step is the invariant
-carried through the frame's own values; the `ded` step is where the other two go, and it enters here
-as a hypothesis so that the induction and its step can be read apart. -/
+With the three steps in hand the half is an induction along `Σ'`, maintaining `λ'(y) =ᴱ κ(λ₀'(y))`
+for the replacement read in the new frame. The `pub` step is the invariant carried through the
+frame's own values; the `ded` step is where the other two go, and it enters here as a hypothesis so
+that the induction and its step can be read apart. -/
 
 section Induction
 
@@ -1711,9 +1708,9 @@ theorem conv_fo_replaceConsts :
 /-- **The computation the `ded` step turns on.** On the left, the canonical recipe is evaluated in
 the old frame and the constants are then replaced; on the right, the constants are first sent back
 to their second-order variables, read under the other solution, and the whole evaluated in the new
-frame. The two agree because the replacement *is* the second route read at each constant — which is
-finding 137's correction, the replacement being read in the frame of `λ'` and not of `λ₀'` — and
-because the invariant relates the two frames at the parameters. -/
+frame. The two agree because the replacement *is* the second route read at each constant — the
+replacement being read in the frame of `λ'` and not of `λ₀'` — and because the invariant relates the
+two frames at the parameters. -/
 theorem conv_replaceConsts_subst_replaceConsts
     {ρ₂ : ∀ f : S.Op, Option (Term S α (S.resSort f))}
     {lv' lv₀' : ∀ υ : S.Srt, α υ → Val S α ι υ} {rc : Subst S α α} (i : ι)
@@ -1752,7 +1749,7 @@ theorem conv_replaceConsts_subst_replaceConsts
 invariant at the assignment's own recipe, the link between `θ` and `λ` under the replacement
 (`conv_xEval_of_xLinked`, through the `fo`/`xEval` bridge), the invariant again at `λ`'s recipe —
 which the constants do not occur in — and the computation above, which is where the replacement's
-being read in the *new* frame pays off (finding 137). -/
+being read in the *new* frame pays off. -/
 theorem conv_dsubst_ded_step [∀ υ : S.Srt, Infinite (α υ)] {Γ₁ : CSystem S α ι}
     {ρ₂ : ∀ f : S.Op, Option (Term S α (S.resSort f))} {rc : Subst S α α}
     {υ : S.Srt} {z : α υ} {N : Term S α υ} (i : ι)
@@ -1782,19 +1779,18 @@ theorem conv_dsubst_ded_step [∀ υ : S.Srt, Infinite (α υ)] {Γ₁ : CSystem
   exact Relation.EqvGen.symm _ _
     (conv_replaceConsts_subst_replaceConsts i hdom harity hcst hpar (θ₀ υ z) hA)
 
-/-! ### Finding 137's replacement, named
+/-! ### The backward half's replacement, named
 
 The thesis' `ρ¹` sends each of §4.1.1's constants to the value its second-order variable has under
-the other solution, read in the frame of `λ₀'`; finding 137 is that it has to be read in the frame
-of `λ'` instead. This is that replacement, with the three structural conditions the induction asks
-of it — its domain, the arity of what it replaces, and its value at each constant — read off
-`FreshConsts`. -/
+the other solution, read in the frame of `λ₀'`; it has to be read in the frame of `λ'` instead. This
+is that replacement, with the three structural conditions the induction asks of it — its domain, the
+arity of what it replaces, and its value at each constant — read off `FreshConsts`. -/
 
 section Kappa
 
 variable [Kinds S] {Γ : XSystem S α ι}
 
-/-- **The replacement the backward half runs on** (finding 137). -/
+/-- **The replacement the backward half runs on**. -/
 noncomputable def kappa (hc : FreshConsts E Γ) (rc : Subst S α α)
     (lv' : ∀ υ : S.Srt, α υ → Val S α ι υ) (i : ι) :
     ∀ f : S.Op, Option (Term S α (S.resSort f)) :=
@@ -1989,8 +1985,8 @@ theorem subst_replaceConsts_canonFrom_of_xSatBy [Kinds S] {R : Rules S α} {weak
 /-! ### The `ded` step at a chapter-3 system
 
 `conv_dsubst_ded_step` is the step; this is the step with `κ` in place of its `g`, which is where
-finding 137's correction is spent, and with the two conditions that are not about the replacement
-named for what they are in the thesis.
+that correction is spent, and with the two conditions that are not about the replacement named for
+what they are in the thesis.
 
 The second of them is the **level condition**. `κ` is read in one frame — the whole of `Σ'`'s —
 while the induction reads each step in the frame of the *prefix*, so the two agree only where the

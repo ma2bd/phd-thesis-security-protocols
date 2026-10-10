@@ -218,13 +218,13 @@ system, the enumerator covers that one, and the two renamings compose.
 
 What the covering of a single step says is named here rather than assumed of each rule, so that the
 assembly and the rules' own proofs read apart — and it is named **at the step**, not of every step
-the rules allow, because the latter is *false* (finding 140). A rule that unifies records the
-variables its unifier moves as a **list** of `solFo` items, and the rule fixes that list's
-*elements* — §4.1's convention that the unifier's images avoid its support forces them to be exactly
-the support — but not its **order**, while the enumerator makes one order. Two orders of two
-records with distinct closed images are not renamings of one another, a renaming moving variables
-and not symbols. So the obligation is that the derivation *take* the order the enumerator makes,
-which is a property of a derivation and is what `XPreEnum` and `XStdEnum` carry.
+the rules allow, because the latter is *false*. A rule that unifies records the variables its
+unifier moves as a **list** of `solFo` items, and the rule fixes that list's *elements* — §4.1's
+convention that the unifier's images avoid its support forces them to be exactly the support — but
+not its **order**, while the enumerator makes one order. Two orders of two records with distinct
+closed images are not renamings of one another, a renaming moving variables and not symbols. So the
+obligation is that the derivation *take* the order the enumerator makes, which is a property of a
+derivation and is what `XPreEnum` and `XStdEnum` carry.
 -/
 
 section PreRun
@@ -337,9 +337,8 @@ makes are complete at a system that satisfies them (`test_of_preResolved`).
 
 What is **assumed** here is one statement per step of the derivation: that the enumerator makes it.
 The derivation carrying those assumptions is `XStdEnum`, and the obligation the chain ends at is
-that a standard derivation to a resolved system can be replaced by one of those — which contains
-the ten rules' coverings and, for the rules that unify, the order they record the unifier's support
-in (finding 140).
+that a standard derivation to a resolved system can be replaced by one of those — which contains the
+ten rules' coverings and, for the rules that unify, the order they record the unifier's support in.
 -/
 
 section Enumerable
@@ -401,9 +400,9 @@ under a renaming — the replay is what lets the covering be read at *any* renam
 step starts from, which is what the induction spends.
 
 Two unify, and for those the covering holds **at the record list the enumerator's own unifier
-makes** — finding 140 read as a hypothesis — the renamed reading being the same reading because the
-unifier is equivariant (`unify_ren`): `Constrain`, and `Project`, which carries an environment rule
-and a position besides.
+makes** — the order being slack the rule leaves and the enumerator fixes — the renamed reading being
+the same reading because the unifier is equivariant (`unify_ren`): `Constrain`, and `Project`, which
+carries an environment rule and a position besides.
 
 Two read a fresh copy of a *rewrite rule*: the derivation picks a copy and the enumerator mints
 another, so the two steps are the same step only up to the renaming **between the copies**, which
@@ -430,7 +429,7 @@ block carries the constants at the `z`-holes besides, which a renaming fixes.
 (`discardReach_complete`); and `Fail` never fires where the search branches
 (`stepFail_eq_false_of_preResolved`).
 
-**What the coverings are read at**, and this is finding 140's kind rather than the rules', is two
+**What the coverings are read at** — slack of the enumerator's kind rather than the rules' — is two
 choices the rules leave free and an enumerator fixes: the **record list** every rule that unifies
 keeps, and the **order** in which a decomposition lists each group of holes — the `Decomp`
 structure's fields pinning the partition but not the order. Both are the thesis' sets read as lists,
@@ -440,10 +439,10 @@ enumerators' way.
 
 A third used to stand here, the **cut** a `Context` block goes at, and it is gone because the
 enumerators now range over the cuts (`cuts`) instead of taking the thesis' `k = k₀`. That one was
-not slack at all: a constraint's arity is its content (finding 12), the construction puts the block
-immediately before the constraint the step is taken at, and the arity bound the phase after the step
-is read on would fail at the end of the system. Enumerating the cuts costs a factor of the system's
-length in the two `Context` enumerators and buys the only reading that is complete.
+not slack at all: a constraint's arity is its content, the construction puts the block immediately
+before the constraint the step is taken at, and the arity bound the phase after the step is read on
+would fail at the end of the system. Enumerating the cuts costs a factor of the system's length in
+the two `Context` enumerators and buys the only reading that is complete.
 -/
 
 section Covered
@@ -538,9 +537,9 @@ branches on the nose there (`constrainAt_complete`), and the renamed reading is 
 because the unifier is equivariant (`unify_ren`) and every condition the rule tests travels
 (`Mgu.ren`, `foOk_ren`, `xIntro_xRen`, `xSolved_xRen`).
 
-What the hypothesis `xs = Assoc.dom σa` is doing is finding 140: the rule allows the records in any
-order, the enumerator makes one, and no renaming relates two orders — so the covering is the rule
-read at the order the enumerator makes. -/
+What the hypothesis `xs = Assoc.dom σa` is doing is this: the rule allows the records in any order,
+the enumerator makes one, and no renaming relates two orders — so the covering is the rule read at
+the order the enumerator makes. -/
 theorem mainCovered_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α} {σa : Assoc S α}
     (hu : unify fuel (eqnOf u v) [] = .success σa) (hmgu : Mgu μ (eqnOf u v))
@@ -934,10 +933,10 @@ theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
         (forall₂_narrowSys e Γ))] at h
     exact h
 
-/-- **`Context-2`'s covering**, at *any* cut of the system and at the record list and the hole
-order the enumerator makes. The cut is read where the step puts it because the enumerator ranges
-over the cuts (`cuts`): the position a block goes at is the thesis' free arity `k ∈ {0,…,k₀}`, and a
-constraint's arity is its content (finding 12), so there is nothing to absorb there.
+/-- **`Context-2`'s covering**, at *any* cut of the system and at the record list and the hole order
+the enumerator makes. The cut is read where the step puts it because the enumerator ranges over the
+cuts (`cuts`): the position a block goes at is the thesis' free arity `k ∈ {0,…,k₀}`, and a
+constraint's arity is its content, so there is nothing to absorb there.
 
 What this adds to `Narrowing`'s reading is the second renaming: the block binds a family of
 fresh names, the derivation picks one family and the enumerator mints another, so the two steps
@@ -2067,10 +2066,9 @@ order a decomposition lists each group of holes in.
 `Compute/Enum.lean` is that re-run, rule by rule, and **all five of the main steps are done**:
 `Constrain` and `Narrowing` record the unifier §2.2's algorithm computes
 (`exists_unify_of_isubst_eq`, whose fuel is a bound by `unify_mono`), `Relate` needs nothing,
-inventing no list, and the two `Context` rules record both the unifier
-(`exists_unify_context_fix`, which carries `hμfix` besides because the problem is read at the
-orientation that makes §2.2's answer the oriented one — finding 142) and the decomposition
-(`exists_context_data_canon`).
+inventing no list, and the two `Context` rules record both the unifier (`exists_unify_context_fix`,
+which carries `hμfix` besides because the problem is read at the orientation that makes §2.2's
+answer the oriented one) and the decomposition (`exists_context_data_canon`).
 
 The pre-resolution **run** between two main steps is covered as well: what a step reports
 travels through the dispatch as one bundle (`PreCovSpec`), and `preCovSpec_enum` is that bundle at
@@ -2083,10 +2081,9 @@ false.** A rule that unifies records the variables its unifier moves as a *list*
 that list's elements — §4.1's convention that the unifier's images avoid its support forces them to
 be exactly the support — but not its **order**: the same step is allowed with the records in any
 order, the enumerator makes one, and two orders are not renamings of one another as soon as two
-records carry distinct closed images, a renaming moving variables and not symbols (finding 140). So
-what the chain ends at is that a standard derivation to a resolved system can be *replaced* by one
-the enumerators make — which carries the per-rule coverings and, besides them, the choice of that
-order.
+records carry distinct closed images, a renaming moving variables and not symbols. So what the chain
+ends at is that a standard derivation to a resolved system can be *replaced* by one the enumerators
+make — which carries the per-rule coverings and, besides them, the choice of that order.
 
 One more thing stands between this and a *decision procedure*: the bound at which a negative answer
 means *unsatisfiable*. That is §4.5's termination, whose measure is `Set.ncard`-valued and so needs

@@ -14,8 +14,7 @@ the *values* of a system is built from
 * the rewrite rule it fires at — `Narrowing`'s right-hand side, which it writes at the redex, and a
   `Context` rule's right-hand side and the terms at the holes of its decomposition,
 * and the unifier it applies, whose images are built from the problem's own terms
-  (`Mgu.eqnOccursOp_of_occurs`) — one more thing the rules' recording most-generality buys
-  (finding 124).
+  (`Mgu.eqnOccursOp_of_occurs`) — one more thing the rules' recording most-generality buys.
 
 The reading is the values' alone, as `XItem.valVars` is for the variables, and that is not a
 weakening of convenience: a *recipe* may genuinely carry a symbol the system does not have, the

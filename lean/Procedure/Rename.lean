@@ -29,11 +29,11 @@ sharper type. `Ren.toSubst` is the substitution it is, for the places that read 
 alternative branch in the one place a subsumption is built reads "il existe `Y ∈ var*(Σ)` tel que
 `ar(Yρ) < ar(Y)`" (procedure.tex:7040–7043). The thesis can leave this to the word "bien formé"
 because `ar` is data it carries beside the system: a second-order variable comes with its arity, and
-a renaming respecting the structure respects it. Here `ar` is a **reading of the list** —
-`parLevel` counts `pub` items and `dedLevel` counts those before a constraint — so the clause has to
-be stated, and it is stated as the levels agreeing across the renaming. That is not a choice between
-readings of `≥` (finding 85 left it open as though it were): it is the thesis' "renommage bien
-formé" written out at an encoding where arity is positional.
+a renaming respecting the structure respects it. Here `ar` is a **reading of the list** — `parLevel`
+counts `pub` items and `dedLevel` counts those before a constraint — so the clause has to be stated,
+and it is stated as the levels agreeing across the renaming. That is not a choice between readings
+of `≥`, though it can look like one: it is the thesis' "renommage bien formé" written out at an
+encoding where arity is positional.
 
 What this file proves is that the levels *do* agree as soon as the renaming is injective on the
 parameters and the constraint variables — so the clause is not an extra assumption on `ρ` but a
@@ -291,13 +291,13 @@ theorem exists_perm_extend {β : Type} {A : Set β} (hA : A.Finite) (f : β → 
   · exact hx ((hmemA x).mp hc')
   · exact hx' ((hmemB x).mp hc')
 
-/-- **And so an injective renaming of a finite set of variables extends to an invertible one that
-is the identity off that set and its image** — which `exists_renInv_of_injOn` does not give: that
-one goes through `Cardinal.extend_function_of_lt`, which says nothing about the rest of the supply.
-The difference is what finding 103's two reservations need: they are conditions on the renaming
-*outside* `var*(Σ)`, so they can only be discharged from freshness if the renaming is known to fix
-everything there. Note that this version needs no infinite supply of variables: the extension is a
-permutation of a finite set, not a choice of fresh names. -/
+/-- **And so an injective renaming of a finite set of variables extends to an invertible one that is
+the identity off that set and its image** — which `exists_renInv_of_injOn` does not give: that one
+goes through `Cardinal.extend_function_of_lt`, which says nothing about the rest of the supply. The
+difference is what the two reservations need: they are conditions on the renaming *outside*
+`var*(Σ)`, so they can only be discharged from freshness if the renaming is known to fix everything
+there. Note that this version needs no infinite supply of variables: the extension is a permutation
+of a finite set, not a choice of fresh names. -/
 theorem exists_renInv_of_injOn_fix (V : Finset (Sigma α))
     (f : (p : Sigma α) → α p.1)
     (hinj : ∀ p ∈ V, ∀ q ∈ V, p.1 = q.1 →
@@ -516,12 +516,11 @@ visible equation, a normality condition, or a **record** of either order — in 
 components the rules only ever *write*, `Ψ`, `𝒩` and `σ`, as against the ones they read.
 
 The thesis asks `𝒩ρ ⊆ 𝒩'` of the conditions, and of the records its display asks `σρ = σ'`, while
-the prose right after it asks only that `σ'` be
-"`σ` augmentée d'une substitution portant sur des variables n'apparaissant pas dans `var*(Σ)`"
-(procedure.tex:1663–1667). The prose is the reading the endgame needs, and `𝒴` — the family `var*`
-reads `σ` at — is *finitely many variables fixed with the structure* (procedure.tex:66–70), so a
-record at a variable the problem did not ask for is invisible to `var*` whatever its order
-(findings 107 and 109). As a `Bool` so that it can filter a list. -/
+the prose right after it asks only that `σ'` be "`σ` augmentée d'une substitution portant sur des
+variables n'apparaissant pas dans `var*(Σ)`" (procedure.tex:1663–1667). The prose is the reading the
+endgame needs, and `𝒴` — the family `var*` reads `σ` at — is *finitely many variables fixed with the
+structure* (procedure.tex:66–70), so a record at a variable the problem did not ask for is invisible
+to `var*` whatever its order. As a `Bool` so that it can filter a list. -/
 def XItem.isSlack : XItem S α ι → Bool
   | .norm _ => true
   | .solFo _ _ => true
@@ -531,7 +530,7 @@ def XItem.isSlack : XItem S α ι → Bool
 
 /-- **The system without those** — the parameters, `Φ`, `𝒞` and the equality and disequality
 constraints, which are what the rules read and what the subsumption order asks to agree
-*exactly* (findings 109, 110). -/
+*exactly*. -/
 def xDropSlack (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !XItem.isSlack it
 
 @[simp] theorem XItem.isSlack_substFo (μ : Subst S α α) (it : XItem S α ι) :
@@ -577,8 +576,8 @@ theorem xSt_xDropSlack (Γ : XSystem S α ι) (i : ι) : xSt (xDropSlack Γ) i =
   rw [xSt, xSt, flatMap_measVals_xDropSlack]
 
 /-- **The items `≥` compares apart from the constraints**: the parameters, the environment rules,
-and the equality and disequality constraints. This is `xDropSlack` with `𝒞` taken out as well —
-what the pre-resolution rules leave entirely alone, up to substituting the recipes (finding 112). -/
+and the equality and disequality constraints. This is `xDropSlack` with `𝒞` taken out as well — what
+the pre-resolution rules leave entirely alone, up to substituting the recipes. -/
 def xFrameList (Γ : XSystem S α ι) : XSystem S α ι :=
   Γ.filter fun it => !XItem.isSlack it && (XItem.dedVar it).isNone
 
@@ -755,9 +754,9 @@ end Kept
 
 The endgame compares the system a phase reaches with the one the step before it started from, so
 what the step *inserted* has to come out of the comparison. These four say it does: the block's
-constraints are fresh, hence untracked; its normality conditions and its equation are slack; and
-the one item that survives is `Context-1`'s own rule — the item finding 108's clause (3) then takes
-away again.
+constraints are fresh, hence untracked; its normality conditions and its equation are slack; and the
+one item that survives is `Context-1`'s own rule — the item the phase's `Discard` then takes away
+again.
 -/
 
 section KeptBlock
@@ -1260,11 +1259,10 @@ theorem subst_rcRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc 
   funext υ x
   rw [Ren.toSubst_apply, Term.subst_var, rcRen_ren h]
 
-/-- **Most-generality survives a renaming** — finding 121's second half, and what the invariant
-replay of a renamed step reads: the conjugate `rcRen ρ σ μ` of a most general unifier is one of the
-renamed problem. The factorisation goes through `ρ`: a unifier of the renamed problem, read along
-`ρ`, is a unifier of the original, and the inverse `σ` is what identifies the variable the
-conclusion is read at. -/
+/-- **Most-generality survives a renaming** — what the invariant replay of a renamed step reads: the
+conjugate `rcRen ρ σ μ` of a most general unifier is one of the renamed problem. The factorisation
+goes through `ρ`: a unifier of the renamed problem, read along `ρ`, is a unifier of the original,
+and the inverse `σ` is what identifies the variable the conclusion is read at. -/
 theorem Mgu.ren (hinv : RenInv ρ σ) {μ : Subst S α α}
     {eqs : List (Rule S α)} (h : Mgu μ eqs) :
     Mgu (rcRen ρ σ μ) (eqs.map (substEqn ρ.toSubst)) := by
@@ -1882,8 +1880,8 @@ theorem xRunsFrom_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S 
     rw [XRunsFrom_cons] at h ⊢
     exact ⟨xItemOk_congr_facts hfacts h.1, ih (pre ++ [it]) h.2⟩
 
-/-- **A solution survives a par-free block's being moved to the right**, which is the half of
-finding 111's repair that is about the solution: a `Context` block declares no parameter, so moving
+/-- **A solution survives a par-free block's being moved to the right**, which is the half of the
+block-position repair that is about the solution: a `Context` block declares no parameter, so moving
 it to the end of its arity zone (`exists_zone_end`) keeps every item's condition — the facts are a
 set and do not move at all, the items the block steps over see the same parameters, and the block's
 own items end up with a longer prefix than they had. -/
@@ -1984,10 +1982,10 @@ if** the term matches the replacement", which is false for a non-injective `ρ`.
 
 And the replayed step reduces by the **renamed rule**, which must therefore be in `R`. That is no
 new assumption: §4.1 reads the rules "quitte à renommer les variables de la règle", which
-`Preliminaires/RuleRenaming.lean` turns into the closure `renClosure R`, and the development
-already runs over that closure (finding 83). `RulesRenClosed` is the property the replay needs and
+`Preliminaires/RuleRenaming.lean` turns into the closure `renClosure R`, and the development already
+runs over that closure. `RulesRenClosed` is the property the replay needs and
 `rulesRenClosed_renClosure` discharges it — so the cost is nil, but it has to be *stated*: the
-thesis' (6) is silent about it (finding 87).
+thesis' (6) is silent about it.
 -/
 
 section Repl
@@ -2122,7 +2120,7 @@ theorem mem_renClosureInj_ren [DecidableEq (Sigma α)] {R : Rules S α} {ρ : Re
 /-- **A rule the renaming fixes is the same rule.** This is what §4.5 has in place of
 `RulesRenClosed`, which a **finite** `R` cannot satisfy: §4.1's convention reserves the rewrite
 rules' own variables, so a renaming that respects the reservations leaves every rule where it is,
-and the replayed step fires at the very rule the old one did (findings 103 and 125). -/
+and the replayed step fires at the very rule the old one did. -/
 theorem mem_of_rule_fix [DecidableEq (Sigma α)] {R : Rules S α} {υ : S.Srt} {a b : Term S α υ}
     (hfix : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
     (hR : (⟨υ, a, b⟩ : Rule S α) ∈ R) :
@@ -2259,8 +2257,8 @@ theorem mem_xRen_ded_of_agree {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t
   refine List.mem_map.mpr ⟨XItem.ded X t, hit, ?_⟩
   rw [XItem.ren, Val.isubst_ren_eq_self (ι := ι) hfo]
 
-/-- **And an equation's**, where the binders must be names the renaming fixes — finding 103's
-reservation of `𝒴`, read at the equation rather than at the clause of `Qadd`. -/
+/-- **And an equation's**, where the binders must be names the renaming fixes — the reservation of
+`𝒴`, read at the equation rather than at the clause of `Qadd`. -/
 theorem mem_xRen_eqn_of_agree {Γ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S.Srt}
     {A B : Term S α τ} (hit : XItem.eqn Zs A B ∈ Γ)
     (hZs : ∀ p ∈ Zs, ρ p.1 p.2 = p.2)
@@ -2609,7 +2607,7 @@ theorem eqs_ren_of_decomp [Kinds S] [DecidableEq (Sigma α)] (hinv : RenInv ρ �
   rfl
 
 /-- **The same with the hole's term on the left**, which is the orientation §2.2's algorithm has to
-read the problem at for its answer to be the oriented unifier (finding 142). -/
+read the problem at for its answer to be the oriented unifier. -/
 theorem eqs_ren_of_decomp' [Kinds S] [DecidableEq (Sigma α)] (hinv : RenInv ρ σ) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l)
     (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (i : ι) :
@@ -3051,9 +3049,9 @@ theorem xCtxMuvars_ren (hinv : RenInv ρ σ)
   exact ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩, by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq₀,
     mem_vars_tvRen hinv q₀ hmem⟩
 
-/-- **And the convention the step records of its unifier replays** (finding 130): a common matcher
-for the renamed problem is the old one conjugated, and the renamed unifier fixes a variable of the
-renamed system exactly when the old one fixes the variable it renames. -/
+/-- **And the convention the step records of its unifier replays**: a common matcher for the renamed
+problem is the old one conjugated, and the renamed unifier fixes a variable of the renamed system
+exactly when the old one fixes the variable it renames. -/
 theorem xCtxMufix_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι}
     (hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
@@ -3255,8 +3253,8 @@ variable {R : Rules S α}
 replacement rather than a substitution, so the replacement renames by `ElemRepl.ren`, the narrowed
 system by `xRen_narrows`, and the normalisation conditions it adds by `xNorms_ren`. Its rule comes
 from `R`, so the replayed step reduces by the renamed rule: hence `hRren`, which is §4.1's renaming
-convention and holds of `renClosure R` (finding 87). The remaining thirteen premises are the
-readings, as on `Project`.
+convention and holds of `renClosure R`. The remaining thirteen premises are the readings, as on
+`Project`.
 
 Every premise below is stated at the *renamed* replaced term `t₀ρ = f(t₁ρ,…,tₙρ)` written as
 `(f(t₁,…,tₙ))ρ`, which is the same term as `(ρ⬝e)`'s own — the equality is `rfl`, and leaving the
@@ -3392,7 +3390,7 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
 unifier's, and the four remaining are about the second recipe `M'` — that it agrees with `M` away
 from the `z_j`, that it puts public closed terms at those, and that `zc` is the substitution
 realising it. The block it inserts renames by `Decomp.block₁_ren`, and the rule it uses comes from
-`R`, so, as on `Narrowing`, `R` must be closed under renaming (finding 87). -/
+`R`, so, as on `Narrowing`, `R` must be closed under renaming. -/
 theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
     {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
@@ -3663,9 +3661,9 @@ theorem xDiscardStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XD
   exact XDiscardStep.mk hded' (xRecipeOpen_ren hN) hprec'
 
 /-- **So a renaming creates no discardable rule**: a `Discard` available at the renamed system is
-the renaming of one available at the system, read back through the inverse. This is the step
-finding 104(3) needs of the `Discard` phase that follows a `Context` step — the rules of `Φρ` that
-the phase could remove are the rules of `Φ` that `Σ`'s own saturation has already ruled out. -/
+the renaming of one available at the system, read back through the inverse. This is the step the
+`Discard` phase that follows a `Context` step needs — the rules of `Φρ` that the phase could remove
+are the rules of `Φ` that `Σ`'s own saturation has already ruled out. -/
 theorem exists_xDiscardStep_of_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι}
     (h : XDiscardStep (xRen ρ Γ) Δ) : ∃ Δ₀ : XSystem S α ι, XDiscardStep Γ Δ₀ := by
   refine ⟨xRen σ Δ, ?_⟩
@@ -3760,14 +3758,14 @@ order of the parameters is part of the agreement and the levels come out equal o
 (`parLevel_subsumes`, `dedLevel_subsumes`). That is the thesis' "renommage **bien formé**", and it
 is a theorem here rather than a clause.
 
-The records are in the slack because the thesis' own prose puts them there — `σ'` is `σρ`
-"augmentée d'une substitution portant sur des variables n'apparaissant pas dans `var*(Σ)`"
+The records are in the slack because the thesis' own prose puts them there — `σ'` is `σρ` "augmentée
+d'une substitution portant sur des variables n'apparaissant pas dans `var*(Σ)`"
 (procedure.tex:1663–1667), where the display two lines above asks `σρ = σ'`. Without the slack the
 endgame's `Context` case could not build the subsumption it closes with: the system it reaches
 carries the unifier's first-order records at the rule's own fresh variables, and the second-order
 records the pre-resolution phase writes for the step's fresh `Yⱼ` — which in the thesis are part of
 the **record `ρ`** itself, exactly where `ρ` is not a renaming, and so are nothing a renaming of `Σ`
-could produce (findings 107, 109). -/
+could produce. -/
 def XSubsumes (Γ Γ' : XSystem S α ι) : Prop :=
   ∃ ρ σ : Ren S α, RenInv ρ σ ∧ xDropSlack (xRen ρ Γ) = xDropSlack Γ' ∧
     ∀ it ∈ xRen ρ Γ, XItem.isSlack it → it ∈ Γ'
@@ -3778,10 +3776,10 @@ theorem XSubsumes.refl (Γ : XSystem S α ι) : XSubsumes Γ Γ :=
   ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, by rw [xRen_id],
     fun it hit _ => by rwa [xRen_id] at hit⟩
 
-/-- **And it is built, in the endgame, with no renaming at all** (finding 114): where the record
-of the phase that follows the step fixes every variable the step's own system has, the comparison
-`Σ ≥ Σ₂'` is the plain equality of the two non-slack lists, plus the slack items of `Σ` reappearing
-in `Σ₂'`. The thesis' invertible renaming is then the identity, whose `RenInv` is `rfl`. -/
+/-- **And it is built, in the endgame, with no renaming at all**: where the record of the phase that
+follows the step fixes every variable the step's own system has, the comparison `Σ ≥ Σ₂'` is the
+plain equality of the two non-slack lists, plus the slack items of `Σ` reappearing in `Σ₂'`. The
+thesis' invertible renaming is then the identity, whose `RenInv` is `rfl`. -/
 theorem xSubsumes_of_dropSlack [DecidableEq (Sigma α)] {Γ₀ Δ : XSystem S α ι}
     {ρ : Subst S α α} (heq : xDropSlack Δ = xSubstSo ρ (xDropSlack Γ₀))
     (hfix : ∀ p ∈ xVars Γ₀, ρ p.1 p.2 = Term.var p.2)
@@ -3957,19 +3955,19 @@ end Subsume
 
 /-! ## Being a renaming of one another
 
-The thesis counts a system's successors **modulo renaming** — "le nombre de successeurs d'un
-système (modulo renommage) par les règles est fini" — and that is the right reading, because a
-phase chooses fresh variables and so a system has infinitely many successors on the nose
-(finding 121). `XSubsumes` is not the relation to count by: it is one-directional and carries
-finding 109's slack. What the counting asks for is the equivalence below.
+The thesis counts a system's successors **modulo renaming** — "le nombre de successeurs d'un système
+(modulo renommage) par les règles est fini" — and that is the right reading, because a phase chooses
+fresh variables and so a system has infinitely many successors on the nose. `XSubsumes` is not the
+relation to count by: it is one-directional and carries the slack on the first-order records. What
+the counting asks for is the equivalence below.
 
 It carries a set of **reserved** variables that the renaming must fix, and that is not decoration:
 §4.1's conventions along a phase (`XPhaseConv`) say that the witnesses `Z` a block's offered recipe
 is read at, and the rewrite rules' own variables, are *not* the system's — and an arbitrary
-invertible renaming can carry one of the system's variables onto a reserved name, so the
-conventions are **not** equivariant for it. They are for a renaming that fixes the reservations,
-and the successors the counting compares differ only in fresh choices, which avoid the reserved
-names on both sides (finding 125).
+invertible renaming can carry one of the system's variables onto a reserved name, so the conventions
+are **not** equivariant for it. They are for a renaming that fixes the reservations, and the
+successors the counting compares differ only in fresh choices, which avoid the reserved names on
+both sides.
 -/
 
 section RenEq

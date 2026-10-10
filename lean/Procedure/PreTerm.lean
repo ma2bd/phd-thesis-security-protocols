@@ -357,9 +357,9 @@ end Project
 (Table 4.2), and gives `Discard` its own line: it "fait décroître strictement le cardinal de `Φ`,
 tout en laissant le système pré-résolu". So the priority phase runs four rules, and the measure is
 the number of environment rules before §4.1.3's pair — the pre-resolution rules leaving that number
-alone, since none of them adds or removes a rule. Finding 68 says why this matters for §4.4:
-`lem:comp_prio`'s property (a), that no environment rule has a variable for its value, is exactly
-what `Discard`'s saturation gives.
+alone, since none of them adds or removes a rule. Why this matters for §4.4: `lem:comp_prio`'s
+property (a), that no environment rule has a variable for its value, is exactly what `Discard`'s
+saturation gives.
 -/
 
 section Rules
@@ -437,12 +437,12 @@ end Rules
 /-! ## The main rules and the number of environment rules
 
 `Discard` is the one rule a phase can take as its *main* rule that §4.5's `lem:term_princ` does not
-read (finding 129), and §4.5 therefore asks of a derivation that no phase take it. What tells the
-five other main rules apart from it is the measure §4.1.3 gives `Discard` itself: the rule turns an
-environment rule into an equation, so it **drops** `xKnowSize`, and none of the five drops it —
-`Relate`, `Constrain` and `Narrowing` leave it alone and the two `Context` rules can only add
-(`Context-1` publishes the rule it derives). So `¬ XDiscardStep Δ Θ` is read off the count, one
-inequality per rule, at the shape each rule's target has.
+read, and §4.5 therefore asks of a derivation that no phase take it. What tells the five other main
+rules apart from it is the measure §4.1.3 gives `Discard` itself: the rule turns an environment rule
+into an equation, so it **drops** `xKnowSize`, and none of the five drops it — `Relate`, `Constrain`
+and `Narrowing` leave it alone and the two `Context` rules can only add (`Context-1` publishes the
+rule it derives). So `¬ XDiscardStep Δ Θ` is read off the count, one inequality per rule, at the
+shape each rule's target has.
 -/
 
 section NoDiscard

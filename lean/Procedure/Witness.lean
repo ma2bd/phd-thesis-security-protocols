@@ -199,8 +199,8 @@ theorem exists_syn_of_xDed (_hrc : RcOk rc Γ) :
 /-- **And back**: a derivation over the system *as written* instantiates to one over the system
 under the assignment. This is `exists_syn_of_xDed`'s converse, and it is what the dispatch needs
 once it reads the **restricted** derivation rather than computing the full one — `Imitate`'s
-premises are stated at the instantiated frame (finding 77). A published parameter is its own
-recipe either way, which is the one place `RcOk` is read. -/
+premises are stated at the instantiated frame. A published parameter is its own recipe either way,
+which is the one place `RcOk` is read. -/
 theorem xDed_inst_of_syn (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {N : Term S α τ} {w : Val S α ι τ},
       XDed (xFacts Term.idSubst (dsubstVars S α ι) Γ) N w →
@@ -222,14 +222,13 @@ theorem xDed_inst_of_syn (_hrc : RcOk rc Γ) :
     exact .app hf hpub _ _ ih
 
 /-- **The same case analysis read over a *restricted* frame, at a derivation the recipe need not
-be.** This is what the dispatch has to take as its input once a rule is excused (findings 66
-and 77): in the middle of a `Context-1` phase the derivation `lem:ordering` leaves is over the
-frame with the published recipe kept out, and it is written in a recipe `N` that merely
-*instantiates* to `σ(X)` rather than being it. The root then either reads a rule **of that frame**
-— and the step is `Project`, at that rule rather than at whatever `σ(X)` happens to name — or
-applies a public symbol to recipes derived over it, and the step is `Imitate`. The arguments the
-sub-derivations compute need only agree with the constraint's *under the assignment*, which is all
-`Imitate`'s premises read of them. -/
+be.** This is what the dispatch has to take as its input once a rule is excused: in the middle of a
+`Context-1` phase the derivation `lem:ordering` leaves is over the frame with the published recipe
+kept out, and it is written in a recipe `N` that merely *instantiates* to `σ(X)` rather than being
+it. The root then either reads a rule **of that frame** — and the step is `Project`, at that rule
+rather than at whatever `σ(X)` happens to name — or applies a public symbol to recipes derived over
+it, and the step is `Imitate`. The arguments the sub-derivations compute need only agree with the
+constraint's *under the assignment*, which is all `Imitate`'s premises read of them. -/
 theorem xDed_away_cases [Nonempty ι] {F : Set (XFact S α ι)} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     {N : Term S α τ} {w : Val S α ι τ} (hN : N.subst rc = rc τ X)
@@ -346,8 +345,7 @@ replacement is the identity.
 
 What it asks of the system is only `XRulesLegal` — each rule's recipe legal where it stands, and not
 a second-order variable unless a parameter — and not its well-formedness, because the system a
-`Context` step builds is read here before the unifier has closed it and is not yet well formed
-(finding 60). -/
+`Context` step builds is read here before the unifier has closed it and is not yet well formed. -/
 theorem exists_symb_ctx_of_xDed {R : Rules S α} (hleg : XRulesLegal Γ) (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∃ (C : Term S α τ) (w : Val S α ι τ), C.subst rc = P ∧ Val.isubst lv w = v ∧

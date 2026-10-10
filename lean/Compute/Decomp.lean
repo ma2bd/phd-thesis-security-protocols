@@ -399,11 +399,11 @@ def decompOf {τ₀ : S.Srt} {l : Term S α τ₀} (D : Term S (Hole S α) τ₀
 The `Decomp` structure's fields pin the *partition* of the context's holes into the three groups —
 `ls` are the holes whose term is an application, `ys` the variable holes occurring in one of them,
 `zs` the rest — but not the **order** inside a group, and the enumeration makes one. That is the
-`Context` rules' second free choice (finding 140's cousin), and it is free in the sense that
-matters: every premise of the two rules reads the three lists by membership, so a step taken at one
-order is a step taken at any other, with a conclusion whose block is permuted. `Decomp.canon` is
-the reading the enumeration makes, and the three `mem_canon_*_iff` lemmas are what carries a premise
-across.
+`Context` rules' second free choice — the same shape of slack as the order a unifying rule records
+its support in — and it is free in the sense that matters: every premise of the two rules reads the
+three lists by membership, so a step taken at one order is a step taken at any other, with a
+conclusion whose block is permuted. `Decomp.canon` is the reading the enumeration makes, and the
+three `mem_canon_*_iff` lemmas are what carries a premise across.
 -/
 
 section Canon
@@ -453,10 +453,9 @@ def decompList {τ₀ : S.Srt} (l : Term S α τ₀) : List (Decomp l) :=
 
 /-- **And every decomposition that lists its holes as the enumeration does is in the list.** The
 structure's own fields pin the *partition* — a hole goes to `ls` when its term is not a variable, to
-`ys` when it is one of the `lᵢ`'s variables and to `zs` otherwise — so what the three hypotheses
-add is only the **order** within each group, which the rule leaves free and the enumeration fixes
-(finding 140's cousin: the thesis' `l₁,…,lₙ` is a set here as `supp(σ)` was). Everything else is
-proof irrelevance. -/
+`ys` when it is one of the `lᵢ`'s variables and to `zs` otherwise — so what the three hypotheses add
+is only the **order** within each group, which the rule leaves free and the enumeration fixes — the
+thesis' `l₁,…,lₙ` being a set here as `supp(σ)` was. Everything else is proof irrelevance. -/
 theorem mem_decompList {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (hls : d.ls = lsOf d.ctx) (hys : d.ys = ysOf d.ctx) (hzs : d.zs = zsOf d.ctx) :
     d ∈ decompList l := by

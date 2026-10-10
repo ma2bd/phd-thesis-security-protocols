@@ -359,10 +359,10 @@ value the rule chosen there computes — the hole's term on the **left**.
 
 The orientation is not a presentation choice. §2.2's algorithm prefers the left side's variable
 (`varSide`), so with the hole's term on the left its answer moves the *rule's* variables and leaves
-the system's alone — which is exactly the **oriented** unifier the two `Context` rules need, finding
-130's `hμfix` being unsatisfiable by any other when the problem has a common matcher. Read the other
-way round the algorithm would answer with a unifier that moves a variable of the system, the rule's
-own premise would fail, and the enumerator would list no step at all in that case (finding 142). -/
+the system's alone — which is exactly the **oriented** unifier the two `Context` rules need, their
+premise `hμfix` being unsatisfiable by any other when the problem has a common matcher. Read the
+other way round the algorithm would answer with a unifier that moves a variable of the system, the
+rule's own premise would fail, and the enumerator would list no step at all in that case. -/
 def ctxMatch (cs : List (HoleRule S α ι)) (ls : List (Sigma (Hole S α))) : Eqns S α :=
   ls.map fun q => ⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩
 
@@ -714,9 +714,9 @@ renames it — the premises ask its variables to be fresh for the system — whi
 is over `renClosure R`.
 
 The **cut** is enumerated and not fixed: it is the thesis' free arity `k ∈ {0,…,k₀}`, and a
-constraint's arity is its content (finding 12), so taking the single cut `(Γ, [])` — the thesis'
-`k = k₀` — would lose every step whose block goes earlier, which is where the construction puts it
-(immediately before the constraint the step is taken at). -/
+constraint's arity is its content, so taking the single cut `(Γ, [])` — the thesis' `k = k₀` — would
+lose every step whose block goes earlier, which is where the construction puts it (immediately
+before the constraint the step is taken at). -/
 def stepContext₂ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
   (cuts Γ).flatMap fun c =>
     R₀.flatMap fun p =>
@@ -785,7 +785,7 @@ rule of the frame together with the equation between the two recipes for `l`.
 Three things are read here that `Context-2` does not need, and all three are **determined**:
 
 * `rcp'` is `rcp` at the `lᵢ` and the `yᵢ`, and the sort's own constant `c_τ` at the `z_j` — which
-  is what makes the rule branch finitely (finding 132);
+  is what makes the rule branch finitely;
 * `zc` closes the rule off at the `z_j`, sending each of their variables to that same constant;
 * the reduct's position is a **test**, and its second case asks `r` to be normal for the rules —
   which for the renamed rules is the same condition (`normal_renClosure_iff`).

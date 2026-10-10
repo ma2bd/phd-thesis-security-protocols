@@ -59,9 +59,9 @@ theorem xValOccursOp_ofCSystemW {W : ∀ τ : S.Srt, α τ → α τ} {f : S.Op}
 
 The thesis reads the witness' size off `σ`: "`|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st`"
 (procedure.tex:7513–7517), which is the one place it uses the fact that `|Σ|¹_st` counts the records
-— finding 134's point, confirmed by the thesis' own proof. That chain is here, bar its last
-inequality: `|Σ'|¹_st ≤ f(|Σ|¹_st)` is `prop:terminaison`'s second clause, which finding 120
-blocks.
+— the one place anything uses the fact that the size counts the records, confirmed by the thesis'
+own proof. That chain is here, bar its last inequality: `|Σ'|¹_st ≤ f(|Σ|¹_st)` is
+`prop:terminaison`'s second clause, which is not proved (`PLAN-CH4.md`'s finding 120).
 
 Two things the thesis' chain glosses over, both harmless. The equality `|var¹(Σ)λ|_st =
 |var¹(Σ)σ'|_st` is really a `≤`: `λ` is `σ'` with §4.1.1's constants put at the variables `σ'`
@@ -138,7 +138,7 @@ def xLvSt (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (V : Set (Sigma α)) (
 /-- **`prop:resume`'s second condition, bar `prop:terminaison`'s second clause**: the dag of the
 canonical assignment on a set of variables is at most the dag of `σ` plus one vertex per variable
 the system leaves unresolved. With `xStSol ⊆ xStSys` (`xStSys_eq_union`) this is the thesis'
-`|var¹(Σ)λ|_st ≤ |Σ'|¹_st`, read at the size §4.5 actually defines (finding 134). -/
+`|var¹(Σ)λ|_st ≤ |Σ'|¹_st`, read at the size §4.5 actually defines. -/
 theorem ncard_xLvSt_canonFrom_le (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ) (i : ι)
     {V : Set (Sigma α)} (hV : V.Finite) :
     (xLvSt (canonFrom hc.rc₀ hc.lv₀ Γ).2 V i).ncard ≤ (xStSol Γ i).ncard + V.ncard := by
@@ -262,15 +262,15 @@ when a standard derivation from its encoding reaches a **resolved** system. The 
 Proposition 4.30 (`exists_resolved_of_initial_renClosure`), the backward one Propositions 4.5(1) and
 4.12 (`sol_of_resolved_stdStarW`), and both are read over `renClosure ℛ`, the rules the procedure
 actually fires at: §4.1's rules each ask for a *fresh instance* of a rule of `ℛ`, so a derivation
-over the closure is the thesis' derivation over `ℛ` (finding 101).
+over the closure is the thesis' derivation over `ℛ`.
 
 This is the decision procedure of §4.6's first paragraph, in the only form this development states:
 the search space is the systems a standard derivation reaches and the test is resolvedness. That
 those systems are **finitely many** up to renaming is `exists_finite_cover_stdStar`, and it reads
 its rule set where the reservations live — at the finite `ℛ`, not at the closure a step's membership
 premise is read in, where they cannot hold at all (`not_xResvd_renClosureInj`). Giving §4.5 that
-rule set as its own parameter is finding 144, and it is what stands between the cover and the
-derivations this criterion is about. -/
+rule set as its own parameter is what stands between the cover and the derivations this criterion is
+about, and it is not done (`PLAN-CH4.md`'s finding 144). -/
 theorem sol_iff_exists_resolved [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     {W : ∀ τ : S.Srt, α τ → α τ}
     {Γ₀ : CSystem S α ι} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
@@ -333,14 +333,15 @@ that has a solution has one whose **assignment**
 * uses only symbols the system or the rewrite rules have, together with public constants — the ones
   §4.1.1's construction invents for the variables the derivation leaves unconstrained, which are
   moreover free in `E` (`FreshConsts.back_free`); this is the clause's third condition, read at the
-  assignment because at the recipes it is false (finding 133);
+  assignment because at the recipes it is false;
 * has a **dag no larger than that of the system the derivation reaches**, plus one vertex per
   variable read — which is the clause's second condition as far as the thesis' own chain
-  `|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st ≤ f(|Σ|¹_st)` (procedure.tex:7513–7517) carries it.
-  The first two steps are `ncard_xLvSt_canonFrom_le` and `xStSol_subset_xStSys`, read at the size
-  §4.5 actually defines (finding 134 — and this is the one place the thesis *uses* the fact that
-  `|Σ|¹_st` counts the records). The last step is `prop:terminaison`'s second clause, which finding
-  120 blocks, which is why the system reached is returned rather than the bound evaluated. -/
+  `|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st ≤ f(|Σ|¹_st)` (procedure.tex:7513–7517) carries it. The
+  first two steps are `ncard_xLvSt_canonFrom_le` and `xStSol_subset_xStSys`, read at the size §4.5
+  actually defines (and this is the one place the thesis *uses* the fact that `|Σ|¹_st` counts the
+  records). The last step is `prop:terminaison`'s second clause, which is not proved
+  (`PLAN-CH4.md`'s finding 120), which is why the system reached is returned rather than the bound
+  evaluated. -/
 theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
     (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
@@ -445,17 +446,17 @@ end Criterion
 §4.1's rules each ask for a "règle fraîche issue de `ℛ`" — pick a rule of `ℛ` and rename its
 variables fresh for the system — which asks nothing of `ℛ` but finiteness. `renClosureInj ℛ` is this
 development's presentation of that renaming: the rule set a step's membership premise is read in, so
-that the convention is a theorem rather than the false hypothesis finding 101 found. It is a
-presentation of the per-step renaming, not a claim about `ℛ`.
+that the convention is a theorem rather than a hypothesis that a fixed finite rule set makes false.
+It is a presentation of the per-step renaming, not a claim about `ℛ`.
 
 So §4.5's **own** rule set — the finite `ℛ` its measure and its reservations are about — is a
-different parameter, and this development has only one. That is finding 144. Five of the seven
-components do not notice, reading `ℛ` only through `Normal ℛ` and through the *closed* subterms of
-its rules, both of which a renaming fixes. Two do: `nmatch` counts the pairs `(t, l')` with `l'` a
-proper subterm of a rule's left-hand side (`xNmatchSet`), a set the closure makes infinite —
-`xNmatchSet_finite` asks `R.Finite` for that reason — and `qadd` quantifies over the rules and their
-decompositions. And `XResvd`'s rule clause is not merely infinite there but **unsatisfiable**, which
-is what the theorem below says.
+different parameter, and this development has only one (`PLAN-CH4.md`'s finding 144). Five of the
+seven components do not notice, reading `ℛ` only through `Normal ℛ` and through the *closed*
+subterms of its rules, both of which a renaming fixes. Two do: `nmatch` counts the pairs `(t, l')`
+with `l'` a proper subterm of a rule's left-hand side (`xNmatchSet`), a set the closure makes
+infinite — `xNmatchSet_finite` asks `R.Finite` for that reason — and `qadd` quantifies over the
+rules and their decompositions. And `XResvd`'s rule clause is not merely infinite there but
+**unsatisfiable**, which is what the theorem below says.
 
 The repair is a decoupling: thread the finite `ℛ₀` as its own parameter and transfer those two
 components across the renaming, whose conditions are renaming-invariant. It is not in the

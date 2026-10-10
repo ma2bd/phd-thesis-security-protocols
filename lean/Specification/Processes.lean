@@ -113,10 +113,10 @@ theorem replaceConsts_subst_of_closed {g : ∀ f : S.Op, Option (Term S α (S.re
         Term.subst_app]
       exact congrArg _ (funext fun i => ih i)
 
-/-- **§4.1's fixed constant `c_τ`, as a term.** The sort's designated constant, which the
-signature carries (see `Signature.cst`): the `Context-1` rule puts it at the holes its right-hand
-side does not see, and it is the *same* term at every step, which is what makes that rule branch
-finitely (finding 132). It is closed, so it is a term over any variables. -/
+/-- **§4.1's fixed constant `c_τ`, as a term.** The sort's designated constant, which the signature
+carries (see `Signature.cst`): the `Context-1` rule puts it at the holes its right-hand side does
+not see, and it is the *same* term at every step, which is what makes that rule branch finitely. It
+is closed, so it is a term over any variables. -/
 def cstTerm (S : Signature) (α : S.Srt → Type) (τ : S.Srt) : Term S α τ :=
   constTerm (S.cst_arity τ) (S.cst_sort τ)
 

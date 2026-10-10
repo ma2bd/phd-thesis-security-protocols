@@ -119,10 +119,10 @@ theorem mem_xVnps {p : Sigma α} : p ∈ xVnps Γ ↔ XVnpsAt Γ p := by
 
 /-! ### What a reordering does not change, continued
 
-Finding 111's move exchanges two `pub`-free stretches, so it is a permutation that keeps every
-level (`parLevel_move_block`, `dedLevel_move_block`). The readings §4.3's invariants are stated in
-are positional only through the levels, so each of them transports — these are the transfers the
-move asks of them. -/
+The move that takes a block to the end of its arity zone exchanges two `pub`-free stretches, so it
+is a permutation that keeps every level (`parLevel_move_block`, `dedLevel_move_block`). The readings
+§4.3's invariants are stated in are positional only through the levels, so each of them transports —
+these are the transfers the move asks of them. -/
 
 theorem xVnps_perm (h : Γ.Perm Δ) : xVnps Γ = xVnps Δ := by
   ext p
@@ -135,11 +135,11 @@ theorem mem_xDed_of_mem_xVnps {p : Sigma α} (h : p ∈ xVnps Γ) : p ∈ xDed �
   obtain ⟨t, hmem, -⟩ := mem_xVnps.mp h
   exact List.mem_map.mpr ⟨XItem.ded p.2 t, hmem, rfl⟩
 
-/-- **The cut the restricted frame is taken at, read off `X ⪯ M₀`.** Both readings of the
-pre-order put a constraint's arity under `max (maxpar M₀) (maxar M₀)`, which is the thesis' `k'` in
+/-- **The cut the restricted frame is taken at, read off `X ⪯ M₀`.** Both readings of the pre-order
+put a constraint's arity under `max (maxpar M₀) (maxar M₀)`, which is the thesis' `k'` in
 `cor:appl_context`; so Corollaries 4.26 and 4.27's second conclusion is exactly the `arity` field
 the pre-resolution phase carries. `Narrowing`'s cut is the *strict* refinement of this, which total
-stratification buys (finding 74). -/
+stratification buys. -/
 theorem dedLevel_le_of_xPrec {τ₀ : S.Srt} {M₀ : Term S α τ₀}
     (hprec : ∀ Y ∈ xVnps Γ, Y ∈ M₀.varFinset ∨ dedLevel Γ Y < maxpar Γ M₀) :
     ∀ Y ∈ xVnps Γ, dedLevel Γ Y ≤ max (maxpar Γ M₀) (maxar Γ M₀) := by
@@ -792,9 +792,9 @@ def XEqnFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
 
 /-- **`Coalesce` offers the old rules and no other**: it replaces a constraint by a record, and a
 record is not a rule. Read with `xRecordOk_coalesce` this is what carries Proposition 4.28 in its
-excused form across the step (`xTotStratBut_of_keeps`), at the record the step actually makes
-rather than at an unnamed one — which is what a phase with a rule excused needs in order to take
-its next step (findings 76 and 77). -/
+excused form across the step (`xTotStratBut_of_keeps`), at the record the step actually makes rather
+than at an unnamed one — which is what a phase with a rule excused needs in order to take its next
+step. -/
 theorem xKnowFrom_coalesce [DecidableEq (Sigma α)] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt}
     {X₁ X₂ : α τ} {t : Val S α ι τ} :
     XKnowFrom ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃)
@@ -874,7 +874,7 @@ def XLevelsOk (Γ Γ' : XSystem S α ι) : Prop :=
 
 /-- **Moving a block inside its own arity zone keeps every level**, which is the form the §4.3
 invariants read: they are positional only through `parLevel`, `dedLevel`, `maxpar` and `maxar`, and
-`XLevelsOk` is what carries all four across (finding 111). -/
+`XLevelsOk` is what carries all four across. -/
 theorem xLevelsOk_move_block {A C B Δ : XSystem S α ι} (hΔ : ∀ it ∈ Δ, XItem.par it = none)
     (hC : ∀ it ∈ C, XItem.par it = none) :
     XLevelsOk (A ++ Δ ++ C ++ B) (A ++ C ++ Δ ++ B) :=
@@ -918,9 +918,9 @@ theorem xRecordOk_of_fixed {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hwf 
 
 /-- **The record a `Coalesce` step applies is legal at the arities**: it sends the constraint
 variable it resolves to the one that comes *before* it, whose arity is therefore no larger, and
-leaves every parameter and every other variable alone. This is the second conclusion of
-Proposition 4.24 read for the one rule, and it is what lets the equations a phase carries be read at
-the system the step leaves (finding 69), which Proposition 4.24's existential `ρ` cannot do. -/
+leaves every parameter and every other variable alone. This is the second conclusion of Proposition
+4.24 read for the one rule, and it is what lets the equations a phase carries be read at the system
+the step leaves, which Proposition 4.24's existential `ρ` cannot do. -/
 theorem xRecordOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ}
     (hwf : XSysWF ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃))
@@ -972,7 +972,7 @@ theorem xRecordOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
 variable it resolves to the public symbol applied to *fresh* variables, which the step inserts at
 that very position, so each of them carries the resolved constraint's own arity. This is the second
 conclusion of Proposition 4.24 read for the one rule, at the `ρ` the rule applies rather than at an
-existential one, which is what the equations a phase carries need (finding 69). -/
+existential one, which is what the equations a phase carries need. -/
 theorem xRecordOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
@@ -1049,7 +1049,7 @@ theorem xRecordOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
 constraint it resolves is *legal at that constraint's position* — the thesis'
 `maxpar(M), maxar(M) ≤ ar(X)`, which is the rule's own premise — and every other variable is left
 alone. This is the second conclusion of Proposition 4.24 read for the one rule, at the `ρ` the rule
-applies (finding 69). -/
+applies. -/
 theorem xRecordOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
     {f : S.Op} {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     {μ : Subst S α α} {xs : List (Sigma α)}
@@ -1435,8 +1435,7 @@ section Levels
 
 variable {μ : Subst S α α} {xs : List (Sigma α)}
 
-/-- And conversely, which is what reading the assignment *away from* the constraints needs
-(finding 80). -/
+/-- And conversely, which is what reading the assignment *away from* the constraints needs. -/
 theorem mem_xDed_constrain' {τ : S.Srt} {u : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
     {p : Sigma α} (hp : p ∈ xDed (Γ₁ ++ Γ₂)) :
     p ∈ xDed (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
@@ -1687,7 +1686,7 @@ exactly the input `exists_dedF_of_xVnps` turns into the restricted derivation th
 and the arity bound they used to carry with them is the phase's own (`XPreData.arity`).
 
 Nothing is asked where nothing is excused, which is why the three cases of `lem:comp_prio` that
-publish no recipe can hand this over for free (finding 76). -/
+publish no recipe can hand this over for free. -/
 def XAwayOk (Γ : XSystem S α ι) (exc : Option ((ν : S.Srt) × Term S α ν)) : Prop :=
   ∀ q ∈ exc, (∀ Y ∈ xVnps Γ, Y ∈ q.2.varFinset ∨ dedLevel Γ Y < maxpar Γ q.2) ∧
     ∀ y : α q.1, q.2 = Term.var y → (⟨q.1, y⟩ : Sigma α) ∈ xPars Γ
@@ -1789,11 +1788,11 @@ theorem xStrat_of_prioStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat 
   | @tail Δ Θ hrun hstep ih =>
     exact xStrat_of_prioStep (xSysWF_of_prioStar hwf hrun) ih hstep
 
-/-- **A run of pre-resolution rules is a run of priority rules**, so both invariants travel along
-it for free. Proving them of the wider relation and reading them off here is what it costs to keep
+/-- **A run of pre-resolution rules is a run of priority rules**, so both invariants travel along it
+for free. Proving them of the wider relation and reading them off here is what it costs to keep
 Table 4.1/4.2's split — by what a rule does to the answer — apart from the priority order, which is
 about when a rule may fire; `Discard` sits on the main side of the first and the priority side of
-the second (finding 96). -/
+the second. -/
 theorem xSysWF_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hrun : XPreStar Γ Γ') :
     XSysWF Γ' := xSysWF_of_prioStar hwf hrun.toPrioStar
 
@@ -2375,7 +2374,7 @@ inductive XStdStar (R : Rules S α) : XSystem S α ι → XSystem S α ι → Pr
     start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdStar R Γ Λ
   | /-- One phase: a main rule on a pre-resolved system, then the priority rules to the end — the
     pre-resolution rules to saturation and then `Discard`, which is the order the thesis runs them
-    in and the one Corollaries 4.25 to 4.27 are stated for (finding 68). -/
+    in and the one Corollaries 4.25 to 4.27 are stated for. -/
     phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
       (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁)
       (hdisc : XDiscardStar Λ₁ Λ) : XStdStar R Γ Λ
@@ -2393,10 +2392,10 @@ theorem XStdStar.tailDiscard {Γ Δ Θ : XSystem S α ι} (h : XStdStar R Γ Δ)
 
 /-- **A standard derivation no phase of which takes `Discard` as its main rule.** §4.5 asks this of
 the derivations `lem:term_princ` is iterated along: `Discard` is a main rule of the procedure and
-the one case of the lemma that is not about the measure at all (finding 129), so the termination
-argument reads the condition off the derivation rather than off a step. It is `XStdStar` with that
-one premise added to each phase, and it is what the completeness construction delivers — none of the
-five rules `lem:comp_prio` fires drops the number of environment rules, which `Discard` does
+the one case of the lemma that is not about the measure at all, so the termination argument reads
+the condition off the derivation rather than off a step. It is `XStdStar` with that one premise
+added to each phase, and it is what the completeness construction delivers — none of the five rules
+`lem:comp_prio` fires drops the number of environment rules, which `Discard` does
 (`not_discardStep_of_xKnowSize_le`).
 
 The condition is not a *restriction* on the derivations completeness builds: a phase that took

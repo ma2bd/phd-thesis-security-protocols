@@ -31,8 +31,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 /-! ## The frame as a substitution
 
 `[Φλ]` of Definition 4.2: the substitution sending each parameter to the value the rule carried
-beside it gives it. Since the split of `pub` (finding 72) that rule is a `know` item whose recipe is
-the parameter itself, so this is the substitution the `know (var w) t` items of a system describe.
+beside it gives it. Since the split of `pub` that rule is a `know` item whose recipe is the
+parameter itself, so this is the substitution the `know (var w) t` items of a system describe.
 Outside those parameters it is the identity — the thesis' parameters are constants, so `M[Φλ]`
 touches nothing else. -/
 

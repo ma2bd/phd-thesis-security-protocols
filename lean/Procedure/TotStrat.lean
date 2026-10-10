@@ -37,7 +37,7 @@ variable [DecidableEq (Sigma α)]
 /-- **Totally stratified** (Definition 4.12): every variable the recipe mentions has the arity of
 its constraint below the parameters the recipe needs. The thesis writes this `maxar(M) < maxpar(M)`,
 which says the same thing whenever `M` has a variable at all — but a *closed* recipe has to qualify
-too, since `Context-1` may derive one (finding 41). -/
+too, since `Context-1` may derive one. -/
 def XTotStrat (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) : Prop :=
   M.varFinset = ∅ ∨ maxar Γ M < maxpar Γ M
 
@@ -522,8 +522,7 @@ theorem xTotStratSys_of_but (_hwf : XSysWF Γ) {τ₀ : S.Srt} {M₀ : Term S α
 /-- **And with nothing excused it is Proposition 4.28 itself.** `XTotStratBut Γ none` constrains
 only the `know` items — `knowRecipe it ≠ none` says `it` *is* one — and a published term's recipe is
 a parameter, which is totally stratified in any well-formed system. So the excused form is the one
-statement the pre-resolution phase has to carry, whether or not a `Context-1` step opened it
-(finding 76). -/
+statement the pre-resolution phase has to carry, whether or not a `Context-1` step opened it. -/
 theorem xTotStratSys_of_but_none (_hwf : XSysWF Γ) (htot : XTotStratBut Γ none) :
     XTotStratSys Γ := by
   intro it hit
@@ -611,7 +610,7 @@ theorem xTotStratBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
 /-- **`Coalesce` keeps all but the one rule totally stratified, at its *own* record.** This is
 `xTotStratBut_of_step` with the record named rather than existential, which is what a phase that
 excuses a rule needs: the frame it reads `Rfun*` over travels by the same record, so the excused
-recipe has to be carried by that one and not by an unnamed one (findings 76 and 77). -/
+recipe has to be carried by that one and not by an unnamed one. -/
 theorem xTotStratBut_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ}
     (hwf : XSysWF ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃))
@@ -1505,8 +1504,7 @@ theorem dedLevel_lt_of_hole {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
 
 /-- **The rule a `Context-1` step derives is totally stratified once the phase has finished**: hole
 by hole, the `z_j` contributing nothing because the step puts a closed public term there — so a step
-that reuses no rule offers a closed recipe, which is the case finding 41 adds to the thesis'
-condition. -/
+that reuses no rule offers a closed recipe, which is the case the thesis' condition leaves out. -/
 theorem xTotStrat_inst_of_carries {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
@@ -1828,8 +1826,8 @@ Read at the block abstractly, the two `Context` rules inserting different ones: 
 the block publish no parameter, that its only constraints be the decomposition's own, and that it
 bind nothing the system already mentions. The recipe the step offers is `d.ctx.subst rcp'`, where
 `rcp'` carries a matched rule's recipe at each hole of `d.ls` and, at the others, either a fresh
-second-order variable or a closed term — which is the one place `Context-1` differs, its `z_j`
-holes taking closed public terms (finding 41). -/
+second-order variable or a closed term — which is the one place `Context-1` differs, its `z_j` holes
+taking closed public terms. -/
 theorem dedLevel_xVnps_le_context {Γ₁ Γ₂ Θ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     {t₀ : Val S α ι τ₀} {ν₀ : S.Srt} {l : Term S α ν₀} (d : Decomp l)
     {rcp rcp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
@@ -1966,7 +1964,7 @@ theorem dedLevel_xVnps_le_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.
       exact absurd hz (by simp [XItem.dedVar])
 
 /-- **And at `Context-1`'s**, where the holes it drops take closed public terms instead — which
-contribute nothing to either bound, and are the case finding 41 adds to the thesis'. -/
+contribute nothing to either bound, and are the case the thesis' condition leaves out. -/
 theorem dedLevel_xVnps_le_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     {t₀ : Val S α ι τ₀} {ν₀ : S.Srt} {l r : Term S α ν₀} (d : Decomp l)
     {rcp rcp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
