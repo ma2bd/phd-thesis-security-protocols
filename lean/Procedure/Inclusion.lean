@@ -1571,6 +1571,261 @@ theorem XEqnsVis.coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ₀ : S.Srt} 
             exact hXX₂ (by cases hc; rfl)), rfl⟩⟩))
   · exact List.mem_map.mpr ⟨XItem.norm q.2, hkeep _ hq (by simp), rfl⟩
 
+/-- **And a rule that substitutes the *values* keeps it.** This is the mirror of `substSo`, and the
+pieces move the other way round: a first-order substitution leaves an `eqn` item alone
+(`XItem.substFo`), so the equation and its witness' recipe do not move at all, while the value the
+witness derives moves by `μ` and the normalisation conditions move with it. What such a rule has to
+answer for is `XDed.substFo_of_facts`' hypothesis — every fact of the old system still derives its
+*substituted* value — and that the normalisation conditions are substituted too, which is what
+`XNormBased.map` reads.
+
+`Narrowing` is **not** of this shape: it replaces a redex throughout rather than substituting, and
+it leaves the normalisation conditions untouched on purpose. -/
+theorem XEqnsVis.substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α}
+    (heqn : ∀ (τ : S.Srt) (Zs : List (Sigma α)) (M N : Term S α τ),
+      XItem.eqn Zs M N ∈ Δ → XItem.eqn Zs M N ∈ Γ)
+    (hmono : ∀ it ∈ Γ, XItem.IsEqn it → it ∈ Δ)
+    (hmap : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
+      (⟨υ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ → XDed (xFactsSyn Δ) M (Val.isubst (diag μ) t))
+    (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Δ)
+    (h : XEqnsVis R Γ) : XEqnsVis R Δ := by
+  intro τ Zs M N hit
+  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M N (heqn τ Zs M N hit)
+  exact ⟨A, Val.isubst (diag μ) t, hAeq.mono_eqn hmono, XDed.substFo_of_facts hmap hA,
+    hnbA.map hnorms⟩
+
+/-- **`Constrain` keeps it, and needs nothing.** The step solves an equality constraint by its
+unifier and applies it to the whole system, appending the normalisation condition on the value it
+keeps and the records of the unifier's support. Every one of `substFo`'s four conditions is then a
+membership fact: the equality item is the only one the step removes and it is no equation, the
+records are `solFo` items, and a `know`, a `ded` or a `norm` item of the old system has its
+substituted self in the new one. -/
+theorem XEqnsVis.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {u v : Val S α ι τ₀}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (h : XEqnsVis R (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    XEqnsVis R (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  -- every item but the equality survives, and `substFo` is the map
+  have hkeep : ∀ it ∈ Γ₁ ++ XItem.eq u v :: Γ₂, it ≠ XItem.eq u v →
+      XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ := by
+    intro it hit hne
+    refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
+    rcases List.mem_append.mp hit with hc | hc
+    · exact List.mem_append_left _ (List.mem_append_left _ hc)
+    · rcases List.mem_cons.mp hc with rfl | hc'
+      · exact absurd rfl hne
+      · exact List.mem_append_left _ (List.mem_append_right _ hc')
+  refine h.substFo (μ := μ) (fun τ Zs M N hit => ?_) (fun it hit his => ?_)
+    (fun υ M t hF => ?_) (fun q hq => ?_)
+  · rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hc
+      cases jt with
+      | eqn Zs₀ M₀ N₀ =>
+        rw [XItem.substFo] at heq
+        cases heq
+        rcases List.mem_append.mp hjt with hd | hd
+        · rcases List.mem_append.mp hd with he | he
+          · exact List.mem_append_left _ he
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ he)
+        · exact absurd hd (by simp)
+      | _ => exact absurd heq (by simp [XItem.substFo])
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hc
+      exact absurd heq (by simp)
+  · have hsf : XItem.substFo μ it = it := by cases it <;> simp_all [XItem.substFo, XItem.IsEqn]
+    exact hsf ▸ hkeep it hit (by cases it <;> simp_all [XItem.IsEqn])
+  · rcases mem_xFactsSyn_iff.mp hF with hit | ⟨X, rfl, hit⟩
+    · exact XDed.fact (mem_xFactsSyn_iff.mpr (Or.inl (hkeep _ hit (by simp))))
+    · exact XDed.fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨X, rfl, hkeep _ hit (by simp)⟩))
+  · obtain ⟨p, hp, rfl⟩ := hq
+    exact hkeep _ hp (by simp)
+
+/-- **`Imitate` keeps it.** The step replaces a constraint asking for an applied value by the block
+of constraints asking for its arguments, and records the public application of their fresh
+variables. The fact it removes is the retired constraint's, and the recipe it records derives that
+constraint's value by `XDed.app`: the symbol is public — which is the rule's own premise — and each
+argument is one of the block's new constraints. So the one thing `of_change_substSo` asks is paid
+by the block the step inserts. -/
+theorem XEqnsVis.imitate {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X : α τ₀} {f : S.Op}
+    (hf : S.resSort f = τ₀) (hpub : Kinds.Pub f)
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (h : XEqnsVis R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    XEqnsVis R (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
+  set t : Val S α ι τ₀ := fun j => Term.app f hf fun i => ts i j with ht
+  set M₀ : Term S α τ₀ := Term.app f hf fun i => Term.var (Xs i) with hM₀
+  have hXt : XItem.ded X t ∈ Γ₁ ++ XItem.ded X t :: Γ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  -- every item but the retired constraint survives, and `substSo` is the map
+  have hkeep : ∀ it ∈ Γ₁ ++ XItem.ded X t :: Γ₂, it ≠ XItem.ded X t →
+      XItem.substSo (oneSubst X M₀) it ∈ xSubstSo (oneSubst X M₀)
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++ XItem.solSo X M₀ :: Γ₂) := by
+    intro it hit hne
+    refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+    rcases List.mem_append.mp hit with hc | hc
+    · exact List.mem_append_left _ (List.mem_append_left _ hc)
+    · rcases List.mem_cons.mp hc with rfl | hc'
+      · exact absurd rfl hne
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+  -- and each of the block's own constraints is a fact of the new system
+  have hblock : ∀ i, XItem.ded (Xs i) (ts i) ∈ xSubstSo (oneSubst X M₀)
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++ XItem.solSo X M₀ :: Γ₂) := by
+    intro i
+    exact List.mem_map.mpr ⟨XItem.ded (Xs i) (ts i),
+      List.mem_append_left _ (List.mem_append_right _ (List.mem_ofFn.mpr ⟨i, rfl⟩)), rfl⟩
+  refine h.of_change_substSo (ρ := oneSubst X M₀) (fun Zs hZs => ?_)
+    (fun it hit his => ?_) (fun υ Zs M N hit => ?_) (fun υ M u hF => ?_) (fun q hq => ?_)
+  · refine soAvoids_oneSubst hwf (mem_xDed_of_mem hXt) hZs fun p hp => ?_
+    rw [hM₀, Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hp⟩ := hp
+    rw [Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact fun hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_binder hZs hc))
+  · exact hkeep it hit (by cases it <;> simp_all [XItem.IsEqn])
+  · obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hit
+    cases jt with
+    | eqn Zs₀ M₀' N₀ =>
+      rw [XItem.substSo] at heq
+      cases heq
+      refine ⟨M₀', N₀, ?_, rfl, rfl⟩
+      rcases List.mem_append.mp hjt with hc | hc
+      · rcases List.mem_append.mp hc with hd | hd
+        · exact List.mem_append_left _ hd
+        · obtain ⟨i, hi⟩ := List.mem_ofFn.mp hd
+          exact absurd hi (by simp)
+      · rcases List.mem_cons.mp hc with hd | hd
+        · exact absurd hd (by simp)
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hd)
+    | _ => exact absurd heq (by simp [XItem.substSo])
+  · rcases mem_xFactsSyn_iff.mp hF with hit | ⟨Y, rfl, hit⟩
+    · refine XDed.fact (mem_xFactsSyn_iff.mpr (Or.inl ?_))
+      exact hkeep _ hit (by simp)
+    · by_cases hYX : (⟨υ, Y⟩ : Sigma α) = ⟨τ₀, X⟩
+      · obtain ⟨rfl, hY'⟩ := Sigma.mk.injEq .. ▸ hYX
+        obtain rfl : Y = X := eq_of_heq hY'
+        obtain rfl : u = t := ded_val_eq hwf hit hXt
+        rw [Term.subst_var, oneSubst_self, hM₀, ht]
+        exact XDed.app hf hpub _ _ fun i => xDed_of_ded (hblock i)
+      · rw [Term.subst_var, oneSubst_of_ne _ _ _ fun hc => hYX (by rw [hc])]
+        exact xDed_of_ded (hkeep _ hit fun hc => hYX (by cases hc; rfl))
+  · exact hkeep _ hq (by simp)
+
+/-- **And a rule that resolves a recipe *and* unifies keeps it.** This is `of_change_substSo` and
+`substFo` at once, and it is `Project`'s shape: the step records the rule's recipe at the constraint
+it retires and applies the unifier that made the two values agree, so neither half on its own can
+state what the retired fact pays for. What it asks is `XDed.subst_of_facts`' hypothesis — every fact
+of the old system has its recipe, substituted, deriving its value, substituted. -/
+theorem XEqnsVis.of_change_subst {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α}
+    (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
+    (heqn : ∀ it ∈ Γ, XItem.IsEqn it → XItem.substSo ρ it ∈ Δ)
+    (hback : ∀ (τ : S.Srt) (Zs : List (Sigma α)) (M N : Term S α τ),
+      XItem.eqn Zs M N ∈ Δ → ∃ M₀ N₀ : Term S α τ,
+        XItem.eqn Zs M₀ N₀ ∈ Γ ∧ M = M₀.subst ρ ∧ N = N₀.subst ρ)
+    (hmap : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
+      (⟨υ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ →
+        XDed (xFactsSyn Δ) (M.subst ρ) (Val.isubst (diag μ) t))
+    (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Δ)
+    (h : XEqnsVis R Γ) : XEqnsVis R Δ := by
+  have hsub : ∀ it ∈ xSubstSo ρ Γ, XItem.IsEqn it → it ∈ Δ := by
+    intro it hit his
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    refine heqn jt hjt ?_
+    cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
+  intro τ Zs M N hit
+  obtain ⟨M₀, N₀, hΓ, rfl, -⟩ := hback τ Zs M N hit
+  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M₀ N₀ hΓ
+  exact ⟨A.subst ρ, Val.isubst (diag μ) t, (hAeq.substSo hav).mono_eqn hsub,
+    XDed.subst_of_facts hmap hA, hnbA.map hnorms⟩
+
+/-- **`Project` keeps it.** The step meets a constraint with an environment rule of the system,
+records that rule's recipe at the constraint and applies the unifier that made the two values agree.
+The fact it removes is the constraint's, and what pays for it is the rule itself: the recipe
+recorded derives the rule's value, and under the unifier that value *is* the constraint's — which is
+the rule's own premise `hunif`. The recipe does not move, the constraint's variable not occurring in
+it (`hX`), and that is also what makes the avoidance of the equations' binders readable off the
+recipe's legality. -/
+theorem XEqnsVis.project {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X : α τ₀} {t : Val S α ι τ₀}
+    {M : Term S α τ₀} {f : S.Op} (hf : S.resSort f = τ₀)
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ₀, X⟩ : Sigma α) ∉ M.varFinset)
+    (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j))
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (h : XEqnsVis R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    XEqnsVis R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ) := by
+  set tt : Val S α ι τ₀ := fun j => Term.app f hf fun i => ts i j with htt
+  have hXt : XItem.ded X tt ∈ Γ₁ ++ XItem.ded X tt :: Γ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  -- the recipe the step records does not move
+  have hMfix : M.subst (oneSubst X M) = M :=
+    Term.subst_eq_self_of_eq_var fun p hp =>
+      oneSubst_of_ne X M p.2 fun hc => hX (by rw [← hc]; exact hp)
+  -- every item but the retired constraint survives, carrying both substitutions
+  have hkeep : ∀ it ∈ Γ₁ ++ XItem.ded X tt :: Γ₂, it ≠ XItem.ded X tt →
+      XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈
+        xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ := by
+    intro it hit hne
+    refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.substSo (oneSubst X M) it,
+      List.mem_map.mpr ⟨it, ?_, rfl⟩, rfl⟩)
+    rcases List.mem_append.mp hit with hc | hc
+    · exact List.mem_append_left _ hc
+    · rcases List.mem_cons.mp hc with rfl | hc'
+      · exact absurd rfl hne
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+  refine h.of_change_subst (ρ := oneSubst X M) (μ := μ) (fun Zs hZs => ?_)
+    (fun it hit his => ?_) (fun υ Zs N₁ N₂ hit => ?_) (fun υ N u hF => ?_) (fun q hq => ?_)
+  · refine soAvoids_oneSubst hwf (mem_xDed_of_mem hXt) hZs fun p hp => ?_
+    rcases hleg.2 hp with hpar | hded
+    · refine fun hc => not_mem_xPars_of_binder hwf hZs hc ?_
+      rw [show Γ₁ ++ XItem.ded X tt :: Γ₂ = Γ₁ ++ [XItem.ded X tt] ++ Γ₂ by simp,
+        xPars_append, xPars_append]
+      exact Or.inl (Or.inl hpar)
+    · refine fun hc => not_mem_xDed_of_binder hwf hZs hc ?_
+      rw [show Γ₁ ++ XItem.ded X tt :: Γ₂ = Γ₁ ++ [XItem.ded X tt] ++ Γ₂ by simp,
+        xDed_append, xDed_append]
+      exact Or.inl (Or.inl hded)
+  · have hsf : XItem.substFo μ (XItem.substSo (oneSubst X M) it)
+        = XItem.substSo (oneSubst X M) it := by
+      cases it <;> simp_all [XItem.substSo, XItem.substFo, XItem.IsEqn]
+    exact hsf ▸ hkeep it hit (by cases it <;> simp_all [XItem.IsEqn])
+  · rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hc
+      obtain ⟨kt, hkt, rfl⟩ := List.mem_map.mp hjt
+      cases kt with
+      | eqn Zs₀ M₀ N₀ =>
+        rw [XItem.substSo, XItem.substFo] at heq
+        cases heq
+        refine ⟨M₀, N₀, ?_, rfl, rfl⟩
+        rcases List.mem_append.mp hkt with hd | hd
+        · exact List.mem_append_left _ hd
+        · rcases List.mem_cons.mp hd with hd' | hd'
+          · exact absurd hd' (by simp)
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ hd')
+      | _ => exact absurd heq (by simp [XItem.substSo, XItem.substFo])
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hc
+      exact absurd heq (by simp)
+  · rcases mem_xFactsSyn_iff.mp hF with hit | ⟨Y, rfl, hit⟩
+    · refine XDed.fact (mem_xFactsSyn_iff.mpr (Or.inl ?_))
+      exact hkeep _ hit (by simp)
+    · by_cases hYX : (⟨υ, Y⟩ : Sigma α) = ⟨τ₀, X⟩
+      · obtain ⟨rfl, hY'⟩ := Sigma.mk.injEq .. ▸ hYX
+        obtain rfl : Y = X := eq_of_heq hY'
+        obtain rfl : u = tt := ded_val_eq hwf hit hXt
+        rw [Term.subst_var, oneSubst_self, ← hunif]
+        refine XDed.fact (mem_xFactsSyn_iff.mpr (Or.inl ?_))
+        have := hkeep _ hrule (by simp)
+        rwa [XItem.substSo, XItem.substFo, hMfix] at this
+      · rw [Term.subst_var, oneSubst_of_ne _ _ _ fun hc => hYX (by rw [hc])]
+        refine XDed.fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨Y, rfl, ?_⟩))
+        exact hkeep _ hit fun hc => hYX (by cases hc; rfl)
+  · obtain ⟨q, hq', rfl⟩ := hq
+    exact hkeep _ hq' (by simp)
+
 end Travel
 
 /-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for

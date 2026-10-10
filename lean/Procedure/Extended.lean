@@ -1171,6 +1171,27 @@ theorem XDed.substFo_of_facts [Kinds S] {F F' : Set (XFact S α ι)} {μ : Subst
     rw [heq]
     exact .app hg hpub _ _ ih
 
+/-- **And both at once, with the two substitutions separate**: the recipes move by `ρ` and the
+values by `μ`. That is the shape of a rule which resolves a second-order variable *and* unifies, and
+`Project` is the one that does both — `XDed.substSo_of_facts` and `XDed.substFo_of_facts` are this
+read at `μ = id` and at `ρ = id`. -/
+theorem XDed.subst_of_facts [Kinds S] {F F' : Set (XFact S α ι)} {ρ μ : Subst S α α}
+    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F →
+      XDed F' (M.subst ρ) (Val.isubst (diag μ) t)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
+      XDed F' (M.subst ρ) (Val.isubst (diag μ) t) := by
+  intro τ M t h
+  induction h with
+  | fact hk => exact hmap _ _ _ hk
+  | @app υ g hg hpub Ms ts _ ih =>
+    have heq : Val.isubst (diag μ) (fun j => Term.app g hg fun i => ts i j)
+        = fun j => Term.app g hg fun i => Val.isubst (diag μ) (ts i) j := by
+      funext j
+      rw [Val.isubst, Term.subst_app]
+      rfl
+    rw [heq, Term.subst_app]
+    exact .app hg hpub _ _ ih
+
 /-- The assignment `μ` then `lv`, on a simple term. -/
 theorem dsubst_compFo (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
     (M : Term S α τ) : dsubst (compFo μ lv) M = dsubst lv (M.subst μ) := by

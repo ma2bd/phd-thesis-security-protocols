@@ -5877,17 +5877,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    and the equation the step records relates the two recipes, so the **class** survives and the
    representative does not. That is why finding 151's condition had to be about the class.
 
-   Four shapes carry it, and between them they cover the ten rules:
+   Six shapes carry it, and between them they cover the ten rules. Seven of the ten are **done**,
+   each shape's one side condition paid by the rule's own premises:
 
    | shape | rules | state |
    |---|---|---|
    | `XEqnsVis.discard` | `Discard` | **done**, modulo "the retired value is one `Φ^𝒩` keeps" |
    | `XEqnsVis.insert` | `Relate`, and the monotone part of the two `Context` rules | **done**; `XEqnsVis.relate` needs no side condition at all |
    | `XEqnsVis.substSo` | a pure recipe substitution | **done** |
-   | `XEqnsVis.of_change_substSo` | `Coalesce`, `Imitate`, `Project` | **done**; each still owes its `hmap` — that the recipe it recorded derives the value where the constraint stood |
+   | `XEqnsVis.substFo` | a pure value substitution | **done**; `XEqnsVis.constrain` needs no side condition either |
+   | `XEqnsVis.of_change_substSo` | `Coalesce`, `Imitate` | **done**, `hmap` included: `Coalesce`'s is the rule's own premise that the two constraints ask for the same value, `Imitate`'s is `XDed.app` at the block it inserts |
+   | `XEqnsVis.of_change_subst` | `Project` | **done**; the one rule that resolves a recipe *and* unifies, so neither half states what the retired fact pays for — `XDed.subst_of_facts` is the two substitutions at once, and `hunif` is what pays |
 
-   What is left: the three `hmap`s, the `substFo` shape for `Narrowing` and `Constrain`, and the two
-   `Context` rules' own equations, which are the ones with non-empty binders.
+   **What is left: three rules.** `Narrowing`, which replaces a redex throughout rather than
+   substituting and leaves the normalisation conditions alone on purpose, so none of the six shapes
+   fits it as written; and the two `Context` rules' own equations, which are the ones with non-empty
+   binders. `Fail` has no target, so there is nothing to prove.
 
    One wrinkle looked for and found already answered. `XItem.Narrows` leaves a `norm` item **alone**
    while changing a `know` value, so the invariant's third component looked fragile under
