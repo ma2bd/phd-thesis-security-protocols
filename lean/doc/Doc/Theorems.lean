@@ -1,0 +1,75 @@
+import VersoManual
+import Procedure.Contract
+import Procedure.Inclusion
+
+open Verso.Genre Manual
+open Preliminaires Specification Procedure
+
+set_option pp.rawOnError true
+
+#doc (Manual) "The results" =>
+
+Chapter 4 proves the procedure sound, complete and terminating, and joins the three into a decision
+procedure. This section states what the development has, in the order the chapter does.
+
+Eight of these statements are pinned with `#guard_msgs` in `Procedure/Contract.lean`, so a refactor
+that weakens one breaks that file rather than passing unnoticed. The termination results are
+deliberately left out of the pin: the measure is expected to change shape.
+
+# Soundness
+
+A resolved system the procedure reaches has only solutions the original system had.
+
+{docstring sol_of_resolved_stdStarW}
+
+{docstring xSatisfiable_of_resolved_derivation}
+
+# Completeness
+
+Proposition 4.30: from a solution of an initial system, a standard derivation to a resolved system
+the same solution satisfies.
+
+{docstring exists_resolved_of_initial_renClosure}
+
+{docstring exists_resolved_of_initial}
+
+The two differ in the rule set the derivation is read over. §4.1's rules each ask for a *fresh
+instance* of a rule of `ℛ`, so the set a step's membership premise is read in is the renaming
+closure, over which §4.1's renaming convention is a theorem rather than a hypothesis.
+
+# The two together
+
+{docstring sol_iff_exists_resolved}
+
+{docstring xSatisfiable_ofCSystem}
+
+This is the decision procedure of §4.6's first paragraph in the only form the development states
+it: the search space is the systems a standard derivation reaches, and the test is resolvedness.
+
+# The witness, and that a resolved system has one
+
+{docstring canonFrom}
+
+{docstring xSatBy_canonFrom}
+
+{docstring exists_xSatBy_small}
+
+# Termination
+
+{docstring wellFounded_xTermPhase}
+
+{docstring exists_finite_cover_stdStar}
+
+Well-foundedness and finite branching are what make the search space finite; the König step the
+thesis invokes is not needed, a well-founded finitely branching relation reaching finitely many
+points by the same induction that gives termination.
+
+# S-equivalence
+
+The second question is inclusion of solution sets, which §4.6 decides by the same search with a
+test pair appended. `prop:syst_resolus`(2)'s forward half turns a refuting equation of the resolved
+system into a solution of the first system that the second misses.
+
+{docstring SEquivAt}
+
+{docstring exists_xSol_not_sol_of_eqn_cases}

@@ -555,11 +555,13 @@ end Replace
 a fresh constraint, its equation and its normalisation condition; `Discard` turns a rule of `Φ`
 into an equation of `Ψ`.
 
-As with `Project` and `Imitate`, the conditions the rules do *not* state are the ones the thesis
-needs for termination and completeness, not for soundness: that `μ` is a *most general* unifier,
-that the fresh variables really are fresh, that `Narrowing` applies to a `t₀ ∈ st¹(Φ,𝒞) − st(𝒩)`
-and to a *fresh instance* of a rule of `R`, that `Discard`'s recipes satisfy `N ⪯ M`, and the
-first-order records `σ` accumulates for the unifiers. -/
+Each rule states everything about *itself* that any part of the chapter reads: `hmgu`, that the
+unifier is most general; `hlfresh`, that the rule of `R` is taken with its variables fresh; `ht₀st`
+and `hnorm`, that `Narrowing` fires at a `t₀ ∈ st¹(Φ,𝒞) − st(𝒩)`; `hprec`, that `Discard`'s recipes
+satisfy `N ⪯ M`; and the records `xRecordsFo xs μ` that `σ` accumulates for the unifiers. What a
+rule cannot state is what belongs to the *derivation* it sits in — where a `Context` block goes, and
+the `Discard` that takes `Context-1`'s own rule away again — and §4.5 reads those as conditions on
+the phase (`XCtxSideOwed`). -/
 
 section Rules
 
@@ -570,8 +572,9 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 abbrev xFactsSyn (Γ : XSystem S α ι) : Set (XFact S α ι) :=
   xFactsC Term.idSubst (dsubstVars S α ι) Γ
 
-/-- Four of the six main rules of Table 4.2. `Context-1` and `Context-2` need the decompositions
-of a rewrite rule (Definition 4.5, Lemma 4.6), which the development does not have yet. -/
+/-- **The six main rules of Table 4.2.** `Context-1` and `Context-2` read a decomposition of a
+rewrite rule's left-hand side (Definition 4.5, Lemma 4.6), which `Procedure/Decomp.lean`
+supplies. -/
 inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | /-- **Narrowing**: guess a reduction inside the known terms and the constraints. The rule
     `l → r` of `R` is matched against a subterm `t₀ = f(t₁,…,tₙ)` of `Φ` and `𝒞`, which is
@@ -731,7 +734,11 @@ without answering for the other five rules. `Context-1` is the half of §4.1's `
 an environment rule**, so the phase it opens is the one that needs Proposition 4.28 in its excused
 form and the frame with that rule's recipe kept out of the cut. -/
 inductive XContext₁Step (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
-  | mk {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+  | /-- `XMainStep.context₁`'s premises, named: the rule of `R` and a proper decomposition of its
+    left-hand side, the recipes the holes take, the fresh family the block binds, the unifier, and
+    the branch condition on the right-hand side — a strict subterm of one of the matched terms, or
+    closed and already normal. -/
+    mk {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
           (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
@@ -786,7 +793,10 @@ of §4.1's `Context` that adds **no** environment rule, so Proposition 4.28 surv
 (`xTotStratSys_context₂`) and the phase it opens needs nothing of §4.3 that the other branches do
 not. -/
 inductive XContext₂Step (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
-  | mk {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+  | /-- `XMainStep.context₂`'s premises, named: the rule of `R` and a proper decomposition of its
+    left-hand side, the **public context** that reconstructs the right-hand side from the
+    decomposition's parameters, the recipes the holes take, the fresh family, and the unifier. -/
+    mk {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
       (ctx' : Term S (Hole S α) τ₀) (hpub' : PubTerm ctx')
       (hinst' : ctx'.subst (fun _ m => m) = r)
@@ -986,7 +996,10 @@ constructor carries all of them, but a hypothesis `XMainStep R Γ Γ'` cannot be
 answering for the other five rules; so the statements that need the rule's data — the invariant it
 keeps and Corollary 4.27 — are stated of this. -/
 inductive XNarrowStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
-  | mk {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
+  | /-- `XMainStep.narrowing`'s premises, named: the rule of `R`, the elementary replacement the
+    step fires at, the unifier with its support and records, and the two conditions that put the
+    redex in `st¹(Φ,𝒞) − st(𝒩)`. -/
+    mk {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
       (hl : ∀ y : α (S.resSort ρ.head), l ≠ .var y)

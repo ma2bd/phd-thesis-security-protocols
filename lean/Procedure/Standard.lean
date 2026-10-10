@@ -451,8 +451,11 @@ theorem xNps_of_pre (h : XStep Γ (some Γ')) :
 /-- A derivation that uses only the pre-resolution rules: what follows a main rule in a standard
 derivation. -/
 inductive XPreStar : XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XPreStar Γ Γ
-  | tail {Γ Δ Θ : XSystem S α ι} (h : XPreStar Γ Δ) (hstep : XStep Δ (some Θ)) : XPreStar Γ Θ
+  | /-- The empty run. -/
+    refl (Γ : XSystem S α ι) : XPreStar Γ Γ
+  | /-- One pre-resolution step more, at the run's end. `Fail` cannot appear: the step is read at a
+    `some`, so a run only ever reaches a system. -/
+    tail {Γ Δ Θ : XSystem S α ι} (h : XPreStar Γ Δ) (hstep : XStep Δ (some Θ)) : XPreStar Γ Θ
 
 /-- A non-empty one. -/
 inductive XPrePlus : XSystem S α ι → XSystem S α ι → Prop
@@ -487,8 +490,10 @@ theorem XPrioStep.toMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XPr
 
 /-- **A run of the priority rules.** -/
 inductive XPrioStar : XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XPrioStar Γ Γ
-  | tail {Γ Δ Θ : XSystem S α ι} (h : XPrioStar Γ Δ) (hstep : XPrioStep Δ Θ) : XPrioStar Γ Θ
+  | /-- The empty run. -/
+    refl (Γ : XSystem S α ι) : XPrioStar Γ Γ
+  | /-- One priority step more, at the run's end. -/
+    tail {Γ Δ Θ : XSystem S α ι} (h : XPrioStar Γ Δ) (hstep : XPrioStep Δ Θ) : XPrioStar Γ Θ
 
 /-- Such a run can be extended at its head. -/
 theorem XPrioStar.head {Γ Δ Θ : XSystem S α ι} (hstep : XPrioStep Γ Δ) (h : XPrioStar Δ Θ) :
@@ -513,15 +518,20 @@ and *then* `Discard` ("et enfin le lemme~\ref{lem:comp_discard}"), which is also
 corollaries rest on — every rule of the new system is an image of an old one — is not available
 across it. -/
 inductive XDiscardStep : XSystem S α ι → XSystem S α ι → Prop
-  | mk {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+  | /-- A rule of `Φ` whose value the rest of the system already derives, by a recipe no larger
+    than its own, is replaced by the equation between the two recipes. The recipe is **guessed**,
+    which makes this the one rule that searches over the facts. -/
+    mk {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
       (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
       (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
       XDiscardStep (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
 
 /-- **A run of `Discard` steps.** -/
 inductive XDiscardStar : XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XDiscardStar Γ Γ
-  | tail {Γ Δ Θ : XSystem S α ι} (h : XDiscardStar Γ Δ) (hstep : XDiscardStep Δ Θ) :
+  | /-- The empty run. -/
+    refl (Γ : XSystem S α ι) : XDiscardStar Γ Γ
+  | /-- One `Discard` more, at the run's end. -/
+    tail {Γ Δ Θ : XSystem S α ι} (h : XDiscardStar Γ Δ) (hstep : XDiscardStep Δ Θ) :
       XDiscardStar Γ Θ
 
 theorem XDiscardStar.head {Γ Δ Θ : XSystem S α ι} (hstep : XDiscardStep Γ Δ)

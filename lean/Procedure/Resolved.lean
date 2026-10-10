@@ -41,15 +41,22 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 /-- **Pre-resolved** (Definition 4.4): the right-hand sides of the deduction constraints are
 pairwise distinct variables. Distinctness says the variables two constraints cover are disjoint. -/
 structure XPreResolved (Γ : XSystem S α ι) : Prop where
+  /-- Every deduction constraint asks for a bare variable. -/
   varRhs : ∀ it ∈ Γ, XItem.VarRhs it
+  /-- And two constraints standing one before the other cover disjoint sets of variables, which on
+  constraints asking for a variable is distinctness of those variables. -/
   disj : ∀ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (it it' : XItem S α ι),
     Γ = Γ₁ ++ it :: (Γ₂ ++ it' :: Γ₃) → Disjoint (XItem.covered it) (XItem.covered it')
 
 /-- **Resolved** (Definition 4.4). -/
 structure XResolved (E R : Rules S α) (Γ : XSystem S α ι) : Prop where
+  /-- It is pre-resolved. -/
   pre : XPreResolved Γ
+  /-- No equality constraint is left: `Constrain` has solved them all. -/
   noEq : ∀ it ∈ Γ, ¬ XItem.IsEq it
+  /-- Every disequality it carries is true in the theory. -/
   neq : ∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.neq u v ∈ Γ → Val.Neqv E u v
+  /-- And every value it marks normal is in `R`-normal form. -/
   norm : ∀ {τ : S.Srt} {t : Val S α ι τ}, XItem.norm t ∈ Γ → ∀ i, Normal R (t i)
 
 /-! ## The freshness the conventions of §4.1 provide -/

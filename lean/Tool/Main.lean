@@ -222,6 +222,3 @@ def main (args : List String) : IO UInt32 := do
     return 0
 
 end Tool
-
-/-- `lake exe decide-constraints`. -/
-def main (args : List String) : IO UInt32 := Tool.main args

@@ -32,4 +32,4 @@ name = "Tool"
 
 [[lean_exe]]
 name = "decide-constraints"
-root = "Tool.Main"
+root = "Tool.Cli"

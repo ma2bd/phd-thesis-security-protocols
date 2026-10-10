@@ -1,6 +1,12 @@
 import VersoManual
 
 import Doc.Structure
+import Doc.Rules
+import Doc.Solutions
+import Doc.Invariants
+import Doc.Theorems
+import Doc.Tool
+import Doc.Open
 
 open Verso.Genre Manual
 
@@ -62,3 +68,15 @@ reading.
 * The axioms are `propext`, `Classical.choice` and `Quot.sound` — no others, anywhere.
 
 {include 0 Doc.Structure}
+
+{include 0 Doc.Rules}
+
+{include 0 Doc.Solutions}
+
+{include 0 Doc.Invariants}
+
+{include 0 Doc.Theorems}
+
+{include 0 Doc.Tool}
+
+{include 0 Doc.Open}

@@ -1636,13 +1636,14 @@ theorem xRecipe_subst {Γ Γ₁ : XSystem S α ι} (hrc : RcOk rc Γ₁)
 
 end RecipeSubst
 
-/-! ## Three rules of Table 4.1
+/-! ## The rules of Table 4.1
 
-The rules that act on the deduction constraints, in the positional encoding: a resolved
-second-order variable keeps its item — and so its arity — as a `solSo` record, and the fresh
-variables of Imitate are inserted at that same position, which is what "of the same arity" means
-here. `Fail` is the `none` case of the relation. The first-order records that `σ` accumulates for
-Project's unifier are left out of this prototype, as is the priority strategy. -/
+The rules that act on the deduction constraints, in the positional encoding: a resolved second-order
+variable keeps its item — and so its arity — as a `solSo` record, and the fresh variables of Imitate
+are inserted at that same position, which is what "of the same arity" means here. `Fail` is the
+`none` case of the relation, which is why the transformation lives on `Option (XSystem …)`.
+`Project` unifies, and the records its unifier leaves are appended as `xRecordsFo xs μ`; the
+priority order the four fire in is `Procedure/Standard.lean`'s. -/
 
 section Rules
 
@@ -1652,7 +1653,8 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 def XRule (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
   XItem.know M t ∈ Γ
 
-/-- Three of the pre-resolution rules of Table 4.1. -/
+/-- **The four rules of Table 4.1**: `Coalesce`, `Imitate` and `Project`, which transform the
+system, and `Fail`, which takes it to `none`. -/
 inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
   | /-- **Coalesce**: two constraints on the same term. Keep the one that comes first — the one of
     smaller arity — and resolve the other to it. -/
@@ -2016,9 +2018,12 @@ inductive XEqv (Γ : XSystem S α ι) : ∀ {τ : S.Srt}, Term S α τ → Term 
     step {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ} (h : XItem.eqn Zs M N ∈ Γ)
       (σ : Subst S α α) (hσ : ∀ (υ : S.Srt) (y : α υ), (⟨υ, y⟩ : Sigma α) ∉ Zs → σ υ y = .var y) :
       XEqv Γ (M.subst σ) (N.subst σ)
-  | refl {τ : S.Srt} (M : Term S α τ) : XEqv Γ M M
-  | symm {τ : S.Srt} {M N : Term S α τ} (h : XEqv Γ M N) : XEqv Γ N M
-  | trans {τ : S.Srt} {M N P : Term S α τ} (h₁ : XEqv Γ M N) (h₂ : XEqv Γ N P) : XEqv Γ M P
+  | /-- Reflexivity. -/
+    refl {τ : S.Srt} (M : Term S α τ) : XEqv Γ M M
+  | /-- Symmetry, which the relation has because `⋈` is read as a commutative symbol. -/
+    symm {τ : S.Srt} {M N : Term S α τ} (h : XEqv Γ M N) : XEqv Γ N M
+  | /-- Transitivity. -/
+    trans {τ : S.Srt} {M N P : Term S α τ} (h₁ : XEqv Γ M N) (h₂ : XEqv Γ N P) : XEqv Γ M P
   | /-- A congruence: the same symbol applied to related terms. -/
     app {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
       (Ms Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
@@ -2103,8 +2108,12 @@ def XItem.RecipesOk (Γ : XSystem S α ι) : XItem S α ι → Prop
 
 /-- A well-formed (*stratified*) system. -/
 inductive XSysWF : XSystem S α ι → Prop
-  | nil : XSysWF []
-  | snoc {Γ : XSystem S α ι} {it : XItem S α ι} (h : XSysWF Γ)
+  | /-- The empty system. -/
+    nil : XSysWF []
+  | /-- One item more at the end, well formed in the system that precedes it: the variables it
+    introduces are new (`hb`), the variables its values mention are covered by a constraint already
+    there (`hv`), and its recipes are legal at its own position (`hr`). -/
+    snoc {Γ : XSystem S α ι} {it : XItem S α ι} (h : XSysWF Γ)
       (hb : ∀ p ∈ XItem.intro it, p ∉ xIntro Γ)
       (hv : XItem.ruleVars it ⊆ xCovered Γ)
       (hr : XItem.RecipesOk Γ it) : XSysWF (Γ ++ [it])

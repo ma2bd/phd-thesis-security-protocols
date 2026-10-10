@@ -1,0 +1,49 @@
+import VersoManual
+import Procedure.Inclusion
+
+open Verso.Genre Manual
+open Preliminaires Specification Procedure
+
+set_option pp.rawOnError true
+
+#doc (Manual) "Solutions" =>
+
+Definition 4.3 defines a solution of an extended system; Definition 4.9 weakens it to a *weak*
+solution, which asks deducibility modulo the theory rather than on the nose, relaxes the records of
+`σ` to `=_E`, and drops the normalisation conditions. Here the two are one definition with a
+`weak : Bool` flag, because almost every lemma holds of both and the few that do not say which they
+mean. The flag is not a convenience: `Project`'s soundness holds only up to `=_E`, so the weak
+reading is what the soundness argument actually travels in.
+
+# What an item asks
+
+A system is a list, and an item's second-order variable takes its arity from its position, so what
+an item asks of an assignment depends on *where* the item stands. That is the one structural
+difference from the thesis, whose `𝒞` and `Φ` are sets.
+
+{docstring XItemOk}
+
+{docstring XRunsFrom}
+
+{docstring XSatBy}
+
+The traversal is the reason the rules are workable: a rule inserts, deletes or replaces items in
+the *middle* of the list, and reading the conditions with the prefix as an accumulator makes the
+effect of such a change local.
+
+{docstring RcOk}
+
+# The congruence the equations generate
+
+{docstring XEqv}
+
+The thesis defines `⋈_Ψ` through positions; here it is the congruence closure of the equations,
+the way chapter 2 treats `→_R`. Reading `⋈` as a commutative symbol makes the closure symmetric.
+
+{docstring XLinked}
+
+# And a solution
+
+{docstring XSol}
+
+{docstring XSol.weaken}
