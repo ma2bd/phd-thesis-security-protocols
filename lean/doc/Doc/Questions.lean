@@ -1,0 +1,83 @@
+import VersoManual
+import Procedure.Inclusion
+
+open Verso.Genre Manual
+open Preliminaires Specification Procedure
+
+set_option pp.rawOnError true
+
+#doc (Manual) "The questions" =>
+
+Chapter 3 is where the two questions are asked, and chapter 4 answers them. This section is the
+part of it the procedure reads: the signature's partition into public symbols and names, values,
+intruder constraint systems and their solutions, S-equivalence, and the bridge from a chapter-3
+system to the extended systems the procedure works on.
+
+The `Specification` library is considerably larger than this — the applied-pi calculus, its
+concrete and symbolic semantics, trace equivalence and the safety properties, the decidability
+results of §3.5 and the 3-SAT reduction of §3.6 — and `README.md` is where that is laid out. What
+is here is the interface.
+
+# Public symbols, names and values
+
+{docstring Kinds}
+
+{docstring PubTerm}
+
+{docstring Val}
+
+A value is one term per *component*. With `ι = Unit` it is a term, which is the thesis' §3.1.1; with
+`ι = Bool` it is a double term `diff[u₁,u₂]`, which is §3.1.4. The procedure is written once, at an
+arbitrary `ι`, and the places that genuinely need a single component say so with `Subsingleton ι`.
+
+# Intruder constraint systems
+
+{docstring Item}
+
+{docstring CSystem}
+
+{docstring SysWF}
+
+Like an extended system, a chapter-3 system is a *chronological list*, and the arity of a
+constraint's second-order variable is the number of `pub` items before it. That reading is
+chapter 3's own, and chapter 4 keeps it rather than attaching an arity to each variable.
+
+# Solutions
+
+{docstring Runs}
+
+{docstring Sol}
+
+{docstring Satisfiable}
+
+# S-equivalence
+
+{docstring CEquiv}
+
+{docstring sTest}
+
+{docstring SEquivAt}
+
+{docstring SEquiv}
+
+The test is what makes the second question an instance of the first: appending `sTest x y` to both
+systems turns "the solution sets are included" into a question about one system, which is why the
+tool runs the same search in both modes.
+
+# The bridge
+
+{docstring ofItem}
+
+{docstring ofCSystem}
+
+{docstring xSysWF_ofCSystem}
+
+{docstring xSatisfiable_ofCSystem}
+
+A `pub` item becomes *two* items — the parameter it declares, and the environment rule that
+publishes its value — and that split is what lets `Discard` remove a published rule without
+renumbering the arities after it. A constraint `X ▷? x` keeps chapter 3's reading, where the
+second-order variable is named by the variable it deduces; §4.1 wants the two kinds separated, and
+`ofCSystemW` is the reading that separates them.
+
+{docstring ofCSystemW}

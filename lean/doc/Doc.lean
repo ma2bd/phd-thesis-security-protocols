@@ -1,5 +1,7 @@
 import VersoManual
 
+import Doc.Terms
+import Doc.Questions
 import Doc.Structure
 import Doc.Rules
 import Doc.Solutions
@@ -38,8 +40,11 @@ Five libraries, in dependency order.
 
 : `Specification`
 
-  Chapter 3: processes, frames, intruder constraint systems, and their solutions. This is the
-  layer the _questions_ are asked at — satisfiability of a system, and S-equivalence of two.
+  Chapter 3: the applied-pi calculus, its concrete and symbolic semantics, trace equivalence and
+  the safety properties, §3.5's decidability results and §3.6's 3-SAT reduction. This is the layer
+  the _questions_ are asked at — satisfiability of an intruder constraint system, and
+  S-equivalence of two — and the part of it the procedure reads is described below; `README.md`
+  lays out the rest.
 
 : `Procedure`
 
@@ -66,6 +71,10 @@ reading.
 * The build has *zero warnings*, including Mathlib's style linters. Where a declaration does not
   use a section variable it is relocated rather than exempted.
 * The axioms are `propext`, `Classical.choice` and `Quot.sound` — no others, anywhere.
+
+{include 0 Doc.Terms}
+
+{include 0 Doc.Questions}
 
 {include 0 Doc.Structure}
 
