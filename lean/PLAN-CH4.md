@@ -5888,11 +5888,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    | `XEqnsVis.substFo` | a pure value substitution | **done**; `XEqnsVis.constrain` needs no side condition either |
    | `XEqnsVis.of_change_substSo` | `Coalesce`, `Imitate` | **done**, `hmap` included: `Coalesce`'s is the rule's own premise that the two constraints ask for the same value, `Imitate`'s is `XDed.app` at the block it inserts |
    | `XEqnsVis.of_change_subst` | `Project` | **done**; the one rule that resolves a recipe *and* unifies, so neither half states what the retired fact pays for — `XDed.subst_of_facts` is the two substitutions at once, and `hunif` is what pays |
+   | `XEqnsVis.narrowing`, over `XDed.narrows_of_facts` | `Narrowing` | **done**; the rule replaces rather than substitutes, and what saves the invariant is that in a derivation every fact's value is a **subterm** of the value derived, so a value `Φ^𝒩` keeps — which has no redex among its subterms — uses no fact that moves |
+   | `XEqnsVis.context₁` | `Context-1` | **done**; the block answers for its own equation, the rule the step derives being the fact for the second side and `hr` being `XNormBased`'s own dichotomy |
 
-   **What is left: three rules.** `Narrowing`, which replaces a redex throughout rather than
-   substituting and leaves the normalisation conditions alone on purpose, so none of the six shapes
-   fits it as written; and the two `Context` rules' own equations, which are the ones with non-empty
-   binders. `Fail` has no target, so there is nothing to prove.
+   **Nine of the ten are done**, and `Fail` has no target, so there is nothing to prove for it. The
+   tenth is `Context-2`, and it is not bookkeeping: see finding 158.
 
    One wrinkle looked for and found already answered. `XItem.Narrows` leaves a `norm` item **alone**
    while changing a `know` value, so the invariant's third component looked fragile under
@@ -8123,6 +8123,45 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    Of the three conditions on the witness' recipe, this is the only one that is not simply the
    thesis' own omission — `hAded` is now derived and `hA` is finding 111's — and it is the one the
    thesis' form (c) hid by putting `x` outside `var(𝒩)`.
+
+158. **`XEqnsVis` is false at a `Context-2` step whose decomposition has a non-empty `zs`, and the
+   repair is to the invariant's *statement*: it has to quantify over closings of the equation's
+   binders.** The nine other rules go through as stated. `Context-2` does not, and the reason is
+   structural rather than a missing lemma.
+
+   **Why.** `Decomp.mem_pars` says the context `D` mentions **every** hole, `d.zs` included; the
+   equation a `Context-2` step records is `∀Z̄. D[rcp] ⋈ ctx'[rcp]`; and `hfresh` sends every hole
+   of `d.ys ++ d.zs` to `var (Ys q)`, the `zs` images being exactly `d.binders Ys`. So the
+   equation's **first** side mentions every binder. A derivation has two rules, `fact` and a public
+   application, so a derivable recipe's variables are the recipes of facts — parameters, or
+   variables a constraint asks for. The binders are neither: they are fresh for the system
+   (`hYnew`) and the block's `constraints` cover only `d.ys`. And the first side's `⋈`-class holds
+   nothing better: through the step's own equation read at the identity it holds the second side,
+   which mentions the binders too, and every other equation of the system is written in the
+   system's own variables. So no member of the class is derivable, and the invariant asks for one.
+
+   **Why `Context-1` escapes.** Its second side is `D[rcp']`, and `hzpub` puts the designated
+   public constant `c_τ` at each `zs` hole — which is finding 41's point, the rule *naming* `c_τ`
+   at the holes its right-hand side does not see. So that side mentions no binder, and the block
+   carries `know (D[rcp']) r` as a fact besides. The asymmetry is exactly that `Context-1` adds an
+   environment rule for its second side and `Context-2` does not.
+
+   **The repair.** Quantify over closings, which is what the *tool* already does — `closeOf` closes
+   the binders before evaluating, and finding 152 is why it has to:
+
+   ```
+   ∀ σ, (∀ p ∉ Zs, σ p = var p) → (∀ p ∈ Zs, PubTerm (σ p) ∧ (σ p).varFinset = ∅) →
+     ∃ A t, XEqv Γ A (M.subst σ) ∧ XDed (xFactsSyn Γ) A t ∧ XNormBased R Γ t
+   ```
+
+   Two things follow, and the second is the real work. Threading `σ` through the nine finished
+   shapes is mechanical, each already producing its witness at a term the closing commutes with.
+   But at `Context-2` the witness is then `(ctx'[rcp]).subst σ`, whose value is `r` with the `z_j`
+   replaced by σ's closed public terms, and **nothing yet puts that value in `Φ^𝒩`**: `d.norms`
+   marks the `lᵢ` normal, not `l`, and `Context-2` carries no analogue of `Context-1`'s `hr`. The
+   subterm property gives `r` as a proper subterm of `l` or closed and normal; the first case needs
+   `lσ`'s normality, which the block does not record. That is the open end, and it is about the
+   rule rather than about the encoding.
 
 ## Plan for the rest, and what the encoding should let us cut
 

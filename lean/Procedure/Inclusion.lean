@@ -1583,16 +1583,20 @@ answer for is `XDed.substFo_of_facts`' hypothesis — every fact of the old syst
 it leaves the normalisation conditions untouched on purpose. -/
 theorem XEqnsVis.substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α}
     (heqn : ∀ (τ : S.Srt) (Zs : List (Sigma α)) (M N : Term S α τ),
-      XItem.eqn Zs M N ∈ Δ → XItem.eqn Zs M N ∈ Γ)
+      XItem.eqn Zs M N ∈ Δ → XItem.eqn Zs M N ∈ Γ ∨
+        ∃ (A : Term S α τ) (t : Val S α ι τ),
+          XEqv Δ A M ∧ XDed (xFactsSyn Δ) A t ∧ XNormBased R Δ t)
     (hmono : ∀ it ∈ Γ, XItem.IsEqn it → it ∈ Δ)
     (hmap : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
       (⟨υ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ → XDed (xFactsSyn Δ) M (Val.isubst (diag μ) t))
     (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Δ)
     (h : XEqnsVis R Γ) : XEqnsVis R Δ := by
   intro τ Zs M N hit
-  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M N (heqn τ Zs M N hit)
-  exact ⟨A, Val.isubst (diag μ) t, hAeq.mono_eqn hmono, XDed.substFo_of_facts hmap hA,
-    hnbA.map hnorms⟩
+  rcases heqn τ Zs M N hit with hold | hnew
+  · obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M N hold
+    exact ⟨A, Val.isubst (diag μ) t, hAeq.mono_eqn hmono, XDed.substFo_of_facts hmap hA,
+      hnbA.map hnorms⟩
+  · exact hnew
 
 /-- **`Constrain` keeps it, and needs nothing.** The step solves an equality constraint by its
 unifier and applies it to the whole system, appending the normalisation condition on the value it
@@ -1614,7 +1618,7 @@ theorem XEqnsVis.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {u v 
     · rcases List.mem_cons.mp hc with rfl | hc'
       · exact absurd rfl hne
       · exact List.mem_append_left _ (List.mem_append_right _ hc')
-  refine h.substFo (μ := μ) (fun τ Zs M N hit => ?_) (fun it hit his => ?_)
+  refine h.substFo (μ := μ) (fun τ Zs M N hit => Or.inl ?_) (fun it hit his => ?_)
     (fun υ M t hF => ?_) (fun q hq => ?_)
   · rcases List.mem_append.mp hit with hc | hc
     · obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hc
@@ -1825,6 +1829,164 @@ theorem XEqnsVis.project {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X : α
         exact hkeep _ hit fun hc => hYX (by cases hc; rfl)
   · obtain ⟨q, hq', rfl⟩ := hq
     exact hkeep _ hq' (by simp)
+
+/-- **`Narrowing` keeps it.** The step replaces the redex throughout the system, appends the
+normalisation conditions on the replacement's arguments and applies the unifier. Its equations are
+the ones the system had, both ways round (`mem_eqn_narrowing`, `eqn_mem_of_narrowing`), so the
+witness' recipe does not move at all; and its value does not move either, which is the one thing to
+see: the value is one `Φ^𝒩` keeps, so the redex is no subterm of it
+(`not_mem_subterms_of_normBased`, read against the rule's own premise that no normalisation
+condition contains the redex), and `XDed.narrows_of_facts` then carries the whole derivation. What
+is left is the unifier, which is `XDed.substFo_of_facts`, and the normalisation conditions, which
+the replacement leaves alone and the unifier substitutes. -/
+theorem XEqnsVis.narrowing {Γ Γ' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ₀.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hR : (⟨S.resSort ρ₀.head, l, ρ₀.target⟩ : Rule S α) ∈ R)
+    (hunif : (Term.app ρ₀.head rfl ρ₀.args).subst μ = l.subst μ)
+    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ : (ω : S.Srt) × Term S α ω)
+        ∉ (t i).subterms)
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ')
+    (h : XEqnsVis R Γ) :
+    XEqnsVis R (xSubstFo μ (Γ' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
+  intro τ Zs M N hit
+  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M N (eqn_mem_of_narrowing hnar hit)
+  -- the value the witness derives hides no redex, so neither does any fact the derivation uses
+  have hno := fun i => not_mem_subterms_of_normBased hR hunif hnorm hnbA i
+  have hmid : XDed (xFactsSyn (Γ' ++ xNorms ρ₀)) A t := by
+    refine XDed.narrows_of_facts (ρ₀ := ρ₀) (fun υ P u hF hnou => ?_) hA hno
+    rcases mem_xFactsSyn_iff.mp hF with hitu | ⟨Y, rfl, hitu⟩
+    · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hitu
+      obtain ⟨u', rfl, hrep⟩ := hnarrow.know_fwd
+      have hfix : u' = u := funext fun i => eq_of_synReplaces (hrep i) (hnou i)
+      subst hfix
+      exact mem_xFactsSyn_iff.mpr (Or.inl (List.mem_append_left _ hjt))
+    · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hitu
+      obtain ⟨u', rfl, hrep⟩ := hnarrow.ded_fwd
+      have hfix : u' = u := funext fun i => eq_of_synReplaces (hrep i) (hnou i)
+      subst hfix
+      exact mem_xFactsSyn_iff.mpr (Or.inr ⟨Y, rfl, List.mem_append_left _ hjt⟩)
+  refine ⟨A, Val.isubst (diag μ) t, hAeq.mono_eqn (fun it hit' his => ?_),
+    XDed.substFo_of_facts (fun υ P u hF => ?_) hmid, hnbA.map (fun q hq => ?_)⟩
+  · cases it with
+    | eqn Zs₀ M₀ N₀ => exact mem_eqn_narrowing hnar hit'
+    | _ => exact absurd his (by simp [XItem.IsEqn])
+  · rcases mem_xFactsSyn_iff.mp hF with hitu | ⟨Y, rfl, hitu⟩
+    · exact .fact (mem_xFactsSyn_iff.mpr (Or.inl (List.mem_append_left _
+        (List.mem_map.mpr ⟨XItem.know P u, hitu, rfl⟩))))
+    · exact .fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨Y, rfl, List.mem_append_left _
+        (List.mem_map.mpr ⟨XItem.ded Y u, hitu, rfl⟩)⟩))
+  · obtain ⟨q₀, hq₀, rfl⟩ := hq
+    obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hq₀
+    cases hnarrow with
+    | norm t₀ =>
+      exact List.mem_append_left _ (List.mem_map.mpr ⟨XItem.norm q₀.2,
+        List.mem_append_left _ hjt, rfl⟩)
+
+/-- **`Context-1` keeps it.** The step inserts a block and substitutes, so the equations the system
+had are carried by `substFo`; what the rule has to answer for is the **one equation the block
+records**, between the recipe for the redex and the recipe for the reduct. Its witness is the second
+side, and the block itself supplies both halves: the environment rule the step derives *is* the fact
+that derives that recipe, and the rule's branch condition on its right-hand side — a strict subterm
+of one of the matched terms, or closed and already normal — is exactly `XNormBased`'s dichotomy, the
+matched terms' normalisation conditions standing in the same block. -/
+theorem XEqnsVis.context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
+      (r.varFinset = ∅ ∧ Normal R r))
+    (h : XEqnsVis R (Γ₁ ++ Γ₂)) :
+    XEqnsVis R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+  -- an item of the block, substituted, is an item of the target
+  have hblk : ∀ it ∈ d.block₁ (ι := ι) Ys rcp rcp' r,
+      XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ :=
+    fun it hit => List.mem_append_left _ (List.mem_map.mpr ⟨it,
+      List.mem_append_left _ (List.mem_append_right _ hit), rfl⟩)
+  -- and so is an item the system already had
+  have hold : ∀ it ∈ Γ₁ ++ Γ₂,
+      XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ := by
+    intro it hit
+    refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
+    rcases List.mem_append.mp hit with hc | hc
+    · exact List.mem_append_left _ (List.mem_append_left _ hc)
+    · exact List.mem_append_right _ hc
+  -- the rule the step derives is the fact that derives the equation's second side
+  have hknow : XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈
+      xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ :=
+    hblk _ (List.mem_append_right _ (List.mem_cons_self ..))
+  -- and the reduct is a value `Φ^𝒩` keeps
+  have hnbr : XNormBased R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      (Val.isubst (diag μ) (fun _ : ι => r)) := by
+    rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hvar, hnf⟩
+    · have hnq : XItem.norm (Val.isubst (diag μ) (fun _ : ι => q.2)) ∈
+          xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ :=
+        hblk _ (List.mem_append_left _ (List.mem_append_right _
+          (List.mem_map.mpr ⟨q, hq, rfl⟩)))
+      refine XNormBased.sub (t := Val.isubst (diag μ) (fun _ : ι => q.2))
+        (Or.inl fun p hp i => ?_) fun i => ?_
+      · obtain rfl := hp
+        exact mem_termSubs_self hnq i
+      · rw [isubst_diag_apply, isubst_diag_apply]
+        exact Term.mem_subterms_subst μ hsub
+    · refine Or.inr ⟨fun i => ?_, fun i => ?_⟩
+      · rw [isubst_diag_apply]
+        rw [Term.subst_eq_self_of_eq_var (ρ := μ)
+          (fun p hp => absurd hp (by rw [hvar]; simp))]
+        exact hvar
+      · rw [isubst_diag_apply, Term.subst_eq_self_of_eq_var (ρ := μ)
+          (fun p hp => absurd hp (by rw [hvar]; simp))]
+        exact hnf
+  refine h.substFo (μ := μ) (fun τ Zs M N hit => ?_) (fun it hit his => ?_)
+    (fun υ P u hF => ?_) (fun q hq => ?_)
+  -- the equations: the ones the system had, or the one the block records
+  · rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hc
+      cases jt with
+      | eqn Zs₀ M₀ N₀ =>
+        rw [XItem.substFo] at heq
+        cases heq
+        rcases List.mem_append.mp hjt with hd | hd
+        · rcases List.mem_append.mp hd with he | he
+          · exact Or.inl (List.mem_append_left _ he)
+          · rcases List.mem_append.mp he with hg | hg
+            · rcases List.mem_append.mp hg with hk | hk
+              · obtain ⟨q, -, hq⟩ := List.mem_map.mp hk
+                exact absurd hq (by simp)
+              · obtain ⟨q, -, hq⟩ := List.mem_map.mp hk
+                exact absurd hq (by simp)
+            · rcases List.mem_cons.mp hg with hk | hk
+              · exact absurd hk (by simp)
+              · rcases List.mem_cons.mp hk with hk' | hk'
+                · cases hk'
+                  refine Or.inr ⟨d.ctx.subst rcp', Val.isubst (diag μ) (fun _ : ι => r),
+                    ?_, XDed.fact (mem_xFactsSyn_iff.mpr (Or.inl hknow)), hnbr⟩
+                  have hstep := XEqv.step (Γ := xSubstFo μ
+                      (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+                    (Zs := d.binders Ys) (M := d.ctx.subst rcp) (N := d.ctx.subst rcp')
+                    (by rw [show XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp)
+                          (d.ctx.subst rcp') = XItem.substFo μ (XItem.eqn (d.binders Ys)
+                          (d.ctx.subst rcp) (d.ctx.subst rcp')) from rfl]
+                        exact hblk _ (List.mem_append_right _ (List.mem_cons_of_mem _
+                          (List.mem_cons_self ..))))
+                    Term.idSubst (fun _ _ _ => rfl)
+                  rw [Term.subst_id, Term.subst_id] at hstep
+                  exact hstep.symm
+                · exact absurd hk' (by simp)
+        · exact Or.inl (List.mem_append_right _ hd)
+      | _ => exact absurd heq (by simp [XItem.substFo])
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hc
+      exact absurd heq (by simp)
+  -- an equation of the old system is itself under the substitution
+  · have hsf : XItem.substFo μ it = it := by
+      cases it <;> simp_all [XItem.substFo, XItem.IsEqn]
+    exact hsf ▸ hold it hit
+  -- the facts and the normalisation conditions travel with the substitution
+  · rcases mem_xFactsSyn_iff.mp hF with hitu | ⟨Y, rfl, hitu⟩
+    · exact .fact (mem_xFactsSyn_iff.mpr (Or.inl (hold _ hitu)))
+    · exact .fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨Y, rfl, hold _ hitu⟩))
+  · obtain ⟨q₀, hq₀, rfl⟩ := hq
+    exact hold _ hq₀
 
 end Travel
 

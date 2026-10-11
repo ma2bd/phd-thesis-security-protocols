@@ -1192,6 +1192,28 @@ theorem XDed.subst_of_facts [Kinds S] {F F' : Set (XFact S α ι)} {ρ μ : Subs
     rw [heq, Term.subst_app]
     exact .app hg hpub _ _ ih
 
+/-- **A derivation whose value hides no redex survives a replacement.** `Narrowing` replaces the
+redex throughout the system instead of substituting, so a fact's value moves and every derivation
+over it moves too. What saves the invariant is the shape of a derivation: the `app` rule builds its
+value out of the arguments', so every fact the derivation uses has its value among the **subterms**
+of the value derived. A value with no redex among its subterms therefore uses no fact that moves. -/
+theorem XDed.narrows_of_facts [Kinds S] {F F' : Set (XFact S α ι)} {ρ₀ : ElemRepl S α}
+    (hmap : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), (⟨υ, N, u⟩ : XFact S α ι) ∈ F →
+      (∀ i, (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ : (ω : S.Srt) × Term S α ω)
+        ∉ (u i).subterms) → (⟨υ, N, u⟩ : XFact S α ι) ∈ F') :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
+      (∀ i, (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ : (ω : S.Srt) × Term S α ω)
+        ∉ (t i).subterms) → XDed F' M t := by
+  intro τ M t h
+  induction h with
+  | fact hk => exact fun hno => .fact (hmap _ _ _ hk hno)
+  | @app υ g hg hpub Ms ts _ ih =>
+    intro hno
+    refine .app hg hpub _ _ fun i => ih i fun j hc => hno j ?_
+    rw [show ((fun j => Term.app g hg fun i => ts i j) : Val S α ι υ) j
+      = Term.app g hg fun i => ts i j from rfl, Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hc⟩)
+
 /-- The assignment `μ` then `lv`, on a simple term. -/
 theorem dsubst_compFo (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
     (M : Term S α τ) : dsubst (compFo μ lv) M = dsubst lv (M.subst μ) := by
