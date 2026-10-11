@@ -5891,8 +5891,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    | `XEqnsVis.narrowing`, over `XDed.narrows_of_facts` | `Narrowing` | **done**; the rule replaces rather than substitutes, and what saves the invariant is that in a derivation every fact's value is a **subterm** of the value derived, so a value `Φ^𝒩` keeps — which has no redex among its subterms — uses no fact that moves |
    | `XEqnsVis.context₁` | `Context-1` | **done**; the block answers for its own equation, the rule the step derives being the fact for the second side and `hr` being `XNormBased`'s own dichotomy |
 
-   **Nine of the ten are done**, and `Fail` has no target, so there is nothing to prove for it. The
-   tenth is `Context-2`, and it is not bookkeeping: see finding 158.
+   **Nine of the ten are done**, and `Fail` has no target, so there is nothing to prove for it. All
+   nine are stated at the equation with its binders **closed** — `SoCloses` — which is the form
+   finding 158 showed the invariant has to take. The tenth is `Context-2`, and what is left there
+   is a statement about the rewrite system rather than about the encoding: see finding 158.
 
    One wrinkle looked for and found already answered. `XItem.Narrows` leaves a `norm` item **alone**
    while changing a `know` value, so the invariant's third component looked fragile under
@@ -8146,22 +8148,38 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    carries `know (D[rcp']) r` as a fact besides. The asymmetry is exactly that `Context-1` adds an
    environment rule for its second side and `Context-2` does not.
 
-   **The repair.** Quantify over closings, which is what the *tool* already does — `closeOf` closes
-   the binders before evaluating, and finding 152 is why it has to:
+   **The repair, done.** Quantify over closings, which is what the *tool* already does — `closeOf`
+   closes the binders before evaluating, and finding 152 is why it has to. `SoCloses σ Zs` is that
+   notion, the dual of `SoAvoids`: σ moves nothing but the binders and puts a closed **public**
+   recipe at each. The invariant now reads
 
    ```
-   ∀ σ, (∀ p ∉ Zs, σ p = var p) → (∀ p ∈ Zs, PubTerm (σ p) ∧ (σ p).varFinset = ∅) →
-     ∃ A t, XEqv Γ A (M.subst σ) ∧ XDed (xFactsSyn Γ) A t ∧ XNormBased R Γ t
+   ∀ σ, SoCloses σ Zs → ∃ A t, XEqv Γ A (M.subst σ) ∧ XDed (xFactsSyn Γ) A t ∧ XNormBased R Γ t
    ```
 
-   Two things follow, and the second is the real work. Threading `σ` through the nine finished
-   shapes is mechanical, each already producing its witness at a term the closing commutes with.
-   But at `Context-2` the witness is then `(ctx'[rcp]).subst σ`, whose value is `r` with the `z_j`
-   replaced by σ's closed public terms, and **nothing yet puts that value in `Φ^𝒩`**: `d.norms`
-   marks the `lᵢ` normal, not `l`, and `Context-2` carries no analogue of `Context-1`'s `hr`. The
-   subterm property gives `r` as a proper subterm of `l` or closed and normal; the first case needs
-   `lσ`'s normality, which the block does not record. That is the open end, and it is about the
-   rule rather than about the encoding.
+   and all nine finished shapes carry it. The threading cost one lemma,
+   `subst_comm_of_soAvoids` — a substitution avoiding the binders commutes with one closing them,
+   because the two move disjoint sets and the closing's images are closed — which is what the three
+   `substSo`-family shapes needed; the two rules that record an equation with *no* binders
+   (`Discard`, `Relate`) answer at the equation as written (`SoCloses.subst_eq_self`); and
+   `Context-1` reads `XEqv.step` at σ itself, its second side being closed already.
+
+   **What the closing does and does not buy at `Context-2`.** It settles the *derivability* half:
+   with the binders closed, every hole of `ctx'` supplies something — an `ls` hole an environment
+   rule of the system, a `ys` hole one of the block's own constraints, and a `zs` hole a closed
+   public term, which any fact set derives. What it does **not** settle is the third component, and
+   the reason is sharper than "the block does not record it": the value of `ctx'[rcp]σ` is a
+   **public application** of the hole values, and `XNormBased` — `st(𝒩) ∪ 𝓕[∅]↓` — is not closed
+   under public application. `Context-1` escapes because the rule it derives *records* its value
+   and `hr` says that value is a strict subterm of a matched term or closed and normal.
+   `Context-2` adds no rule, precisely because the attacker can rebuild `r` itself, and that is
+   what makes its equation's value an application rather than a subterm.
+
+   So the open end is not the binders but the **demand**. `XNormBased` is the route §4.3 offers to
+   `hAnorm`, not `hAnorm` itself: what the criterion needs is that the value be in `R`-normal form
+   under the solution. Asking the invariant for *that*, with `XNormBased` kept as the sufficient
+   condition the other nine rules supply, is the shape to aim for — and at `Context-2` it is a
+   statement about `r` and the rewrite system, not about the encoding.
 
 ## Plan for the rest, and what the encoding should let us cut
 

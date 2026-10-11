@@ -1356,12 +1356,48 @@ syntactically, `XDed (xFactsSyn Γ)` becomes `hAded` under the assignment
 
 variable [DecidableEq (Sigma α)]
 
+/-- **A closing of an equation's binders**: a substitution that moves nothing but the binders and
+puts a closed public recipe at each. The dual of `SoAvoids`, and what the tool's `closeOf` builds.
+-/
+def SoCloses (σ : Subst S α α) (Zs : List (Sigma α)) : Prop :=
+  (∀ p : Sigma α, p ∉ Zs → σ p.1 p.2 = Term.var p.2) ∧
+    ∀ p ∈ Zs, PubTerm (σ p.1 p.2) ∧ (σ p.1 p.2).varFinset = ∅
+
+/-- **A substitution that avoids an equation's binders commutes with one that closes them.** The
+two move disjoint sets of variables, and the closing's images are closed, so neither can see what
+the other put down. -/
+theorem subst_comm_of_soAvoids {ρ σ : Subst S α α} {Zs : List (Sigma α)}
+    (hav : SoAvoids ρ Zs) (hcl : SoCloses σ Zs) {τ : S.Srt} (M : Term S α τ) :
+    (M.subst ρ).subst σ = (M.subst σ).subst ρ := by
+  rw [Term.subst_subst, Term.subst_subst]
+  refine Term.subst_congr fun p _ => ?_
+  by_cases hp : p ∈ Zs
+  · have h1 : (ρ p.1 p.2).subst σ = σ p.1 p.2 := by rw [hav.1 p hp, Term.subst_var]
+    have h2 : (σ p.1 p.2).subst ρ = σ p.1 p.2 :=
+      Term.subst_eq_self_of_eq_var fun q hq => absurd hq (by rw [(hcl.2 p hp).2]; simp)
+    rw [h1, h2]
+  · have h1 : (σ p.1 p.2).subst ρ = ρ p.1 p.2 := by rw [hcl.1 p hp, Term.subst_var]
+    have h2 : (ρ p.1 p.2).subst σ = ρ p.1 p.2 :=
+      Term.subst_eq_self_of_eq_var fun q hq => hcl.1 q (hav.2 p.1 p.2 hp q hq)
+    rw [h1, h2]
+
+/-- **A closing of an empty binder list changes nothing**: the rules that record an equation with
+no binders — `Discard` and `Relate` — therefore answer at the equation as written. -/
+theorem SoCloses.subst_eq_self {σ : Subst S α α} (h : SoCloses σ ([] : List (Sigma α)))
+    {τ : S.Srt} (M : Term S α τ) : M.subst σ = M :=
+  Term.subst_eq_self_of_eq_var fun p _ => h.1 p (by simp)
+
 /-- **`Ψ`'s visibility.** Definition 4.3 does not ask for it — `XItemOk` makes an `eqn` item vacuous
-— so it is an invariant of the *procedure*, and this is the statement of it. -/
+— so it is an invariant of the *procedure*, and this is the statement of it.
+
+It is read at the equation with its binders **closed**, which is where the criterion spends it: the
+tool closes them before evaluating (`closeOf`), and at a `Context` step every side of the equation
+is written over them, so there is nothing to ask of the open equation. -/
 def XEqnsVis (R : Rules S α) (Γ : XSystem S α ι) : Prop :=
   ∀ (τ : S.Srt) (Zs : List (Sigma α)) (M N : Term S α τ), XItem.eqn Zs M N ∈ Γ →
-    ∃ (A : Term S α τ) (t : Val S α ι τ),
-      XEqv Γ A M ∧ XDed (xFactsSyn Γ) A t ∧ XNormBased R Γ t
+    ∀ σ : Subst S α α, SoCloses σ Zs →
+      ∃ (A : Term S α τ) (t : Val S α ι τ),
+        XEqv Γ A (M.subst σ) ∧ XDed (xFactsSyn Γ) A t ∧ XNormBased R Γ t
 
 /-- **`Discard` both establishes it at the equation it records and keeps it at the others.** The new
 equation's witness is the step's own premise: the rule it retires has its recipe derivable from the
@@ -1397,28 +1433,29 @@ theorem XEqnsVis.discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N
     obtain ⟨A, t, heq, hA, hnbA⟩ := hex
     obtain ⟨A', hA', heq'⟩ := XDed.discard hded hA
     exact ⟨A', t, heq'.trans (heq.mono_eqn heqn), hA', hnbA.mono hnorms.subset⟩
-  intro τ Zs M N hit
+  intro τ Zs M N hit σ hσ
   rcases List.mem_append.mp hit with hc | hc
-  · exact transfer (h τ Zs M N (List.mem_append_left _ hc))
+  · exact transfer (h τ Zs M N (List.mem_append_left _ hc) σ hσ)
   · rcases List.mem_cons.mp hc with hc' | hc'
     · cases hc'
+      rw [hσ.subst_eq_self]
       exact ⟨N₀, t₀, XEqv.refl N₀, hded.mono (xFactsSyn_subset_discard M₀ N₀), hnb⟩
-    · exact transfer (h τ Zs M N (List.mem_append_right _ (List.mem_cons_of_mem _ hc')))
+    · exact transfer (h τ Zs M N (List.mem_append_right _ (List.mem_cons_of_mem _ hc')) σ hσ)
 
 /-- **So a rule that only inserts items keeps the invariant**, and all it has to answer for is the
 equations it inserts: the three parts of an old equation's witness are each monotone in the system
 (`XEqv.mono`, `XDed.mono`, `XNormBased.mono`). Five of the ten rules are of this shape. -/
 theorem XEqnsVis.insert {Γ Δ : XSystem S α ι} (hsub : Γ ⊆ Δ)
     (hnew : ∀ (τ : S.Srt) (Zs : List (Sigma α)) (M N : Term S α τ),
-      XItem.eqn Zs M N ∈ Δ → XItem.eqn Zs M N ∉ Γ →
+      XItem.eqn Zs M N ∈ Δ → XItem.eqn Zs M N ∉ Γ → ∀ σ : Subst S α α, SoCloses σ Zs →
         ∃ (A : Term S α τ) (t : Val S α ι τ),
-          XEqv Δ A M ∧ XDed (xFactsSyn Δ) A t ∧ XNormBased R Δ t)
+          XEqv Δ A (M.subst σ) ∧ XDed (xFactsSyn Δ) A t ∧ XNormBased R Δ t)
     (h : XEqnsVis R Γ) : XEqnsVis R Δ := by
-  intro τ Zs M N hit
+  intro τ Zs M N hit σ hσ
   by_cases hold : XItem.eqn Zs M N ∈ Γ
-  · obtain ⟨A, t, heq, hA, hnbA⟩ := h τ Zs M N hold
+  · obtain ⟨A, t, heq, hA, hnbA⟩ := h τ Zs M N hold σ hσ
     exact ⟨A, t, heq.mono hsub, hA.mono (xFactsSyn_mono hsub), hnbA.mono (xNormVals_mono hsub)⟩
-  · exact hnew τ Zs M N hit hold
+  · exact hnew τ Zs M N hit hold σ hσ
 
 /-- **`Relate` keeps it, and needs nothing.** The step appends a constraint for a fresh `X₀` asking
 for an environment rule's value, the equation between the two recipes, and the normalisation
@@ -1430,13 +1467,14 @@ theorem XEqnsVis.relate {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     XEqnsVis R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn (ι := ι) [] (Term.var X₀) M₀,
       XItem.norm t₀]) := by
   refine h.insert (List.subset_append_left _ _) ?_
-  intro τ Zs M N hit hold
+  intro τ Zs M N hit hold σ hσ
   rcases List.mem_append.mp hit with hc | hc
   · exact absurd hc hold
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with hc | hc | hc
     · exact absurd hc (by simp)
     · cases hc
+      rw [hσ.subst_eq_self]
       refine ⟨Term.var X₀, t₀, XEqv.refl _, XDed.fact ?_, Or.inl ?_⟩
       · exact mem_xFactsSyn_iff.mpr (Or.inr ⟨X₀, rfl, List.mem_append_right _ (by simp)⟩)
       · exact fun q hq i => mem_termSubs_self (t := q)
@@ -1466,9 +1504,10 @@ theorem XEqnsVis.of_change_substSo {Γ Δ : XSystem S α ι} {ρ : Subst S α α
     obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
     refine heqn jt hjt ?_
     cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
-  intro τ Zs M N hit
+  intro τ Zs M N hit σ hσ
   obtain ⟨M₀, N₀, hΓ, rfl, -⟩ := hback τ Zs M N hit
-  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M₀ N₀ hΓ
+  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M₀ N₀ hΓ σ hσ
+  rw [subst_comm_of_soAvoids (hav Zs ⟨τ, M₀, N₀, hΓ⟩) hσ]
   exact ⟨A.subst ρ, t, (hAeq.substSo hav).mono_eqn hsub, XDed.substSo_of_facts hmap hA,
     hnbA.mono hnorms⟩
 
@@ -1486,13 +1525,14 @@ theorem XEqnsVis.substSo {Γ : XSystem S α ι} {ρ : Subst S α α}
     (hmap : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), (⟨υ, M, t⟩ : XFact S α ι) ∈
       xFactsSyn Γ → XDed (xFactsSyn (xSubstSo ρ Γ)) (M.subst ρ) t)
     (h : XEqnsVis R Γ) : XEqnsVis R (xSubstSo ρ Γ) := by
-  intro τ Zs M N hit
+  intro τ Zs M N hit σ hσ
   obtain ⟨it, hit', heq⟩ := List.mem_map.mp hit
   cases it with
   | eqn Zs₀ M₀ N₀ =>
     rw [XItem.substSo] at heq
     cases heq
-    obtain ⟨A, t, hAeq, hA, hnbA⟩ := h _ _ _ _ hit'
+    obtain ⟨A, t, hAeq, hA, hnbA⟩ := h _ _ _ _ hit' σ hσ
+    rw [subst_comm_of_soAvoids (hav _ ⟨τ, _, _, hit'⟩) hσ]
     exact ⟨A.subst ρ, t, hAeq.substSo hav, XDed.substSo_of_facts hmap hA,
       hnbA.mono xNormVals_xSubstSo⟩
   | _ => exact absurd heq (by simp [XItem.substSo])
@@ -1584,19 +1624,19 @@ it leaves the normalisation conditions untouched on purpose. -/
 theorem XEqnsVis.substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α}
     (heqn : ∀ (τ : S.Srt) (Zs : List (Sigma α)) (M N : Term S α τ),
       XItem.eqn Zs M N ∈ Δ → XItem.eqn Zs M N ∈ Γ ∨
-        ∃ (A : Term S α τ) (t : Val S α ι τ),
-          XEqv Δ A M ∧ XDed (xFactsSyn Δ) A t ∧ XNormBased R Δ t)
+        ∀ σ : Subst S α α, SoCloses σ Zs → ∃ (A : Term S α τ) (t : Val S α ι τ),
+          XEqv Δ A (M.subst σ) ∧ XDed (xFactsSyn Δ) A t ∧ XNormBased R Δ t)
     (hmono : ∀ it ∈ Γ, XItem.IsEqn it → it ∈ Δ)
     (hmap : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
       (⟨υ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ → XDed (xFactsSyn Δ) M (Val.isubst (diag μ) t))
     (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Δ)
     (h : XEqnsVis R Γ) : XEqnsVis R Δ := by
-  intro τ Zs M N hit
+  intro τ Zs M N hit σ hσ
   rcases heqn τ Zs M N hit with hold | hnew
-  · obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M N hold
+  · obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M N hold σ hσ
     exact ⟨A, Val.isubst (diag μ) t, hAeq.mono_eqn hmono, XDed.substFo_of_facts hmap hA,
       hnbA.map hnorms⟩
-  · exact hnew
+  · exact hnew σ hσ
 
 /-- **`Constrain` keeps it, and needs nothing.** The step solves an equality constraint by its
 unifier and applies it to the whole system, appending the normalisation condition on the value it
@@ -1738,9 +1778,10 @@ theorem XEqnsVis.of_change_subst {Γ Δ : XSystem S α ι} {ρ μ : Subst S α �
     obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
     refine heqn jt hjt ?_
     cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
-  intro τ Zs M N hit
+  intro τ Zs M N hit σ hσ
   obtain ⟨M₀, N₀, hΓ, rfl, -⟩ := hback τ Zs M N hit
-  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M₀ N₀ hΓ
+  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M₀ N₀ hΓ σ hσ
+  rw [subst_comm_of_soAvoids (hav Zs ⟨τ, M₀, N₀, hΓ⟩) hσ]
   exact ⟨A.subst ρ, Val.isubst (diag μ) t, (hAeq.substSo hav).mono_eqn hsub,
     XDed.subst_of_facts hmap hA, hnbA.map hnorms⟩
 
@@ -1849,8 +1890,8 @@ theorem XEqnsVis.narrowing {Γ Γ' : XSystem S α ι} {ρ₀ : ElemRepl S α}
     (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ')
     (h : XEqnsVis R Γ) :
     XEqnsVis R (xSubstFo μ (Γ' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
-  intro τ Zs M N hit
-  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M N (eqn_mem_of_narrowing hnar hit)
+  intro τ Zs M N hit σ hσ
+  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h τ Zs M N (eqn_mem_of_narrowing hnar hit) σ hσ
   -- the value the witness derives hides no redex, so neither does any fact the derivation uses
   have hno := fun i => not_mem_subterms_of_normBased hR hunif hnorm hnbA i
   have hmid : XDed (xFactsSyn (Γ' ++ xNorms ρ₀)) A t := by
@@ -1896,6 +1937,7 @@ theorem XEqnsVis.context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
         (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
       (r.varFinset = ∅ ∧ Normal R r))
+    (havoid' : ∀ p ∈ (d.ctx.subst rcp').varFinset, p ∉ d.binders Ys)
     (h : XEqnsVis R (Γ₁ ++ Γ₂)) :
     XEqnsVis R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
   -- an item of the block, substituted, is an item of the target
@@ -1959,8 +2001,9 @@ theorem XEqnsVis.context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
               · exact absurd hk (by simp)
               · rcases List.mem_cons.mp hk with hk' | hk'
                 · cases hk'
-                  refine Or.inr ⟨d.ctx.subst rcp', Val.isubst (diag μ) (fun _ : ι => r),
-                    ?_, XDed.fact (mem_xFactsSyn_iff.mpr (Or.inl hknow)), hnbr⟩
+                  refine Or.inr fun σ hσ => ⟨d.ctx.subst rcp',
+                    Val.isubst (diag μ) (fun _ : ι => r), ?_,
+                    XDed.fact (mem_xFactsSyn_iff.mpr (Or.inl hknow)), hnbr⟩
                   have hstep := XEqv.step (Γ := xSubstFo μ
                       (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
                     (Zs := d.binders Ys) (M := d.ctx.subst rcp) (N := d.ctx.subst rcp')
@@ -1969,8 +2012,9 @@ theorem XEqnsVis.context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
                           (d.ctx.subst rcp) (d.ctx.subst rcp')) from rfl]
                         exact hblk _ (List.mem_append_right _ (List.mem_cons_of_mem _
                           (List.mem_cons_self ..))))
-                    Term.idSubst (fun _ _ _ => rfl)
-                  rw [Term.subst_id, Term.subst_id] at hstep
+                    σ (fun υ y hy => hσ.1 ⟨υ, y⟩ hy)
+                  rw [Term.subst_eq_self_of_eq_var (t := d.ctx.subst rcp') (ρ := σ)
+                    fun q hq => hσ.1 q (havoid' q hq)] at hstep
                   exact hstep.symm
                 · exact absurd hk' (by simp)
         · exact Or.inl (List.mem_append_right _ hd)
