@@ -8181,6 +8181,44 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    condition the other nine rules supply, is the shape to aim for — and at `Context-2` it is a
    statement about `r` and the rewrite system, not about the encoding.
 
+159. **The chapter needs `Ψ`'s visibility at *one* equation, never proves it, and its own invariant
+   on `Ψ` is a different statement — so `XEqnsVis` is this development's strengthening and
+   `Context-2`'s gap is off the forward half's critical path.** Read in the thesis, four things.
+
+   **(a) One equation, not all.** `prop:syst_resolus`(2)'s `(2) ⇒ (1)` (procedure.tex:743–790)
+   builds its witness from the equation clause (2) hands it and from no other:
+   `θ₁ = θ₀|_{var(Σ)−{X*,Y*}} ⊎ {X* ↦ Mμθ₀, Y* ↦ Nμθ₀}` and
+   `λ₁ = λ₀|_{var(Σ)−{X*,Y*}} ⊎ {X* ↦ Mμθ₀, Y* ↦ Mμθ₀}`.
+
+   **(b) Its `μ` is `SoCloses`.** "Une substitution partielle close de domaine `β` envoyant chaque
+   `X ∈ β` sur une constante publique libre fraîche" — the closing finding 158 arrived at
+   independently is the thesis' own.
+
+   **(c) The condition is glossed.** `λ₁(X*) = Mμθ₀` while `xλ₁ = xλ₀ = c_x`, so Definition
+   4.3(i) at the test constraint asks `Mμθ₀ ▷_{Φλ₁} c_x`. The text's whole warrant is "d'après la
+   forme de `Σ`, `θ₀,λ₀ ⊨ Σ` implique donc `θ₁,λ₁ ⊨ Σ`". That gloss **is** findings 151 and 153.
+
+   **(d) §4.1's own reading of an equation is an equality, not a derivation.** "Pour toute
+   substitution `μ` de support inclus dans `β` les deux calculs `Mμ` et `Nμ` donnent le même
+   résultat (modulo `E`) lorsque les paramètres `w_i` sont substitués par leurs valeurs dans `Φ`"
+   (procedure.tex:232–242). In the thesis `M[Φ]` is parameter substitution, hence total, so nothing
+   has to be *derivable*. The backward half uses all the equations, but only through that equality
+   (`lem:context_equations` with `eq:phiok`).
+
+   **What follows.** `XEqnsVis` asks for more than the chapter does, and the extra is what the
+   handshake forced: over a frame carrying derived rules a recipe derives *several* values, and the
+   witness needs a normal one. So the demand to aim for is not `XNormBased` of a canonical value
+   but **"some value the frame derives the closed side to is normal"** — which is what
+   `dedNormTest?` searches and `Compute/Values.lean` enumerates, decided per run already.
+   `XNormBased` is one sufficient route to it, and the route that fails at `Context-2` for the
+   reason finding 158 gives.
+
+   **Priority.** The forward half needs no invariant: it is complete per run. The unconditional
+   statement needs one, and so does the backward half, which is open for independent reasons.
+   So `Context-2`'s visibility is **not** on the forward half's critical path, and the nine rules
+   already proved are worth exactly what they claim — a statement about every equation a derivation
+   can record, bar the one rule whose equations are applications.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
