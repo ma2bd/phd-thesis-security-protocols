@@ -3567,9 +3567,8 @@ theorem exists_matcher_of_nmatch_eq [Finite ι] (i : ι) (hR : R.Finite) {Γ Δ 
     (hnm : xNmatch R Δ i = xNmatch R Γ i)
     {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (hr : XRule Γ M t)
     (hnb : XNormBased R Γ t)
-    {l' : Term S α τ} {rule : Rule S α} (hrule : rule ∈ R)
-    (hprop : IsProperSubterm l' rule.lhs)
-    (hval : (t i).subst μ = l'.subst μ) :
+    {l' : Term S α τ} (hsub : ∃ p ∈ R, IsProperSubterm l' p.lhs)
+    (hval : ∃ ν : Subst S α α, l'.subst ν = (t i).subst μ) :
     ∃ ν : Subst S α α, l'.subst ν = t i := by
   by_contra hc
   push Not at hc
@@ -3578,7 +3577,7 @@ theorem exists_matcher_of_nmatch_eq [Finite ι] (i : ι) (hR : R.Finite) {Γ Δ 
     intro ν hco
     exact hc ν (eq_of_heq (Sigma.mk.injEq .. ▸ hco).2)
   have hpair : ((⟨τ, t i⟩ : STerm S α), (⟨τ, l'⟩ : STerm S α)) ∈ xNmatchSet R Γ i :=
-    ⟨⟨M, t, hr, hnb, rfl⟩, ⟨rule, hrule, hprop⟩, hni⟩
+    ⟨⟨M, t, hr, hnb, rfl⟩, hsub, hni⟩
   -- and the inclusion the fourth component's bound goes through is then an equality
   have hle : ((fun p : STerm S α × STerm S α =>
       ((⟨p.1.1, p.1.2.subst μ⟩ : STerm S α), p.2)) '' xNmatchSet R Γ i).ncard
@@ -3590,7 +3589,43 @@ theorem exists_matcher_of_nmatch_eq [Finite ι] (i : ι) (hR : R.Finite) {Γ Δ 
   have hmem : ((⟨τ, (t i).subst μ⟩ : STerm S α), (⟨τ, l'⟩ : STerm S α)) ∈ xNmatchSet R Δ i := by
     rw [heqset]
     exact ⟨_, hpair, rfl⟩
-  exact hmem.2.2 μ (by rw [hval])
+  obtain ⟨ν₀, hν₀⟩ := hval
+  exact hmem.2.2 ν₀ (by rw [hν₀])
+
+/-- **And the same with the step's rule taken from the closure, the count staying at `ℛ` itself.**
+This is finding 144's fourth-component half. The step fires at a *fresh copy* of a rule of `ℛ`, so
+the proper subterm it matched is a renaming `s₀ρ` of one of `ℛ`'s own
+(`exists_isProperSubterm_of_ren`) and the pair the count must see is `(t i, s₀)`. Both ends then
+cross the renaming: an instance of `s₀ρ` is an instance of `s₀` by composition, and an instance of
+`s₀` is one of `s₀ρ` through the left inverse `ρ` has on `s₀`'s variables
+(`exists_subst_subst_eq_self`) — which is where `renClosureInj`'s injectivity is spent. -/
+theorem exists_matcher_of_nmatch_eq_renClosureInj [Finite ι] (i : ι) (hR : R.Finite)
+    {Γ Δ : XSystem S α ι}
+    (hpull : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Δ M t →
+      XNormBased R Δ t → ∃ (M₀ : Term S α υ) (t₀ : Val S α ι υ), XRule Γ M₀ t₀ ∧
+        XNormBased R Γ t₀ ∧ t i = (t₀ i).subst μ)
+    (hnm : xNmatch R Δ i = xNmatch R Γ i)
+    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (hr : XRule Γ M t)
+    (hnb : XNormBased R Γ t)
+    {l' : Term S α τ} (hsub : ∃ p ∈ renClosureInj R, IsProperSubterm l' p.lhs)
+    (hval : ∃ ν : Subst S α α, l'.subst ν = (t i).subst μ) :
+    ∃ ν : Subst S α α, l'.subst ν = t i := by
+  obtain ⟨p, hp, hprop⟩ := hsub
+  obtain ⟨l₀, r₀, ρ, hR₀, hren, hinj, hl, -⟩ := hp
+  rw [hl] at hprop
+  obtain ⟨s₀, hs₀, rfl⟩ := exists_isProperSubterm_of_ren hren hprop
+  -- the pair the count sees is the rule's own subterm, and an instance of the copy is one of it
+  have hval₀ : ∃ ν : Subst S α α, s₀.subst ν = (t i).subst μ := by
+    obtain ⟨ν, hν⟩ := hval
+    exact ⟨fun υ z => (ρ υ z).subst ν, by rw [← Term.subst_subst]; exact hν⟩
+  obtain ⟨ν, hν⟩ := exists_matcher_of_nmatch_eq i hR hpull hnm hr hnb ⟨_, hR₀, hs₀⟩ hval₀
+  -- and the left inverse carries the matcher back to the copy
+  obtain ⟨σ, hσ⟩ := exists_subst_subst_eq_self hren
+    (fun υ x y hx hy => hinj υ x y (varFinset_subset_of_isProperSubterm hs₀ hx)
+      (varFinset_subset_of_isProperSubterm hs₀ hy))
+  refine ⟨fun υ z => (σ υ z).subst ν, ?_⟩
+  rw [← Term.subst_subst, hσ]
+  exact hν
 
 end ContextMatch
 
@@ -6076,13 +6111,83 @@ theorem exists_matcher_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
   have hsub := xNarrSet_subset_of_context₂ (R := R) d Ys rcp ctx' hsupp
   intro q hq
   refine exists_matcher_of_nmatch_eq i hR (fun υ M v hr hnb => ?_) hnm (hrules q hq)
-    (xNormBased_of_mem_ls i hB hsub heq hrules hunif hq) hRmem
-    (d.isProperSubterm_of_mem_pars hproper
-      (List.mem_append_left _ (List.mem_append_left _ hq)))
-    (subst_val_eq_of_mem_ls hunif hq)
+    (xNormBased_of_mem_ls i hB hsub heq hrules hunif hq)
+    ⟨⟨τ₀, l, r⟩, hRmem, d.isProperSubterm_of_mem_pars hproper
+      (List.mem_append_left _ (List.mem_append_left _ hq))⟩
+    ⟨μ, (subst_val_eq_of_mem_ls hunif hq).symm⟩
   obtain ⟨v₀, hr₀, hnb₀, rfl⟩ :=
     exists_xRule_of_block i (fun _ N u => not_know_mem_block₂ d N u) hsub heq hr hnb
   exact ⟨M, v₀, hr₀, hnb₀, isubst_diag_apply μ v₀ i⟩
+
+/-- **`Context-2`'s branch data with the step's rule taken from the closure**, which is the form
+finding 144's decoupling needs: the step has a fresh copy of a rule of `ℛ` while the fourth
+component is counted at `ℛ` itself. The proof is the one above with the closure variant of the
+matcher in its place; everything else about the branch is read off the block and the system. -/
+theorem exists_matcher_context₂_renClosureInj (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
+    {l r : Term S α τ₀}
+    (d : Decomp l) (hproper : d.Proper) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      = xNarr R (Γ₁ ++ Γ₂) i)
+    (hnm : xNmatch R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      = xNmatch R (Γ₁ ++ Γ₂) i) :
+    ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i := by
+  have : Finite ι := Finite.of_subsingleton
+  have hB : ∀ it ∈ d.norms (ι := ι), it ∈ d.block₂ Ys rcp ctx' :=
+    fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)
+  have hsub := xNarrSet_subset_of_context₂ (R := R) d Ys rcp ctx' hsupp
+  intro q hq
+  refine exists_matcher_of_nmatch_eq_renClosureInj i hR (fun υ M v hr hnb => ?_) hnm (hrules q hq)
+    (xNormBased_of_mem_ls i hB hsub heq hrules hunif hq)
+    ⟨⟨τ₀, l, r⟩, hRmem, d.isProperSubterm_of_mem_pars hproper
+      (List.mem_append_left _ (List.mem_append_left _ hq))⟩
+    ⟨μ, (subst_val_eq_of_mem_ls hunif hq).symm⟩
+  obtain ⟨v₀, hr₀, hnb₀, rfl⟩ :=
+    exists_xRule_of_block i (fun _ N u => not_know_mem_block₂ d N u) hsub heq hr hnb
+  exact ⟨M, v₀, hr₀, hnb₀, isubst_diag_apply μ v₀ i⟩
+
+/-- **`Context-2`'s five main components with the step's rule taken from the closure**, the
+components themselves still counted at `ℛ`. The rule's membership is used for one thing here, the
+branch data, so this is the proof below at that lemma's closure variant. -/
+theorem xTermMain_context₂_renClosureInj (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
+    {l r : Term S α τ₀}
+    (d : Decomp l) (hproper : d.Proper) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2)) :
+    XTermMain R i (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  refine ⟨xNarr_le_of_context₂ d Ys rcp ctx' hsupp, cCount_context₂ d Ys rcp ctx' μ xs,
+    fun heq => xLevelSum_le_context₂ i hR d hwf hwf' hstrat hYnew hsupp heq,
+    fun heq => xNmatch_le_context₂ i hR d Ys rcp ctx' hsupp heq, fun heq hnm => ?_⟩
+  rcases hsuppl (exists_matcher_context₂_renClosureInj i hR d hproper hRmem
+      hsupp hrules hunif heq hnm) with hs | hlt
+  · exact xNres_le_context₂ d (himg_of_supp_lsVars d i hs hqfresh hrules hunif) hrules hunif
+  · exact le_of_lt hlt
+
 
 /-- **`Context-2`'s five**, bundled as the step side of its case of `lem:term_princ`: the first two
 outright, the third and fourth once the first has not moved, and the fifth once the **fourth** has

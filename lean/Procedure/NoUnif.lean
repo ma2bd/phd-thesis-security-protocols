@@ -4989,9 +4989,57 @@ theorem exists_matcher_context₁ [Subsingleton ι] (i : ι) (hR : R.Finite) {τ
     hokΓ₁ hprio heq'
   intro q hq
   refine exists_matcher_of_nmatch_eq i hR hpull hnm (hrules q hq)
-    (xNormBased_of_mem_ls i hB hsub heqs hrules hunif hq) hRmem
-    (d.isProperSubterm_of_mem_pars hproper
-      (List.mem_append_left _ (List.mem_append_left _ hq))) ?_
+    (xNormBased_of_mem_ls i hB hsub heqs hrules hunif hq)
+    ⟨⟨τ₀, l, r⟩, hRmem, d.isProperSubterm_of_mem_pars hproper
+      (List.mem_append_left _ (List.mem_append_left _ hq))⟩
+    ⟨compSo μ ν, (?_ : (tv q.1 q.2 i).subst (compSo μ ν) = (q.2).subst (compSo μ ν)).symm⟩
+  rw [Term.subst_compSo, Term.subst_compSo, subst_val_eq_of_mem_ls hunif hq]
+
+/-- **`Context-1`'s branch data with the step's rule taken from the closure.** The same decoupling
+as at `Context-2`, at the **phase's** end, which is where this rule's fourth component is read at
+all. -/
+theorem exists_matcher_context₁_renClosureInj [Subsingleton ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
+    {l r : Term S α τ₀} {d : Decomp l} (hproper : d.Proper)
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R) {Γ₁ Γ₂ Δ' : XSystem S α ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i)
+    (heqs : xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i)
+    (hknow : ∀ (ρ₀ ν₀ : Subst S α α) (υ : S.Srt) (M₀ : Term S α υ) (v : Val S α ι υ),
+      XItem.know M₀ v ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ →
+      XItem.know (M₀.subst ρ₀) (Val.isubst (diag ν₀) v) ∈ Δ' →
+      ∃ (M₁ : Term S α υ) (v₀ : Val S α ι υ), XRule (Γ₁ ++ Γ₂) M₁ v₀ ∧
+        v = Val.isubst (diag μ) v₀)
+    (hwfΓ₁ : XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hstratΓ₁ : XStrat (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hokΓ₁ : XNpsOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hprio : XPrioStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ')
+    (heq' : xNarr R Δ' i = xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) i)
+    (hnm : xNmatch R Δ' i = xNmatch R (Γ₁ ++ Γ₂) i) :
+    ∀ q ∈ d.ls, ∃ ν₀ : Subst S α α, (q.2).subst ν₀ = tv q.1 q.2 i := by
+  have : Finite ι := Finite.of_subsingleton
+  have hB : ∀ it ∈ d.norms (ι := ι), it ∈ d.block₁ Ys rcp rcp' r :=
+    fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)
+  obtain ⟨ν, hpull⟩ := exists_xRule_context₁ i hR hsub heqs hknow hwfΓ₁ hstratΓ₁
+    hokΓ₁ hprio heq'
+  intro q hq
+  refine exists_matcher_of_nmatch_eq_renClosureInj i hR hpull hnm (hrules q hq)
+    (xNormBased_of_mem_ls i hB hsub heqs hrules hunif hq)
+    ⟨⟨τ₀, l, r⟩, hRmem, d.isProperSubterm_of_mem_pars hproper
+      (List.mem_append_left _ (List.mem_append_left _ hq))⟩
+    ⟨compSo μ ν, (?_ : (tv q.1 q.2 i).subst (compSo μ ν) = (q.2).subst (compSo μ ν)).symm⟩
   rw [Term.subst_compSo, Term.subst_compSo, subst_val_eq_of_mem_ls hunif hq]
 
 /-- **`Context-1`'s five main components**, for the step **and its phase** together — which is where

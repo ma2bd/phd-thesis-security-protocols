@@ -7979,9 +7979,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    | `Context-1` | `xTermMain_context₁`, `exists_matcher_context₁` |
 
    — and both of each pair go through the fourth component, which is what the correspondence above
-   is for. So what is left of finding 144 is: re-derive those four with the step's rule in the
-   closure and the count at `ℛ₀`, then restate `measT_lt_of_phase`, `wellFounded_xTermPhase` and
-   `exists_finite_cover_stdStar` with the reservations at `ℛ₀`.
+   is for.
+
+   **Three of the four are done**, and the decoupling point turned out to be one lemma lower down.
+   `exists_matcher_of_nmatch_eq` uses the step's rule for exactly one thing — building the single
+   `Nmatch` pair the contradiction is drawn from — so it is generalised to take the pair's subterm
+   side as `∃ p ∈ R, IsProperSubterm l' p.lhs` and its matcher condition as an existential, and
+   `exists_matcher_of_nmatch_eq_renClosureInj` is the closure reading of it: the matched subterm is
+   a renaming `s₀ρ` of one of `ℛ`'s own, the pair the count sees is `(t i, s₀)`, and both ends cross
+   the renaming — one way by composition, the other through the left inverse. On top of it,
+   `exists_matcher_context₂_renClosureInj`, `exists_matcher_context₁_renClosureInj` and
+   `xTermMain_context₂_renClosureInj` are the same proofs at that lemma.
+
+   **The fourth is blocked one level deeper, and the transfer it wants already exists.**
+   `xTermMain_context₁` reads the step's rule *twice*, not once: at the branch data, and at the
+   **third** component through `xLevelSum_le_context₁`, which passes it to `xContext₁_node`. That
+   is the level sum, one of the five components finding 144 lists as not noticing the closure — and
+   `xRulesClosedSub_renClosureInj` is exactly the fact it needs, a closed reduced subterm of a
+   right-hand side of the closure being one of `ℛ`'s own. So the chain to finish is
+   `xContext₁_node` → `xLevelSum_le_context₁` → `xTermMain_context₁`, and then the three top-level
+   restatements: `measT_lt_of_phase`, `wellFounded_xTermPhase`, `exists_finite_cover_stdStar`.
 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
