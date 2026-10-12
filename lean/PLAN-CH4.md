@@ -7922,6 +7922,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    * `ht₀ : … ∈ xNarrSet R Γ i` and `ClosedRed R …` are **measure-side** — and by the paragraph
      above those two read the same at either rule set, so they cost nothing.
 
+   **Counted, and `XTermSide` does not after all need splitting.** Its body reads `R` in exactly
+   six places: `hRmem` at each of the three rules that name one, and `xNarrSet`, `ClosedRed` and
+   `Normal` once each — and those last three are precisely the reads `section Closure` proves
+   invariant. So `XTermSide` can keep its single rule set, read as the **step's**, and the
+   decoupling is confined to what is genuinely measure-side: `measT`, `XResvd` and the `XPhaseConv`
+   that wraps it. That is a much smaller surface than "a second parameter everywhere", and it is
+   `XResvd` that forces it — over the closure the reservation is not merely infinite but
+   *unsatisfiable*, so a theorem assuming it there is vacuous.
+
    The conclusion, `measT R Z C Δ' i < measT R Z C Γ i`, is measure-side and wants `ℛ₀`. So the
    decoupling is: `XTermSide`, `XCtxSideOwed`, `XStdTermPhase`, `XPhaseConv` and `XResvd` take the
    step's rule set and the measure's separately, the intended instance being `R = renClosureInj ℛ₀`,
