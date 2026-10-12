@@ -1377,6 +1377,33 @@ theorem xRulesClosedSub_renClosureInj :
   · rintro q ⟨⟨p, hp, hq⟩, hcl⟩
     exact ⟨⟨p, subset_renClosureInj hp, hq⟩, closedRed_renClosureInj_iff.mpr hcl⟩
 
+/-- **A pair `Nmatch` counts at the closure is one it counts at `ℛ` itself**, with the rule's own
+subterm in place of the fresh copy's. This is the fourth component's half of the decoupling, and the
+set itself is *not* the same — over the closure it holds every renaming of every proper subterm of
+every left-hand side, so it is infinite and its `ncard` is `0`. What is true is this correspondence,
+and it has two halves. The subterm side pulls back along the renaming
+(`exists_isProperSubterm_of_ren`), a renaming's images being variables and nothing being a proper
+subterm of a variable. The non-instance side survives it: an instance of a renamed term is an
+instance of the term, by composition, and conversely the renaming has a left inverse on the term's
+variables (`exists_subst_subst_eq_self`), so the pair at a fresh copy and the pair at the rule stand
+or fall together. -/
+theorem exists_mem_xNmatchSet_of_renClosureInj {Γ : XSystem S α ι} {i : ι}
+    {q : STerm S α × STerm S α} (hq : q ∈ xNmatchSet (renClosureInj R) Γ i) :
+    ∃ s₀ : STerm S α, (q.1, s₀) ∈ xNmatchSet R Γ i := by
+  obtain ⟨⟨M, t, hrule, hnb, hti⟩, ⟨p, hp, hsub⟩, hni⟩ := hq
+  obtain ⟨l, r, ρ, hR, hren, hinj, hl, -⟩ := hp
+  rw [hl] at hsub
+  obtain ⟨s₀, hs₀, hqs⟩ := exists_isProperSubterm_of_ren hren hsub
+  refine ⟨⟨q.2.1, s₀⟩, ⟨M, t, hrule, xNormBased_renClosureInj_iff.mp hnb, hti⟩,
+    ⟨_, hR, hs₀⟩, fun μ hc => ?_⟩
+  -- an instance of the rule's own subterm is an instance of the fresh copy's, through the inverse
+  obtain ⟨ν, hν⟩ := exists_subst_subst_eq_self hren
+    (fun υ x y hx hy => hinj υ x y (varFinset_subset_of_isProperSubterm hs₀ hx)
+      (varFinset_subset_of_isProperSubterm hs₀ hy))
+  refine hni (fun υ z => (ν υ z).subst μ) ?_
+  rw [hqs, ← Term.subst_subst, hν]
+  exact hc
+
 /-- **So `Φ^𝒩, 𝒞` is the same set of facts**, and with it the level of a term. -/
 theorem xFactsNorm_renClosureInj (Γ : XSystem S α ι) :
     xFactsNorm (renClosureInj R) Γ = xFactsNorm R Γ := by

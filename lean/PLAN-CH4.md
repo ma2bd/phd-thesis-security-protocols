@@ -7931,6 +7931,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    renamed rule and the pair `(t, l')` at its original stand or fall together — and `d.Proper`
    makes the `lᵢ` proper subterms of `l`, whose originals are proper subterms of `l₀`.
 
+   **The fourth component's transfer is now proved**, and so is the chapter-2 API it rests on.
+   `exists_mem_xNmatchSet_of_renClosureInj` is the correspondence: a pair `Nmatch` counts at the
+   closure is one it counts at `ℛ` itself, with the rule's own subterm in place of the fresh copy's.
+   The set is *not* the same — over the closure it holds every renaming of every proper subterm of
+   every left-hand side, so it is infinite and its `ncard` is `0`, which is exactly why the
+   decoupling is needed — but the correspondence is what the per-rule bounds read. Three new lemmas
+   in `Preliminaires/RuleRenaming.lean` carry it, and they are general chapter-2 facts the
+   development lacked:
+
+   | lemma | content |
+   |---|---|
+   | `not_isProperSubterm_var` | nothing is a proper subterm of a variable |
+   | `exists_isProperSubterm_of_ren` | a proper subterm of `tρ` is `s₀ρ` for a proper subterm `s₀` of `t` — a renaming's images being variables, the previous lemma leaves no other nodes |
+   | `exists_subst_subst_eq_self` | a renaming injective on a term's variables has a **left inverse** there, so `tρ` has the same instances as `t` |
+
+   The third is the one the correspondence turns on, and it is where the `InjOnVars` component of
+   `renClosureInj` finally earns its place: without injectivity on the left-hand side the fresh copy
+   could identify two of the rule's variables and have strictly more instances. What is left of the
+   decoupling is `qadd`'s transfer and the restatement of the top-level theorems at two rule sets.
+
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
    criterion's derivations are not over.

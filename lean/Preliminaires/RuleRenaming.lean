@@ -215,6 +215,30 @@ makes their completeness statable at all.
 
 section Injective
 
+/-- **Nothing is a proper subterm of a variable.** -/
+theorem not_isProperSubterm_var {τ τ' : S.Srt} {s : Term S α τ} {y : α τ'} :
+    ¬ IsProperSubterm s (Term.var y) := by
+  intro h
+  cases h
+
+/-- **A proper subterm of a renamed term is a renamed proper subterm.** A renaming's images are
+variables, and nothing is a proper subterm of a variable, so the nodes a renamed term has below its
+root are exactly the renamings of the term's own. -/
+theorem exists_isProperSubterm_of_ren {ρ : Subst S α α} (hρ : IsRen ρ) :
+    ∀ {τ' : S.Srt} {t : Term S α τ'} {τ : S.Srt} {s : Term S α τ},
+      IsProperSubterm s (t.subst ρ) → ∃ s₀ : Term S α τ, IsProperSubterm s₀ t ∧ s = s₀.subst ρ
+  | _, .var y, _, _, h => by
+    obtain ⟨z, hz⟩ := hρ _ y
+    rw [Term.subst_var, hz] at h
+    exact absurd h not_isProperSubterm_var
+  | _, .app f hf ts, _, _, h => by
+    rw [Term.subst_app] at h
+    cases h with
+    | direct _ _ i => exact ⟨ts i, .direct hf ts i, rfl⟩
+    | nested _ _ i h' =>
+      obtain ⟨s₀, hs₀, rfl⟩ := exists_isProperSubterm_of_ren hρ h'
+      exact ⟨s₀, .nested hf ts i hs₀, rfl⟩
+
 variable [DecidableEq (Sigma α)]
 
 /-- **Injective where it matters**: a renaming that identifies no two variables of the given
@@ -225,6 +249,24 @@ def InjOnVars (ρ : Subst S α α) {τ : S.Srt} (t : Term S α τ) : Prop :=
 
 theorem injOnVars_idSubst {τ : S.Srt} (t : Term S α τ) :
     InjOnVars (Term.idSubst : Subst S α α) t := fun _ _ _ _ _ h => Term.var.inj h
+
+/-- **A renaming injective on a term's variables has a left inverse there**, so a renamed term has
+the same instances as the term itself. This is what makes the conditions §4.5 reads at a rule blind
+to which fresh copy of it a step fired at. -/
+theorem exists_subst_subst_eq_self {ρ : Subst S α α} (hρ : IsRen ρ)
+    {τ : S.Srt} {t : Term S α τ} (hinj : InjOnVars ρ t) :
+    ∃ σ : Subst S α α, (t.subst ρ).subst σ = t := by
+  classical
+  refine ⟨fun υ z => if h : ∃ x : α υ, (⟨υ, x⟩ : Sigma α) ∈ t.varFinset ∧ ρ υ x = Term.var z
+    then Term.var h.choose else Term.var z, ?_⟩
+  rw [Term.subst_subst]
+  refine Term.subst_eq_self_of_eq_var fun p hp => ?_
+  obtain ⟨z, hz⟩ := hρ p.1 p.2
+  have hex : ∃ x : α p.1, (⟨p.1, x⟩ : Sigma α) ∈ t.varFinset ∧ ρ p.1 x = Term.var z :=
+    ⟨p.2, hp, hz⟩
+  rw [hz, Term.subst_var, dite_eq_left hex]
+  exact congrArg Term.var (hinj p.1 hex.choose p.2 hex.choose_spec.1 hp
+    (by rw [hex.choose_spec.2, hz]))
 
 /-- **The fresh rules issued from `R`**: every renaming of every rule of `R` that identifies none
 of its variables. -/
