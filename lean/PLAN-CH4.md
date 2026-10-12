@@ -7957,8 +7957,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    The third is the one the correspondence turns on, and it is where the `InjOnVars` component of
    `renClosureInj` finally earns its place: without injectivity on the left-hand side the fresh copy
-   could identify two of the rule's variables and have strictly more instances. What is left of the
-   decoupling is `qadd`'s transfer and the restatement of the top-level theorems at two rule sets.
+   could identify two of the rule's variables and have strictly more instances.
+
+   **And `qadd` needs no transfer at all** — traced, not guessed. `xQadd_le_context₂` never
+   mentions the rule the step fired at: its only uses of `R` are `R.Finite`, `SubtermProperty R`
+   and the reservation `hRres`, every one of them measure-side, and its monotone core
+   (`xQaddSet_mono`) is stated about the *systems*. So with the measure read at the finite `ℛ₀` the
+   sixth component's bound is already right, and `xQaddSet_finite` — which does want `R.Finite` —
+   is available there. What the plan read as "`qadd` goes the same way" is true of the **set**
+   over the closure, which is indeed infinite, and that is a reason the measure cannot be read
+   there rather than an obligation on the bound.
+
+   **So the surface is four lemmas.** `measT_lt_of_phase` dispatches on the step, and of its five
+   branches only two pass `hRmem` on at all: `Narrowing`, `Constrain` and `Relate` bound the
+   measure without ever naming the rule's rule set. Inside the two `Context` branches `hRmem` is
+   consumed at exactly two call sites each —
+
+   | branch | call sites |
+   |---|---|
+   | `Context-2` | `xTermMain_context₂` (the five main components), `exists_matcher_context₂` (the branch data) |
+   | `Context-1` | `xTermMain_context₁`, `exists_matcher_context₁` |
+
+   — and both of each pair go through the fourth component, which is what the correspondence above
+   is for. So what is left of finding 144 is: re-derive those four with the step's rule in the
+   closure and the count at `ℛ₀`, then restate `measT_lt_of_phase`, `wellFounded_xTermPhase` and
+   `exists_finite_cover_stdStar` with the reservations at `ℛ₀`.
 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
