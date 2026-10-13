@@ -8021,12 +8021,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    reduced reduct by `closedRed_renClosureInj_iff`. `Context-1` wanted one conversion besides, its
    branch condition carrying `Normal R r` at the closure (`normal_renClosureInj_iff`).
 
-   **What is left is the last mile, and it is a parameter rather than a proof.** `XTermPhase` and
-   `XStdTermPhase` bundle `XTermSide R i` with `XPhaseConv R Z i`, so the decoupled reading wants
-   them at two rule sets — `XTermPhase (R R₀ : Rules S α)`, with the old meaning recovered at
-   `R₀ := R`. That is 60 use sites over three files, 54 of them in `Procedure/TermPrinc.lean`, and
-   then `wellFounded_xTermPhase` and `exists_finite_cover_stdStar` read at the pair. No new
-   mathematics: every per-rule fact the two need is now proved at the closure.
+   **The relations now carry the pair, and termination is stated at it.** `XTermPhase`,
+   `XStdTermPhase` and `XTermPhaseStar` take `(R R₀ : Rules S α)` — the step's rule set and the
+   measure's — reading `XTermSide R i` and `XMainStep R` at the first and `XPhaseConv R₀ Z i` at the
+   second; 54 use sites recover the old meaning at `R₀ := R`. On top of that,
+   `wellFounded_xTermPhase_renClosureInj`: **the relation a derivation of the procedure actually
+   satisfies is well founded**, its steps over `renClosureInj ℛ` and its measure at `ℛ`. That is
+   the result finding 144 was about.
+
+   **What is left is the finite cover.** `exists_finite_cover_stdStar` reads six things at one rule
+   set where the decoupled version wants two: `XStdStar`, `XMainStep` and `XCtxSideOwed` belong to
+   the step's — and `XCtxSideOwed` needs no change at all, its rule set being the step's in both of
+   its halves — while `XResvd`, `XPhaseConv` and `xResvdSet` belong to the measure's. So the two
+   wrappers between, `exists_stdTermPhases_of_stdStar` and `exists_finite_cover_of_stdPhases`, take
+   the pair and the cover follows. Only then can `Procedure/Criterion.lean` drop the correction it
+   carries.
 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the

@@ -1494,10 +1494,10 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 system the invariants hold of, read with what §4.5 takes of it, then the pre-resolution rules to a
 pre-resolved system and `Discard` to the end — with no system the phase passes through subsumed by
 the one it started from. -/
-def XTermPhase (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
+def XTermPhase (R R₀ : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
     (Γ Δ' : XSystem S α ι) : Prop :=
   ∃ Θ Δ : XSystem S α ι, XTermSide R i Γ Θ Δ Δ' ∧ XSysOk Γ ∧ XPreResolved Γ ∧ XSysOk Θ ∧
-    XPhaseConv R Z i Θ ∧ XPreStar Θ Δ ∧ XPreResolved Δ ∧ XDiscardStar Δ Δ' ∧
+    XPhaseConv R₀ Z i Θ ∧ XPreStar Θ Δ ∧ XPreResolved Δ ∧ XDiscardStar Δ Δ' ∧
     ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ
 
 /-- **A phase of a standard derivation is one of those, as soon as its main step satisfies the
@@ -1511,7 +1511,7 @@ theorem xTermPhase_of_side (i : ι) {Δ Θ Λ₁ Λ : XSystem S α ι}
     (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁)
     (hdisc : XDiscardStar Λ₁ Λ) (hconv : XPhaseConv R Z i Θ)
     (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) :
-    XTermPhase R Z i Δ Λ :=
+    XTermPhase R R Z i Δ Λ :=
   ⟨Θ, Λ₁, hside, hok, hpre, hok.mainStep hstep, hconv, hrun, hres, hdisc, hstop⟩
 
 /-! ### The relation the chapter's termination is really about
@@ -1528,28 +1528,28 @@ derivation into one of these.
 `XMainStep`, so the phase is a phase of `XStdStar`; `XTermSide` is what `lem:term_princ` reads of
 it; and the reservations along the phase and the stopping condition at it are the two conventions,
 which are properties of the derivation rather than of the rule. -/
-def XStdTermPhase (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
+def XStdTermPhase (R R₀ : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
     (Δ Λ : XSystem S α ι) : Prop :=
   ∃ Θ Λ₁ : XSystem S α ι, XPreResolved Δ ∧ XMainStep R Δ Θ ∧ XPreStar Θ Λ₁ ∧
-    XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSide R i Δ Θ Λ₁ Λ ∧ XPhaseConv R Z i Θ ∧
+    XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSide R i Δ Θ Λ₁ Λ ∧ XPhaseConv R₀ Z i Θ ∧
     ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ
 
 /-- **Such a phase extends a standard derivation**, which is the half of the two that soundness and
 completeness speak of. -/
 theorem XStdTermPhase.toStdStar {Γ Δ Λ : XSystem S α ι} (h : XStdStar R Γ Δ)
-    (hph : XStdTermPhase R Z i Δ Λ) : XStdStar R Γ Λ := by
+    (hph : XStdTermPhase R R Z i Δ Λ) : XStdStar R Γ Λ := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, -, -, -⟩ := hph
   exact h.phase hpre hstep hrun hres hdisc
 
 /-- **And it is one `lem:term_princ` reads**, as soon as the invariants hold where it starts. -/
 theorem xTermPhase_of_stdTermPhase {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
-    (hph : XStdTermPhase R Z i Δ Λ) : XTermPhase R Z i Δ Λ := by
+    (hph : XStdTermPhase R R Z i Δ Λ) : XTermPhase R R Z i Δ Λ := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩ := hph
   exact xTermPhase_of_side i hside hok hpre hstep hrun hres hdisc hconv hstop
 
 /-- **The invariants travel across it**, so a derivation made of such phases stays inside them. -/
 theorem XSysOk.stdTermPhase {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
-    (hph : XStdTermPhase R Z i Δ Λ) : XSysOk Λ := by
+    (hph : XStdTermPhase R R Z i Δ Λ) : XSysOk Λ := by
   obtain ⟨Θ, Λ₁, -, hstep, hrun, -, hdisc, -, -, -⟩ := hph
   exact ((hok.mainStep hstep).preStar hrun).discardStar hdisc
 
@@ -1562,7 +1562,7 @@ theorem xTermPhase_of_narrowPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hok : XSysOk Δ) (hpre : XPreResolved Δ) (hrun : XPreStar Θ Λ₁)
     (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) (hconv : XPhaseConv R Z i Θ)
     (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) :
-    XTermPhase R Z i Δ Λ :=
+    XTermPhase R R Z i Δ Λ :=
   xTermPhase_of_side i (xTermSide_of_narrowStep i hsubt hstep Λ₁ Λ) hok hpre hstep.toMainStep
     hrun hres hdisc hconv hstop
 
@@ -1579,12 +1579,30 @@ theorem xStdTermPhase_or_prioStar [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hconv : XPhaseConv R Z i Θ)
     (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ)
     (hctx : XCtxSideOwed R i Δ Θ Λ₁ Λ) :
-    XStdTermPhase R Z i Δ Λ ∨ XPrioStar Δ Λ := by
+    XStdTermPhase R R Z i Δ Λ ∨ XPrioStar Δ Λ := by
   rcases xTermSide_or_discardStep_of_mainStep i hsubt hstep hctx with hside | hdstep
   · exact Or.inl ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩
   · exact Or.inr (xPrioStar_of_discardPhase hdstep hrun hdisc)
 
 variable [Finite ι]
+
+/-- **And the same with the steps taken over the renaming closure**, the measure and the
+reservations staying at `ℛ`. This is finding 144's decoupling at the termination result: §4.1's
+rules each ask for a *fresh instance* of a rule of `ℛ`, so the relation a derivation of the
+procedure satisfies is this one, and the chapter's `ℛ` — finite, and what the measure counts — is
+the second parameter. -/
+theorem wellFounded_xTermPhase_renClosureInj [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hR : R.Finite)
+    (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) :
+    WellFounded (fun Δ' Γ : XSystem S α ι => XTermPhase (renClosureInj R) R Z i Γ Δ') := by
+  have : Fintype ι := Fintype.ofFinite ι
+  refine Subrelation.wf (r := InvImage (fun m m' : MeasT => m < m')
+    fun Θ => measT R Z Cst Θ i) (fun {Δ' Γ} h => ?_)
+    (InvImage.wf (fun Θ => measT R Z Cst Θ i) wellFounded_measT)
+  obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
+  exact measT_lt_of_phase_renClosureInj i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ
+    hdis hstop
 
 /-- **`prop:terminaison`'s first half**: that relation is **well founded**, so a standard derivation
 respecting the stopping condition cannot go on for ever. It is `lem:term_princ` read as a
@@ -1598,7 +1616,7 @@ theorem wellFounded_xTermPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] 
     (hR : R.Finite)
     (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) :
-    WellFounded (fun Δ' Γ : XSystem S α ι => XTermPhase R Z i Γ Δ') := by
+    WellFounded (fun Δ' Γ : XSystem S α ι => XTermPhase R R Z i Γ Δ') := by
   have : Fintype ι := Fintype.ofFinite ι
   refine Subrelation.wf (r := InvImage (fun m m' : MeasT => m < m')
     fun Θ => measT R Z Cst Θ i) (fun {Δ' Γ} h => ?_)
@@ -1616,8 +1634,8 @@ This is the first statement of the chapter's termination that speaks of `XMainSt
 soundness and completeness are proved of, rather than of the premise bundle §4.5 invents for it. -/
 theorem wellFounded_xStdTermPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hR : R.Finite) (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) :
-    WellFounded (fun Λ Δ : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ) :=
-  Subrelation.wf (r := fun Λ Δ : XSystem S α ι => XTermPhase R Z i Δ Λ)
+    WellFounded (fun Λ Δ : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R R Z i Δ Λ) :=
+  Subrelation.wf (r := fun Λ Δ : XSystem S α ι => XTermPhase R R Z i Δ Λ)
     (fun {_ _} h => xTermPhase_of_stdTermPhase h.1 h.2)
     (wellFounded_xTermPhase (Cst := Cst) i hR hsubt hC)
 
@@ -1635,17 +1653,17 @@ inductive XTermRun (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i 
   | /-- A phase that leaves all four where they were: by the second conclusion it raises no
     size. -/
     keep {m n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i m n Γ Δ)
-      (hph : XTermPhase R Z i Δ Λ) (hnarr : xNarr R Λ i = xNarr R Δ i)
+      (hph : XTermPhase R R Z i Δ Λ) (hnarr : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) (hnmatch : xNmatch R Λ i = xNmatch R Δ i)
       (hnres : xNres Λ = xNres Δ) : XTermRun R Z i m n Γ Λ
   | /-- One that moves the first or the second component. -/
     early {m n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i m n Γ Δ)
-      (hph : XTermPhase R Z i Δ Λ)
+      (hph : XTermPhase R R Z i Δ Λ)
       (hne : xNarr R Λ i ≠ xNarr R Δ i ∨ cCount Λ ≠ cCount Δ) :
       XTermRun R Z i (m + 1) (n + 1) Γ Λ
   | /-- And one that leaves those two alone and moves only the fifth. -/
     late {m n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i m n Γ Δ)
-      (hph : XTermPhase R Z i Δ Λ) (hnarr : xNarr R Λ i = xNarr R Δ i)
+      (hph : XTermPhase R R Z i Δ Λ) (hnarr : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) : XTermRun R Z i m (n + 1) Γ Λ
 
 /-- **`prop:terminaison`'s second clause, as far as `lem:term_princ` carries it**: along a run the
@@ -1683,7 +1701,7 @@ theorem le_of_termRun (i : ι) (hR : R.Finite) {m n : ℕ} {Γ Λ : XSystem S α
     (h : XTermRun R Z i m n Γ Λ) :
     m + xNarr R Λ i + cCount Λ ≤ xNarr R Γ i + cCount Γ := by
   -- the first two components never rise along a phase
-  have hmono : ∀ Δ Λ' : XSystem S α ι, XTermPhase R Z i Δ Λ' →
+  have hmono : ∀ Δ Λ' : XSystem S α ι, XTermPhase R R Z i Δ Λ' →
       xNarr R Λ' i ≤ xNarr R Δ i ∧ cCount Λ' ≤ cCount Δ := by
     rintro Δ Λ' ⟨Θ, Δ₀, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩
     have htail : XTermPreStep R i Θ Λ' :=
@@ -2032,8 +2050,8 @@ theorem finite_reach_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ
     (hR : R.Finite)
     (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
-    (hfin : ∀ Θ : XSystem S α ι, {Λ | XTermPhase R Z i Θ Λ}.Finite) (Γ : XSystem S α ι) :
-    {Λ | Relation.ReflTransGen (XTermPhase R Z i) Γ Λ}.Finite :=
+    (hfin : ∀ Θ : XSystem S α ι, {Λ | XTermPhase R R Z i Θ Λ}.Finite) (Γ : XSystem S α ι) :
+    {Λ | Relation.ReflTransGen (XTermPhase R R Z i) Γ Λ}.Finite :=
   finite_reflTransGen_of_wf (wellFounded_xTermPhase (Cst := Cst) i hR hsubt hC) hfin Γ
 
 /-- **And the same clause read as the thesis reads it**, modulo renaming: the systems a standard
@@ -2051,13 +2069,13 @@ among the successors themselves. -/
 theorem exists_finite_cover_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) (V : Set (Sigma α))
-    (hbi : ∀ Θ Θ' Λ : XSystem S α ι, XRenEq V Θ Θ' → XTermPhase R Z i Θ Λ →
-      ∃ Λ', XTermPhase R Z i Θ' Λ' ∧ XRenEq V Λ Λ')
+    (hbi : ∀ Θ Θ' Λ : XSystem S α ι, XRenEq V Θ Θ' → XTermPhase R R Z i Θ Λ →
+      ∃ Λ', XTermPhase R R Z i Θ' Λ' ∧ XRenEq V Λ Λ')
     (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      T ⊆ {Λ | XTermPhase R Z i Θ Λ} ∧ ∀ Λ, XTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+      T ⊆ {Λ | XTermPhase R R Z i Θ Λ} ∧ ∀ Λ, XTermPhase R R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
   exists_finite_cover_reflTransGen (wellFounded_xTermPhase (Cst := Cst) i hR hsubt hC)
     (XRenEq.refl V) (fun _ _ _ h h' => h.trans h') hbi hfin Γ
 
@@ -2085,7 +2103,7 @@ reservation), the two runs (`xPreStar_ren`, `xDiscardStar_ren`) and the stopping
 (`xStop_ren`). -/
 theorem xTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
     (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2) {Γ Δ' : XSystem S α ι}
-    (h : XTermPhase R Z i Γ Δ') : XTermPhase R Z i (xRen ρ Γ) (xRen ρ Δ') := by
+    (h : XTermPhase R R Z i Γ Δ') : XTermPhase R R Z i (xRen ρ Γ) (xRen ρ Δ') := by
   obtain ⟨Θ, Δ, hside, hok, hres, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
   exact ⟨xRen ρ Θ, xRen ρ Δ,
     xTermSide_ren hinv (fun rule hrule p hp => hfix p (Or.inr ⟨rule, hrule, hp⟩)) hside,
@@ -2096,8 +2114,8 @@ theorem xTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
 /-- **So `XRenEq V` is a bisimulation for the phase**, as soon as `V` holds the reservations. This
 is the first hypothesis the branching count needs, discharged. -/
 theorem xTermPhase_bisim {i : ι} {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
-    (Θ Θ' Λ : XSystem S α ι) (hren : XRenEq V Θ Θ') (h : XTermPhase R Z i Θ Λ) :
-    ∃ Λ' : XSystem S α ι, XTermPhase R Z i Θ' Λ' ∧ XRenEq V Λ Λ' := by
+    (Θ Θ' Λ : XSystem S α ι) (hren : XRenEq V Θ Θ') (h : XTermPhase R R Z i Θ Λ) :
+    ∃ Λ' : XSystem S α ι, XTermPhase R R Z i Θ' Λ' ∧ XRenEq V Λ Λ' := by
   obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := hren
   exact ⟨xRen ρ Λ, xTermPhase_ren hinv (fun p hp => hVfix p (hV hp)) h,
     ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
@@ -2108,7 +2126,7 @@ replays, the **step** itself has to: `xMainStep_ren_resvd` is where the reservat
 rules' variables is spent, `RulesRenClosed` being unavailable at a finite `R`. -/
 theorem xStdTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
     (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2) {Δ Λ : XSystem S α ι}
-    (h : XStdTermPhase R Z i Δ Λ) : XStdTermPhase R Z i (xRen ρ Δ) (xRen ρ Λ) := by
+    (h : XStdTermPhase R R Z i Δ Λ) : XStdTermPhase R R Z i (xRen ρ Δ) (xRen ρ Λ) := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩ := h
   exact ⟨xRen ρ Θ, xRen ρ Λ₁, xPreResolved_ren hinv.injective hpre,
     xMainStep_ren_resvd hinv (fun rule hrule p hp => hfix p (Or.inr ⟨rule, hrule, hp⟩)) hstep,
@@ -2119,8 +2137,8 @@ theorem xStdTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
 /-- **So `XRenEq V` is a bisimulation for it too**, which is that same hypothesis discharged at the
 relation the chapter's termination is about. -/
 theorem xStdTermPhase_bisim {i : ι} {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
-    (Θ Θ' Λ : XSystem S α ι) (hren : XRenEq V Θ Θ') (h : XStdTermPhase R Z i Θ Λ) :
-    ∃ Λ' : XSystem S α ι, XStdTermPhase R Z i Θ' Λ' ∧ XRenEq V Λ Λ' := by
+    (Θ Θ' Λ : XSystem S α ι) (hren : XRenEq V Θ Θ') (h : XStdTermPhase R R Z i Θ Λ) :
+    ∃ Λ' : XSystem S α ι, XStdTermPhase R R Z i Θ' Λ' ∧ XRenEq V Λ Λ' := by
   obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := hren
   exact ⟨xRen ρ Λ, xStdTermPhase_ren hinv (fun p hp => hVfix p (hV hp)) h,
     ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
@@ -2151,12 +2169,12 @@ is where a rule's fresh variables are absorbed. -/
 theorem exists_finite_cover_of_stdTermPhase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
     (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      T ⊆ {Λ | XSysOk Θ ∧ XStdTermPhase R Z i Θ Λ} ∧
-      ∀ Λ, XSysOk Θ ∧ XStdTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+      T ⊆ {Λ | XSysOk Θ ∧ XStdTermPhase R R Z i Θ Λ} ∧
+      ∀ Λ, XSysOk Θ ∧ XStdTermPhase R R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, Relation.ReflTransGen
-          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ') Γ Λ →
+          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R R Z i Δ Λ') Γ Λ →
         ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
   refine exists_finite_cover_reflTransGen
     (wellFounded_xStdTermPhase (Cst := Cst) i hR hsubt hC) (XRenEq.refl V)
@@ -3128,7 +3146,7 @@ theorem exists_finite_cover_stdTermPhase [Nonempty ι] (i₀ : ι) (hR : R.Finit
         ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, XStdTermPhase R Z i₀ Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
+      ∀ Λ, XStdTermPhase R R Z i₀ Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
   obtain ⟨T, hT, hcov⟩ :=
     exists_finite_cover_comp (r₁ := fun Γ' Θ : XSystem S α ι =>
         XMainStep R Γ' Θ ∧ XResvd R Z Θ)
@@ -3791,10 +3809,10 @@ theorem exists_finite_cover_of_termPhase_of_cover [Nonempty ι] [∀ τ : S.Srt,
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {V : Set (Sigma α)}
     (hV : xResvdSet R Z ⊆ V)
     (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      T ⊆ {Λ | XTermPhase R Z i Θ Λ} ∧ ∀ Λ, XTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+      T ⊆ {Λ | XTermPhase R R Z i Θ Λ} ∧ ∀ Λ, XTermPhase R R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
   exists_finite_cover_of_termPhase (Cst := Cst) i hR hsubt hC V (xTermPhase_bisim hV) hfin Γ
 
 /-- **`prop:terminaison`'s first clause, with everything but the branching discharged**: the
@@ -3811,12 +3829,12 @@ theorem exists_finite_cover_of_termPhase_of_branching [Nonempty ι]
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {V : Set (Sigma α)}
     (hV : xResvdSet R Z ⊆ V)
     (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, XTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+      ∀ Λ, XTermPhase R R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
   have : Fintype ι := Fintype.ofFinite ι
-  refine exists_finite_cover_of_measure (r := XTermPhase R Z i) (e := XRenEq V)
+  refine exists_finite_cover_of_measure (r := XTermPhase R R Z i) (e := XRenEq V)
     wellFounded_measT (fun Δ => measT R Z Cst Δ i)
     (fun _ _ h => measT_renEq hV hC h) (fun _ _ h => ?_) (XRenEq.refl V)
     (fun _ _ _ h h' => h.trans h') (xTermPhase_bisim hV) hfin Γ
@@ -3857,7 +3875,7 @@ theorem exists_finite_cover_of_termPhase_of_rules [Nonempty ι] [∀ τ : S.Srt,
       ∀ Δ, XStep Γ (some Δ) → XResvd R Z Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
   have hPren : ∀ Γ' Δ' : XSystem S α ι, XRenEq V Γ' Δ' → XResvd R Z Γ' → XResvd R Z Δ' := by
     rintro Γ' Δ' ⟨ρ, σ, hinv, hVfix, rfl⟩ hres
     exact xResvd_ren hinv (fun p hp => hVfix p (hV hp)) hres
@@ -3953,7 +3971,7 @@ theorem exists_stdTermPhases_of_stdStar (i : ι) (hsubt : SubtermProperty R)
         XCtxSideOwed R i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (h : XStdStar R Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
-      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ')
+      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R R Z i Δ Λ')
         Δ₀ Λ := by
   induction h with
   | @start Λ₀ hdisc => exact ⟨Λ₀, hdisc, .refl⟩
@@ -3985,7 +4003,7 @@ theorem exists_stdTermPhases_of_stdNoDisc (i : ι) (hsubt : SubtermProperty R)
         XCtxSideOwed R i Δ Θ Λ₁ Λ')
     (h : XStdNoDisc R Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
-      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ')
+      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R R Z i Δ Λ')
         Δ₀ Λ := by
   induction h with
   | @start Λ₀ hdisc => exact ⟨Λ₀, hdisc, .refl⟩
@@ -4007,11 +4025,11 @@ theorem exists_finite_cover_of_stdTermPhase_of_branching (i : ι) (hR : R.Finite
     (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
     {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
     (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, XSysOk Θ ∧ XStdTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+      ∀ Λ, XSysOk Θ ∧ XStdTermPhase R R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, Relation.ReflTransGen
-          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ') Γ Λ →
+          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R R Z i Δ Λ') Γ Λ →
         ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
   have : Fintype ι := Fintype.ofFinite ι
   refine exists_finite_cover_of_measure wellFounded_measT (fun Δ => measT R Z Cst Δ i)
@@ -4037,7 +4055,7 @@ theorem exists_finite_cover_stdReach (i : ι) (hR : R.Finite) (hsubt : SubtermPr
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, Relation.ReflTransGen
-          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ') Γ Λ →
+          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R R Z i Δ Λ') Γ Λ →
         ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
   exists_finite_cover_of_stdTermPhase_of_branching (Cst := Cst) i hR hsubt hC subset_rfl
     (fun Θ => by
@@ -4060,15 +4078,15 @@ theorem exists_finite_cover_of_stdPhases (i : ι) (hR : R.Finite) (hsubt : Subte
     (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
     {P : XSystem S α ι → Prop}
     (hshape : ∀ Λ : XSystem S α ι, P Λ → ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
-      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ')
+      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R R Z i Δ Λ')
         Δ₀ Λ) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, P Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
   have hbi : ∀ x x' y : XSystem S α ι, XRenEq (xResvdSet R Z) x x' →
       Relation.ReflTransGen
-        (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R Z i Δ' Λ') x y →
+        (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R R Z i Δ' Λ') x y →
       ∃ y', Relation.ReflTransGen
-        (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R Z i Δ' Λ') x' y' ∧
+        (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R R Z i Δ' Λ') x' y' ∧
         XRenEq (xResvdSet R Z) y y' := by
     intro x x' y hxx' hxy
     refine exists_reflTransGen_of_bisim (fun z z' w hzz' hzw => ?_) hxx' hxy
@@ -4079,7 +4097,7 @@ theorem exists_finite_cover_of_stdPhases (i : ι) (hR : R.Finite) (hsubt : Subte
     (r₁ := fun Γ' Δ : XSystem S α ι => Relation.ReflTransGen
       (fun Γ'' Δ' : XSystem S α ι => XDiscardStep Γ'' Δ' ∧ XResvd R Z Δ') Γ' Δ)
     (r₂ := fun Δ Λ : XSystem S α ι => Relation.ReflTransGen
-      (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R Z i Δ' Λ') Δ Λ)
+      (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R R Z i Δ' Λ') Δ Λ)
     (fun _ _ _ h h' => h.trans h') hbi
     (fun Θ => exists_finite_cover_discardStar_resvd i Θ)
     (fun Θ => exists_finite_cover_stdReach (Cst := Cst) i hR hsubt hC Θ) Γ

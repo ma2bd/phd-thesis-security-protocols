@@ -872,14 +872,14 @@ theorem ncard_xStSys_le_of_phase [Nonempty ι] (i : ι) (hR : R.Finite)
 is read through the `XStBut` invariant and is not here: at the wide reading it would have to be
 re-proved for the normality conditions and the records, and its one consumer — §4.6's polynomial
 bound — is blocked anyway (`PLAN-CH4.md`'s finding 120). -/
-inductive XTermPhaseStar (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
+inductive XTermPhaseStar (R R₀ : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
     ℕ → XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XTermPhaseStar R Z i 0 Γ Γ
-  | tail {k : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermPhaseStar R Z i k Γ Δ)
-      (hph : XTermPhase R Z i Δ Λ) : XTermPhaseStar R Z i (k + 1) Γ Λ
+  | refl (Γ : XSystem S α ι) : XTermPhaseStar R R₀ Z i 0 Γ Γ
+  | tail {k : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermPhaseStar R R₀ Z i k Γ Δ)
+      (hph : XTermPhase R R₀ Z i Δ Λ) : XTermPhaseStar R R₀ Z i (k + 1) Γ Λ
 
 theorem ncard_xStSys_le_of_phaseStar [Nonempty ι] (i : ι) (hR : R.Finite) {k : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermPhaseStar R Z i k Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermPhaseStar R R Z i k Γ Λ) :
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard + k * (xStRules R).ncard := by
   induction h with
   | refl Γ => simp
