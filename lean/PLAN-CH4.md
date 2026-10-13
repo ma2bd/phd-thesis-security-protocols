@@ -8011,10 +8011,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
                                                   └── xTermMain_context₁_renClosureInj
    ```
 
-   What is left is the chain above them, which reads the step's rule nowhere and only has to be
-   restated: `measT_lt_or_subsumes_context₂`/`₁`, then `measT_lt_context₂`/`₁`, then
-   `measT_lt_of_phase`, `wellFounded_xTermPhase` and `exists_finite_cover_stdStar` with the
-   reservations at `ℛ₀`.
+   **And the chain above them is restated up to the plank.**
+   `measT_lt_or_subsumes_context₂`/`₁`, `measT_lt_context₂`/`₁` and `measT_lt_of_phase` all have
+   their closure readings, so `lem:term_princ`'s step side now holds of a step that fired at a fresh
+   copy of a rule of `ℛ` with the measure, the reservations and the finiteness read at `ℛ` itself.
+   Three of `measT_lt_of_phase`'s five branches needed nothing: `Constrain` and `Relate` never name
+   the rule's rule set, and `Narrowing` names it only at the two reads `section Closure` proves
+   invariant, so the first component's set crosses by `xNarrSet_renClosureInj ▸` and the closed
+   reduced reduct by `closedRed_renClosureInj_iff`. `Context-1` wanted one conversion besides, its
+   branch condition carrying `Normal R r` at the closure (`normal_renClosureInj_iff`).
+
+   **What is left is the last mile, and it is a parameter rather than a proof.** `XTermPhase` and
+   `XStdTermPhase` bundle `XTermSide R i` with `XPhaseConv R Z i`, so the decoupled reading wants
+   them at two rule sets — `XTermPhase (R R₀ : Rules S α)`, with the old meaning recovered at
+   `R₀ := R`. That is 60 use sites over three files, 54 of them in `Procedure/TermPrinc.lean`, and
+   then `wellFounded_xTermPhase` and `exists_finite_cover_stdStar` read at the pair. No new
+   mathematics: every per-rule fact the two need is now proved at the closure.
 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the

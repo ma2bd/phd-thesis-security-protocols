@@ -159,6 +159,53 @@ theorem measT_lt_relate (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
       (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)).resolve_right hstop
 
+/-- **`Context-2`'s plank with the step's rule taken from the closure**, the measure and the
+reservations staying at `ℛ`. This is finding 144's decoupling arriving at the plank. -/
+theorem measT_lt_context₂_renClosureInj (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
+    {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
+    {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
+    (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
+    (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hconv : XPhaseConv R Z i (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hphase : XPreStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ)
+    (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
+    (hstop : ¬ XSubsumes (Γ₁ ++ Γ₂) Δ) :
+    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
+  have hokΔ := hoktgt.preStar hphase
+  have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+    (B := d.block₂ Ys rcp ctx') (xs := xs)
+    (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+  exact (measT_lt_or_subsumes_context₂_renClosureInj
+      i hR hsubt hC d hproper hRmem hrules hunif hsupp hxs
+    hqfresh hYnew
+    hresΓ hok.wf hok.strat hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis
+    hokΔ.wf hresΔ
+    (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+    (fun q => ⟨(hconv.resvd _ (.refl _)).zed q, (hconv.resvd _ hphase.toPrioStar).zed q⟩)
+    (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
+      (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)
+    hnorm hsuppl hzone).resolve_right hstop
+
+
 /-- **`lem:term_princ`'s `Context-2` case, assembled** (procedure.tex:7346–7352): the measure drops
 across the step and the phase that follows it, the subsumption the case hands back in its other
 branch being at the system the phase first makes pre-resolved — which the derivation passes through,
@@ -221,6 +268,72 @@ theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
       (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)
     hnorm hsuppl hzone).resolve_right hstop
+
+/-- **And `Context-1`'s.** -/
+theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
+    {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    {Γ₁ Γ₂ Δ Δ' Δ'' Λ₁ Λ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    {υ₀ : S.Srt} {M N : Term S α υ₀} {t : Val S α ι υ₀}
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
+    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+      XItem.know ((d.ctx.subst rcp').subst ρ₁)
+          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
+      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
+    (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hconv : XPhaseConv R Z i (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hphase : XPreStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ)
+    (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
+    (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
+    (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
+    (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length)
+    (hstop : ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
+    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
+  have hokΔ := hoktgt.preStar hphase
+  have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+    (B := d.block₁ Ys rcp rcp' r) (xs := xs)
+    (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+  have hnorm₀ := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+    (B := d.constraints Ys ++ d.norms ++
+      [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) (xs := xs)
+    (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+  exact (measT_lt_or_subsumes_context₁_renClosureInj
+      i hR hsubt hC d hproper hRmem hr hrules hsame hunif
+    hsupp hxs
+    hqfresh hYnew (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq) hsuppl
+    hadded hresΓ hok.wf
+    hok.strat hnorm
+    (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf) hnorm₀
+    (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
+    hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis hokΔ.wf hresΔ
+    (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+    (fun q => ⟨(hconv.resvd _ (.refl _)).zed q, (hconv.resvd _ hphase.toPrioStar).zed q⟩)
+    (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
+      (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)
+    hzone hcut hcut' hlen).resolve_right hstop
+
 
 /-- **`lem:term_princ`'s `Context-1` case, assembled** (procedure.tex:7066–7345): the measure drops
 across the step and the phase that follows it, the subsumption the case hands back in its other
@@ -474,6 +587,47 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
       XTermSide R i (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
+
+/-- **`lem:term_princ`'s step side with the step's rule taken from the closure**, which is finding
+144's decoupling at the plank the whole chapter funnels through: the step fires at a *fresh copy* of
+a rule of `ℛ`, while the measure, the reservations and the finiteness are all read at `ℛ` itself.
+
+Three of the five branches do not notice at all — `Constrain` and `Relate` never name the rule's
+rule set, and `Narrowing` names it only at the two reads `section Closure` proves invariant, so the
+first component's set and the closed reduced reduct cross by rewriting. The two `Context` branches
+go to their closure variants. -/
+theorem measT_lt_of_phase_renClosureInj (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ Θ Δ Δ' : XSystem S α ι}
+    (hside : XTermSide (renClosureInj R) i Γ Θ Δ Δ')
+    (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
+    (hconv : XPhaseConv R Z i Θ) (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
+    (hdis : XDiscardStar Δ Δ')
+    (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
+    measT R Z Cst Δ' i < measT R Z Cst Γ i := by
+  cases hside with
+  | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
+    exact measT_lt_narrowing_of_phase i hR hnar (xNarrSet_renClosureInj Γ i ▸ ht₀)
+      hsupp (hrm.imp id closedRed_renClosureInj_iff.mp) hoktgt hphase hdis
+  | constrain hmgu hsupp =>
+    exact measT_lt_constrain_of_phase i hR hsupp hoktgt hphase hdis
+  | relate X₀ hrule hX₀ =>
+    exact measT_lt_relate i hR hsubt hC hok hresΓ hrule hX₀ hconv hphase hresΔ hdis
+      (hstop Δ hphase.toPrioStar)
+  | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
+    exact measT_lt_context₂_renClosureInj i hR hsubt hC d hproper hRmem hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hok hresΓ hoktgt hconv hphase hresΔ hdis hzone
+      (hstop Δ hphase.toPrioStar)
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+    cases hcut with
+    | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
+      exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
+        (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
+        hqfresh
+        hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
+        (hlen Λ₁ Λ₂ υ₀ M t rfl)
+        (hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep))
+
 
 /-- **`lem:term_princ`** (procedure.tex:6889–6910): along one phase of a standard derivation — a
 main rule on a system saturated for the priority rules, then the priority rules until the system is
