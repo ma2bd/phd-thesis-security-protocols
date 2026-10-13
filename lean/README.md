@@ -14,6 +14,14 @@ lake build
 Lean toolchain and mathlib version are pinned in `lean-toolchain` and `lake-manifest.json`
 (currently v4.34.0).
 
+Two checks sit beside the build. `lake env lean Audit.lean` walks the compiled environment of all
+five libraries and fails on any declaration depending on an axiom beyond `propext`,
+`Classical.choice` and `Quot.sound` — `sorryAx` and `Lean.ofReduceBool` included. And `doc/` is a
+sibling Lake package holding a Verso manual whose every `{docstring}` reference is checked against
+the source (`cd doc && lake build && ./.lake/build/bin/doc --output _out`). CI runs all three from
+`.github/workflows/lean_action_ci.yml` at the **repository root** — this directory is a
+subdirectory of the repository, so a workflow placed here would never run.
+
 ## Layout
 
 | File | Thesis | Contents |

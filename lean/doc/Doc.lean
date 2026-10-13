@@ -70,7 +70,10 @@ reading.
 * Nothing is `sorry`ed.
 * The build has *zero warnings*, including Mathlib's style linters. Where a declaration does not
   use a section variable it is relocated rather than exempted.
-* The axioms are `propext`, `Classical.choice` and `Quot.sound` — no others, anywhere.
+* The axioms are `propext`, `Classical.choice` and `Quot.sound` — no others, anywhere. `Audit.lean`
+  at the package root walks the compiled environment of all five libraries after each build and
+  fails on any declaration that depends on anything else, `sorryAx` and `Lean.ofReduceBool`
+  included.
 
 {include 0 Doc.Terms}
 

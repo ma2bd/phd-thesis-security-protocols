@@ -20,9 +20,10 @@ than silently weakening a theorem elsewhere. The termination results are deliber
 the measure is expected to change shape, and `lem:term_preres`' conditional clauses are among the
 things the refactor is meant to remove.
 
-What this file checks is the statement only. What a refactor must also preserve — and what the
-build already enforces — is that nothing is `sorry`ed and that the axioms stay
-`[propext, Classical.choice, Quot.sound]`.
+What this file checks is the statement only. What a refactor must also preserve is that nothing is
+`sorry`ed and that the axioms stay `[propext, Classical.choice, Quot.sound]`: the build enforces the
+first, and `Audit.lean` at the package root — run after the build, by CI as well — walks the
+compiled environment of all five libraries and enforces the second.
 -/
 
 /--
