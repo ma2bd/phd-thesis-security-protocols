@@ -8029,13 +8029,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    satisfies is well founded**, its steps over `renClosureInj ℛ` and its measure at `ℛ`. That is
    the result finding 144 was about.
 
-   **What is left is the finite cover.** `exists_finite_cover_stdStar` reads six things at one rule
-   set where the decoupled version wants two: `XStdStar`, `XMainStep` and `XCtxSideOwed` belong to
-   the step's — and `XCtxSideOwed` needs no change at all, its rule set being the step's in both of
-   its halves — while `XResvd`, `XPhaseConv` and `xResvdSet` belong to the measure's. So the two
-   wrappers between, `exists_stdTermPhases_of_stdStar` and `exists_finite_cover_of_stdPhases`, take
-   the pair and the cover follows. Only then can `Procedure/Criterion.lean` drop the correction it
-   carries.
+   **What is left is the finite cover, and it is an argument rather than a parameter.** Traced
+   down: `exists_finite_cover_stdStar` goes through `exists_finite_cover_of_stdPhases` →
+   `exists_finite_cover_stdReach` → `exists_finite_cover_of_stdTermPhase_of_branching` →
+   `exists_finite_cover_stdTermPhase` → `exists_finite_cover_xMainStep` and the two
+   `exists_finite_cover_context` lemmas — and *those* are where the rule set stops being inert.
+   Each takes `hR : R.Finite` because the branching **datum** names the rule: "the rule with its
+   decomposition and its second context, the items the step reuses at the holes, and the list
+   `xs`". Over the closure that datum ranges over infinitely many rules, so finiteness fails.
+
+   The successors are nevertheless finite **up to renaming**, and the reason is exactly the thesis'
+   "modulo renommage". The equivalence the cover is stated at is `XRenEq (xResvdSet ℛ₀ Z)`, and
+   `xResvdSet ℛ₀ Z` reserves the witnesses `Z` and the variables of **`ℛ₀`'s** rules — so the
+   *fresh* variables a closure rule carries are not reserved, and the equivalence is free to move
+   them. So the datum to count is "a rule of `ℛ₀`" with the freshening renaming absorbed, which is
+   structurally the same move the covers already make for the fresh family `Ys` a `Context` block
+   binds (`exists_renInv_of_injOn_fix`, `block₂_ren_of_fix`, `rcRen_eq_self_of_fix`) — one more
+   fresh thing to absorb, in proofs built to absorb one.
+
+   That is the remaining work on this finding: `exists_finite_cover_xMainStep`,
+   `exists_finite_cover_context₂`/`₁` and `exists_finite_cover_context` read at a step over the
+   closure with the equivalence at `ℛ₀`, then the four wrappers above them, then
+   `exists_finite_cover_stdStar` — after which `Procedure/Criterion.lean` drops the correction it
+   carries. Note what this does *not* block: `wellFounded_xTermPhase_renClosureInj` is independent
+   of the cover, so §4.5's **termination** at the derivations the procedure actually produces is
+   already proved.
 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
