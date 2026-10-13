@@ -8055,6 +8055,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    of the cover, so §4.5's **termination** at the derivations the procedure actually produces is
    already proved.
 
+   **And the cheap route is ruled out, which fixes what has to be built.** The tempting move is to
+   rename a closure-step *back* onto a step over `ℛ₀`: the rule is `l₀ρ`, so apply ρ's inverse and
+   be done. It cannot work. `XRenEq V Γ Δ` asks for a **bijective** renaming θ fixing every point of
+   `V` pointwise, and `V = xResvdSet ℛ₀ Z` reserves the variables of `ℛ₀`'s own rules. Sending the
+   closure rule's variable `ρx` back to `x` while fixing `x` gives two sources with one image, so no
+   such θ is bijective — unless `ρx = x` and the step was over `ℛ₀` already. So a closure-step is
+   *not* a renaming of an `ℛ₀`-step at this equivalence, and the cover cannot be inherited.
+
+   What is left is therefore the other direction: the branching datum must be *a rule of `ℛ₀`* with
+   the freshening renaming absorbed, and defining that datum map means transporting the step's
+   decomposition of `l₀ρ` to one of `l₀`. So the missing piece is one construction —
+   **decompositions of `lρ` are the ρ-images of decompositions of `l`** — on the eleven fields of
+   `Decomp`, with the hole substitution `m ↦ mσ` carrying `ctx`, `ls`, `ys`, `zs` and each of
+   `pubCtx`, `inst`, `mem_pars`, `nodup`, `lsApp`, `ysVar`, `zsVar` re-established across it. The
+   left inverse it needs is already proved (`exists_subst_subst_eq_self`), and
+   `decomp_univ_finite` already gives finitely many decompositions per left-hand side, so the
+   construction is the one thing between here and the cover.
+
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
    criterion's derivations are not over.
