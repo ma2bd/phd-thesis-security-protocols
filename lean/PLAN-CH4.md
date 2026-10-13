@@ -7991,14 +7991,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `exists_matcher_context₂_renClosureInj`, `exists_matcher_context₁_renClosureInj` and
    `xTermMain_context₂_renClosureInj` are the same proofs at that lemma.
 
-   **The fourth is blocked one level deeper, and the transfer it wants already exists.**
-   `xTermMain_context₁` reads the step's rule *twice*, not once: at the branch data, and at the
-   **third** component through `xLevelSum_le_context₁`, which passes it to `xContext₁_node`. That
-   is the level sum, one of the five components finding 144 lists as not noticing the closure — and
-   `xRulesClosedSub_renClosureInj` is exactly the fact it needs, a closed reduced subterm of a
-   right-hand side of the closure being one of `ℛ`'s own. So the chain to finish is
-   `xContext₁_node` → `xLevelSum_le_context₁` → `xTermMain_context₁`, and then the three top-level
-   restatements: `measT_lt_of_phase`, `wellFounded_xTermPhase`, `exists_finite_cover_stdStar`.
+   **The fourth read the step's rule twice, not once**, and that is now done too.
+   `xTermMain_context₁` uses it at the branch data *and* at the **third** component, through
+   `xLevelSum_le_context₁` and on to `xContext₁_node` — the level sum, one of the five components
+   this finding lists as not noticing the closure. The fact that chain wanted was already proved:
+   `xRulesClosedSub_renClosureInj`, a *closed* reduced node of a renamed right-hand side being a
+   node of the right-hand side, the renaming fixing it. One `normal_renClosureInj_iff` besides, for
+   the branch where the reduct is closed and already normal.
+
+   **So the whole per-rule layer is decoupled**, seven variants deep:
+
+   ```
+   exists_matcher_of_nmatch_eq_renClosureInj          (the hinge: one Nmatch pair)
+     ├── exists_matcher_context₂_renClosureInj  ──┐
+     └── exists_matcher_context₁_renClosureInj  ──┤
+   xContext₁_node_renClosureInj                   │
+     └── xLevelSum_le_context₁_renClosureInj   ───┤
+                                                  ├── xTermMain_context₂_renClosureInj
+                                                  └── xTermMain_context₁_renClosureInj
+   ```
+
+   What is left is the chain above them, which reads the step's rule nowhere and only has to be
+   restated: `measT_lt_or_subsumes_context₂`/`₁`, then `measT_lt_context₂`/`₁`, then
+   `measT_lt_of_phase`, `wellFounded_xTermPhase` and `exists_finite_cover_stdStar` with the
+   reservations at `ℛ₀`.
 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the

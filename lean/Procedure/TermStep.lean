@@ -7432,6 +7432,65 @@ section ContextNode
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
+/-- **The node `Context-1`'s rule contributes, with the rule taken from the closure.** The second
+branch lands in `𝒡^∅` read at the closure, and that set is `ℛ`'s own
+(`xRulesClosedSub_renClosureInj`): a *closed* reduced node of a renamed right-hand side is a node
+of the right-hand side, the renaming fixing it. -/
+theorem xContext₁_node_renClosureInj (i : ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ Δ : XSystem S α ι} {r : Term S α τ₀}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hΔ : Δ = xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+      [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+        ++ xRecordsFo xs μ) :
+    (∃ (τ : S.Srt) (Mu : Term S α τ) (w : Val S α ι τ), XRule Δ Mu w ∧ XNormBased R Δ w ∧
+        (⟨τ₀, Val.isubst (diag μ) (fun _ : ι => r) i⟩ : STerm S α) ∈ (w i).subterms ∧
+        XPrec Δ Mu (d.ctx.subst rcp')) ∨
+      (⟨τ₀, Val.isubst (diag μ) (fun _ : ι => r) i⟩ : STerm S α) ∈ xRulesClosedSub R := by
+  subst hΔ
+  rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, hnorm⟩
+  · refine Or.inl ⟨q.1, rcp q.1 q.2, Val.isubst (diag μ) (tv q.1 q.2), ?_, ?_, ?_, ?_⟩
+    · refine List.mem_append_left _
+        (List.mem_map.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), ?_, rfl⟩)
+      rcases List.mem_append.mp (hrules q hq) with h | h
+      · exact List.mem_append_left _ (List.mem_append_left _ h)
+      · exact List.mem_append_right _ h
+    · rw [hunif q hq]
+      refine Or.inl ?_
+      rintro p rfl j
+      refine mem_termSubs_self ?_ j
+      refine List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.norm (fun _ : ι => q.2), ?_, rfl⟩)
+      have hn : (XItem.norm (fun _ : ι => q.2) : XItem S α ι) ∈ d.norms := by
+        rw [Decomp.norms]
+        exact List.mem_map_of_mem hq
+      exact List.mem_append_left _ (List.mem_append_right _
+        (List.mem_append_left _ (List.mem_append_right _ hn)))
+    · rw [hunif q hq, isubst_diag_apply, isubst_diag_apply]
+      exact mem_subterms_subst_of_mem μ hsub
+    · refine XPrec.of_mem_subterms (q := ⟨q.1, rcp q.1 q.2⟩) ?_
+      rw [← hsame q (List.mem_append_left _ hq)]
+      exact mem_subterms_subst_of_holeIn
+        (d.holeIn_of_mem_pars (by
+          rw [Decomp.pars]
+          exact List.mem_append_left _ (List.mem_append_left _ hq)))
+  · rw [← xRulesClosedSub_renClosureInj]
+    refine Or.inr ⟨⟨⟨τ₀, l, r⟩, hR, ?_⟩, ?_⟩
+    · simpa [Val.isubst, Term.subst_eq_self_of_closed hcl] using Term.self_mem_subterms r
+    · refine ⟨?_, ?_⟩
+      · simpa [Val.isubst, Term.subst_eq_self_of_closed hcl] using hcl
+      · simpa [Val.isubst, Term.subst_eq_self_of_closed hcl]
+          using normal_renClosureInj_iff.mpr hnorm
+
+
 /-- **The node data `Context-1`'s `ℓ` clause needs**, read off the rule's own premises: the thesis'
 `rμ ∈ st(t₁μ,…,tₙμ) ∪ 𝒥[∅]↓` (procedure.tex:7094). In the first branch the rule `Mᵢ ▷ tᵢμ` is there
 — its value is one of the step's own normality conditions, by the unifier — and `Mᵢ ⪯ M'` because
@@ -7635,6 +7694,46 @@ theorem xLevelSum_le_of_block_rule (i : ι) (hR : R.Finite) {μ : Subst S α α}
       · exact Or.inr hcl)
   rw [substFo_block_cut'] at h
   exact h
+
+/-- **The third component's bound at `Context-1` with the step's rule taken from the closure.** The
+rule's membership is read only at the node its right-hand side contributes, so this is the proof
+below at that lemma's closure variant. -/
+theorem xLevelSum_le_context₁_renClosureInj (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+      [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+        ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+          [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+            ++ xRecordsFo xs μ) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+        [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+          ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i) :
+    xLevelSum R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      ≤ xLevelSum R (Γ₁ ++ Γ₂) :=
+  xLevelSum_le_of_block_rule i hR hwf hwf' hstrat (par_eq_none_of_mem_blockFree d)
+    (fun jt hjt p hp => by
+      obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_blockFree d jt hjt p hp
+      exact hYnew q hq)
+    (fun υ N u => not_know_mem_blockFree d N u)
+    (xNarrSet_subset_of_blockFree d Ys _ _ _ hsupp) heq
+    (xContext₁_node_renClosureInj i d hRmem hr hrules hsame hunif rfl)
+
 
 /-- **So `Context-1` does not raise the third component** once the first has not moved: the block
 cut at the rule it adds is rule-free, and the rule itself costs nothing. -/
