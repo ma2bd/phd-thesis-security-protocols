@@ -288,4 +288,13 @@ oracle of layer 1.
   (subsumesTest Γ Γ, subsumesTest Γ Γ', subsumesTest Γ Δ, subsumesTest Γr Γ',
    subsumesTest Γr (Γ' ++ [.solFo (τ := ()) 9 (fun _ => Term.var 5)]))
 
+-- **And the supply above a reserved block computes**: one above the largest of the set it is
+-- asked to avoid and of the block, whichever is larger.
+/-- info: (8, 4) -/
+#guard_msgs in
+#eval
+  let B : Finset ℕ := {5, 7}
+  ((freshNatAbove B).fresh ({⟨(), 3⟩} : Finset (Sigma var)) (),
+   (freshNatAbove (∅ : Finset ℕ)).fresh ({⟨(), 3⟩} : Finset (Sigma var)) ())
+
 end Compute

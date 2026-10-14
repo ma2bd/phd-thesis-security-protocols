@@ -873,16 +873,25 @@ step (`xTrans_subN`) has the **same** non-slack source as the original, so the e
 and record list at it are the original's, and `MainCovered`/`PreCovered` quantify over renamings of
 the source already.
 
-**6c · The reservations (`XPhaseConv`).** `XResvd ℛ Z Ξ` at every system a phase passes through:
-no witness `Z q` and no variable of a rule of `ℛ` occurs in `Ξ`. The rules' premises only say a
-fresh name is `∉ xVars Γ`, which cannot locate it, so this is the enumerators' business: a `Fresh`
-supply with a **co-infinite range** (even names at `α τ = ℕ`), the input encoded onto even names
-(the user's first-order variables doubled, printed back halved), `ℛ`'s variables and `Z` taken
-odd, and one lemma per enumerator — *every name in the output is in the input or minted* —
-on top of the rules' own `hμvars`/`hxs` (unifier images and records stay inside the problem).
-Then every reached system has even names only and both reservations hold at once. The measure's
-`ℛ` is a renamed copy of the input rules with odd variables, which changes nothing:
-`renClosureInj` of a renamed copy is `renClosureInj` of the original.
+**6c · The reservations — done.** `XResvd ℛ Z Ξ` at every system of a phase's two runs
+(`XPhaseResvd`): no witness `Z q` and no variable of a rule of `ℛ` occurs in `Ξ`. The rules'
+premises only say a fresh name is `∉ xVars Γ`, which cannot locate it, so this is the enumerators'
+business — and simpler than the even/odd encoding first planned. A supply **avoids a set** `F`
+when no name it mints is in it (`FreshAvoids`, `Compute/Fresh.lean`), and each enumerator puts in
+its target only names of its source and minted ones (`Compute/Names.lean`: `stepX_names` for the
+nine rules, over the item-level calculus of `XItem.allVars` under the two substitutions, the
+replacement and the `Context` blocks, and over `unify_vars` for the unifier's domain and images —
+`Coalesce`, `Constrain`, `Project` and `Discard` mint nothing at all). So a system clear of `F` has
+every system the search reaches clear of it (`stdReach_avoids`), and with `xResvdSet ℛ Z ⊆ F`
+every enumerated phase carries the convention (`xPhaseResvd_of_enum`), which is what 6f's
+recursion hands the measure lemmas. At `α τ = ℕ` the supply is `freshNatAbove B`, one above the
+largest name of the system and of a finite `B` of reserved numbers (`freshNatAbove_avoids`);
+nothing is encoded. `B` is a block above the input's names holding the witnesses — `Z` may be
+constant per sort, no statement asking it to be injective — and the variables of a renamed copy
+`ℛ` of the input rules, which changes nothing: `renClosureInj (rulesRen ρ R₀) = renClosureInj R₀`
+for an invertible `ρ` (`renClosureInj_rulesRen`), so the enumerators keep reading `R₀` while the
+measure is read at `ℛ`. What 6f owes here is only the instance — `B`, `Z` and `ρ` chosen from the
+input, `XAvoids F Γ₀` at the start.
 
 **6d · `hzone`, finding 111's position.** Enumerate the two `Context` rules' cuts at zone ends
 only (`∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p`, decidable). Completeness: the
@@ -941,8 +950,8 @@ one.
 
 **Three of the four assumed conditions are discharged by implementing — and layer 6 says what
 each costs.** `exists_finite_cover_stdStar` assumes four things of a derivation. §4.1's
-**reservations** are discharged by a fresh-name supply with a co-infinite range and a names lemma
-per enumerator (6c). The **stopping condition** is something the search *implements* (6a), with
+**reservations** are discharged by a fresh-name supply avoiding the reserved set and a names lemma
+per enumerator (6c, done). The **stopping condition** is something the search *implements* (6a), with
 `lem:comp_std` keeping it complete (6b). "No phase takes `Discard` as its main rule" holds because
 the search never does. What remains is the `Context` rules' positional condition and `Context-1`'s
 `Discard` order (6d, 6e).

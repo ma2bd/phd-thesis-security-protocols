@@ -377,7 +377,11 @@ What §4.5 and §4.6 still owe, in dependency order:
   - §4.1's **reservations** along every phase (`XPhaseResvd`, since finding 160 — stated at the
     phase's own runs, the earlier `XPhaseConv` having quantified over every priority run from the
     target and so been unsatisfiable) — the construction chooses its fresh variables and would
-    have to be made to choose them outside the reserved set;
+    have to be made to choose them outside the reserved set. **The tool's side is done**
+    (`Compute/Names.lean`, layer 6c of `PLAN-TOOL.md`): every enumerator puts in its target only
+    names of its source and names the supply mints, so a supply avoiding the reserved set makes
+    every enumerated phase carry the convention (`xPhaseResvd_of_enum`); what stays open is the
+    semantic construction's own choice of fresh names;
   - the **stopping condition** — the thesis' `lem:comp_std`, which is the strategy and not the
     rules, and which §4.5's termination is stated *for*;
   - what the two `Context` rules owe (`XCtxSideOwed`) — finding 111's zone-end position, whose

@@ -2144,6 +2144,53 @@ theorem mem_renClosureInj_ren [DecidableEq (Sigma α)] {R : Rules S α} {ρ : Re
     (⟨υ, a.subst ρ.toSubst, b.subst ρ.toSubst⟩ : Rule S α) ∈ renClosureInj R :=
   mem_renClosureInj_subst h (Ren.isRen_toSubst ρ) (injOnVars_toSubst hρ a)
 
+/-- **The rules renamed by a renaming**, as a set. -/
+def rulesRen (ρ : Ren S α) (R : Rules S α) : Rules S α :=
+  {q | ∃ r ∈ R, q = ⟨r.sort, r.lhs.subst ρ.toSubst, r.rhs.subst ρ.toSubst⟩}
+
+/-- **An invertibly renamed copy of the rules has the same injective closure as the rules.** This
+is what lets §4.5's measure be read at a copy of the input rules whose variables are reserved —
+the enumerators keep reading the input rules, and every step they make is a step over the closure
+of either. Each direction composes the renamings: a fresh copy of the renamed rule is a fresh copy
+of the rule through `ρ`, and a fresh copy of the rule is a fresh copy of the renamed one through the
+inverse, with injectivity on the variables transported along `ρ`. -/
+theorem renClosureInj_rulesRen [DecidableEq (Sigma α)] {R : Rules S α} {ρ σ : Ren S α}
+    (hinv : RenInv ρ σ) : renClosureInj (rulesRen ρ R) = renClosureInj R := by
+  ext ⟨τ, a, b⟩
+  rw [mem_renClosureInj_iff, mem_renClosureInj_iff]
+  constructor
+  · rintro ⟨l', r', θ, ⟨⟨υ, l, r⟩, hR, hlr⟩, hθ, hinj, rfl, rfl⟩
+    obtain ⟨rfl, hlr⟩ := Sigma.mk.inj hlr
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (eq_of_heq hlr)
+    refine ⟨l, r, fun υ x => (ρ.toSubst υ x).subst θ, hR, fun υ x => ?_, ?_,
+      Term.subst_subst _ _ _, Term.subst_subst _ _ _⟩
+    · exact hθ υ (ρ υ x)
+    · intro υ x y hx hy hxy
+      refine hinv.injective υ x y (hinj υ (ρ υ x) (ρ υ y) ?_ ?_ hxy)
+      · rw [Term.varFinset_subst, Finset.mem_biUnion]
+        exact ⟨⟨υ, x⟩, hx, by simp⟩
+      · rw [Term.varFinset_subst, Finset.mem_biUnion]
+        exact ⟨⟨υ, y⟩, hy, by simp⟩
+  · rintro ⟨l, r, θ, hR, hθ, hinj, rfl, rfl⟩
+    have hcomp : ∀ {υ : S.Srt} (t : Term S α υ),
+        (t.subst ρ.toSubst).subst (fun υ y => θ υ (σ υ y)) = t.subst θ := by
+      intro υ t
+      rw [Term.subst_subst]
+      exact Term.subst_congr fun p _ => by simp [hinv.left]
+    refine ⟨l.subst ρ.toSubst, r.subst ρ.toSubst, fun υ y => θ υ (σ υ y),
+      ⟨⟨τ, l, r⟩, hR, rfl⟩, fun υ y => hθ υ (σ υ y), ?_, (hcomp l).symm, (hcomp r).symm⟩
+    intro υ x' y' hx' hy' hxy
+    rw [Term.varFinset_subst, Finset.mem_biUnion] at hx' hy'
+    obtain ⟨⟨υx, x⟩, hx, hx'⟩ := hx'
+    obtain ⟨⟨υy, y⟩, hy, hy'⟩ := hy'
+    simp only [Ren.toSubst_apply, Term.varFinset_var, Finset.mem_singleton] at hx' hy'
+    obtain ⟨rfl, hx'⟩ := Sigma.mk.inj hx'
+    obtain ⟨rfl, hy'⟩ := Sigma.mk.inj hy'
+    obtain rfl := eq_of_heq hx'
+    obtain rfl := eq_of_heq hy'
+    simp only [hinv.left] at hxy
+    rw [hinj υ x y hx hy hxy]
+
 /-- **A rule the renaming fixes is the same rule.** This is what §4.5 has in place of
 `RulesRenClosed`, which a **finite** `R` cannot satisfy: §4.1's convention reserves the rewrite
 rules' own variables, so a renaming that respects the reservations leaves every rule where it is,

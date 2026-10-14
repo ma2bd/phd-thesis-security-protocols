@@ -33,6 +33,42 @@ class Fresh (S : Signature) (α : S.Srt → Type) where
 
 variable {S : Signature} {α : S.Srt → Type}
 
+/-! ## What the supply can produce
+
+§4.1's reservations are about names a derivation must *never* use: the witnesses `Z` a `Context`
+block's offered recipe is counted at and the variables of the rewrite rules (`XResvd`). A tool
+cannot test a name against a convention stated at every system of a semantic run; what it can do is
+mint every new name from the supply and prove that the supply avoids the reserved ones. So two
+predicates: a name is **minted** when it is the supply's fresh variable at some finite set, and a
+supply **avoids** a set when none of its fresh variables is in it. Every enumerator's target then
+mentions only names of its source and minted ones (`Compute/Names.lean`), and a reserved set the
+supply avoids stays clear along every run the search enumerates. -/
+
+section Minted
+
+variable [Fresh S α]
+
+/-- **A name the supply mints**: the fresh variable of some finite set, at the name's own sort. -/
+def Minted (p : Sigma α) : Prop := ∃ V : Finset (Sigma α), Fresh.fresh V p.1 = p.2
+
+theorem minted_fresh (V : Finset (Sigma α)) (τ : S.Srt) :
+    Minted (⟨τ, Fresh.fresh V τ⟩ : Sigma α) := ⟨V, rfl⟩
+
+/-- **A supply that avoids a set**: no name it mints is in the set. -/
+def FreshAvoids (F : Set (Sigma α)) : Prop :=
+  ∀ (V : Finset (Sigma α)) (τ : S.Srt), (⟨τ, Fresh.fresh V τ⟩ : Sigma α) ∉ F
+
+/-- **So a minted name is outside the set the supply avoids.** -/
+theorem Minted.not_mem {F : Set (Sigma α)} (hF : FreshAvoids F) {p : Sigma α} (hp : Minted p) :
+    p ∉ F := by
+  obtain ⟨τ, x⟩ := p
+  obtain ⟨V, hV⟩ := hp
+  change Fresh.fresh V τ = x at hV
+  subst hV
+  exact hF V τ
+
+end Minted
+
 /-- **A family of fresh variables of given sorts**, pairwise distinct: the computable twin of
 `exists_fresh_family`. Each is minted against the set grown by the ones before it, which is what
 makes them distinct. -/
@@ -95,6 +131,15 @@ theorem freshFam_inj : ∀ {n : Nat} (ss : Fin n → S.Srt) (V : Finset (Sigma �
       | succ j =>
         rw [freshFam_succ_succ, freshFam_succ_succ] at h
         exact congrArg Fin.succ (freshFam_inj (fun k => ss k.succ) _ i j h)
+
+/-- **And every one of them is minted.** -/
+theorem freshFam_minted : ∀ {n : Nat} (ss : Fin n → S.Srt) (V : Finset (Sigma α)) (i : Fin n),
+    Minted (⟨ss i, freshFam V ss i⟩ : Sigma α)
+  | 0, _, _, i => i.elim0
+  | n + 1, ss, V, i => by
+    induction i using Fin.cases with
+    | zero => rw [freshFam_succ_zero]; exact minted_fresh V (ss 0)
+    | succ i => rw [freshFam_succ_succ]; exact freshFam_minted (fun j => ss j.succ) _ i
 
 end Family
 
@@ -172,6 +217,18 @@ theorem freshKeyList_inj : ∀ (V : Finset (Sigma α)) (ps : List (Sigma β)) (q
         exact freshKeyList_inj _ ps q ((List.mem_cons.mp hq).resolve_left hqp) q'
           ((List.mem_cons.mp hq').resolve_left hq'p) h
 
+/-- **And every key's variable is minted** — the keys of the list and the others alike. -/
+theorem freshKeyList_minted : ∀ (V : Finset (Sigma α)) (ps : List (Sigma β)) (q : Sigma β),
+    Minted (⟨q.1, freshKeyList V ps q⟩ : Sigma α)
+  | V, [], q => by rw [freshKeyList_nil]; exact minted_fresh V q.1
+  | V, p :: ps, q => by
+    by_cases h : q = p
+    · subst h
+      rw [freshKeyList_cons_self]
+      exact minted_fresh V q.1
+    · rw [freshKeyList_cons_of_ne ps h]
+      exact freshKeyList_minted _ ps q
+
 end Keyed
 
 /-! ## A fresh renaming
@@ -216,6 +273,17 @@ theorem freshRenList_img : ∀ (V : Finset (Sigma α)) (ps : List (Sigma α))
     · exact ⟨Fresh.fresh V p.1, rfl, Fresh.fresh_notMem V p.1⟩
     · obtain ⟨y, hy, hny⟩ := freshRenList_img _ ps e he
       exact ⟨y, hy, fun hc => hny (Finset.mem_insert_of_mem hc)⟩
+
+/-- **And minted ones.** -/
+theorem freshRenList_minted : ∀ (V : Finset (Sigma α)) (ps : List (Sigma α))
+    (e : (τ : S.Srt) × α τ × Term S α τ), e ∈ freshRenList V ps →
+      ∃ y : α e.1, e.2.2 = Term.var y ∧ Minted (⟨e.1, y⟩ : Sigma α)
+  | _, [], _, he => by simp at he
+  | V, p :: ps, e, he => by
+    rw [freshRenList_cons, List.mem_cons] at he
+    rcases he with rfl | he
+    · exact ⟨Fresh.fresh V p.1, rfl, minted_fresh V p.1⟩
+    · exact freshRenList_minted _ ps e he
 
 /-- **Its domain is the list it was given.** -/
 theorem dom_freshRenList : ∀ (V : Finset (Sigma α)) (ps : List (Sigma α)),
@@ -325,6 +393,30 @@ theorem ruleRen_fresh {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Sr
   exact fun hc => freshRenList_fresh (xVarsFinset Γ) (Term.varList l)
     (Term.mem_varList.mpr hz) hpz (mem_xVarsFinset.mpr hc)
 
+/-- **A variable of the list is sent to a minted name.** -/
+theorem freshRenList_minted_of_mem (V : Finset (Sigma α)) (ps : List (Sigma α)) {p : Sigma α}
+    (hp : p ∈ ps) {q : Sigma α}
+    (hq : q ∈ (Assoc.toSubst (freshRenList V ps) p.1 p.2).varFinset) : Minted q := by
+  cases hf : Assoc.find? (freshRenList V ps) p.1 p.2 with
+  | none =>
+    exact absurd ((dom_freshRenList V ps) ▸ Assoc.not_mem_dom_of_find?_eq_none hf) (by
+      simpa using hp)
+  | some u =>
+    obtain ⟨y, hy, hmy⟩ := freshRenList_minted V ps _ (Assoc.mem_of_find?_eq_some hf)
+    have hy' : u = Term.var y := hy
+    rw [Assoc.toSubst_of_find?_eq_some hf, hy', Term.varFinset_var,
+      Finset.mem_singleton] at hq
+    exact hq ▸ hmy
+
+/-- **So every variable of the copy a rule gets is minted**, which is the half of §4.1's
+reservation the copies are responsible for: they can meet neither a witness nor a variable of
+the rules themselves once the supply avoids those. -/
+theorem ruleRen_minted {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ)
+    {p : Sigma α} (hp : p ∈ (l.subst (ruleRen Γ l)).varFinset) : Minted p := by
+  rw [ruleRen, Term.varFinset_subst, Finset.mem_biUnion] at hp
+  obtain ⟨z, hz, hpz⟩ := hp
+  exact freshRenList_minted_of_mem (xVarsFinset Γ) (Term.varList l) (Term.mem_varList.mpr hz) hpz
+
 end Renaming
 
 /-! ## The instance at the tool's variables
@@ -342,5 +434,28 @@ instance freshNat : Fresh S (fun _ => ℕ) where
     have hle : (V.image fun p => p.2).sup id + 1 ≤ (V.image fun p => p.2).sup id :=
       Finset.le_sup (f := id) h
     omega
+
+/-- **The supply above a finite set of numbers**: one above the largest, the set's own numbers
+counted in. This is the supply the decision runs with, `B` holding the reserved names — the
+witnesses' and the renamed rules' — so that the supply avoids them (`freshNatAbove_avoids`). -/
+@[instance_reducible] def freshNatAbove (B : Finset ℕ) : Fresh S (fun _ => ℕ) where
+  fresh V _ := (B ∪ V.image fun p => p.2).sup id + 1
+  fresh_notMem V _ := by
+    intro hc
+    have h : (B ∪ V.image fun p => p.2).sup id + 1 ∈ B ∪ V.image fun p => p.2 :=
+      Finset.mem_union_right _ (Finset.mem_image_of_mem (fun p => p.2) hc)
+    have hle : (B ∪ V.image fun p => p.2).sup id + 1 ≤ (B ∪ V.image fun p => p.2).sup id :=
+      Finset.le_sup (f := id) h
+    omega
+
+/-- **And it avoids the set's numbers, at every sort.** -/
+theorem freshNatAbove_avoids (B : Finset ℕ) :
+    @FreshAvoids S (fun _ => ℕ) (freshNatAbove B) {p | p.2 ∈ B} := by
+  intro V τ hc
+  have h : (B ∪ V.image fun p => p.2).sup id + 1 ∈ B ∪ V.image fun p => p.2 :=
+    Finset.mem_union_left _ hc
+  have hle : (B ∪ V.image fun p => p.2).sup id + 1 ≤ (B ∪ V.image fun p => p.2).sup id :=
+    Finset.le_sup (f := id) h
+  omega
 
 end Compute
