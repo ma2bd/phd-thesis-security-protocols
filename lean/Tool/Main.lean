@@ -31,10 +31,14 @@ well-formedness and the rules' subterm property — and then the verdict is one 
   checks: convergence, termination, no rule whose left side is a variable and none inventing a
   variable;
 * **stuck**: a `Context-1` phase met a case §4.5's termination argument does not cover as
-  formalised — layer 6e of `PLAN-TOOL.md`, the common case being a `Context-1` step whose rule is
-  new and survives the phase. Nothing is claimed about the problem by the decision, so the
-  **bounded search** of `Compute/Search.lean` is asked next, within the depth and phases given,
-  and its positive answer is sound on its own (`Tool.sol_of_searchFirst`);
+  formalised — layer 6e of `PLAN-TOOL.md`. The case asks its two further readings only when the
+  measure's first component has not moved across the phase, which the search computes
+  (`Compute/NarrTest.lean`); when it has not, the common case is a `Context-1` step whose rule is
+  new, survives the phase and whose cut the source subsumes — where what drops is the third
+  component, the secrets' levels, which the search does not yet compute. Nothing is claimed about
+  the problem by the decision, so the **bounded search** of `Compute/Search.lean` is asked next,
+  within the depth and phases given, and its positive answer is sound on its own
+  (`Tool.sol_of_searchFirst`);
 * **out of fuel**: the rewriting oracle, the one three-valued component left, ran dry; the bounded
   search is asked next as well.
 
@@ -201,8 +205,9 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
         -- sound on its own (`Tool.sol_of_searchFirst`)
         (if v matches .stuck then
           "the decision is stuck — a Context-1 phase met a case §4.5's termination argument " ++
-            "does not cover as formalised: the rule the step added survived the phase, or the " ++
-            "source subsumes the pre-resolved system cut at that rule (PLAN-TOOL.md layer 6e). "
+            "does not cover as formalised: the measure's first component did not move and the " ++
+            "rule the step added survived the phase, or the source subsumes the pre-resolved " ++
+            "system cut at that rule (PLAN-TOOL.md layer 6e). "
         else
           "the decision ran out of fuel — the rewriting oracle ran dry. ") ++
         match searchFirst? fuel depth phases p.rules p.rules (encoded p) with

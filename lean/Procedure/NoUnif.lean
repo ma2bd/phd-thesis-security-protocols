@@ -5314,7 +5314,8 @@ theorem xTermMain_context₁_renClosureInj [Subsingleton ι] [Finite ι] (i : ι
       xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
       ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i)
-    (hknow : ∀ (ρ₀ ν₀ : Subst S α α) (υ : S.Srt) (M₀ : Term S α υ) (v : Val S α ι υ),
+    (hknow : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i →
+      ∀ (ρ₀ ν₀ : Subst S α α) (υ : S.Srt) (M₀ : Term S α υ) (v : Val S α ι υ),
       XItem.know M₀ v ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ →
       XItem.know (M₀.subst ρ₀) (Val.isubst (diag ν₀) v) ∈ Δ' →
@@ -5348,11 +5349,11 @@ theorem xTermMain_context₁_renClosureInj [Subsingleton ι] [Finite ι] (i : ι
     fun heq => le_trans (htail.level (hmid heq).2)
       (xLevelSum_le_context₁_renClosureInj i hR d hRmem hr hrules hsame hunif hwf hwf'₀
         hstrat hYnewDed hnorm₀ (heq₀ (hmid heq).1)),
-    fun heq => xNmatch_le_context₁ i hR hsub (hmid heq).1 hknow hwfΓ₁ hstratΓ₁ hokΓ₁
-      hprio (hmid heq).2, fun heq hnm => ?_⟩
+    fun heq => xNmatch_le_context₁ i hR hsub (hmid heq).1 (hknow heq) hwfΓ₁ hstratΓ₁
+      hokΓ₁ hprio (hmid heq).2, fun heq hnm => ?_⟩
   rcases hsuppl (exists_matcher_context₁_renClosureInj
-        i hR hproper hRmem hrules hunif hsub (hmid heq).1 hknow
-      hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (hmid heq).2 hnm) with hs | hlt
+        i hR hproper hRmem hrules hunif hsub (hmid heq).1
+      (hknow heq) hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (hmid heq).2 hnm) with hs | hlt
   · exact htailpre.nres.trans (xNres_le_context₁ d
       (himg_of_supp_lsVars d i hs hqfresh hrules hunif) hrules hunif hr)
   · exact le_of_lt (lt_of_le_of_lt htailpre.nres hlt)
@@ -5401,7 +5402,8 @@ theorem xTermMain_context₁ [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Fini
       xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
       ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i)
-    (hknow : ∀ (ρ₀ ν₀ : Subst S α α) (υ : S.Srt) (M₀ : Term S α υ) (v : Val S α ι υ),
+    (hknow : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i →
+      ∀ (ρ₀ ν₀ : Subst S α α) (υ : S.Srt) (M₀ : Term S α υ) (v : Val S α ι υ),
       XItem.know M₀ v ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ →
       XItem.know (M₀.subst ρ₀) (Val.isubst (diag ν₀) v) ∈ Δ' →
@@ -5435,10 +5437,10 @@ theorem xTermMain_context₁ [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Fini
     fun heq => le_trans (htail.level (hmid heq).2)
       (xLevelSum_le_context₁ i hR d hRmem hr hrules hsame hunif hwf hwf'₀ hstrat hYnewDed
         hnorm₀ (heq₀ (hmid heq).1)),
-    fun heq => xNmatch_le_context₁ i hR hsub (hmid heq).1 hknow hwfΓ₁ hstratΓ₁ hokΓ₁
-      hprio (hmid heq).2, fun heq hnm => ?_⟩
-  rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif hsub (hmid heq).1 hknow
-      hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (hmid heq).2 hnm) with hs | hlt
+    fun heq => xNmatch_le_context₁ i hR hsub (hmid heq).1 (hknow heq) hwfΓ₁ hstratΓ₁
+      hokΓ₁ hprio (hmid heq).2, fun heq hnm => ?_⟩
+  rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif hsub (hmid heq).1
+      (hknow heq) hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (hmid heq).2 hnm) with hs | hlt
   · exact htailpre.nres.trans (xNres_le_context₁ d
       (himg_of_supp_lsVars d i hs hqfresh hrules hunif) hrules hunif hr)
   · exact le_of_lt (lt_of_le_of_lt htailpre.nres hlt)
@@ -5647,7 +5649,7 @@ theorem measT_lt_or_cut_context₁_renClosureInj [Nonempty ι] [Subsingleton ι]
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -5693,9 +5695,10 @@ theorem measT_lt_or_cut_context₁_renClosureInj [Nonempty ι] [Subsingleton ι]
       ++ xRecordsFo xs μ) ∧ p ∉ xVars Δ)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨
-      ∃ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
-        Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = (xDropSlack Γ₁).length ∧
-        XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂) := by
+      (xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i ∧
+        ∃ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
+          Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = (xDropSlack Γ₁).length ∧
+          XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) := by
   have hprio : XPrioStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ) Δ' :=
     hphase.toPrioStar.trans hdis.toPrioStar
@@ -5724,7 +5727,7 @@ theorem measT_lt_or_cut_context₁_renClosureInj [Nonempty ι] [Subsingleton ι]
     have h2 := (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hprio).pre.narr
     rcases hsuppl (exists_matcher_context₁_renClosureInj
         i hR hproper hRmem hrules hunif hsub (by omega)
-        (know_of_context₁ d hμfix hadded)
+        (know_of_context₁ d hμfix (hadded hn))
         hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (by omega) hnm) with hs | hlt
     · exact himg_of_supp_lsVars d i hs hqfresh hrules hunif
     · -- the step dropping the fifth component is the unifier's other branch, which the phase
@@ -5766,12 +5769,12 @@ theorem measT_lt_or_cut_context₁_renClosureInj [Nonempty ι] [Subsingleton ι]
   refine measT_lt_or_of_main (Z := Z) (Cst := Cst) i
     (xTermMain_context₁_renClosureInj
         i hR d hRmem hr hrules hsame hunif hproper hqfresh hsuppl hwf hstrat
-      hYnewDed hnorm hsub hwf'₀ hnorm₀ heq₀ (know_of_context₁ d hμfix hadded) hwfΓ₁ hstratΓ₁
-      hokΓ₁ hprio)
+      hYnewDed hnorm hsub hwf'₀ hnorm₀ heq₀ (fun hn => know_of_context₁ d hμfix (hadded hn))
+      hwfΓ₁ hstratΓ₁ hokΓ₁ hprio)
     (fun hn _ _ hnm hres => ?_) fun hn _ _ hnm hres => ?_
   · obtain ⟨ρ₀, ρ, σ, V', hrun, hok, hinv, hagree⟩ := hdata hn hnm hres
     exact xQadd_le_context₁ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew
-      (hμnres hn hnm hres) hrw (fun hc => hadded ρ₀ Term.idSubst (by rwa [isubst_diag_id])) hpreΓ
+      (hμnres hn hnm hres) hrw (fun hc => hadded hn ρ₀ Term.idSubst (by rwa [isubst_diag_id])) hpreΓ
       hwfΓ₁ hwfΔ hrun hok hdis hpreΔ hnodupΔ hstrat hsep hZres hRres
   obtain ⟨ρ₀, ρ, σ, V', hrun, hok, hinv, hagree⟩ := hdata hn hnm hres
   obtain ⟨-, hsub0, hded0, hcov6⟩ :=
@@ -5781,8 +5784,8 @@ theorem measT_lt_or_cut_context₁_renClosureInj [Nonempty ι] [Subsingleton ι]
   exact (arity_eq_or_xSar_lt_context₁ d hrules hunif hsupp hxs hqfresh hYnew
     (hμnres hn hnm hres) hpreΓ
     hwfΓ₁ hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat).imp_left fun harity =>
-    exists_cut_xSubsumes_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
-      hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity
+    ⟨hn, exists_cut_xSubsumes_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
+      hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity⟩
 
 
 /-- **The thesis' form**, at the target of the `Discard` that removes the rule the step added:
@@ -5812,7 +5815,7 @@ theorem measT_lt_or_subsumes_context₁_renClosureInj [Nonempty ι] [Subsingleto
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -5860,15 +5863,16 @@ theorem measT_lt_or_subsumes_context₁_renClosureInj [Nonempty ι] [Subsingleto
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
-    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨ XSubsumes (Γ₁ ++ Γ₂) Δ'' := by
+    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨
+      (xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i ∧ XSubsumes (Γ₁ ++ Γ₂) Δ'') := by
   rcases measT_lt_or_cut_context₁_renClosureInj i hR hsubt hC d hproper hRmem hr hrules hsame
       hunif hsupp hxs hqfresh hYnew hμfix hsuppl hadded hresΓ hwf hstrat hnorm hsub hwf'₀ hnorm₀
       heq₀ hwfΓ₁ hstratΓ₁ hokΓ₁ hphase hdis hwfΔ hresΔ hsep hZres hRres hzone with
-    hlt | ⟨Λ₁', Λ₂', υ', M', t', hΔ, hlen', hsub'⟩
+    hlt | ⟨hn, Λ₁', Λ₂', υ', M', t', hΔ, hlen', hsub'⟩
   · exact Or.inl hlt
   · obtain ⟨rfl, -, rfl⟩ := cut_unique rfl rfl (hcut.symm.trans hΔ) (hlen.trans hlen'.symm)
     rw [hcut']
-    exact Or.inr (xSubsumes_cons_slack_mid hsub' rfl)
+    exact Or.inr ⟨hn, xSubsumes_cons_slack_mid hsub' rfl⟩
 
 /-- **`lem:term_princ`'s `Context-1` case** (procedure.tex:7066–7345), the case the thesis spends
 two pages on: either the measure drops across the step and its priority phase, or the target of the
@@ -5910,7 +5914,7 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -5958,7 +5962,8 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
-    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨ XSubsumes (Γ₁ ++ Γ₂) Δ'' := by
+    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨
+      (xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i ∧ XSubsumes (Γ₁ ++ Γ₂) Δ'') := by
   have hprio : XPrioStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ) Δ' :=
     hphase.toPrioStar.trans hdis.toPrioStar
@@ -5986,7 +5991,7 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
     have h1 := xNarr_le_of_context₁ (R := R) (i := i) d Ys rcp rcp' hr hnorm
     have h2 := (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hprio).pre.narr
     rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif hsub (by omega)
-        (know_of_context₁ d hμfix hadded)
+        (know_of_context₁ d hμfix (hadded hn))
         hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (by omega) hnm) with hs | hlt
     · exact himg_of_supp_lsVars d i hs hqfresh hrules hunif
     · -- the step dropping the fifth component is the unifier's other branch, which the phase
@@ -6025,14 +6030,14 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
     obtain ⟨-, -, hded0, -⟩ :=
       context₁_readings_free d hrules hunif hsupp hxs hqfresh hYnew (hμnres hn hnm hres)
     exact exists_noUnif_data i hwfΓ₁ hphase (by omega) hded0 hresΓ
-  refine measT_lt_or_subsumes_of_main (Z := Z) (Cst := Cst) i
+  refine measT_lt_or_of_main (Z := Z) (Cst := Cst) i
     (xTermMain_context₁ i hR d hRmem hr hrules hsame hunif hproper hqfresh hsuppl hwf hstrat
-      hYnewDed hnorm hsub hwf'₀ hnorm₀ heq₀ (know_of_context₁ d hμfix hadded) hwfΓ₁ hstratΓ₁
-      hokΓ₁ hprio)
+      hYnewDed hnorm hsub hwf'₀ hnorm₀ heq₀ (fun hn => know_of_context₁ d hμfix (hadded hn))
+      hwfΓ₁ hstratΓ₁ hokΓ₁ hprio)
     (fun hn _ _ hnm hres => ?_) fun hn _ _ hnm hres => ?_
   · obtain ⟨ρ₀, ρ, σ, V', hrun, hok, hinv, hagree⟩ := hdata hn hnm hres
     exact xQadd_le_context₁ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew
-      (hμnres hn hnm hres) hrw (fun hc => hadded ρ₀ Term.idSubst (by rwa [isubst_diag_id])) hpreΓ
+      (hμnres hn hnm hres) hrw (fun hc => hadded hn ρ₀ Term.idSubst (by rwa [isubst_diag_id])) hpreΓ
       hwfΓ₁ hwfΔ hrun hok hdis hpreΔ hnodupΔ hstrat hsep hZres hRres
   obtain ⟨ρ₀, ρ, σ, V', hrun, hok, hinv, hagree⟩ := hdata hn hnm hres
   obtain ⟨-, hsub0, hded0, hcov6⟩ :=
@@ -6042,8 +6047,8 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
   exact (arity_eq_or_xSar_lt_context₁ d hrules hunif hsupp hxs hqfresh hYnew
     (hμnres hn hnm hres) hpreΓ
     hwfΓ₁ hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat).imp_left fun harity =>
-    xSubsumes_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
-      hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity hcut hcut' hlen
+    ⟨hn, xSubsumes_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
+      hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity hcut hcut' hlen⟩
 
 end Context1Princ
 

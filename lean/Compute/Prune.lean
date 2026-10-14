@@ -1448,22 +1448,21 @@ theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ :
   split
   case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
   case isFalse =>
+    refine Ver.joinList_ne_unsat_of_mem
+      (List.mem_map.mpr ⟨⟨Γ₂, hΓ₂⟩, List.mem_attach _ _, rfl⟩) ?_
+    unfold ctx₁End
     split
     · split
-      case isTrue => simp [Ver.silent]
-      case isFalse =>
-        refine Ver.joinList_ne_unsat_of_mem
-          (List.mem_map.mpr ⟨⟨Γ₂, hΓ₂⟩, List.mem_attach _ _, rfl⟩) ?_
-        dsimp only
-        split
+      · split
+        case isTrue => simp [Ver.silent]
+        case isFalse =>
+          split
+          case isTrue => exact hrec _ _
+          case isFalse => simp [Ver.silent]
+      · split
         case isTrue => exact hrec _ _
         case isFalse => simp [Ver.silent]
-    · refine Ver.joinList_ne_unsat_of_mem
-        (List.mem_map.mpr ⟨⟨Γ₂, hΓ₂⟩, List.mem_attach _ _, rfl⟩) ?_
-      dsimp only
-      split
-      case isTrue => exact hrec _ _
-      case isFalse => simp [Ver.silent]
+    · exact hrec _ _
 
 /-- **The induction**: a literal chain of `n` phases from a `Discard`-run end to a resolved system
 puts a `Discard`-run end the search does not answer `unsat` at into the same run. -/

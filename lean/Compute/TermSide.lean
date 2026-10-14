@@ -268,7 +268,7 @@ theorem xTermSide_context₁_of_prem {R : Rules S α} (i : ι) {Γ₁ Γ₂ Δ �
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hprem : XContext₁Prem R Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)

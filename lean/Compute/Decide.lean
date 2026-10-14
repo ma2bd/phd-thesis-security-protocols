@@ -1,4 +1,5 @@
 import Compute.TermSide
+import Compute.NarrTest
 import Compute.SubsumeTest
 import Compute.Names
 import Compute.Complete
@@ -33,8 +34,11 @@ system `Λ`, and that is soundness (`Good`), carried with the verdict (`Ver`) so
 where the derivation is built. `unsat` says every phase was explored or pruned — the claim that the
 system has no solution rests on layer 6b. `outOfFuel` is the rewriting oracle's third value: the
 unifier always answers (`unifyT`), so only `resolvedTest?` can run dry. And `stuck` is where §4.5's
-`Context-1` case asks for something the search cannot see established: that the rule the step added
-is gone by the phase's end or was there already (`hadded`, decided by `addedTest`), and — when the
+`Context-1` case asks for something the search cannot see established. The case asks it only when
+the **first component** of the measure has not moved across the phase, and the search computes that
+component (`narrFinset`, `Compute/NarrTest.lean`): when it dropped, the measure dropped and the
+search recurses; when it did not, the case reads two things more — that the rule the step added is
+gone by the phase's end or was there already (`hadded`, decided by `addedTest`), and — when the
 source subsumes the cut — that the phase may be pruned, which the thesis' clause (3) on the order of
 `Discard` steps secures (procedure.tex:7212–7217) and the development does not yet prove
 (`PLAN-TOOL.md`, layer 6e). A `stuck` verdict claims nothing; it marks a case the formalisation has
@@ -690,6 +694,15 @@ theorem SearchInv.phase (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ' : XSyst
 
 end PhaseInv
 
+/-- **The first component, read by the search**: `narrFinset`'s cardinality at the input's rules is
+`narr` at the data's renamed copy, the two closures being one and the component not reading the
+closure. -/
+theorem xNarr_data_eq_card [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    [Fresh S α] [Inhabited ι] {R₀ : RuleList S α} {F : Set (Sigma α)} (D : TermData R₀ F)
+    (Γ : XSystem S α ι) :
+    xNarr D.R Γ default = (narrFinset R₀ Γ default).card := by
+  rw [← xNarr_renClosureInj (R := D.R), D.clos, xNarr_renClosureInj, card_narrFinset]
+
 section PhaseDrop
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
@@ -712,18 +725,24 @@ theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ
   rw [← subsumesTest_iff, hstop] at hsub
   exact Bool.false_ne_true hsub
 
-/-- **And along a `Context-1` phase**, the stopping condition tested at the pre-resolved system
-and at its cut before the item standing where the block's rule was inserted, the rule's survival
-tested at the end. -/
+/-- **And along a `Context-1` phase**: the stopping condition tested at the pre-resolved system
+and, only when the first component has not moved — which the search computes — at the cut before
+the item standing where the block's rule was inserted, together with the rule's survival at the
+phase's end. When the first component dropped nothing more is asked, the measure dropping with
+it. -/
 theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ Θ Δ Δ' : XSystem S α ι}
     {it : XItem S α ι} (hΓ : SearchInv F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ)
     (hΔ : Δ ∈ preSat fuel Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subsumesTest Γ Δ = false)
-    (hcut : ∀ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι),
-      ruleCut (xDropSlack c₁).length Δ = some (Λ₁, jt, Λ₂) → subsumesTest Γ (Λ₁ ++ Λ₂) = false)
-    (hadd : addedTest Γ it Δ' = true) :
+    (hcond : (narrFinset R₀ Δ' default).card = (narrFinset R₀ Γ default).card →
+      (∀ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι),
+        ruleCut (xDropSlack c₁).length Δ = some (Λ₁, jt, Λ₂) →
+          subsumesTest Γ (Λ₁ ++ Λ₂) = false) ∧
+      addedTest Γ it Δ' = true) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
+  have hcond' := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default) =>
+    hcond (by rw [← xNarr_data_eq_card D, ← xNarr_data_eq_card D]; exact hn)
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
@@ -737,12 +756,12 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ �
     (fun p hp q hq => (hprem.hμimg p hp q hq).1)
     (fun hinst => suppl_or_xNres_lt_context₁ default d (hprem.hmgu default) hprem.hunif
       hprem.hsupp hprem.hxs hprem.hrules hprem.hqfresh hprem.hr (hprem.hμfix default) hinst)
-    (hadded_of_addedTest hadd) hΓ.ok hΓ.pre (hΓ.ok.mainStep hmain)
+    (fun hn => hadded_of_addedTest (hcond' hn).2) hΓ.ok hΓ.pre (hΓ.ok.mainStep hmain)
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)) hΔ
       hΔ')
-    hphase hresΔ (discardAll_sound hΔ') hzone fun Λ₁ Λ₂ υ₀ M t hΔeq hlen hsub => ?_
+    hphase hresΔ (discardAll_sound hΔ') hzone fun hn Λ₁ Λ₂ υ₀ M t hΔeq hlen hsub => ?_
   have hrc := ruleCut_eq_some hΔeq hlen
-  have hfalse := hcut Λ₁ Λ₂ _ hrc
+  have hfalse := (hcond' hn).1 Λ₁ Λ₂ _ hrc
   rw [← subsumesTest_iff, hfalse] at hsub
   exact Bool.false_ne_true hsub
 
@@ -819,45 +838,57 @@ def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ
           Ver.ofPhase hΓ.pre hstep hrun.1 hrun.2 hdis (rec z.1 hinv hlt)))
     else Ver.silent .stuck fun _ h => nomatch h)
 
-/-- **One `Context-1` phase**: the same, with the stopping condition tested as well at the cut the
-case reads — `stuck` if the source subsumes the cut, pruning there being complete only through
-clause (3) of the thesis' standard derivations, which is layer 6e's business — and the rule's
-survival tested at every system the phase ends at. -/
+/-- **One end of a `Context-1` phase's `Discard` run.** The first component is computed at the end
+and at the source (`narrFinset`): if it dropped, the measure dropped and the search recurses; if
+not, `lem:term_princ`'s two further readings decide — the cut the source must not subsume, `stuck`
+if it does, pruning there being complete only through clause (3) of the thesis' standard
+derivations (layer 6e), and the rule's survival (`addedTest`), `stuck` when it survives. -/
+def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ) (rec : Rec D E fuel Γ)
+    (x : {x // x ∈ stepContext₁Data fuel R₀ Γ}) (y : {y // y ∈ preSat fuel x.1.2.2})
+    (hsub : subsumesTest Γ y.1 = false) (z : {z // z ∈ discardAll y.1}) : Ver E R₀ fuel Γ :=
+  if hnarr : (narrFinset R₀ z.1 default).card = (narrFinset R₀ Γ default).card then
+    match hrc : ruleCut (xDropSlack x.1.1).length y.1 with
+    | some (Λ₁, _, Λ₂) =>
+      if hcut : subsumesTest Γ (Λ₁ ++ Λ₂) = true then Ver.silent .stuck fun _ h => nomatch h
+      else if hadd : addedTest Γ x.1.2.1 z.1 = true then
+        Ver.ofPhase hΓ.pre
+          (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
+          (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound z.2)
+          (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2 z.2)
+            (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun _ =>
+              ⟨fun Λ₁' Λ₂' jt' h => by
+                rw [hrc, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
+                obtain ⟨rfl, -, rfl⟩ := h
+                exact Bool.eq_false_iff.mpr hcut, hadd⟩))
+      else Ver.silent .stuck fun _ h => nomatch h
+    | none =>
+      if hadd : addedTest Γ x.1.2.1 z.1 = true then
+        Ver.ofPhase hΓ.pre
+          (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
+          (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound z.2)
+          (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2 z.2)
+            (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun _ =>
+              ⟨fun Λ₁' Λ₂' jt' h => by
+                rw [hrc] at h
+                exact absurd h (by simp), hadd⟩))
+      else Ver.silent .stuck fun _ h => nomatch h
+  else
+    Ver.ofPhase hΓ.pre
+      (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
+      (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound z.2)
+      (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2 z.2)
+        (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun h => absurd h hnarr))
+
+/-- **One `Context-1` phase**: the pre-resolution rules to saturation, the stopping condition
+tested at the pre-resolved system, and every end of a `Discard` run from there (`ctx₁End`). -/
 def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ)
     (rec : Rec D E fuel Γ) : Ver E R₀ fuel Γ :=
   Ver.joinList ((stepContext₁Data fuel R₀ Γ).attach.map
       fun (x : {x // x ∈ stepContext₁Data fuel R₀ Γ}) =>
     Ver.joinList ((preSat fuel x.1.2.2).attach.map fun (y : {y // y ∈ preSat fuel x.1.2.2}) =>
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
-      else
-        match hrc : ruleCut (xDropSlack x.1.1).length y.1 with
-        | some (Λ₁, _, Λ₂) =>
-          if hcut : subsumesTest Γ (Λ₁ ++ Λ₂) = true then Ver.silent .stuck fun _ h => nomatch h
-          else Ver.joinList ((discardAll y.1).attach.map fun (z : {z // z ∈ discardAll y.1}) =>
-            if hadd : addedTest Γ x.1.2.1 z.1 = true then
-              Ver.ofPhase hΓ.pre
-                (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
-                (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound z.2)
-                (rec z.1
-                  (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2 z.2)
-                  (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 (Bool.eq_false_iff.mpr hsub)
-                    (fun Λ₁' Λ₂' jt' h => by
-                      rw [hrc, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
-                      obtain ⟨rfl, -, rfl⟩ := h
-                      exact Bool.eq_false_iff.mpr hcut) hadd))
-            else Ver.silent .stuck fun _ h => nomatch h)
-        | none => Ver.joinList ((discardAll y.1).attach.map fun (z : {z // z ∈ discardAll y.1}) =>
-            if hadd : addedTest Γ x.1.2.1 z.1 = true then
-              Ver.ofPhase hΓ.pre
-                (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
-                (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound z.2)
-                (rec z.1
-                  (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2 z.2)
-                  (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 (Bool.eq_false_iff.mpr hsub)
-                    (fun Λ₁' Λ₂' jt' h => by
-                      rw [hrc] at h
-                      exact absurd h (by simp)) hadd))
-            else Ver.silent .stuck fun _ h => nomatch h)))
+      else Ver.joinList ((discardAll y.1).attach.map fun (z : {z // z ∈ discardAll y.1}) =>
+        ctx₁End D Γ hΓ rec x y (Bool.eq_false_iff.mpr hsub) z)))
 
 /-- **The search from a pre-resolved system**, by well-founded recursion on §4.5's measure read at
 the data `D`: the resolvedness test, and if it fails one phase of each enumerated main step — the

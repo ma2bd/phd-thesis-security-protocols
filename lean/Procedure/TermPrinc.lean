@@ -393,7 +393,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -409,7 +409,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length)
-    (hstop : ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
+    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -432,7 +432,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
     (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
       hconv.mid.rules rule hrl p hp⟩)
-    hzone hcut hcut' hlen).resolve_right hstop
+    hzone hcut hcut' hlen).resolve_right fun ⟨hn, hs⟩ => hstop hn hs
 
 /-- **And `Context-1`'s, with the stopping condition tested at a cut the search computes**: the
 pre-resolved system the phase reaches, cut at the item standing where the block's rule was
@@ -460,7 +460,7 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -473,7 +473,8 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
       ++ xRecordsFo xs μ) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
-    (hstop : ∀ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
+    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i →
+      ∀ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xDropSlack Λ₁).length = (xDropSlack Γ₁).length →
       ¬ XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
@@ -498,7 +499,8 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
     (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
       hconv.mid.rules rule hrl p hp⟩)
-    hzone).resolve_right fun ⟨Λ₁, Λ₂, υ₀, M, t, h₁, h₂, h₃⟩ => hstop Λ₁ Λ₂ υ₀ M t h₁ h₂ h₃
+    hzone).resolve_right fun ⟨hn, Λ₁, Λ₂, υ₀, M, t, h₁, h₂, h₃⟩ =>
+      hstop hn Λ₁ Λ₂ υ₀ M t h₁ h₂ h₃
 
 
 /-- **`lem:term_princ`'s `Context-1` case, assembled** (procedure.tex:7066–7345): the measure drops
@@ -540,7 +542,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -556,7 +558,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length)
-    (hstop : ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
+    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -578,7 +580,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
     (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
       hconv.mid.rules rule hrl p hp⟩)
-    hzone hcut hcut' hlen).resolve_right hstop
+    hzone hcut hcut' hlen).resolve_right fun ⟨hn, hs⟩ => hstop hn hs
 
 end Cases
 
@@ -742,7 +744,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
           xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
             < xNres (Γ₁ ++ Γ₂))
-      (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+      (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
         XItem.know ((d.ctx.subst rcp').subst ρ₁)
             (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
         XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -791,9 +793,10 @@ theorem measT_lt_of_phase_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subter
       exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
         (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
         hqfresh
-        hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
+        hYnew hμimg hsuppl (fun hn => hadded (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]))
+        hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl)
-        (hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep))
+        fun _ => hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep)
 
 
 /-- **The same, with the stopping condition tested where the phase spends it**: at the system the
@@ -828,8 +831,9 @@ theorem measT_lt_of_phase_tested (i : ι) (hR : R.Finite) (hsubt : SubtermProper
       exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
         (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
         hqfresh
-        hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
-        (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl) hstop''
+        hYnew hμimg hsuppl (fun hn => hadded (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]))
+        hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
+        (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl) fun _ => hstop''
 
 /-- **The same, with the stopping condition tested at the pre-resolved system alone**, for a step
 that adds no rule: that rules the `Context-1` case out, the one reading that spends the condition
@@ -898,7 +902,7 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
         hqfresh
         hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl)
-        (hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep))
+        fun _ => hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep)
 
 /-! ## `prop:terminaison`'s first half: the phases are well founded
 
@@ -1040,7 +1044,7 @@ theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem
     (hmgu : ∀ j : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 j, q.2⟩ : Rule S α)))
     (hμfix : ∀ j : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 j) →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -1371,7 +1375,7 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -1447,12 +1451,15 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     · refine Or.inr ?_
       rw [← hΘ, ← xRen_append, xNres_ren hinv, xNres_ren hinv]
       exact hlt
-  · intro ρ₁ ν₁ hmem
+  · intro hn ρ₁ ν₁ hmem
+    have hn' : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i := by
+      rw [← xNarr_ren hinv Δ', ← xNarr_ren hinv (Γ₁ ++ Γ₂), xRen_append]
+      exact hn
     rw [hctx, hval] at hmem
     rw [hctx, hval]
     obtain ⟨M₀, t₀, hit, hM, ht⟩ := exists_know_of_mem_xRen hmem
     rw [← xRen_append]
-    refine mem_xRen_of_mem (hadded (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst)
+    refine mem_xRen_of_mem (hadded hn' (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst)
       (fun υ y => (ν₁ υ (ρ υ y)).subst σ.toSubst) ?_)
     have hM₀ : (d.ctx.subst rcp').subst (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst) = M₀ := by
       rw [subst_comp_ren_inv ρ₁, hM, Term.subst_ren_ren hinv.left]
@@ -1674,7 +1681,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
       rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif
           (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) hnarrstep
           (know_of_context₁ d (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq)
-            hadded)
+            (hadded hnarr))
           hoktgt.wf hoktgt.strat hoktgt.nps (hphase.toPrioStar.trans hdis.toPrioStar)
           (by omega) hnmatch) with hs | hlt
       · exact hs
@@ -1727,7 +1734,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
           simp only [XItem.know.injEq] at heq
           obtain ⟨-, hMM, -⟩ := heq
           obtain rfl := eq_of_heq hMM
-          have hGamma := hadded ρ₀ Term.idSubst (by rwa [isubst_diag_id])
+          have hGamma := hadded hnarr ρ₀ Term.idSubst (by rwa [isubst_diag_id])
           intro w hw
           have hmem : (⟨τ₀, (Val.isubst (diag μ) (fun _ : ι => r)) i⟩ : STerm S α) ∈
               xSt (Γ₁ ++ Γ₂) i :=

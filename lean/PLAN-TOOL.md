@@ -990,7 +990,31 @@ discardable, by a recipe `N ⪯ M'σ₂` built from `Secr`, `ℓ` and `lem:inv_d
 clause (3) of a standard derivation discards it first — which gives (i) and makes (ii) empty. That
 argument is the one piece of §4.5 the development has not formalised; until it is, `stuck` is the
 honest verdict for a `Context-1` phase whose added rule is new and survives, which is the common
-case, so the decision answers `exhausted` only on inputs whose `Context-1` steps all loop.
+case, so the decision answers `unsatisfiable` only on inputs whose `Context-1` steps all loop.
+
+*First step taken: the readings are asked only where the measure spends them.* `hadded` and the
+cut test enter the measure proof only in the branch where the **first component** has not moved
+(`know_of_context₁` is spent in `XTermMain.nmatch` and `.nres`, both conditional on `narr`
+equality, and in the `qadd` and `sar` branches of the cascade), so both hypotheses are now
+conditional on `xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i` — through `xTermMain_context₁`,
+`measT_lt_or_cut_context₁_renClosureInj` (whose right branch now carries the equality),
+`measT_lt_context₁_cut_renClosureInj`, `XTermSide.context₁` and its renaming lemma (`xNarr_ren`)
+— and the search computes that component (`Compute/NarrTest.lean`: `narrFinset`, `card_narrFinset`,
+with `closedRedTest` deciding `ClosedRed` through `step?`): a `Context-1` phase whose first
+component dropped is recursed into with nothing asked (`ctx₁End`). On `examples/decrypt.txt` this
+is **not** yet enough, and a trace says why: at the first phase `narr` is `1` on both sides (the
+constraint's own variable, `Constrain` firing only the next phase), the cut is subsumed and the
+added rule survives — exactly the thesis' all-equal reading — while the component that drops is
+the **third**, `ℓ`: `n1` was a secret and `dec(w0,w1)` makes it visible. So the next step is to
+condition the two readings on the first *three* components (the structure the cascade reads them
+in, `XTermMain`'s `nmatch` and `nres` fields taking `c` and `ℓ` equality as premises, which the
+lexicographic order grants) and to compute `ℓ`: the secrets are a finite set with three decidable
+clauses, the recipes `deduce` lists are **all** of them (`deduce_complete`), so each level is a
+minimum over that list of `max (maxar N + 1) (maxpar N)`, capped at `k₀ + 1`. With that the
+decision answers `found` on `decrypt.txt` by itself; what `stuck` then still covers is the branch
+where the three components agree, which is where the thesis' clause (3) is spent — the policy of
+discarding the added rule first, to be imposed on the search's `Discard` runs and carried by the
+completeness construction, after which the cut subsumed prunes by 6b's own argument.
 
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed
