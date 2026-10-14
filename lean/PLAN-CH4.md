@@ -8472,6 +8472,19 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    (`PLAN-TOOL.md`, layer 6c): the reservations were to be enforced by the enumerators' name supply,
    and no supply can constrain the runs a *semantic* closure quantifies over.
 
+161. **`XTermSide.context₁`'s position clause `hlen` quantified over every rule of the pre-resolved
+   system, and that made it unsatisfiable as soon as the system held two.** The clause read
+   `∀ Λ₁ Λ₂ M₀ t₀, Δ = Λ₁ ++ know M₀ t₀ :: Λ₂ → (xDropSlack Λ₁).length = (xDropSlack Γ₁).length`:
+   *every* decomposition of `Δ` at a rule has the prefix's non-slack length — two rules at two
+   positions cannot both. What the measure lemma spends is the clause at the `Discard` the bundle
+   carries (`hcut`), and only there. It is now stated at that `Discard`'s own decomposition — the
+   two decompositions, of `Δ` at the rule and of `Δ''` at the equation it becomes, pin the
+   position — and the renaming lemma carries the second decomposition through `xRen`'s
+   injectivity. Found while building the search's recursion (`PLAN-TOOL.md`, layer 6f): the
+   search has to *produce* the bundle for the `Context-1` phases it takes, and the clause as
+   written could not be produced at any system with a second rule. Same shape as finding 160, and
+   found the same way: a hypothesis nobody had ever had to discharge.
+
    **What the proofs spend is the reservation at the systems the derivation passes through**, and
    nothing more: `measT_lt_relate` and the four `Context` lemmas read `XResvd` at the step's target
    (`hconv.resvd _ (.refl _)`) and at the pre-resolved system the pre-run ends at

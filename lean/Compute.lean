@@ -19,4 +19,5 @@ import Compute.Assoc
 import Compute.Search
 import Compute.SubsumeTest
 import Compute.Names
+import Compute.TermSide
 import Compute.Smoke

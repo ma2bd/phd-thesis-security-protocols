@@ -653,8 +653,9 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
       (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
       (hcut : XDiscardStep Δ Δ'')
-      (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ : Term S α υ₀)
+      (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
         (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
+        Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N₀ M₀ :: Λ₂ →
         (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
       XTermSide R i (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
@@ -696,9 +697,44 @@ theorem measT_lt_of_phase_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subter
         (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
         hqfresh
         hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
-        (hlen Λ₁ Λ₂ υ₀ M t rfl)
+        (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl)
         (hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep))
 
+
+/-- **The same, with the stopping condition tested where the phase spends it**: at the system the
+pre-resolution run reaches and at the one-step `Discard` targets of that system. These are the two
+tests a search makes, the universal form over every priority run being what §4.5 states and not
+what its proof uses. -/
+theorem measT_lt_of_phase_tested (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ Θ Δ Δ' : XSystem S α ι}
+    (hside : XTermSide (renClosureInj R) i Γ Θ Δ Δ')
+    (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
+    (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
+    (hdis : XDiscardStar Δ Δ')
+    (hstopΔ : ¬ XSubsumes Γ Δ)
+    (hstopD : ∀ Δ'' : XSystem S α ι, XDiscardStep Δ Δ'' → ¬ XSubsumes Γ Δ'') :
+    measT R Z Cst Δ' i < measT R Z Cst Γ i := by
+  cases hside with
+  | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
+    exact measT_lt_narrowing_of_phase i hR hnar (xNarrSet_renClosureInj Γ i ▸ ht₀)
+      hsupp (hrm.imp id closedRed_renClosureInj_iff.mp) hoktgt hphase hdis
+  | constrain hmgu hsupp =>
+    exact measT_lt_constrain_of_phase i hR hsupp hoktgt hphase hdis
+  | relate X₀ hrule hX₀ =>
+    exact measT_lt_relate i hR hsubt hC hok hresΓ hrule hX₀ hconv hphase hresΔ hdis hstopΔ
+  | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
+    exact measT_lt_context₂_renClosureInj i hR hsubt hC d hproper hRmem hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hok hresΓ hoktgt hconv hphase hresΔ hdis hzone hstopΔ
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+    have hstop'' := hstopD Δ'' hcut
+    cases hcut with
+    | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
+      exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
+        (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
+        hqfresh
+        hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
+        (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl) hstop''
 
 /-- **`lem:term_princ`** (procedure.tex:6889–6910): along one phase of a standard derivation — a
 main rule on a system saturated for the priority rules, then the priority rules until the system is
@@ -738,7 +774,7 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
       exact measT_lt_context₁ i hR hsubt hC d hproper hRmem hr hrules hsame hunif hsupp hxs
         hqfresh
         hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
-        (hlen Λ₁ Λ₂ υ₀ M t rfl)
+        (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl)
         (hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep))
 
 /-! ## `prop:terminaison`'s first half: the phases are well founded
@@ -887,8 +923,9 @@ theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : XDiscardStep Δ Δ'')
-    (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ : Term S α υ₀)
+    (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
       (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
+      Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N₀ M₀ :: Λ₂ →
       (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
     XTermSide R i (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
@@ -1217,8 +1254,9 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : XDiscardStep Δ Δ'')
-    (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ : Term S α υ₀)
+    (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
       (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
+      Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N₀ M₀ :: Λ₂ →
       (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
     XTermSide R i (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
@@ -1305,16 +1343,41 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     obtain ⟨p₀, hp₀, rfl⟩ := hp
     rw [nPars_xRen, ← xRen_append, dedLevel_xRen hinv.injective]
     exact hzone p₀ hp₀
-  · intro Λ₁ Λ₂ υ₀ M₀ t₀ hdec
-    rw [xRen] at hdec
+  · intro Λ₁ Λ₂ υ₀ M₀ N₀ t₀ hdec hdec''
+    rw [xRen] at hdec hdec''
     obtain ⟨A, B, hAB, hA, hB⟩ := List.map_eq_append_iff.mp hdec
-    obtain ⟨a, B', hB', ha, -⟩ := List.map_eq_cons_iff.mp hB
+    obtain ⟨a, B', hB', ha, hB'Λ⟩ := List.map_eq_cons_iff.mp hB
+    -- the `Discard`'s target decomposes at the same prefix and suffix, the renaming being
+    -- injective on systems
+    obtain ⟨A'', B'', hAB'', hA'', hB''⟩ := List.map_eq_append_iff.mp hdec''
+    obtain ⟨a'', B₂, hB₂, ha'', hB₂Λ⟩ := List.map_eq_cons_iff.mp hB''
+    have hAA : A'' = A := by
+      have h1 : xRen ρ A'' = xRen ρ A := hA''.trans hA.symm
+      rw [← xRen_xRen hinv.left A'', h1, xRen_xRen hinv.left]
+    have hBB : B₂ = B' := by
+      have h1 : xRen ρ B₂ = xRen ρ B' := hB₂Λ.trans hB'Λ.symm
+      rw [← xRen_xRen hinv.left B₂, h1, xRen_xRen hinv.left]
+    rw [hAA] at hAB''
+    rw [hBB] at hB₂
     obtain ⟨M₁, t₁, rfl⟩ : ∃ (M₁ : Term S α υ₀) (t₁ : Val S α ι υ₀),
         a = XItem.know M₁ t₁ := by
       cases a <;> simp only [XItem.ren, XItem.know.injEq, reduceCtorEq] at ha
       obtain ⟨rfl, -, -⟩ := ha
       exact ⟨_, _, rfl⟩
-    have hlen' := hlen A B' υ₀ M₁ t₁ (by rw [hAB, hB'])
+    simp only [XItem.ren, XItem.know.injEq] at ha
+    obtain ⟨-, hM₁, -⟩ := ha
+    obtain ⟨N₁, rfl⟩ : ∃ N₁ : Term S α υ₀, a'' = XItem.eqn ([] : List (Sigma α)) N₁ M₁ := by
+      cases a'' with
+      | eqn Zs M N =>
+        simp only [XItem.ren, XItem.eqn.injEq] at ha''
+        obtain ⟨hZs, rfl, hM, hN⟩ := ha''
+        obtain rfl := List.map_eq_nil_iff.mp hZs
+        have hNM : N = M₁ :=
+          Term.subst_ren_injective hinv.left ((eq_of_heq hN).trans (eq_of_heq hM₁).symm)
+        subst hNM
+        exact ⟨M, rfl⟩
+      | _ => simp [XItem.ren] at ha''
+    have hlen' := hlen A B' υ₀ M₁ N₁ t₁ (by rw [hAB, hB']) (by rw [hAB'', hB₂])
     rw [← hA, show List.map (XItem.ren ρ) A = xRen ρ A from rfl, xDropSlack_xRen,
       length_xRen, xDropSlack_xRen, length_xRen]
     exact hlen'
