@@ -558,7 +558,7 @@ the enumerator makes one, and no renaming relates two orders — so the covering
 the order the enumerator makes. -/
 theorem mainCovered_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α} {σa : Assoc S α}
-    (hu : unify fuel (eqnOf u v) [] = .success σa) (hmgu : Mgu μ (eqnOf u v))
+    (hu : unifyT fuel (eqnOf u v) [] = .success σa) (hmgu : Mgu μ (eqnOf u v))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
     (hintro : ∀ p ∈ Assoc.dom σa, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
@@ -577,8 +577,11 @@ theorem mainCovered_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ :
     rw [eqnOf, eqnOf, eqnsRen, hu'def, hv'def, isubst_diag_eq ρ.toSubst u default default,
       isubst_diag_eq ρ.toSubst v default default]
     rfl
-  have hu₂ : unify fuel (eqnOf u' v') [] = .success (Assoc.ren ρ σa) := by
-    rw [heqn, show ([] : Assoc S α) = Assoc.ren ρ [] from rfl, unify_ren hinv.left, hu]
+  have hu₂ : unifyT fuel (eqnOf u' v') [] = .success (Assoc.ren ρ σa) := by
+    rw [heqn, show ([] : Assoc S α) = Assoc.ren ρ [] from rfl]
+    refine unifyT_eq_of_success (n := fuelOf fuel (eqnOf u v) []) ?_ fuel
+    have hu' : unify (fuelOf fuel (eqnOf u v) []) (eqnOf u v) [] = .success σa := hu
+    rw [unify_ren hinv.left, hu']
     rfl
   -- the domain renames with the records
   have hdom : Assoc.dom (Assoc.ren ρ σa)
@@ -653,7 +656,7 @@ the rule's legality travels (`xRecipeOpen_ren`), the coverage of the value's var
 injectivity. -/
 theorem preCovered_project {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {μ : Subst S α α} {σa : Assoc S α}
-    (hu : unify fuel [(⟨τ, t default, tX default⟩ : Rule S α)] [] = .success σa)
+    (hu : unifyT fuel [(⟨τ, t default, tX default⟩ : Rule S α)] [] = .success σa)
     (hmgu : Mgu μ [(⟨τ, t default, tX default⟩ : Rule S α)])
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
@@ -679,9 +682,14 @@ theorem preCovered_project {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
     rw [eqnsRen, htX', ht', isubst_diag_eq ρ.toSubst tX default default,
       isubst_diag_eq ρ.toSubst t default default]
     rfl
-  have hu₂ : unify fuel [(⟨τ, t' default, tX' default⟩ : Rule S α)] []
+  have hu₂ : unifyT fuel [(⟨τ, t' default, tX' default⟩ : Rule S α)] []
       = .success (Assoc.ren ρ σa) := by
-    rw [heqn, show ([] : Assoc S α) = Assoc.ren ρ [] from rfl, unify_ren hinv.left, hu]
+    rw [heqn, show ([] : Assoc S α) = Assoc.ren ρ [] from rfl]
+    refine unifyT_eq_of_success
+      (n := fuelOf fuel [(⟨τ, t default, tX default⟩ : Rule S α)] []) ?_ fuel
+    have hu' : unify (fuelOf fuel [(⟨τ, t default, tX default⟩ : Rule S α)] [])
+        [(⟨τ, t default, tX default⟩ : Rule S α)] [] = .success σa := hu
+    rw [unify_ren hinv.left, hu']
     rfl
   have hdom : Assoc.dom (Assoc.ren ρ σa)
       = (Assoc.dom σa).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := Assoc.dom_ren ρ σa
@@ -787,7 +795,7 @@ theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hl : ∀ y : α (S.resSort e.head), l ≠ Term.var y)
-    (hu : unify fuel [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)] [] = .success σa)
+    (hu : unifyT fuel [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)] [] = .success σa)
     (hmgu : Mgu μ [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)])
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
@@ -908,9 +916,13 @@ theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
     exact ⟨fun ⟨r, hr, hre⟩ => ⟨r, hr, hre.symm⟩, fun ⟨r, hr, hre⟩ => ⟨r, hr, hre.symm⟩⟩
   refine narrowOne_complete ?_ ?_ (fun p hp => ?_) (fun p hp q hq => ?_) (fun υ t ht i => ?_)
     (fun p hp => ?_) (fun p hp => ?_) (fun p hp => ?_) (fun p hp q hq => ?_) ?_
-  · change unify fuel (eqnsRen χ [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)])
+  · change unifyT fuel (eqnsRen χ [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)])
         (Assoc.ren χ []) = Answer.success (Assoc.ren χ σa)
-    rw [unify_ren (ρ := χ) (σ := χ') hinvχ.left, hu]
+    refine unifyT_eq_of_success
+      (n := fuelOf fuel [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)] []) ?_ fuel
+    have hu' : unify (fuelOf fuel [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)] [])
+        [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)] [] = .success σa := hu
+    rw [unify_ren (ρ := χ) (σ := χ') hinvχ.left, hu']
     rfl
   · have h := Mgu.ren (ρ := χ) (σ := χ') hinvχ hmgu
     simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs] at h
@@ -972,7 +984,7 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
-    (hu : unify fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
+    (hu : unifyT fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
       = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
@@ -1124,13 +1136,20 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
       ((d.ren hinvχ).ls.map fun q => (⟨q.1, q.2, tvOf cs q.1 q.2 i⟩ : Rule S α))
         = (d.ren hinvχ).ls.map fun q => (⟨q.1, q.2, tvRen χ χ' tv q.1 q.2 i⟩ : Rule S α) :=
     fun i => List.map_congr_left fun q hq => by rw [htvls q hq]
-  have hu' : unify fuel (ctxMatch cs (d.ren hinvχ).ls) [] = .success (Assoc.ren χ σa) := by
+  have hu' : unifyT fuel (ctxMatch cs (d.ren hinvχ).ls) [] = .success (Assoc.ren χ σa) := by
     rw [ctxMatch, hmapeq' (default : ι), eqs_ren_of_decomp' hinvχ d tv (default : ι),
       show ([] : Assoc S α) = Assoc.ren χ [] from rfl]
-    change unify fuel (eqnsRen χ (d.ls.map fun q =>
+    change unifyT fuel (eqnsRen χ (d.ls.map fun q =>
       (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α))) (Assoc.ren χ [])
         = Answer.success (Assoc.ren χ σa)
-    rw [unify_ren hinvχ.left, hu]
+    refine unifyT_eq_of_success
+      (n := fuelOf fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) [])
+      ?_ fuel
+    have hu₀ : unify
+        (fuelOf fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) [])
+        (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
+        = .success σa := hu
+    rw [unify_ren hinvχ.left, hu₀]
     rfl
   -- the records the renamed unifier keeps
   have hmemdom : ∀ p : Sigma α, p ∈ Assoc.dom (Assoc.ren χ σa) ↔
@@ -1375,7 +1394,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
-    (hu : unify fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
+    (hu : unifyT fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
       = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
@@ -1522,13 +1541,20 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
       ((d.ren hinvχ).ls.map fun q => (⟨q.1, q.2, tvOf cs q.1 q.2 i⟩ : Rule S α))
         = (d.ren hinvχ).ls.map fun q => (⟨q.1, q.2, tvRen χ χ' tv q.1 q.2 i⟩ : Rule S α) :=
     fun i => List.map_congr_left fun q hq => by rw [htvls q hq]
-  have hu' : unify fuel (ctxMatch cs (d.ren hinvχ).ls) [] = .success (Assoc.ren χ σa) := by
+  have hu' : unifyT fuel (ctxMatch cs (d.ren hinvχ).ls) [] = .success (Assoc.ren χ σa) := by
     rw [ctxMatch, hmapeq' (default : ι), eqs_ren_of_decomp' hinvχ d tv (default : ι),
       show ([] : Assoc S α) = Assoc.ren χ [] from rfl]
-    change unify fuel (eqnsRen χ (d.ls.map fun q =>
+    change unifyT fuel (eqnsRen χ (d.ls.map fun q =>
       (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α))) (Assoc.ren χ [])
         = Answer.success (Assoc.ren χ σa)
-    rw [unify_ren hinvχ.left, hu]
+    refine unifyT_eq_of_success
+      (n := fuelOf fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) [])
+      ?_ fuel
+    have hu₀ : unify
+        (fuelOf fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) [])
+        (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
+        = .success σa := hu
+    rw [unify_ren hinvχ.left, hu₀]
     rfl
   -- the records the renamed unifier keeps
   have hmemdom : ∀ p : Sigma α, p ∈ Assoc.dom (Assoc.ren χ σa) ↔

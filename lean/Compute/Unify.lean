@@ -1,5 +1,6 @@
 import Compute.Match
 import Preliminaires.Unification
+import Mathlib.Data.Nat.Find
 
 /-!
 # The unifier
@@ -51,6 +52,15 @@ def Answer.isFail : Answer S α → Bool
 
 @[simp] theorem Answer.isFail_iff {a : Answer S α} : a.isFail = true ↔ a = .fail := by
   cases a <;> simp [Answer.isFail]
+
+/-- Whether the answer is the fuel running out. -/
+def Answer.isOutOfFuel : Answer S α → Bool
+  | .outOfFuel => true
+  | _ => false
+
+theorem Answer.isOutOfFuel_eq_false_iff {a : Answer S α} :
+    a.isOutOfFuel = false ↔ a ≠ .outOfFuel := by
+  cases a <;> simp [Answer.isOutOfFuel]
 
 /-- The substitution an answer carries, if it has one. -/
 def Answer.toOption : Answer S α → Option (Assoc S α)
@@ -873,6 +883,65 @@ theorem unify_mono : ∀ (n m : Nat), n ≤ m → ∀ (eqs : Eqns S α) (acc : A
 theorem unify_success_mono {n m : Nat} (hnm : n ≤ m) {eqs : Eqns S α} {acc σ : Assoc S α}
     (h : unify n eqs acc = .success σ) : unify m eqs acc = .success σ := by
   rw [unify_mono n m hnm eqs acc (by rw [h]; simp), h]
+
+/-- **Two supplies that answer, answer the same.** -/
+theorem unify_eq_of_ne_outOfFuel {n m : Nat} {eqs : Eqns S α} {acc : Assoc S α}
+    (hn : unify n eqs acc ≠ .outOfFuel) (hm : unify m eqs acc ≠ .outOfFuel) :
+    unify n eqs acc = unify m eqs acc := by
+  rcases le_total n m with h | h
+  · exact (unify_mono n m h eqs acc hn).symm
+  · exact unify_mono m n h eqs acc hm
+
+/-! ## The unifier that always answers
+
+`exists_unify` says some fuel answers and `unify_mono` that any larger one answers the same, so
+the answer is a function of the problem alone and the fuel is a *first try*: the least sufficient
+supply is found by searching upward (`Nat.find`), and a caller's own supply is used when it answers,
+which is the common case. Every enumerator that unifies runs on this, so that running out of fuel
+never drops a step silently — which is what the decision's negative answer needs. -/
+
+theorem exists_unify_answers (eqs : Eqns S α) (acc : Assoc S α) :
+    ∃ n, (unify n eqs acc).isOutOfFuel = false := by
+  obtain ⟨n, hn⟩ := exists_unify (eqnVars eqs).card eqs acc le_rfl
+  exact ⟨n, Answer.isOutOfFuel_eq_false_iff.mpr hn⟩
+
+/-- **The least fuel that answers.** -/
+def unifyFuel (eqs : Eqns S α) (acc : Assoc S α) : Nat :=
+  Nat.find (exists_unify_answers eqs acc)
+
+theorem unify_unifyFuel (eqs : Eqns S α) (acc : Assoc S α) :
+    unify (unifyFuel eqs acc) eqs acc ≠ .outOfFuel :=
+  Answer.isOutOfFuel_eq_false_iff.mp (Nat.find_spec (exists_unify_answers eqs acc))
+
+/-- **The fuel actually spent**: the caller's when it answers, the least sufficient one
+otherwise. -/
+def fuelOf (fuel : Nat) (eqs : Eqns S α) (acc : Assoc S α) : Nat :=
+  if (unify fuel eqs acc).isOutOfFuel then unifyFuel eqs acc else fuel
+
+/-- **The unifier that always answers.** It is an abbreviation so that an equation about it is an
+equation about `unify` at the fuel it spends, and every lemma stated at a fuel applies. -/
+abbrev unifyT (fuel : Nat) (eqs : Eqns S α) (acc : Assoc S α) : Answer S α :=
+  unify (fuelOf fuel eqs acc) eqs acc
+
+theorem unifyT_ne_outOfFuel (fuel : Nat) (eqs : Eqns S α) (acc : Assoc S α) :
+    unifyT fuel eqs acc ≠ .outOfFuel := by
+  unfold unifyT fuelOf
+  split
+  · exact unify_unifyFuel eqs acc
+  · next h => exact Answer.isOutOfFuel_eq_false_iff.mp (by simpa using h)
+
+/-- **It answers what any sufficient supply answers.** -/
+theorem unifyT_eq_of_ne_outOfFuel {n : Nat} {eqs : Eqns S α} {acc : Assoc S α}
+    (hn : unify n eqs acc ≠ .outOfFuel) (fuel : Nat) : unifyT fuel eqs acc = unify n eqs acc :=
+  unify_eq_of_ne_outOfFuel (unifyT_ne_outOfFuel fuel eqs acc) hn
+
+theorem unifyT_eq_of_success {n : Nat} {eqs : Eqns S α} {acc σ : Assoc S α}
+    (h : unify n eqs acc = .success σ) (fuel : Nat) : unifyT fuel eqs acc = .success σ := by
+  rw [unifyT_eq_of_ne_outOfFuel (by rw [h]; simp) fuel, h]
+
+theorem unifyT_eq_of_fail {n : Nat} {eqs : Eqns S α} {acc : Assoc S α}
+    (h : unify n eqs acc = .fail) (fuel : Nat) : unifyT fuel eqs acc = .fail := by
+  rw [unifyT_eq_of_ne_outOfFuel (by rw [h]; simp) fuel, h]
 
 
 /-! ## §4.1's two conventions

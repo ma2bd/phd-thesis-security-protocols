@@ -230,7 +230,7 @@ variable [DecidableEq S.Op] [Inhabited ι]
 /-- **`Constrain` at a given position**, if the rule applies there. -/
 def constrainAt (fuel : Nat) (Γ₁ : XSystem S α ι) {τ : S.Srt} (u v : Val S α ι τ)
     (Γ₂ : XSystem S α ι) : List (XSystem S α ι) :=
-  match unify fuel (eqnOf u v) [] with
+  match unifyT fuel (eqnOf u v) [] with
   | .success σ =>
     if (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
         (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
@@ -242,7 +242,7 @@ def constrainAt (fuel : Nat) (Γ₁ : XSystem S α ι) {τ : S.Srt} (u v : Val S
   | _ => []
 
 theorem constrainAt_success {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
-    {Γ₂ : XSystem S α ι} {σ : Assoc S α} (h : unify fuel (eqnOf u v) [] = .success σ) :
+    {Γ₂ : XSystem S α ι} {σ : Assoc S α} (h : unifyT fuel (eqnOf u v) [] = .success σ) :
     constrainAt fuel Γ₁ u v Γ₂ =
       (if (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
           (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
@@ -268,12 +268,12 @@ theorem stepConstrain_eq (fuel : Nat) (Γ : XSystem S α ι) :
 
 
 theorem constrainAt_fail {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
-    {Γ₂ : XSystem S α ι} (h : unify fuel (eqnOf u v) [] = .fail) :
+    {Γ₂ : XSystem S α ι} (h : unifyT fuel (eqnOf u v) [] = .fail) :
     constrainAt fuel Γ₁ u v Γ₂ = [] := by
   rw [constrainAt, h]
 
 theorem constrainAt_outOfFuel {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
-    {Γ₂ : XSystem S α ι} (h : unify fuel (eqnOf u v) [] = .outOfFuel) :
+    {Γ₂ : XSystem S α ι} (h : unifyT fuel (eqnOf u v) [] = .outOfFuel) :
     constrainAt fuel Γ₁ u v Γ₂ = [] := by
   rw [constrainAt, h]
 
@@ -281,7 +281,7 @@ theorem constrainAt_outOfFuel {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt
 theorem constrainAt_sound [Kinds S] [Subsingleton ι] {R : Rules S α} {fuel : Nat}
     {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {Γ₂ Δ : XSystem S α ι}
     (h : Δ ∈ constrainAt fuel Γ₁ u v Γ₂) : XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂) Δ := by
-  cases hu : unify fuel (eqnOf u v) [] with
+  cases hu : unifyT fuel (eqnOf u v) [] with
   | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [constrainAt_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -344,7 +344,7 @@ other nine rules' coverings.
 /-- **Completeness at the record list the enumerator makes.** -/
 theorem constrainAt_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
     {u v : Val S α ι τ} {μ : Subst S α α} {σ : Assoc S α}
-    (hu : unify fuel (eqnOf u v) [] = .success σ) (hmgu : Mgu μ (eqnOf u v))
+    (hu : unifyT fuel (eqnOf u v) [] = .success σ) (hmgu : Mgu μ (eqnOf u v))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σ → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σ, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σ)
     (hintro : ∀ p ∈ Assoc.dom σ, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
@@ -519,7 +519,7 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [Inha
 /-- **The step itself**, with everything at one sort and the unifier found. -/
 def projectOne (fuel : Nat) (Γ Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) (tX : Val S α ι τ)
     (M : Term S α τ) (t : Val S α ι τ) (Γ₂ : XSystem S α ι) : List (XSystem S α ι) :=
-  match unify fuel [⟨τ, t default, tX default⟩] [] with
+  match unifyT fuel [⟨τ, t default, tX default⟩] [] with
   | .success σ =>
     if XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
         (∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Γ₁) ∧
@@ -535,7 +535,7 @@ def projectOne (fuel : Nat) (Γ Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ
 
 theorem projectOne_success {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {Γ₂ : XSystem S α ι} {σ : Assoc S α}
-    (h : unify fuel [⟨τ, t default, tX default⟩] [] = .success σ) :
+    (h : unifyT fuel [⟨τ, t default, tX default⟩] [] = .success σ) :
     projectOne fuel Γ Γ₁ X tX M t Γ₂ =
       (if XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
           (∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Γ₁) ∧
@@ -551,13 +551,13 @@ theorem projectOne_success {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.Srt
 
 theorem projectOne_fail {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {Γ₂ : XSystem S α ι}
-    (h : unify fuel [⟨τ, t default, tX default⟩] [] = .fail) :
+    (h : unifyT fuel [⟨τ, t default, tX default⟩] [] = .fail) :
     projectOne fuel Γ Γ₁ X tX M t Γ₂ = [] := by
   rw [projectOne, h]
 
 theorem projectOne_outOfFuel {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {Γ₂ : XSystem S α ι}
-    (h : unify fuel [⟨τ, t default, tX default⟩] [] = .outOfFuel) :
+    (h : unifyT fuel [⟨τ, t default, tX default⟩] [] = .outOfFuel) :
     projectOne fuel Γ Γ₁ X tX M t Γ₂ = [] := by
   rw [projectOne, h]
 
@@ -573,7 +573,7 @@ the enumerator's list contains the rule's own conclusion.
 theorem projectOne_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
     {X : α τ} {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {μ : Subst S α α}
     {σ : Assoc S α}
-    (hu : unify fuel [(⟨τ, t default, tX default⟩ : Rule S α)] [] = .success σ)
+    (hu : unifyT fuel [(⟨τ, t default, tX default⟩ : Rule S α)] [] = .success σ)
     (hmgu : Mgu μ [(⟨τ, t default, tX default⟩ : Rule S α)])
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σ → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σ, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σ)
@@ -648,7 +648,7 @@ theorem projectAt_sound [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S 
           cases hd : tX default with
           | var y => rw [hd] at happ; simp at happ
           | app f hf args =>
-            cases hu : unify fuel [(⟨_, t default, tX default⟩ : Rule S α)] [] with
+            cases hu : unifyT fuel [(⟨_, t default, tX default⟩ : Rule S α)] [] with
             | fail => rw [projectOne_fail hu] at h; exact absurd h (by simp)
             | outOfFuel => rw [projectOne_outOfFuel hu] at h; exact absurd h (by simp)
             | success σ =>
@@ -706,7 +706,7 @@ theorem stepProject_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSyst
     {X : α τ} {M : Term S α τ} {t : Val S α ι τ} {f : S.Op} (hf : S.resSort f = τ)
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α} {σ : Assoc S α}
     (hR : XItem.know M t ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
-    (hu : unify fuel [(⟨τ, t default,
+    (hu : unifyT fuel [(⟨τ, t default,
       Term.app f hf fun i => ts i (default : ι)⟩ : Rule S α)] [] = .success σ)
     (hmgu : Mgu μ [(⟨τ, t default, Term.app f hf fun i => ts i (default : ι)⟩ : Rule S α)])
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σ → μ p.1 p.2 = Term.var p.2)
@@ -757,14 +757,14 @@ def FailOne (fuel : Nat) (Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) (tX 
     (M : Term S α τ) (t : Val S α ι τ) : Prop :=
   ¬ (XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
       ∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Γ₁) ∨
-    (unify fuel [⟨τ, t default, tX default⟩] []).isFail = true
+    (unifyT fuel [⟨τ, t default, tX default⟩] []).isFail = true
 
 instance decidableFailOne {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} :
     Decidable (FailOne fuel Γ₁ X tX M t) :=
   decidable_of_iff (¬ (XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
       ∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Γ₁) ∨
-    (unify fuel [⟨τ, t default, tX default⟩] []).isFail = true) Iff.rfl
+    (unifyT fuel [⟨τ, t default, tX default⟩] []).isFail = true) Iff.rfl
 
 variable [DecidableEq S.Srt]
 

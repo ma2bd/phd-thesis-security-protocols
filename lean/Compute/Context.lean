@@ -577,7 +577,7 @@ instance decidableContext₂Ok {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
 def context₂At (fuel : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) (ctx' : Term S (Hole S α) τ₀) (cs : List (HoleRule S α ι)) :
     List (XSystem S α ι) :=
-  match unify fuel (ctxMatch cs d.ls) [] with
+  match unifyT fuel (ctxMatch cs d.ls) [] with
   | .success σ =>
     if Context₂Ok Γ₁ Γ₂ d ctx' cs σ then
       [xSubstFo (Assoc.toSubst σ)
@@ -589,7 +589,7 @@ def context₂At (fuel : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l
 theorem context₂At_success {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
     {cs : List (HoleRule S α ι)} {σ : Assoc S α}
-    (h : unify fuel (ctxMatch cs d.ls) [] = .success σ) :
+    (h : unifyT fuel (ctxMatch cs d.ls) [] = .success σ) :
     context₂At fuel Γ₁ Γ₂ d ctx' cs =
       (if Context₂Ok Γ₁ Γ₂ d ctx' cs σ then
         [xSubstFo (Assoc.toSubst σ)
@@ -600,13 +600,13 @@ theorem context₂At_success {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀
 
 theorem context₂At_fail {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
-    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxMatch cs d.ls) [] = .fail) :
+    {cs : List (HoleRule S α ι)} (h : unifyT fuel (ctxMatch cs d.ls) [] = .fail) :
     context₂At fuel Γ₁ Γ₂ d ctx' cs = [] := by
   rw [context₂At, h]
 
 theorem context₂At_outOfFuel {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
-    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxMatch cs d.ls) [] = .outOfFuel) :
+    {cs : List (HoleRule S α ι)} (h : unifyT fuel (ctxMatch cs d.ls) [] = .outOfFuel) :
     context₂At fuel Γ₁ Γ₂ d ctx' cs = [] := by
   rw [context₂At, h]
 
@@ -618,7 +618,7 @@ theorem context₂At_sound [Subsingleton ι] {R : Rules S α} {fuel : Nat}
     (hinst' : ctx'.subst (fun _ m => m) = r)
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
     (h : Δ ∈ context₂At fuel Γ₁ Γ₂ d ctx' cs) : XMainStep R (Γ₁ ++ Γ₂) Δ := by
-  cases hu : unify fuel (ctxMatch cs d.ls) [] with
+  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
   | fail => rw [context₂At_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₂At_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -707,7 +707,7 @@ is one of the rule's premises, through layer 0's twins. -/
 theorem context₂At_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {cs : List (HoleRule S α ι)}
     {σa : Assoc S α} {μ : Subst S α α}
-    (hu : unify fuel (ctxMatch cs d.ls) [] = .success σa)
+    (hu : unifyT fuel (ctxMatch cs d.ls) [] = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
@@ -947,7 +947,7 @@ instance decidableContext₁Ok {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S �
 def context₁At (fuel : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) (r : Term S α τ₀) (cs : List (HoleRule S α ι)) :
     List (XSystem S α ι) :=
-  match unify fuel (ctxMatch cs d.ls) [] with
+  match unifyT fuel (ctxMatch cs d.ls) [] with
   | .success σ =>
     if Context₁Ok R₀ Γ₁ Γ₂ d r cs σ then
       [xSubstFo (Assoc.toSubst σ)
@@ -959,7 +959,7 @@ def context₁At (fuel : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α
 
 theorem context₁At_success {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
-    {σ : Assoc S α} (h : unify fuel (ctxMatch cs d.ls) [] = .success σ) :
+    {σ : Assoc S α} (h : unifyT fuel (ctxMatch cs d.ls) [] = .success σ) :
     context₁At fuel R₀ Γ₁ Γ₂ d r cs =
       (if Context₁Ok R₀ Γ₁ Γ₂ d r cs σ then
         [xSubstFo (Assoc.toSubst σ)
@@ -971,13 +971,13 @@ theorem context₁At_success {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : 
 
 theorem context₁At_fail {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
-    (h : unify fuel (ctxMatch cs d.ls) [] = .fail) :
+    (h : unifyT fuel (ctxMatch cs d.ls) [] = .fail) :
     context₁At fuel R₀ Γ₁ Γ₂ d r cs = [] := by
   rw [context₁At, h]
 
 theorem context₁At_outOfFuel {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀}
-    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxMatch cs d.ls) [] = .outOfFuel) :
+    {cs : List (HoleRule S α ι)} (h : unifyT fuel (ctxMatch cs d.ls) [] = .outOfFuel) :
     context₁At fuel R₀ Γ₁ Γ₂ d r cs = [] := by
   rw [context₁At, h]
 
@@ -989,7 +989,7 @@ theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
     (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs) :
     XMainStep (renClosureInj R₀.toRules) (Γ₁ ++ Γ₂) Δ := by
-  cases hu : unify fuel (ctxMatch cs d.ls) [] with
+  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
   | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -1087,7 +1087,7 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
     {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) {r : Term S α τ₀}
     {cs : List (HoleRule S α ι)} {σa : Assoc S α} {μ : Subst S α α}
     {rcp' : Subst S (Hole S α) α}
-    (hu : unify fuel (ctxMatch cs d.ls) [] = .success σa)
+    (hu : unifyT fuel (ctxMatch cs d.ls) [] = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)

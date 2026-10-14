@@ -233,7 +233,7 @@ instance decidableNarrowOk {Γ : XSystem S α ι} {ρ : ElemRepl S α}
 /-- **The step itself**, with the rule's left side and the redex at one sort. -/
 def narrowOne (fuel : Nat) (Γ : XSystem S α ι) (ρ : ElemRepl S α)
     (l : Term S α (S.resSort ρ.head)) : List (XSystem S α ι) :=
-  match unify fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
+  match unifyT fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
   | .success σ =>
     if NarrowOk Γ ρ l σ then
       [xSubstFo (Assoc.toSubst σ) (narrowSys ρ Γ ++ xNorms ρ) ++
@@ -243,7 +243,7 @@ def narrowOne (fuel : Nat) (Γ : XSystem S α ι) (ρ : ElemRepl S α)
 
 theorem narrowOne_success {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)} {σ : Assoc S α}
-    (h : unify fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .success σ) :
+    (h : unifyT fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .success σ) :
     narrowOne fuel Γ ρ l =
       (if NarrowOk Γ ρ l σ then
         [xSubstFo (Assoc.toSubst σ) (narrowSys ρ Γ ++ xNorms ρ) ++
@@ -253,12 +253,12 @@ theorem narrowOne_success {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S �
 
 theorem narrowOne_fail {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)}
-    (h : unify fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .fail) : narrowOne fuel Γ ρ l = [] := by
+    (h : unifyT fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .fail) : narrowOne fuel Γ ρ l = [] := by
   rw [narrowOne, h]
 
 theorem narrowOne_outOfFuel {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)}
-    (h : unify fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .outOfFuel) :
+    (h : unifyT fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .outOfFuel) :
     narrowOne fuel Γ ρ l = [] := by
   rw [narrowOne, h]
 
@@ -269,7 +269,7 @@ into is determined by the replacement (`eq_of_replaces`). The six checks are the
 premises, read through layer 0's twins. -/
 theorem narrowOne_complete [Subsingleton ι] {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {σa : Assoc S α}
-    (hu : unify fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] = .success σa)
+    (hu : unifyT fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] = .success σa)
     (hmgu : Mgu μ [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)])
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
@@ -310,7 +310,7 @@ theorem narrowOne_sound [Kinds S] [Subsingleton ι] {R : Rules S α} {fuel : Nat
     (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
     (hst : ⟨S.resSort ρ.head, redex ρ⟩ ∈ xSt Γ (default : ι))
     (h : Δ ∈ narrowOne fuel Γ ρ l) : XMainStep R Γ Δ := by
-  cases hu : unify fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
+  cases hu : unifyT fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
   | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [narrowOne_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>

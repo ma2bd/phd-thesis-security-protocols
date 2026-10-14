@@ -135,7 +135,8 @@ theorem exists_constrain_covered_of_not_resolved {R₀ : RuleList S α} {Γ : XS
       hlv hmgu
   refine ⟨Γ₁, Γ₂, τ, u, v, Assoc.toSubst σ, Assoc.dom σ, N, rfl, hunif, hfo, hsupp, hxs, hnd,
     hfresh, hμimg, hvars, hmgu, hstep, hrc', hsat', hlt, hle, fun fuel hfuel => ?_⟩
-  exact mainCovered_constrain (hans fuel hfuel) (unify_spec (hans fuel hfuel)).1 hsupp himg
+  exact mainCovered_constrain
+    (unifyT_eq_of_success (hans fuel hfuel) fuel) (unify_spec (hans fuel hfuel)).1 hsupp himg
     hfresh (fun p hp q hq => (hμimg p hp q hq).2) hfo
 
 end Constrain
@@ -216,7 +217,8 @@ theorem exists_narrowing_covered_of_redex {R₀ : RuleList S α} {Γ : XSystem S
   obtain rfl : Γ'' = narrowSys (⟨f, ws, r⟩ : ElemRepl S α) Γ := eq_narrowSys_of_forall₂ hnar
   refine ⟨N, Γ', lv', hstep, hrc', hsat', hlt, htr, fun fuel hfuel => ?_⟩
   subst hΓ'
-  exact mainCovered_narrow hvarsR (hRsub _ hR) (hRvar _ l r hR) (hans fuel hfuel)
+  exact mainCovered_narrow hvarsR (hRsub _ hR) (hRvar _ l r hR)
+    (unifyT_eq_of_success (hans fuel hfuel) fuel)
     (unify_spec (hans fuel hfuel)).1 hsupp himg hprem.hnorm hprem.hvfo
     (fun p hp => mem_xPhiVars_of_mem_varFinset_xSt hst hp) hprem.hxsfresh
     (fun p hp q hq => (hprem.hμimg p hp q hq).2) hlfresh hprem.hμ
@@ -463,7 +465,8 @@ theorem contextCov₂_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
   obtain ⟨N, σ, hans, rfl, rfl⟩ := hQ
   refine ⟨N, fun fuel hfuel => ?_⟩
   refine mainCovered_context₂ hvarsR hzone hprem.hR hprem.hproper hprem.hpub' hprem.hinst'
-    hprem.hvars' hprem.hrules hprem.hfresh (hans fuel hfuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs
+    hprem.hvars' hprem.hrules hprem.hfresh
+    (unifyT_eq_of_success (hans fuel hfuel) fuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs
     hprem.hleg
     hprem.hcovls hprem.hYnew hprem.hYinj hprem.hxsfresh hprem.hμimg hprem.hqfo hprem.hqfresh
     hprem.hμvars hprem.hμfix hdls hdys hdzs
@@ -487,7 +490,8 @@ theorem contextCov₁_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
   obtain ⟨N, σ, hans, rfl, rfl⟩ := hQ
   refine ⟨N, fun fuel hfuel => ?_⟩
   refine mainCovered_context₁ hvarsR hzone hprem.hR hprem.hproper hprem.hr hprem.hsame hprem.hzpub
-    hprem.hrules hprem.hfresh (hans fuel hfuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs hprem.hleg
+    hprem.hrules hprem.hfresh
+    (unifyT_eq_of_success (hans fuel hfuel) fuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs hprem.hleg
     hprem.hcovls hprem.hYnew hprem.hYinj hprem.hxsfresh hprem.hμimg hprem.hqfo hprem.hqfresh
     hprem.hμvars hprem.hμfix hdls hdys hdzs
   intro p hp
@@ -793,7 +797,9 @@ theorem exists_project_covered {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
     project_data_of_unifier hwf hstrat hrc hsat hsep hrule htotM hXrc hsupp hxs himg hvars
   refine ⟨N, Assoc.toSubst σ, Assoc.dom σ, hleg, hXM, hcovt, hunif, hfo, hsupp, hxs, hnd,
     hfresh, himgsol, hvars, hlv, hmgu, fun fuel hfuel => ?_⟩
-  exact preCovered_project (hans fuel hfuel) (hmgu (default : ι)) hsupp himg hrule happ hleg hXM
+  exact preCovered_project
+    (unifyT_eq_of_success (hans fuel hfuel) fuel)
+    (hmgu (default : ι)) hsupp himg hrule happ hleg hXM
     hcovt hfresh (fun p hp q hq => (himgsol p hp q hq).2) hfo
 
 end Project
@@ -847,7 +853,7 @@ theorem preCovSpec_enum (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → V
   project := by
     rintro τ X Γ₁ Γ₂ t₀ t M μ xs rfl ⟨f, hf, ts, rfl⟩ ⟨N, σ, hans, rfl, rfl⟩ hrule hleg hX
       hcovt hsupp himg hintro himgsol hμ
-    exact ⟨N, fun fuel hfuel => preCovered_project (hans fuel hfuel)
+    exact ⟨N, fun fuel hfuel => preCovered_project (unifyT_eq_of_success (hans fuel hfuel) fuel)
       (unify_spec (hans fuel hfuel)).1 hsupp himg hrule rfl hleg hX hcovt hintro himgsol hμ⟩
   imitate := by
     rintro τ X Γ₁ Γ₂ f hf ts Xs rfl hpub hXs hXsnd
@@ -925,13 +931,15 @@ theorem xStdSpec_enum [Subsingleton ι] {R₀ : RuleList S α}
   covRelate hrule hX := ⟨0, fun _ _ => mainCovered_relate hrule hX⟩
   covConstrain := by
     rintro Γ₁ Γ₂ υ w₁ w₂ μ zs ⟨N, σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
-    exact ⟨N, fun fuel hfuel => mainCovered_constrain (hans fuel hfuel) (hmgu default) hsupp
+    exact ⟨N, fun fuel hfuel => mainCovered_constrain
+      (unifyT_eq_of_success (hans fuel hfuel) fuel) (hmgu default) hsupp
       himg hintro himgsol hfo⟩
   covNarrow := by
     rintro Θ ρ l μ xs Δ ⟨N, σ, hans, rfl, rfl⟩ hprem
     obtain ⟨i, hst⟩ := hprem.ht₀st
     obtain rfl : Δ = narrowSys ρ Θ := eq_narrowSys_of_forall₂ hprem.hnar
-    exact ⟨N, fun fuel hfuel => mainCovered_narrow hvarsR hprem.hR hprem.hl (hans fuel hfuel)
+    exact ⟨N, fun fuel hfuel => mainCovered_narrow hvarsR hprem.hR hprem.hl
+      (unifyT_eq_of_success (hans fuel hfuel) fuel)
       hprem.hmgu hprem.hsupp (fun p hp q hq => (hprem.hμimg p hp q hq).1) hprem.hnorm hprem.hvfo
       hprem.ht₀vars hprem.hxsfresh (fun p hp q hq => (hprem.hμimg p hp q hq).2) hprem.hlfresh
       hprem.hμ (by rw [Subsingleton.elim (default : ι) i]; exact hst)⟩

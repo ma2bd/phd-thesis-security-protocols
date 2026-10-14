@@ -362,7 +362,7 @@ theorem stepConstrain_names {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ s
   cases it with
   | eq u v =>
     change Δ ∈ constrainAt fuel Γ₁ u v Γ₂ at h
-    cases hu : unify fuel (eqnOf u v) [] with
+    cases hu : unifyT fuel (eqnOf u v) [] with
     | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
     | outOfFuel => rw [constrainAt_outOfFuel hu] at h; exact absurd h (by simp)
     | success σ =>
@@ -532,7 +532,7 @@ theorem stepProject_names {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ ste
         split at h
         case isFalse => exact absurd h (by simp)
         case isTrue =>
-          cases hu : unify fuel [(⟨_, t default, tX default⟩ : Rule S α)] [] with
+          cases hu : unifyT fuel [(⟨_, t default, tX default⟩ : Rule S α)] [] with
           | fail => rw [projectOne_fail hu] at h; exact absurd h (by simp)
           | outOfFuel => rw [projectOne_outOfFuel hu] at h; exact absurd h (by simp)
           | success σ =>
@@ -645,7 +645,7 @@ theorem narrowOne_names {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     (hrvars : ρ.target.varFinset ⊆ l.varFinset) (hl : ∀ p ∈ l.varFinset, Minted p)
     (hst : ⟨S.resSort ρ.head, redex ρ⟩ ∈ xSt Γ (default : ι))
     (h : Δ ∈ narrowOne fuel Γ ρ l) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
-  cases hu : unify fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
+  cases hu : unifyT fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
   | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [narrowOne_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -894,7 +894,7 @@ theorem stepContext₂_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSyste
   obtain ⟨cs, hcs, h⟩ := h
   have hknow : ∀ c' ∈ cs, XItem.know c'.2.1 c'.2.2 ∈ c.1 ++ c.2 := hΓ ▸ mem_choiceList_know hcs
   rw [hΓ]
-  cases hu : unify fuel (ctxMatch cs d.ls) [] with
+  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
   | fail => rw [context₂At_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₂At_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -933,7 +933,7 @@ theorem stepContext₁_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSyste
   obtain ⟨cs, hcs, h⟩ := h
   have hknow : ∀ c' ∈ cs, XItem.know c'.2.1 c'.2.2 ∈ c.1 ++ c.2 := hΓ ▸ mem_choiceList_know hcs
   rw [hΓ]
-  cases hu : unify fuel (ctxMatch cs d.ls) [] with
+  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
   | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
