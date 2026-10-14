@@ -393,7 +393,8 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -409,7 +410,8 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length)
-    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
+    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -432,7 +434,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
     (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
       hconv.mid.rules rule hrl p hp⟩)
-    hzone hcut hcut' hlen).resolve_right fun ⟨hn, hs⟩ => hstop hn hs
+    hzone hcut hcut' hlen).resolve_right fun ⟨hn, hc, hl, hs⟩ => hstop hn hc hl hs
 
 /-- **And `Context-1`'s, with the stopping condition tested at a cut the search computes**: the
 pre-resolved system the phase reaches, cut at the item standing where the block's rule was
@@ -460,7 +462,8 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -473,7 +476,8 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
       ++ xRecordsFo xs μ) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
-    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i →
+    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
       ∀ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xDropSlack Λ₁).length = (xDropSlack Γ₁).length →
       ¬ XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) :
@@ -499,8 +503,8 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
     (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
       hconv.mid.rules rule hrl p hp⟩)
-    hzone).resolve_right fun ⟨hn, Λ₁, Λ₂, υ₀, M, t, h₁, h₂, h₃⟩ =>
-      hstop hn Λ₁ Λ₂ υ₀ M t h₁ h₂ h₃
+    hzone).resolve_right fun ⟨hn, hc, hl, Λ₁, Λ₂, υ₀, M, t, h₁, h₂, h₃⟩ =>
+      hstop hn hc hl Λ₁ Λ₂ υ₀ M t h₁ h₂ h₃
 
 
 /-- **`lem:term_princ`'s `Context-1` case, assembled** (procedure.tex:7066–7345): the measure drops
@@ -542,7 +546,8 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -558,7 +563,8 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length)
-    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
+    (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -580,7 +586,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
     (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
       hconv.mid.rules rule hrl p hp⟩)
-    hzone hcut hcut' hlen).resolve_right fun ⟨hn, hs⟩ => hstop hn hs
+    hzone hcut hcut' hlen).resolve_right fun ⟨hn, hc, hl, hs⟩ => hstop hn hc hl hs
 
 end Cases
 
@@ -744,7 +750,8 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
           xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
             < xNres (Γ₁ ++ Γ₂))
-      (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
+      (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
         XItem.know ((d.ctx.subst rcp').subst ρ₁)
             (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
         XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -793,10 +800,12 @@ theorem measT_lt_of_phase_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subter
       exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
         (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
         hqfresh
-        hYnew hμimg hsuppl (fun hn => hadded (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]))
+        hYnew hμimg hsuppl
+        (fun hn hc hl => hadded (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
+          (by rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj]))
         hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl)
-        fun _ => hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep)
+        fun _ _ _ => hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep)
 
 
 /-- **The same, with the stopping condition tested where the phase spends it**: at the system the
@@ -831,9 +840,11 @@ theorem measT_lt_of_phase_tested (i : ι) (hR : R.Finite) (hsubt : SubtermProper
       exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
         (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
         hqfresh
-        hYnew hμimg hsuppl (fun hn => hadded (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]))
+        hYnew hμimg hsuppl
+        (fun hn hc hl => hadded (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
+          (by rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj]))
         hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
-        (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl) fun _ => hstop''
+        (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl) fun _ _ _ => hstop''
 
 /-- **The same, with the stopping condition tested at the pre-resolved system alone**, for a step
 that adds no rule: that rules the `Context-1` case out, the one reading that spends the condition
@@ -902,7 +913,7 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
         hqfresh
         hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl)
-        fun _ => hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep)
+        fun _ _ _ => hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep)
 
 /-! ## `prop:terminaison`'s first half: the phases are well founded
 
@@ -1044,7 +1055,8 @@ theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem
     (hmgu : ∀ j : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 j, q.2⟩ : Rule S α)))
     (hμfix : ∀ j : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 j) →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -1375,7 +1387,8 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → ∀ ρ₁ ν₁ : Subst S α α,
+    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
       XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
@@ -1451,15 +1464,21 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     · refine Or.inr ?_
       rw [← hΘ, ← xRen_append, xNres_ren hinv, xNres_ren hinv]
       exact hlt
-  · intro hn ρ₁ ν₁ hmem
+  · intro hn hc hl ρ₁ ν₁ hmem
     have hn' : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i := by
       rw [← xNarr_ren hinv Δ', ← xNarr_ren hinv (Γ₁ ++ Γ₂), xRen_append]
       exact hn
+    have hc' : cCount Δ' = cCount (Γ₁ ++ Γ₂) := by
+      rw [← cCount_ren ρ Δ', ← cCount_ren ρ (Γ₁ ++ Γ₂), xRen_append]
+      exact hc
+    have hl' : xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) := by
+      rw [← xLevelSum_ren hinv Δ', ← xLevelSum_ren hinv (Γ₁ ++ Γ₂), xRen_append]
+      exact hl
     rw [hctx, hval] at hmem
     rw [hctx, hval]
     obtain ⟨M₀, t₀, hit, hM, ht⟩ := exists_know_of_mem_xRen hmem
     rw [← xRen_append]
-    refine mem_xRen_of_mem (hadded hn' (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst)
+    refine mem_xRen_of_mem (hadded hn' hc' hl' (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst)
       (fun υ y => (ν₁ υ (ρ υ y)).subst σ.toSubst) ?_)
     have hM₀ : (d.ctx.subst rcp').subst (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst) = M₀ := by
       rw [subst_comp_ren_inv ρ₁, hM, Term.subst_ren_ren hinv.left]
@@ -1593,8 +1612,8 @@ section StClauseEq
 variable [Nonempty ι]
 
 /-- **`lem:term_princ`'s second conclusion** (procedure.tex:6906–6908): once the measure's five
-first components coincide, the size does not rise **at all**. Only three of the five are read here
-— the first, the second and the fifth.
+first components coincide, the size does not rise **at all**. Four of the five are read here
+— the first, the second, the third and the fifth.
 
 Two cases are vacuous: `Narrowing` drops the first component strictly and `Constrain` the second, so
 the hypothesis is contradictory there. `Relate` never raises the size anyway. And at the two
@@ -1610,6 +1629,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
     (hoktgt : XSysOk Θ) (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ)
     (hdis : XDiscardStar Δ Δ')
     (hnarr : xNarr R Δ' i = xNarr R Γ i) (hc : cCount Δ' = cCount Γ)
+    (hl : xLevelSum R Δ' = xLevelSum R Γ)
     (hnmatch : xNmatch R Δ' i = xNmatch R Γ i) (hnres : xNres Δ' = xNres Γ) :
     (xSt Δ' i).ncard ≤ (xSt Γ i).ncard := by
   -- what the phase does to the three components and to the size, whatever the step was
@@ -1681,7 +1701,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
       rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif
           (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) hnarrstep
           (know_of_context₁ d (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq)
-            (hadded hnarr))
+            (hadded hnarr hc hl))
           hoktgt.wf hoktgt.strat hoktgt.nps (hphase.toPrioStar.trans hdis.toPrioStar)
           (by omega) hnmatch) with hs | hlt
       · exact hs
@@ -1734,7 +1754,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
           simp only [XItem.know.injEq] at heq
           obtain ⟨-, hMM, -⟩ := heq
           obtain rfl := eq_of_heq hMM
-          have hGamma := hadded hnarr ρ₀ Term.idSubst (by rwa [isubst_diag_id])
+          have hGamma := hadded hnarr hc hl ρ₀ Term.idSubst (by rwa [isubst_diag_id])
           intro w hw
           have hmem : (⟨τ₀, (Val.isubst (diag μ) (fun _ : ι => r)) i⟩ : STerm S α) ∈
               xSt (Γ₁ ++ Γ₂) i :=
@@ -1918,7 +1938,8 @@ inductive XTermRun (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i 
     size. -/
     keep {m n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i m n Γ Δ)
       (hph : XTermPhase R R Z i Δ Λ) (hnarr : xNarr R Λ i = xNarr R Δ i)
-      (hc : cCount Λ = cCount Δ) (hnmatch : xNmatch R Λ i = xNmatch R Δ i)
+      (hc : cCount Λ = cCount Δ) (hl : xLevelSum R Λ = xLevelSum R Δ)
+      (hnmatch : xNmatch R Λ i = xNmatch R Δ i)
       (hnres : xNres Λ = xNres Δ) : XTermRun R Z i m n Γ Λ
   | /-- One that moves the first or the second component. -/
     early {m n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i m n Γ Δ)
@@ -1939,10 +1960,10 @@ theorem ncard_xSt_le_of_termRun [Nonempty ι] (i : ι) (hR : R.Finite) {m n : �
     (xSt Λ i).ncard ≤ (xSt Γ i).ncard + n * (xStRules R).ncard := by
   induction h with
   | refl Γ => simp
-  | keep h hph hnarr hc hnmatch hnres ih =>
+  | keep h hph hnarr hc hl hnmatch hnres ih =>
     obtain ⟨Θ, Δ₀, hside, hokΓ, hresΓ, hoktgt, hconv, hpre, hresΔ, hdis, hstop⟩ := hph
     exact le_trans (ncard_xSt_le_of_phase_of_eq i hR hside hokΓ hresΓ hoktgt hconv hpre hdis
-      hnarr hc hnmatch hnres) ih
+      hnarr hc hl hnmatch hnres) ih
   | @early m n Γ Δ Λ h hph hne ih =>
     obtain ⟨Θ, Δ₀, hside, hokΓ, hresΓ, hoktgt, hconv, hpre, hresΔ, hdis, hstop⟩ := hph
     refine le_trans (ncard_xSt_le_of_phase i hR hside hokΓ hoktgt hconv hpre hdis)
@@ -2001,7 +2022,7 @@ theorem le_of_termRun (i : ι) (hR : R.Finite) {m n : ℕ} {Γ Λ : XSystem S α
   -- and so the sum of the two drops at each phase of the first kind
   induction h with
   | refl Γ => omega
-  | keep h hph hnarr hc hnmatch hnres ih => omega
+  | keep h hph hnarr hc hl hnmatch hnres ih => omega
   | @early m n Γ Δ Λ h hph hne ih =>
     obtain ⟨h1, h2⟩ := hmono Δ Λ hph
     rcases hne with hne | hne <;> omega

@@ -1,5 +1,5 @@
 import Compute.TermSide
-import Compute.NarrTest
+import Compute.LevelTest
 import Compute.SubsumeTest
 import Compute.Names
 import Compute.Complete
@@ -35,9 +35,10 @@ where the derivation is built. `unsat` says every phase was explored or pruned �
 system has no solution rests on layer 6b. `outOfFuel` is the rewriting oracle's third value: the
 unifier always answers (`unifyT`), so only `resolvedTest?` can run dry. And `stuck` is where §4.5's
 `Context-1` case asks for something the search cannot see established. The case asks it only when
-the **first component** of the measure has not moved across the phase, and the search computes that
-component (`narrFinset`, `Compute/NarrTest.lean`): when it dropped, the measure dropped and the
-search recurses; when it did not, the case reads two things more — that the rule the step added is
+the **first three components** of the measure have not moved across the phase, and the search
+computes them (`narrFinset`, `cCount`, `levelSumTest`: `Compute/NarrTest.lean`,
+`Compute/LevelTest.lean`): when one dropped, the measure dropped and the search recurses; when none
+did, the case reads two things more — that the rule the step added is
 gone by the phase's end or was there already (`hadded`, decided by `addedTest`), and — when the
 source subsumes the cut — that the phase may be pruned, which the thesis' clause (3) on the order of
 `Discard` steps secures (procedure.tex:7212–7217) and the development does not yet prove
@@ -464,85 +465,6 @@ theorem discardAll_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α
 
 end DiscardAll
 
-/-! ## The subterm property, decided
-
-The chapter assumes it of `ℛ` (Definition 2.2); a tool can check it, each right-hand side being
-either a node of the left-hand side's dag other than the root, or closed and irreducible. -/
-
-section SubtermLemmas
-
-/-- **A node of the dag other than the root is a proper subterm.** -/
-theorem isProperSubterm_of_mem_subterms {τ : S.Srt} {a : Term S α τ} :
-    ∀ {τ' : S.Srt} {b : Term S α τ'}, (⟨τ, a⟩ : STerm S α) ∈ b.subterms →
-      (⟨τ, a⟩ : STerm S α) ≠ ⟨τ', b⟩ → IsProperSubterm a b
-  | _, .var x, h, hne => by
-    rw [Term.subterms_var, Set.mem_singleton_iff] at h
-    exact absurd h hne
-  | _, .app f hf ts, h, hne => by
-    rw [Term.subterms_app, Set.mem_insert_iff] at h
-    rcases h with h | h
-    · exact absurd h hne
-    · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp h
-      by_cases heq : (⟨τ, a⟩ : STerm S α) = ⟨_, ts i⟩
-      · obtain ⟨rfl, h₂⟩ := Sigma.mk.inj_iff.mp heq
-        rw [heq_iff_eq] at h₂
-        subst h₂
-        exact IsProperSubterm.direct hf ts i
-      · exact IsProperSubterm.nested hf ts i (isProperSubterm_of_mem_subterms hi heq)
-
-end SubtermLemmas
-
-section Ground
-
-variable [DecidableEq (Sigma α)]
-
-/-- **A term without variables is closed**: no substitution moves it. -/
-theorem isGround_of_varFinset_eq_empty : ∀ {τ : S.Srt} {t : Term S α τ}, t.varFinset = ∅ →
-    IsGround t
-  | _, .var x, h => by
-    rw [Term.varFinset_var] at h
-    exact absurd h (Finset.singleton_ne_empty _)
-  | _, .app f hf ts, h => by
-    intro σ
-    rw [Term.subst_app]
-    congr 1
-    funext i
-    refine isGround_of_varFinset_eq_empty ?_ σ
-    rw [Term.varFinset_app] at h
-    have hsub := Finset.subset_biUnion_of_mem (s := Finset.univ) (fun j => (ts j).varFinset)
-      (Finset.mem_univ i)
-    rw [h] at hsub
-    exact Finset.subset_empty.mp hsub
-
-end Ground
-
-section SubtermTest
-
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
-
-/-- Whether `a` is a proper subterm of `b`. -/
-def properSubtermTest {τ τ' : S.Srt} (a : Term S α τ) (b : Term S α τ') : Bool :=
-  decide ((⟨τ, a⟩ : STerm S α) ∈ Term.subtermsFinset b ∧ (⟨τ, a⟩ : STerm S α) ≠ ⟨τ', b⟩)
-
-/-- **Whether the rules have the subterm property**, each right-hand side a proper subterm of its
-left-hand side or closed and irreducible — the latter by the oracle `step?`, which is complete for
-irreducibility (`step?_eq_none`). -/
-def subtermPropertyTest (R : RuleList S α) : Bool :=
-  R.all fun p => properSubtermTest p.rhs p.lhs ||
-    (decide (p.rhs.varFinset = ∅) && (step? R p.rhs).isNone)
-
-theorem subtermProperty_of_test {R : RuleList S α} (h : subtermPropertyTest R = true) :
-    SubtermProperty R.toRules := by
-  intro p hp
-  have h := List.all_eq_true.mp h p (RuleList.mem_toRules.mp hp)
-  rw [Bool.or_eq_true] at h
-  rcases h with h | h
-  · rw [properSubtermTest, decide_eq_true_eq] at h
-    exact Or.inl (isProperSubterm_of_mem_subterms (Term.mem_subtermsFinset.mp h.1) h.2)
-  · rw [Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at h
-    exact Or.inr ⟨isGround_of_varFinset_eq_empty h.1, step?_eq_none h.2⟩
-
-end SubtermTest
 
 /-! ## A renamed copy of the rules
 
@@ -703,6 +625,14 @@ theorem xNarr_data_eq_card [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (
     xNarr D.R Γ default = (narrFinset R₀ Γ default).card := by
   rw [← xNarr_renClosureInj (R := D.R), D.clos, xNarr_renClosureInj, card_narrFinset]
 
+/-- **And the third**: `levelSumTest` at the input's rules is `ℓ` at the data's copy, for the same
+reason. -/
+theorem xLevelSum_data_eq [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Fintype ι] [Inhabited ι]
+    [Subsingleton ι] {R₀ : RuleList S α} {F : Set (Sigma α)} (D : TermData R₀ F)
+    (Γ : XSystem S α ι) : xLevelSum D.R Γ = levelSumTest R₀ Γ := by
+  rw [← xLevelSum_renClosureInj (R := D.R), D.clos, xLevelSum_renClosureInj, levelSumTest_eq]
+
 section PhaseDrop
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
@@ -726,14 +656,15 @@ theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ
   exact Bool.false_ne_true hsub
 
 /-- **And along a `Context-1` phase**: the stopping condition tested at the pre-resolved system
-and, only when the first component has not moved — which the search computes — at the cut before
-the item standing where the block's rule was inserted, together with the rule's survival at the
-phase's end. When the first component dropped nothing more is asked, the measure dropping with
+and, only when the first three components have not moved — which the search computes — at the cut
+before the item standing where the block's rule was inserted, together with the rule's survival at
+the phase's end. When one of the three dropped nothing more is asked, the measure dropping with
 it. -/
 theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ Θ Δ Δ' : XSystem S α ι}
     {it : XItem S α ι} (hΓ : SearchInv F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ)
     (hΔ : Δ ∈ preSat fuel Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subsumesTest Γ Δ = false)
     (hcond : (narrFinset R₀ Δ' default).card = (narrFinset R₀ Γ default).card →
+      cCount Δ' = cCount Γ → levelSumTest R₀ Δ' = levelSumTest R₀ Γ →
       (∀ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι),
         ruleCut (xDropSlack c₁).length Δ = some (Λ₁, jt, Λ₂) →
           subsumesTest Γ (Λ₁ ++ Λ₂) = false) ∧
@@ -741,8 +672,10 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ �
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
-  have hcond' := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default) =>
-    hcond (by rw [← xNarr_data_eq_card D, ← xNarr_data_eq_card D]; exact hn)
+  have hcond' := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
+      (hc : cCount Δ' = cCount (c₁ ++ Γ₂)) (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) =>
+    hcond (by rw [← xNarr_data_eq_card D, ← xNarr_data_eq_card D]; exact hn) hc
+      (by rw [← xLevelSum_data_eq D, ← xLevelSum_data_eq D]; exact hl)
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
@@ -756,12 +689,13 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ �
     (fun p hp q hq => (hprem.hμimg p hp q hq).1)
     (fun hinst => suppl_or_xNres_lt_context₁ default d (hprem.hmgu default) hprem.hunif
       hprem.hsupp hprem.hxs hprem.hrules hprem.hqfresh hprem.hr (hprem.hμfix default) hinst)
-    (fun hn => hadded_of_addedTest (hcond' hn).2) hΓ.ok hΓ.pre (hΓ.ok.mainStep hmain)
+    (fun hn hc hl => hadded_of_addedTest (hcond' hn hc hl).2) hΓ.ok hΓ.pre
+    (hΓ.ok.mainStep hmain)
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)) hΔ
       hΔ')
-    hphase hresΔ (discardAll_sound hΔ') hzone fun hn Λ₁ Λ₂ υ₀ M t hΔeq hlen hsub => ?_
+    hphase hresΔ (discardAll_sound hΔ') hzone fun hn hc hl Λ₁ Λ₂ υ₀ M t hΔeq hlen hsub => ?_
   have hrc := ruleCut_eq_some hΔeq hlen
-  have hfalse := (hcond' hn).1 Λ₁ Λ₂ _ hrc
+  have hfalse := (hcond' hn hc hl).1 Λ₁ Λ₂ _ hrc
   rw [← subsumesTest_iff, hfalse] at hsub
   exact Bool.false_ne_true hsub
 
@@ -838,15 +772,17 @@ def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ
           Ver.ofPhase hΓ.pre hstep hrun.1 hrun.2 hdis (rec z.1 hinv hlt)))
     else Ver.silent .stuck fun _ h => nomatch h)
 
-/-- **One end of a `Context-1` phase's `Discard` run.** The first component is computed at the end
-and at the source (`narrFinset`): if it dropped, the measure dropped and the search recurses; if
-not, `lem:term_princ`'s two further readings decide — the cut the source must not subsume, `stuck`
-if it does, pruning there being complete only through clause (3) of the thesis' standard
-derivations (layer 6e), and the rule's survival (`addedTest`), `stuck` when it survives. -/
+/-- **One end of a `Context-1` phase's `Discard` run.** The first three components are computed at
+the end and at the source (`narrFinset`, `cCount`, `levelSumTest`): if one dropped, the measure
+dropped and the search recurses; if none did, `lem:term_princ`'s two further readings decide — the
+cut the source must not subsume, `stuck` if it does, pruning there being complete only through
+clause (3) of the thesis' standard derivations (layer 6e), and the rule's survival (`addedTest`),
+`stuck` when it survives. -/
 def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ) (rec : Rec D E fuel Γ)
     (x : {x // x ∈ stepContext₁Data fuel R₀ Γ}) (y : {y // y ∈ preSat fuel x.1.2.2})
     (hsub : subsumesTest Γ y.1 = false) (z : {z // z ∈ discardAll y.1}) : Ver E R₀ fuel Γ :=
-  if hnarr : (narrFinset R₀ z.1 default).card = (narrFinset R₀ Γ default).card then
+  if hall : (narrFinset R₀ z.1 default).card = (narrFinset R₀ Γ default).card ∧
+      cCount z.1 = cCount Γ ∧ levelSumTest R₀ z.1 = levelSumTest R₀ Γ then
     match hrc : ruleCut (xDropSlack x.1.1).length y.1 with
     | some (Λ₁, _, Λ₂) =>
       if hcut : subsumesTest Γ (Λ₁ ++ Λ₂) = true then Ver.silent .stuck fun _ h => nomatch h
@@ -855,7 +791,7 @@ def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ
           (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
           (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound z.2)
           (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2 z.2)
-            (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun _ =>
+            (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun _ _ _ =>
               ⟨fun Λ₁' Λ₂' jt' h => by
                 rw [hrc, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
                 obtain ⟨rfl, -, rfl⟩ := h
@@ -867,7 +803,7 @@ def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ
           (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
           (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound z.2)
           (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2 z.2)
-            (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun _ =>
+            (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun _ _ _ =>
               ⟨fun Λ₁' Λ₂' jt' h => by
                 rw [hrc] at h
                 exact absurd h (by simp), hadd⟩))
@@ -877,7 +813,7 @@ def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ
       (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
       (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound z.2)
       (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2 z.2)
-        (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun h => absurd h hnarr))
+        (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun hn hc hl => absurd ⟨hn, hc, hl⟩ hall))
 
 /-- **One `Context-1` phase**: the pre-resolution rules to saturation, the stopping condition
 tested at the pre-resolved system, and every end of a `Discard` run from there (`ctx₁End`). -/

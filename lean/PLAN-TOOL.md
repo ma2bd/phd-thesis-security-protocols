@@ -1005,16 +1005,25 @@ component dropped is recursed into with nothing asked (`ctx₁End`). On `example
 is **not** yet enough, and a trace says why: at the first phase `narr` is `1` on both sides (the
 constraint's own variable, `Constrain` firing only the next phase), the cut is subsumed and the
 added rule survives — exactly the thesis' all-equal reading — while the component that drops is
-the **third**, `ℓ`: `n1` was a secret and `dec(w0,w1)` makes it visible. So the next step is to
-condition the two readings on the first *three* components (the structure the cascade reads them
-in, `XTermMain`'s `nmatch` and `nres` fields taking `c` and `ℓ` equality as premises, which the
-lexicographic order grants) and to compute `ℓ`: the secrets are a finite set with three decidable
-clauses, the recipes `deduce` lists are **all** of them (`deduce_complete`), so each level is a
-minimum over that list of `max (maxar N + 1) (maxpar N)`, capped at `k₀ + 1`. With that the
-decision answers `found` on `decrypt.txt` by itself; what `stuck` then still covers is the branch
-where the three components agree, which is where the thesis' clause (3) is spent — the policy of
-discarding the added rule first, to be imposed on the search's `Discard` runs and carried by the
-completeness construction, after which the cut subsumed prunes by 6b's own argument.
+the **third**, `ℓ`: `n1` was a secret and `dec(w0,w1)` makes it visible.
+
+*Second step taken: the first three components.* The two readings are now conditional on `narr`,
+`c` **and** `ℓ` being unmoved, which is the order the cascade reads them in: `XTermMainW`
+(`Procedure/NoUnif.lean`) is `XTermMain` with its `nmatch` and `nres` fields taking `c` and `ℓ`
+equality as premises — what the lexicographic cascade grants them, `measT_lt_or_eq_of_mainW`,
+`measT_lt_or_of_mainW` — and the two `Context-1` main-step bounds produce it, the three big lemmas'
+right branch carrying the three equalities, the corollaries, `XTermSide.context₁` and its renaming
+lemma (`cCount_ren`, `xLevelSum_ren`) and the size clause (`ncard_xSt_le_of_phase_of_eq`,
+`XTermRun.keep`) taking the `ℓ` equality the thesis' own statement has. And `ℓ` is computed
+(`Compute/LevelTest.lean`): the secrets are `secrFinset`, the levels `levelTest` — a minimum over the
+recipes `deduce` lists from `factListNorm`, all of them by `deduce_complete`, capped at `k₀ + 1` —
+and `levelSumTest_eq` is the equality with `xLevelSum`; `ctx₁End` tests the three components at
+once and recurses when one dropped. **`examples/decrypt.txt` is now answered by the decision
+itself**, in a fraction of a second. What `stuck` still covers is the branch where the three
+components agree — a `Context-1` step that made no secret visible — which is where the thesis'
+clause (3) is spent: the policy of discarding the added rule first, to be imposed on the search's
+`Discard` runs and carried by the completeness construction, after which the cut subsumed prunes by
+6b's own argument.
 
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed
