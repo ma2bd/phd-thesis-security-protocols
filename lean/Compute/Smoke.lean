@@ -6,6 +6,7 @@ import Compute.Unify
 import Compute.Steps
 import Compute.Narrow
 import Compute.Search
+import Compute.SubsumeTest
 import Compute.Decomp
 import Procedure.Equations
 import Specification.Handshake
@@ -269,5 +270,22 @@ oracle of layer 1.
   let groups := fun (D : Term sig (Procedure.Hole sig var) ()) =>
     ((lsOf D).length, (ysOf D).length, (zsOf D).length)
   (cs.length, groups (cs.getD 0 d), groups (cs.getD 1 d), groups (cs.getD 2 d))
+
+-- **And the stopping condition's order computes**: a renamed copy with a normality condition
+-- added is subsumed, one that identifies two variables is not, and a record has to find its match
+-- among the other system's records.
+/-- info: (true, true, false, false, true) -/
+#guard_msgs in
+#eval
+  let Γ : Procedure.XSystem sig var Unit :=
+    [.pub (τ := ()) 0, .ded (τ := ()) 1 (fun _ => Term.var 0)]
+  let Γ' : Procedure.XSystem sig var Unit :=
+    [.pub (τ := ()) 5, .ded (τ := ()) 7 (fun _ => Term.var 5),
+     .norm (τ := ()) (fun _ => Term.var 5)]
+  let Δ : Procedure.XSystem sig var Unit :=
+    [.pub (τ := ()) 5, .ded (τ := ()) 7 (fun _ => Term.var 7)]
+  let Γr : Procedure.XSystem sig var Unit := Γ ++ [.solFo (τ := ()) 3 (fun _ => Term.var 0)]
+  (subsumesTest Γ Γ, subsumesTest Γ Γ', subsumesTest Γ Δ, subsumesTest Γr Γ',
+   subsumesTest Γr (Γ' ++ [.solFo (τ := ()) 9 (fun _ => Term.var 5)]))
 
 end Compute

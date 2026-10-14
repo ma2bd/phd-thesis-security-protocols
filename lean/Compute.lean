@@ -17,4 +17,5 @@ import Compute.Enum
 import Compute.Lists
 import Compute.Assoc
 import Compute.Search
+import Compute.SubsumeTest
 import Compute.Smoke

@@ -840,7 +840,7 @@ search has to say which: `found Λ | unsat | outOfFuel`. The three theorems are 
 with `∃ fuel, ≠ outOfFuel` (completeness, from `exists_resolved_enum` at the fuel `StdEnumN`
 gives).
 
-**6a · The stopping condition, decided (`Compute/SubsumeTest.lean`).** `hstop` is spent at exactly
+**6a · The stopping condition, decided (`Compute/SubsumeTest.lean`) — done.** `hstop` is spent at exactly
 two systems per phase, read off the per-rule lemmas: the pre-resolved system `Δ` the pre-run ends at
 (`measT_lt_relate`, `measT_lt_context₂`), and at `Context-1` the target `Δ''` of the `Discard` that
 removes the added rule (`measT_lt_context₁`). So the search prunes a phase by testing `XSubsumes Γ`
@@ -854,7 +854,13 @@ only in slack items — recorded variables and equations' binders — and those 
 backtracking against `Γ'`'s slack items. The shape is `Compute/Match.lean`'s: a renaming
 accumulator (variables to variables, kept injective), `matchTerm?`'s recursion with images forced
 to be variables, items matched constructor by constructor, values at `default` under
-`[Subsingleton ι]`.
+`[Subsingleton ι]`. **Both directions are in** (`subsumesTest_iff`): soundness extends the
+accumulator to a permutation by `exists_renInv_of_injOn_fix`, which asks no infinite supply, and
+completeness follows the witnessing renaming through the matcher — through the backtracking too,
+where the first candidate that succeeds need not be the witness's, so what is carried is that
+*some* path succeeds rather than which. The test is exact, with no invariant assumed of the two
+systems; the price is the backtracking over slack items, whose candidates are few in practice (a
+record matches only a record with the same value).
 
 **6b · Completeness survives the pruning, by `lem:comp_std`.** A standard derivation to a resolved
 system can be replaced by one with `NoLoop XSubsumes` on the list of systems it passes through
