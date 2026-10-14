@@ -8077,12 +8077,32 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    equal to those of `d₀.ren hinv`. The casts along the left-hand side's equations are kept out of
    the statement by stating it field-wise (`Decomp.ctx_cast` and its three siblings).
 
-   **What remains is the two covers themselves**, and now it is sized: `exists_finite_cover_context₂`
-   is 267 lines and `exists_finite_cover_context₁` 281, each a datum set, a "every successor arises
-   at a datum" half (`hex`) and a "two successors at one datum are equivalent" half (`hclass`). The
-   closure versions keep the datum over `ℛ₀` — rule, `d₀`, `ctx'₀`, the reused items, and `xs₀` with
-   `xs = xs₀.map ρ'` — and absorb `ρ'` in `hclass` beside `Ys`, by `Decomp.block₂_ren` and
-   `XRenEq.trans`. Then `exists_finite_cover_xMainStep` (52 lines) and the four wrappers above it.
+   **What remains is the two covers themselves**, and now it is sized *and planned*, the plan read
+   off the lemmas rather than guessed. `exists_finite_cover_context₂` is 267 lines and
+   `exists_finite_cover_context₁` 281, each a datum set, a "every successor arises at a datum" half
+   (`hex`) and a "two successors at one datum are equivalent" half (`hclass`).
+
+   *The datum* stays over `ℛ₀`, and so stays finite: the rule `(l₀, r₀) ∈ ℛ₀`, a decomposition `d₀`
+   of `l₀`, a context `ctx'₀ ∈ ctxsOver r₀`, the items reused at the holes, and `xs₀`. The transport
+   now also fixes the extension `ρ'` away from `var(l₀)` and its fresh copies, which is what lets
+   `xs = xs₀.map ρ'` and `ctx' = ctx'₀[holeRen ρ']` be read back (`subst_holes_ren`).
+
+   *`hex`* is the existing one with `exists_decomp_ren_of_injOnVars` applied first: destructure the
+   closure membership, transport `d` to `d₀`, pull `ctx'` and `xs` back along `σ'`. Some sixty lines.
+
+   *`hclass`* is where the real work is, and it is the existing argument with a **bigger finite
+   set**. Two closure-steps at one `ℛ₀`-datum carry renamings `θ₁, θ₂` of the rule and fresh families
+   `Ys₁, Ys₂`; the renaming carrying one target onto the other sends `θ₁x ↦ θ₂x` on the rule's copies
+   and `Ys₁ ↦ Ys₂` on the block's, and is the identity elsewhere — extended to a bijection by
+   `exists_renInv_of_injOn_fix` on `θ₁(var l₀) ∪ Ys₁`, exactly as the current proof does on `Ys₁`
+   alone. It fixes `xResvdSet ℛ₀ Z` because both image sets are fresh. The block lemma it needs is
+   **not** `block₂_ren_of_fix`, whose `hholes` makes the renaming *fix* the holes' variables, but
+   `Decomp.block₂_ren`, which renames them: the target at `d₀.ren hinv₁` is carried to the target at
+   `d₀.ren hinv₂` through `(d₀.ren hinv₁).ren hinv = d₀.ren hinv₂`, a composition law for
+   `Decomp.ren` that does not exist yet and is the one new lemma (field-wise, like the transport).
+
+   Then the same at `Context-1`, `exists_finite_cover_xMainStep` (52 lines) and the four wrappers.
+   Roughly a session per `Context` rule.
 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the

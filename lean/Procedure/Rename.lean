@@ -2542,6 +2542,9 @@ theorem exists_decomp_ren_of_injOnVars [∀ τ : S.Srt, Infinite (α τ)] {θ : 
     (d : Decomp (l.subst θ)) :
     ∃ (ρ' σ' : Ren S α) (hinv : RenInv ρ' σ') (d₀ : Decomp l),
       (∀ p ∈ l.varFinset, ρ'.toSubst p.1 p.2 = θ p.1 p.2) ∧
+      (∀ p : Sigma α, p ∉ l.varFinset →
+        (∀ q ∈ l.varFinset, ∀ y : α q.1, θ q.1 q.2 = Term.var y → (⟨q.1, y⟩ : Sigma α) ≠ p) →
+        ρ' p.1 p.2 = p.2) ∧
       d.ctx = (d₀.ren hinv).ctx ∧ d.ls = (d₀.ren hinv).ls ∧ d.ys = (d₀.ren hinv).ys ∧
         d.zs = (d₀.ren hinv).zs := by
   classical
@@ -2557,14 +2560,19 @@ theorem exists_decomp_ren_of_injOnVars [∀ τ : S.Srt, Infinite (α τ)] {θ : 
       exact congrArg Term.var (eq_of_heq (Sigma.mk.injEq .. ▸ hfeq).2)
     cases hinj τ x y hp hq hxy
     rfl
-  obtain ⟨ρ', σ', hinv, hagree⟩ := exists_renInv_of_injOn l.varFinset f hinj'
+  obtain ⟨ρ', σ', hinv, hagree, hfix⟩ := exists_renInv_of_injOn_fix l.varFinset f hinj'
   have hρθ : ∀ p ∈ l.varFinset, ρ'.toSubst p.1 p.2 = θ p.1 p.2 := fun p hp => by
     rw [Ren.toSubst_apply, hagree p hp, hf p]
   have hl : l.subst θ = l.subst ρ'.toSubst :=
     Term.subst_congr fun p hp => (hρθ p hp).symm
+  -- outside `l`'s variables and their images the extension is the identity
+  have hfix' : ∀ p : Sigma α, p ∉ l.varFinset →
+      (∀ q ∈ l.varFinset, ∀ y : α q.1, θ q.1 q.2 = Term.var y → (⟨q.1, y⟩ : Sigma α) ≠ p) →
+      ρ' p.1 p.2 = p.2 :=
+    fun p hp hθ => hfix p hp fun q hq => hθ q hq (f q) (hf q)
   -- read `d` at the invertible copy, pull it back, and push it forward again
   have hback : (l.subst ρ'.toSubst).subst σ'.toSubst = l := Term.subst_ren_ren hinv.left l
-  refine ⟨ρ', σ', hinv, hback ▸ (hl ▸ d).ren hinv.symm, hρθ, ?_, ?_, ?_, ?_⟩
+  refine ⟨ρ', σ', hinv, hback ▸ (hl ▸ d).ren hinv.symm, hρθ, hfix', ?_, ?_, ?_, ?_⟩
   · rw [Decomp.ren_ctx, Decomp.ctx_cast, Decomp.ren_ctx, Decomp.ctx_cast,
       Term.subst_ren_ren (renInv_holeRen hinv).right]
   · rw [Decomp.ren_ls, Decomp.ls_cast, Decomp.ren_ls, Decomp.ls_cast, List.map_map]
