@@ -8104,6 +8104,49 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    Then the same at `Context-1`, `exists_finite_cover_xMainStep` (52 lines) and the four wrappers.
    Roughly a session per `Context` rule.
 
+   **`Context-2` is done** (`exists_finite_cover_context₂_renClosureInj`, in
+   `Procedure/ClosureCover.lean`), and the plan above was right about the shape and wrong about two
+   details, both found by the proof.
+
+   * The composition law was **not** the lemma. The renaming between two successors cannot be asked
+     to carry the first copy's `z_j` onto the second's: the block replaces the `z_j` by the fresh
+     recipe variables, so a `z_j`'s copy **vanishes from the target**, and nothing then says it is
+     unreserved — a step is free to copy `z` onto a reserved name, and two steps copying it onto two
+     different reserved names lie in no common class *as decompositions*, while their targets are
+     equal. So the renaming is built on the copies of the `lᵢ`'s variables and the family `Ys` only,
+     leaves the `z_j`'s copies alone, and the block comparison tolerates the mismatch:
+     `Decomp.block₂_eq_of_agree` says the block depends on the `lᵢ` and `yᵢ` holes, the names bound
+     at the `z_j` holes, and the two contexts with the holes filled — never on the `z_j` holes
+     themselves. With that no `ren_ren` and no `ren_congr` is needed.
+   * The copies of the `lᵢ`'s variables *are* unreserved, but only **because the target is**, and
+     that needed a lemma: a variable of an `lᵢ` is either solved by the unifier and recorded, or
+     left alone and then a variable of the unified value of the item reused at the hole, which the
+     unified item still carries (`mem_xVars_target_of_unif`). The same lemma gives the pulled-back
+     `xs₀` its finite range: a recorded variable of the system is in the target, so it is not one of
+     `ℛ₀`'s, so `ρ'` fixes it.
+
+   Two more things the proof read off the lemmas. The datum's context lands over the rule's **own**
+   right-hand side only because the subterm property puts `var(r₀)` inside `var(l₀)`, where the
+   transport's `ρ'` agrees with the copy's renaming — `renClosureInj` is injective on the left-hand
+   side alone, and a copy may identify variables of `r₀` outside `l₀` — so the closure cover takes
+   `hsubt`, which every wrapper has. And the two unifiers are **conjugate**, `μ₂ = rcRen ρ σ μ₁`
+   (`Mgu.ren` and `Mgu.eq_of_suppIn` at the second step's problem), where the covers at `ℛ` had
+   them equal.
+
+   **And `Narrowing` is in the same case**, which the trace above missed: `finite_narrowing` is
+   finiteness *on the nose* and takes `R.Finite` because its datum names the rule, and at the
+   closure a `Narrowing` step at `l₀θ` has a successor per copy `θ`. It needs the same cover up to
+   renaming — the datum the redex, a rule of `ℛ₀` and `xs₀`; the renaming `θ₁x ↦ θ₂x` on `var(l₀)`,
+   which fixes the system because the copy is fresh for it and fixes the reserved names because the
+   copy's variables survive into the target, through the normality conditions on the redex's
+   arguments this time; the narrowed system following by `XItem.Narrows.ren` and
+   `forall₂_narrows_unique`, the replacement's target `r₀θ` renaming to `r₀θ₂` since
+   `var(r₀) ⊆ var(l₀)` is a premise of the rule.
+
+   So what remains is `Context-1` (the same proof with the second recipe — `c_τ` at the `z_j`, the
+   offered recipe elsewhere — and the right-hand side carried as a value, whose variables the branch
+   condition puts among the `lᵢ`'s), `Narrowing`, `exists_finite_cover_xMainStep` and the wrappers.
+
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
    criterion's derivations are not over.
