@@ -8065,13 +8065,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    What is left is therefore the other direction: the branching datum must be *a rule of `ℛ₀`* with
    the freshening renaming absorbed, and defining that datum map means transporting the step's
-   decomposition of `l₀ρ` to one of `l₀`. So the missing piece is one construction —
-   **decompositions of `lρ` are the ρ-images of decompositions of `l`** — on the eleven fields of
-   `Decomp`, with the hole substitution `m ↦ mσ` carrying `ctx`, `ls`, `ys`, `zs` and each of
-   `pubCtx`, `inst`, `mem_pars`, `nodup`, `lsApp`, `ysVar`, `zsVar` re-established across it. The
-   left inverse it needs is already proved (`exists_subst_subst_eq_self`), and
-   `decomp_univ_finite` already gives finitely many decompositions per left-hand side, so the
-   construction is the one thing between here and the cover.
+   decomposition of `l₀ρ` to one of `l₀`.
+
+   **The transport is built, and it was smaller than feared**, because `Decomp.ren` — Definition
+   4.5 renamed along an *invertible* renaming, all eleven fields — already existed in
+   `Procedure/Rename.lean`. A `renClosureInj` renaming is only injective on the rule's variables,
+   not invertible, but it agrees on those variables with an invertible one
+   (`exists_renInv_of_injOn`), so `lθ = lρ'` and the decomposition goes back along `ρ'`'s inverse
+   and forward again. `exists_decomp_ren_of_injOnVars` says exactly that: from `d : Decomp (lθ)` a
+   `d₀ : Decomp l` and an invertible `ρ'` agreeing with `θ` on `var(l)`, with `d`'s four data fields
+   equal to those of `d₀.ren hinv`. The casts along the left-hand side's equations are kept out of
+   the statement by stating it field-wise (`Decomp.ctx_cast` and its three siblings).
+
+   **What remains is the two covers themselves**, and now it is sized: `exists_finite_cover_context₂`
+   is 267 lines and `exists_finite_cover_context₁` 281, each a datum set, a "every successor arises
+   at a datum" half (`hex`) and a "two successors at one datum are equivalent" half (`hclass`). The
+   closure versions keep the datum over `ℛ₀` — rule, `d₀`, `ctx'₀`, the reused items, and `xs₀` with
+   `xs = xs₀.map ρ'` — and absorb `ρ'` in `hclass` beside `Ys`, by `Decomp.block₂_ren` and
+   `XRenEq.trans`. Then `exists_finite_cover_xMainStep` (52 lines) and the four wrappers above it.
 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the

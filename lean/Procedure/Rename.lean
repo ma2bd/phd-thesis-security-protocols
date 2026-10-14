@@ -2513,6 +2513,73 @@ theorem Decomp.ren_pars (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ�
   have hr : d.pars = d.ls ++ d.ys ++ d.zs := rfl
   rw [hl, hr, Decomp.ren_ls, Decomp.ren_ys, Decomp.ren_zs, List.map_append, List.map_append]
 
+/-- **Casting a decomposition along an equation of its left-hand side leaves its data alone.** -/
+theorem Decomp.ctx_cast {τ₀ : S.Srt} : ∀ {a b : Term S α τ₀} (h : a = b) (d : Decomp a),
+    (h ▸ d : Decomp b).ctx = d.ctx
+  | _, _, rfl, _ => rfl
+
+theorem Decomp.ls_cast {τ₀ : S.Srt} : ∀ {a b : Term S α τ₀} (h : a = b) (d : Decomp a),
+    (h ▸ d : Decomp b).ls = d.ls
+  | _, _, rfl, _ => rfl
+
+theorem Decomp.ys_cast {τ₀ : S.Srt} : ∀ {a b : Term S α τ₀} (h : a = b) (d : Decomp a),
+    (h ▸ d : Decomp b).ys = d.ys
+  | _, _, rfl, _ => rfl
+
+theorem Decomp.zs_cast {τ₀ : S.Srt} : ∀ {a b : Term S α τ₀} (h : a = b) (d : Decomp a),
+    (h ▸ d : Decomp b).zs = d.zs
+  | _, _, rfl, _ => rfl
+
+/-- **A decomposition of a fresh copy of a left-hand side is the renaming of a decomposition of
+the left-hand side itself.** The copy is `lθ` for a renaming `θ` injective on `l`'s variables — the
+shape `renClosureInj` hands out — and that is not an invertible renaming; but it agrees on `l`'s
+variables with one (`exists_renInv_of_injOn`), so `lθ = lρ'` for an invertible `ρ'`, and
+`Decomp.ren` carries the decomposition back along `ρ'`'s inverse and forward again. What comes out
+is a decomposition `d₀` of `l` whose renaming has exactly the four data fields of `d`, which is what
+a branching datum over `ℛ` itself needs of a step taken over the closure (finding 144). -/
+theorem exists_decomp_ren_of_injOnVars [∀ τ : S.Srt, Infinite (α τ)] {θ : Subst S α α}
+    (hθ : IsRen θ) {τ₀ : S.Srt} {l : Term S α τ₀} (hinj : InjOnVars θ l)
+    (d : Decomp (l.subst θ)) :
+    ∃ (ρ' σ' : Ren S α) (hinv : RenInv ρ' σ') (d₀ : Decomp l),
+      (∀ p ∈ l.varFinset, ρ'.toSubst p.1 p.2 = θ p.1 p.2) ∧
+      d.ctx = (d₀.ren hinv).ctx ∧ d.ls = (d₀.ren hinv).ls ∧ d.ys = (d₀.ren hinv).ys ∧
+        d.zs = (d₀.ren hinv).zs := by
+  classical
+  -- the renaming as a map on variables, and its invertible extension
+  let f : (p : Sigma α) → α p.1 := fun p => (hθ p.1 p.2).choose
+  have hf : ∀ p : Sigma α, θ p.1 p.2 = Term.var (f p) := fun p => (hθ p.1 p.2).choose_spec
+  have hinj' : ∀ p ∈ l.varFinset, ∀ q ∈ l.varFinset, p.1 = q.1 →
+      (⟨p.1, f p⟩ : Sigma α) = ⟨q.1, f q⟩ → p = q := by
+    rintro ⟨τ, x⟩ hp ⟨τ', y⟩ hq hτ hfeq
+    cases hτ
+    have hxy : θ τ x = θ τ y := by
+      rw [hf ⟨τ, x⟩, hf ⟨τ, y⟩]
+      exact congrArg Term.var (eq_of_heq (Sigma.mk.injEq .. ▸ hfeq).2)
+    cases hinj τ x y hp hq hxy
+    rfl
+  obtain ⟨ρ', σ', hinv, hagree⟩ := exists_renInv_of_injOn l.varFinset f hinj'
+  have hρθ : ∀ p ∈ l.varFinset, ρ'.toSubst p.1 p.2 = θ p.1 p.2 := fun p hp => by
+    rw [Ren.toSubst_apply, hagree p hp, hf p]
+  have hl : l.subst θ = l.subst ρ'.toSubst :=
+    Term.subst_congr fun p hp => (hρθ p hp).symm
+  -- read `d` at the invertible copy, pull it back, and push it forward again
+  have hback : (l.subst ρ'.toSubst).subst σ'.toSubst = l := Term.subst_ren_ren hinv.left l
+  refine ⟨ρ', σ', hinv, hback ▸ (hl ▸ d).ren hinv.symm, hρθ, ?_, ?_, ?_, ?_⟩
+  · rw [Decomp.ren_ctx, Decomp.ctx_cast, Decomp.ren_ctx, Decomp.ctx_cast,
+      Term.subst_ren_ren (renInv_holeRen hinv).right]
+  · rw [Decomp.ren_ls, Decomp.ls_cast, Decomp.ren_ls, Decomp.ls_cast, List.map_map]
+    symm
+    refine (List.map_congr_left fun q _ => ?_).trans (List.map_id d.ls)
+    simp [Function.comp, holeRen, Term.subst_ren_ren hinv.right]
+  · rw [Decomp.ren_ys, Decomp.ys_cast, Decomp.ren_ys, Decomp.ys_cast, List.map_map]
+    symm
+    refine (List.map_congr_left fun q _ => ?_).trans (List.map_id d.ys)
+    simp [Function.comp, holeRen, Term.subst_ren_ren hinv.right]
+  · rw [Decomp.ren_zs, Decomp.zs_cast, Decomp.ren_zs, Decomp.zs_cast, List.map_map]
+    symm
+    refine (List.map_congr_left fun q _ => ?_).trans (List.map_id d.zs)
+    simp [Function.comp, holeRen, Term.subst_ren_ren hinv.right]
+
 /-- **The variables the holes `l₁,…,lₙ` contribute rename**, which is where §4.1's convention on a
 `Context` rule's unifier is read. -/
 theorem Decomp.lsVars_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
