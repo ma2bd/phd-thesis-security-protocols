@@ -22,10 +22,14 @@ well-formedness and the rules' subterm property — and then the verdict is one 
   hypotheses about the input* that no tool checks: `ℛ` convergent, and mentioning no public
   constant. §3.1.1's standing assumption is **not** among them: the tool's signature has the
   infinitely many free public constants, and `Tool.freeConstsInfinite_sig` proves it;
-* **exhausted**: every standard derivation was followed to its end or pruned by the stopping
-  condition, and none reaches a resolved system. That the system then has no solution rests on the
-  completeness of the pruning, `lem:comp_std` — layer 6b of `PLAN-TOOL.md`, not yet in the
-  development — so the verdict says what was done and claims no more;
+* **unsatisfiable**: every standard derivation was followed to its end or pruned by the stopping
+  condition, and none reaches a resolved system. The system then has no solution
+  (`Tool.not_sol_of_decideTool_unsat`): a solution would give an enumerated standard derivation
+  to a resolved system (Proposition 4.30 at the enumerators' data, `Compute.exists_resolved_enum`),
+  and the pruning loses none — `lem:comp_std` at the search (`Compute.decideSys_unsat`,
+  `Compute/Prune.lean`) — *conditionally on the chapter's hypotheses about `ℛ`* that no tool
+  checks: convergence, termination, no rule whose left side is a variable and none inventing a
+  variable;
 * **stuck**: a `Context-1` phase met a case §4.5's termination argument does not cover as
   formalised — layer 6e of `PLAN-TOOL.md`, the common case being a `Context-1` step whose rule is
   new and survives the phase. Nothing is claimed about the problem by the decision, so the
@@ -187,11 +191,11 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
               showSolution Λ p.rules h
           else "")
       | .unsat =>
-        "exhausted — every standard derivation from the encoding was followed to its end or " ++
-          "pruned by the stopping condition, and none reaches a resolved system. That the " ++
-          "system has no solution rests on the completeness of the pruning (lem:comp_std, " ++
-          "PLAN-TOOL.md layer 6b), which is not yet in the development; the search itself " ++
-          "terminates by §4.5's measure (Compute.decideFrom)"
+        "unsatisfiable — the system is well formed and has no solution " ++
+          "(Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was " ++
+          "followed to its end or pruned by the stopping condition, whose completeness is " ++
+          "lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved " ++
+          "system"
       | v =>
         -- the decision claims nothing: the bounded search is asked, whose positive answer is
         -- sound on its own (`Tool.sol_of_searchFirst`)

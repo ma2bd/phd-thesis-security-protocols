@@ -1,4 +1,5 @@
 import Compute.Decide
+import Compute.Prune
 import Tool.Encode
 
 /-!
@@ -22,7 +23,10 @@ system has none (`xAvoids_encoded`), so §4.1's reservations hold along the whol
 **What the input must satisfy.** Two of the chapter's hypotheses on `ℛ` are decided here and
 reported when they fail: the system's well-formedness (`sysWFTest`) and the subterm property
 (`subtermPropertyTest`). Convergence of `ℛ`, and that it mentions no public constant, remain
-hypotheses of the soundness theorem (`sol_of_decideTool`), as they are of `sol_of_searchFirst`.
+hypotheses of the soundness theorem (`sol_of_decideTool`), as they are of `sol_of_searchFirst`;
+convergence, termination, no rule with a variable left side and no rule inventing a variable are
+those of the completeness theorem (`not_sol_of_decideTool_unsat`), as they are of
+`exists_searchFirst_of_sol`.
 -/
 
 namespace Tool
@@ -222,5 +226,36 @@ theorem canonSol_spec_decideTool {fuel : ℕ} {R₀ : List (Rule sig var)}
   intro p hp f hf
   obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
   exact hRfree q (RuleList.mem_toRules.mp hq) f hfq
+
+/-! ## And the negative verdict
+
+`unsat` says the system has **no** solution. A solution would give, by Proposition 4.30 at the
+enumerators' data (`exists_resolved_enum`), a standard derivation the enumerators make from the
+encoding to a resolved system, at every fuel from some point on — hence at the search's own fuel,
+the enumerators not reading it (`xStdEnum_fuel`) — and the completeness of the pruning
+(`decideSys_unsat`, `lem:comp_std` at the search) says the search then does not answer `unsat`. The
+hypotheses are the chapter's own conditions on `ℛ`, those `exists_searchFirst_of_sol` asks. -/
+
+/-- **The tool's central claim, for the negative verdict**: `unsat` means the system the user wrote
+has no solution, under the chapter's hypotheses on `ℛ` — convergence, termination, no rule whose
+left side is a variable, no rule inventing a variable — the subterm property and the input's
+well-formedness being the two tests already passed. -/
+theorem not_sol_of_decideTool_unsat {fuel : ℕ} {R₀ : List (Rule sig var)}
+    {Γ₀ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
+    (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
+    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
+      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
+    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (h : decideTool fuel R₀ Γ₀ hwf hsub = .unsat) : ¬ ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
+  rintro ⟨θ, hsol⟩
+  let _ : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
+  obtain ⟨Λ, -, -, hstd, hres, -, -⟩ :=
+    exists_resolved_enum (i₀ := ()) hvars (subtermProperty_of_test hsub)
+      (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
+      (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar
+      (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) (sysWF_of_test hwf) hsol
+  obtain ⟨N, hN⟩ := hstd
+  rw [decideTool] at h
+  exact decideSys_unsat _ hvars hconf _ _ h (xStdEnum_fuel (hN N le_rfl)) hres
 
 end Tool

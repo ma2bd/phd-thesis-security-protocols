@@ -824,7 +824,7 @@ refutes" is inclusion only through `sol_of_canonical_sol`, three of whose hypoth
 thesis' own assumptions — and which, unlike the forward half, cannot be decided per run, being about
 an arbitrary solution. The verdict for that case says so and claims no more.
 
-### 6 · `Compute/Decide.lean` — the decision — **planned**
+### 6 · `Compute/Decide.lean` — the decision — **built; `Context-1`'s trio open (6e)**
 
 **What is missing, in one sentence.** `search` recurses on `depth` and `phases`, so its negative
 answer means *not found within the bounds* and nothing about the problem. A decision needs a search
@@ -866,8 +866,9 @@ where the first candidate that succeeds need not be the witness's, so what is ca
 systems; the price is the backtracking over slack items, whose candidates are few in practice (a
 record matches only a record with the same value).
 
-**6b · Completeness survives the pruning, by `lem:comp_std` — planned, sized.** What the decision
-owes is `unsat → ¬ Sol`, and what is in hand is `exists_resolved_enum`: a solution yields an
+**6b · Completeness survives the pruning, by `lem:comp_std` — done** (`Compute/Prune.lean`,
+`Tool.not_sol_of_decideTool_unsat`). What the decision owes is `unsat → ¬ Sol`, and what was in
+hand was `exists_resolved_enum`: a solution yields an
 enumerated standard derivation `XStdEnum fuel R₀ Γ₀ Λ` to a resolved `Λ` — each main step and
 each pre-resolution step covered by the enumerators *up to a renaming* (`MainCovered`,
 `PreCovered`), the `Discard` runs literal. The search explores exactly those derivations, except
@@ -909,6 +910,30 @@ after sizing the alternatives:
   `Γ''` for `Γ'` and `n − 1` phases, closes the case. The resolvedness test at the end answers
   `some true` or `none` for a resolved system (`exists_resolvedTest`, `resolvedTest?_mono`), and
   both verdicts differ from `unsat`.
+
+That is how it was built, with three adjustments the building found. (i) The literal chain `Lit`
+is read off `XStdEnum` at *any* renaming of its start (`exists_lit_of_xStdEnum`), the enumerators
+not reading the fuel (`mainSteps_fuel`, `preSteps_fuel`: `unifyT` always answers, so a step
+listed at one fuel is listed at every fuel — which is also what lets the search run at its own fuel
+on a derivation `StdEnumN` gives from some fuel on). (ii) The per-rule replay is stated with
+`XSubN` — subsumption with the renaming taken out — and concludes a *covering* rather than a
+literal step: `XSubN Γ Δ → Θ ∈ stepX fuel Δ → ∃ Θ', MainCovered fuel R₀ Γ Θ' ∧ XSubN Θ' Θ`, the
+covering theorems of `Compute/Complete.lean` read at the enumerator's own data transported along
+the split (`XSubN.split_cons`, `XSubN.split_append`), its tests being freshness conditions that
+only get easier at the poorer system; the renaming is then taken out by the covering's quantifier
+(`xSubsumes_of_renEq_subN`, `mainSteps_subsumes`, `preSteps_subsumes`). The two `Context` rules
+replay through their premise bundles (`XContext₂Prem.subN`, `XContext₁Prem.subN`, mirroring
+`xMainStep_context₁_subN` field by field) and the coverings `contextCov₂_of_prem`,
+`contextCov₁_of_prem`, whose `ContextQ` the unifier's answer supplies from the fuel it spent on
+(`contextQ_of_unifyT`, `unify_mono`) and whose zone condition reads levels the slack does not
+change (`nPars_xDropSlack`, `zone_of_dropSlack`); `Discard` is enumerated on the nose and needs no
+covering (`xDiscardStep_subN`, `xDiscardStep_ren`). (iii) The resolved end's test is excluded from
+answering `false` directly (`resolvedTest?_ne_some_false`: a disequality the oracle settles
+negatively would be a convertible pair, against `XResolved.neq`), so no fuel bound is needed at the
+end. The induction is `exists_ne_unsat_of_lit`, `decideSys_unsat` its reading at the start, and the
+tool's `not_sol_of_decideTool_unsat` is the negative verdict's claim under the same hypotheses on
+`ℛ` as `exists_searchFirst_of_sol`. The verdict `unsat` now prints **unsatisfiable**, and
+`examples/unsat.txt` is pinned.
 
 What this does not cover is the `stuck` verdict's own completeness — a chain through a `Context-1`
 phase whose cut the source subsumes does reach the end, and the search stops there. That is 6e's
@@ -984,8 +1009,8 @@ witness's. At the tool's signature the data is chosen from the input (`Tool/Deci
 renamed into a block above every variable of the system and of the rules by an involution
 (`swapRen`), the witness at the block's end, the supply `freshNatAbove` the block. Two of the
 chapter's hypotheses are decided before the search runs — well-formedness (`sysWFTest`) and the
-subterm property (`subtermPropertyTest`) — and the verdict names the failing one. What `unsat` does
-**not** yet say is that the system has no solution: that is 6b.
+subterm property (`subtermPropertyTest`) — and the verdict names the failing one. That `unsat`
+says the system has no solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
@@ -1025,7 +1050,7 @@ one.
 each costs.** `exists_finite_cover_stdStar` assumes four things of a derivation. §4.1's
 **reservations** are discharged by a fresh-name supply avoiding the reserved set and a names lemma
 per enumerator (6c, done). The **stopping condition** is something the search *implements* (6a), with
-`lem:comp_std` keeping it complete (6b). "No phase takes `Discard` as its main rule" holds because
+`lem:comp_std` keeping it complete (6b, done). "No phase takes `Discard` as its main rule" holds because
 the search never does. The `Context` rules' positional condition is the enumerators' cuts (6d,
 done). What remains is `Context-1`'s `Discard` order (6e).
 

@@ -1,0 +1,1534 @@
+import Compute.Decide
+import Compute.Enum
+import Procedure.Replay
+
+/-!
+# Completeness survives the pruning
+
+The decision (`Compute/Decide.lean`) explores every standard derivation the enumerators make, except
+that it **prunes** a phase whose pre-resolved system the phase's source subsumes — the stopping
+condition §4.5's measure spends — and stops at a `Context-1` phase whose cut the source subsumes.
+`unsat` therefore says that every unpruned derivation was followed to its end and none reaches a
+resolved system, and what the verdict owes is that the pruned ones could not have either: that is
+`lem:comp_std` (procedure.tex, `prop:syst_equiv_sub` (6)), at the level of the enumerators
+(`PLAN-TOOL.md`, layer 6b).
+
+**Literal chains.** A derivation the enumerators make up to a renaming (`XStdEnum`) is carried along
+the renamings its coverings allow into a *literal* one (`Lit`): each main step is a member of
+`mainSteps`, each pre-resolution run's end a member of `preSat`, each `Discard` run's end a member
+of `discardAll` — the lists the search folds over. The chain is read front to back, as the search
+recurses, and the enumerators not depending on the fuel (the unifier always answers), it is read at
+the search's fuel whatever fuel the derivation was found at.
+
+**Replay.** A literal step from `Δ` replays from any `Γ` that subsumes `Δ`, as a literal step from
+`Γ` whose target subsumes the original's (`mainSteps_subsumes`, `preSteps_subsumes`,
+`stepDiscard_subsumes`): the enumerators read the non-slack items, their guards are monotone in the
+slack ones, and the data a step was made at — the unifier's answer, the rules a `Context` step
+chooses — is the same at both systems, so the coverings the completeness proof already has give the
+replayed step at the replayed source. A whole chain replays the same way (`Lit.subsumes`), and a
+resolved end stays resolved (`XSubsumes.resolved`).
+
+**The induction.** The search from a pre-resolved `Δ` folds `decideFrom` over `discardAll Δ`. If
+some `Γ ∈ discardAll Δ` starts a literal chain to a resolved system, that fold is not `unsat`: by
+induction on the chain's length, the first phase is either taken — and the chain's remainder is a
+chain from a system the recursion visits — or pruned, and then the source subsumes the pre-resolved
+system, the remainder replays from the source, its opening `Discard` run ends in `discardAll Δ`
+again, and the induction hypothesis closes the case at the same `Δ` with a shorter chain.
+-/
+
+namespace Compute
+
+open Preliminaires Specification Procedure
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-! ## The verdicts, read back -/
+
+section Verdicts
+
+theorem Verdict.join_eq_unsat {a b : Verdict S α ι} (h : a.join b = .unsat) :
+    a = .unsat ∧ b = .unsat := by
+  cases a <;> cases b <;> simp_all [Verdict.join]
+
+theorem Verdict.joinList_eq_unsat {vs : List (Verdict S α ι)} (h : Verdict.joinList vs = .unsat) :
+    ∀ v ∈ vs, v = .unsat := by
+  induction vs with
+  | nil => intro v hv; exact absurd hv (by simp)
+  | cons v vs ih =>
+    intro w hw
+    obtain ⟨h₁, h₂⟩ := Verdict.join_eq_unsat h
+    rcases List.mem_cons.mp hw with rfl | hw
+    · exact h₁
+    · exact ih h₂ w hw
+
+end Verdicts
+
+/-! ## The enumerators do not depend on the fuel
+
+The unifier always answers (`unifyT`), so the fuel the enumerators are given changes nothing in
+what they list; only the resolvedness test reads it. -/
+
+section Fuel
+
+theorem unifyT_fuel [DecidableEq S.Op] [DecidableEq (Sigma α)] (n m : Nat) (eqs : Eqns S α)
+    (acc : Assoc S α) : unifyT n eqs acc = unifyT m eqs acc :=
+  unifyT_eq_of_ne_outOfFuel (unifyT_ne_outOfFuel m eqs acc) n
+
+section FuelConstrain
+
+variable [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι]
+
+theorem constrainAt_fuel (n m : Nat) (Γ₁ : XSystem S α ι) {τ : S.Srt} (u v : Val S α ι τ)
+    (Γ₂ : XSystem S α ι) : constrainAt n Γ₁ u v Γ₂ = constrainAt m Γ₁ u v Γ₂ := by
+  unfold constrainAt
+  rw [unifyT_fuel n m]
+
+theorem stepConstrain_fuel (n m : Nat) (Γ : XSystem S α ι) :
+    stepConstrain n Γ = stepConstrain m Γ := by
+  simp only [stepConstrain_eq, constrainAt_fuel n m]
+
+end FuelConstrain
+
+section FuelNarrow
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι]
+
+theorem narrowOne_fuel (n m : Nat) (Γ : XSystem S α ι) (ρ : ElemRepl S α)
+    (l : Term S α (S.resSort ρ.head)) : narrowOne n Γ ρ l = narrowOne m Γ ρ l := by
+  unfold narrowOne
+  rw [unifyT_fuel n m]
+
+theorem narrowAt_fuel [Fresh S α] (n m : Nat) (Γ : XSystem S α ι) (p : Rule S α) {υ : S.Srt}
+    (t : Term S α υ) : narrowAt n Γ p t = narrowAt m Γ p t := by
+  cases t with
+  | var x => rfl
+  | app f hf args =>
+    obtain ⟨υ', l₀, r₀⟩ := p
+    by_cases hs : υ' = S.resSort f
+    · subst hs
+      rw [narrowAt_app, narrowAt_app, narrowOne_fuel n m]
+    · rw [narrowAt_of_ne n Γ hf args hs, narrowAt_of_ne m Γ hf args hs]
+
+theorem stepNarrow_fuel [Fresh S α] (n m : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    stepNarrow n R₀ Γ = stepNarrow m R₀ Γ := by
+  simp only [stepNarrow, narrowAt_fuel n m]
+
+end FuelNarrow
+
+section FuelProject
+
+variable [DecidableEq (Sigma α)] [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op]
+  [Inhabited ι] [Fintype ι]
+
+theorem projectOne_fuel (n m : Nat) (Γ Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ)
+    (tX : Val S α ι τ) (M : Term S α τ) (t : Val S α ι τ) (Γ₂ : XSystem S α ι) :
+    projectOne n Γ Γ₁ X tX M t Γ₂ = projectOne m Γ Γ₁ X tX M t Γ₂ := by
+  unfold projectOne
+  rw [unifyT_fuel n m]
+
+theorem projectAt_fuel [DecidableEq S.Srt] (n m : Nat) (Γ Γ₁ : XSystem S α ι)
+    (itX itR : XItem S α ι) (Γ₂ : XSystem S α ι) :
+    projectAt n Γ Γ₁ itX itR Γ₂ = projectAt m Γ Γ₁ itX itR Γ₂ := by
+  cases itX <;> cases itR <;> simp only [projectAt, projectOne_fuel n m]
+
+theorem stepProject_fuel [DecidableEq S.Srt] (n m : Nat) (Γ : XSystem S α ι) :
+    stepProject n Γ = stepProject m Γ := by
+  simp only [stepProject, projectAt_fuel n m]
+
+end FuelProject
+
+section FuelAll
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+
+theorem preSteps_fuel (n m : Nat) (Γ : XSystem S α ι) : preSteps n Γ = preSteps m Γ := by
+  rw [preSteps, preSteps, stepProject_fuel n m]
+
+theorem context₂At_fuel (n m : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) (ctx' : Term S (Hole S α) τ₀) (cs : List (HoleRule S α ι)) :
+    context₂At n Γ₁ Γ₂ d ctx' cs = context₂At m Γ₁ Γ₂ d ctx' cs := by
+  unfold context₂At
+  rw [unifyT_fuel n m]
+
+theorem stepContext₂_fuel (n m : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    stepContext₂ n R₀ Γ = stepContext₂ m R₀ Γ := by
+  simp only [stepContext₂, context₂At_fuel n m]
+
+theorem context₁At_fuel (n m : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l) (r : Term S α τ₀) (cs : List (HoleRule S α ι)) :
+    context₁At n R₀ Γ₁ Γ₂ d r cs = context₁At m R₀ Γ₁ Γ₂ d r cs := by
+  unfold context₁At
+  rw [unifyT_fuel n m]
+
+theorem stepContext₁_fuel (n m : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    stepContext₁ n R₀ Γ = stepContext₁ m R₀ Γ := by
+  simp only [stepContext₁, context₁At_fuel n m]
+
+theorem context₁AtData_fuel (n m : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι)
+    {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) (r : Term S α τ₀)
+    (cs : List (HoleRule S α ι)) :
+    context₁AtData n R₀ Γ₁ Γ₂ d r cs = context₁AtData m R₀ Γ₁ Γ₂ d r cs := by
+  unfold context₁AtData
+  rw [unifyT_fuel n m]
+
+theorem stepContext₁Data_fuel (n m : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    stepContext₁Data n R₀ Γ = stepContext₁Data m R₀ Γ := by
+  simp only [stepContext₁Data, context₁AtData_fuel n m]
+
+theorem mainSteps_fuel (n m : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    mainSteps n R₀ Γ = mainSteps m R₀ Γ := by
+  rw [mainSteps, mainSteps, stepConstrain_fuel n m, stepNarrow_fuel n m, stepContext₁_fuel n m,
+    stepContext₂_fuel n m]
+
+/-- **A covered step is covered at every fuel.** -/
+theorem mainCovered_fuel {n m : Nat} {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
+    (h : MainCovered n R₀ Γ Θ) : MainCovered m R₀ Γ Θ := by
+  intro Γ' hren
+  obtain ⟨Θ', hΘ', hΘ⟩ := h Γ' hren
+  exact ⟨Θ', by rw [← mainSteps_fuel n m]; exact hΘ', hΘ⟩
+
+theorem preCovered_fuel {n m : Nat} {Γ Δ : XSystem S α ι} (h : PreCovered n Γ Δ) :
+    PreCovered m Γ Δ := by
+  intro Γ' hren
+  obtain ⟨Δ', hΔ', hΔ⟩ := h Γ' hren
+  exact ⟨Δ', by rw [← preSteps_fuel n m]; exact hΔ', hΔ⟩
+
+theorem xPreEnum_fuel {n m : Nat} {Γ Λ : XSystem S α ι} (h : XPreEnum n Γ Λ) :
+    XPreEnum m Γ Λ := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ hstep hcov ih => exact ih.tail hstep (preCovered_fuel hcov)
+
+/-- **And so is a derivation the enumerators make**: found at one fuel, it is one at every fuel. -/
+theorem xStdEnum_fuel {n m : Nat} {R₀ : RuleList S α} {Γ Λ : XSystem S α ι}
+    (h : XStdEnum n R₀ Γ Λ) : XStdEnum m R₀ Γ Λ := by
+  induction h with
+  | start hdisc => exact .start hdisc
+  | phase _ hpre hstep hcov hrun hres hdisc ih =>
+    exact .phase ih hpre hstep (mainCovered_fuel hcov) (xPreEnum_fuel hrun) hres hdisc
+
+end FuelAll
+
+end Fuel
+
+/-! ## The pre-resolution run to saturation, reached -/
+
+section PreSatMem
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+
+/-- **A pre-resolution run the enumerators make reaches, at any renaming of its start, a renaming of
+its end** — the run step by step (`preReach_complete`'s argument). -/
+theorem exists_preReach_of_xPreEnum {fuel : Nat} {Θ Λ : XSystem S α ι}
+    (h : XPreEnum fuel Θ Λ) :
+    ∀ {Θ' : XSystem S α ι}, XRenEq ∅ Θ Θ' →
+      ∃ Λ' : XSystem S α ι, Relation.ReflTransGen (fun a b => b ∈ preSteps fuel a) Θ' Λ' ∧
+        XRenEq ∅ Λ Λ' := by
+  induction h with
+  | refl => exact fun hren => ⟨_, Relation.ReflTransGen.refl, hren⟩
+  | tail _ _ hcov ih =>
+    intro Θ' hren
+    obtain ⟨Δ', hreach, hΔ⟩ := ih hren
+    obtain ⟨Λ', hΛ', hΛ⟩ := hcov Δ' hΔ
+    exact ⟨Λ', hreach.tail hΛ', hΛ⟩
+
+variable [Nonempty ι] [Subsingleton ι]
+
+theorem self_mem_preSat {fuel : Nat} {Θ : XSystem S α ι} (h : preResolvedTest Θ = true) :
+    Θ ∈ preSat fuel Θ := by
+  rw [preSat]
+  refine List.mem_append_left _ ?_
+  split
+  case isTrue => exact List.mem_singleton_self Θ
+  case isFalse hn => exact absurd h hn
+
+theorem mem_preSat_of_step {fuel : Nat} {Θ Δ Λ : XSystem S α ι} (hΔ : Δ ∈ preSteps fuel Θ)
+    (h : Λ ∈ preSat fuel Δ) : Λ ∈ preSat fuel Θ := by
+  rw [preSat]
+  exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨⟨Δ, hΔ⟩, List.mem_attach _ _, h⟩)
+
+theorem mem_preSat_of_reach {fuel : Nat} {Θ Λ : XSystem S α ι}
+    (h : Relation.ReflTransGen (fun a b => b ∈ preSteps fuel a) Θ Λ)
+    (hres : preResolvedTest Λ = true) : Λ ∈ preSat fuel Θ := by
+  induction h using Relation.ReflTransGen.head_induction_on with
+  | refl => exact self_mem_preSat hres
+  | head hstep _ ih => exact mem_preSat_of_step hstep ih
+
+/-- **The pre-resolved end of an enumerated pre-run is reached by `preSat`**, at any renaming of
+the run's start, up to a renaming. -/
+theorem preSat_complete {fuel : Nat} {Θ Λ : XSystem S α ι} (h : XPreEnum fuel Θ Λ)
+    (hres : XPreResolved Λ) {Θ' : XSystem S α ι} (hren : XRenEq ∅ Θ Θ') :
+    ∃ Λ' ∈ preSat fuel Θ', XRenEq ∅ Λ Λ' := by
+  obtain ⟨Λ', hreach, hΛ⟩ := exists_preReach_of_xPreEnum h hren
+  refine ⟨Λ', mem_preSat_of_reach hreach ?_, hΛ⟩
+  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hΛ
+  exact test_of_preResolved (xPreResolved_ren hinv.injective hres)
+
+end PreSatMem
+
+/-! ## Literal chains -/
+
+section Lit
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+
+/-- **A derivation of `n` phases the enumerators make**, read front to back from a system a phase
+starts at: the main step is a member of `mainSteps`, the pre-run's end a member of `preSat`, the
+`Discard` run's end a member of `discardAll`, and the rest a chain from there. -/
+inductive Lit (fuel : Nat) (R₀ : RuleList S α) : Nat → XSystem S α ι → XSystem S α ι → Prop
+  | /-- No phase. -/
+    zero (Γ : XSystem S α ι) : Lit fuel R₀ 0 Γ Γ
+  | /-- One phase, then the rest. -/
+    phase {n : Nat} {Γ Θ Δ Δ' Λ : XSystem S α ι} (hΘ : Θ ∈ mainSteps fuel R₀ Γ)
+      (hΔ : Δ ∈ preSat fuel Θ) (hΔ' : Δ' ∈ discardAll Δ) (hrest : Lit fuel R₀ n Δ' Λ) :
+      Lit fuel R₀ (n + 1) Γ Λ
+
+/-- One more phase at the end. -/
+theorem Lit.snoc {fuel : Nat} {R₀ : RuleList S α} : ∀ {n : Nat} {Γ Δ₀ Θ Δ Δ' : XSystem S α ι},
+    Lit fuel R₀ n Γ Δ₀ → Θ ∈ mainSteps fuel R₀ Δ₀ → Δ ∈ preSat fuel Θ → Δ' ∈ discardAll Δ →
+      Lit fuel R₀ (n + 1) Γ Δ'
+  | _, _, _, _, _, _, .zero _, hΘ, hΔ, hΔ' => .phase hΘ hΔ hΔ' (.zero _)
+  | _, _, _, _, _, _, .phase hΘ₀ hΔ₀ hΔ₀' hrest, hΘ, hΔ, hΔ' =>
+    .phase hΘ₀ hΔ₀ hΔ₀' (hrest.snoc hΘ hΔ hΔ')
+
+/-- **An enumerated derivation is a literal chain from an end of the opening `Discard` run**, at
+any renaming of its start, up to a renaming of its end: each covering supplies the enumerator's own
+step at the renamed system, and the runs follow (`preSat_complete`, `discardAll_complete`). -/
+theorem exists_lit_of_xStdEnum {fuel : Nat} {R₀ : RuleList S α} {Γ₀ Λ : XSystem S α ι}
+    (h : XStdEnum fuel R₀ Γ₀ Λ) :
+    ∀ {Γ₀' : XSystem S α ι}, XRenEq ∅ Γ₀ Γ₀' →
+      ∃ Γ₁ ∈ discardAll Γ₀', ∃ (n : Nat) (Λ' : XSystem S α ι),
+        Lit fuel R₀ n Γ₁ Λ' ∧ XRenEq ∅ Λ Λ' := by
+  induction h with
+  | start hdisc =>
+    intro Γ₀' hren
+    obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+    exact ⟨_, discardAll_complete (xDiscardStar_ren hinv hdisc), 0, _, .zero _,
+      xRenEq_xRen hinv _⟩
+  | phase _ _ _ hcov hrun hres hdisc ih =>
+    intro Γ₀' hren
+    obtain ⟨Γ₁, hΓ₁, n, Δ', hlit, hΔ⟩ := ih hren
+    obtain ⟨Θ', hΘ', hΘ⟩ := hcov Δ' hΔ
+    obtain ⟨Λ₁', hΛ₁', hΛ₁⟩ := preSat_complete hrun hres hΘ
+    obtain ⟨ρ₁, σ₁, hinv₁, -, rfl⟩ := hΛ₁
+    exact ⟨Γ₁, hΓ₁, n + 1, _,
+      hlit.snoc hΘ' hΛ₁' (discardAll_complete (xDiscardStar_ren hinv₁ hdisc)),
+      xRenEq_xRen hinv₁ _⟩
+
+end Lit
+
+/-! ## Replaying a literal step at a system with fewer normality conditions
+
+The stopping condition prunes a pre-resolved system the phase's source subsumes. What makes the
+pruning complete is that whatever the enumerators list from the pruned system they list from the
+source as well, up to a renaming and up to subsumption: each rule's step at the richer system is a
+step at the poorer one (`Procedure/Replay.lean` proves it of the relations), and the poorer step is
+one the enumerator *covers* — the covering theorems of `Compute/Complete.lean`, read at the
+enumerator's own data transported along the subsumption. The renaming is then taken out by the
+covering's quantifier.
+-/
+
+section Transport
+
+/-- **A cons-split of the richer system transported to the poorer one**: the two halves agree with
+the richer halves away from the slack, and together they sit inside them. -/
+theorem _root_.Procedure.XSubN.split_cons {Γ Δ Δ₁ Δ₂ : XSystem S α ι} {it : XItem S α ι}
+    (h : XSubN Γ Δ) (heq : Δ = Δ₁ ++ it :: Δ₂) (hit : XItem.isSlack it = false) :
+    ∃ A B : XSystem S α ι, Γ = A ++ it :: B ∧ xDropSlack A = xDropSlack Δ₁ ∧
+      xDropSlack B = xDropSlack Δ₂ ∧ XSubN (A ++ B) (Δ₁ ++ Δ₂) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_cons_of_dropSlack (A' := Δ₁) (B' := Δ₂) (it := it) (by rw [h.1, heq]) hit
+  refine ⟨A, B, hdec, hA, hB, ⟨by rw [xDropSlack_append, xDropSlack_append, hA, hB],
+    fun jt hjt hnjt => ?_⟩⟩
+  have hΓ : jt ∈ Γ := by
+    rw [hdec]
+    simp only [List.mem_append, List.mem_cons] at hjt ⊢
+    tauto
+  have hΔ := h.2 jt hΓ hnjt
+  rw [heq] at hΔ
+  simp only [List.mem_append, List.mem_cons] at hΔ ⊢
+  rcases hΔ with hc | rfl | hc
+  · exact Or.inl hc
+  · simp [hit] at hnjt
+  · exact Or.inr hc
+
+/-- **An append-split transported**, the same without an item in the middle. -/
+theorem _root_.Procedure.XSubN.split_append {Γ Δ Δ₁ Δ₂ : XSystem S α ι} (h : XSubN Γ Δ)
+    (heq : Δ = Δ₁ ++ Δ₂) :
+    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropSlack A = xDropSlack Δ₁ ∧
+      xDropSlack B = xDropSlack Δ₂ ∧ (∀ jt ∈ A ++ B, XItem.isSlack jt = true → jt ∈ Δ₁ ++ Δ₂) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_append_of_dropSlack (A' := Δ₁) (B' := Δ₂) (by rw [h.1, heq])
+  exact ⟨A, B, hdec, hA, hB, fun jt hjt hnjt => heq ▸ h.2 jt (hdec ▸ hjt) hnjt⟩
+
+/-- The same list appended on both sides. -/
+theorem _root_.Procedure.XSubN.append_right {A B : XSystem S α ι} (h : XSubN A B)
+    (L : XSystem S α ι) : XSubN (A ++ L) (B ++ L) :=
+  ⟨by rw [xDropSlack_append, xDropSlack_append, h.1], fun jt hjt hnjt => by
+    rcases List.mem_append.mp hjt with hc | hc
+    · exact List.mem_append_left _ (h.2 jt hc hnjt)
+    · exact List.mem_append_right _ hc⟩
+
+/-- **A block inserted at a transported split** keeps the relation. -/
+theorem _root_.Procedure.XSubN.append_mid {A B C D : XSystem S α ι}
+    (hA : xDropSlack A = xDropSlack C) (hB : xDropSlack B = xDropSlack D)
+    (hs : ∀ jt ∈ A ++ B, XItem.isSlack jt = true → jt ∈ C ++ D) (M : XSystem S α ι) :
+    XSubN (A ++ M ++ B) (C ++ M ++ D) := by
+  refine ⟨by simp only [xDropSlack_append, hA, hB], fun jt hjt hnjt => ?_⟩
+  simp only [List.mem_append] at hjt ⊢
+  rcases hjt with (hc | hc) | hc
+  · rcases List.mem_append.mp (hs jt (List.mem_append_left _ hc) hnjt) with hd | hd
+    · exact Or.inl (Or.inl hd)
+    · exact Or.inr hd
+  · exact Or.inl (Or.inr hc)
+  · rcases List.mem_append.mp (hs jt (List.mem_append_right _ hc) hnjt) with hd | hd
+    · exact Or.inl (Or.inl hd)
+    · exact Or.inr hd
+
+/-- And an item inserted there. -/
+theorem _root_.Procedure.XSubN.cons_mid {A B C D : XSystem S α ι}
+    (hA : xDropSlack A = xDropSlack C) (hB : xDropSlack B = xDropSlack D)
+    (hs : ∀ jt ∈ A ++ B, XItem.isSlack jt = true → jt ∈ C ++ D) (it : XItem S α ι) :
+    XSubN (A ++ it :: B) (C ++ it :: D) := by
+  have h := XSubN.append_mid hA hB hs [it]
+  simpa only [List.append_assoc, List.singleton_append] using h
+
+/-- And a block followed by an item. -/
+theorem _root_.Procedure.XSubN.block_mid {A B C D : XSystem S α ι}
+    (hA : xDropSlack A = xDropSlack C) (hB : xDropSlack B = xDropSlack D)
+    (hs : ∀ jt ∈ A ++ B, XItem.isSlack jt = true → jt ∈ C ++ D) (M : XSystem S α ι)
+    (it : XItem S α ι) : XSubN (A ++ M ++ it :: B) (C ++ M ++ it :: D) := by
+  have h := XSubN.append_mid hA hB hs (M ++ [it])
+  simpa only [List.append_assoc, List.singleton_append] using h
+
+/-- **A non-slack item of the richer system is in the poorer one.** -/
+theorem _root_.Procedure.XSubN.mem_of_not_slack {Γ Δ : XSystem S α ι} (h : XSubN Γ Δ)
+    {it : XItem S α ι} (hit : it ∈ Δ) (hn : XItem.isSlack it = false) : it ∈ Γ := by
+  have hmem : it ∈ xDropSlack Δ := mem_xDropSlack_iff.mpr ⟨hit, hn⟩
+  rw [← h.1] at hmem
+  exact (mem_xDropSlack_iff.mp hmem).1
+
+/-- **Subsumption, from a renaming of a system with fewer normality conditions**: the renaming is
+undone and what is left is `XSubN`. -/
+theorem xSubsumes_of_renEq_subN {A B C : XSystem S α ι} (hren : XRenEq ∅ A B)
+    (hsub : XSubN A C) : XSubsumes B C := by
+  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  exact xSubsumes_iff_subN.mpr ⟨σ, ρ, hinv.symm, by rw [xRen_xRen hinv.left]; exact hsub⟩
+
+end Transport
+
+/-! ### `Discard`
+
+The one rule enumerated on the nose, so its replay needs no covering: the relation's own replay
+(`xMainStep_discard_subN`'s construction) read as a `Discard` step, and the renaming carried by
+`xDiscardStep_ren`. -/
+
+section DiscardReplay
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **`Discard` replays as a `Discard` step.** -/
+theorem xDiscardStep_subN {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ) (hstep : XDiscardStep Δ Θ) :
+    ∃ Θ' : XSystem S α ι, XDiscardStep Γ Θ' ∧ XSubN Θ' Θ := by
+  cases hstep with
+  | @mk Δ₁ Δ₂ τ M N t hded hN hprec =>
+    obtain ⟨A, B, hdec, hA, hB, hsub⟩ := h.split_cons rfl rfl
+    have hdΓ : xDropSlack (A ++ XItem.know M t :: B)
+        = xDropSlack (Δ₁ ++ XItem.know M t :: Δ₂) := by
+      rw [← hdec, h.1]
+    have hfacts : xFactsSyn (A ++ B) = xFactsSyn (Δ₁ ++ Δ₂) :=
+      xFactsC_congr hsub.1 Term.idSubst (dsubstVars S α ι)
+    refine ⟨A ++ XItem.eqn [] N M :: B, ?_, XSubN.cons_mid hA hB hsub.2 _⟩
+    rw [hdec]
+    exact XDiscardStep.mk (by rw [hfacts]; exact hded) (xRecipeOpen_congr hA.symm hN)
+      (xPrec_congr hdΓ.symm hprec)
+
+variable [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [DecidableEq S.Srt] [Inhabited ι]
+  [Fintype ι] [Subsingleton ι]
+
+/-- **And the enumerator's `Discard` steps replay under subsumption.** -/
+theorem stepDiscard_subsumes {Γ Δ Θ : XSystem S α ι} (h : XSubsumes Γ Δ)
+    (hΘ : Θ ∈ stepDiscard Δ) : ∃ Θ' ∈ stepDiscard Γ, XSubsumes Θ' Θ := by
+  obtain ⟨ρ, σ, hinv, hsub⟩ := xSubsumes_iff_subN.mp h
+  obtain ⟨Θ'', hstep, hsub'⟩ := xDiscardStep_subN hsub (stepDiscard_discardStep hΘ)
+  have hstep' := xDiscardStep_ren hinv.symm hstep
+  rw [xRen_xRen hinv.left] at hstep'
+  exact ⟨xRen σ Θ'', stepDiscard_of_discardStep hstep',
+    xSubsumes_of_renEq_subN (xRenEq_xRen hinv.symm Θ'') hsub'⟩
+
+end DiscardReplay
+
+/-! ### What the enumerators list, as data
+
+Each `*_sound` proof reads the enumerator's guard inside its own case analysis; the replays need
+the same reading as a statement, so it is made once per rule here. -/
+
+section StepData
+
+/-- **A `Relate` step the enumerator lists**: an environment rule of the system and the name the
+supply mints for it. -/
+theorem exists_of_mem_stepRelate [Fresh S α] [DecidableEq (Sigma α)] [Fintype ι]
+    {Δ Θ : XSystem S α ι} (h : Θ ∈ stepRelate Δ) :
+    ∃ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Δ ∧
+      Θ = Δ ++ [XItem.ded (Fresh.fresh (xVarsFinset Δ) τ) t,
+        XItem.eqn [] (Term.var (Fresh.fresh (xVarsFinset Δ) τ)) M, XItem.norm t] := by
+  rw [stepRelate, List.mem_flatMap] at h
+  obtain ⟨itR, hitR, h⟩ := h
+  cases itR with
+  | know M t =>
+    rw [relateAt_know, List.mem_singleton] at h
+    exact ⟨_, M, t, hitR, h⟩
+  | _ => exact absurd h (by simp [relateAt])
+
+/-- **A `Constrain` step the enumerator lists**: the equation's position, the unifier's answer and
+the three tests. -/
+theorem exists_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι]
+    {fuel : Nat} {Δ Θ : XSystem S α ι} (h : Θ ∈ stepConstrain fuel Δ) :
+    ∃ (Δ₁ Δ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ) (σ : Assoc S α),
+      Δ = Δ₁ ++ XItem.eq u v :: Δ₂ ∧ unifyT fuel (eqnOf u v) [] = .success σ ∧
+      (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Δ₁ ++ XItem.eq u v :: Δ₂)) ∧
+      (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+        q ∉ xSolvedFinset (Δ₁ ++ XItem.eq u v :: Δ₂)) ∧
+      (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (Δ₁ ++ Δ₂ ++ [XItem.norm u])) ∧
+      Θ = xSubstFo (Assoc.toSubst σ) (Δ₁ ++ Δ₂ ++ [XItem.norm u]) ++
+        xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ) := by
+  rw [stepConstrain_eq, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  have hΔ : Δ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  obtain ⟨Δ₁, it, Δ₂⟩ := s
+  cases it with
+  | eq u v =>
+    change Θ ∈ constrainAt fuel Δ₁ u v Δ₂ at h
+    cases hu : unifyT fuel (eqnOf u v) [] with
+    | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
+    | outOfFuel => rw [constrainAt_outOfFuel hu] at h; exact absurd h (by simp)
+    | success σ =>
+      rw [constrainAt_success hu] at h
+      split at h
+      case isFalse => exact absurd h (by simp)
+      case isTrue htest =>
+        rw [List.mem_singleton] at h
+        exact ⟨Δ₁, Δ₂, _, u, v, σ, hΔ, hu, htest.1, htest.2.1, htest.2.2, h⟩
+  | _ => exact absurd h (by simp)
+
+/-- **A `Coalesce` step the enumerator lists**: two constraints on the same value, at distinct
+names. -/
+theorem exists_of_mem_stepCoalesce [DecidableEq (Sigma α)] [DecidableEq S.Srt] [DecidableEq S.Op]
+    [Fintype ι] {Δ Θ : XSystem S α ι} (h : Θ ∈ stepCoalesce Δ) :
+    ∃ (Δ₁ Δ₂ Δ₃ : XSystem S α ι) (τ : S.Srt) (X₁ X₂ : α τ) (t : Val S α ι τ),
+      Δ = Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃) ∧
+      (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩ ∧
+      Θ = xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃)) := by
+  rw [stepCoalesce, List.mem_flatMap] at h
+  obtain ⟨s₁, hs₁, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨s₂, hs₂, h⟩ := h
+  rw [Option.mem_toList] at h
+  have hΔ : Δ = s₁.1 ++ s₁.2.1 :: s₁.2.2 := eq_of_mem_splits hs₁
+  have hrest : s₁.2.2 = s₂.1 ++ s₂.2.1 :: s₂.2.2 := eq_of_mem_splits hs₂
+  rw [hrest] at hΔ
+  obtain ⟨Δ₁, it₁, rest⟩ := s₁
+  obtain ⟨Δ₂, it₂, Δ₃⟩ := s₂
+  clear hrest hs₁ hs₂
+  cases it₁ with
+  | ded X₁ t₁ =>
+    cases it₂ with
+    | ded X₂ t₂ =>
+      by_cases hv : (⟨_, t₂⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨_, t₁⟩
+      · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hv
+        cases eq_of_heq hz
+        rw [coalesceAt?_ded, coalesceOne?] at h
+        split at h
+        · exact absurd h (by simp)
+        · next hne =>
+          rw [Option.some.injEq] at h
+          exact ⟨Δ₁, Δ₂, Δ₃, _, X₁, X₂, t₂, hΔ, hne, h.symm⟩
+      · rw [coalesceAt?_ded_of_ne _ _ _ _ hv] at h
+        exact absurd h (by simp)
+    | _ => exact absurd h (by simp [coalesceAt?])
+  | _ => exact absurd h (by simp [coalesceAt?])
+
+/-- **An `Imitate` step the enumerator lists**: a constraint on a public application and the family
+of names the supply mints for its arguments. -/
+theorem exists_of_mem_stepImitate [DecidableEq (Sigma α)] [Kinds S]
+    [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [Inhabited ι] [Fintype ι] [Subsingleton ι]
+    {Δ Θ : XSystem S α ι} (h : Θ ∈ stepImitate Δ) :
+    ∃ (Δ₁ Δ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (f : S.Op) (hf : S.resSort f = τ)
+      (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+      Kinds.Pub f ∧ Δ = Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Δ₂ ∧
+      Θ = xSubstSo (oneSubst X (Term.app f hf fun i =>
+            Term.var (freshFam (xVarsFinset Δ) (fun i => S.argSort f i) i)))
+        (Δ₁ ++ (List.ofFn fun i =>
+            XItem.ded (freshFam (xVarsFinset Δ) (fun i => S.argSort f i) i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i =>
+            Term.var (freshFam (xVarsFinset Δ) (fun i => S.argSort f i) i)) :: Δ₂) := by
+  rw [stepImitate, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  have hΔ : Δ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  obtain ⟨Δ₁, it, Δ₂⟩ := s
+  dsimp only at h hΔ
+  cases it with
+  | ded X t =>
+    have ht : t = fun _ => t default := val_eq_diag t default
+    cases hd : t default with
+    | var y =>
+      rw [show imitateAt (xVarsFinset Δ) Δ₁ (XItem.ded X t) Δ₂ = [] by
+        simp only [imitateAt, hd]] at h
+      exact absurd h (by simp)
+    | app f hf args =>
+      have hts : t = fun j => Term.app f hf fun i => (fun i (_ : ι) => args i) i j := by
+        rw [ht, hd]
+      rw [show imitateAt (xVarsFinset Δ) Δ₁ (XItem.ded X t) Δ₂
+          = imitateOne (xVarsFinset Δ) Δ₁ X hf (fun i (_ : ι) => args i) Δ₂ by
+        simp only [imitateAt, hd]] at h
+      rw [imitateOne] at h
+      split at h
+      case isFalse => exact absurd h (by simp)
+      case isTrue hpub =>
+        rw [List.mem_singleton] at h
+        subst h
+        subst hts
+        exact ⟨Δ₁, Δ₂, _, X, f, hf, fun i (_ : ι) => args i, hpub, hΔ, rfl⟩
+  | _ => exact absurd h (by simp [imitateAt])
+
+/-- **A `Project` step the enumerator lists**: the constraint, the environment rule, the unifier's
+answer and the six tests. -/
+theorem exists_of_mem_stepProject [DecidableEq (Sigma α)] [Kinds S]
+    [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [Inhabited ι] [Fintype ι]
+    [DecidableEq S.Srt] {fuel : Nat} {Δ Θ : XSystem S α ι} (h : Θ ∈ stepProject fuel Δ) :
+    ∃ (Δ₁ Δ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (tX : Val S α ι τ) (M : Term S α τ)
+      (t : Val S α ι τ) (σ : Assoc S α),
+      Δ = Δ₁ ++ XItem.ded X tX :: Δ₂ ∧ XItem.know M t ∈ Δ ∧ isApp (tX default) = true ∧
+      unifyT fuel [(⟨τ, t default, tX default⟩ : Rule S α)] [] = .success σ ∧
+      XRecipeOpen Δ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
+      (∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Δ₁) ∧
+      (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset Δ) ∧
+      (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ xSolvedFinset Δ) ∧
+      (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset
+        (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂))) ∧
+      Θ = xSubstFo (Assoc.toSubst σ) (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂)) ++
+        xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ) := by
+  rw [stepProject, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨itR, hitR, h⟩ := h
+  have hΔ : Δ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  obtain ⟨Δ₁, itX, Δ₂⟩ := s
+  dsimp only at h hΔ
+  cases itX with
+  | @ded τX X tX =>
+    cases itR with
+    | @know τR M t =>
+      by_cases hτ : τR = τX
+      case neg =>
+        rw [projectAt_ded_know_of_ne _ _ _ _ _ _ _ _ hτ] at h
+        exact absurd h (by simp)
+      case pos =>
+        subst hτ
+        rw [projectAt_ded_know] at h
+        split at h
+        case isFalse => exact absurd h (by simp)
+        case isTrue happ =>
+          cases hu : unifyT fuel [(⟨_, t default, tX default⟩ : Rule S α)] [] with
+          | fail => rw [projectOne_fail hu] at h; exact absurd h (by simp)
+          | outOfFuel => rw [projectOne_outOfFuel hu] at h; exact absurd h (by simp)
+          | success σ =>
+            rw [projectOne_success hu] at h
+            split at h
+            case isFalse => exact absurd h (by simp)
+            case isTrue htests =>
+              obtain ⟨hleg, hX, hcov, hintro, himgsol, hfosol⟩ := htests
+              rw [List.mem_singleton] at h
+              exact ⟨Δ₁, Δ₂, _, X, tX, M, t, σ, hΔ, hitR, happ, hu, hleg, hX, hcov, hintro,
+                himgsol, hfosol, h⟩
+    | _ => exact absurd h (by simp [projectAt])
+  | _ => exact absurd h (by simp [projectAt])
+
+/-- **What `narrowOne` lists**, read as the premises `mainCovered_narrow` asks: the unifier's
+answer and the six tests through layer 0's twins. -/
+theorem narrowOne_data [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    [Inhabited ι] [Fintype ι] [Subsingleton ι] {fuel : Nat} {Δ : XSystem S α ι}
+    {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)} {Θ : XSystem S α ι}
+    (h : Θ ∈ narrowOne fuel Δ ρ l) :
+    ∃ σ : Assoc S α,
+      unifyT fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] = .success σ ∧
+      (∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Δ → ∀ i : ι,
+        (⟨S.resSort ρ.head, redex ρ⟩ : STerm S α) ∉ (t i).subterms) ∧
+      (∀ p ∈ (redex ρ).varFinset ∪ l.varFinset, p ∉ xSolved Δ) ∧
+      (∀ p ∈ (redex ρ).varFinset, p ∈ xPhiVars Δ) ∧
+      (∀ p ∈ Assoc.dom σ, p ∉ xIntro Δ) ∧
+      (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ xSolved Δ) ∧
+      FoOk (Assoc.toSubst σ) (narrowSys ρ Δ ++ xNorms ρ) ∧
+      Θ = xSubstFo (Assoc.toSubst σ) (narrowSys ρ Δ ++ xNorms ρ) ++
+        xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ) := by
+  cases hu : unifyT fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
+  | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
+  | outOfFuel => rw [narrowOne_outOfFuel hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [narrowOne_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htests =>
+      obtain ⟨hnorm, hvfo, hphi, hintro, himgsol, hfosol⟩ := htests
+      rw [List.mem_singleton] at h
+      refine ⟨σ, rfl, ?_, ?_, ?_, ?_, ?_, ?_, h⟩
+      · intro υ t ht i hc
+        have hfalse := hnorm (XItem.norm t) ht
+        rw [normHits, decide_eq_false_iff_not] at hfalse
+        refine hfalse ?_
+        rw [Term.mem_subtermsFinset, val_apply_eq t default i]
+        exact hc
+      · exact fun p hp hc => hvfo p hp (mem_xSolvedFinset.mpr hc)
+      · exact fun p hp => mem_xPhiVarsFinset.mp (hphi p hp)
+      · exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr hc)
+      · exact fun p hp q hq hc => himgsol p hp q hq (mem_xSolvedFinset.mpr hc)
+      · intro p hp
+        refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
+        exact hfosol p hc (mem_xSolvedFinset.mpr hp)
+
+/-- **A `Narrowing` step the enumerator lists**: a renamed copy of a rule, a node of the system
+the redex is, and `narrowOne`'s data. -/
+theorem exists_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    [Inhabited ι] [Fintype ι] [Fresh S α] [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S α}
+    {Δ Θ : XSystem S α ι} (h : Θ ∈ stepNarrow fuel R₀ Δ) :
+    ∃ (e : ElemRepl S α) (l : Term S α (S.resSort e.head)) (σ : Assoc S α),
+      (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ renClosureInj R₀.toRules ∧
+      (∀ y : α (S.resSort e.head), l ≠ Term.var y) ∧
+      unifyT fuel [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)] [] = .success σ ∧
+      (∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Δ → ∀ i : ι,
+        (⟨S.resSort e.head, redex e⟩ : STerm S α) ∉ (t i).subterms) ∧
+      (∀ p ∈ (redex e).varFinset ∪ l.varFinset, p ∉ xSolved Δ) ∧
+      (∀ p ∈ (redex e).varFinset, p ∈ xPhiVars Δ) ∧
+      (∀ p ∈ Assoc.dom σ, p ∉ xIntro Δ) ∧
+      (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ xSolved Δ) ∧
+      (∀ p ∈ l.varFinset, p ∉ xVars Δ) ∧
+      FoOk (Assoc.toSubst σ) (narrowSys e Δ ++ xNorms e) ∧
+      (⟨S.resSort e.head, redex e⟩ : STerm S α) ∈ xSt Δ (default : ι) ∧
+      Θ = xSubstFo (Assoc.toSubst σ) (narrowSys e Δ ++ xNorms e) ++
+        xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ) := by
+  rw [stepNarrow, List.mem_flatMap] at h
+  obtain ⟨p, hp, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨q, hq, h⟩ := h
+  have hst := mem_xStList hq
+  obtain ⟨υ₀, l₀, r₀⟩ := p
+  obtain ⟨υ, t⟩ := q
+  cases t with
+  | var x => exact absurd h (by simp [narrowAt])
+  | app f hf args =>
+    subst hf
+    by_cases hsort : υ₀ = S.resSort f
+    · subst hsort
+      rw [narrowAt_app] at h
+      split at h
+      case isFalse => exact absurd h (by simp)
+      case isTrue htests =>
+        obtain ⟨happ, hrv⟩ := htests
+        obtain ⟨σ, hu, hnorm, hvfo, hphi, hintro, himgsol, hμ, hΘ⟩ := narrowOne_data h
+        refine ⟨⟨f, args, r₀.subst (ruleRen Δ l₀)⟩, l₀.subst (ruleRen Δ l₀), σ, ?_, ?_, hu,
+          hnorm, hvfo, hphi, hintro, himgsol, fun _ hq => ruleRen_fresh Δ l₀ hq, hμ, hst, hΘ⟩
+        · exact mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
+            (isRen_ruleRen Δ l₀) (injOnVars_ruleRen Δ l₀)
+        · exact fun y => ne_var_of_isApp happ _ y
+    · rw [narrowAt_of_ne fuel Δ rfl args hsort] at h
+      exact absurd h (by simp)
+
+end StepData
+
+/-! ### The replays, one per rule -/
+
+section Replays
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+
+/-- **`Relate` replays**: the rule it reads is not slack, so the poorer system has it, and the name
+minted is fresh there as it was at the richer one. -/
+theorem stepRelate_subN {fuel : Nat} {R₀ : RuleList S α} {Γ Δ Θ : XSystem S α ι}
+    (h : XSubN Γ Δ) (hΘ : Θ ∈ stepRelate Δ) :
+    ∃ Θ' : XSystem S α ι, MainCovered fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+  obtain ⟨τ, M, t, hit, rfl⟩ := exists_of_mem_stepRelate hΘ
+  refine ⟨_, mainCovered_relate (h.mem_of_not_slack hit rfl) fun hc => ?_, h.append_right _⟩
+  exact Fresh.fresh_notMem _ _ (mem_xVarsFinset.mpr (xVars_mono_of_subset h.subset hc))
+
+/-- **`Constrain` replays**: the same unifier at the transported position; the three tests are
+freshness conditions, read at the poorer system through the finite twins. -/
+theorem stepConstrain_subN [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S α}
+    {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ) (hΘ : Θ ∈ stepConstrain fuel Δ) :
+    ∃ Θ' : XSystem S α ι, MainCovered fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+  obtain ⟨Δ₁, Δ₂, τ, u, v, σ, rfl, hu, hintro, himgsol, hfosol, rfl⟩ :=
+    exists_of_mem_stepConstrain hΘ
+  obtain ⟨A, B, rfl, hA, hB, hsub⟩ := h.split_cons rfl rfl
+  have hsub' : XSubN (A ++ B ++ [XItem.norm u]) (Δ₁ ++ Δ₂ ++ [XItem.norm u]) :=
+    hsub.append_right _
+  refine ⟨_, mainCovered_constrain hu (unify_spec hu).1
+    (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp)
+    (fun p hp q hq => unify_img_not_mem_dom hu hp hq) ?_ ?_ ?_,
+    XSubN.of_map_append (XItem.isSlack_substFo _) hsub'.1 hsub'.2⟩
+  · exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr (xIntro_mono h.subset hc))
+  · exact fun p hp q hq hc =>
+      himgsol p hp q hq (mem_xSolvedFinset.mpr (xSolved_mono h.subset hc))
+  · intro p hp
+    refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
+    exact hfosol p hc (mem_xSolvedFinset.mpr (xSolved_mono hsub'.subset hp))
+
+/-- **`Coalesce` replays**: two positions to transport and nothing to test. -/
+theorem stepCoalesce_subN {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ)
+    (hΘ : Θ ∈ stepCoalesce Δ) : ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ := by
+  obtain ⟨Δ₁, Δ₂, Δ₃, τ, X₁, X₂, t, rfl, hne, rfl⟩ := exists_of_mem_stepCoalesce hΘ
+  obtain ⟨A, B', rfl, hA, hB', -⟩ := h.split_cons rfl rfl
+  obtain ⟨B, C, rfl, hB, hC⟩ :=
+    exists_split_cons_of_dropSlack (A' := Δ₂) (B' := Δ₃) (it := XItem.ded X₂ t) hB' rfl
+  refine ⟨_, preCovered_coalesce hne, XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_⟩
+  · simp only [xDropSlack_append,
+      xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.ded X₁ t) = false),
+      xDropSlack_cons_slack (rfl : XItem.isSlack (XItem.solSo X₂ (Term.var X₁)) = true),
+      hA, hB, hC]
+  · intro jt hjt hnjt
+    by_cases hrec : jt = XItem.solSo X₂ (Term.var X₁)
+    · subst hrec
+      simp only [List.mem_append, List.mem_cons]
+      tauto
+    have hΓ : jt ∈ A ++ XItem.ded X₁ t :: (B ++ XItem.ded X₂ t :: C) := by
+      simp only [List.mem_append, List.mem_cons] at hjt ⊢
+      rcases hjt with hc | rfl | hc | rfl | hc
+      · tauto
+      · simp [XItem.isSlack] at hnjt
+      · tauto
+      · exact absurd rfl hrec
+      · tauto
+    have hΔ := h.2 jt hΓ hnjt
+    simp only [List.mem_append, List.mem_cons] at hΔ ⊢
+    rcases hΔ with hc | rfl | hc | rfl | hc
+    · tauto
+    · simp [XItem.isSlack] at hnjt
+    · tauto
+    · simp [XItem.isSlack] at hnjt
+    · tauto
+
+/-- **`Imitate` replays**: the family it mints is fresh for the poorer system, whose variables are
+among the richer one's. -/
+theorem stepImitate_subN [Subsingleton ι] {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ)
+    (hΘ : Θ ∈ stepImitate Δ) : ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ := by
+  obtain ⟨Δ₁, Δ₂, τ, X, f, hf, ts, hpub, hΔ, rfl⟩ := exists_of_mem_stepImitate hΘ
+  obtain ⟨A, B, rfl, hA, hB, hsub⟩ := h.split_cons hΔ rfl
+  refine ⟨_, preCovered_imitate (Xs := freshFam (xVarsFinset Δ) fun i => S.argSort f i) hpub
+    (fun i hc => freshFam_notMem _ _ i (mem_xVarsFinset.mpr (xVars_mono_of_subset h.subset hc)))
+    (freshFam_inj _ _), ?_⟩
+  refine XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_
+  · exact (XSubN.block_mid hA hB hsub.2 _ _).1
+  · exact (XSubN.block_mid hA hB hsub.2 _ _).2
+
+/-- **`Project` replays**: the same unifier, the rule it reads being in the poorer system, and the
+tests read there — legality and coverage through the agreement away from the slack, freshness
+through the inclusion. -/
+theorem stepProject_subN [Subsingleton ι] {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ)
+    (hΘ : Θ ∈ stepProject fuel Δ) : ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ := by
+  obtain ⟨Δ₁, Δ₂, τ, X, tX, M, t, σ, hΔ, hitR, happ, hu, hleg, hX, hcov, hintro, himgsol, hfosol,
+    rfl⟩ := exists_of_mem_stepProject hΘ
+  obtain ⟨A, B, rfl, hA, hB, hsub⟩ := h.split_cons hΔ rfl
+  have hsub' : XSubN (A ++ XItem.solSo X M :: B) (Δ₁ ++ XItem.solSo X M :: Δ₂) :=
+    XSubN.cons_mid hA hB hsub.2 _
+  have hsub'' : XSubN (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: B))
+      (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂)) :=
+    XSubN.of_map (XItem.isSlack_substSo _) hsub'.1 hsub'.2
+  refine ⟨_, preCovered_project hu (unify_spec hu).1
+    (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp)
+    (fun p hp q hq => unify_img_not_mem_dom hu hp hq) (h.mem_of_not_slack hitR rfl) happ
+    (xRecipeOpen_congr hA.symm hleg) hX ?_ ?_ ?_ ?_,
+    XSubN.of_map_append (XItem.isSlack_substFo _) hsub''.1 hsub''.2⟩
+  · intro p hp
+    rw [xCovered_congr hA]
+    exact mem_xCoveredFinset.mp (hcov p (Val.mem_varsFinset hp))
+  · exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr (xIntro_mono h.subset hc))
+  · exact fun p hp q hq hc =>
+      himgsol p hp q hq (mem_xSolvedFinset.mpr (xSolved_mono h.subset hc))
+  · intro p hp
+    refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
+    exact hfosol p hc (mem_xSolvedFinset.mpr (xSolved_mono hsub''.subset hp))
+
+/-- **`Narrowing` replays**: the renamed rule and the redex are the richer system's, which the
+covering theorem allows — it asks the copy to be fresh and the redex to be a node, and both are
+read off the system without its normality conditions. The side condition on `𝒩` reads them
+negatively: fewer conditions, fewer subterms to avoid. -/
+theorem stepNarrow_subN [Subsingleton ι] {R₀ : RuleList S α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {Γ Δ Θ : XSystem S α ι}
+    (h : XSubN Γ Δ) (hΘ : Θ ∈ stepNarrow fuel R₀ Δ) :
+    ∃ Θ' : XSystem S α ι, MainCovered fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+  obtain ⟨e, l, σ, hR, hl, hu, hnorm, hvfo, hphi, hintro, himgsol, hlfresh, hμ, hst, rfl⟩ :=
+    exists_of_mem_stepNarrow hΘ
+  have hsub : XSubN (narrowSys e Γ ++ xNorms e) (narrowSys e Δ ++ xNorms e) :=
+    XSubN.of_map_append (fun it => by cases it <;> rfl) h.1 h.2
+  refine ⟨_, mainCovered_narrow hvarsR hR hl hu (unify_spec hu).1
+    (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp)
+    (fun p hp q hq => unify_img_not_mem_dom hu hp hq) ?_ ?_ ?_ ?_ ?_ ?_
+    (foOk_mono hsub.subset hμ) ?_,
+    XSubN.of_map_append (XItem.isSlack_substFo _) hsub.1 hsub.2⟩
+  · exact fun υ t ht i => hnorm υ t (h.2 _ ht rfl) i
+  · exact fun p hp hc => hvfo p hp (xSolved_mono h.subset hc)
+  · intro p hp
+    rw [xPhiVars_congr h.1]
+    exact hphi p hp
+  · exact fun p hp hc => hintro p hp (xIntro_mono h.subset hc)
+  · exact fun p hp q hq hc => himgsol p hp q hq (xSolved_mono h.subset hc)
+  · exact fun p hp hc => hlfresh p hp (xVars_mono_of_subset h.subset hc)
+  · rw [← xSt_xDropSlack Γ, h.1, xSt_xDropSlack]
+    exact hst
+
+end Replays
+
+/-! ### The two `Context` rules
+
+Both insert their block at a zone end of their own choosing, so the split transported is an append.
+The premise bundle travels field by field as `xMainStep_context₁_subN` moves it, the decomposition
+is one `decompList` lists, the unifier is §2.2's answer from the fuel `unifyT` spent on, and the
+zone condition reads the levels, which the slack does not change. -/
+
+section ContextReplays
+
+/-- **The parameter count ignores the slack**, no slack item being a parameter. -/
+theorem nPars_xDropSlack : ∀ Γ : XSystem S α ι, nPars (xDropSlack Γ) = nPars Γ
+  | [] => rfl
+  | it :: Γ => by
+    have ih := nPars_xDropSlack Γ
+    by_cases hs : XItem.isSlack it = true
+    · have hpar : XItem.par it = none := by cases it <;> simp_all [XItem.isSlack, XItem.par]
+      rw [xDropSlack_cons_slack hs, ih, nPars_cons_of_par_none hpar]
+    · rw [xDropSlack_cons_not_slack (Bool.eq_false_iff.mpr hs)]
+      change (List.filter _ (it :: xDropSlack Γ)).length = (List.filter _ (it :: Γ)).length
+      rw [List.filter_cons, List.filter_cons]
+      split
+      · rw [List.length_cons, List.length_cons]
+        exact congrArg (· + 1) ih
+      · exact ih
+
+/-- **A zone end transported**: the levels agree away from the slack. -/
+theorem zone_of_dropSlack [DecidableEq (Sigma α)] {A B Δ₁ Δ₂ : XSystem S α ι}
+    (hA : xDropSlack A = xDropSlack Δ₁) (hB : xDropSlack B = xDropSlack Δ₂)
+    (hzone : ∀ p ∈ xDed Δ₂, nPars Δ₁ < dedLevel (Δ₁ ++ Δ₂) p) :
+    ∀ p ∈ xDed B, nPars A < dedLevel (A ++ B) p := by
+  intro p hp
+  rw [xDed_congr hB] at hp
+  rw [← nPars_xDropSlack A, hA, nPars_xDropSlack,
+    dedLevel_congr (by simp only [xDropSlack_append, hA, hB] :
+      xDropSlack (A ++ B) = xDropSlack (Δ₁ ++ Δ₂))]
+  exact hzone p hp
+
+/-- **A decomposition the enumeration lists reads its holes as the enumeration does.** -/
+theorem decomp_eqs_of_mem_decompList [DecidableEq (Sigma α)] [DecidableEq S.Op]
+    [DecidableEq S.Srt] [Kinds S] [DecidablePred (Kinds.Pub (S := S))] {τ₀ : S.Srt}
+    {l : Term S α τ₀} {d : Decomp l} (hd : d ∈ decompList l) :
+    d.ls = lsOf d.ctx ∧ d.ys = ysOf d.ctx ∧ d.zs = zsOf d.ctx := by
+  obtain ⟨D, -, rfl⟩ := List.mem_map.mp hd
+  exact ⟨rfl, rfl, rfl⟩
+
+/-- **The unifier `unifyT` answers is §2.2's answer from the fuel it spent on**, which is what the
+`Context` coverings ask of it. -/
+theorem contextQ_of_unifyT [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op]
+    [DecidableEq (Sigma α)] [Inhabited ι] {fuel : Nat} {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {cs : List (HoleRule S α ι)} {σ : Assoc S α}
+    (hu : unifyT fuel (ctxMatch cs d.ls) [] = .success σ) :
+    ContextQ d (tvOf cs) (Assoc.toSubst σ) (Assoc.dom σ) :=
+  ⟨fuelOf fuel (ctxMatch cs d.ls) [], σ, fun n hn => by
+    change unify n (ctxMatch cs d.ls) [] = .success σ
+    rw [unify_mono _ n hn _ _ (unifyT_ne_outOfFuel fuel _ _)]
+    exact hu, rfl, rfl⟩
+
+section Bundles
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **`Context-2`'s bundle at a transported split.** -/
+theorem _root_.Procedure.XContext₂Prem.subN {R : Rules S α} {Δ₁ Δ₂ A B : XSystem S α ι}
+    {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hprem : XContext₂Prem R Δ₁ Δ₂ (r := r) d ctx' rcp tv Ys μ xs)
+    (hA : xDropSlack A = xDropSlack Δ₁) (hB : xDropSlack B = xDropSlack Δ₂)
+    (hs : ∀ jt ∈ A ++ B, XItem.isSlack jt = true → jt ∈ Δ₁ ++ Δ₂) :
+    XContext₂Prem R A B (r := r) d ctx' rcp tv Ys μ xs := by
+  have hdAB : xDropSlack (A ++ B) = xDropSlack (Δ₁ ++ Δ₂) := by
+    simp only [xDropSlack_append, hA, hB]
+  have hsub : ∀ it ∈ A ++ B, it ∈ Δ₁ ++ Δ₂ := XSubN.subset ⟨hdAB, hs⟩
+  have hblk := XSubN.append_mid hA hB hs (d.block₂ Ys rcp ctx')
+  exact
+    { hR := hprem.hR, hproper := hprem.hproper, hpub' := hprem.hpub', hinst' := hprem.hinst'
+      hvars' := hprem.hvars'
+      hrules := fun q hq => (xRule_congr hdAB).mpr (hprem.hrules q hq)
+      hfresh := hprem.hfresh, hunif := hprem.hunif
+      hμ := foOk_mono hblk.subset hprem.hμ
+      hsupp := hprem.hsupp, hxs := hprem.hxs
+      hleg := fun q hq => xRecipeOpen_congr hA.symm (hprem.hleg q hq)
+      hcovls := fun q hq => by rw [xCovered_congr hA]; exact hprem.hcovls q hq
+      hYnew := fun q hq hc => hprem.hYnew q hq (by
+        rcases hc with (hc | hc) | hc
+        · exact Or.inl (Or.inl (xVars_mono_of_subset hsub hc))
+        · exact Or.inl (Or.inr hc)
+        · exact Or.inr hc)
+      hYinj := hprem.hYinj, hxsnd := hprem.hxsnd
+      hxsfresh := fun p hp hc => hprem.hxsfresh p hp (xIntro_mono hsub hc)
+      hμimg := fun p hp q hq => ⟨(hprem.hμimg p hp q hq).1,
+        fun hc => (hprem.hμimg p hp q hq).2 (xSolved_mono hsub hc)⟩
+      hqfo := fun q hq p hp hc => hprem.hqfo q hq p hp (xSolved_mono hsub hc)
+      hqfresh := fun q hq p hp hc => hprem.hqfresh q hq p hp (xVars_mono_of_subset hsub hc)
+      hμvars := hprem.hμvars, hmgu := hprem.hmgu
+      hμfix := fun i hcm p hp => hprem.hμfix i hcm p (xVars_mono_of_subset hsub hp) }
+
+/-- **`Context-1`'s bundle at a transported split.** -/
+theorem _root_.Procedure.XContext₁Prem.subN {R : Rules S α} {Δ₁ Δ₂ A B : XSystem S α ι}
+    {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l} {rcp rcp' : Subst S (Hole S α) α}
+    {zc : Subst S α α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hprem : XContext₁Prem R Δ₁ Δ₂ (r := r) d rcp rcp' zc tv Ys μ xs)
+    (hA : xDropSlack A = xDropSlack Δ₁) (hB : xDropSlack B = xDropSlack Δ₂)
+    (hs : ∀ jt ∈ A ++ B, XItem.isSlack jt = true → jt ∈ Δ₁ ++ Δ₂) :
+    XContext₁Prem R A B (r := r) d rcp rcp' zc tv Ys μ xs := by
+  have hdAB : xDropSlack (A ++ B) = xDropSlack (Δ₁ ++ Δ₂) := by
+    simp only [xDropSlack_append, hA, hB]
+  have hsub : ∀ it ∈ A ++ B, it ∈ Δ₁ ++ Δ₂ := XSubN.subset ⟨hdAB, hs⟩
+  have hblk := XSubN.append_mid hA hB hs (d.block₁ Ys rcp rcp' r)
+  exact
+    { hR := hprem.hR, hproper := hprem.hproper, hr := hprem.hr
+      hrules := fun q hq => (xRule_congr hdAB).mpr (hprem.hrules q hq)
+      hfresh := hprem.hfresh, hsame := hprem.hsame, hzpub := hprem.hzpub, hzc := hprem.hzc
+      hzfix := hprem.hzfix, hunif := hprem.hunif
+      hμ := foOk_mono hblk.subset hprem.hμ
+      hsupp := hprem.hsupp, hxs := hprem.hxs
+      hleg := fun q hq => xRecipeOpen_congr hA.symm (hprem.hleg q hq)
+      hcovls := fun q hq => by rw [xCovered_congr hA]; exact hprem.hcovls q hq
+      hYnew := fun q hq hc => hprem.hYnew q hq (by
+        rcases hc with (hc | hc) | hc
+        · exact Or.inl (Or.inl (xVars_mono_of_subset hsub hc))
+        · exact Or.inl (Or.inr hc)
+        · exact Or.inr hc)
+      hYinj := hprem.hYinj, hxsnd := hprem.hxsnd
+      hxsfresh := fun p hp hc => hprem.hxsfresh p hp (xIntro_mono hsub hc)
+      hμimg := fun p hp q hq => ⟨(hprem.hμimg p hp q hq).1,
+        fun hc => (hprem.hμimg p hp q hq).2 (xSolved_mono hsub hc)⟩
+      hqfo := fun q hq p hp hc => hprem.hqfo q hq p hp (xSolved_mono hsub hc)
+      hqfresh := fun q hq p hp hc => hprem.hqfresh q hq p hp (xVars_mono_of_subset hsub hc)
+      hμvars := hprem.hμvars, hmgu := hprem.hmgu
+      hμfix := fun i hcm p hp => hprem.hμfix i hcm p (xVars_mono_of_subset hsub hp) }
+
+end Bundles
+
+section ContextData
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Subsingleton ι]
+
+/-- **A `Context-2` step the enumerator lists, as its data**: `stepContext₂_prem` with the
+decomposition's provenance and the unifier's answer kept. -/
+theorem stepContext₂_data {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ fuel R₀ Γ) :
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+      (ctx' : Term S (Hole S α) τ₀) (cs : List (HoleRule S α ι)) (σ : Assoc S α),
+      Γ = Γ₁ ++ Γ₂ ∧ (∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) ∧ d ∈ decompList l ∧
+      unifyT fuel (ctxMatch cs d.ls) [] = .success σ ∧
+      Δ = xSubstFo (Assoc.toSubst σ)
+          (Γ₁ ++ d.block₂ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) ctx' ++ Γ₂) ++
+        xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ) ∧
+      XContext₂Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d ctx'
+        (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) (tvOf cs) (ctxYs (Γ₁ ++ Γ₂) σ d) (Assoc.toSubst σ)
+        (Assoc.dom σ) := by
+  rw [stepContext₂, List.mem_flatMap] at h
+  obtain ⟨c, hc, h⟩ := h
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
+  have hzone := zone_of_mem_zoneCuts hc
+  rw [List.mem_flatMap] at h
+  obtain ⟨p, hp, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨d, hd, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨ctx', hctx, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨cs, hcs, h⟩ := h
+  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
+  | fail => rw [context₂At_fail hu] at h; exact absurd h (by simp)
+  | outOfFuel => rw [context₂At_outOfFuel hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [context₂At_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htests =>
+      rw [List.mem_singleton] at h
+      exact ⟨c.1, c.2, p.1, _, _, d, ctx', cs, σ, hΓ, hzone, hd, hu, h,
+        context₂Prem_of_ok
+          (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
+            (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1))
+          (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx) (by rw [← hΓ]; exact hcs) hu
+          htests⟩
+
+/-- **A `Context-1` step the enumerator lists, as its data.** -/
+theorem stepContext₁_data {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₁ fuel R₀ Γ) :
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+      (cs : List (HoleRule S α ι)) (σ : Assoc S α),
+      Γ = Γ₁ ++ Γ₂ ∧ (∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) ∧ d ∈ decompList l ∧
+      unifyT fuel (ctxMatch cs d.ls) [] = .success σ ∧
+      Δ = xSubstFo (Assoc.toSubst σ)
+          (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d))
+            (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σ d) d.zs) r ++ Γ₂) ++
+        xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ) ∧
+      XContext₁Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d
+        (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σ d) d.zs) (zcOf d.zs)
+        (tvOf cs) (ctxYs (Γ₁ ++ Γ₂) σ d) (Assoc.toSubst σ) (Assoc.dom σ) := by
+  rw [stepContext₁, List.mem_flatMap] at h
+  obtain ⟨c, hc, h⟩ := h
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
+  have hzone := zone_of_mem_zoneCuts hc
+  rw [List.mem_flatMap] at h
+  obtain ⟨p, hp, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨d, hd, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨cs, hcs, h⟩ := h
+  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
+  | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
+  | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [context₁At_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htests =>
+      rw [List.mem_singleton] at h
+      exact ⟨c.1, c.2, p.1, _, _, d, cs, σ, hΓ, hzone, hd, hu, h,
+        context₁Prem_of_ok
+          (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
+            (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1)) (by rw [← hΓ]; exact hcs) hu
+          htests⟩
+
+/-- **`Context-2` replays.** -/
+theorem stepContext₂_subN {R₀ : RuleList S α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {Γ Δ Θ : XSystem S α ι}
+    (h : XSubN Γ Δ) (hΘ : Θ ∈ stepContext₂ fuel R₀ Δ) :
+    ∃ Θ' : XSystem S α ι, MainCovered fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+  obtain ⟨Δ₁, Δ₂, τ₀, l, r, d, ctx', cs, σ, rfl, hzone, hd, hu, rfl, hprem⟩ :=
+    stepContext₂_data hΘ
+  obtain ⟨A, B, rfl, hA, hB, hs⟩ := h.split_append rfl
+  obtain ⟨hdls, hdys, hdzs⟩ := decomp_eqs_of_mem_decompList hd
+  obtain ⟨N, hN⟩ := contextCov₂_of_prem hvarsR hdls hdys hdzs (contextQ_of_unifyT hu)
+    (hprem.subN hA hB hs) (zone_of_dropSlack hA hB hzone)
+  exact ⟨_, mainCovered_fuel (hN N le_rfl),
+    XSubN.of_map_append (XItem.isSlack_substFo _) (XSubN.append_mid hA hB hs _).1
+      (XSubN.append_mid hA hB hs _).2⟩
+
+/-- **`Context-1` replays.** -/
+theorem stepContext₁_subN {R₀ : RuleList S α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {Γ Δ Θ : XSystem S α ι}
+    (h : XSubN Γ Δ) (hΘ : Θ ∈ stepContext₁ fuel R₀ Δ) :
+    ∃ Θ' : XSystem S α ι, MainCovered fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+  obtain ⟨Δ₁, Δ₂, τ₀, l, r, d, cs, σ, rfl, hzone, hd, hu, rfl, hprem⟩ := stepContext₁_data hΘ
+  obtain ⟨A, B, rfl, hA, hB, hs⟩ := h.split_append rfl
+  obtain ⟨hdls, hdys, hdzs⟩ := decomp_eqs_of_mem_decompList hd
+  obtain ⟨N, hN⟩ := contextCov₁_of_prem hvarsR hdls hdys hdzs (contextQ_of_unifyT hu)
+    (hprem.subN hA hB hs) (zone_of_dropSlack hA hB hzone)
+  exact ⟨_, mainCovered_fuel (hN N le_rfl),
+    XSubN.of_map_append (XItem.isSlack_substFo _) (XSubN.append_mid hA hB hs _).1
+      (XSubN.append_mid hA hB hs _).2⟩
+
+end ContextData
+
+end ContextReplays
+
+/-! ## The runs replay, under subsumption
+
+The renaming is taken out through the coverings: a step covered at `ρΓ` is enumerated at `Γ` up to
+a renaming, and a renaming composed with `XSubN` is subsumption. The three runs follow — the main
+steps, the pre-resolution run to saturation and the `Discard` run — and with them a whole literal
+chain. -/
+
+/-- **Reaching composes**: a `Discard` run from the end of a `Discard` run. -/
+theorem discardAll_trans [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι]
+    [Subsingleton ι] : ∀ {Δ Δ' Δ'' : XSystem S α ι}, Δ' ∈ discardAll Δ →
+      Δ'' ∈ discardAll Δ' → Δ'' ∈ discardAll Δ := by
+  intro Δ
+  refine discardAll.induct (fun Δ => ∀ {Δ' Δ'' : XSystem S α ι}, Δ' ∈ discardAll Δ →
+    Δ'' ∈ discardAll Δ' → Δ'' ∈ discardAll Δ) ?_ Δ
+  intro Δ ih Δ' Δ'' h h'
+  rw [discardAll, List.mem_cons, List.mem_flatMap] at h
+  rcases h with rfl | ⟨x, hx, h⟩
+  · exact h'
+  · rw [discardAll, List.mem_cons, List.mem_flatMap]
+    exact Or.inr ⟨x, hx, ih x h h'⟩
+
+/-- **The `Discard` run replays.** -/
+theorem discardAll_subsumes [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι]
+    [Subsingleton ι] : ∀ {Δ Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ →
+      ∀ {Γ : XSystem S α ι}, XSubsumes Γ Δ → ∃ Γ' ∈ discardAll Γ, XSubsumes Γ' Δ' := by
+  intro Δ
+  refine discardAll.induct (fun Δ => ∀ {Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ →
+    ∀ {Γ : XSystem S α ι}, XSubsumes Γ Δ → ∃ Γ' ∈ discardAll Γ, XSubsumes Γ' Δ') ?_ Δ
+  intro Δ ih Δ' h Γ hsub
+  rw [discardAll, List.mem_cons, List.mem_flatMap] at h
+  rcases h with rfl | ⟨x, -, h⟩
+  · exact ⟨Γ, self_mem_discardAll Γ, hsub⟩
+  · obtain ⟨Θ', hmem, hsubΘ⟩ := stepDiscard_subsumes hsub x.2
+    obtain ⟨Γ', hΓ', hsubΓ⟩ := ih x h hsubΘ
+    exact ⟨Γ', discardAll_trans (mem_discardAll_of_step (self_mem_discardAll Γ) hmem) hΓ',
+      hsubΓ⟩
+
+section RunReplays
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Subsingleton ι]
+
+/-- **Every main step replays**, at a system with fewer normality conditions. -/
+theorem mainSteps_subN {R₀ : RuleList S α} (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ) (hΘ : Θ ∈ mainSteps fuel R₀ Δ) :
+    ∃ Θ' : XSystem S α ι, MainCovered fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append] at hΘ
+  rcases hΘ with (((hΘ | hΘ) | hΘ) | hΘ) | hΘ
+  · exact stepConstrain_subN h hΘ
+  · exact stepNarrow_subN hvarsR h hΘ
+  · exact stepRelate_subN h hΘ
+  · exact stepContext₁_subN hvarsR h hΘ
+  · exact stepContext₂_subN hvarsR h hΘ
+
+/-- **And under subsumption**, the renaming taken out by the covering. -/
+theorem mainSteps_subsumes {R₀ : RuleList S α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {Γ Δ Θ : XSystem S α ι}
+    (h : XSubsumes Γ Δ) (hΘ : Θ ∈ mainSteps fuel R₀ Δ) :
+    ∃ Θ' ∈ mainSteps fuel R₀ Γ, XSubsumes Θ' Θ := by
+  obtain ⟨ρ, σ, hinv, hsub⟩ := xSubsumes_iff_subN.mp h
+  obtain ⟨Θ'', hcov, hsub'⟩ := mainSteps_subN hvarsR hsub hΘ
+  obtain ⟨Θ', hmem, hren⟩ := hcov Γ (xRenEq_xRen hinv Γ).symm
+  exact ⟨Θ', hmem, xSubsumes_of_renEq_subN hren hsub'⟩
+
+/-- **Every pre-resolution step replays.** -/
+theorem preSteps_subN {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ)
+    (hΘ : Θ ∈ preSteps fuel Δ) : ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ := by
+  rw [preSteps, List.mem_append, List.mem_append] at hΘ
+  rcases hΘ with (hΘ | hΘ) | hΘ
+  · exact stepCoalesce_subN h hΘ
+  · exact stepImitate_subN h hΘ
+  · exact stepProject_subN h hΘ
+
+theorem preSteps_subsumes {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubsumes Γ Δ)
+    (hΘ : Θ ∈ preSteps fuel Δ) : ∃ Θ' ∈ preSteps fuel Γ, XSubsumes Θ' Θ := by
+  obtain ⟨ρ, σ, hinv, hsub⟩ := xSubsumes_iff_subN.mp h
+  obtain ⟨Θ'', hcov, hsub'⟩ := preSteps_subN hsub hΘ
+  obtain ⟨Θ', hmem, hren⟩ := hcov Γ (xRenEq_xRen hinv Γ).symm
+  exact ⟨Θ', hmem, xSubsumes_of_renEq_subN hren hsub'⟩
+
+variable [Nonempty ι]
+
+/-- **The run to saturation replays**: step by step, the pre-resolved end being pre-resolved at
+the poorer side too (`XSubsumes.preResolved`). -/
+theorem preSat_subsumes {fuel : Nat} : ∀ {Θ Δ : XSystem S α ι}, Δ ∈ preSat fuel Θ →
+    ∀ {Θ' : XSystem S α ι}, XSubsumes Θ' Θ → ∃ Δ' ∈ preSat fuel Θ', XSubsumes Δ' Δ := by
+  intro Θ
+  refine preSat.induct fuel (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat fuel Θ →
+    ∀ {Θ' : XSystem S α ι}, XSubsumes Θ' Θ → ∃ Δ' ∈ preSat fuel Θ', XSubsumes Δ' Δ) ?_ Θ
+  intro Θ ih Δ h Θ' hsub
+  rw [preSat, List.mem_append, List.mem_flatMap] at h
+  rcases h with h | ⟨x, -, h⟩
+  · split at h
+    case isTrue hres =>
+      rw [List.mem_singleton] at h
+      subst h
+      exact ⟨Θ', self_mem_preSat
+        (test_of_preResolved (hsub.preResolved (preResolved_of_test hres))), hsub⟩
+    case isFalse => exact absurd h (by simp)
+  · obtain ⟨Θ₁', hmem, hsub₁⟩ := preSteps_subsumes hsub x.2
+    obtain ⟨Δ', hΔ', hsubΔ⟩ := ih x h hsub₁
+    exact ⟨Δ', mem_preSat_of_step hmem hΔ', hsubΔ⟩
+
+/-- **A literal chain replays under subsumption**, phase by phase, with the same number of
+phases. -/
+theorem Lit.subsumes {R₀ : RuleList S α} (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    {fuel : Nat} : ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Lit fuel R₀ n Γ Λ →
+      ∀ {Γ' : XSystem S α ι}, XSubsumes Γ' Γ → ∃ Λ' : XSystem S α ι, Lit fuel R₀ n Γ' Λ' ∧
+        XSubsumes Λ' Λ
+  | _, _, _, .zero _, Γ', h => ⟨Γ', .zero Γ', h⟩
+  | _, _, _, .phase hΘ hΔ hΔ' hrest, Γ', h => by
+    obtain ⟨Θ', hΘ', hsubΘ⟩ := mainSteps_subsumes hvarsR h hΘ
+    obtain ⟨Δ₁', hΔ₁', hsubΔ⟩ := preSat_subsumes hΔ hsubΘ
+    obtain ⟨Δ₂', hΔ₂', hsubΔ'⟩ := discardAll_subsumes hΔ' hsubΔ
+    obtain ⟨Λ', hrest', hsubΛ⟩ := Lit.subsumes hvarsR hrest hsubΔ'
+    exact ⟨Λ', .phase hΘ' hΔ₁' hΔ₂' hrest', hsubΛ⟩
+
+end RunReplays
+
+/-! ## Completeness of the pruning
+
+The induction is on the number of phases of a literal chain to a resolved system, at a fixed
+`Discard`-run start: if the chain's first phase is pruned, the source subsumes the pre-resolved
+system, the rest of the chain replays from the source with one phase fewer, and the induction
+hypothesis applies at the same start; if it is not pruned, the search descends into it and the
+hypothesis applies at the phase's end. At a resolved system the test cannot answer `false`. -/
+
+section Complete
+
+/-- **A resolved system does not fail the resolvedness test.** Its three finite clauses hold of a
+resolved system, and a disequality the oracle settles negatively would be a convertible pair. -/
+theorem neqTest?_eq_some_false [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    [Inhabited ι] {fuel : Nat} {E : RuleList S α} :
+    ∀ {Γ : XSystem S α ι}, neqTest? fuel E Γ = some false →
+      ∃ (τ : S.Srt) (u v : Val S α ι τ), XItem.neq u v ∈ Γ ∧
+        convDec? E fuel (u default) (v default) = some true
+  | [], h => by simp [neqTest?] at h
+  | it :: rest, h => by
+    cases it with
+    | neq u v =>
+      have h' : (match convDec? E fuel (u default) (v default) with
+          | some true => some false
+          | some false => neqTest? fuel E rest
+          | none => none) = some false := h
+      cases hc : convDec? E fuel (u default) (v default) with
+      | none => rw [hc] at h'; exact absurd h' (by simp)
+      | some b =>
+        cases b with
+        | true => exact ⟨_, u, v, List.mem_cons_self .., hc⟩
+        | false =>
+          rw [hc] at h'
+          obtain ⟨τ, u', v', hit, hc'⟩ := neqTest?_eq_some_false h'
+          exact ⟨τ, u', v', List.mem_cons_of_mem _ hit, hc'⟩
+    | _ =>
+      obtain ⟨τ, u', v', hit, hc'⟩ := neqTest?_eq_some_false (Γ := rest) h
+      exact ⟨τ, u', v', List.mem_cons_of_mem _ hit, hc'⟩
+
+theorem isEq_of_isEqTest {it : XItem S α ι} (h : isEqTest it = true) : XItem.IsEq it := by
+  cases it <;> simp [isEqTest, XItem.IsEq] at h ⊢
+
+theorem resolvedTest?_ne_some_false [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    [Inhabited ι] [Fintype ι] [Subsingleton ι] {E R₀ : RuleList S α} {fuel : Nat}
+    (hconf : Confluent E.toRules) {Λ : XSystem S α ι}
+    (hres : XResolved E.toRules (renClosureInj R₀.toRules) Λ) :
+    resolvedTest? fuel E R₀ Λ ≠ some false := by
+  intro h
+  rw [resolvedTest?] at h
+  split at h
+  case isTrue =>
+    obtain ⟨τ, u, v, hit, hconv⟩ := neqTest?_eq_some_false h
+    exact hres.neq hit default ((convDec?_sound hconf hconv).mp rfl)
+  case isFalse hc =>
+    refine hc ?_
+    rw [Bool.and_eq_true, Bool.and_eq_true]
+    refine ⟨⟨test_of_preResolved hres.pre, ?_⟩,
+      normTest_of_norm fun τ t ht i => hres.of_renClosureInj.norm ht i⟩
+    refine List.all_eq_true.mpr fun it hit => ?_
+    rw [Bool.not_eq_true']
+    exact Bool.eq_false_iff.mpr fun hc' => hres.noEq it hit (isEq_of_isEqTest hc')
+
+section VerJoin
+
+variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+  [Fintype ι] {E R₀ : RuleList S α} {fuel : Nat}
+
+/-- The value of a joined list of claimed verdicts. -/
+theorem Ver.joinList_val {Γ : XSystem S α ι} :
+    ∀ L : List (Ver E R₀ fuel Γ), (Ver.joinList L).1 = Verdict.joinList (L.map Subtype.val)
+  | [] => rfl
+  | v :: vs => by
+    change v.1.join (Ver.joinList vs).1 = v.1.join (Verdict.joinList (vs.map Subtype.val))
+    rw [Ver.joinList_val vs]
+
+/-- **A join is not `unsat` once one of its members is not.** -/
+theorem Ver.joinList_ne_unsat_of_mem {Γ : XSystem S α ι} {L : List (Ver E R₀ fuel Γ)}
+    {v : Ver E R₀ fuel Γ} (hv : v ∈ L) (hne : v.1 ≠ .unsat) : (Ver.joinList L).1 ≠ .unsat := by
+  intro h
+  rw [Ver.joinList_val] at h
+  exact hne (Verdict.joinList_eq_unsat h v.1 (List.mem_map_of_mem hv))
+
+end VerJoin
+
+section Steps
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] {R₀ : RuleList S α} {fuel : Nat}
+
+/-- **A main step is one of the four or a `Context-1` step**, which is how the search lists
+them. -/
+theorem mem_mainSteps₄_or_context₁ {Γ Θ : XSystem S α ι} (h : Θ ∈ mainSteps fuel R₀ Γ) :
+    Θ ∈ mainSteps₄ fuel R₀ Γ ∨ Θ ∈ stepContext₁ fuel R₀ Γ := by
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append] at h
+  rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
+  rcases h with (((h | h) | h) | h) | h
+  · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+  · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+  · exact Or.inl (Or.inl (Or.inr h))
+  · exact Or.inr h
+  · exact Or.inl (Or.inr h)
+
+/-- **A `Context-1` step the enumerator lists comes with its data.** -/
+theorem exists_data_of_mem_context₁At {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)} {Δ : XSystem S α ι}
+    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs) :
+    ∃ (c₁ : XSystem S α ι) (it : XItem S α ι),
+      (c₁, it, Δ) ∈ context₁AtData fuel R₀ Γ₁ Γ₂ d r cs := by
+  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
+  | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
+  | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [context₁At_success hu] at h
+    rw [context₁AtData_success hu]
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htests =>
+      rw [List.mem_singleton] at h
+      subst h
+      split
+      case isTrue => exact ⟨_, _, List.mem_singleton_self _⟩
+      case isFalse hc => exact absurd htests hc
+
+theorem exists_data_of_mem_stepContext₁ {Γ Θ : XSystem S α ι} (h : Θ ∈ stepContext₁ fuel R₀ Γ) :
+    ∃ (c₁ : XSystem S α ι) (it : XItem S α ι), (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ := by
+  rw [stepContext₁, List.mem_flatMap] at h
+  obtain ⟨c, hc, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨p, hp, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨d, hd, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨cs, hcs, h⟩ := h
+  obtain ⟨c₁, it, hx⟩ := exists_data_of_mem_context₁At h
+  refine ⟨c₁, it, ?_⟩
+  rw [stepContext₁Data]
+  exact List.mem_flatMap.mpr ⟨c, hc, List.mem_flatMap.mpr ⟨p, hp,
+    List.mem_flatMap.mpr ⟨d, hd, List.mem_flatMap.mpr ⟨cs, hcs, hx⟩⟩⟩⟩
+
+end Steps
+
+section Search
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R₀ : RuleList S α} {fuel : Nat} {F : Set (Sigma α)}
+
+/-- **A phase of the four rules the search does not prune is not `unsat`** once its recursion at
+some `Discard`-run end is not. -/
+theorem phaseFour_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv F Γ)
+    (rec : Rec D E fuel Γ) {Θ Δ₁ Γ₂ : XSystem S α ι} (hΘ : Θ ∈ mainSteps₄ fuel R₀ Γ)
+    (hΔ₁ : Δ₁ ∈ preSat fuel Θ) (hsub : subsumesTest Γ Δ₁ = false) (hΓ₂ : Γ₂ ∈ discardAll Δ₁)
+    (hrec : ∀ (hinv : SearchInv F Γ₂)
+      (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
+      (rec Γ₂ hinv hlt).1 ≠ .unsat) :
+    (phaseFour D Γ hΓ rec).1 ≠ .unsat := by
+  unfold phaseFour
+  refine Ver.joinList_ne_unsat_of_mem
+    (List.mem_map.mpr ⟨⟨Θ, hΘ⟩, List.mem_attach _ _, rfl⟩) ?_
+  dsimp only
+  split
+  case isTrue hknow =>
+    refine Ver.joinList_ne_unsat_of_mem
+      (List.mem_map.mpr ⟨⟨Δ₁, hΔ₁⟩, List.mem_attach _ _, rfl⟩) ?_
+    dsimp only
+    split
+    case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
+    case isFalse =>
+      refine Ver.joinList_ne_unsat_of_mem
+        (List.mem_map.mpr ⟨⟨Γ₂, hΓ₂⟩, List.mem_attach _ _, rfl⟩) ?_
+      exact hrec _ _
+  case isFalse => simp [Ver.silent]
+
+/-- **And a `Context-1` phase the search does not prune is not `unsat`** either: where it does
+not descend, it answers `stuck`. -/
+theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv F Γ)
+    (rec : Rec D E fuel Γ) {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ Δ₁ Γ₂ : XSystem S α ι}
+    (hx : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ) (hΔ₁ : Δ₁ ∈ preSat fuel Θ)
+    (hsub : subsumesTest Γ Δ₁ = false) (hΓ₂ : Γ₂ ∈ discardAll Δ₁)
+    (hrec : ∀ (hinv : SearchInv F Γ₂)
+      (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
+      (rec Γ₂ hinv hlt).1 ≠ .unsat) :
+    (phaseCtx₁ D Γ hΓ rec).1 ≠ .unsat := by
+  unfold phaseCtx₁
+  refine Ver.joinList_ne_unsat_of_mem
+    (List.mem_map.mpr ⟨⟨(c₁, it, Θ), hx⟩, List.mem_attach _ _, rfl⟩) ?_
+  dsimp only
+  refine Ver.joinList_ne_unsat_of_mem
+    (List.mem_map.mpr ⟨⟨Δ₁, hΔ₁⟩, List.mem_attach _ _, rfl⟩) ?_
+  dsimp only
+  split
+  case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
+  case isFalse =>
+    split
+    · split
+      case isTrue => simp [Ver.silent]
+      case isFalse =>
+        refine Ver.joinList_ne_unsat_of_mem
+          (List.mem_map.mpr ⟨⟨Γ₂, hΓ₂⟩, List.mem_attach _ _, rfl⟩) ?_
+        dsimp only
+        split
+        case isTrue => exact hrec _ _
+        case isFalse => simp [Ver.silent]
+    · refine Ver.joinList_ne_unsat_of_mem
+        (List.mem_map.mpr ⟨⟨Γ₂, hΓ₂⟩, List.mem_attach _ _, rfl⟩) ?_
+      dsimp only
+      split
+      case isTrue => exact hrec _ _
+      case isFalse => simp [Ver.silent]
+
+/-- **The induction**: a literal chain of `n` phases from a `Discard`-run end to a resolved system
+puts a `Discard`-run end the search does not answer `unsat` at into the same run. -/
+theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules) :
+    ∀ (n : Nat) {Δ Γ' Λ : XSystem S α ι}, Γ' ∈ discardAll Δ → Lit fuel R₀ n Γ' Λ →
+      XResolved E.toRules (renClosureInj R₀.toRules) Λ →
+      ∃ Γ'' ∈ discardAll Δ, ∀ hinv : SearchInv F Γ'',
+        (decideFrom D E fuel Γ'' hinv).1 ≠ .unsat := by
+  intro n
+  induction n with
+  | zero =>
+    intro Δ Γ' Λ hΓ' hlit hres
+    cases hlit
+    refine ⟨Γ', hΓ', fun hinv => ?_⟩
+    rw [decideFrom]
+    split
+    case h_1 => simp
+    case h_2 => simp [Ver.silent]
+    case h_3 hres' => exact absurd hres' (resolvedTest?_ne_some_false hconf hres)
+  | succ n ih =>
+    intro Δ Γ' Λ hΓ' hlit hres
+    cases hlit with
+    | @phase _ _ Θ Δ₁ Δ₁' _ hΘ hΔ₁ hΔ₁' hrest =>
+      by_cases hsub : subsumesTest Γ' Δ₁ = true
+      · obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumes hΔ₁' (xSubsumes_of_subsumesTest hsub)
+        obtain ⟨Λ', hlit', hsubΛ⟩ := Lit.subsumes hvarsR hrest hsub''
+        exact ih (discardAll_trans hΓ' hΓ'') hlit' (hsubΛ.resolved hres)
+      · refine ⟨Γ', hΓ', fun hinv => ?_⟩
+        obtain ⟨Γ₂, hΓ₂, hne⟩ := ih hΔ₁' hrest hres
+        rw [decideFrom]
+        split
+        case h_1 => simp
+        case h_2 => simp [Ver.silent]
+        case h_3 =>
+          intro hu
+          obtain ⟨h4, h1⟩ := Verdict.join_eq_unsat hu
+          rcases mem_mainSteps₄_or_context₁ hΘ with hΘ₄ | hΘ₁
+          · exact phaseFour_ne_unsat D hinv _ hΘ₄ hΔ₁ (Bool.eq_false_iff.mpr hsub) hΓ₂
+              (fun hinv' _ => hne hinv') h4
+          · obtain ⟨c₁, it, hx⟩ := exists_data_of_mem_stepContext₁ hΘ₁
+            exact phaseCtx₁_ne_unsat D hinv _ hx hΔ₁ (Bool.eq_false_iff.mpr hsub) hΓ₂
+              (fun hinv' _ => hne hinv') h1
+
+/-- **Completeness of the pruning**: the decision does not answer `unsat` when the enumerators
+derive a resolved system from the start. -/
+theorem decideSys_unsat (D : TermData R₀ F)
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules)
+    {Γ₀ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀)
+    (h : decideSys D E fuel Γ₀ hok hav = .unsat) {Λ : XSystem S α ι}
+    (hstd : XStdEnum fuel R₀ Γ₀ Λ) (hres : XResolved E.toRules (renClosureInj R₀.toRules) Λ) :
+    False := by
+  rw [decideSys] at h
+  split at h
+  case isFalse => exact absurd h (by simp)
+  case isTrue hpre =>
+    obtain ⟨Γ₁, hΓ₁, n, Λ', hlit, hren⟩ := exists_lit_of_xStdEnum hstd (XRenEq.refl ∅ Γ₀)
+    have hres' : XResolved E.toRules (renClosureInj R₀.toRules) Λ' :=
+      (xSubsumes_of_renEq_subN hren (XSubN.refl Λ)).resolved hres
+    obtain ⟨Γ'', hΓ'', hne⟩ := exists_ne_unsat_of_lit D hvarsR hconf n hΓ₁ hlit hres'
+    exact Ver.joinList_ne_unsat_of_mem
+      (List.mem_map.mpr ⟨⟨Γ'', hΓ''⟩, List.mem_attach _ _, rfl⟩) (hne _) h
+
+end Search
+
+end Complete
+
+end Compute

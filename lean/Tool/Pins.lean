@@ -3,7 +3,7 @@ import Tool.Main
 /-!
 # The tool's pins
 
-Four of the eleven examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
+Five of the twelve examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
 *instances* compute; these pin that the **procedure answers**, and they are the regression test for
 every layer at once: the parser, the ten enumerators, the unifier, the equality oracle, the search's
 phase structure and §4.1.1's construction all have to work for a verdict to come out right.
@@ -55,6 +55,14 @@ namespace Tool
   | .error e => e
   | .ok p => verdict 200 6 3 p
 
+-- **A name the frame never publishes**: the decision follows every standard derivation to its end
+-- and answers that there is none — the one verdict the bounded search could never give.
+/-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
+#guard_msgs in
+#eval match parseProblem "pub w0 n1\nded x1\neq x1 n2" with
+  | .error e => e
+  | .ok p => verdict 200 6 3 p
+
 /-! ## And the two directions, pinned
 
 The verdict's two claims are what the tool is for, and what must not quietly grow a hypothesis:
@@ -84,6 +92,29 @@ info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Un
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_searchFirst_of_sol
+
+/-! ## And the decision's negative verdict, pinned
+
+`not_sol_of_decideTool_unsat` is the claim the bounded search could never make: `unsat` means the
+system the user wrote has **no** solution. It asks the same of `ℛ` as `exists_searchFirst_of_sol`
+does — convergence, termination, no rule whose left side is a variable, no rule inventing a
+variable — and nothing else, the subterm property and well-formedness being the two tests the
+verdict comes after. Any assumption added back to it breaks this pin. -/
+
+/--
+info: @not_sol_of_decideTool_unsat : ∀ {fuel : ℕ} {R₀ : List (Preliminaires.Rule sig var)}
+  {Γ₀ : Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
+  {hsub : Compute.subtermPropertyTest R₀ = true},
+  Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
+    Preliminaires.Terminating (Compute.RuleList.toRules R₀) →
+      (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
+          ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) →
+        (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
+          decideTool fuel R₀ Γ₀ hwf hsub = Compute.Verdict.unsat →
+            ¬∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ
+-/
+#guard_msgs (whitespace := lax) in
+#check @not_sol_of_decideTool_unsat
 
 /-! ## And the S-equivalence mode's forward half, pinned
 

@@ -532,10 +532,10 @@ theorem mem_zoneCuts_of_eq {Γ₁ Γ₂ : XSystem S α ι}
 
 end ZoneEnd
 
-section Context₂
+section Context₂Ok
 
-variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+  [Inhabited ι] [Fintype ι]
 
 /-- **The tests `Context-2` asks**, all of them finite. The last is `hμfix`'s **conditional**: the
 unifier must fix the system's variables, but only when the `lᵢ` can be matched into the values the
@@ -555,6 +555,94 @@ def Context₂Ok (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α 
     d.block₂ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) ctx' ++ Γ₂)) ∧
   (ctxMatches (ctxMatch cs d.ls) = false ∨
     ∀ p ∈ xVarsFinset (Γ₁ ++ Γ₂), Assoc.toSubst σ p.1 p.2 = Term.var p.2)
+
+/-- **The premises `Context-2`'s step is made of**, read off the enumerator's guard: the
+unifier's answer and `Context₂Ok` are the bundle. -/
+theorem context₂Prem_of_ok [Subsingleton ι] {R : Rules S α} {fuel : Nat}
+    {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+    {ctx' : Term S (Hole S α) τ₀} {cs : List (HoleRule S α ι)} {σ : Assoc S α}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hpub' : PubTerm ctx')
+    (hinst' : ctx'.subst (fun _ m => m) = r)
+    (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
+    (hu : unifyT fuel (ctxMatch cs d.ls) [] = .success σ)
+    (htests : Context₂Ok Γ₁ Γ₂ d ctx' cs σ) :
+    XContext₂Prem R Γ₁ Γ₂ (r := r) d ctx' (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) (tvOf cs)
+      (ctxYs (Γ₁ ++ Γ₂) σ d) (Assoc.toSubst σ) (Assoc.dom σ) := by
+  obtain ⟨happ, hvars', hleg, hcov, hintro, himgsol, hqfo, hqfresh, hfosol, hfix⟩ := htests
+  obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hu
+  refine ⟨hR, proper_of_isApp happ, hpub', hinst',
+    fun q hq => hvars' q (mem_holeList.mpr hq),
+    fun q hq => know_rcpOf hcs _ hq,
+    fun q hq => rcpOf_var hcs _ (not_mem_ls d hq),
+    ?_, ?_, fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp, ?_, ?_, ?_, ?_, ?_,
+    unify_dom_nodup hu, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · -- hunif
+    intro q hq
+    refine (isubst_diag_eq_iff (default : ι)).mpr ?_
+    exact (hmgu.unifies (⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩ : Rule S α)
+      (List.mem_map.mpr ⟨q, hq, rfl⟩)).symm
+  · -- hμ
+    intro p hp
+    refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
+    exact hfosol p hc (mem_xSolvedFinset.mpr hp)
+  · -- hxs
+    exact fun p hp => mem_eqnVars_ctxMatch (unify_dom_subset hu hp)
+  · -- hleg
+    exact hleg
+  · -- hcovls
+    exact fun q hq p hp => mem_xCoveredFinset.mp (hcov q hq p (Val.mem_varsFinset hp))
+  · -- hYnew
+    intro q hq hc
+    refine absurd ?_ (ctxYs_notMem (Γ₁ ++ Γ₂) σ d q)
+    rcases hc with hc | hc
+    · rcases hc with hc | hc
+      · exact mem_ctxForbid_of_mem_xVars hc
+      · exact mem_ctxForbid_of_mem_dom hc
+    · obtain ⟨q', hq', hc⟩ := Set.mem_iUnion₂.mp hc
+      exact mem_ctxForbid_of_mem_vars hq' (by simpa using hc)
+  · -- hYinj
+    exact fun q hq q' hq' heq => ctxYs_inj (Γ₁ ++ Γ₂) σ d hq hq' heq
+  · -- hxsfresh
+    exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr hc)
+  · -- hμimg
+    exact fun p hp q hq => ⟨unify_img_not_mem_dom hu hp hq,
+      fun hc => himgsol p hp q hq (mem_xSolvedFinset.mpr hc)⟩
+  · -- hqfo
+    exact fun q hq p hp hc => hqfo q hq p hp (mem_xSolvedFinset.mpr hc)
+  · -- hqfresh
+    exact fun q hq p hp hc => hqfresh q hq p hp (mem_xVarsFinset.mpr hc)
+  · -- hμvars
+    exact fun p hp q hq => mem_eqnVars_ctxMatch (himgIn p (unify_dom_subset hu hp) q hq)
+  · -- hmgu
+    intro i
+    have hlist : (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α))
+        = (ctxMatch cs d.ls).map fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α) := by
+      rw [ctxMatch, List.map_map]
+      refine List.map_congr_left fun q _ => ?_
+      simp only [Function.comp_apply]
+      rw [val_apply_eq (tvOf cs q.1 q.2) i (default : ι)]
+    rw [hlist]
+    exact hmgu.swap
+  · -- hμfix
+    rintro i ⟨ν, hν⟩ p hp
+    rcases hfix with hnone | hfixall
+    · exfalso
+      obtain ⟨σ', hσ'⟩ := matchEqns_isSome (Eqns.measure (ctxMatch cs d.ls) + 1)
+        (ctxMatch cs d.ls) [] ν (Nat.lt_succ_self _) (Assoc.agrees_nil ν) (by
+          intro e he
+          obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he
+          rw [val_apply_eq (tvOf cs q.1 q.2) (default : ι) i]
+          exact hν q hq)
+      rw [ctxMatches, hσ'] at hnone
+      exact absurd hnone (by simp)
+    · exact hfixall p (mem_xVarsFinset.mpr hp)
+
+end Context₂Ok
+
+section Context₂
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
 
 instance decidableContext₂Ok {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
     {d : Decomp l} {ctx' : Term S (Hole S α) τ₀} {cs : List (HoleRule S α ι)} {σ : Assoc S α} :
@@ -634,76 +722,9 @@ theorem context₂At_prem [Subsingleton ι] {R : Rules S α} {fuel : Nat}
     split at h
     case isFalse => exact absurd h (by simp)
     case isTrue htests =>
-      obtain ⟨happ, hvars', hleg, hcov, hintro, himgsol, hqfo, hqfresh, hfosol, hfix⟩ := htests
       rw [List.mem_singleton] at h
       subst h
-      obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hu
-      refine ⟨σ, rfl, ⟨hR, proper_of_isApp happ, hpub', hinst',
-        fun q hq => hvars' q (mem_holeList.mpr hq),
-        fun q hq => know_rcpOf hcs _ hq,
-        fun q hq => rcpOf_var hcs _ (not_mem_ls d hq),
-        ?_, ?_, fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp, ?_, ?_, ?_, ?_, ?_,
-        unify_dom_nodup hu, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
-      · -- hunif
-        intro q hq
-        refine (isubst_diag_eq_iff (default : ι)).mpr ?_
-        exact (hmgu.unifies (⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩ : Rule S α)
-          (List.mem_map.mpr ⟨q, hq, rfl⟩)).symm
-      · -- hμ
-        intro p hp
-        refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
-        exact hfosol p hc (mem_xSolvedFinset.mpr hp)
-      · -- hxs
-        exact fun p hp => mem_eqnVars_ctxMatch (unify_dom_subset hu hp)
-      · -- hleg
-        exact hleg
-      · -- hcovls
-        exact fun q hq p hp => mem_xCoveredFinset.mp (hcov q hq p (Val.mem_varsFinset hp))
-      · -- hYnew
-        intro q hq hc
-        refine absurd ?_ (ctxYs_notMem (Γ₁ ++ Γ₂) σ d q)
-        rcases hc with hc | hc
-        · rcases hc with hc | hc
-          · exact mem_ctxForbid_of_mem_xVars hc
-          · exact mem_ctxForbid_of_mem_dom hc
-        · obtain ⟨q', hq', hc⟩ := Set.mem_iUnion₂.mp hc
-          exact mem_ctxForbid_of_mem_vars hq' (by simpa using hc)
-      · -- hYinj
-        exact fun q hq q' hq' heq => ctxYs_inj (Γ₁ ++ Γ₂) σ d hq hq' heq
-      · -- hxsfresh
-        exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr hc)
-      · -- hμimg
-        exact fun p hp q hq => ⟨unify_img_not_mem_dom hu hp hq,
-          fun hc => himgsol p hp q hq (mem_xSolvedFinset.mpr hc)⟩
-      · -- hqfo
-        exact fun q hq p hp hc => hqfo q hq p hp (mem_xSolvedFinset.mpr hc)
-      · -- hqfresh
-        exact fun q hq p hp hc => hqfresh q hq p hp (mem_xVarsFinset.mpr hc)
-      · -- hμvars
-        exact fun p hp q hq => mem_eqnVars_ctxMatch (himgIn p (unify_dom_subset hu hp) q hq)
-      · -- hmgu
-        intro i
-        have hlist : (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α))
-            = (ctxMatch cs d.ls).map fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α) := by
-          rw [ctxMatch, List.map_map]
-          refine List.map_congr_left fun q _ => ?_
-          simp only [Function.comp_apply]
-          rw [val_apply_eq (tvOf cs q.1 q.2) i (default : ι)]
-        rw [hlist]
-        exact hmgu.swap
-      · -- hμfix
-        rintro i ⟨ν, hν⟩ p hp
-        rcases hfix with hnone | hfixall
-        · exfalso
-          obtain ⟨σ', hσ'⟩ := matchEqns_isSome (Eqns.measure (ctxMatch cs d.ls) + 1)
-            (ctxMatch cs d.ls) [] ν (Nat.lt_succ_self _) (Assoc.agrees_nil ν) (by
-              intro e he
-              obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he
-              rw [val_apply_eq (tvOf cs q.1 q.2) (default : ι) i]
-              exact hν q hq)
-          rw [ctxMatches, hσ'] at hnone
-          exact absurd hnone (by simp)
-        · exact hfixall p (mem_xVarsFinset.mpr hp)
+      exact ⟨σ, rfl, context₂Prem_of_ok hR hpub' hinst' hcs hu htests⟩
 
 /-- **Soundness.** -/
 theorem context₂At_sound [Subsingleton ι] {R : Rules S α} {fuel : Nat}
