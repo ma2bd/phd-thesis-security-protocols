@@ -20,4 +20,5 @@ import Compute.Search
 import Compute.SubsumeTest
 import Compute.Names
 import Compute.TermSide
+import Compute.Decide
 import Compute.Smoke

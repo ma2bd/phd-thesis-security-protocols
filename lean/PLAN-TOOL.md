@@ -866,16 +866,54 @@ where the first candidate that succeeds need not be the witness's, so what is ca
 systems; the price is the backtracking over slack items, whose candidates are few in practice (a
 record matches only a record with the same value).
 
-**6b · Completeness survives the pruning, by `lem:comp_std`.** A standard derivation to a resolved
-system can be replaced by one with `NoLoop XSubsumes` on the list of systems it passes through
-(`exists_noLoop_xSubsumes`, proved for `XTrans` chains over a rule set closed under renaming, which
-`renClosureInj ℛ` is). The pruned systems `Δ` and `Δ''` are on that list, so the NoLoop derivation
-passes the test. Two things to check: that the NoLoop chain regroups into phases (`XTrans` does not
-order `Discard` against the pre-resolution rules, so the regrouping may need `Discard` to commute
-with them), and that its steps are still ones the enumerators make — they are, because a replayed
-step (`xTrans_subN`) has the **same** non-slack source as the original, so the enumerator's unifier
-and record list at it are the original's, and `MainCovered`/`PreCovered` quantify over renamings of
-the source already.
+**6b · Completeness survives the pruning, by `lem:comp_std` — planned, sized.** What the decision
+owes is `unsat → ¬ Sol`, and what is in hand is `exists_resolved_enum`: a solution yields an
+enumerated standard derivation `XStdEnum fuel R₀ Γ₀ Λ` to a resolved `Λ` — each main step and
+each pre-resolution step covered by the enumerators *up to a renaming* (`MainCovered`,
+`PreCovered`), the `Discard` runs literal. The search explores exactly those derivations, except
+that it **prunes** a phase whose pre-resolved system `Δ` the phase's source `Γ` subsumes (and
+reports `stuck` at a `Context-1` phase whose cut it subsumes). So the claim is: an enumerated
+derivation to a resolved system can be replaced by one no phase of which is pruned. The plan,
+after sizing the alternatives:
+
+* *Not* the semantic route — an induction on the completeness construction's own measure
+  `measOf` (`exists_phase_of_cases_cov`) with the solution carried along. The pruned case needs the
+  measure to transfer along `XSubsumes`, and it does not: `rFun` counts the equations `Relate`
+  still has to add, and the subsumed side may hold fewer equations. The route also needs
+  `XPhaseOk` along `XSubsumes`, whose `nps` clause reads the normality conditions the subsumed side
+  may lack.
+* The **replay route**, the thesis' own (`prop:syst_equiv_sub` (6), `xReplays_xSubsumes`), at the
+  level of the enumerators. Three pieces. (i) **Literal chains**: an `XStdEnum` derivation is
+  carried along the renamings its coverings allow into one whose steps are *the enumerators'
+  own* — `Θ ∈ mainSteps fuel R₀ Γ`, `Δ ∈ preSteps fuel Θ`, `Δ' ∈ stepDiscard Δ` — which is what
+  `stdReach_complete` already does phase by phase; the chain is read front to back, as the search
+  recurses, with the `Discard` run of a phase folded into the start of the next
+  (`decideFrom` searches every end of `discardAll`). (ii) **Replay of a literal step under
+  subsumption**, one lemma per enumerator: `XSubsumes Γ Δ → Θ ∈ stepX fuel Δ → ∃ Θ⁺ ∈ stepX fuel Γ,
+  XSubsumes Θ⁺ Θ`. The content is that each enumerator reads the non-slack items — the split it
+  fires at (`exists_split_cons_of_dropSlack`), the rules a `Context` step chooses
+  (`choiceList`), the cuts (`zoneCuts`, levels being non-slack) — and that its guards are
+  **monotone** in the slack items: a name is fresh for `Γ` if fresh for `Δ` (`xVars Γ ⊆ xVars Δ`
+  up to the renaming), the records' variables to avoid are fewer, the unification problem is the
+  same so `unifyT` answers the same (`unify_ren` for the renamed copy). `Narrowing` reads the
+  normality conditions too (`xStList` runs over `measVals`, norms included), so its redex may sit in
+  a slack item the subsumed side lacks; `xMainStep_narrowing_subN` shows the step still replays,
+  and the enumerator lemma has to say the same. (iii) **The induction**: on the number of phases
+  of the literal chain from the system a `Discard`-run end `Γ'` of the search's current `Δ`
+  starts at — `C(Δ)`: for every `Γ' ∈ discardAll Δ` and every literal chain of `n` phases from
+  `Γ'` to a resolved system, the join over `discardAll Δ` is not `unsat`. A pruned first phase
+  `Γ' ⇒ Θ ⇒* Δ₁` has `XSubsumes Γ' Δ₁`; the chain's remainder — `Δ₁`'s `Discard` run to the next
+  phase start and the `n − 1` phases after it — replays from `Γ'` by (ii), the replayed `Discard`
+  run ending at a `Γ'' ∈ discardAll Δ` (`mem_discardAll_of_step`), and the resolved end transfers
+  back along `XSubsumes` (`XSubsumes.good`); so the induction hypothesis at the same `Δ`, with
+  `Γ''` for `Γ'` and `n − 1` phases, closes the case. The resolvedness test at the end answers
+  `some true` or `none` for a resolved system (`exists_resolvedTest`, `resolvedTest?_mono`), and
+  both verdicts differ from `unsat`.
+
+What this does not cover is the `stuck` verdict's own completeness — a chain through a `Context-1`
+phase whose cut the source subsumes does reach the end, and the search stops there. That is 6e's
+clause (3): the thesis' derivations discard the added rule first, so the chain passes through the
+cut and the stopping condition prunes it there too.
 
 **6c · The reservations — done.** `XResvd ℛ Z Ξ` at every system of a phase's two runs
 (`XPhaseResvd`): no witness `Z q` and no variable of a rule of `ℛ` occurs in `Ξ`. The rules'
@@ -911,21 +949,43 @@ conclusions as before, and its covering by the restricted enumerator (`Procedure
 `Compute/Enum.lean`). The data lemma gained one covering per branch for it, each read inside its
 own branch, so that the premise bundle the covering is built from is the step's own.
 
-**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`): the thesis' clause (3) of a standard
-derivation, localised — when the phase's `Discard` run removes the rule the step added, it removes
-it **first** (finding 108). The search's `Discard` run after a `Context-1` step is restricted to
-newest-first, and `hadded` follows. **The open theoretical point** is the phase whose added rule is
-*not* discardable at the pre-resolved system: the bundle `XTermSide.context₁` cannot be formed and
-no measure lemma as encoded applies. The thesis (procedure.tex:7212–7217) claims that in the branch
-where no component dropped the rule *is* discardable, which would make "not discardable" imply a
-drop by contraposition — but the development's lemma takes `hcut`/`hadded` as blanket hypotheses,
-so that implication has to be proved (or refuted) here. If refuted, it is a finding about §4.5.
+**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`) — **reduced, not closed.** What the measure
+lemma actually spends turned out to be less than the trio: `measT_lt_or_cut_context₁_renClosureInj`
+(`Procedure/NoUnif.lean`) concludes "the measure drops, **or** the pre-resolved system the phase
+reaches carries a rule at the position the block was inserted at and the source subsumes that system
+with the rule cut out" — no `Discard` step is needed, the cut alone is tested, and it is the cut the
+search computes (`ruleCut`). Two obligations remain, both reported as the verdict `stuck`
+(`Compute/Decide.lean`): (i) `hadded` — the rule the step added, as the phase substitutes it, is gone
+by the phase's end or was in the source already; the search decides it (`addedTest`) and is stuck
+when it fails; (ii) the cut subsumed by the source, where pruning is complete only through clause
+(3) — the derivation discarding the added rule first, so that it passes through the cut — which the
+enumerated derivations the completeness construction yields do not yet carry. The thesis closes both at once
+(procedure.tex:7150–7217): in the branch where no component dropped, the added rule *is*
+discardable, by a recipe `N ⪯ M'σ₂` built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that
+clause (3) of a standard derivation discards it first — which gives (i) and makes (ii) empty. That
+argument is the one piece of §4.5 the development has not formalised; until it is, `stuck` is the
+honest verdict for a `Context-1` phase whose added rule is new and survives, which is the common
+case, so the decision answers `exhausted` only on inputs whose `Context-1` steps all loop.
 
-**6f · The total search.** Well-founded recursion on `measT ℛ' Z Cst · i` over the pruned,
-convention-respecting phases, the invariants (`XSysOk`, pre-resolvedness, even names) carried as
-proof arguments and erased at run time; the pre-resolution and `Discard` runs to saturation by
-recursion on `prioMeas` (`prioMeas_lt_of_xPrioStep`) rather than on `depth`. `found` and `unsat`
-as above; `outOfFuel` whenever an enumerator reports it.
+**6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
+recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed
+rules, the witnesses, the closed constants, the avoided set, and the proofs the measure lemmas spend)
+carried as an argument and never consulted at run time; the invariants (`SearchInv`: `XSysOk`,
+pre-resolvedness, the avoided names absent) are erased proof arguments. A phase is one enumerated
+main step, the pre-resolution rules to saturation (`preSat`) and `Discard` to saturation
+(`discardSat`), both by recursion on `prioMeas`; the stopping condition is tested at the pre-resolved
+system (`measT_lt_of_phase_testedΔ`, for the four rules that add no environment rule, which the search
+tells by the rule count `xKnowSize`) and, for `Context-1`, at the cut as well
+(`measT_lt_context₁_cut_renClosureInj`, from the step's data `stepContext₁Data`). The verdict is
+`found Λ | unsat | stuck | outOfFuel`, and soundness travels with it (`Ver`, `Good`): `found Λ`
+carries the standard derivation and the resolvedness test's answer, so `Tool.sol_of_decideTool` is
+`sol_of_searchFirst`'s claim for the decision and `Tool.canonSol_spec_decideTool` the printed
+witness's. At the tool's signature the data is chosen from the input (`Tool/Decide.lean`): the rules
+renamed into a block above every variable of the system and of the rules by an involution
+(`swapRen`), the witness at the block's end, the supply `freshNatAbove` the block. Two of the
+chapter's hypotheses are decided before the search runs — well-formedness (`sysWFTest`) and the
+subterm property (`subtermPropertyTest`) — and the verdict names the failing one. What `unsat` does
+**not** yet say is that the system has no solution: that is 6b.
 
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.

@@ -2,30 +2,39 @@ import Tool.Parse
 import Tool.Witness
 import Tool.Equiv
 import Tool.Encode
+import Tool.Decide
 
 /-!
 # The executable
 
 `lake exe decide-constraints <file>` — or with the problem on standard input. A file with **one**
-system asks satisfiability and the verdict is one of three, the third being not a failure of the
-input but of the search's bounds; a file with **two**, separated by a line of dashes, asks
+system asks satisfiability; a file with **two**, separated by a line of dashes, asks
 **S-equivalence** instead (`equivVerdict`, over `Tool/Equiv.lean`).
 
-* **satisfiable**, with the resolved system printed: the search exhibited a standard derivation to
-  it (`Compute.searchFind?_sound`), which is the right-hand side of `sol_iff_exists_resolved` — so
-  the problem has a solution, *conditionally on the chapter's own hypotheses about the input*,
-  which a tool cannot check: `ℛ` convergent and terminating, `ℛ` and `E` agreeing, the subterm
-  property.
-  §3.1.1's standing assumption is **not** among them here: the tool's signature has the infinitely
-  many free public constants, and `Tool.freeConstsInfinite_sig` proves it;
-* **not found**: no resolved system within the bounds given. All ten rules are enumerated and the
-  assembly of their coverings into the search's completeness is proved, but three coverings, the
-  `Context` rules' positional condition and the bound on a standard derivation's length are still
-  open, so this verdict is the honest one and says nothing about the problem.
+Satisfiability is answered by the **decision** (`Tool/Decide.lean`, `Compute/Decide.lean`): a
+search whose recursion is justified by §4.5's termination measure rather than by bounds, so that it
+runs to the end of the space. Two tests the input must pass come first — the system's
+well-formedness and the rules' subterm property — and then the verdict is one of four:
 
-There is no **unsatisfiable** verdict, and that is a fact about the question rather than a gap: the
-only rule that answers `none` is `Fail`, and it cannot fire at anything the tool asks about. See
-`verdict`.
+* **satisfiable**, with the resolved system printed: the search exhibited a standard derivation to
+  it (`Tool.good_of_decideTool`), which is the right-hand side of `sol_iff_exists_resolved` — so
+  the problem has a solution (`Tool.sol_of_decideTool`), *conditionally on the chapter's own
+  hypotheses about the input* that no tool checks: `ℛ` convergent, and mentioning no public
+  constant. §3.1.1's standing assumption is **not** among them: the tool's signature has the
+  infinitely many free public constants, and `Tool.freeConstsInfinite_sig` proves it;
+* **exhausted**: every standard derivation was followed to its end or pruned by the stopping
+  condition, and none reaches a resolved system. That the system then has no solution rests on the
+  completeness of the pruning, `lem:comp_std` — layer 6b of `PLAN-TOOL.md`, not yet in the
+  development — so the verdict says what was done and claims no more;
+* **stuck**: a `Context-1` phase met a case §4.5's termination argument does not cover as
+  formalised — layer 6e of `PLAN-TOOL.md`, the common case being a `Context-1` step whose rule is
+  new and survives the phase. Nothing is claimed about the problem by the decision, so the
+  **bounded search** of `Compute/Search.lean` is asked next, within the depth and phases given,
+  and its positive answer is sound on its own (`Tool.sol_of_searchFirst`);
+* **out of fuel**: the rewriting oracle, the one three-valued component left, ran dry; the bounded
+  search is asked next as well.
+
+The bounded search also serves the S-equivalence question.
 -/
 
 namespace Tool
@@ -153,37 +162,65 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
 
 /-! ## The verdict -/
 
-/-- **What the tool answers.** Two verdicts, and the second is about the search rather than the
-problem.
+/-- **What the tool answers**, after the two tests the input must pass.
 
-`Fail` is not among them, and that is a consequence of reading the input as the thesis' own system.
-A chapter-3 constraint is `X ▷? x` — it asks for a **variable** — so `Fail`'s premise, a private
-head with no rule meeting it, cannot hold at the system the question is about. It becomes available
-only once `Constrain` has instantiated a constraint's value, and there one failing branch is not an
-answer about the problem until the search is complete.
+`Fail` is not among the verdicts, and that is a consequence of reading the input as the thesis' own
+system. A chapter-3 constraint is `X ▷? x` — it asks for a **variable** — so `Fail`'s premise, a
+private head with no rule meeting it, cannot hold at the system the question is about. It becomes
+available only once `Constrain` has instantiated a constraint's value, and there one failing branch
+is not an answer about the problem until the search is complete.
 
 Nor is it a **pruning** rule, which is where this development first put it: the search's one chance
 to prune is where a phase starts, and a system there is pre-resolved, which already rules `Fail`
 out (`Compute.stepFail_eq_false_of_preResolved`). The rule is enumerated and sound
 (`Compute.stepFail_sound`) and the search never has occasion to consult it. -/
 def verdict (fuel depth phases : Nat) (p : Problem) : String :=
-  if sysWFTest p.system = false then
+  if hwf : sysWFTest p.system = true then
+    if hsub : subtermPropertyTest p.rules = true then
+      match decideTool fuel p.rules p.system hwf hsub with
+      | .found Λ =>
+        "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool), " ++
+          "and a standard derivation from its encoding reaches this resolved system:\n" ++
+          showSystem Λ ++
+          (if h : kindsTest Λ = true then
+            "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n" ++
+              showSolution Λ p.rules h
+          else "")
+      | .unsat =>
+        "exhausted — every standard derivation from the encoding was followed to its end or " ++
+          "pruned by the stopping condition, and none reaches a resolved system. That the " ++
+          "system has no solution rests on the completeness of the pruning (lem:comp_std, " ++
+          "PLAN-TOOL.md layer 6b), which is not yet in the development; the search itself " ++
+          "terminates by §4.5's measure (Compute.decideFrom)"
+      | v =>
+        -- the decision claims nothing: the bounded search is asked, whose positive answer is
+        -- sound on its own (`Tool.sol_of_searchFirst`)
+        (if v matches .stuck then
+          "the decision is stuck — a Context-1 phase met a case §4.5's termination argument " ++
+            "does not cover as formalised: the rule the step added survived the phase, or the " ++
+            "source subsumes the pre-resolved system cut at that rule (PLAN-TOOL.md layer 6e). "
+        else
+          "the decision ran out of fuel — the rewriting oracle ran dry. ") ++
+        match searchFirst? fuel depth phases p.rules p.rules (encoded p) with
+        | some Λ =>
+          "The bounded search answers instead: satisfiable — the system has a solution " ++
+            "(Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches " ++
+            "this resolved system:\n" ++ showSystem Λ ++
+            (if h : kindsTest Λ = true then
+              "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_searchFirst):\n" ++
+                showSolution Λ p.rules h
+            else "")
+        | none =>
+          "The bounded search found no resolved system within its bounds (depth and phases) " ++
+            "either, which says nothing about the problem"
+    else
+      "the rewrite rules lack the subterm property (Definition 2.2): some right-hand side is " ++
+        "neither a proper subterm of its left-hand side nor closed and irreducible. The " ++
+        "procedure assumes it, and `subtermPropertyTest` decides it"
+  else
     "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
-  else
-  match searchFirst? fuel depth phases p.rules p.rules (encoded p) with
-  | some Λ =>
-    "satisfiable — the system is well formed and has a solution (Tool.sol_of_searchFirst), " ++
-      "and a standard derivation from its encoding reaches this resolved system:\n" ++
-      showSystem Λ ++
-      (if h : kindsTest Λ = true then
-        "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_searchFirst):\n" ++
-          showSolution Λ p.rules h
-      else "")
-  | none =>
-    "not found — no resolved system within the search bounds (depth and phases), " ++
-      "which says nothing about the problem: the search's completeness is still open"
 
 /-- The bounds, which the command line may override: the oracles' fuel, the length of a run of
 pre-resolution steps, and the number of phases. None of the three is a parameter of the *procedure*

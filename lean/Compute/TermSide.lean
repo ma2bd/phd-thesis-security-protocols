@@ -226,6 +226,33 @@ theorem stepContext₁_prem {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem
       (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1)) (by rw [← hΓ]; exact hcs) h
   exact ⟨c.1, c.2, p.1, _, _, d, _, _, _, _, _, _, _, hΓ, hzone, rfl, hprem⟩
 
+
+/-- **The same with the search's data**: the cut's first half is the first half of the cut, and the
+rule carried is the block's, as the target holds it. -/
+theorem stepContext₁Data_prem {R₀ : RuleList S α} {fuel : Nat} {Γ c₁ Δ : XSystem S α ι}
+    {it : XItem S α ι} (h : (c₁, it, Δ) ∈ stepContext₁Data fuel R₀ Γ) :
+    ∃ (Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+      (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
+      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+      (μ : Subst S α α) (xs : List (Sigma α)),
+      Γ = c₁ ++ Γ₂ ∧ (∀ p ∈ xDed Γ₂, nPars c₁ < dedLevel (c₁ ++ Γ₂) p) ∧
+      it = XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ => r)) ∧
+      Δ = xSubstFo μ (c₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ ∧
+      XContext₁Prem (renClosureInj R₀.toRules) c₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs := by
+  rw [stepContext₁Data, List.mem_flatMap] at h
+  obtain ⟨c, hc, h⟩ := h
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
+  have hzone := zone_of_mem_zoneCuts hc
+  rw [List.mem_flatMap] at h
+  obtain ⟨p, hp, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨d, -, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨cs, hcs, h⟩ := h
+  obtain ⟨σ, rfl, rfl, rfl, hprem⟩ := context₁AtData_prem
+    (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
+      (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1)) (by rw [← hΓ]; exact hcs) h
+  exact ⟨c.2, p.1, _, _, d, _, _, _, _, _, _, _, hΓ, hzone, rfl, rfl, hprem⟩
 end Context
 
 section ContextSide

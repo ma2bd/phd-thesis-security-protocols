@@ -196,6 +196,35 @@ end ConvRen
 Each case now reads off what a standard derivation carries: the bundle above at the system the step
 fired on, the step's own premises, the phase, and the stopping condition. -/
 
+section KnowCount
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- The constraints a `Context` block inserts are no rules. -/
+theorem xKnowSize_constraints {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) : xKnowSize (d.constraints (ι := ι) Ys) = 0 := by
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+  simp [XItem.isKnow]
+
+/-- Nor are its normalisation conditions. -/
+theorem xKnowSize_norms {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
+    xKnowSize (d.norms (ι := ι)) = 0 := by
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+  simp [XItem.isKnow]
+
+/-- **`Context-1`'s block carries exactly one rule**, the one it derives. -/
+theorem xKnowSize_block₁ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) :
+    xKnowSize (d.block₁ (ι := ι) Ys rcp rcp' r) = 1 := by
+  unfold Decomp.block₁
+  rw [xKnowSize_append, xKnowSize_append, xKnowSize_constraints, xKnowSize_norms, xKnowSize,
+    List.countP_cons_of_pos (p := XItem.isKnow) rfl,
+    List.countP_cons_of_neg (p := XItem.isKnow) (by simp [XItem.isKnow]), List.countP_nil]
+
+end KnowCount
+
 section Cases
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι] [Fintype ι]
@@ -404,6 +433,72 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
       hconv.mid.rules rule hrl p hp⟩)
     hzone hcut hcut' hlen).resolve_right hstop
+
+/-- **And `Context-1`'s, with the stopping condition tested at a cut the search computes**: the
+pre-resolved system the phase reaches, cut at the item standing where the block's rule was
+inserted — the number of non-slack items before it being the cut's — must not be subsumed by the
+system the step started from, and there is nothing to test when no rule stands there. -/
+theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
+    {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
+    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+      XItem.know ((d.ctx.subst rcp').subst ρ₁)
+          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
+      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
+    (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hconv : XPhaseResvd R Z (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ Δ')
+    (hphase : XPreStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ)
+    (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
+    (hstop : ∀ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
+      Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xDropSlack Λ₁).length = (xDropSlack Γ₁).length →
+      ¬ XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) :
+    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
+  have hokΔ := hoktgt.preStar hphase
+  have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+    (B := d.block₁ Ys rcp rcp' r) (xs := xs)
+    (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+  have hnorm₀ := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+    (B := d.constraints Ys ++ d.norms ++
+      [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) (xs := xs)
+    (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+  exact (measT_lt_or_cut_context₁_renClosureInj
+      i hR hsubt hC d hproper hRmem hr hrules hsame hunif
+    hsupp hxs
+    hqfresh hYnew (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq) hsuppl
+    hadded hresΓ hok.wf
+    hok.strat hnorm
+    (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf) hnorm₀
+    (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
+    hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis hokΔ.wf hresΔ
+    (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+    (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
+    (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
+      hconv.mid.rules rule hrl p hp⟩)
+    hzone).resolve_right fun ⟨Λ₁, Λ₂, υ₀, M, t, h₁, h₂, h₃⟩ => hstop Λ₁ Λ₂ υ₀ M t h₁ h₂ h₃
 
 
 /-- **`lem:term_princ`'s `Context-1` case, assembled** (procedure.tex:7066–7345): the measure drops
@@ -735,6 +830,34 @@ theorem measT_lt_of_phase_tested (i : ι) (hR : R.Finite) (hsubt : SubtermProper
         hqfresh
         hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl) hstop''
+
+/-- **The same, with the stopping condition tested at the pre-resolved system alone**, for a step
+that adds no rule: that rules the `Context-1` case out, the one reading that spends the condition
+elsewhere. The search takes it for the four other main rules, whose targets keep the number of
+rules, and `measT_lt_context₁_cut_renClosureInj` for `Context-1`. -/
+theorem measT_lt_of_phase_testedΔ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ Θ Δ Δ' : XSystem S α ι}
+    (hside : XTermSide (renClosureInj R) i Γ Θ Δ Δ') (hknow : xKnowSize Θ ≤ xKnowSize Γ)
+    (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
+    (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
+    (hdis : XDiscardStar Δ Δ')
+    (hstopΔ : ¬ XSubsumes Γ Δ) :
+    measT R Z Cst Δ' i < measT R Z Cst Γ i := by
+  cases hside with
+  | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
+    exact measT_lt_narrowing_of_phase i hR hnar (xNarrSet_renClosureInj Γ i ▸ ht₀)
+      hsupp (hrm.imp id closedRed_renClosureInj_iff.mp) hoktgt hphase hdis
+  | constrain hmgu hsupp =>
+    exact measT_lt_constrain_of_phase i hR hsupp hoktgt hphase hdis
+  | relate X₀ hrule hX₀ =>
+    exact measT_lt_relate i hR hsubt hC hok hresΓ hrule hX₀ hconv hphase hresΔ hdis hstopΔ
+  | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
+    exact measT_lt_context₂_renClosureInj i hR hsubt hC d hproper hRmem hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hok hresΓ hoktgt hconv hphase hresΔ hdis hzone hstopΔ
+  | @context₁ Γ₁ Γ₂ _ _ _ _ _ _ d _ Ys rcp rcp' _ μ xs _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+    exfalso
+    simp only [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_block₁] at hknow
+    omega
 
 /-- **`lem:term_princ`** (procedure.tex:6889–6910): along one phase of a standard derivation — a
 main rule on a system saturated for the priority rules, then the priority rules until the system is
