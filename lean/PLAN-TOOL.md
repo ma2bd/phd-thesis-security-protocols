@@ -820,6 +820,88 @@ refutes" is inclusion only through `sol_of_canonical_sol`, three of whose hypoth
 thesis' own assumptions — and which, unlike the forward half, cannot be decided per run, being about
 an arbitrary solution. The verdict for that case says so and claims no more.
 
+### 6 · `Compute/Decide.lean` — the decision — **planned**
+
+**What is missing, in one sentence.** `search` recurses on `depth` and `phases`, so its negative
+answer means *not found within the bounds* and nothing about the problem. A decision needs a search
+whose recursion is justified by §4.5's measure — which now drops along a phase whose step is over
+`renClosureInj ℛ` with the measure read at `ℛ` (`measT_lt_of_phase_renClosureInj`, finding 144)
+— and the measure drops only under conventions the enumerators do not yet guarantee. Each of them
+is a piece of work, listed here in the order they are to be built, with what each costs and what
+it is for.
+
+**The verdict is three-valued**, and that is forced rather than chosen. The oracle runs on fuel
+that no tool can bound — a normalisation under a terminating `ℛ` has a length, not a computable
+one — and today an enumerator that runs out of fuel **silently drops** the step
+(`narrowOne_outOfFuel`, `constrainAt_outOfFuel`, `projectOne_outOfFuel` are all read as `[]`). So
+`notFound` can mean *unsatisfiable* only when no enumerator ran dry anywhere in the tree, and the
+search has to say which: `found Λ | unsat | outOfFuel`. The three theorems are then `found → Sol`
+(soundness, in hand), `unsat → ¬ Sol` (the new one), and `Sol → ∀ fuel ≥ N, ≠ unsat` together
+with `∃ fuel, ≠ outOfFuel` (completeness, from `exists_resolved_enum` at the fuel `StdEnumN`
+gives).
+
+**6a · The stopping condition, decided (`Compute/SubsumeTest.lean`).** `hstop` is spent at exactly
+two systems per phase, read off the per-rule lemmas: the pre-resolved system `Δ` the pre-run ends at
+(`measT_lt_relate`, `measT_lt_context₂`), and at `Context-1` the target `Δ''` of the `Discard` that
+removes the added rule (`measT_lt_context₁`). So the search prunes a phase by testing `XSubsumes Γ`
+at those two, not at every priority-reachable system — `XStdTermPhase`'s `∀ Ξ, XPrioStar Θ Ξ → …`
+is stronger than what the drop needs, and the search's own phase relation will carry the weak form.
+The test must be **sound and complete**: completeness (`test = false → ¬ XSubsumes`) is what the
+termination proof spends, soundness (`test = true → XSubsumes`) what search-completeness spends.
+`XSubsumes Γ Γ'` asks for a bijective renaming under which the **non-slack lists are equal**, so the
+renaming is pinned positionally on their variables; what is left free is the variables that occur
+only in slack items — recorded variables and equations' binders — and those are matched by
+backtracking against `Γ'`'s slack items. The shape is `Compute/Match.lean`'s: a renaming
+accumulator (variables to variables, kept injective), `matchTerm?`'s recursion with images forced
+to be variables, items matched constructor by constructor, values at `default` under
+`[Subsingleton ι]`.
+
+**6b · Completeness survives the pruning, by `lem:comp_std`.** A standard derivation to a resolved
+system can be replaced by one with `NoLoop XSubsumes` on the list of systems it passes through
+(`exists_noLoop_xSubsumes`, proved for `XTrans` chains over a rule set closed under renaming, which
+`renClosureInj ℛ` is). The pruned systems `Δ` and `Δ''` are on that list, so the NoLoop derivation
+passes the test. Two things to check: that the NoLoop chain regroups into phases (`XTrans` does not
+order `Discard` against the pre-resolution rules, so the regrouping may need `Discard` to commute
+with them), and that its steps are still ones the enumerators make — they are, because a replayed
+step (`xTrans_subN`) has the **same** non-slack source as the original, so the enumerator's unifier
+and record list at it are the original's, and `MainCovered`/`PreCovered` quantify over renamings of
+the source already.
+
+**6c · The reservations (`XPhaseConv`).** `XResvd ℛ Z Ξ` at every system a phase passes through:
+no witness `Z q` and no variable of a rule of `ℛ` occurs in `Ξ`. The rules' premises only say a
+fresh name is `∉ xVars Γ`, which cannot locate it, so this is the enumerators' business: a `Fresh`
+supply with a **co-infinite range** (even names at `α τ = ℕ`), the input encoded onto even names
+(the user's first-order variables doubled, printed back halved), `ℛ`'s variables and `Z` taken
+odd, and one lemma per enumerator — *every name in the output is in the input or minted* —
+on top of the rules' own `hμvars`/`hxs` (unifier images and records stay inside the problem).
+Then every reached system has even names only and both reservations hold at once. The measure's
+`ℛ` is a renamed copy of the input rules with odd variables, which changes nothing:
+`renClosureInj` of a renamed copy is `renClosureInj` of the original.
+
+**6d · `hzone`, finding 111's position.** Enumerate the two `Context` rules' cuts at zone ends
+only (`∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p`, decidable). Completeness: the
+construction's step moves there (`XContext₂Step.move`, `XContext₁Step.move`, unused so far) and
+the phase after it is replayed from the permuted target — the plan's own open item at the bridge.
+
+**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`): the thesis' clause (3) of a standard
+derivation, localised — when the phase's `Discard` run removes the rule the step added, it removes
+it **first** (finding 108). The search's `Discard` run after a `Context-1` step is restricted to
+newest-first, and `hadded` follows. **The open theoretical point** is the phase whose added rule is
+*not* discardable at the pre-resolved system: the bundle `XTermSide.context₁` cannot be formed and
+no measure lemma as encoded applies. The thesis (procedure.tex:7212–7217) claims that in the branch
+where no component dropped the rule *is* discardable, which would make "not discardable" imply a
+drop by contraposition — but the development's lemma takes `hcut`/`hadded` as blanket hypotheses,
+so that implication has to be proved (or refuted) here. If refuted, it is a finding about §4.5.
+
+**6f · The total search.** Well-founded recursion on `measT ℛ' Z Cst · i` over the pruned,
+convention-respecting phases, the invariants (`XSysOk`, pre-resolvedness, even names) carried as
+proof arguments and erased at run time; the pre-resolution and `Discard` runs to saturation by
+recursion on `prioMeas` (`prioMeas_lt_of_xPrioStep`) rather than on `depth`. `found` and `unsat`
+as above; `outOfFuel` whenever an enumerator reports it.
+
+**What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
+the decision is by exhaustion of a finite space, not by a bound on it.
+
 ## What the algorithm rests on, and what it does not
 
 §4.6 is the **complexity** section (`sec:algo_NP`, procedure.tex:7406). The algorithm needs nothing
@@ -851,13 +933,13 @@ pair adequate in a sorted signature. A tool that appends the test itself should 
 already quantifies over, and it removes a hypothesis on the input signature instead of imposing
 one.
 
-**Three of the four assumed conditions are discharged by implementing.**
-`exists_finite_cover_stdStar` assumes four things of a derivation; an executable gives three of them
-away. §4.1's **reservations** are discharged by a deterministic fresh-name supply. The **stopping
-condition** is something the search *implements*, so it is a property of the search and not a
-hypothesis. And "no phase takes `Discard` as its main rule" holds because the search never does.
-What remains is the `Context` rules' positional condition, which is the enumerator's business to
-respect.
+**Three of the four assumed conditions are discharged by implementing — and layer 6 says what
+each costs.** `exists_finite_cover_stdStar` assumes four things of a derivation. §4.1's
+**reservations** are discharged by a fresh-name supply with a co-infinite range and a names lemma
+per enumerator (6c). The **stopping condition** is something the search *implements* (6a), with
+`lem:comp_std` keeping it complete (6b). "No phase takes `Discard` as its main rule" holds because
+the search never does. What remains is the `Context` rules' positional condition and `Context-1`'s
+`Discard` order (6d, 6e).
 
 ## The decisions taken
 
