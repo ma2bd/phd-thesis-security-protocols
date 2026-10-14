@@ -1744,9 +1744,9 @@ theorem exists_finite_cover_stdTermPhase_renClosureInj [Nonempty ι] (i₀ : ι)
       (fun Θ => exists_finite_cover_prioTail_resvd i₀ Θ) Γ
   refine ⟨T, hT, fun Λ hph => hcov Λ ?_⟩
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩ := hph
-  exact ⟨Θ, ⟨hstep, hconv.resvd Θ (.refl Θ)⟩, Λ₁,
-    reflTransGen_resvd_of_xPreStar hconv hrun,
-    reflTransGen_resvd_of_xDiscardStar hconv hrun.toPrioStar hdisc⟩
+  exact ⟨Θ, ⟨hstep, hconv.start⟩, Λ₁,
+    hconv.pre,
+    hconv.disc⟩
 
 end MainCover
 
@@ -1791,7 +1791,7 @@ theorem xStdTermPhase_ren_renClosureInj {ρ σ : Ren S α} {i : ι} (hinv : RenI
     xMainStep_ren hinv (fun _ _ _ h => mem_renClosureInj_ren hinv.injective h) hstep,
     xPreStar_ren hinv hrun, xPreResolved_ren hinv.injective hres, xDiscardStar_ren hinv hdisc,
     xTermSide_ren_of_closed hinv (fun _ _ _ h => mem_renClosureInj_ren hinv.injective h) hside,
-    xPhaseConv_ren hinv hfix hconv, xStop_ren hinv hstop⟩
+    xPhaseResvd_ren hinv hfix hconv, xStop_ren hinv hstop⟩
 
 /-- **And it is a phase `lem:term_princ` reads**, as soon as the invariants hold where it starts. -/
 theorem xTermPhase_of_stdTermPhase_renClosureInj {i : ι} {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
@@ -1815,7 +1815,7 @@ theorem exists_stdTermPhases_of_stdStar_renClosureInj (i : ι) (hsubt : SubtermP
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
         XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (h : XStdStar (renClosureInj R) Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
@@ -1838,7 +1838,7 @@ theorem exists_stdTermPhases_of_stdNoDisc_renClosureInj (i : ι) (hsubt : Subter
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
         XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ')
     (h : XStdNoDisc (renClosureInj R) Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
@@ -1957,7 +1957,7 @@ theorem exists_finite_cover_stdStar_renClosureInj (i : ι) (hR : R.Finite)
     (hok : XSysOk Γ) (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
         XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, XStdStar (renClosureInj R) Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
@@ -1971,7 +1971,7 @@ theorem exists_finite_cover_stdNoDisc_renClosureInj (i : ι) (hR : R.Finite)
     (hok : XSysOk Γ) (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
         XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ') :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, XStdNoDisc (renClosureInj R) Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=

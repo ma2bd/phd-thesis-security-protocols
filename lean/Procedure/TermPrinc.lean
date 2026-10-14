@@ -50,8 +50,16 @@ structure XResvd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ :
   /-- And the variables of the rewrite rules, §4.1's "quitte à renommer". -/
   rules : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, p ∉ xVars Γ
 
-/-- **What a phase carries by convention**: at every system it passes through, the variables the
-sixth component is read at are reserved — and *only* that.
+/-- **What a phase carries by convention**: at the step's target and at every system of the phase's
+own two runs — the pre-resolution run to a pre-resolved system and the `Discard` run that closes it
+— the variables the sixth component is read at are reserved, and *only* that.
+
+Not at every system the priority rules *could* reach from the target. `Imitate` may draw its fresh
+family from any name outside the system, a reserved one included, so a convention quantified over
+every priority run from the target is unsatisfiable wherever an `Imitate` is reachable, which is
+almost everywhere (`PLAN-CH4.md`'s finding 160); and what §4.5 spends is the reservation at the
+systems the derivation actually passes through — the target and the pre-resolved system in the
+measure's drop, every system of the two runs in the branching covers.
 
 It used to carry a second clause, that every unifier the phase applies has its images' nodes among
 the problem's, read off a decomposition `Θ₂ = Lν ++ σ(ν)` of the step's target. That clause is gone,
@@ -60,10 +68,55 @@ pair it unifies is two of the system's own terms, and the rule now records that 
 general — so `xMguClosed_of_project` *proves* what the clause assumed. Reading it off a
 decomposition of the target was the wrong shape as well as redundant: a target has many
 decompositions, and the clause asked the condition of every one of them. -/
-structure XPhaseConv (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
-    (Γ : XSystem S α ι) : Prop where
-  /-- Every system the phase reaches keeps the reservations. -/
-  resvd : ∀ Θ : XSystem S α ι, XPrioStar Γ Θ → XResvd R Z Θ
+structure XPhaseResvd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (Θ Δ Δ' : XSystem S α ι) : Prop where
+  /-- The step's target keeps the reservations. -/
+  start : XResvd R Z Θ
+  /-- So does every system of the pre-resolution run. -/
+  pre : Relation.ReflTransGen
+    (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ
+  /-- And every system of the `Discard` run. -/
+  disc : Relation.ReflTransGen
+    (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Δ'
+
+/-- The pre-resolved system the run ends at keeps them. -/
+theorem XPhaseResvd.mid {Θ Δ Δ' : XSystem S α ι} (h : XPhaseResvd R Z Θ Δ Δ') :
+    XResvd R Z Δ := by
+  induction h.pre with
+  | refl => exact h.start
+  | tail _ hs _ => exact hs.2
+
+/-- And so does the phase's end. -/
+theorem XPhaseResvd.last {Θ Δ Δ' : XSystem S α ι} (h : XPhaseResvd R Z Θ Δ Δ') :
+    XResvd R Z Δ' := by
+  induction h.disc with
+  | refl => exact h.mid
+  | tail _ hs _ => exact hs.2
+
+/-- A pre-resolution run whose targets are reserved is a pre-resolution run. -/
+theorem XPreStar.of_resvdRun {Θ Δ : XSystem S α ι}
+    (h : Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ) :
+    XPreStar Θ Δ := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ hs ih => exact ih.tail hs.1
+
+/-- And likewise a `Discard` run. -/
+theorem XDiscardStar.of_resvdRun {Δ Δ' : XSystem S α ι}
+    (h : Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Δ') :
+    XDiscardStar Δ Δ' := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ hs ih => exact ih.tail hs.1
+
+/-- The runs it carries are runs. -/
+theorem XPhaseResvd.toPreStar {Θ Δ Δ' : XSystem S α ι} (h : XPhaseResvd R Z Θ Δ Δ') :
+    XPreStar Θ Δ := XPreStar.of_resvdRun h.pre
+
+theorem XPhaseResvd.toDiscardStar {Θ Δ Δ' : XSystem S α ι} (h : XPhaseResvd R Z Θ Δ Δ') :
+    XDiscardStar Δ Δ' := XDiscardStar.of_resvdRun h.disc
 
 end Conventions
 
@@ -106,16 +159,34 @@ theorem xResvd_renEq {Γ Δ : XSystem S α ι} (h : XRenEq (xResvdSet R Z) Γ Δ
 
 variable [Kinds S]
 
-/-- **And so the conventions replay.** The clause quantifies over the systems a priority run
-reaches, so it is read by pulling the run back along `ρ⁻¹`. -/
-theorem xPhaseConv_ren (hinv : RenInv ρ σ) (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2)
-    {i : ι} (h : XPhaseConv R Z i Γ) : XPhaseConv R Z i (xRen ρ Γ) := by
-  refine ⟨fun Θ hrun => ?_⟩
-  have hback : XPrioStar Γ (xRen σ Θ) := by
-    have h' := xPrioStar_ren hinv.symm hrun
-    rwa [xRen_xRen hinv.left] at h'
-  have hr := xResvd_ren hinv hfix (h.resvd _ hback)
-  rwa [xRen_xRen hinv.right] at hr
+/-- **A reserved pre-resolution run renames step by step.** -/
+theorem resvdPreRun_ren (hinv : RenInv ρ σ) (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2)
+    {Θ Δ : XSystem S α ι}
+    (h : Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ) :
+    Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') (xRen ρ Θ) (xRen ρ Δ) := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih => exact ih.tail ⟨xStep_ren hinv hs.1, xResvd_ren hinv hfix hs.2⟩
+
+/-- **And so does a reserved `Discard` run.** -/
+theorem resvdDiscardRun_ren (hinv : RenInv ρ σ) (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2)
+    {Δ Δ' : XSystem S α ι}
+    (h : Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Δ') :
+    Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') (xRen ρ Δ) (xRen ρ Δ') := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hs ih => exact ih.tail ⟨xDiscardStep_ren hinv hs.1, xResvd_ren hinv hfix hs.2⟩
+
+/-- **And so the conventions replay**, system by system along the two runs. -/
+theorem xPhaseResvd_ren (hinv : RenInv ρ σ) (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2)
+    {Θ Δ Δ' : XSystem S α ι} (h : XPhaseResvd R Z Θ Δ Δ') :
+    XPhaseResvd R Z (xRen ρ Θ) (xRen ρ Δ) (xRen ρ Δ') :=
+  ⟨xResvd_ren hinv hfix h.start, resvdPreRun_ren hinv hfix h.pre,
+    resvdDiscardRun_ren hinv hfix h.disc⟩
 
 end ConvRen
 
@@ -138,14 +209,14 @@ the stopping condition rules it out.
 
 What the case asked for item by item is read off three things here: the invariant bundle at the
 system the step fired on, which the step carries to its own target (`XSysOk.relate`) and the phase
-to the end (`XSysOk.preStar`); §4.1's conventions along the phase (`XPhaseConv`); and the step's two
-premises. Nothing else is left. -/
+to the end (`XSysOk.preStar`); §4.1's conventions along the phase (`XPhaseResvd`);
+and the step's two premises. Nothing else is left. -/
 theorem measT_lt_relate (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ Δ Δ' : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
     {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hok : XSysOk Γ) (hresΓ : XPreResolved Γ)
     (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
-    (hconv : XPhaseConv R Z i (Γ ++ [XItem.ded X₀ t₀,
-      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
+    (hconv : XPhaseResvd R Z (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Δ Δ')
     (hphase : XPreStar (Γ ++ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ') (hstop : ¬ XSubsumes Γ Δ) :
@@ -155,9 +226,9 @@ theorem measT_lt_relate (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
   exact (measT_lt_or_subsumes_relate i hR hsubt hC hrule hX₀ hok.wf hok.strat hresΓ hokΓ₁.wf
     hokΓ₁.strat hokΓ₁.nps hphase hdis hokΔ.wf hresΔ
     (fun p hp hc => hokΓ₁.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-    (fun q => ⟨(hconv.resvd _ (.refl _)).zed q, (hconv.resvd _ hphase.toPrioStar).zed q⟩)
-    (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
-      (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)).resolve_right hstop
+    (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
+    (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
+      hconv.mid.rules rule hrl p hp⟩)).resolve_right hstop
 
 /-- **`Context-2`'s plank with the step's rule taken from the closure**, the measure and the
 reservations staying at `ℛ`. This is finding 144's decoupling arriving at the plank. -/
@@ -182,8 +253,8 @@ theorem measT_lt_context₂_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
       ++ xRecordsFo xs μ))
-    (hconv : XPhaseConv R Z i (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
-      ++ xRecordsFo xs μ))
+    (hconv : XPhaseResvd R Z (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ Δ')
     (hphase : XPreStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
       ++ xRecordsFo xs μ) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
@@ -200,9 +271,9 @@ theorem measT_lt_context₂_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     hresΓ hok.wf hok.strat hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis
     hokΔ.wf hresΔ
     (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-    (fun q => ⟨(hconv.resvd _ (.refl _)).zed q, (hconv.resvd _ hphase.toPrioStar).zed q⟩)
-    (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
-      (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)
+    (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
+    (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
+      hconv.mid.rules rule hrl p hp⟩)
     hnorm hsuppl hzone).resolve_right hstop
 
 
@@ -213,7 +284,7 @@ so the stopping condition rules it out.
 
 Besides the step's own premises, three things enter: the invariant bundle at the system the step
 fired on and at its target (`XSysOk`, which the phase carries to the end), §4.1's conventions along
-the phase (`XPhaseConv`), and two readings the step alone does not give — `hsuppl`, which is §4.1's
+the phase (`XPhaseResvd`), and two readings the step alone does not give — `hsuppl`, which is §4.1's
 convention on the unifier, and `hzone`, which is the block's position at the end of an arity zone.
 
 `hsuppl` is now a statement about the unifier and the rule and nothing else: *if each `tᵢ` is an
@@ -247,8 +318,8 @@ theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
       ++ xRecordsFo xs μ))
-    (hconv : XPhaseConv R Z i (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
-      ++ xRecordsFo xs μ))
+    (hconv : XPhaseResvd R Z (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ Δ')
     (hphase : XPreStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
       ++ xRecordsFo xs μ) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
@@ -264,9 +335,9 @@ theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     hresΓ hok.wf hok.strat hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis
     hokΔ.wf hresΔ
     (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-    (fun q => ⟨(hconv.resvd _ (.refl _)).zed q, (hconv.resvd _ hphase.toPrioStar).zed q⟩)
-    (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
-      (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)
+    (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
+    (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
+      hconv.mid.rules rule hrl p hp⟩)
     hnorm hsuppl hzone).resolve_right hstop
 
 /-- **And `Context-1`'s.** -/
@@ -300,8 +371,8 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ))
-    (hconv : XPhaseConv R Z i (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
-      ++ xRecordsFo xs μ))
+    (hconv : XPhaseResvd R Z (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ Δ')
     (hphase : XPreStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
@@ -329,9 +400,9 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
     hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis hokΔ.wf hresΔ
     (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-    (fun q => ⟨(hconv.resvd _ (.refl _)).zed q, (hconv.resvd _ hphase.toPrioStar).zed q⟩)
-    (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
-      (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)
+    (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
+    (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
+      hconv.mid.rules rule hrl p hp⟩)
     hzone hcut hcut' hlen).resolve_right hstop
 
 
@@ -381,8 +452,8 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ))
-    (hconv : XPhaseConv R Z i (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
-      ++ xRecordsFo xs μ))
+    (hconv : XPhaseResvd R Z (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ Δ')
     (hphase : XPreStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
@@ -409,9 +480,9 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
     hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis hokΔ.wf hresΔ
     (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-    (fun q => ⟨(hconv.resvd _ (.refl _)).zed q, (hconv.resvd _ hphase.toPrioStar).zed q⟩)
-    (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
-      (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)
+    (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
+    (fun rule hrl p hp => ⟨hconv.start.rules rule hrl p hp,
+      hconv.mid.rules rule hrl p hp⟩)
     hzone hcut hcut' hlen).resolve_right hstop
 
 end Cases
@@ -600,7 +671,7 @@ theorem measT_lt_of_phase_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subter
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ Θ Δ Δ' : XSystem S α ι}
     (hside : XTermSide (renClosureInj R) i Γ Θ Δ Δ')
     (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
-    (hconv : XPhaseConv R Z i Θ) (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
+    (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
     (hdis : XDiscardStar Δ Δ')
     (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
@@ -645,7 +716,7 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ Θ Δ Δ' : XSystem S α ι}
     (hside : XTermSide R i Γ Θ Δ Δ')
     (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
-    (hconv : XPhaseConv R Z i Θ) (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
+    (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
     (hdis : XDiscardStar Δ Δ')
     (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
@@ -1300,7 +1371,7 @@ The thesis' *second* conclusion, that the size does not rise when the measure's 
 components coincide, is the one §4.6's polynomial bound reads; it is not here. -/
 theorem ncard_xSt_le_of_phase (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
     (hside : XTermSide R i Γ Θ Δ Δ') (hok : XSysOk Γ) (hoktgt : XSysOk Θ)
-    (hconv : XPhaseConv R Z i Θ) (hphase : XPreStar Θ Δ) (hdis : XDiscardStar Δ Δ') :
+    (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hdis : XDiscardStar Δ Δ') :
     (xSt Δ' i).ncard ≤ (xSt Γ i).ncard + (xStRules R).ncard := by
   have htail := (xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
     (hphase.toPrioStar.trans hdis.toPrioStar)).pre.st
@@ -1343,7 +1414,7 @@ and `hadded` says it was in the system to begin with — or gone, and then nothi
 (`XStBut`, `xSt_subset_of_xStBut`). -/
 theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
     (hside : XTermSide R i Γ Θ Δ Δ') (hok : XSysOk Γ) (hresΓ : XPreResolved Γ)
-    (hoktgt : XSysOk Θ) (hconv : XPhaseConv R Z i Θ) (hphase : XPreStar Θ Δ)
+    (hoktgt : XSysOk Θ) (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ)
     (hdis : XDiscardStar Δ Δ')
     (hnarr : xNarr R Δ' i = xNarr R Γ i) (hc : cCount Δ' = cCount Γ)
     (hnmatch : xNmatch R Δ' i = xNmatch R Γ i) (hnres : xNres Δ' = xNres Γ) :
@@ -1497,7 +1568,7 @@ the one it started from. -/
 def XTermPhase (R R₀ : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
     (Γ Δ' : XSystem S α ι) : Prop :=
   ∃ Θ Δ : XSystem S α ι, XTermSide R i Γ Θ Δ Δ' ∧ XSysOk Γ ∧ XPreResolved Γ ∧ XSysOk Θ ∧
-    XPhaseConv R₀ Z i Θ ∧ XPreStar Θ Δ ∧ XPreResolved Δ ∧ XDiscardStar Δ Δ' ∧
+    XPhaseResvd R₀ Z Θ Δ Δ' ∧ XPreStar Θ Δ ∧ XPreResolved Δ ∧ XDiscardStar Δ Δ' ∧
     ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ
 
 /-- **A phase of a standard derivation is one of those, as soon as its main step satisfies the
@@ -1509,7 +1580,7 @@ consequences of the rules. -/
 theorem xTermPhase_of_side (i : ι) {Δ Θ Λ₁ Λ : XSystem S α ι}
     (hside : XTermSide R i Δ Θ Λ₁ Λ) (hok : XSysOk Δ) (hpre : XPreResolved Δ)
     (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁)
-    (hdisc : XDiscardStar Λ₁ Λ) (hconv : XPhaseConv R Z i Θ)
+    (hdisc : XDiscardStar Λ₁ Λ) (hconv : XPhaseResvd R Z Θ Λ₁ Λ)
     (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) :
     XTermPhase R R Z i Δ Λ :=
   ⟨Θ, Λ₁, hside, hok, hpre, hok.mainStep hstep, hconv, hrun, hres, hdisc, hstop⟩
@@ -1531,7 +1602,7 @@ which are properties of the derivation rather than of the rule. -/
 def XStdTermPhase (R R₀ : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
     (Δ Λ : XSystem S α ι) : Prop :=
   ∃ Θ Λ₁ : XSystem S α ι, XPreResolved Δ ∧ XMainStep R Δ Θ ∧ XPreStar Θ Λ₁ ∧
-    XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSide R i Δ Θ Λ₁ Λ ∧ XPhaseConv R₀ Z i Θ ∧
+    XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSide R i Δ Θ Λ₁ Λ ∧ XPhaseResvd R₀ Z Θ Λ₁ Λ ∧
     ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ
 
 /-- **Such a phase extends a standard derivation**, which is the half of the two that soundness and
@@ -1560,7 +1631,7 @@ owing, the rule's own premises carrying every reading §4.5 takes of the step. -
 theorem xTermPhase_of_narrowPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hsubt : SubtermProperty R) {Δ Θ Λ₁ Λ : XSystem S α ι} (hstep : XNarrowStep R Δ Θ)
     (hok : XSysOk Δ) (hpre : XPreResolved Δ) (hrun : XPreStar Θ Λ₁)
-    (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) (hconv : XPhaseConv R Z i Θ)
+    (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) (hconv : XPhaseResvd R Z Θ Λ₁ Λ)
     (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) :
     XTermPhase R R Z i Δ Λ :=
   xTermPhase_of_side i (xTermSide_of_narrowStep i hsubt hstep Λ₁ Λ) hok hpre hstep.toMainStep
@@ -1576,7 +1647,7 @@ theorem xStdTermPhase_or_prioStar [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hsubt : SubtermProperty R)
     {Δ Θ Λ₁ Λ : XSystem S α ι} (hpre : XPreResolved Δ) (hstep : XMainStep R Δ Θ)
     (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ)
-    (hconv : XPhaseConv R Z i Θ)
+    (hconv : XPhaseResvd R Z Θ Λ₁ Λ)
     (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ)
     (hctx : XCtxSideOwed R i Δ Θ Λ₁ Λ) :
     XStdTermPhase R R Z i Δ Λ ∨ XPrioStar Δ Λ := by
@@ -2108,7 +2179,7 @@ theorem xTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
   exact ⟨xRen ρ Θ, xRen ρ Δ,
     xTermSide_ren hinv (fun rule hrule p hp => hfix p (Or.inr ⟨rule, hrule, hp⟩)) hside,
     xSysOk_ren hinv hok, xPreResolved_ren hinv.injective hres, xSysOk_ren hinv hoktgt,
-    xPhaseConv_ren hinv hfix hconv, xPreStar_ren hinv hphase,
+    xPhaseResvd_ren hinv hfix hconv, xPreStar_ren hinv hphase,
     xPreResolved_ren hinv.injective hresΔ, xDiscardStar_ren hinv hdis, xStop_ren hinv hstop⟩
 
 /-- **So `XRenEq V` is a bisimulation for the phase**, as soon as `V` holds the reservations. This
@@ -2132,7 +2203,7 @@ theorem xStdTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
     xMainStep_ren_resvd hinv (fun rule hrule p hp => hfix p (Or.inr ⟨rule, hrule, hp⟩)) hstep,
     xPreStar_ren hinv hrun, xPreResolved_ren hinv.injective hres, xDiscardStar_ren hinv hdisc,
     xTermSide_ren hinv (fun rule hrule p hp => hfix p (Or.inr ⟨rule, hrule, hp⟩)) hside,
-    xPhaseConv_ren hinv hfix hconv, xStop_ren hinv hstop⟩
+    xPhaseResvd_ren hinv hfix hconv, xStop_ren hinv hstop⟩
 
 /-- **So `XRenEq V` is a bisimulation for it too**, which is that same hypothesis discharged at the
 relation the chapter's termination is about. -/
@@ -2840,30 +2911,6 @@ theorem exists_finite_cover_xDiscardStep [Subsingleton ι] (i₀ : ι) {V : Set 
       ∀ Δ, XDiscardStep Γ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ :=
   exists_finite_cover_of_finite (XRenEq.refl V) (finite_xDiscardStep i₀ Γ)
 
-/-- **And the runs of a phase do satisfy it.** Every system a pre-resolution run passes through is
-reachable from the phase's starting point by the priority rules, so §4.1's conventions give it the
-reservations. -/
-theorem reflTransGen_resvd_of_xPreStar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {i : ι} {Θ Δ : XSystem S α ι} (hconv : XPhaseConv R Z i Θ) (hrun : XPreStar Θ Δ) :
-    Relation.ReflTransGen
-      (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ := by
-  induction hrun with
-  | refl => exact .refl
-  | @tail Δ₁ Δ₂ hrun hstep ih =>
-    exact ih.tail ⟨hstep, hconv.resvd Δ₂ (hrun.toPrioStar.tail (.pre hstep))⟩
-
-/-- **And so does the `Discard` phase that follows it.** -/
-theorem reflTransGen_resvd_of_xDiscardStar {R : Rules S α}
-    {Z : (q : Sigma (Hole S α)) → α q.1} {i : ι} {Θ Δ Λ : XSystem S α ι}
-    (hconv : XPhaseConv R Z i Θ) (hpre : XPrioStar Θ Δ) (hrun : XDiscardStar Δ Λ) :
-    Relation.ReflTransGen
-      (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Λ := by
-  induction hrun with
-  | refl => exact .refl
-  | @tail Δ₁ Δ₂ hrun hstep ih =>
-    exact ih.tail ⟨hstep, hconv.resvd Δ₂
-      ((hpre.trans hrun.toPrioStar).tail hstep.toPrioStep)⟩
-
 /-- **The reservations along the opening run**, read as the counting frame asks. -/
 theorem reflTransGen_resvd_of_discardStar_start {Γ Λ : XSystem S α ι}
     (hres : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ) (hrun : XDiscardStar Γ Λ) :
@@ -2918,7 +2965,7 @@ decoration. Without it the claim is false: a rule is free to draw its fresh vari
 *reserved* name, and two successors that differ in which reserved name they drew are in no common
 class of `XRenEq V`, so the successors of a bare `XStep` have infinitely many classes as soon as
 the reserved set is infinite. What rules those successors out is §4.1's convention itself — a
-system of a standard derivation keeps the reservations (`XPhaseConv.resvd`) — so the predicate the
+system of a standard derivation keeps the reservations (`XPhaseResvd`) — so the predicate the
 runs are read along is `XResvd`. -/
 
 /-- **And a pre-resolution step branches finitely up to renaming** — the hypothesis the run cover is
@@ -3136,7 +3183,7 @@ theorem exists_finite_cover_xMainStep (i₀ : ι) (hR : R.Finite)
 /-- **So a phase of a standard derivation branches finitely up to renaming**, given the two
 `Context` rules' covers: the main rule's cover composed with the priority tail's. What makes the
 composition legitimate is that the tail is read along `XResvd`, and a phase carries exactly that
-(`XPhaseConv.resvd`, through `reflTransGen_resvd_of_xPreStar` and `_of_xDiscardStar`).
+(`XPhaseResvd.pre` and `XPhaseResvd.disc`).
 
 With `exists_finite_cover_of_stdTermPhase` this is `prop:terminaison`'s first clause at the
 procedure's own derivations, owing only the two `Context` covers. -/
@@ -3163,9 +3210,9 @@ theorem exists_finite_cover_stdTermPhase [Nonempty ι] (i₀ : ι) (hR : R.Finit
       (fun Θ => exists_finite_cover_prioTail_resvd i₀ Θ) Γ
   refine ⟨T, hT, fun Λ hph => hcov Λ ?_⟩
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩ := hph
-  exact ⟨Θ, ⟨hstep, hconv.resvd Θ (.refl Θ)⟩, Λ₁,
-    reflTransGen_resvd_of_xPreStar hconv hrun,
-    reflTransGen_resvd_of_xDiscardStar hconv hrun.toPrioStar hdisc⟩
+  exact ⟨Θ, ⟨hstep, hconv.start⟩, Λ₁,
+    hconv.pre,
+    hconv.disc⟩
 
 end MainCover
 
@@ -3935,9 +3982,9 @@ theorem exists_finite_cover_of_termPhase_of_rules [Nonempty ι] [∀ τ : S.Srt,
     (fun _ _ _ h h' => h.trans h') hbirun hside hfinrun Θ
   refine ⟨T, hT, fun Λ hph => hcov Λ ?_⟩
   obtain ⟨Θ₁, Δ, hside', -, -, -, hconv, hpre, -, hdis, -⟩ := hph
-  exact ⟨Θ₁, ⟨⟨Δ, Λ, hside'⟩, hconv.resvd Θ₁ (.refl Θ₁)⟩, Δ,
-    reflTransGen_resvd_of_xPreStar hconv hpre,
-    reflTransGen_resvd_of_xDiscardStar hconv hpre.toPrioStar hdis⟩
+  exact ⟨Θ₁, ⟨⟨Δ, Λ, hside'⟩, hconv.start⟩, Δ,
+    hconv.pre,
+    hconv.disc⟩
 
 end PhaseCover
 
@@ -3967,7 +4014,7 @@ theorem exists_stdTermPhases_of_stdStar (i : ι) (hsubt : SubtermProperty R)
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
       XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
         XCtxSideOwed R i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (h : XStdStar R Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
@@ -3999,7 +4046,7 @@ theorem exists_stdTermPhases_of_stdNoDisc (i : ι) (hsubt : SubtermProperty R)
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
       XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
         XCtxSideOwed R i Δ Θ Λ₁ Λ')
     (h : XStdNoDisc R Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
@@ -4113,7 +4160,7 @@ theorem exists_finite_cover_stdStar (i : ι) (hR : R.Finite) (hsubt : SubtermPro
     (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
       XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
         XCtxSideOwed R i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, XStdStar R Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
@@ -4128,7 +4175,7 @@ theorem exists_finite_cover_stdNoDisc (i : ι) (hR : R.Finite) (hsubt : SubtermP
     (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
       XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
         XCtxSideOwed R i Δ Θ Λ₁ Λ') :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, XStdNoDisc R Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=

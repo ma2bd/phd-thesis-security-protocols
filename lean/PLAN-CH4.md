@@ -374,8 +374,10 @@ What §4.5 and §4.6 still owe, in dependency order:
   pays one `|ℛ|_st` per phase rather than per size-raising phase.
 * **the four conditions `exists_finite_cover_stdStar` and `exists_stdTermPhases_of_stdStar` assume
   of a derivation**, each of which is a piece of work of its own:
-  - §4.1's **reservations** along every phase (`XPhaseConv`) — the construction chooses its fresh
-    variables and would have to be made to choose them outside the reserved set;
+  - §4.1's **reservations** along every phase (`XPhaseResvd`, since finding 160 — stated at the
+    phase's own runs, the earlier `XPhaseConv` having quantified over every priority run from the
+    target and so been unsatisfiable) — the construction chooses its fresh variables and would
+    have to be made to choose them outside the reserved set;
   - the **stopping condition** — the thesis' `lem:comp_std`, which is the strategy and not the
     rules, and which §4.5's termination is stated *for*;
   - what the two `Context` rules owe (`XCtxSideOwed`) — finding 111's zone-end position, whose
@@ -8448,6 +8450,42 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    So `Context-2`'s visibility is **not** on the forward half's critical path, and the nine rules
    already proved are worth exactly what they claim — a statement about every equation a derivation
    can record, bar the one rule whose equations are applications.
+
+160. **`XPhaseConv` quantified over every priority run from the phase's target, and that made it
+   unsatisfiable — the termination results carrying it were vacuous wherever an `Imitate` is
+   reachable.** The convention read `∀ Θ, XPrioStar Γ Θ → XResvd R Z Θ`: every system the priority
+   rules *could* reach from the step's target keeps the reservations. But `Imitate`'s side condition
+   on its fresh family is only `Xs i ∉ var(Σ)` (finding 126 says so of the branching), and a
+   reserved name — a witness `Z q`, or a variable of a rule of `ℛ` — is precisely a name that is not
+   a variable of the system. So from any system of the closure with a constraint on an application
+   value, `Imitate` reaches a system holding a reserved name, `XResvd` fails there, and
+   `XPhaseConv R Z i Γ` is false. `XTermPhase` and `XStdTermPhase` carried it as a conjunct, so they
+   related a system to nothing as soon as such a constraint was reachable, and
+   `wellFounded_xTermPhase*`, `exists_finite_cover_stdStar*` and the closure variants of finding
+   144 held of an empty relation there. Found while sizing the search's termination argument
+   (`PLAN-TOOL.md`, layer 6c): the reservations were to be enforced by the enumerators' name supply,
+   and no supply can constrain the runs a *semantic* closure quantifies over.
+
+   **What the proofs spend is the reservation at the systems the derivation passes through**, and
+   nothing more: `measT_lt_relate` and the four `Context` lemmas read `XResvd` at the step's target
+   (`hconv.resvd _ (.refl _)`) and at the pre-resolved system the pre-run ends at
+   (`hconv.resvd _ hphase.toPrioStar`); the branching covers read it at every system of the two runs
+   (`reflTransGen_resvd_of_xPreStar`, `_of_xDiscardStar`, which built the `XStep ∧ XResvd`
+   relations the run covers are stated along). The repair is therefore the convention restated at
+   the phase's own runs: `XPhaseResvd R Z Θ Δ Δ'` has three fields — `XResvd` at the target, a
+   pre-resolution run `Θ ⇝ Δ` each of whose targets is reserved, a `Discard` run `Δ ⇝ Δ'` likewise
+   (the two relations the covers already used) — with `.mid` and `.last` reading the reservation
+   at `Δ` and `Δ'`, `.toPreStar`/`.toDiscardStar` forgetting it, and `xPhaseResvd_ren` replacing
+   `xPhaseConv_ren` (no pullback along `ρ⁻¹` is needed any more: the runs rename step by step). It
+   takes the convention's place in `XTermPhase`, `XStdTermPhase`, the ten measure lemmas, the
+   bridge's planks and the derivation-level hypotheses `hph`; the two helper lemmas are gone. This
+   is finding 126's own reading of the convention — "a system of a standard derivation keeps the
+   reservations" — made the definition.
+
+   **Consequence for the search.** The reservation is now a property of the *enumerated* run, which
+   a name supply can guarantee: with fresh names drawn from a co-infinite set and the input, the
+   rules' variables and the witnesses placed off it, every system the search builds keeps it. That
+   is layer 6c as planned, and with this repair it is also sufficient.
 
 ## Plan for the rest, and what the encoding should let us cut
 
