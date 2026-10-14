@@ -883,7 +883,7 @@ theorem stepContext₂_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSyste
     (h : Δ ∈ stepContext₂ fuel R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
   rw [stepContext₂, List.mem_flatMap] at h
   obtain ⟨c, hc, h⟩ := h
-  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_cuts hc
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
   rw [List.mem_flatMap] at h
   obtain ⟨q, -, h⟩ := h
   rw [List.mem_flatMap] at h
@@ -924,7 +924,7 @@ theorem stepContext₁_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSyste
     (h : Δ ∈ stepContext₁ fuel R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
   rw [stepContext₁, List.mem_flatMap] at h
   obtain ⟨c, hc, h⟩ := h
-  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_cuts hc
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
   rw [List.mem_flatMap] at h
   obtain ⟨q, -, h⟩ := h
   rw [List.mem_flatMap] at h

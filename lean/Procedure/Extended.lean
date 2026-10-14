@@ -255,6 +255,14 @@ instance decidableMemXPars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) (p : 
 /-- The second-order variables the constraints introduce. -/
 def xDed (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.dedVar}
 
+/-- The same, as a list. -/
+def xDedList (Γ : XSystem S α ι) : List (Sigma α) := Γ.filterMap XItem.dedVar
+
+theorem mem_xDedList {Γ : XSystem S α ι} {p : Sigma α} : p ∈ xDedList Γ ↔ p ∈ xDed Γ := by
+  rw [xDedList, List.mem_filterMap]
+  exact ⟨fun ⟨it, hit, hd⟩ => List.mem_map.mpr ⟨it, hit, hd⟩,
+    fun h => by obtain ⟨it, hit, hd⟩ := List.mem_map.mp h; exact ⟨it, hit, hd⟩⟩
+
 /-- The variables the system binds. -/
 def xBound (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.bound}
 

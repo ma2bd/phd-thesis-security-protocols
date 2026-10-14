@@ -384,9 +384,11 @@ What §4.5 and §4.6 still owe, in dependency order:
     semantic construction's own choice of fresh names;
   - the **stopping condition** — the thesis' `lem:comp_std`, which is the strategy and not the
     rules, and which §4.5's termination is stated *for*;
-  - what the two `Context` rules owe (`XCtxSideOwed`) — finding 111's zone-end position, whose
-    transfer through `exists_context_step` is scoped there, and finding 112's clause (3) at
-    `Context-1`;
+  - what the two `Context` rules owe (`XCtxSideOwed`) — finding 111's zone-end position, now
+    discharged on the tool's side: the enumerators cut at zone ends only and the construction's
+    step is moved there with everything it proves (`Procedure/ContextMove.lean`, layer 6d of
+    `PLAN-TOOL.md`), so what the semantic construction still owes is a derivation *stated* at the
+    zone end; and finding 112's clause (3) at `Context-1`;
   - ~~that **no phase takes `Discard` as its main rule**~~ — **done** (finding 143): the five rules
     `lem:comp_prio` fires are told apart from `Discard` by §4.1.3's own measure for it, so the
     construction's derivations carry the condition (`XStdNoDisc`,

@@ -1,5 +1,6 @@
 import Compute.Complete
 import Procedure.Complete
+import Procedure.ContextMove
 
 /-!
 # The construction, making the enumerators' choices
@@ -455,13 +456,15 @@ theorem contextCov₂_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx)
     (hQ : ContextQ d tv μ xs)
-    (hprem : XContext₂Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d ctx' rcp tv Ys μ xs) :
+    (hprem : XContext₂Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d ctx' rcp tv Ys μ xs)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
     ContextCov R₀ Γ₁ Γ₂
       (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
   obtain ⟨N, σ, hans, rfl, rfl⟩ := hQ
   refine ⟨N, fun fuel hfuel => ?_⟩
-  refine mainCovered_context₂ hvarsR hprem.hR hprem.hproper hprem.hpub' hprem.hinst' hprem.hvars'
-    hprem.hrules hprem.hfresh (hans fuel hfuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs hprem.hleg
+  refine mainCovered_context₂ hvarsR hzone hprem.hR hprem.hproper hprem.hpub' hprem.hinst'
+    hprem.hvars' hprem.hrules hprem.hfresh (hans fuel hfuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs
+    hprem.hleg
     hprem.hcovls hprem.hYnew hprem.hYinj hprem.hxsfresh hprem.hμimg hprem.hqfo hprem.hqfresh
     hprem.hμvars hprem.hμfix hdls hdys hdzs
   intro p hp
@@ -477,12 +480,13 @@ theorem contextCov₁_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx)
     (hQ : ContextQ d tv μ xs)
-    (hprem : XContext₁Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs) :
+    (hprem : XContext₁Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
     ContextCov R₀ Γ₁ Γ₂
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
   obtain ⟨N, σ, hans, rfl, rfl⟩ := hQ
   refine ⟨N, fun fuel hfuel => ?_⟩
-  refine mainCovered_context₁ hvarsR hprem.hR hprem.hproper hprem.hr hprem.hsame hprem.hzpub
+  refine mainCovered_context₁ hvarsR hzone hprem.hR hprem.hproper hprem.hr hprem.hsame hprem.hzpub
     hprem.hrules hprem.hfresh (hans fuel hfuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs hprem.hleg
     hprem.hcovls hprem.hYnew hprem.hYinj hprem.hxsfresh hprem.hμimg hprem.hqfo hprem.hqfresh
     hprem.hμvars hprem.hμfix hdls hdys hdzs
@@ -506,9 +510,12 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **`lem:comp_prio`'s third case, covered.** The same case with the decomposition listed the way
-the enumeration lists it (`exists_context_data_canon`) and the unifier §2.2's algorithm computes
-(`exists_unify_context_fix`), which together are the two choices those rules leave free — so the
-step is one the enumerator makes, from some fuel on. -/
+the enumeration lists it (`exists_context_data_canon`), the unifier §2.2's algorithm computes
+(`exists_unify_context_fix`), and the block at the **end of the constraint's arity zone**, where the
+enumerator takes its cuts: the construction's step, which puts the block immediately before the
+constraint it works at, is moved there with everything it proves of its target
+(`XContext₂Prem.move` and the readings that move with the block). Together these are the three
+choices those rules leave free — so the step is one the enumerator makes, from some fuel on. -/
 theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i₀ : ι)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hRR₀ : R = renClosureInj R₀.toRules)
@@ -571,16 +578,172 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
     hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes,
     hdls, hdys, hdzs⟩ :=
     exists_context_data_canon i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
-  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt, Γ₁, Γ₂, hcut, hcov⟩ :=
+  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
     exists_context_step_of_data i₀ hsubp hterm hcst hwf hstrat hres htot hsig hrc hlevel hoff
       hsat hRE hsep hsolnorm hit hnn hf d hC hCfresh hCrec hCval hrules hmemC hCspub hCsred
       hR hproper hmatch hlfresh hrvars hls hnormpars hholes
       (Q := ContextQ d) (fun h₁ h₂ h₃ h₄ => exists_unify_context_fix d h₁ h₂ h₃ h₄)
-      (Cov := ContextCov R₀) (contextCov₂_of_prem hvarsR hdls hdys hdzs)
-      (contextCov₁_of_prem hvarsR hdls hdys hdzs)
-  obtain ⟨N, hN⟩ := hcov
-  exact ⟨Δ, rc', lv', hstep, hrc', hsat', hlt, N, fun fuel hfuel => by
-    rw [hcut]; exact hN fuel hfuel⟩
+      (Cov₂ := fun Γ₁ Γ₂ Θ => ∃ (ctx' : Term S (Hole S α) υ₁) (rp : Subst S (Hole S α) α)
+        (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+        (μ : Subst S α α) (xs : List (Sigma α)), ContextQ d tv μ xs ∧
+          XContext₂Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d ctx' rp tv Ys μ xs ∧
+          Θ = xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      (Cov₁ := fun Γ₁ Γ₂ Θ => ∃ (rp rp' : Subst S (Hole S α) α) (zc : Subst S α α)
+        (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+        (μ : Subst S α α) (xs : List (Sigma α)), ContextQ d tv μ xs ∧
+          XContext₁Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d rp rp' zc tv Ys μ xs ∧
+          Θ = xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      (fun hQ hprem => ⟨_, _, _, _, _, _, hQ, hprem, rfl⟩)
+      (fun hQ hprem => ⟨_, _, _, _, _, _, _, hQ, hprem, rfl⟩)
+  rcases hstep with ⟨-, hlevels, havoids, harity, htr, Γ₁, Γ₂, hcut, ctx', rp, tv, Ys, μ, xs,
+      hQ, hprem, hΔ⟩ |
+    ⟨-, hlevels, havoids, harity, ⟨ν₀, M₀, hbut, haway, htr⟩, Γ₁, Γ₂, hcut, rp, rp', zc, tv, Ys,
+      μ, xs, hQ, hprem, hΔ⟩
+  · -- `Context-2`: the block moves to the end of the zone
+    subst hcut hΔ
+    obtain ⟨Cz, Bz, hCB, hCpar, hzone, hprem'⟩ := hprem.move hwf
+    subst hCB
+    have hbpar : ∀ it ∈ xSubstFo μ (d.block₂ (ι := ι) Ys rp ctx'), XItem.par it = none := by
+      intro it hit
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+      rw [XItem.par_substFo]
+      exact par_eq_none_of_mem_block₂ d jt hjt
+    have hzpar : ∀ it ∈ xSubstFo μ Cz, XItem.par it = none := by
+      intro it hit
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+      rw [XItem.par_substFo]
+      exact hCpar jt hjt
+    have hold : xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx' ++ (Cz ++ Bz)) ++ xRecordsFo xs μ
+        = xSubstFo μ Γ₁ ++ xSubstFo μ (d.block₂ Ys rp ctx') ++ xSubstFo μ Cz ++
+          (xSubstFo μ Bz ++ xRecordsFo xs μ) := by
+      simp only [xSubstFo, List.map_append, List.append_assoc]
+    have hnew : xSubstFo μ (Γ₁ ++ Cz ++ d.block₂ Ys rp ctx' ++ Bz) ++ xRecordsFo xs μ
+        = xSubstFo μ Γ₁ ++ xSubstFo μ Cz ++ xSubstFo μ (d.block₂ Ys rp ctx') ++
+          (xSubstFo μ Bz ++ xRecordsFo xs μ) := by
+      simp only [xSubstFo, List.map_append, List.append_assoc]
+    have hperm : (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx' ++ (Cz ++ Bz)) ++ xRecordsFo xs μ).Perm
+        (xSubstFo μ (Γ₁ ++ Cz ++ d.block₂ Ys rp ctx' ++ Bz) ++ xRecordsFo xs μ) := by
+      rw [hold, hnew]
+      exact perm_move_block _ _ _ _
+    have hpar : ∀ q, parLevel (xSubstFo μ (Γ₁ ++ Cz ++ d.block₂ Ys rp ctx' ++ Bz) ++
+        xRecordsFo xs μ) q = parLevel (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx' ++ (Cz ++ Bz)) ++
+          xRecordsFo xs μ) q := by
+      rw [hold, hnew]
+      exact parLevel_move_block hbpar hzpar
+    have hded : ∀ q, dedLevel (xSubstFo μ (Γ₁ ++ Cz ++ d.block₂ Ys rp ctx' ++ Bz) ++
+        xRecordsFo xs μ) q = dedLevel (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx' ++ (Cz ++ Bz)) ++
+          xRecordsFo xs μ) q := by
+      rw [hold, hnew]
+      exact dedLevel_move_block hbpar hzpar
+    have hmaxpar : ∀ {τ : S.Srt} (M : Term S α τ),
+        maxpar (xSubstFo μ (Γ₁ ++ Cz ++ d.block₂ Ys rp ctx' ++ Bz) ++ xRecordsFo xs μ) M =
+          maxpar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx' ++ (Cz ++ Bz)) ++ xRecordsFo xs μ) M := by
+      intro τ M
+      rw [hold, hnew]
+      exact maxpar_move_block hbpar hzpar M
+    have hstep' := hprem'.toStep
+    rw [List.append_assoc] at hstep'
+    refine ⟨_, rc', lv', Or.inl ⟨hstep', ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+    · intro p hp
+      rw [← xDed_perm hperm] at hp
+      rw [hmaxpar, hded]
+      exact hlevels p hp
+    · exact fun Zs υ A B hmem => havoids Zs υ A B (hperm.mem_iff.mpr hmem)
+    · intro p hp
+      rw [← xVnps_perm hperm] at hp
+      rw [hded]
+      exact harity p hp
+    · intro Ψ hΨΓ htoteq ν w hempty
+      have h := htr Ψ hΨΓ htoteq ν w hempty
+      rw [hold] at h
+      rw [hnew, rStar_move_block hbpar hzpar, xFactsBelow_move_block hbpar hzpar]
+      exact h
+    · intro p hp
+      rw [← xPars_perm hperm] at hp
+      exact hrc' p hp
+    · rw [hold] at hsat'
+      rw [hnew]
+      exact xSatBy_move_block hbpar hsat'
+    · rw [← tMulti_perm hperm]
+      exact hlt
+    · obtain ⟨N, hN⟩ := contextCov₂_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
+      refine ⟨N, fun fuel hfuel => ?_⟩
+      have h := hN fuel hfuel
+      rwa [List.append_assoc] at h
+  · -- `Context-1`: the same, with the rule the step adds in the block
+    subst hcut hΔ
+    obtain ⟨Cz, Bz, hCB, hCpar, hzone, hprem'⟩ := hprem.move hwf
+    subst hCB
+    have hbpar : ∀ it ∈ xSubstFo μ (d.block₁ (ι := ι) Ys rp rp' r), XItem.par it = none := by
+      intro it hit
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+      rw [XItem.par_substFo]
+      exact par_eq_none_of_mem_block₁ d jt hjt
+    have hzpar : ∀ it ∈ xSubstFo μ Cz, XItem.par it = none := by
+      intro it hit
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+      rw [XItem.par_substFo]
+      exact hCpar jt hjt
+    have hold : xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++ xRecordsFo xs μ
+        = xSubstFo μ Γ₁ ++ xSubstFo μ (d.block₁ Ys rp rp' r) ++ xSubstFo μ Cz ++
+          (xSubstFo μ Bz ++ xRecordsFo xs μ) := by
+      simp only [xSubstFo, List.map_append, List.append_assoc]
+    have hnew : xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ
+        = xSubstFo μ Γ₁ ++ xSubstFo μ Cz ++ xSubstFo μ (d.block₁ Ys rp rp' r) ++
+          (xSubstFo μ Bz ++ xRecordsFo xs μ) := by
+      simp only [xSubstFo, List.map_append, List.append_assoc]
+    have hperm : (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++ xRecordsFo xs μ).Perm
+        (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) := by
+      rw [hold, hnew]
+      exact perm_move_block _ _ _ _
+    have hpar : ∀ q, parLevel (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++
+        xRecordsFo xs μ) q = parLevel (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++
+          xRecordsFo xs μ) q := by
+      rw [hold, hnew]
+      exact parLevel_move_block hbpar hzpar
+    have hded : ∀ q, dedLevel (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++
+        xRecordsFo xs μ) q = dedLevel (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++
+          xRecordsFo xs μ) q := by
+      rw [hold, hnew]
+      exact dedLevel_move_block hbpar hzpar
+    have hmaxpar : ∀ {τ : S.Srt} (M : Term S α τ),
+        maxpar (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) M =
+          maxpar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++
+            xRecordsFo xs μ) M := by
+      intro τ M
+      rw [hold, hnew]
+      exact maxpar_move_block hbpar hzpar M
+    have hstep' := hprem'.toStep
+    rw [List.append_assoc] at hstep'
+    refine ⟨_, rc', lv', Or.inr ⟨hstep', ?_, ?_, ?_, ν₀, M₀, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+    · intro p hp
+      rw [← xDed_perm hperm] at hp
+      rw [hmaxpar, hded]
+      exact hlevels p hp
+    · exact fun Zs υ A B hmem => havoids Zs υ A B (hperm.mem_iff.mpr hmem)
+    · intro p hp
+      rw [← xVnps_perm hperm] at hp
+      rw [hded]
+      exact harity p hp
+    · exact xTotStratBut_congr_of_levels hperm hpar hded hbut
+    · exact xAwayOk_congr_of_levels hperm hpar hded haway
+    · intro Ψ hΨΓ htoteq ν w hempty
+      have h := htr Ψ hΨΓ htoteq ν w hempty
+      rw [hold] at h
+      rw [hnew, rStar_move_block hbpar hzpar, xFactsAway_move_block hbpar hzpar]
+      exact h
+    · intro p hp
+      rw [← xPars_perm hperm] at hp
+      exact hrc' p hp
+    · rw [hold] at hsat'
+      rw [hnew]
+      exact xSatBy_move_block hbpar hsat'
+    · rw [← tMulti_perm hperm]
+      exact hlt
+    · obtain ⟨N, hN⟩ := contextCov₁_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
+      refine ⟨N, fun fuel hfuel => ?_⟩
+      have h := hN fuel hfuel
+      rwa [List.append_assoc] at h
 
 end ContextCase
 

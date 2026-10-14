@@ -486,6 +486,52 @@ theorem ctxYs_inj {τ₀ : S.Srt} {l : Term S α τ₀} (Γ : XSystem S α ι) (
 
 end Ys
 
+/-! ## The end of an arity zone
+
+The two `Context` rules insert their block at a cut of the system, and §4.5's measure reads the cut
+at the **end of an arity zone**: every constraint after it stands at a strictly higher level, so no
+constraint of the same arity follows the block. Without it, a `Coalesce` of the pre-resolution run
+that follows can keep the block's constraint and record the system's own, and the order of the
+system's items is lost — which is what the stopping condition's list-exact order cannot afford. So
+the enumerators take the cuts at zone ends only; the completeness construction, which puts the block
+immediately before the constraint it works at, is moved to the zone end of that constraint
+(`XContext₂Prem.move`), the block and the par-free tail it jumps over being interchangeable for
+every reading the construction carries. -/
+
+section ZoneEnd
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Whether a cut is the end of an arity zone.** -/
+def zoneEndTest (Γ₁ Γ₂ : XSystem S α ι) : Bool :=
+  (xDedList Γ₂).all fun p => decide (nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
+
+theorem zoneEndTest_iff {Γ₁ Γ₂ : XSystem S α ι} :
+    zoneEndTest Γ₁ Γ₂ = true ↔ ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p := by
+  rw [zoneEndTest, List.all_eq_true]
+  constructor
+  · exact fun h p hp => decide_eq_true_iff.mp (h p (mem_xDedList.mpr hp))
+  · exact fun h p hp => decide_eq_true_iff.mpr (h p (mem_xDedList.mp hp))
+
+/-- **The cuts at zone ends.** -/
+def zoneCuts (Γ : XSystem S α ι) : List (XSystem S α ι × XSystem S α ι) :=
+  (cuts Γ).filter fun c => zoneEndTest c.1 c.2
+
+theorem eq_of_mem_zoneCuts {Γ : XSystem S α ι} {c : XSystem S α ι × XSystem S α ι}
+    (h : c ∈ zoneCuts Γ) : Γ = c.1 ++ c.2 :=
+  eq_of_mem_cuts (List.mem_filter.mp h).1
+
+theorem zone_of_mem_zoneCuts {Γ : XSystem S α ι} {c : XSystem S α ι × XSystem S α ι}
+    (h : c ∈ zoneCuts Γ) : ∀ p ∈ xDed c.2, nPars c.1 < dedLevel (c.1 ++ c.2) p :=
+  zoneEndTest_iff.mp (List.mem_filter.mp h).2
+
+theorem mem_zoneCuts_of_eq {Γ₁ Γ₂ : XSystem S α ι}
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+    (Γ₁, Γ₂) ∈ zoneCuts (Γ₁ ++ Γ₂) :=
+  List.mem_filter.mpr ⟨mem_cuts_of_eq Γ₁ Γ₂, zoneEndTest_iff.mpr hzone⟩
+
+end ZoneEnd
+
 section Context₂
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
@@ -715,10 +761,11 @@ is over `renClosure R`.
 
 The **cut** is enumerated and not fixed: it is the thesis' free arity `k ∈ {0,…,k₀}`, and a
 constraint's arity is its content, so taking the single cut `(Γ, [])` — the thesis' `k = k₀` — would
-lose every step whose block goes earlier, which is where the construction puts it (immediately
-before the constraint the step is taken at). -/
+lose every step whose block goes at a lower arity. Among the cuts of a given arity only the **zone
+end** is taken (`zoneCuts`), §4.5's reading of the rule; the construction's step, which inserts the
+block immediately before the constraint it works at, is moved there. -/
 def stepContext₂ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  (cuts Γ).flatMap fun c =>
+  (zoneCuts Γ).flatMap fun c =>
     R₀.flatMap fun p =>
       (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
         (ctxList (p.2.2.subst (ruleRen Γ p.2.1))).flatMap fun ctx' =>
@@ -728,13 +775,14 @@ def stepContext₂ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : 
 cut of the right-hand side and the choice the step names — the four lists being complete
 (`mem_cuts_of_eq`, `mem_decompList`, `mem_ctxList_of_pub`, `exists_mem_choiceList`). -/
 theorem mem_stepContext₂_of_mem_context₂At {fuel : Nat} {R₀ : RuleList S α}
-    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂) {p : Rule S α} (hp : p ∈ R₀)
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
     {d : Decomp (p.2.1.subst (ruleRen Γ p.2.1))}
     (hd : d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)))
     {ctx' : Term S (Hole S α) p.1} (hctx : ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)))
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
     (h : Δ ∈ context₂At fuel Γ₁ Γ₂ d ctx' cs) : Δ ∈ stepContext₂ fuel R₀ Γ :=
-  List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_cuts_of_eq Γ₁ Γ₂,
+  List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
     List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
       List.mem_flatMap.mpr ⟨ctx', hctx, List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩⟩⟩
 
@@ -742,14 +790,15 @@ theorem mem_stepContext₂_of_mem_context₂At {fuel : Nat} {R₀ : RuleList S �
 it, the decomposition it carries being one of a term the copy matching only *equates* to the
 enumerator's. -/
 theorem mem_stepContext₂_of_mem_context₂At' {fuel : Nat} {R₀ : RuleList S α}
-    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂) {p : Rule S α} (hp : p ∈ R₀)
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
     {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
     (hd : d ∈ decompList L)
     {ctx' : Term S (Hole S α) p.1} (hctx : ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)))
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
     (h : Δ ∈ context₂At fuel Γ₁ Γ₂ d ctx' cs) : Δ ∈ stepContext₂ fuel R₀ Γ := by
   subst hL
-  exact mem_stepContext₂_of_mem_context₂At hcut hp hd hctx hcs h
+  exact mem_stepContext₂_of_mem_context₂At hcut hzone hp hd hctx hcs h
 
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
@@ -757,7 +806,7 @@ theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Na
     XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
   rw [stepContext₂, List.mem_flatMap] at h
   obtain ⟨c, hc, h⟩ := h
-  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_cuts hc
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
   rw [List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
@@ -1098,7 +1147,7 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
 /-- **The enumerator**, the same four choices as `Context-2`'s with the cut of the right-hand side
 replaced by the right-hand side itself. -/
 def stepContext₁ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  (cuts Γ).flatMap fun c =>
+  (zoneCuts Γ).flatMap fun c =>
     R₀.flatMap fun p =>
       (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
         (choiceList Γ d.ls).flatMap fun cs =>
@@ -1108,26 +1157,28 @@ def stepContext₁ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : 
 the choice the step names — the reduct being the rule's own right-hand side here, so there is no cut
 of *it* to choose. -/
 theorem mem_stepContext₁_of_mem_context₁At {fuel : Nat} {R₀ : RuleList S α}
-    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂) {p : Rule S α} (hp : p ∈ R₀)
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
     {d : Decomp (p.2.1.subst (ruleRen Γ p.2.1))}
     (hd : d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)))
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
     (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
     Δ ∈ stepContext₁ fuel R₀ Γ :=
-  List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_cuts_of_eq Γ₁ Γ₂,
+  List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
     List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
       List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩⟩
 
 /-- **The same, with the rule's renamed left-hand side named.** -/
 theorem mem_stepContext₁_of_mem_context₁At' {fuel : Nat} {R₀ : RuleList S α}
-    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂) {p : Rule S α} (hp : p ∈ R₀)
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
     {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
     (hd : d ∈ decompList L)
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
     (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
     Δ ∈ stepContext₁ fuel R₀ Γ := by
   subst hL
-  exact mem_stepContext₁_of_mem_context₁At hcut hp hd hcs h
+  exact mem_stepContext₁_of_mem_context₁At hcut hzone hp hd hcs h
 
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₁_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
@@ -1135,7 +1186,7 @@ theorem stepContext₁_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Na
     XMainStep (renClosureInj R₀.toRules) Γ Δ := by
   rw [stepContext₁, List.mem_flatMap] at h
   obtain ⟨c, hc, h⟩ := h
-  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_cuts hc
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
   rw [List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h

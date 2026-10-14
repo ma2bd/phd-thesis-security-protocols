@@ -378,13 +378,17 @@ what makes the rule branch finitely, finding 132); `zc` closes the rule off at t
 the reduct's position is a test — strictly inside one of the `lᵢ`, or closed and normal, where
 normality for the renamed rules is normality for the rules (`normal_renClosure_iff`).
 
-**Both rules cut the system in two and put their block at the cut, and the enumerators take one
-cut: the end.** That costs nothing in soundness — the rule allows any cut — and it is the cut whose
-conditions are *weakest*, the recipes' legality and the values' being covered both being read in
-`Γ₁`. It is also the position the thesis' own `XContext₁Step.move` and `XContext₂Step.move` show is
-available, up to the arity zone the block belongs to; making that precise is completeness' business.
-It is also what makes the search usable: with every cut enumerated, `examples/decrypt.txt` did not
-finish in four minutes; with one, it answers in fifteen seconds.
+**Both rules cut the system in two and put their block at the cut, and the enumerators take the
+cuts at the ends of the arity zones** (`zoneCuts`, layer 6d). That costs nothing in soundness — the
+rule allows any cut — and it is §4.5's own reading of the rule (`hzone`): a block at a zone's end
+has no constraint of its own arity after it, so the `Coalesce` of the pre-resolution run that
+follows keeps the system's constraint over the block's and the order the stopping condition reads
+survives. The construction puts its block immediately before the constraint it works at; it is
+moved to the zone's end with everything it proves of its target — the levels, the solution, the
+measure, the stratification bundle (`XContext₂Prem.move`, `Procedure/ContextMove.lean`) — so the
+covering is at the cut the enumerator takes. One cut per arity zone rather than one per position is
+also what keeps the search usable, the two `Context` rules' enumeration being the expensive part of
+every node.
 
 And `Context-1` is what the protocol examples need. `examples/decrypt.txt` is the Dolev–Yao
 decryption: the frame publishes a ciphertext and its key, the constraint asks for the plaintext,
@@ -893,10 +897,19 @@ for an invertible `ρ` (`renClosureInj_rulesRen`), so the enumerators keep readi
 measure is read at `ℛ`. What 6f owes here is only the instance — `B`, `Z` and `ρ` chosen from the
 input, `XAvoids F Γ₀` at the start.
 
-**6d · `hzone`, finding 111's position.** Enumerate the two `Context` rules' cuts at zone ends
-only (`∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p`, decidable). Completeness: the
-construction's step moves there (`XContext₂Step.move`, `XContext₁Step.move`, unused so far) and
-the phase after it is replayed from the permuted target — the plan's own open item at the bridge.
+**6d · `hzone`, finding 111's position — done.** The two `Context` rules' cuts are enumerated at
+zone ends only (`zoneCuts`, the test `∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p` being
+decidable), so every enumerated step carries `hzone`. No replay was needed: the construction's
+step is moved to the zone end at the level of its **premise bundle** (`XContext₂Prem.move`,
+`XContext₁Prem.move`), the target of the moved step being the old one with a `pub`-free block
+moved past a `pub`-free stretch, and everything `exists_context_step_of_data` proves of its target
+is invariant under that move — the levels (`parLevel_move_block`, `dedLevel_move_block`), the
+solution (`xSatBy_move_block`), the stratified facts and the `Rfun*` emptiness (`rStar_move_block`),
+the multiset measure (`tMulti_perm`) and Proposition 4.28's bundle (`xTotStratBut_congr_of_levels`)
+— so `exists_context_step_covered` hands the phase construction the moved step with the same
+conclusions as before, and its covering by the restricted enumerator (`Procedure/ContextMove.lean`,
+`Compute/Enum.lean`). The data lemma gained one covering per branch for it, each read inside its
+own branch, so that the premise bundle the covering is built from is the step's own.
 
 **6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`): the thesis' clause (3) of a standard
 derivation, localised — when the phase's `Discard` run removes the rule the step added, it removes
@@ -953,8 +966,8 @@ each costs.** `exists_finite_cover_stdStar` assumes four things of a derivation.
 **reservations** are discharged by a fresh-name supply avoiding the reserved set and a names lemma
 per enumerator (6c, done). The **stopping condition** is something the search *implements* (6a), with
 `lem:comp_std` keeping it complete (6b). "No phase takes `Discard` as its main rule" holds because
-the search never does. What remains is the `Context` rules' positional condition and `Context-1`'s
-`Discard` order (6d, 6e).
+the search never does. The `Context` rules' positional condition is the enumerators' cuts (6d,
+done). What remains is `Context-1`'s `Discard` order (6e).
 
 ## The decisions taken
 

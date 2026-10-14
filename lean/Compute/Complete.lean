@@ -445,6 +445,22 @@ would fail at the end of the system. Enumerating the cuts costs a factor of the 
 the two `Context` enumerators and buys the only reading that is complete.
 -/
 
+section ZoneRen
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The end of an arity zone is one under a renaming**: the levels rename with the system. -/
+theorem zone_xRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι}
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+    ∀ p ∈ xDed (xRen ρ Γ₂), nPars (xRen ρ Γ₁) < dedLevel (xRen ρ Γ₁ ++ xRen ρ Γ₂) p := by
+  intro p hp
+  rw [xDed_xRen] at hp
+  obtain ⟨q, hq, rfl⟩ := hp
+  rw [nPars_xRen, ← xRen_append, dedLevel_xRen hinv.injective]
+  exact hzone q hq
+
+end ZoneRen
+
 section Covered
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
@@ -933,10 +949,11 @@ theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
         (forall₂_narrowSys e Γ))] at h
     exact h
 
-/-- **`Context-2`'s covering**, at *any* cut of the system and at the record list and the hole order
-the enumerator makes. The cut is read where the step puts it because the enumerator ranges over the
-cuts (`cuts`): the position a block goes at is the thesis' free arity `k ∈ {0,…,k₀}`, and a
-constraint's arity is its content, so there is nothing to absorb there.
+/-- **`Context-2`'s covering**, at any cut of the system that ends an arity zone, and at the record
+list and the hole order the enumerator makes. The cut is read where the step puts it because the
+enumerator ranges over the zone-end cuts (`zoneCuts`): the position a block goes at is the thesis'
+free arity `k ∈ {0,…,k₀}`, a constraint's arity is its content, and within an arity zone the step
+is read at the zone's end, which is where the construction's step is moved to.
 
 What this adds to `Narrowing`'s reading is the second renaming: the block binds a family of
 fresh names, the derivation picks one family and the enumerator mints another, so the two steps
@@ -949,6 +966,7 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {σa : Assoc S α}
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hproper : d.Proper) (hpub' : PubTerm ctx') (hinst' : ctx'.subst (fun _ m => m) = r)
     (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
@@ -1271,7 +1289,7 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
   rw [hYedef] at hleg'' hrcpls hmatchω₂
   -- the enumerator makes the step at the renamed datum
   have hmem := mem_stepContext₂_of_mem_context₂At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α))
-    (xRen_append ρ₀ Γ₁ Γ₂) hq hlχ hdmem
+    (xRen_append ρ₀ Γ₁ Γ₂) (zone_xRen hinv₀ hzone) hq hlχ hdmem
     hctxmem hcs (context₂At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
       (Decomp.proper_ren hinvχ hproper) hvars'' hleg'' hcovls'' hxsfresh'' himgsol''
       hqfo'' hqfresh'' hμ'' hμfix'')
@@ -1347,6 +1365,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {σa : Assoc S α}
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hproper : d.Proper)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
@@ -1694,7 +1713,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     exact ⟨hpub, rfl⟩
   -- the enumerator makes the step at the renamed datum
   have hmem := mem_stepContext₁_of_mem_context₁At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α))
-    (xRen_append ρ₀ Γ₁ Γ₂) hq hlχ hdmem
+    (xRen_append ρ₀ Γ₁ Γ₂) (zone_xRen hinv₀ hzone) hq hlχ hdmem
     hcs (by
       rw [← hrχ]
       exact context₁At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'

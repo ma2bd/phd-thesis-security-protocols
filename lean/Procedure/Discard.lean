@@ -31,14 +31,6 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 /-! ## What a constraint contributes -/
 
-/-- The variables the constraints introduce, as a list. -/
-def xDedList (Γ : XSystem S α ι) : List (Sigma α) := Γ.filterMap XItem.dedVar
-
-theorem mem_xDedList {Γ : XSystem S α ι} {p : Sigma α} : p ∈ xDedList Γ ↔ p ∈ xDed Γ := by
-  rw [xDedList, List.mem_filterMap]
-  exact ⟨fun ⟨it, hit, hd⟩ => List.mem_map.mpr ⟨it, hit, hd⟩,
-    fun h => by obtain ⟨it, hit, hd⟩ := List.mem_map.mp h; exact ⟨it, hit, hd⟩⟩
-
 /-- **A sublist that misses one element of the big list is a sublist of what is left.** This is the
 step the fourth part of the endgame's list equality turns on: each pre-resolution rule deletes one
 constraint, or replaces it by a block at its own position, so a list of constraints the step does

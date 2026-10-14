@@ -272,34 +272,35 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
         (∀ i : ι, Mgu μ' (d.ls.map fun q => (⟨q.1, tv' q.1 q.2 i, q.2⟩ : Rule S α))) ∧
         ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv' q.1 q.2 i) →
           ∀ p ∈ xVars Γ, μ' p.1 p.2 = Term.var p.2)
-    (Cov : XSystem S α ι → XSystem S α ι → XSystem S α ι → Prop)
+    (Cov₂ Cov₁ : XSystem S α ι → XSystem S α ι → XSystem S α ι → Prop)
     (hcov₂ : ∀ {Γ₁' Γ₂' : XSystem S α ι} {ctx₀ : Term S (Hole S α) υ₁}
       {rcp₀ : Subst S (Hole S α) α} {tv' : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
       {Ys' : (q : Sigma (Hole S α)) → α q.1} {μ' : Subst S α α} {xs' : List (Sigma α)},
       Q tv' μ' xs' → XContext₂Prem R Γ₁' Γ₂' (r := r) d ctx₀ rcp₀ tv' Ys' μ' xs' →
-      Cov Γ₁' Γ₂' (xSubstFo μ' (Γ₁' ++ d.block₂ Ys' rcp₀ ctx₀ ++ Γ₂') ++ xRecordsFo xs' μ'))
+      Cov₂ Γ₁' Γ₂' (xSubstFo μ' (Γ₁' ++ d.block₂ Ys' rcp₀ ctx₀ ++ Γ₂') ++ xRecordsFo xs' μ'))
     (hcov₁ : ∀ {Γ₁' Γ₂' : XSystem S α ι} {rcp₀ rcp₁ : Subst S (Hole S α) α} {zc₀ : Subst S α α}
       {tv' : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys' : (q : Sigma (Hole S α)) → α q.1}
       {μ' : Subst S α α} {xs' : List (Sigma α)},
       Q tv' μ' xs' → XContext₁Prem R Γ₁' Γ₂' (r := r) d rcp₀ rcp₁ zc₀ tv' Ys' μ' xs' →
-      Cov Γ₁' Γ₂' (xSubstFo μ' (Γ₁' ++ d.block₁ Ys' rcp₀ rcp₁ r ++ Γ₂') ++ xRecordsFo xs' μ')) :
+      Cov₁ Γ₁' Γ₂' (xSubstFo μ' (Γ₁' ++ d.block₁ Ys' rcp₀ rcp₁ r ++ Γ₂') ++ xRecordsFo xs' μ')) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       ((XContext₂Step R Γ Δ ∧
             (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
             (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
               (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
             (∀ p ∈ xVnps Δ, dedLevel Δ p ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α)) ∧
-            ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
+            (∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
               (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
                 (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
               ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
-                rStar Δ rc' lv' (xFactsBelow Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅) ∨
+                rStar Δ rc' lv' (xFactsBelow Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅) ∧
+            ∃ Γ₁ Γ₂ : XSystem S α ι, Γ = Γ₁ ++ Γ₂ ∧ Cov₂ Γ₁ Γ₂ Δ) ∨
           (XContext₁Step R Γ Δ ∧
             (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
             (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
               (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
             (∀ p ∈ xVnps Δ, dedLevel Δ p ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α)) ∧
-            ∃ (ν₀ : S.Srt) (M₀ : Term S α ν₀),
+            (∃ (ν₀ : S.Srt) (M₀ : Term S α ν₀),
               XTotStratBut Δ (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν)) ∧
               XAwayOk Δ (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν)) ∧
               ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
@@ -307,10 +308,10 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
                   (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
                 ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
                   rStar Δ rc' lv' (xFactsAway Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))
-                    (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) Ψ u = ∅)) ∧
+                    (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) Ψ u = ∅) ∧
+            ∃ Γ₁ Γ₂ : XSystem S α ι, Γ = Γ₁ ++ Γ₂ ∧ Cov₁ Γ₁ Γ₂ Δ)) ∧
         RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
-        MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) ∧
-        ∃ Γ₁ Γ₂ : XSystem S α ι, Γ = Γ₁ ++ Γ₂ ∧ Cov Γ₁ Γ₂ Δ := by
+        MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
   classical
   -- the designated constraint's position in the list
   obtain ⟨Γ₁, Γ₂, hsplit⟩ := List.append_of_mem hit
@@ -1206,11 +1207,12 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
         (fun q hq p hp hc => hqfresh q hq p hp (mem_xVars_of_mem_xValVars hc)),
       fun Ψ hΨΓ htoteq ν w hempty => rStar_eq_empty_context₂_of_move d hwf htot hX₀d hΨΓ htoteq
         hfrΓ hrc hlevel hrc₁Γ hrcmax hrcmove hlv'abs
-        (fun q hq => hagreef _ le_rfl q hq) hempty⟩,
-      hrcokf, hsatf, hltf, Γ₁, _, rfl,
+        (fun q hq => hagreef _ le_rfl q hq) hempty,
+      Γ₁, _, rfl,
       hcov₂ hQ ⟨hR, hproper, hctx'pub, hctx'inst, hctx'vars, hrulesls, hYfresh, hunif, hμ,
         hsupp, hxs, hlegls, hcovls, hYnewf, hYinj, hxsnd, hxsfresh, hμimg, hqfo, hqfresh,
-        hμvars, habs.2.1, habs.2.2⟩⟩
+        hμvars, habs.2.1, habs.2.2⟩⟩,
+      hrcokf, hsatf, hltf⟩
   · -- `Context-1`: the step adds the rule that derives the reduct
     have hΓsub : ∀ it ∈ Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂,
         it ∈ Γ₁ ++ d.block₁ Ys rp rp' r ++
@@ -1744,17 +1746,18 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
         (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
         hlegls hYΓ hsupp hxs hμvars
         (fun q hq p hp hc => hqfresh q hq p hp (mem_xVars_of_mem_xValVars hc)),
-      _, d.ctx.subst rp',
-      xTotStratBut_context₁ d hYnew'f hwf hwfΔ htot,
-      xAwayOk_context₁ d hproper hres hstrat hfrΓ hrulesls hsameH hYfresh hsupp hxs hμvars
-        (fun q hq p hp hc => hqfresh q hq p hp (mem_xVars_of_mem_xValVars hc)),
-      fun Ψ hΨΓ htoteq ν w hempty => rStar_eq_empty_context₁_of_move d hwf htot hX₀d hΨΓ htoteq
-        hfrΓ hrc hlevel hrc₁Γ hrcmax hrcmove hlv'abs
-        (fun q hq => hagreef _ le_rfl q hq) hempty⟩,
-      hrcokf, hsatf, hltf, Γ₁, _, rfl,
+      ⟨_, d.ctx.subst rp',
+        xTotStratBut_context₁ d hYnew'f hwf hwfΔ htot,
+        xAwayOk_context₁ d hproper hres hstrat hfrΓ hrulesls hsameH hYfresh hsupp hxs hμvars
+          (fun q hq p hp hc => hqfresh q hq p hp (mem_xVars_of_mem_xValVars hc)),
+        fun Ψ hΨΓ htoteq ν w hempty => rStar_eq_empty_context₁_of_move d hwf htot hX₀d hΨΓ
+          htoteq hfrΓ hrc hlevel hrc₁Γ hrcmax hrcmove hlv'abs
+          (fun q hq => hagreef _ le_rfl q hq) hempty⟩,
+      Γ₁, _, rfl,
       hcov₁ hQ ⟨hR, hproper, hrsub, hrulesls, hYfresh, hsameH, hzpub, hzc, hzfix, hunif, hμ,
         hsupp, hxs, hlegls, hcovls, hYnewf, hYinj, hxsnd, hxsfresh, hμimg, hqfo, hqfresh,
-        hμvars, habs.2.1, habs.2.2⟩⟩
+        hμvars, habs.2.1, habs.2.2⟩⟩,
+      hrcokf, hsatf, hltf⟩
 
 
 /-- **`lem:comp_prio`'s third case at a variable a constraint asks for.** The system has a
@@ -1820,7 +1823,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
   obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, -,
     hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes⟩ :=
     exists_context_data i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
-  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt, -⟩ :=
+  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
     exists_context_step_of_data i₀ hsubp hterm hcst hwf hstrat hres htot hsig hrc hlevel hoff
       hsat hRE hsep hsolnorm hit hnn hf d hC hCfresh hCrec hCval hrules hmemC hCspub hCsred
       hR hproper hmatch hlfresh hrvars hls hnormpars hholes
@@ -1830,8 +1833,12 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         obtain ⟨μ', xs', h⟩ := exists_unifier_context_fix (Γ₁ := Γ) (Γ₂ := []) d h₁
           (by simpa using h₂) (by simpa using h₃) (by simpa using h₄)
         exact ⟨μ', xs', trivial, by simpa using h⟩)
-      (Cov := fun _ _ _ => True) (by intros; trivial) (by intros; trivial)
-  exact ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩
+      (Cov₂ := fun _ _ _ => True) (Cov₁ := fun _ _ _ => True) (by intros; trivial)
+      (by intros; trivial)
+  refine ⟨Δ, rc', lv', ?_, hrc', hsat', hlt⟩
+  rcases hstep with ⟨h₁, h₂, h₃, h₄, h₅, -⟩ | ⟨h₁, h₂, h₃, h₄, h₅, -⟩
+  · exact Or.inl ⟨h₁, h₂, h₃, h₄, h₅⟩
+  · exact Or.inr ⟨h₁, h₂, h₃, h₄, h₅⟩
 
 end Assemble
 
