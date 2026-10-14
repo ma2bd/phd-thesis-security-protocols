@@ -266,11 +266,9 @@ over the closure is the thesis' derivation over `ℛ`.
 
 This is the decision procedure of §4.6's first paragraph, in the only form this development states:
 the search space is the systems a standard derivation reaches and the test is resolvedness. That
-those systems are **finitely many** up to renaming is `exists_finite_cover_stdStar`, and it reads
-its rule set where the reservations live — at the finite `ℛ`, not at the closure a step's membership
-premise is read in, where they cannot hold at all (`not_xResvd_renClosureInj`). Giving §4.5 that
-rule set as its own parameter is what stands between the cover and the derivations this criterion is
-about, and it is not done (`PLAN-CH4.md`'s finding 144). -/
+those systems are **finitely many** up to renaming is `exists_finite_cover_stdStar_renClosureInj`,
+which reads the derivation's steps at the closure and the measure and the reservations where they
+live — at the finite `ℛ`, the only rule set they can be read at (`not_xResvd_renClosureInj`). -/
 theorem sol_iff_exists_resolved [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     {W : ∀ τ : S.Srt, α τ → α τ}
     {Γ₀ : CSystem S α ι} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
@@ -458,9 +456,12 @@ infinite — `xNmatchSet_finite` asks `R.Finite` for that reason — and `qadd` 
 rules and their decompositions. And `XResvd`'s rule clause is not merely infinite there but
 **unsatisfiable**, which is what the theorem below says.
 
-The repair is a decoupling: thread the finite `ℛ₀` as its own parameter and transfer those two
-components across the renaming, whose conditions are renaming-invariant. It is not in the
-development yet.
+The repair is a decoupling, and it is done: `XTermPhase`, `XStdTermPhase` and `XTermPhaseStar`
+take the step's rule set and the measure's separately, the two components are transferred across
+the renaming (`Procedure/TermPrinc.lean`'s `_renClosureInj` variants), and the branching covers
+are re-derived with the datum over `ℛ` and the copy's renaming absorbed
+(`Procedure/ClosureCover.lean`). The theorem below is what fixes which rule set the reservations
+are read at.
 -/
 
 section Reserved

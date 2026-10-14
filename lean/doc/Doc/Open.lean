@@ -21,16 +21,6 @@ the system reached rather than evaluating a bound on it.
 
 {docstring exists_xSatBy_small}
 
-# §4.5's rule set
-
-§4.1's rules each ask for a *fresh instance* of a rule of `ℛ`, so the set a step's membership
-premise is read in is the renaming closure. §4.5's measure and its reservations, on the other hand,
-are about the finite `ℛ` itself. The two have to be two parameters of the termination argument and
-are at present one, which is what stands between the finite cover and the derivations the criterion
-is about.
-
-{docstring sol_iff_exists_resolved}
-
 # `Discard` as a main rule
 
 Table 4.3 makes `Discard` a priority rule, so in the thesis' derivations it belongs to a phase's

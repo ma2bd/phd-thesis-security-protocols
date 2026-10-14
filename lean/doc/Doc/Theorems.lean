@@ -1,6 +1,7 @@
 import VersoManual
 import Procedure.Contract
 import Procedure.Inclusion
+import Procedure.ClosureCover
 
 open Verso.Genre Manual
 open Preliminaires Specification Procedure
@@ -63,6 +64,16 @@ it: the search space is the systems a standard derivation reaches, and the test 
 Well-foundedness and finite branching are what make the search space finite; the König step the
 thesis invokes is not needed, a well-founded finitely branching relation reaching finitely many
 points by the same induction that gives termination.
+
+Both are stated at one rule set, and the derivations the criterion is about take their rules in the
+renaming closure — §4.1's _fresh instance_ of a rule — while §4.5's measure and reservations are
+about the finite `ℛ` itself. The two are decoupled: the relations take the step's rule set and the
+measure's separately, and both results hold with the steps over the closure and everything §4.5
+reads at `ℛ`.
+
+{docstring wellFounded_xTermPhase_renClosureInj}
+
+{docstring exists_finite_cover_stdStar_renClosureInj}
 
 # S-equivalence
 

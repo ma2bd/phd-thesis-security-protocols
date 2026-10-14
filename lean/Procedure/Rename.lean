@@ -334,6 +334,33 @@ theorem RenInv.injective {ρ σ : Ren S α} (h : RenInv ρ σ) : Ren.Injective �
 
 theorem RenInv.symm {ρ σ : Ren S α} (h : RenInv ρ σ) : RenInv σ ρ := ⟨h.right, h.left⟩
 
+/-- **A renaming injective on a term's variables agrees there with an invertible one**, which is
+the identity away from those variables and their images. This is the thesis' "renommage" read as a
+bijection: a `renClosureInj` copy is only injective on the rule's variables, and the covers at the
+closure want the copy as the image of the rule under an invertible renaming. -/
+theorem exists_renInv_of_isRen_injOnVars [DecidableEq (Sigma α)] {θ : Subst S α α}
+    (hθ : IsRen θ) {τ₀ : S.Srt} {l : Term S α τ₀} (hinj : InjOnVars θ l) :
+    ∃ ρ' σ' : Ren S α, RenInv ρ' σ' ∧ (∀ p ∈ l.varFinset, ρ'.toSubst p.1 p.2 = θ p.1 p.2) ∧
+      ∀ p : Sigma α, p ∉ l.varFinset →
+        (∀ q ∈ l.varFinset, ∀ y : α q.1, θ q.1 q.2 = Term.var y → (⟨q.1, y⟩ : Sigma α) ≠ p) →
+        ρ' p.1 p.2 = p.2 := by
+  classical
+  -- the renaming as a map on variables, and its invertible extension
+  let f : (p : Sigma α) → α p.1 := fun p => (hθ p.1 p.2).choose
+  have hf : ∀ p : Sigma α, θ p.1 p.2 = Term.var (f p) := fun p => (hθ p.1 p.2).choose_spec
+  have hinj' : ∀ p ∈ l.varFinset, ∀ q ∈ l.varFinset, p.1 = q.1 →
+      (⟨p.1, f p⟩ : Sigma α) = ⟨q.1, f q⟩ → p = q := by
+    rintro ⟨τ, x⟩ hp ⟨τ', y⟩ hq hτ hfeq
+    cases hτ
+    have hxy : θ τ x = θ τ y := by
+      rw [hf ⟨τ, x⟩, hf ⟨τ, y⟩]
+      exact congrArg Term.var (eq_of_heq (Sigma.mk.injEq .. ▸ hfeq).2)
+    cases hinj τ x y hp hq hxy
+    rfl
+  obtain ⟨ρ', σ', hinv, hagree, hfix⟩ := exists_renInv_of_injOn_fix l.varFinset f hinj'
+  refine ⟨ρ', σ', hinv, fun p hp => ?_, fun p hp hθ' => hfix p hp fun q hq => hθ' q hq (f q) (hf q)⟩
+  rw [Ren.toSubst_apply, hagree p hp, hf p]
+
 /-- **Undoing a renaming on a term.** -/
 theorem Term.subst_ren_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
     {τ : S.Srt} (t : Term S α τ) : (t.subst ρ.toSubst).subst σ.toSubst = t := by
@@ -2537,7 +2564,7 @@ variables with one (`exists_renInv_of_injOn`), so `lθ = lρ'` for an invertible
 `Decomp.ren` carries the decomposition back along `ρ'`'s inverse and forward again. What comes out
 is a decomposition `d₀` of `l` whose renaming has exactly the four data fields of `d`, which is what
 a branching datum over `ℛ` itself needs of a step taken over the closure (finding 144). -/
-theorem exists_decomp_ren_of_injOnVars [∀ τ : S.Srt, Infinite (α τ)] {θ : Subst S α α}
+theorem exists_decomp_ren_of_injOnVars {θ : Subst S α α}
     (hθ : IsRen θ) {τ₀ : S.Srt} {l : Term S α τ₀} (hinj : InjOnVars θ l)
     (d : Decomp (l.subst θ)) :
     ∃ (ρ' σ' : Ren S α) (hinv : RenInv ρ' σ') (d₀ : Decomp l),
@@ -2547,29 +2574,9 @@ theorem exists_decomp_ren_of_injOnVars [∀ τ : S.Srt, Infinite (α τ)] {θ : 
         ρ' p.1 p.2 = p.2) ∧
       d.ctx = (d₀.ren hinv).ctx ∧ d.ls = (d₀.ren hinv).ls ∧ d.ys = (d₀.ren hinv).ys ∧
         d.zs = (d₀.ren hinv).zs := by
-  classical
-  -- the renaming as a map on variables, and its invertible extension
-  let f : (p : Sigma α) → α p.1 := fun p => (hθ p.1 p.2).choose
-  have hf : ∀ p : Sigma α, θ p.1 p.2 = Term.var (f p) := fun p => (hθ p.1 p.2).choose_spec
-  have hinj' : ∀ p ∈ l.varFinset, ∀ q ∈ l.varFinset, p.1 = q.1 →
-      (⟨p.1, f p⟩ : Sigma α) = ⟨q.1, f q⟩ → p = q := by
-    rintro ⟨τ, x⟩ hp ⟨τ', y⟩ hq hτ hfeq
-    cases hτ
-    have hxy : θ τ x = θ τ y := by
-      rw [hf ⟨τ, x⟩, hf ⟨τ, y⟩]
-      exact congrArg Term.var (eq_of_heq (Sigma.mk.injEq .. ▸ hfeq).2)
-    cases hinj τ x y hp hq hxy
-    rfl
-  obtain ⟨ρ', σ', hinv, hagree, hfix⟩ := exists_renInv_of_injOn_fix l.varFinset f hinj'
-  have hρθ : ∀ p ∈ l.varFinset, ρ'.toSubst p.1 p.2 = θ p.1 p.2 := fun p hp => by
-    rw [Ren.toSubst_apply, hagree p hp, hf p]
+  obtain ⟨ρ', σ', hinv, hρθ, hfix'⟩ := exists_renInv_of_isRen_injOnVars hθ hinj
   have hl : l.subst θ = l.subst ρ'.toSubst :=
     Term.subst_congr fun p hp => (hρθ p hp).symm
-  -- outside `l`'s variables and their images the extension is the identity
-  have hfix' : ∀ p : Sigma α, p ∉ l.varFinset →
-      (∀ q ∈ l.varFinset, ∀ y : α q.1, θ q.1 q.2 = Term.var y → (⟨q.1, y⟩ : Sigma α) ≠ p) →
-      ρ' p.1 p.2 = p.2 :=
-    fun p hp hθ => hfix p hp fun q hq => hθ q hq (f q) (hf q)
   -- read `d` at the invertible copy, pull it back, and push it forward again
   have hback : (l.subst ρ'.toSubst).subst σ'.toSubst = l := Term.subst_ren_ren hinv.left l
   refine ⟨ρ', σ', hinv, hback ▸ (hl ▸ d).ren hinv.symm, hρθ, hfix', ?_, ?_, ?_, ?_⟩

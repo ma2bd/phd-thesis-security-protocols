@@ -386,15 +386,15 @@ What §4.5 and §4.6 still owe, in dependency order:
     construction's derivations carry the condition (`XStdNoDisc`,
     `exists_resolved_of_cases_noDisc`) and `exists_finite_cover_stdNoDisc` reads it off them. The
     general case stays open, as finding 129 says it must.
-* **decoupling §4.5's rule set from the derivation's** (finding 144) — §4.1's per-step renaming is
-  presented here as a closure, and §4.5's measure and reservations are read at that closure instead
-  of at the finite `ℛ` they are about. Five of the seven components do not notice, which is
-  **proved** (`xNarr_renClosureInj`, `xLevelSum_renClosureInj`); `nmatch` and `qadd` are read over
-  sets the closure makes infinite, and `XResvd`'s rule clause is outright unsatisfiable there
-  (`not_xResvd_renClosureInj`). What is left is to give `XTermSide` and the four predicates above it
-  the step's rule set and the measure's separately — `XTermSide`'s single `R` plays both roles — and
-  to transfer those two components across the renaming, their conditions being renaming-invariant.
-  It gates every use of `prop:terminaison` at the derivations the procedure actually builds.
+* ~~**decoupling §4.5's rule set from the derivation's**~~ — **done** (finding 144): §4.1's
+  per-step renaming is presented here as a closure, and §4.5's measure and reservations were read
+  at that closure instead of at the finite `ℛ` they are about — where `XResvd`'s rule clause is
+  outright unsatisfiable (`not_xResvd_renClosureInj`). Now the phase relations take the step's rule
+  set and the measure's separately, the two components that notice the closure are transferred
+  across the renaming, and the branching covers are re-derived with the datum over `ℛ` and the
+  copy's renaming absorbed (`Procedure/ClosureCover.lean`), so `prop:terminaison` holds at the
+  derivations the procedure actually builds (`wellFounded_xTermPhase_renClosureInj`,
+  `exists_finite_cover_stdStar_renClosureInj`).
 * **`prop:syst_resolus`(2), the inclusion criterion** — Proposition **4.5**(2), at
   procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the one an
   S-equivalence decision rests on; §4.6's `prop:resume`(2) is that criterion wrapped in the
@@ -8147,9 +8147,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    offered recipe elsewhere — and the right-hand side carried as a value, whose variables the branch
    condition puts among the `lᵢ`'s), `Narrowing`, `exists_finite_cover_xMainStep` and the wrappers.
 
-   Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
-   `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
-   criterion's derivations are not over.
+   **All of it is done** (`Procedure/ClosureCover.lean`). `Context-1` is the `Context-2` proof with
+   the second recipe pinned — the offered one away from the `z_j`, the fixed `c_τ` at them, which a
+   renaming leaves alone — and the right-hand side carried as a value, whose variables the branch
+   condition puts among the `lᵢ`'s (`exists_finite_cover_context₁_renClosureInj`). `Narrowing`
+   needed the renaming-extension half of the transport on its own, factored out as
+   `exists_renInv_of_isRen_injOnVars`, and its own survival lemma: a variable of the copied rule the
+   unifier leaves alone is a variable of the unified redex, whose arguments the step marks normal
+   (`mem_xVars_narrowing_target`, `exists_finite_cover_narrowing_renClosureInj`). The main rule's
+   cover assembles the three with the three rule-set-free ones
+   (`exists_finite_cover_xMainStep_renClosureInj`), and the wrappers follow at
+   `XStdTermPhase (renClosureInj ℛ) ℛ`: the phase bisimulation needs the step's readings to replay
+   under a renaming that fixes only `ℛ`'s names, which they do because the closure is closed under
+   renaming (`xTermSide_ren_of_closed`, `xStdTermPhase_ren_renClosureInj`), and the derivation-level
+   plank is restated at the pair (`exists_stdTermPhases_of_stdStar_renClosureInj`). The result is
+   `exists_finite_cover_stdStar_renClosureInj`, and `exists_finite_cover_stdNoDisc_renClosureInj`
+   for the completeness construction's derivations; `Procedure/Criterion.lean` drops the correction
+   it carried.
 
 145. **`XStandard` is not closed under the rules, and the two readings of form (c) it admits are
    not the two a derivation reaches.** Definition 4.7's three shapes are encoded with the roles of
