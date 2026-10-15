@@ -1035,4 +1035,45 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
       exact ⟨⟨υ, z⟩, by rwa [hded'], rfl⟩
     exact ⟨mem_xSoVars_leafSys hPeqn hsepΛ (hkeepΛ _ hded), Or.inr (Or.inl hded)⟩
 
+
+/-- **And S-equivalence**: the inclusion test passed both ways is the two inclusions at the tool's
+test pair, which is fresh for both systems, and one fresh pair is all S-equivalence asks
+(`sEquivAt_of_cEquiv_sTest`). The two systems are then S-equivalent in chapter 3's sense, at every
+sort — the tool's signature has one. -/
+theorem sEquiv_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
+    {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true} {hsub : subtermPropertyTest R₀ = true}
+    {hpub : pubRhsTest R₀ = true}
+    (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
+    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
+      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
+    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hshape : shapeTest Γ₀ Γ₂ = true) (hpos₀ : positiveTest Γ₀ = true)
+    (hpos₂ : positiveTest Γ₂ = true)
+    (h₁ : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub hpub = some true)
+    (h₂ : includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub hpub = some true) :
+    SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
+  intro τ
+  cases τ
+  have hn : inclN Γ₂ Γ₀ = inclN Γ₀ Γ₂ := max_comm _ _
+  have hshape' : shapeTest Γ₂ Γ₀ = true :=
+    decide_eq_true (csShape_eq_of_shapeTest hshape).symm
+  have hn₀ : maxVar Γ₀ ≤ inclN Γ₀ Γ₂ := le_max_left _ _
+  have hn₂ : maxVar Γ₂ ≤ inclN Γ₀ Γ₂ := le_max_right _ _
+  refine sEquivAt_of_cEquiv_sTest (x := (testFo (inclN Γ₀ Γ₂)).1) (y := (testFo (inclN Γ₀ Γ₂)).2)
+    ?_ ?_ ?_ ?_ ?_ fun θ => ⟨fun hs => ?_, fun hs => ?_⟩
+  · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
+    exact testFo_ne _
+  · exact fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
+      (by simpa using not_lt_testFo_fst hn₀)
+  · exact fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
+      (by simpa using not_lt_testFo_snd hn₀)
+  · exact fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
+      (by simpa using not_lt_testFo_fst hn₂)
+  · exact fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
+      (by simpa using not_lt_testFo_snd hn₂)
+  · exact sol_of_includeTest hconf hterm hRvar hvars hwf₂ hshape hpos₂ h₁ hs
+  · have h := sol_of_includeTest hconf hterm hRvar hvars hwf hshape' hpos₀ h₂ (θ := θ)
+    rw [hn] at h
+    exact h hs
+
 end Tool

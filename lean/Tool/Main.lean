@@ -120,11 +120,11 @@ def encoded (p : Problem) : Procedure.XSystem sig var Unit :=
 /-! ## The second verdict: S-equivalence -/
 
 /-- **The positive verdict of the second mode**, asked once the scan has found no distinguishing
-equation: the inclusion test of `Tool/Include.lean`, run **both ways**. A positive answer both ways
-is S-equivalence at the test pair (`Tool.sol_of_includeTest`, twice), under the chapter's
-hypotheses about `ℛ`; the four finite conditions the theorem asks of the input — both systems well
-formed, the rules with the subterm property and public closed right-hand sides, the two systems of
-the same shape and positive — are tested first. -/
+equation: the inclusion test of `Tool/Include.lean`, run **both ways**. A positive answer both
+ways is S-equivalence (`Tool.sEquiv_of_includeTest`), under the chapter's hypotheses about `ℛ`;
+the four finite conditions the theorem asks of the input — both systems well formed, the rules
+with the subterm property and public closed right-hand sides, the two systems of the same shape
+and positive — are tested first. -/
 def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hwf₂ : sysWFTest p.other = true then
@@ -135,10 +135,10 @@ def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
               match includeTest? p.rules p.system p.other fuel hwf hsub hpub,
                   includeTest? p.rules p.other p.system fuel hwf₂ hsub hpub with
               | some true, some true =>
-                "And the two systems are S-equivalent at the test pair: every leaf of the " ++
-                  "pruned search from either system, stripped of its equations and with them and " ++
-                  "the pending ones appended under its records, has its canonical solution " ++
-                  "solving the other system and every equation holding there " ++
+                "And the two systems are S-equivalent (Tool.sEquiv_of_includeTest): every leaf " ++
+                  "of the pruned search from either system, stripped of its equations and with " ++
+                  "them and the pending ones appended under its records, has its canonical " ++
+                  "solution solving the other system and every equation holding there " ++
                   "(Tool.sol_of_includeTest, both ways) — under the chapter's own hypotheses " ++
                   "about ℛ: confluent, terminating, no rule whose left side is a variable, none " ++
                   "inventing a variable"
@@ -147,9 +147,9 @@ def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
                   "canonical solution does not solve the second system, or one of its equations " ++
                   "fails there. Inclusion of the first in the second is not established"
               | _, some false =>
-                "But a leaf of the pruned search from the second system fails the leaf test: its " ++
-                  "canonical solution does not solve the first system, or one of its equations " ++
-                  "fails there. Inclusion of the second in the first is not established"
+                "But a leaf of the pruned search from the second system fails the leaf test: " ++
+                  "its canonical solution does not solve the first system, or one of its " ++
+                  "equations fails there. Inclusion of the second in the first is not established"
               | _, _ =>
                 "The inclusion test could not conclude: the rewriting oracle ran dry, or a " ++
                   "leaf's kinds were not separated"

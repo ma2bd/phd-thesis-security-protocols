@@ -996,6 +996,36 @@ theorem sEquivAt_iff [∀ τ : S.Srt, Infinite (α τ)] {τ : S.Srt} {Γ₁ Γ�
     rw [Sol_append_sTest hxy hx1, Sol_append_sTest hxy hx2]
     exact h (θ τ x) (θ τ y) θ
 
+/-- **One fresh pair suffices**: the two systems with the test at a pair of fresh, distinct
+variables appended being equivalent, they are S-equivalent at that sort — the argument of
+`sEquivAt_iff`'s forward direction, read at a pair of the caller's choosing rather than one taken
+from the supply. -/
+theorem sEquivAt_of_cEquiv_sTest [∀ τ : S.Srt, Infinite (α τ)] {τ : S.Srt}
+    {Γ₁ Γ₂ : CSystem S α ι} {x y : α τ} (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hx1 : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₁) (hy1 : (⟨τ, y⟩ : Sigma α) ∉ csBound Γ₁)
+    (hx2 : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂) (hy2 : (⟨τ, y⟩ : Sigma α) ∉ csBound Γ₂)
+    (h : CEquiv E (Γ₁ ++ sTest x y) (Γ₂ ++ sTest x y)) : SEquivAt E τ Γ₁ Γ₂ := by
+  refine sEquivAt_iff.mpr fun M N θ => ?_
+  set θ' := updRecipe (updRecipe θ x M) y N with hθ'
+  have hθx : θ' τ x = M := by
+    rw [hθ', updRecipe_of_ne _ _ _ _ hxy, updRecipe_self]
+  have hθy : θ' τ y = N := by rw [hθ', updRecipe_self]
+  have hagree : ∀ (Γ : CSystem S α ι), (⟨τ, x⟩ : Sigma α) ∉ csBound Γ →
+      (⟨τ, y⟩ : Sigma α) ∉ csBound Γ →
+      ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ∈ csDed Γ → θ υ z = θ' υ z := by
+    intro Γ hxΓ hyΓ υ z hz
+    have hzy : (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩ := fun he =>
+      not_mem_csDed_of_not_mem_csBound hyΓ (he ▸ hz)
+    have hzx : (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ := fun he =>
+      not_mem_csDed_of_not_mem_csBound hxΓ (he ▸ hz)
+    rw [hθ', updRecipe_of_ne _ _ _ _ hzy, updRecipe_of_ne _ _ _ _ hzx]
+  have h1 := hagree Γ₁ hx1 hy1
+  have h2 := hagree Γ₂ hx2 hy2
+  have key := h θ'
+  rw [Sol_append_sTest hxy hx1, Sol_append_sTest hxy hx2, hθx, hθy,
+    ← Sol_congr h1, ← Sol_congr h2, ← fo_congr h1, ← fo_congr h2] at key
+  exact key
+
 /-- S-equivalence, with the two recipes named rather than hidden in the added constraints. -/
 theorem SEquiv_iff [∀ τ : S.Srt, Infinite (α τ)] {Γ₁ Γ₂ : CSystem S α ι} :
     SEquiv E Γ₁ Γ₂ ↔

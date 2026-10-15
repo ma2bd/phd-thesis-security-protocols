@@ -1330,7 +1330,10 @@ whose canonical solution misses the other system or one of whose equations fails
 refutation (`leafIncl?`'s `some false`). **7e**
 `decideEquiv`: the total search over the tree 7b prunes, visiting every resolved leaf, with the
 verdict's two theorems — `refuted` is a refutation of inclusion (5b's forward half, or the canonical
-solution's failure), `included` is inclusion (7a–7c) — and S-equivalence as the two inclusions.
+solution's failure), `included` is inclusion (7a–7c) — and S-equivalence as the two inclusions;
+the last step is done (`sEquiv_of_includeTest`, through `sEquivAt_of_cEquiv_sTest`: one fresh pair
+is all S-equivalence asks), and the tool's second verdict runs the inclusion test both ways after
+the scan (`inclusionVerdict`).
 **7f**, optional: the unconditional forward half, `XEqnsVis` at `Context-2` with the normal-value
 demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
 branch of the refutation's report; the per-run tests already close it on every example.
