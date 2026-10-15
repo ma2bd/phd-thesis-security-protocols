@@ -1212,28 +1212,48 @@ forward half (5b) refutes it. Four facts this reading settled:
    equations' variables below the hole's `maxpar`, where nothing moved (`xEqv_of_unmoved`, the
    thesis' `eq:sigma_tot_strat`). The two `Context` step lemmas now take `XTotStratEqns` and
    `Rfun = ∅` as hypotheses, both of which the phase had.
-3. *Pruning and equations.* The subsumption the measure lemmas hand back is by the **identity**
-   renaming (`xSubsumes_of_dropSlack`), so the stopping condition they need is `XSubN` and no
-   renaming has to be searched for — but `XSubN` lets the subsumed system carry **more equations**
-   than the subsuming one (`eqn` items are slack), and `XLinked` does not travel backwards along
-   that: a `θ` linked to `rc` through an equation the pruned branch recorded is not linked at the
-   branch the search explores instead. The thesis' `≥` asks `Ψρ = Ψ'`, and its termination argument
-   affords it because the component counting missing equations (`Rfun`, here `qadd`) drops whenever a
-   phase records a new one. So the measure lemmas' subsumption branch is to say the same: every
-   equation of the subsumed system is one of the subsuming system's, or trivial (`XSubEq`), which
-   is what "`qadd` did not drop" gives (`xQaddSet` is the set of addable equations **not in** the
-   system); the S-equivalence search prunes on that relation, `lem:comp_std` is re-run for it
-   (`exists_noLoop_of_chain` is parametric in the order and in what it transports), and `XSol θ`
-   travels backwards across it with the same `θ`.
+3. *Pruning and equations* — **the plan's first reading of this point was wrong**, and the
+   corrected one changes what 7b is. The search prunes a phase whose pre-resolved end the source
+   subsumes (`XSubsumes`, equations in the slack), and `θ ⊨ Σ'` does not travel backwards across
+   that: a pruned end may carry equations the source has not (`Relate`'s `X₀ ⋈ M₀`, `Discard`'s
+   `N ⋈ M₀`, a `Context` block's), and a `θ` linked to the assignment only through one of them is
+   linked at no leaf the search explores. The first reading hoped the measure forbids this — that
+   in the branch where every component is kept the recorded equations are already present, so the
+   subsumption is exact (`Ψρ = Ψ'`, the thesis' `≥`). It does not: the development's sixth
+   component counts addable equations as **items**, so an equation recorded with the two sides
+   the other way round (`Discard` and `Relate` record `N ⋈ M₀`, clause (a) of `Qadd` lists
+   `M₀ ⋈ N`) or with fresh binders in place of the measure's reserved names `Z` (every `Context`
+   equation) never leaves `Qadd`, and `measT_lt_or_subsumes_relate` does end in subsumption with
+   an equation recorded. The thesis has none of this because its `⋈` is commutative and its
+   equations bind variables; repairing `Qadd` to count modulo orientation and binder names is the
+   faithful fix, but it reaches into every `xQadd_le_*` lemma and asks, at each recording rule, that
+   the recorded equation be an instance of the clause — days of work for one inequality.
+   **The route taken instead keeps the pruning and carries what it loses.** When a phase from `Γ`
+   is pruned because `Γ ≥ Δ`, the equations of `Δ` that are not `Γ`'s are over `Γ`'s unresolved
+   variables (the renaming is the identity on `var*(Γ)` — the planks build it so, and
+   `XSigmaOk.recipes` keeps resolved variables out of equations), so they are **pending equations**
+   at `Γ`: the search carries them down every branch below `Γ` and tests them at every leaf there,
+   instantiated by the leaf's canonical solution, beside the leaf's own equations. Nothing changes
+   in the search's shape or termination; the inclusion verdict's completeness argument walks the
+   completeness derivation through the search as `exists_ne_unsat_of_lit` does, with the
+   invariant that every equation of the derivation's current system is an equation of the
+   search's system or a pending one up to what the records absorb, and `lem:comp_std`'s replay
+   (`xTrans_subN`, which is already stated at the identity renaming `XSubN`) keeps it; at the
+   leaf, `θ ⊨ Λ` becomes `θ ⊨ Λ' ++ P` for the explored leaf `Λ'` and its pending `P`, with the
+   same assignment, since the records it absorbs make the two equation sets read the same
+   (`XLinkStep`'s `xLinkStep_of_eqv` is the shape of that transport). So the equivalence search
+   prunes on `XSubN` — decided by item equality, no renaming to search for — and the planks are
+   restated at `XSubN`, which is what they prove (`xSubsumes_of_dropSlack` at the identity).
 4. *The leaf test has two halves.* `refutes` tests the equations only; (1) ⇒ (2) hands back
    either a bad equation **or** the canonical solution missing `Σ'` — in which case the canonical
    solution is itself the witness. So the leaf test is `canonSol ⊨ Σ'` (decidable: legality by
    `recipeTest`, the equalities by the oracle) **and** every equation holding, and the verdict
    `refuted` carries whichever failed.
 
-**Steps, in order.** **7a** (done) `θ`-tracking completeness (fact 2). **7b** the measure lemmas'
-subsumption branch strengthened to `XSubEq`, the pruning relation and `lem:comp_std` for it, and
-`XSol`'s transport across it (fact 3). **7c** the backward half at a leaf of the tool's run, every
+**Steps, in order.** **7a** (done) `θ`-tracking completeness (fact 2). **7b** the planks restated
+at `XSubN`, the decidable `subNTest`, pending equations: their transport across `XSubN` with the
+same `θ` (fact 3), and the completeness walk of the derivation through the pruned search carrying
+them. **7c** the backward half at a leaf of the tool's run, every
 hypothesis discharged (fact 1). **7d** the leaf test (fact 4) and its soundness both ways. **7e**
 `decideEquiv`: the total search over the tree 7b prunes, visiting every resolved leaf, with the
 verdict's two theorems — `refuted` is a refutation of inclusion (5b's forward half, or the canonical
