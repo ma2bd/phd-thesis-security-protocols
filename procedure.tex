@@ -1,6 +1,21 @@
 \chapter{Résolution des systèmes de contraintes de l'intrus}\label{chap:procedure}
 \minitoc
 
+% Noms des règles de transformation (tables~\ref{tab:proc_rules1} et~\ref{tab:proc_rules2}).
+\newcommand{\Project}{{\bf Project}}
+\newcommand{\Imitate}{{\bf Imitate}}
+\newcommand{\Coalesce}{{\bf Coalesce}}
+\newcommand{\Fail}{{\bf Fail}}
+\newcommand{\Narrowing}{{\bf Narrowing}}
+\newcommand{\Constrain}{{\bf Constrain}}
+\newcommand{\Contextb}[1]{{\bf Context-#1}}
+% \newcommand{\Contextb}[1]{\mbox{\bf Context-#1}}
+\newcommand{\Relate}{{\bf Relate}}
+\newcommand{\Discard}{{\bf Discard}}
+\newcommand{\Finalize}[1]{{\bf Finalize-#1}}
+%\newcommand{\Normcontexts}{{\bf Normalize-contexts}}
+\newcommand{\Normfreevars}{{\bf Normalize-free-variables}}
+
 L'objet de ce chapitre est l'étude de la satisfiabilité et de la
 S-équivalence positive des systèmes de contraintes de l'intrus, pour
 la classe des théories équationnelles sous-terme-convergentes.
@@ -542,15 +557,16 @@ distingue les systèmes \emph{pré-résolus}, \emph{résolus} et \emph{standard{
     $\calC = \calC_0 \uplus \{ X^* \cded
     x,\, Y^* \cded y, \,x=^?_E y \}$ où $X^*,Y^*,x,y \not\in
     \var(\Phi;\,\Psi;\,\calC_0;\,\calN;\,\sigma)$;
-  \item $\calC$ et $\sigma$ sont de la forme
-    $\calC = \calC_0 \uplus \{ X^* \cded x,\, Y^* \cded x \}$ et
+  \item $\calC$, $\calN$ et $\sigma$ sont de la forme
+    $\calC = \calC_0 \uplus \{ X^* \cded x,\, Y^* \cded x \}$,
+    $\calN = \calN_0 \cup \{x\}$ et
       $\sigma = \sigma_0\{y \mapsto x\}$
-    où $X^*,Y^*,x,y \not\in \var(\Phi;\,\Psi;\,\calC_0;\,\calN;\,\sigma_0)$;
-  \item $\calC$ et $\sigma$ sont de la forme $\calC = \calC_0 \uplus
+    où $X^*,Y^*,x,y \not\in \var(\Phi;\,\Psi;\,\calC_0;\,\calN_0;\,\sigma_0)$;
+  \item $\calC$, $\calN$ et $\sigma$ sont de la forme $\calC = \calC_0 \uplus
     \{ X^* \cded x \}$%  ou $\calC=\calC_0$
-    , et $\sigma = \sigma_0\{y
+    , $\calN = \calN_0 \cup \{x\}$ et $\sigma = \sigma_0\{y
     \mapsto x,\, Y^* \mapsto X^*\}$ où $X^*,Y^*,x,y \not\in
-    \var(\Phi;\,\Psi;\,\calC_0;\,\calN;\,\sigma_0)$, quitte à inverser
+    \var(\Phi;\,\Psi;\,\calC_0;\,\calN_0;\,\sigma_0)$, quitte à inverser
     les rôles de $X^*$ et de $Y^*$.
     % ou encore de la forme identique où les rôles de $X^*$ et $Y^*$
     % sont inversés.
@@ -558,7 +574,14 @@ distingue les systèmes \emph{pré-résolus}, \emph{résolus} et \emph{standard{
 \end{defn}
 Les conditions techniques de la dernière définition tiennent compte
 des transformations possibles d'un système initial standard au cours
-de la procédure.% décrite plus loin.
+de la procédure: la règle \Constrain{} (table~\ref{tab:proc_rules2})
+résout l'équation $x =^?_E y$ en ajoutant la condition de
+normalisation $x \in \calN$, ce qui donne la forme~(b), puis la règle
+\Coalesce{} (table~\ref{tab:proc_rules1}) identifie $Y^*$ à $X^*$, ce
+qui donne la forme~(c). La condition $x \in \calN$ est donc bien
+présente dans un système standard de forme~(b) ou~(c), et il convient
+d'en tenir compte lorsque l'on construit des solutions d'un tel
+système.
 
 L'intérêt de ces diverses
 notions % la notion de systèmes de contrainte résolus
@@ -570,12 +593,33 @@ On a les faits suivants:
 \begin{enumerate}
 \item Tout système de contraintes résolu est satisfiable, \textit{i.e.} admet
   au moins une solution.
-\item Étant donné un oracle pour le problème du mot dans $E$, on peut
-  décider en temps
-  polynomial % en $|\Sigma|_{\st} + |\Sigma'|_{\st}$
-  l'inclusion des solutions d'un système résolu et standard
-  $\Sigma$ dans celles d'un système initial, standard et positif
-  $\Sigma'$.
+\item Soit $\Sigma_0 = \Phi_0;\,\emptyset;\,\calC_0;\,\emptyset;\,\{\}$
+  un système initial et standard, $\Sigma =
+  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ un système résolu et standard
+  tel que $\var(\Sigma_0) \subseteq \var(\Sigma)$, et $\Sigma'$ un
+  système initial, standard et positif. On suppose que pour tous
+  $\theta$ et $\lambda$ tels que $\theta,\lambda \models \Sigma$,
+  \begin{enumerate}[(a)]
+  \item il existe $\lambda^0$ tel que $\theta,\lambda^0 \models
+    \Sigma_0$ et $\lambda^0|_{\var^1(\Sigma_0)} =_E
+    \lambda|_{\var^1(\Sigma_0)}$;
+  \item pour toute équation $\forall \beta.M \qded N$ dans $\Psi$,
+    $(M\lambda)[\Phi_0\lambda] =_E (N\lambda)[\Phi_0\lambda]$.
+  \end{enumerate}
+  (D'après la proposition~\ref{prop:correction}, ces hypothèses sont
+  satisfaites dès que $\Sigma_0 \Longrightarrow^* \Sigma$ par les
+  règles de transformation de la
+  sous-section~\ref{subsec:rules_convergent}.)
+
+  Étant donné un oracle pour le problème du mot dans $E$, on peut
+  alors décider en temps polynomial (dans la taille de $\Sigma$ et de
+  $\Sigma'$) un critère portant sur $\Sigma$ et $\Sigma'$ tel que
+  \begin{itemize}
+  \item si le critère est faux, toute solution de $\Sigma$ est
+    solution de $\Sigma'$;
+  \item si le critère est vrai, il existe $\theta$ telle que $\theta
+    \models \Sigma_0$ et $\theta \not\models \Sigma'$.
+  \end{itemize}
 \end{enumerate}
 \end{prop}
 \begin{dem}
@@ -618,47 +662,59 @@ On a les faits suivants:
     } \lambda_0|_\calY$.
   \end{itemize}
 
-  \medskip \case{2.} Soit $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ un système résolu et standard,
-  et $\Sigma' = \Phi';\,\emptyset;\,\calC';\,\emptyset,\,\sigma'$ un
-  système initial, standard et positif. Posons $\Phi' =\{w_1 \ded
-  t_1,\ldots, w_{k_0} \ded t_{k_0}\}$.  Nous montrons l'équivalence
-  des deux conditions suivantes:
-  \begin{enumerate}[(1)]
-  \item Il existe $\theta$ telle que $\theta \models \Sigma$ et
-    $\theta \not\models \Sigma'$.
-  \item Soit $\theta_0$ et $\lambda_0$ construits à partir du système
-    résolu $\Sigma$ comme dans le point~1. ci-dessus. Si $\theta_0
-    \models \Sigma'$ alors il existe une équation $\forall \beta.M
-    \qded N$ dans $\Psi$ telle que
-    \[ M[\Phi' \lambda_0'] \neq_E N[\Phi' \lambda_0']\]
-    où $\lambda_0'$ est
-    l'unique substitution partielle telle que $\theta_0,
-    \lambda_0' \models \Sigma'$.
-  \end{enumerate}
-  
-  Cette équivalence implique bien la propriété voulue dans la mesure
-  où le point~(2) est décidable en temps polynomial dans la taille des
+  \medskip \case{2.} Soit $\Sigma_0 =
+  \Phi_0;\,\emptyset;\,\calC_0;\,\emptyset;\,\{\}$ un système initial
+  et standard, $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ un
+  système résolu et standard vérifiant les hypothèses~(a) et~(b)
+  relatives à $\Sigma_0$, et $\Sigma' =
+  \Phi';\,\emptyset;\,\calC';\,\emptyset,\,\{\}$ un système initial,
+  standard et positif. Posons $\Phi' =\{w_1 \ded t_1,\ldots, w_{k_0}
+  \ded t_{k_0}\}$.
+
+  Soit $\theta_0$ et $\lambda_0$ construits à partir du système résolu
+  $\Sigma$ comme dans le point~1. ci-dessus; en particulier $\theta_0,
+  \lambda_0 \models \Sigma$. Nous considérons le critère suivant:
+  \begin{quote}
+    (T)~$\theta_0 \not\models \Sigma'$, ou bien il existe une équation
+    $\forall \beta.M \qded N$ dans $\Psi$ telle que
+    \[ (M\lambda_0)[\Phi' \lambda_0'] \neq_E (N\lambda_0)[\Phi' \lambda_0']\]
+    où $\lambda_0'$ est l'unique substitution partielle telle que
+    $\theta_0, \lambda_0' \models \Sigma'$ (fait~\ref{fact:solutions_sci}).
+  \end{quote}
+  Dans cette équation comme dans la suite, les variables liées $\beta$
+  d'une équation sont lues comme des variables libres, choisies hors
+  de $\var(\Sigma,\Sigma')$; l'égalité modulo $E$ de deux termes
+  comportant de telles variables équivaut à celle de leurs instances
+  par des constantes libres fraîches
+  (proposition~\ref{prop:symb_libre}). Notons que les variables libres
+  de $M$ et $N$ sont des variables du second ordre non résolues de
+  $\Sigma$, que $\lambda_0$ envoie sur des constantes libres:
+  $M\lambda_0$ et $N\lambda_0$ sont les \emph{instances canoniques}
+  des deux membres de l'équation.
+
+  Le critère~(T) est décidable en temps polynomial dans la taille des
   systèmes $\Sigma$ et $\Sigma'$ avec oracle pour $=_E$. En effet,
   $\theta_0$, $\lambda_0$ et $\lambda_0'$ sont constructibles en temps
   polynomial (voir le fait~\ref{fact:solutions_sci}) et de tailles
   polynomiales. Enfin, l'oracle pour $=_E$ permet de vérifier en temps
-  polynomial les contraintes de $\theta,\lambda_0' \models \Sigma'$
-  ainsi que la validité de chaque équation de $\Psi$, interprétée modulo $E$ dans
-  $\Phi'\lambda_0'$.
+  polynomial les contraintes de $\theta_0,\lambda_0' \models \Sigma'$
+  ainsi que la validité de chaque équation de $\Psi$, instanciée par
+  $\lambda_0$ et interprétée modulo $E$ dans $\Phi'\lambda_0'$.
 
-  \medskip \case{Non (2) $\Rightarrow$ non (1).}  Soit $\theta_0$ et
-  $\lambda_0$ construits à partir de $\Sigma$ comme dans le
-  point~1. Par hypothèse, il existe $\lambda_0'$ tel que
-  $\theta_0,\lambda_0' \models \Sigma'$ et que pour toute équation
+  Il reste à montrer que si (T) est faux, toute solution de $\Sigma$
+  est solution de $\Sigma'$, et que si (T) est vrai, $\Sigma_0$ admet
+  une solution qui n'est pas solution de $\Sigma'$.
+
+  \medskip \case{Non (T) $\Rightarrow$ inclusion.}  Par hypothèse,
+  $\theta_0,\lambda_0' \models \Sigma'$ et pour toute équation
   $\forall \beta.M \qded N$ dans $\Psi$, on a \begin{equation}\label{eq:phiok}
-    M[\Phi'\lambda_0'] =_E N[\Phi'\lambda_0']
+    (M\lambda_0)[\Phi'\lambda_0'] =_E (N\lambda_0)[\Phi'\lambda_0']
   \end{equation}
-  
+
   Soit $\theta$ une solution
   de $\Sigma$ pour un certain $\lambda$ tel que $\theta,\lambda
   \models \Sigma$. Montrons que $\theta$ est également solution de
-  $\Sigma'$ pour un certain $\lambda'$. Quitte à renommer les
+  $\Sigma'$. Quitte à renommer les
   constantes libres utilisées pour définir $\theta_0$ et $\lambda_0$,
   dans la suite on suppose que ces constantes n'apparaissent pas
   dans l'image de $\theta$ et $\lambda$.
@@ -681,150 +737,264 @@ On a les faits suivants:
     existe une contrainte $(X_i \cded x_i) \in \calC$ telle que $\ar(X_i) < k$.
   \end{enumerate}
 
-  Soit $\lambda'$ de domaine $\var(\Sigma')$ défini par
-  $\lambda'|_\calY = \theta$ et par induction, d'après la condition de
-  régularité~(2), pour tout $1 \leq i \leq m$,
+  Dans la suite, nous convenons que $X_{m+1} = X^*$, $x_{m+1} = x$,
+  $X_{m+2} = Y^*$ et $x_{m+2} = y$, de sorte que les contraintes de
+  déductibilité de $\calC'$ sont les $X_i \cded x_i$ pour $1 \leq i
+  \leq m+2$, et que $\var(t_1,\ldots,t_{\ar(X_i)}) \subseteq
+  \{x_1,\ldots,x_{i-1}\}$ pour tout $i$.
+
+  Nous utilisons deux solutions au premier ordre de $\Sigma'$,
+  définies par induction sur $i$ d'après la condition de
+  régularité~(2) (voir la preuve du fait~\ref{fact:solutions_sci}):
+  les substitutions $\lambda'$ et $\lambda''$, de domaine
+  $\var(\Sigma')$, telles que $\lambda'|_\calY = \theta$,
+  $\lambda''|_\calY = \lambda|_\calY$ et, pour tout $1 \leq i \leq
+  m+2$,
   \[ x_i \lambda' = (X_i\theta)[t_1 \lambda',\ldots,
-  t_{\ar(X_i)}\lambda'] \]
+  t_{\ar(X_i)}\lambda'] \qquad\text{et}\qquad
+  x_i \lambda'' = (X_i\lambda)[t_1 \lambda'',\ldots,
+  t_{\ar(X_i)}\lambda''] \]
+  La substitution $\lambda''$ est ainsi la solution au premier ordre
+  de $\Sigma'$ associée à $\lambda|_\calY$ (plutôt qu'à $\theta$).
+  Nous montrons successivement que $\lambda|_\calY,\lambda'' \models
+  \Sigma'$, que les équations de $\Psi\lambda$ sont valides dans
+  $\Phi'\lambda''$, et enfin que $\lambda' =_E \lambda''$ sur
+  $\var^1(\Sigma')$, d'où $\theta,\lambda'\models\Sigma'$.
 
   Soit $\rho^2 = \{c_x \mapsto X\}_{(X \cded x) \in \calC}
   \,\uplus\,\{c_X \mapsto X\}_{X \in \var(\Sigma)-\var(\calC)}$ le
   remplacement inverse de $\lambda^2$ défini dans le point
   1.~ci-dessus, et
-  \[ \rho^1 = \{\, c \mapsto (c\rho^2\lambda) [\Phi'\lambda_0'] \,\}_{c
+  \[ \kappa = \{\, c \mapsto (c\rho^2\lambda) [\Phi'\lambda''] \,\}_{c
     \in \dom(\rho^2)} \]
+  Pour tout $c \in \dom(\rho^2)$, $c\rho^2\lambda$ est une recette
+  close ne comportant pas de constantes du domaine de $\rho^2$ (par le
+  choix de ces constantes), de sorte que $c\kappa$ est un terme clos
+  ne comportant pas non plus de telles constantes. Il s'agit du
+  remplacement <<~inverse~>> de $\lambda_0$, lu dans le cadre
+  $\Phi'\lambda''$.
 
-  Montrons par induction sur $i$ que $x_i \lambda'=_E x_i \lambda_0'
-  \rho^1$. Par stabilité de $E$ par remplacement de symboles libres
-  (proposition~\ref{prop:symb_libre}), sachant que
-  $\theta_0,\lambda_0' \models \Sigma'$ et vu la forme de $\Sigma'$
-  (initial, positif%
-% ** cette footnote n'est pas affichée... !?
-% \footnote{L'hypothèse que $\Sigma$ et $\Sigma'$
-%     sont standard{} est utilisée dans la réciproque.}
-  ), on en déduit en
-  effet immédiatement que $\theta, \lambda'\models \Sigma'$.
-
-  De la définition $x_i \lambda' = (X_i\theta)[t_1 \lambda',\ldots,
-  t_{\ar(X_i)}\lambda']$, sachant que $\theta$ est bien formée et que
-  $\var(t_1,\ldots,t_{\ar(X_i)}) \subseteq \{x_1,\ldots,x_{i-1}\}$, on
-  déduit par hypothèse d'induction:
-  \begin{eqnarray*}
-    x_i \lambda' &=& (X_i\theta)[t_1 \lambda_0' \rho^1,\ldots,
-    t_{\ar(X_i)}\lambda_0' \rho^1]\\
-    &=& (X_i\theta)[\Phi' \lambda_0'\,\rho^1]\\
-    &=& (X_i\theta)[\Phi' \lambda_0'] \,\rho^1
-  \end{eqnarray*}
-  car $X_i\theta$ ne contient pas de constantes libres du domaine de
-  $\rho^1$. D'après le lemme~\ref{lem:context_equations}, l'hypothèse
-  sur les équations de $\Psi$ (équation~\ref{eq:phiok}) et le fait que
-  $\theta,\lambda \models \Sigma$, ou plus précisément $X_i \lambda
-  \qded_{\Psi\lambda% ,E
-  } X_i\theta$, impliquent \[(X_i\theta)[\Phi' \lambda_0'] =_E
-  (X_i\lambda)[\Phi' \lambda_0'],\] d'où:
-  \[x_i \lambda' =_E (X_i\lambda)[\Phi' \lambda_0']\,\rho^1\]
-  % 
-  Or, du fait de $\lambda_0|_\calY = \sigma|_\calY \lambda^2$ et
+  Du fait de $\lambda_0|_\calY = \sigma|_\calY \lambda^2$ et
   $\lambda^2 \rho^2 = \{\}_{\dom(\lambda^2)}$, on a $\sigma|_{\calY} =
-  \lambda_0|_\calY \rho^2 = \theta_0|_\calY \rho^2$. Sachant que
-  $\sigma|_{\calY} \lambda = \lambda$, on obtient
-  \[ x_i \lambda' =_E (X_i\theta_0 \rho^2 \lambda)[\Phi' \lambda_0']\,\rho^1 \]
-  puis, par définition de $\rho^1$,
-  \begin{eqnarray*}
-    x_i \lambda' &=_E& (X_i\theta_0 \rho^1)[\Phi' \lambda_0']\,\rho^1\\
-    &=& (X_i\lambda_0)[\Phi' \lambda_0']\,\rho^1
-  \end{eqnarray*}
-  Enfin, comme $\theta_0,\lambda_0' \models \Sigma'$ et que $\Sigma'$
-  est initial, on a $\lambda_0'|_\calY = \theta_0$ et \[ x_i
-  \lambda_0' = (X_i \theta_0)[\Phi' \lambda_0'],
+  \lambda_0|_\calY \rho^2 = \theta_0 \rho^2$. Sachant que
+  $\sigma|_{\calY} \lambda = \lambda|_\calY$ (point~(v) de la
+  définition~\ref{def:solutions_sce}), on obtient pour tout $X \in
+  \calY$:
+  \begin{equation}\label{eq:lambda_rho}
+    X\lambda = (X\lambda_0)\rho^2\lambda = (X\lambda_0)\{c \mapsto
+    c\rho^2\lambda\}_{c \in \dom(\rho^2)}
+  \end{equation}
+  De même, pour toute équation $\forall \beta. M \qded N$ de $\Psi$,
+  les variables libres de $M$ et $N$ n'étant pas résolues
+  ($\supp(\sigma) \cap \var(\Psi) = \emptyset$), on a $M\lambda_0 =
+  M\lambda^2$ puis $M\lambda = (M\lambda_0)\rho^2\lambda$, et de même
+  pour $N$.
+
+  \paragraph{} Montrons par induction sur $i$ que $x_i \lambda''=_E
+  (x_i \lambda_0')\,\kappa$. Supposons la propriété établie pour tout
+  $j < i$. Comme $\var(t_1,\ldots,t_{\ar(X_i)}) \subseteq
+  \{x_1,\ldots,x_{i-1}\}$ et que les $t_k$ ne comportent pas de
+  constantes du domaine de $\rho^2$, on a $t_k\lambda'' =_E
+  (t_k\lambda_0')\,\kappa$ pour tout $k \leq \ar(X_i)$.  Posons $R =
+  X_i\lambda_0$. D'après l'équation~\ref{eq:lambda_rho}, et puisque
+  les termes $t_k\lambda''$ ne comportent pas de constantes du domaine
+  de $\rho^2$,
+  \[ x_i\lambda'' = (X_i\lambda)[\Phi'\lambda''] = (R\{c \mapsto
+  c\rho^2\lambda\}_{c})[\Phi'\lambda''] = (R[\Phi'\lambda''])\,\kappa
   \]
-  d'où finalement $x_i \lambda'=_E x_i \lambda_0' \rho^1$.
+  Par hypothèse d'induction et compatibilité de $=_E$ avec les
+  contextes, $R[\Phi'\lambda''] =_E R[\Phi'\lambda_0'\kappa]$;
+  $\kappa$ étant un remplacement de constantes libres par des termes
+  clos, la proposition~\ref{prop:symb_libre} donne
+  \[ x_i\lambda'' =_E (R[\Phi'\lambda_0'\kappa])\,\kappa =
+  (R[\Phi'\lambda_0'])\,\kappa = ((X_i\theta_0)[\Phi'\lambda_0'])\,\kappa
+  = (x_i\lambda_0')\,\kappa\]
+  où la seconde égalité vient de ce que les deux membres s'obtiennent
+  en remplaçant dans $R$ les paramètres $w_k$ par $(t_k\lambda_0')\kappa$
+  et les constantes $c$ du domaine de $\rho^2$ par $c\kappa$ (les
+  images de $\kappa$ ne comportant pas de telles constantes), et la
+  dernière de ce que $\Sigma'$ est initial et $\theta_0,\lambda_0'
+  \models \Sigma'$: $\lambda_0'|_\calY = \theta_0 = \lambda_0|_\calY$
+  et $x_i\lambda_0' = (X_i\theta_0)[\Phi'\lambda_0']$.
 
-  \medskip \case{(2) $\Rightarrow$ (1).}  Soit $\theta_0$ et
-  $\lambda_0$ construits comme précédemment à partir du système résolu
-  $\Sigma$. On a en particulier $\theta_0,\lambda_0 \models
-  \Sigma$.
+  En particulier, $t_k\lambda'' =_E (t_k\lambda_0')\,\kappa$ pour tout
+  $1 \leq k \leq k_0$.
 
-  Si $\theta_0 \not\models \Sigma'$ alors le point~(1) est clair.
+  \paragraph{} Vérifions que $\lambda|_\calY,\lambda'' \models
+  \Sigma'$. Les points~(i), (iv), (v) et~(vi) de la
+  définition~\ref{def:solutions_sce} sont vérifiés par construction,
+  $\Sigma'$ étant initial. Le système $\Sigma'$ étant positif, il ne
+  comporte pas de contrainte de différence (point~(iii)). Enfin, pour
+  toute contrainte d'égalité $s \ceqE s'$ de $\calC'$ (y compris $x
+  \ceqE y$), on a $s \lambda_0' =_E s'\lambda_0'$ puisque
+  $\theta_0,\lambda_0' \models \Sigma'$, d'où par la
+  proposition~\ref{prop:symb_libre} et ce qui précède ($\var(s,s')
+  \subseteq \{x_1,\ldots,x_{m+2}\}$):
+  \[ s\lambda'' =_E (s\lambda_0')\,\kappa =_E (s'\lambda_0')\,\kappa
+  =_E s'\lambda''\]
+  C'est ici qu'intervient l'hypothèse que $\Sigma'$ est positif: une
+  contrainte de différence satisfaite par $\lambda_0'$ ne le serait pas
+  nécessairement par $\lambda''$, le remplacement $\kappa$ pouvant
+  identifier modulo $E$ deux termes distincts.
+
+  \paragraph{} Montrons que les équations de $\Psi\lambda$ sont
+  valides dans $\Phi'\lambda''$, au sens du
+  lemme~\ref{lem:context_equations}: pour toute équation $\forall
+  \beta.M \qded N$ de $\Psi$, $(M\lambda)[\Phi'\lambda''] =_E
+  (N\lambda)[\Phi'\lambda'']$.  Le calcul précédent, appliqué à
+  $M\lambda = (M\lambda_0)\rho^2\lambda$ au lieu de $X_i\lambda$,
+  donne \[ (M\lambda)[\Phi'\lambda''] =
+  ((M\lambda_0)[\Phi'\lambda''])\,\kappa =_E
+  ((M\lambda_0)[\Phi'\lambda_0'\kappa])\,\kappa =
+  ((M\lambda_0)[\Phi'\lambda_0'])\,\kappa\] et de même pour $N$.
+  L'hypothèse~\ref{eq:phiok} et la proposition~\ref{prop:symb_libre}
+  donnent alors
+  \[ (M\lambda)[\Phi'\lambda''] =_E ((M\lambda_0)[\Phi'\lambda_0'])\,\kappa
+  =_E ((N\lambda_0)[\Phi'\lambda_0'])\,\kappa =_E (N\lambda)[\Phi'\lambda'']\]
+  Remarquons que cette validité est obtenue dans le cadre
+  $\Phi'\lambda''$ et non dans $\Phi'\lambda_0'$: l'hypothèse~(T)
+  porte sur les instances canoniques des équations, et les
+  équations de $\Psi\lambda$ ne sont pas valides en général dans
+  $\Phi'\lambda_0'$.
+
+  \paragraph{} Montrons enfin par induction sur $i$ que $x_i \lambda'
+  =_E x_i\lambda''$. Par hypothèse d'induction, $t_k\lambda' =_E
+  t_k\lambda''$ pour tout $k \leq \ar(X_i)$, d'où $x_i\lambda' =
+  (X_i\theta)[\Phi'\lambda'] =_E (X_i\theta)[\Phi'\lambda'']$. Or
+  $\theta,\lambda\models\Sigma$ donne $X_i\theta \qded_{\Psi\lambda}
+  X_i\lambda$ (point~(vi)), et les équations de $\Psi\lambda$ sont
+  valides dans $\Phi'\lambda''$: le lemme~\ref{lem:context_equations}
+  implique \[(X_i\theta)[\Phi' \lambda''] =_E (X_i\lambda)[\Phi'
+  \lambda''] = x_i\lambda''\] d'où $x_i\lambda' =_E x_i\lambda''$.
+
+  Par conséquent, $\theta,\lambda' \models \Sigma'$: les points~(i),
+  (iv), (v) et~(vi) sont vérifiés par construction de $\lambda'$,
+  $\Sigma'$ est positif, et pour toute contrainte $s \ceqE s'$ de
+  $\calC'$, $s\lambda' =_E s\lambda'' =_E s'\lambda'' =_E s'\lambda'$.
+  Ainsi $\theta \models \Sigma'$.
+
+  \medskip \case{(T) $\Rightarrow$ non-inclusion.}  Soit $\theta_0$
+  et $\lambda_0$ construits comme précédemment à partir du système
+  résolu $\Sigma$. On a $\theta_0,\lambda_0 \models \Sigma$, donc
+  $\theta_0 \models \Sigma_0$ par l'hypothèse~(a).
+
+  Si $\theta_0 \not\models \Sigma'$ alors $\theta_0$ convient.
 %
   Dans le cas contraire, $\theta_0, \lambda_0' \models \Sigma'$ pour
   un certain $\lambda_0'$, et par
   hypothèse il existe une équation $\forall \beta. M\qded N$ dans
   $\Psi$ telle que
-  \[M[\Phi' \lambda_0'] \neq_E N[\Phi'\lambda_0']\]
+  \[(M\lambda_0)[\Phi' \lambda_0'] \neq_E (N\lambda_0)[\Phi'\lambda_0']\]
+  Soit $\mu$ une substitution partielle close de domaine $\beta$
+  envoyant chaque $Z \in \beta$ sur une constante publique libre
+  fraîche de même sorte que $Z$, et posons $A_0 = M\mu\lambda_0$ et
+  $B_0 = N\mu\lambda_0$. Ce sont des recettes closes, et par
+  stabilité de $E$ par remplacement des symboles libres
+  (proposition~\ref{prop:symb_libre}), on a $A_0[\Phi'\lambda_0']
+  \neq_E B_0[\Phi'\lambda_0']$.
 
-  À partir de $\theta_0$, on construit une solution $\theta_1$ de
-  $\Sigma$ telle $\theta_1 \not\models \Sigma'$ de la manière
-  suivante. Reprenons les notations du point précédent concernant la
-  forme de $\Sigma'$. Par hypothèse, $\Sigma = \Phi;\, \Psi;\,
-  \calC;\,\calN;\,\sigma$ est standard et résolu. Ceci implique que
-  $\calC$ et $\sigma$ sont de la forme~(c):
-  \begin{quote}
-    $\calC = \calC_0 \uplus \{ X^* \cded x \}$ et $\sigma =
-    \sigma_0\{y \mapsto x,\, Y^* \mapsto X^*\}$ où $X^*,Y^*,x,y
-    \not\in \var(\Phi;\,\Psi;\,\calC_0;\,\calN;\,\sigma_0)$ (quitte à
-    inverser les rôles de $X^*$ et $Y^*$).
-  \end{quote}
-  % 
-  Soit $\theta_1$ défini par
-  \[\theta_1 = \theta_0|_{\var(\Sigma)-\{X^*,Y^*\}} \,\uplus\, \{
-  X^* \mapsto M\mu\theta_0, \;Y^* \mapsto N\mu\theta_0\}\]
-  où $\mu$ est une substitution partielle
-  close de domaine $\beta$ envoyant chaque $X \in \beta$, sur une
-  constante publique libre fraîche de même sorte que $X$.  Comme
-  $\forall \beta. M\qded N$ est dans $\Psi$ et par construction de
-  $\mu$, on a $M\mu\theta_0 \qded_{\Psi\theta_0} N\mu\theta_0$.
-  
-  Posons \[\lambda_1 = \lambda_0|_{\var(\Sigma)-\{X^*,Y^*\}}\,\uplus\,
-  \{ X^* \mapsto M\mu\theta_0,\; Y^* \mapsto M\mu\theta_0\}\] Sachant
-  que $X^*,Y^* \not\in\var(\Psi)$, on a % $\Psi\theta_0 = \Psi\theta_1$ et
-  $\Psi\lambda_1 = \Psi\lambda_0$. Par conséquent, pour tout $X \in
-  \calY-\{X^*,Y^*\}$, on a \[X\theta_1 = X\theta_0 \qded_{\Psi
-    \lambda_1} X\lambda_0 = X\lambda_1\]
-  %
-  et de plus, pour tout $X \in \{X^*,Y^*\}$, $X\theta_1
-  \qded_{\Psi\lambda_1} X\lambda_1$. D'après la forme de $\Sigma$,
-  $\theta_0,\lambda_0 \models \Sigma$ implique donc $\theta_1,\lambda_1
-  \models \Sigma$.
-   
-  Pour finir vérifions que $\theta_1 \not\models \Sigma'$. En effet,
-  par hypothèse $M[\Phi'\lambda_0'] \neqE N[\Phi'\lambda_0']$.  Or,
-  par définition, $\theta_0 = \lambda_0|_\calY = \sigma|_\calY
-  \lambda^2$ où $\lambda^2$ envoie les variables non résolues $X$ du
-  système $\Sigma$ sur des constantes publiques fraîches.  Comme
-  $\supp(\sigma) \cap \var(\Sigma) = \emptyset$, on a $M \theta_0 = M
-  \sigma \lambda^2 = M \lambda^2$. Par stabilité de $E$ par
-  remplacement des symboles libres (proposition~\ref{prop:symb_libre})
-  et par construction de $\mu$, on en déduit
-  $(M\mu\theta_0)[\Phi'\lambda_0'] \neqE
-  (N\mu\theta_0)[\Phi'\lambda_0']$, autrement dit \[
-  (X^*\theta_1)[\Phi'\lambda_0'] \neqE
-  (Y^*\theta_1)[\Phi'\lambda_0'].\]
-  
-  Par ailleurs, $\Sigma'$ étant initial et standard, il est de la forme~(a):
+  Si $M$ et $N$ sont de sorte $\tau^*_0$, posons $A = A_0$ et $B =
+  B_0$. Sinon, soit $\upsilon \neq \tau^*_0$ leur sorte; la
+  condition~(*) énoncée au début de la
+  section~\ref{sec:proc_decision} fournit un symbole libre public
+  $h_\upsilon : \upsilon \rightarrow \tau^*_0$, et l'on pose $A =
+  h_\upsilon(A_0)$ et $B = h_\upsilon(B_0)$. Dans les deux cas, $A$ et
+  $B$ sont des recettes closes de sorte $\tau^*_0$ telles que
+  \[ A[\Phi'\lambda_0'] \neq_E B[\Phi'\lambda_0']\]
+  d'après le corollaire~\ref{cor:symb_libre1} dans le second cas, la
+  sorte $\tau^*_0$ n'étant pas dégénérée. C'est le seul endroit de la
+  preuve où les symboles $h_\tau$ interviennent: sans eux, une
+  équation de $\Psi$ d'une sorte autre que $\tau^*_0$ ne pourrait pas
+  être reportée sur le couple $X^*, Y^*$.
+
+  Par hypothèse, $\Sigma_0$ est initial et standard; d'après la
+  définition~\ref{def:syst_particuliers}, il est donc de la forme~(a):
+  \[\calC_0 = \calC_{00} \uplus \{ X^* \cded x_0,\, Y^* \cded y_0,
+  \,x_0=^?_E y_0 \}\] où $X^*,Y^*,x_0,y_0 \not\in
+  \var(\Phi_0;\,\calC_{00})$.  Soit $\lambda^0$ l'unique substitution
+  partielle telle que $\theta_0,\lambda^0 \models \Sigma_0$
+  (fait~\ref{fact:solutions_sci}).
+
+  Posons \[\theta_1 = \theta_0|_{\calY-\{X^*,Y^*\}} \,\uplus\, \{
+  X^* \mapsto A, \;Y^* \mapsto B\}\] Cette substitution partielle est
+  close et bien formée, $X^*$ et $Y^*$ étant d'arité maximale $k_0$.
+  Montrons que $\theta_1 \models \Sigma_0$. Soit $\lambda_1$ de
+  domaine $\var(\Sigma_0)$ définie par $\lambda_1|_\calY = \theta_1$
+  et, par induction d'après la condition de régularité~(2) de
+  $\Sigma_0$, $x\lambda_1 = (X\theta_1)[\Phi_0\lambda_1]$ pour toute
+  contrainte $X \cded x$ de $\calC_0$. Comme $x_0, y_0
+  \not\in\var(\Phi_0)$ et que $X^*$ et $Y^*$ n'apparaissent dans
+  aucune autre contrainte, les valeurs de $\lambda_1$ sur
+  $\var^1(\Sigma_0) - \{x_0,y_0\}$ sont déterminées par
+  $\theta_1|_{\calY - \{X^*,Y^*\}} = \theta_0|_{\calY - \{X^*,Y^*\}}$
+  (voir la preuve du fait~\ref{fact:solutions_sci}), de sorte que
+  $\lambda_1$ et $\lambda^0$ coïncident sur $\var^1(\Sigma_0) -
+  \{x_0,y_0\}$. En particulier $\Phi_0\lambda_1 = \Phi_0\lambda^0$,
+  $x_0\lambda_1 = A[\Phi_0\lambda^0]$ et $y_0\lambda_1 =
+  B[\Phi_0\lambda^0]$.
+
+  Les contraintes de $\calC_{00}$ ne mentionnent ni $x_0$, ni $y_0$,
+  ni $X^*$, ni $Y^*$: elles sont satisfaites par $\lambda_1$ comme par
+  $\lambda^0$. Les contraintes $X^* \cded x_0$ et $Y^* \cded y_0$ le
+  sont par construction de $\lambda_1$. Reste la contrainte $x_0 \ceqE
+  y_0$. Par l'hypothèse~(b) appliquée à $\theta_0,\lambda_0 \models
+  \Sigma$, on a $(M\lambda_0)[\Phi_0\lambda_0] =_E
+  (N\lambda_0)[\Phi_0\lambda_0]$, d'où, en instanciant les variables
+  $\beta$ par $\mu$ et en appliquant éventuellement $h_\upsilon$,
+  $A[\Phi_0\lambda_0] =_E B[\Phi_0\lambda_0]$. Or, par
+  l'hypothèse~(a) et l'unicité de $\lambda^0$, $\lambda_0$ coïncide
+  modulo $E$ avec $\lambda^0$ sur $\var^1(\Sigma_0)$; par conséquent
+  \[ x_0\lambda_1 = A[\Phi_0\lambda^0] =_E A[\Phi_0\lambda_0] =_E
+  B[\Phi_0\lambda_0] =_E B[\Phi_0\lambda^0] = y_0\lambda_1\]
+  Ainsi $\theta_1,\lambda_1 \models \Sigma_0$.
+
+  Pour finir vérifions que $\theta_1 \not\models \Sigma'$.
+  Le système $\Sigma'$ étant initial et standard, il est de la forme~(a):
   \[\calC' = \calC'_0 \uplus \{ X^* \cded
   x',\, Y^* \cded y', \,x'=^?_E y' \}\] où $X^*,Y^*,x',y' \not\in
-  \var(\Phi;\,\Psi;\,\calC_0;\,\calN;\,\sigma)$.
-  
+  \var(\Phi';\,\calC'_0)$.
+
   Supposons par contradiction que $\theta_1,\lambda_1' \models
-  \Sigma'$.  Du fait que $X^*$ et $Y^*$ sont d'arité maximale $k_0$,
+  \Sigma'$. Comme ci-dessus, du fait que $x',y' \not\in\var(\Phi')$
+  et que $X^*$ et $Y^*$ n'apparaissent dans aucune autre contrainte,
   les valeurs de $\lambda_1'$ sur $\var^1(\Sigma')-\{x',y'\}$ sont
   déterminées par la solution partielle
-  $\theta_1|_{\calY-\{X^*,Y^*\}}=\theta_0|_{\calY-\{X^*,Y^*\}}$ (voir la preuve du
-  fait~\ref{fact:solutions_sci}).
-  % 
+  $\theta_1|_{\calY-\{X^*,Y^*\}}=\theta_0|_{\calY-\{X^*,Y^*\}}$.
+  %
   Ainsi, \[\lambda_0'|_{\var^1(\Sigma')-\{x',y'\}}
   = \lambda_1'|_{\var^1(\Sigma')-\{x',y'\}}\] et par conséquent,
-  $\Phi'\lambda_1'= \Phi'\lambda'_0$ du fait de $x',y' \not \in
-  \var(\Phi')$.  On en déduit
-  \[ x' \lambda_1' = (X^*\theta_1)[\Phi'\lambda_1'] =
-  (X^*\theta_1)[\Phi'\lambda_0'] \neqE (Y^*\theta_1)[\Phi'\lambda_0']
-  = (Y^*\theta_1)[\Phi'\lambda_1'] = y'\lambda_1'\]
-  % 
+  $\Phi'\lambda_1'= \Phi'\lambda'_0$.  On en déduit
+  \[ x' \lambda_1' = A[\Phi'\lambda_1'] =
+  A[\Phi'\lambda_0'] \neqE B[\Phi'\lambda_0']
+  = B[\Phi'\lambda_1'] = y'\lambda_1'\]
+  %
   Ainsi, la contrainte $x' \ceqE y'$ n'est pas satisfaite par
   $\lambda_1'$ et $\theta_1 \not \models \Sigma'$.
 %   n'est pas solution de~$\Sigma'$.
 \end{dem}
+
+\begin{rem}
+  Dans le second cas de la preuve, la solution $\theta_1$ exhibée est
+  une solution de $\Sigma_0$ et non, en général, de $\Sigma$. En
+  effet, $\Sigma$ est de la forme~(c) de la
+  définition~\ref{def:syst_particuliers}, et une solution
+  $\theta,\lambda \models \Sigma$ doit vérifier $X^*\lambda
+  \ded_{\Phi\lambda} x\lambda$ avec $x\lambda$ en forme $\calR$-normale
+  (puisque $x \in \calN$), ainsi que $X^*\theta \qded_{\Psi\lambda}
+  X^*\lambda$. Or les deux membres d'une équation de $\Psi$ ne
+  calculent pas nécessairement, dans $\Phi\lambda_0$, une valeur en
+  forme normale: c'est le cas de l'équation $\dec(w_1,w_2) \qded w_3$
+  qu'enregistre la règle \Discard{} (table~\ref{tab:proc_rules2}) à
+  partir de la règle d'environnement $w_3 \ded \dec(\enc(n,k),k)$
+  lorsque $w_1 \ded \enc(n,k)$ et $w_2 \ded k$ sont dans $\Phi$. Une
+  telle équation peut être réfutée par un système $\Sigma'$ dont
+  toute solution de $\Sigma$ est pourtant solution: le critère~(T) ne
+  caractérise donc pas l'inclusion des solutions de $\Sigma$ dans
+  celles de $\Sigma'$, mais seulement celle des solutions de
+  $\Sigma_0$, et c'est pourquoi l'énoncé du point~2 fait intervenir
+  le système initial $\Sigma_0$ et la correction des équations de
+  $\Psi$ par rapport à $\Phi_0$.
+\end{rem}
 
 \subsection{Principe de la procédure}\label{subsec:principe}
 
@@ -861,8 +1031,12 @@ Alors un tel système de règles procure un semi-algorithme pour tester la
 non-inclusion des solutions de deux systèmes initiaux standard{}
 $\Sigma_0$ et $\Sigma_1$ ($\Sigma_1$ positif): il suffit
 d'énumérer les systèmes de contraintes résolus $\Sigma$ accessibles
-depuis $\Sigma_0$, et d'appliquer la procédure de la
-proposition~\ref{prop:syst_resolus} à chaque $\Sigma$ et $\Sigma_1$.
+depuis $\Sigma_0$, et d'appliquer le critère du point~2 de la
+proposition~\ref{prop:syst_resolus} à chaque couple $(\Sigma,
+\Sigma_1)$, la correction des règles fournissant les hypothèses de ce
+point. Si le critère est vrai pour l'un des $\Sigma$, les solutions
+de $\Sigma_0$ ne sont pas incluses dans celles de $\Sigma_1$; s'il
+est faux pour tous, elles le sont, par complétude.
 
 Enfin, si la relation $\Longrightarrow$ est à branchement fini
 et termine, alors par le lemme de K\"onig, le nombre
@@ -1026,19 +1200,7 @@ suivante.
 
 %\newcommand{\free}{\operatorname{free}}
 
-\newcommand{\Project}{{\bf Project}}
-\newcommand{\Imitate}{{\bf Imitate}}
-\newcommand{\Coalesce}{{\bf Coalesce}}
-\newcommand{\Fail}{{\bf Fail}}
-\newcommand{\Narrowing}{{\bf Narrowing}}
-\newcommand{\Constrain}{{\bf Constrain}}
-\newcommand{\Contextb}[1]{{\bf Context-#1}}
-% \newcommand{\Contextb}[1]{\mbox{\bf Context-#1}}
-\newcommand{\Relate}{{\bf Relate}}
-\newcommand{\Discard}{{\bf Discard}}
-\newcommand{\Finalize}[1]{{\bf Finalize-#1}}
-%\newcommand{\Normcontexts}{{\bf Normalize-contexts}}
-\newcommand{\Normfreevars}{{\bf Normalize-free-variables}}
+% (les macros des noms de règles sont définies en tête du chapitre)
 
 \newcommand{\sst}{\st_{\neq}}
 
@@ -7529,9 +7691,11 @@ chapitre dans la proposition suivante.
   \medskip
   \case{2.} Supposons qu'il existe $\theta$ et $\lambda_2$ vérifiant
   les conditions données. Dans le cas~(b), en utilisant la même
-  construction que dans la preuve de
-  proposition~\ref{prop:syst_resolus} (cas (2)$\Rightarrow$(1))
-  du fait que les systèmes sont standard, on en déduit
+  construction que dans la preuve de la
+  proposition~\ref{prop:syst_resolus} (cas (T)~$\Rightarrow$
+  non-inclusion: les recettes $M$ et $N$, rendues de sorte $\tau^*_0$
+  par un symbole $h_\tau$ si nécessaire, sont reportées sur le couple
+  $X^*$, $Y^*$), du fait que les systèmes sont standard, on en déduit
   l'existence de $\theta'$ tel que $\theta' \models \Sigma_1$ et
   $\theta' \not\models \Sigma_2$. Le cas~(a) est évident.
    
@@ -7544,20 +7708,25 @@ chapitre dans la proposition suivante.
   \Sigma$.
 
   À nouveau par l'analyse de la terminaison (proposition~\ref{prop:terminaison}),
-  on a $|\Sigma|^1_{\st} \leq f(|\Sigma_1|^1_{\st})$. De plus, d'après la
-  construction donnée dans la preuve de la
-  proposition~\ref{prop:syst_resolus}, on en déduit l'existence de
-  $\theta$ et $\lambda$ vérifiant les propriétés suivantes:
+  on a $|\Sigma|^1_{\st} \leq f(|\Sigma_1|^1_{\st})$. De plus, soit
+  $\theta$ et $\lambda$ la solution canonique de $\Sigma$ construite
+  dans la preuve de la proposition~\ref{prop:syst_resolus}
+  (point~1). Comme $\theta_0 \models \Sigma$ et $\theta_0 \not\models
+  \Sigma_2$, les solutions de $\Sigma$ ne sont pas incluses dans
+  celles de $\Sigma_2$, et le critère~(T) de cette proposition est
+  donc vrai pour le couple $(\Sigma,\Sigma_2)$ (cas <<~non (T)
+  $\Rightarrow$ inclusion~>>). On en déduit que $\theta$ et $\lambda$
+  vérifient les propriétés suivantes:
   \begin{itemize}
   \item $\theta,\lambda \models \Sigma$;
   \item $|\var^1(\Sigma_1)\,\lambda|_{\st}  \leq  f(|\Sigma_1|^1_{\st})$;
   \item si $\theta \models \Sigma_2$ alors il existe une équation
     $\forall \beta.M \qded N$ dans $\Psi$ telle que
-    \[ M[\Phi \lambda_2] \neq_E N[\Phi \lambda_2]\] où $\lambda_2$
+    \[ (M\lambda)[\Phi_2 \lambda_2] \neq_E (N\lambda)[\Phi_2 \lambda_2]\] où $\lambda_2$
     est l'unique substitution partielle telle que $\theta, \lambda_2
-    \models \Sigma$.
+    \models \Sigma_2$.
   \end{itemize}
-  % 
+  %
   Par la propriété de correction (proposition~\ref{prop:correction}),
   notamment concernant les équations de $\Psi$, on obtient donc pour
   un certain $\lambda_1$ tel que
@@ -7565,7 +7734,7 @@ chapitre dans la proposition suivante.
   \begin{itemize}
   \item $\theta,\lambda_1 \models^\sharp \Sigma_1$;
   \item $|\var^1(\Sigma_1)\,\lambda_1|_{\st}  \leq  f(|\Sigma_1|^1_{\st})$;
-  \item si $\theta_1 \models \Sigma_2$ alors il existe $M$ et $N$ tels que
+  \item si $\theta \models \Sigma_2$ alors il existe $M$ et $N$ tels que
     \[M[\Phi_1 \lambda_1] =_E N[\Phi_1 \lambda_1] \text{ et } M[\Phi_2
     \lambda_2] \neq_E N[\Phi_2 \lambda_2]\] où $\lambda_2$ est
     l'unique substitution partielle telle que $\theta, \lambda_2
