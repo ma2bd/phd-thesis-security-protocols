@@ -1475,36 +1475,33 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 
 /-- **A phase of the four rules the search does not prune is not `unsat`** once its recursion at
 some `Discard`-run end is not. -/
-theorem phaseFour_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv F Γ)
+theorem phaseFour_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E fuel Γ) {Θ Δ₁ Γ₂ : XSystem S α ι} (hΘ : Θ ∈ mainSteps₄ fuel R₀ Γ)
     (hΔ₁ : Δ₁ ∈ preSat fuel Θ) (hsub : subsumesTest Γ Δ₁ = false) (hΓ₂ : Γ₂ ∈ discardAll Δ₁)
-    (hrec : ∀ (hinv : SearchInv F Γ₂)
+    (hrec : ∀ (hinv : SearchInv R₀ F Γ₂)
       (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
       (rec Γ₂ hinv hlt).1 ≠ .unsat) :
     (phaseFour D Γ hΓ rec).1 ≠ .unsat := by
   unfold phaseFour
   refine Ver.joinOver_ne_unsat_of_mem hΘ ?_
   dsimp only
+  refine Ver.joinOver_ne_unsat_of_mem hΔ₁ ?_
+  dsimp only
   split
-  case isTrue hknow =>
-    refine Ver.joinOver_ne_unsat_of_mem hΔ₁ ?_
-    dsimp only
-    split
-    case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
-    case isFalse =>
-      refine Ver.joinOver_ne_unsat_of_mem hΓ₂ ?_
-      exact hrec _ _
-  case isFalse => simp [Ver.silent]
+  case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
+  case isFalse =>
+    refine Ver.joinOver_ne_unsat_of_mem hΓ₂ ?_
+    exact hrec _ _
 
 /-- **And a `Context-1` phase the search does not prune is not `unsat`** either — neither at the
 pre-resolved system nor at the cut — once its recursion at some end of a run respecting clause (3)
-is not: where it does not descend, it answers `stuck`. -/
-theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv F Γ)
+is not. -/
+theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E fuel Γ) {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ Δ₁ Γ₂ : XSystem S α ι}
     (hx : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ) (hΔ₁ : Δ₁ ∈ preSat fuel Θ)
     (hsub : subsumesTest Γ Δ₁ = false) (hpol : policyPrune Γ (xFrameList c₁).length Δ₁ = false)
     (hΓ₂ : Γ₂ ∈ policyAll (xFrameList c₁).length Δ₁)
-    (hrec : ∀ (hinv : SearchInv F Γ₂)
+    (hrec : ∀ (hinv : SearchInv R₀ F Γ₂)
       (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
       (rec Γ₂ hinv hlt).1 ≠ .unsat) :
     (phaseCtx₁ D Γ hΓ rec).1 ≠ .unsat := by
@@ -1521,11 +1518,7 @@ theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ :
     case isFalse =>
       refine Ver.joinOver_ne_unsat_of_mem hΓ₂ ?_
       unfold ctx₁End
-      split
-      · split
-        · exact hrec _ _
-        · simp [Ver.silent]
-      · exact hrec _ _
+      exact hrec _ _
 
 /-- **The induction**: a literal chain of `n` phases to a resolved system, from a system of a list
 closed under `Discard` steps — `discardAll Δ`, or `policyAll k Δ` after a `Context-1` step — puts a
@@ -1539,7 +1532,7 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
       (∀ {Γ' Γ'' : XSystem S α ι}, P Γ' → Γ'' ∈ discardAll Γ' → P Γ'') →
       ∀ {Γ' Λ : XSystem S α ι}, P Γ' → Lit fuel R₀ n Γ' Λ →
         XResolved E.toRules (renClosureInj R₀.toRules) Λ →
-        ∃ Γ'' : XSystem S α ι, P Γ'' ∧ ∀ hinv : SearchInv F Γ'',
+        ∃ Γ'' : XSystem S α ι, P Γ'' ∧ ∀ hinv : SearchInv R₀ F Γ'',
           (decideFrom D E fuel Γ'' hinv).1 ≠ .unsat := by
   intro n
   induction n with
@@ -1608,20 +1601,18 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
 derive a resolved system from the start. -/
 theorem decideSys_unsat (D : TermData R₀ F)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules)
-    {Γ₀ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀)
-    (h : decideSys D E fuel Γ₀ hok hav = .unsat) {Λ : XSystem S α ι}
+    {Γ₀ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
+    (h : decideSys D E fuel Γ₀ hok hav hpre htot hpf = .unsat) {Λ : XSystem S α ι}
     (hstd : XStdEnum fuel R₀ Γ₀ Λ) (hres : XResolved E.toRules (renClosureInj R₀.toRules) Λ) :
     False := by
   rw [decideSys] at h
-  split at h
-  case isFalse => exact absurd h (by simp)
-  case isTrue hpre =>
-    obtain ⟨Γ₁, hΓ₁, n, Λ', hlit, hren⟩ := exists_lit_of_xStdEnum hstd (XRenEq.refl ∅ Γ₀)
-    have hres' : XResolved E.toRules (renClosureInj R₀.toRules) Λ' :=
-      (xSubsumes_of_renEq_subN hren (XSubN.refl Λ)).resolved hres
-    obtain ⟨Γ'', hΓ'', hne⟩ := exists_ne_unsat_of_lit D hvarsR hconf n
-      (P := (· ∈ discardAll Γ₀)) (fun h h' => discardAll_trans h h') hΓ₁ hlit hres'
-    exact Ver.joinOver_ne_unsat_of_mem hΓ'' (hne _) h
+  obtain ⟨Γ₁, hΓ₁, n, Λ', hlit, hren⟩ := exists_lit_of_xStdEnum hstd (XRenEq.refl ∅ Γ₀)
+  have hres' : XResolved E.toRules (renClosureInj R₀.toRules) Λ' :=
+    (xSubsumes_of_renEq_subN hren (XSubN.refl Λ)).resolved hres
+  obtain ⟨Γ'', hΓ'', hne⟩ := exists_ne_unsat_of_lit D hvarsR hconf n
+    (P := (· ∈ discardAll Γ₀)) (fun h h' => discardAll_trans h h') hΓ₁ hlit hres'
+  exact Ver.joinOver_ne_unsat_of_mem hΓ'' (hne _) h
 
 end Search
 

@@ -8562,14 +8562,17 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    (`exists_xPrecOf_xVnps_of_step`): every constraint `Project` can fire on has arity below
    `maxpar(M'σ')`, so the added recipe is legal at none of them; and finding 162's repair must be
    read at the **pre-resolved** system, not at the end of the `Discard` run, the equality of the
-   third component descending to it (`Discard` lowers no level, `xLevelSum_le_discard`). What the
-   search reports: `stuck` exactly where clause (3) names no rule at the cut with the three
-   components unmoved — never on the examples — so the claim is what separates the decision from an
-   unconditional verdict. Two ways to close it: prove the claim in general, with a replay invariant
-   on the records of an instantiated variable's constraint (new material); or prove it under the
-   convention, the search deciding the common matcher (`ctxMatches`) and staying `stuck` only in
-   the no-matcher case. Found while sizing layer 6e's last step after replacing `hadded` by the
-   clause (`PLAN-TOOL.md`, 6e, fourth step).
+   third component descending to it (`Discard` lowers no level, `xLevelSum_le_discard`). The
+   search used to report `stuck` exactly where clause (3) named no rule at the cut with the three
+   components unmoved — never on the examples. **Closed by proving the claim in general**, without
+   the convention (`exists_xDiscardable_context₁`, `Procedure/Discardable.lean`), under the
+   hypothesis finding 164 shows necessary: the "unless" above disappears because the value is read
+   at the system **without** the added rule, where `lem:secrets` holds along an `A`-free replay of
+   `lem:inv_deduc_local`(1) (`Procedure/CutReplay.lean`: `Project` never uses the added rule, by the
+   reason this check found) and the exactness of the secrets' image then puts the value, when it is
+   a secret there, at a source secret's level; the case where the added recipe needs no parameter at
+   all is the parameter-free invariant (`XParFreePub`, `Procedure/ParFree.lean`). Found while sizing
+   layer 6e's last step after replacing `hadded` by the clause (`PLAN-TOOL.md`, 6e, fourth step).
 
 164. **`lem:term_princ` is false when a closed right-hand side of `ℛ` carries a private symbol —
    a case the thesis explicitly admits — and the claim its `Context-1` case rests on, that the
@@ -8594,8 +8597,9 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    thesis' argument goes through. The development takes the first paper's restriction back as an
    explicit, tool-checked hypothesis: every closed right-hand side of `ℛ` is a public term
    (`PubRhs`, `pubRhsTest`), and the tool refuses an input outside it as it refuses one without the
-   subterm property. Under it the claim is true in general, with no convention on the unifier
-   (finding 163): see `PLAN-TOOL.md`, 6e, for the proof the development makes.
+   subterm property. Under it the claim is proved in general, with no convention on the unifier
+   (finding 163; `exists_xDiscardable_context₁`, `Procedure/Discardable.lean`), and the verdict
+   `stuck` is gone from the decision: see `PLAN-TOOL.md`, 6e, for the proof the development makes.
 
 ## Plan for the rest, and what the encoding should let us cut
 

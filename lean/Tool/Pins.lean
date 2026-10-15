@@ -65,8 +65,8 @@ namespace Tool
 
 -- **A third name, with a ciphertext and its key published**: `Context-1` learns to decrypt, a
 -- second `Context-1` would add the decryption rule again, and clause (3) of the thesis' standard
--- derivations discards the copy first — the phase is pruned at the cut (`policyPrune`), where the
--- decision was stuck before. Every derivation ends or is pruned: unsatisfiable.
+-- derivations discards the copy first — the phase is pruned at the cut (`policyPrune`). Every
+-- derivation ends or is pruned: unsatisfiable.
 /-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
 #guard_msgs in
 #eval match parseProblem
@@ -115,13 +115,13 @@ verdict comes after. Any assumption added back to it breaks this pin. -/
 /--
 info: @not_sol_of_decideTool_unsat : ∀ {fuel : ℕ} {R₀ : List (Preliminaires.Rule sig var)}
   {Γ₀ : Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
-  {hsub : Compute.subtermPropertyTest R₀ = true},
+  {hsub : Compute.subtermPropertyTest R₀ = true} {hpub : Compute.pubRhsTest R₀ = true},
   Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
     Preliminaires.Terminating (Compute.RuleList.toRules R₀) →
       (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
           ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) →
         (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
-          decideTool fuel R₀ Γ₀ hwf hsub = Compute.Verdict.unsat →
+          decideTool fuel R₀ Γ₀ hwf hsub hpub = Compute.Verdict.unsat →
             ¬∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ
 -/
 #guard_msgs (whitespace := lax) in

@@ -288,4 +288,128 @@ theorem xTermSide_context₁_of_prem {R : Rules S α} (i : ι) {Γ₁ Γ₂ Δ �
 
 end ContextSide
 
+/-! ## The four main rules that add no environment rule keep their count
+
+What the search used to test at run time (`xKnowSize Θ ≤ xKnowSize Γ`, the stopping condition's
+reading at the pre-resolved system being for the rules that add no rule) is a theorem about the
+enumerators: `Relate` appends a constraint, an equation and a normalisation condition, `Constrain`
+retires an equality constraint for records and a condition, `Narrowing` replaces nodes and appends
+conditions and records, and `Context-2` inserts a rule-free block. -/
+
+section KnowSize
+
+/-- `Narrowing`'s normalisation conditions are no rules. -/
+theorem xKnowSize_xNorms (ρ : ElemRepl S α) : xKnowSize (xNorms (ι := ι) ρ) = 0 := by
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  rw [xNorms, List.mem_ofFn] at hit
+  obtain ⟨j, rfl⟩ := hit
+  simp [XItem.isKnow]
+
+theorem xKnowSize_le_of_mem_stepRelate [Fresh S α] [DecidableEq (Sigma α)] [Fintype ι]
+    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepRelate Γ) : xKnowSize Δ ≤ xKnowSize Γ := by
+  rw [stepRelate, List.mem_flatMap] at h
+  obtain ⟨itR, -, h⟩ := h
+  cases itR with
+  | know M t =>
+    rw [relateAt_know, List.mem_singleton] at h
+    subst h
+    rw [xKnowSize_append, xKnowSize_cons_of_not_know rfl, xKnowSize_cons_of_not_know rfl,
+      xKnowSize_cons_of_not_know rfl, xKnowSize_nil]
+    omega
+  | _ => exact absurd h (by simp [relateAt])
+
+theorem xKnowSize_le_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq S.Op]
+    [Inhabited ι] {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain fuel Γ) :
+    xKnowSize Δ ≤ xKnowSize Γ := by
+  rw [stepConstrain_eq, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  rw [hΓ]
+  obtain ⟨Γ₁, it, Γ₂⟩ := s
+  cases it with
+  | eq u v =>
+    dsimp only at h
+    cases hu : unifyT fuel (eqnOf u v) [] with
+    | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
+    | outOfFuel => rw [constrainAt_outOfFuel hu] at h; exact absurd h (by simp)
+    | success σ =>
+      rw [constrainAt_success hu] at h
+      split at h
+      case isFalse => exact absurd h (by simp)
+      case isTrue =>
+        rw [List.mem_singleton] at h
+        subst h
+        rw [xKnowSize_append (Γ := xSubstFo _ _), xKnowSize_records, xKnowSize_substFo,
+          xKnowSize_append, xKnowSize_append, xKnowSize_cons_of_not_know rfl, xKnowSize_nil,
+          xKnowSize_append, xKnowSize_cons_of_not_know rfl]
+        dsimp only
+        omega
+  | _ => exact absurd h (by simp)
+
+theorem xKnowSize_le_of_mem_narrowOne [DecidableEq S.Srt] [DecidableEq S.Op]
+    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] {fuel : Nat} {Γ Δ : XSystem S α ι}
+    {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)} (h : Δ ∈ narrowOne fuel Γ ρ l) :
+    xKnowSize Δ ≤ xKnowSize Γ := by
+  cases hu : unifyT fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
+  | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
+  | outOfFuel => rw [narrowOne_outOfFuel hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [narrowOne_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue =>
+      rw [List.mem_singleton] at h
+      subst h
+      rw [xKnowSize_append (Γ := xSubstFo _ _), xKnowSize_records, xKnowSize_substFo,
+        xKnowSize_append, xKnowSize_of_narrows (forall₂_narrowSys ρ Γ), xKnowSize_xNorms]
+      omega
+
+theorem xKnowSize_le_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op]
+    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Fresh S α] {R₀ : RuleList S α}
+    {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow fuel R₀ Γ) :
+    xKnowSize Δ ≤ xKnowSize Γ := by
+  rw [stepNarrow, List.mem_flatMap] at h
+  obtain ⟨p, -, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨q, -, h⟩ := h
+  obtain ⟨υ₀, l₀, r₀⟩ := p
+  obtain ⟨υ, t⟩ := q
+  cases t with
+  | var x => exact absurd h (by simp [narrowAt])
+  | app f hf args =>
+    subst hf
+    by_cases hsort : υ₀ = S.resSort f
+    · subst hsort
+      rw [narrowAt_app] at h
+      split at h
+      case isFalse => exact absurd h (by simp)
+      case isTrue => exact xKnowSize_le_of_mem_narrowOne h
+    · rw [narrowAt_of_ne fuel Γ rfl args hsort] at h
+      exact absurd h (by simp)
+
+theorem xKnowSize_le_of_mem_stepContext₂ [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
+    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
+    [Fintype ι] [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ fuel R₀ Γ) : xKnowSize Δ ≤ xKnowSize Γ := by
+  obtain ⟨Γ₁, Γ₂, τ₀, l, r, d, ctx', rcp, tv, Ys, μ, xs, rfl, -, rfl, -⟩ := stepContext₂_prem h
+  rw [xKnowSize_append (Γ := xSubstFo _ _), xKnowSize_records, xKnowSize_substFo,
+    xKnowSize_append, xKnowSize_append, xKnowSize_append, Decomp.block₂, xKnowSize_append,
+    xKnowSize_append, xKnowSize_constraints, xKnowSize_norms, xKnowSize_cons_of_not_know rfl,
+    xKnowSize_nil]
+  omega
+
+/-- **The four enumerators add no rule.** -/
+theorem xKnowSize_le_of_mem_mainSteps₄ [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
+    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
+    [Fintype ι] [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat} {Γ Θ : XSystem S α ι}
+    (h : Θ ∈ mainSteps₄ fuel R₀ Γ) : xKnowSize Θ ≤ xKnowSize Γ := by
+  rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append] at h
+  rcases h with ((h | h) | h) | h
+  · exact xKnowSize_le_of_mem_stepConstrain h
+  · exact xKnowSize_le_of_mem_stepNarrow h
+  · exact xKnowSize_le_of_mem_stepRelate h
+  · exact xKnowSize_le_of_mem_stepContext₂ h
+
+end KnowSize
+
 end Compute

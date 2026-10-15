@@ -4,6 +4,7 @@ import Compute.SubsumeTest
 import Compute.Names
 import Compute.Complete
 import Procedure.Progress
+import Procedure.DiscardPhase
 
 /-!
 # The decision: a total search over §4.5's measure
@@ -45,19 +46,19 @@ where the derivation is built. The verdicts of a list are joined **in order and 
 derivations up to the first resolved system and only an unsatisfiable one the whole space. `unsat`
 says every phase was explored or pruned — the claim that the system has no solution rests on layer
 6b. `outOfFuel` is the rewriting oracle's third value: the unifier always answers (`unifyT`), so
-only `resolvedTest?` can run dry. And `stuck` is where §4.5's
-`Context-1` case asks for something the search cannot see established. The case asks it only when
-the **first three components** of the measure have not moved across the phase, and the search
-computes them (`narrFinset`, `cCount`, `levelSumTest`: `Compute/NarrTest.lean`,
-`Compute/LevelTest.lean`): when one dropped, the measure dropped and the search recurses; when none
-did, the case reads one thing more — that the rule standing at the block's cut is one the thesis'
-clause (3) discards first, its recipe not a variable and `Discard` able to remove it
-(`policyCut`): the `Discard` run then removes it first (`policyAll`), the source must not subsume
-the pre-resolved system without it (`policyPrune`), and every rule left at the end is an old rule's
-image. The search is `stuck` only when no such rule stands at the cut: the thesis closes that by
-its claim that the added rule is then discardable, which the development does not prove
-(`PLAN-TOOL.md`, layer 6e). A `stuck` verdict claims nothing; it marks a case the formalisation has
-not closed.
+only `resolvedTest?` can run dry. There is no fourth verdict: §4.5's `Context-1` case asks, when the
+**first three components** of the measure have not moved across the phase — which the search
+computes (`narrFinset`, `cCount`, `levelSumTest`: `Compute/NarrTest.lean`,
+`Compute/LevelTest.lean`) — that the rule standing at the block's cut be one the thesis' clause (3)
+discards first, its recipe not a variable and `Discard` able to remove it (`policyCut`); the
+`Discard` run then removes it first (`policyAll`), the source must not subsume the pre-resolved
+system without it (`policyPrune`), and every rule left at the end is an old rule's image. That a
+rule the clause names does stand at the cut is a theorem (`exists_xDiscardable_of_context₁Prem`,
+`Procedure/DiscardPhase.lean`), proved under the explicit hypothesis that every closed right-hand
+side of the rules is public (`PubRhs`, a field of `TermData` the tool decides), and
+`policyCut_eq_some_of_context₁Data` is its reading at the search's data — so the branch the search
+used to answer `stuck` at is empty. The invariants that theorem reads at the source — total
+stratification and the parameter-free invariant — travel with `SearchInv`.
 -/
 
 namespace Compute
@@ -74,22 +75,17 @@ section Verdict
 inductive Verdict (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
   | /-- A resolved system a standard derivation reaches. -/
     found (Λ : XSystem S α ι) : Verdict S α ι
-  | /-- Every phase explored or pruned, none stuck, no oracle out of fuel. -/
+  | /-- Every phase explored or pruned, no oracle out of fuel. -/
     unsat : Verdict S α ι
-  | /-- A `Context-1` phase whose readings the search could not establish. -/
-    stuck : Verdict S α ι
   | /-- The rewriting oracle ran dry somewhere. -/
     outOfFuel : Verdict S α ι
 
-/-- **Two verdicts combined**: a resolved system wins, `unsat` is neutral, and `stuck` beats
-`outOfFuel` — both say the search cannot claim unsatisfiability, and `stuck` names the open case. -/
+/-- **Two verdicts combined**: a resolved system wins, `unsat` is neutral, and `outOfFuel` says the
+search cannot claim unsatisfiability. -/
 def Verdict.join : Verdict S α ι → Verdict S α ι → Verdict S α ι
   | .found Λ, _ => .found Λ
   | .unsat, v => v
-  | .stuck, .found Λ => .found Λ
-  | .stuck, _ => .stuck
   | .outOfFuel, .found Λ => .found Λ
-  | .outOfFuel, .stuck => .stuck
   | .outOfFuel, _ => .outOfFuel
 
 /-- A combined verdict exhibits a system only if one of the two did. -/
@@ -627,6 +623,10 @@ structure TermData (R₀ : RuleList S α) (F : Set (Sigma α)) : Type where
   subt : SubtermProperty R
   /-- And so has the input, which the `Narrowing` reading asks of it directly. -/
   subt₀ : SubtermProperty R₀.toRules
+  /-- Every closed right-hand side of the input is a public term (`PubRhs`): the hypothesis under
+  which the rule a `Context-1` step adds is discardable at the phase's end (`PLAN-CH4.md`, finding
+  164). -/
+  pubRhs : PubRhs R₀.toRules
   /-- The constants are closed. -/
   cst : ∀ τ : S.Srt, (Cst τ).varFinset = ∅
   /-- The copy has the input's closure, so the enumerators' steps are steps over it. -/
@@ -636,15 +636,21 @@ structure TermData (R₀ : RuleList S α) (F : Set (Sigma α)) : Type where
   /-- And the supply avoids it. -/
   avoid : FreshAvoids F
 
-/-- **What the search carries from system to system**: §4.5's bundle, pre-resolvedness, and no name
-of the avoided set. -/
-structure SearchInv (F : Set (Sigma α)) (Γ : XSystem S α ι) : Prop where
+/-- **What the search carries from system to system**: §4.5's bundle, pre-resolvedness, no name of
+the avoided set, and the two invariants the `Context-1` case's discardability reads at the source —
+total stratification (Proposition 4.28) and the parameter-free invariant, read at the input's
+closure, which is the data's. -/
+structure SearchInv (R₀ : RuleList S α) (F : Set (Sigma α)) (Γ : XSystem S α ι) : Prop where
   /-- `XSysOk`. -/
   ok : XSysOk Γ
   /-- Pre-resolved, as every system a main rule fires on is. -/
   pre : XPreResolved Γ
   /-- Clear of the avoided names. -/
   avoid : XAvoids F Γ
+  /-- Every environment rule totally stratified. -/
+  tot : XTotStratSys Γ
+  /-- Every parameter-free recipe has a closed public value in normal form. -/
+  pf : XParFreePub (renClosureInj R₀.toRules) Γ
 
 end Data
 
@@ -683,23 +689,32 @@ theorem xPhaseResvd_of_sat (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ' : XS
   disc := discardAll_resvdRun D.resvd hΔ'
     (preSat_avoids D.avoid hΔ (xAvoids_of_names D.avoid hΓ (mainSteps_names hΘ)))
 
-/-- **And the invariants travel along it.** -/
+/-- **And the invariants travel along it**: total stratification is restored at the pre-resolved
+system by every main rule (`xTotStratSys_phase`), and the parameter-free invariant is kept by every
+rule under `PubRhs` (`XParFreePub.mainStep`). -/
 theorem SearchInv.phase (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ' : XSystem S α ι}
-    (hΓ : SearchInv F Γ) (hΘ : Θ ∈ mainSteps fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ)
-    (hΔ' : Δ' ∈ discardAll Δ) : SearchInv F Δ' where
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ)
+    (hΔ' : Δ' ∈ discardAll Δ) : SearchInv R₀ F Δ' where
   ok := ((hΓ.ok.mainStep (mainSteps_sound hΘ)).preStar (preSat_sound hΔ).1).discardStar
     (discardAll_sound hΔ')
   pre := xPreResolved_of_discardStar (discardAll_sound hΔ') (preSat_sound hΔ).2
   avoid := discardAll_avoids hΔ'
     (preSat_avoids D.avoid hΔ (xAvoids_of_names D.avoid hΓ.avoid (mainSteps_names hΘ)))
+  tot := xTotStratSys_of_discardStar
+    ((hΓ.ok.mainStep (mainSteps_sound hΘ)).preStar (preSat_sound hΔ).1).wf (discardAll_sound hΔ')
+    (xTotStratSys_phase hΓ.ok hΓ.tot (mainSteps_sound hΘ) (preSat_sound hΔ).1 (preSat_sound hΔ).2)
+  pf := ((hΓ.pf.mainStep (pubRhs_renClosureInj D.pubRhs) (mainSteps_sound hΘ)).preStar
+    (hΓ.ok.mainStep (mainSteps_sound hΘ)).wf (preSat_sound hΔ).1).discardStar
+    (discardAll_sound hΔ')
 
 end PhaseInv
 
 /-- **The first component, read by the search**: `narrFinset`'s cardinality at the input's rules is
 `narr` at the data's renamed copy, the two closures being one and the component not reading the
 closure. -/
-theorem xNarr_data_eq_card [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
-    [Fresh S α] [Inhabited ι] {R₀ : RuleList S α} {F : Set (Sigma α)} (D : TermData R₀ F)
+theorem xNarr_data_eq_card [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op]
+    [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] {R₀ : RuleList S α} {F : Set (Sigma α)}
+    (D : TermData R₀ F)
     (Γ : XSystem S α ι) :
     xNarr D.R Γ default = (narrFinset R₀ Γ default).card := by
   rw [← xNarr_renClosureInj (R := D.R), D.clos, xNarr_renClosureInj, card_narrFinset]
@@ -712,6 +727,80 @@ theorem xLevelSum_data_eq [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [Decida
     (Γ : XSystem S α ι) : xLevelSum D.R Γ = levelSumTest R₀ Γ := by
   rw [← xLevelSum_renClosureInj (R := D.R), D.clos, xLevelSum_renClosureInj, levelSumTest_eq]
 
+section ContextDisc
+
+/-- **Clause (3)'s premise at the search's data**: once the first and third components have not
+moved across a `Context-1` phase — read at the data's rules, which the search computes at the
+input's (`xNarr_data_eq_card`, `xLevelSum_data_eq`) — the added rule's image stands at the block's
+cut and
+whatever rule stands there can be discarded (`exists_xDiscardable_of_context₁Prem`, read at the
+data's rules through `TermData.clos`, with the source's invariants from `SearchInv`). -/
+theorem context₁Data_disc [Kinds S] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
+    [Subsingleton ι] {R₀ : RuleList S α} {F : Set (Sigma α)} (D : TermData R₀ F)
+    {c₁ Γ₂ Θ Δ Δ' : XSystem S α ι}
+    {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l} {rcp rcp' : Subst S (Hole S α) α}
+    {zc : Subst S α α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hΓ : SearchInv R₀ F (c₁ ++ Γ₂))
+    (hprem : XContext₁Prem (renClosureInj R₀.toRules) c₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs)
+    (hΘ : Θ = xSubstFo μ (c₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+    (hmain : XMainStep (renClosureInj R₀.toRules) (c₁ ++ Γ₂) Θ)
+    (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
+    (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
+    (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) :
+    (∃ (Λ₁ Λ₂ : XSystem S α ι) (ρ ν : Subst S α α),
+      Δ = Λ₁ ++ XItem.know ((d.ctx.subst rcp').subst ρ)
+        (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ : ι => r))) :: Λ₂ ∧
+      (xFrameList Λ₁).length = (xFrameList c₁).length) ∧
+    ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+      Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList c₁).length →
+      ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N := by
+  subst hΘ
+  have hprem' : XContext₁Prem (renClosureInj D.R) c₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs := by
+    rw [D.clos]
+    exact hprem
+  have hpub : PubRhs D.R := by
+    refine PubRhs.anti subset_renClosureInj ?_
+    rw [D.clos]
+    exact pubRhs_renClosureInj D.pubRhs
+  have hpf : XParFreePub D.R (c₁ ++ Γ₂) := by
+    refine xParFreePub_renClosureInj_iff.mp ?_
+    rw [D.clos]
+    exact hΓ.pf
+  exact exists_xDiscardable_of_context₁Prem default D.fin hpub hprem' hΓ.ok hΓ.pre hΓ.tot hpf
+    (hΓ.ok.mainStep hmain) hphase hresΔ hdis hn hl
+
+/-- **The clause names a rule at the cut**, when the first three components have not moved: the
+rule standing there has a non-variable recipe (the decomposition's context being no bare hole) and
+`Discard` can remove it, so the position test does not answer `none`
+(`policyCut_eq_none`). -/
+theorem policyCut_eq_some_of_context₁Data [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
+    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
+    [Fintype ι] [Nonempty ι] [Subsingleton ι] {R₀ : RuleList S α} {F : Set (Sigma α)}
+    (D : TermData R₀ F) {fuel : Nat} {Γ c₁ Θ Δ Δ' : XSystem S α ι} {it : XItem S α ι}
+    (hΓ : SearchInv R₀ F Γ)
+    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ)
+    (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
+    (hn : (narrFinset R₀ Δ' default).card = (narrFinset R₀ Γ default).card)
+    (hl : levelSumTest R₀ Δ' = levelSumTest R₀ Γ) :
+    ∃ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι),
+      policyCut (xFrameList c₁).length Δ = some (Λ₁, jt, Λ₂) := by
+  obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, -, rfl, rfl, hprem⟩ :=
+    stepContext₁Data_prem hΘ
+  have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
+  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  obtain ⟨⟨Λ₁, Λ₂, ρ, ν, hΔeq, hlen⟩, hdisc⟩ := context₁Data_disc D hΓ hprem rfl hmain hphase
+    hresΔ (policyAll_sound hΔ').1
+    (by rw [← xNarr_data_eq_card D, ← xNarr_data_eq_card D] at hn; exact hn)
+    (by rw [← xLevelSum_data_eq D, ← xLevelSum_data_eq D] at hl; exact hl)
+  obtain ⟨N, hN⟩ := hdisc Λ₁ Λ₂ τ₀ _ _ hΔeq hlen
+  rcases hpc : policyCut (xFrameList c₁).length Δ with _ | ⟨Λ₁', jt, Λ₂'⟩
+  · exact (policyCut_eq_none hpc hΔeq hlen
+      (fun y => Term.subst_ne_var_of_ne_var (ctx_subst_ne_var d hprem.hproper) y) hN).elim
+  · exact ⟨Λ₁', Λ₂', jt, rfl⟩
+
+end ContextDisc
+
 section PhaseDrop
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
@@ -721,7 +810,7 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 /-- **The measure drops along a phase of one of the four**, the stopping condition tested at the
 pre-resolved system the pre-run reaches. -/
 theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ' : XSystem S α ι}
-    (hΓ : SearchInv F Γ) (hΘ : Θ ∈ mainSteps₄ fuel R₀ Γ) (hknow : xKnowSize Θ ≤ xKnowSize Γ)
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ fuel R₀ Γ) (hknow : xKnowSize Θ ≤ xKnowSize Γ)
     (hΔ : Δ ∈ preSat fuel Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subsumesTest Γ Δ = false) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
@@ -735,27 +824,19 @@ theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ
   exact Bool.false_ne_true hsub
 
 /-- **And along a `Context-1` phase**: the `Discard` run respects clause (3) at the block's cut
-(`policyAll`), the stopping condition is tested at the pre-resolved system and, only when the first
+(`policyAll`), the stopping condition is tested at the pre-resolved system and, when the first
 three components have not moved — which the search computes — the clause names a rule at the cut
-(`policyCut`: one standing where the block's rule was inserted, its recipe not a variable and
-`Discard` able to remove it) and the source does not subsume the system without it. When one of the
-three dropped nothing more is asked, the measure dropping with it. -/
+(`policyCut_eq_some_of_context₁Data`), whose cut the source must not subsume (`policyPrune`), the
+rule being discardable (`context₁Data_disc`). When one of the three dropped nothing more is asked,
+the measure dropping with it. -/
 theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ Θ Δ Δ' : XSystem S α ι}
-    {it : XItem S α ι} (hΓ : SearchInv F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ)
+    {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ)
     (hΔ : Δ ∈ preSat fuel Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
     (hstop : subsumesTest Γ Δ = false)
-    (hcond : (narrFinset R₀ Δ' default).card = (narrFinset R₀ Γ default).card →
-      cCount Δ' = cCount Γ → levelSumTest R₀ Δ' = levelSumTest R₀ Γ →
-      ∃ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι),
-        policyCut (xFrameList c₁).length Δ = some (Λ₁, jt, Λ₂) ∧
-          subsumesTest Γ (Λ₁ ++ Λ₂) = false) :
+    (hpol : policyPrune Γ (xFrameList c₁).length Δ = false) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
-  have hcond' := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
-      (hc : cCount Δ' = cCount (c₁ ++ Γ₂)) (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) =>
-    hcond (by rw [← xNarr_data_eq_card D, ← xNarr_data_eq_card D]; exact hn) hc
-      (by rw [← xLevelSum_data_eq D, ← xLevelSum_data_eq D]; exact hl)
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
@@ -763,37 +844,39 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ �
     refine hprem.hr.imp id (And.imp id fun hn => normal_renClosureInj_iff.mp ?_)
     rw [D.clos]
     exact hn
-  -- the cut the clause names is the cut: `cut_unique_frame`
+  -- the clause's premise at the cut, under the two equalities
+  have hdisc := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
+      (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) =>
+    context₁Data_disc D hΓ hprem rfl hmain hphase hresΔ (policyAll_sound hΔ').1 hn hl
+  -- and the subsumption test at the cut, which `policyPrune` failing says is false
   have hcut : ∀ (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
-      (hc : cCount Δ' = cCount (c₁ ++ Γ₂)) (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂))
+      (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂))
       (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList c₁).length →
-      (∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N) ∧
-        subsumesTest (c₁ ++ Γ₂) (Λ₁ ++ Λ₂) = false := by
-    intro hn hc hl Λ₁ Λ₂ τ M t hΔeq hlen
-    obtain ⟨Λ₁', Λ₂', jt, hpc, hfalse⟩ := hcond' hn hc hl
-    obtain ⟨τ', M', t', rfl, hΔeq', hlen', -, hne⟩ := policyCut_eq_some hpc
-    obtain ⟨rfl, hit, rfl⟩ :=
-      cut_unique_frame rfl rfl (hΔeq.symm.trans hΔeq') (hlen.trans hlen'.symm)
-    simp only [XItem.know.injEq] at hit
-    obtain ⟨rfl, hM, ht⟩ := hit
-    obtain rfl := eq_of_heq hM
-    obtain rfl := eq_of_heq ht
-    obtain ⟨Δ₁, hΔ₁⟩ := List.exists_mem_of_ne_nil _ hne
-    obtain ⟨N, hN, -⟩ := mem_discardAt_know_iff.mp hΔ₁
-    exact ⟨⟨N, hN⟩, hfalse⟩
+      subsumesTest (c₁ ++ Γ₂) (Λ₁ ++ Λ₂) = false := by
+    intro hn hl Λ₁ Λ₂ τ M t hΔeq hlen
+    obtain ⟨⟨Λ₁₀, Λ₂₀, ρ, ν, hΔeq₀, hlen₀⟩, hdisc'⟩ := hdisc hn hl
+    obtain ⟨N₀, hN₀⟩ := hdisc' Λ₁₀ Λ₂₀ τ₀ _ _ hΔeq₀ hlen₀
+    rcases hpc : policyCut (xFrameList c₁).length Δ with _ | ⟨Λ₁', jt, Λ₂'⟩
+    · exact (policyCut_eq_none hpc hΔeq₀ hlen₀
+        (fun y => Term.subst_ne_var_of_ne_var (ctx_subst_ne_var d hprem.hproper) y) hN₀).elim
+    · have hfalse := policyPrune_eq_false_of hpol hpc
+      obtain ⟨τ', M', t', rfl, hΔeq', hlen', -, -⟩ := policyCut_eq_some hpc
+      obtain ⟨rfl, -, rfl⟩ :=
+        cut_unique_frame rfl rfl (hΔeq.symm.trans hΔeq') (hlen.trans hlen'.symm)
+      exact hfalse
   refine measT_lt_context₁_cut_renClosureInj default D.fin D.subt D.cst d hprem.hproper
     (by rw [D.clos]; exact hprem.hR) hr hprem.hrules hprem.hsame hprem.hunif hprem.hsupp hprem.hxs
     hprem.hqfresh (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc)))
     (fun hinst => suppl_or_xNres_lt_context₁ default d (hprem.hmgu default) hprem.hunif
       hprem.hsupp hprem.hxs hprem.hrules hprem.hqfresh hprem.hr (hprem.hμfix default) hinst)
     (policyAll_sound hΔ')
-    (fun hn hc hl Λ₁ Λ₂ τ M t hΔeq hlen => (hcut hn hc hl Λ₁ Λ₂ τ M t hΔeq hlen).1)
+    (fun hn _ hl Λ₁ Λ₂ τ M t hΔeq hlen => (hdisc hn hl).2 Λ₁ Λ₂ τ M t hΔeq hlen)
     hΓ.ok hΓ.pre (hΓ.ok.mainStep hmain)
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)) hΔ
       (mem_discardAll_of_policyAll hΔ'))
-    hphase hresΔ (policyAll_sound hΔ').1 hzone fun hn hc hl Λ₁ Λ₂ υ₀ M t hΔeq hlen hsub => ?_
-  have hfalse := (hcut hn hc hl Λ₁ Λ₂ υ₀ M t hΔeq hlen).2
+    hphase hresΔ (policyAll_sound hΔ').1 hzone fun hn _ hl Λ₁ Λ₂ υ₀ M t hΔeq hlen hsub => ?_
+  have hfalse := hcut hn hl Λ₁ Λ₂ υ₀ M t hΔeq hlen
   rw [← subsumesTest_iff, hfalse] at hsub
   exact Bool.false_ne_true hsub
 
@@ -859,66 +942,50 @@ variable {F : Set (Sigma α)}
 /-- **The recursion a phase continues with**: the search at a system the measure is smaller at,
 with the invariants. -/
 abbrev Rec (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ : XSystem S α ι) : Type :=
-  ∀ Δ' : XSystem S α ι, SearchInv F Δ' →
+  ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default → Ver E R₀ fuel Δ'
 
 /-- **One phase of each of the four main rules that add no environment rule**: the pre-resolution
 rules to saturation, the stopping condition tested at the pre-resolved system, `Discard` to
-a `Discard` run of any length, and the recursion at every system reached. -/
-def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ)
+a `Discard` run of any length, and the recursion at every system reached. That the four add no rule
+(`xKnowSize_le_of_mem_mainSteps₄`) is what reads the stopping condition there alone. -/
+def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E fuel Γ) : Ver E R₀ fuel Γ :=
   Ver.joinOver (mainSteps₄ fuel R₀ Γ) fun x =>
-    if hknow : xKnowSize x.1 ≤ xKnowSize Γ then
-      Ver.joinOver (preSat fuel x.1) fun y =>
-        if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
-        else Ver.joinOver (discardAll y.1) fun z =>
-          have hΘ : x.1 ∈ mainSteps fuel R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
-          have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1 := mainSteps_sound hΘ
-          have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
-          have hdis : XDiscardStar y.1 z.1 := discardAll_sound z.2
-          have hinv : SearchInv F z.1 := hΓ.phase D hΘ y.2 z.2
-          have hlt : measT D.R D.Z D.Cst z.1 default < measT D.R D.Z D.Cst Γ default :=
-            measT_lt_of_mainSteps₄ D hΓ x.2 hknow y.2 z.2 (Bool.eq_false_iff.mpr hsub)
-          Ver.ofPhase hΓ.pre hstep hrun.1 hrun.2 hdis (rec z.1 hinv hlt)
-    else Ver.silent .stuck fun _ h => nomatch h
+    Ver.joinOver (preSat fuel x.1) fun y =>
+      if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
+      else Ver.joinOver (discardAll y.1) fun z =>
+        have hΘ : x.1 ∈ mainSteps fuel R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
+        have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1 := mainSteps_sound hΘ
+        have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
+        have hdis : XDiscardStar y.1 z.1 := discardAll_sound z.2
+        have hinv : SearchInv R₀ F z.1 := hΓ.phase D hΘ y.2 z.2
+        have hlt : measT D.R D.Z D.Cst z.1 default < measT D.R D.Z D.Cst Γ default :=
+          measT_lt_of_mainSteps₄ D hΓ x.2 (xKnowSize_le_of_mem_mainSteps₄ x.2) y.2 z.2
+            (Bool.eq_false_iff.mpr hsub)
+        Ver.ofPhase hΓ.pre hstep hrun.1 hrun.2 hdis (rec z.1 hinv hlt)
 
-/-- **One end of a `Context-1` phase's `Discard` run respecting clause (3).** The first three
-components are computed at the end and at the source (`narrFinset`, `cCount`, `levelSumTest`): if
-one dropped, the measure dropped and the search recurses; if none did, `lem:term_princ`'s further
-reading decides — the clause names a rule at the cut (`policyCut`), which the run has discarded
-first and whose cut the source does not subsume, the phase having passed `policyPrune`. Where the
-clause names no rule the phase is `stuck`: a rule at the cut that `Discard` cannot remove or whose
-recipe is a variable, or no rule there — what the thesis closes by the added rule's discardability
-(`PLAN-TOOL.md`, layer 6e). -/
-def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ) (rec : Rec D E fuel Γ)
+/-- **One end of a `Context-1` phase's `Discard` run respecting clause (3)**: the recursion at the
+system reached, the measure having dropped (`measT_lt_of_context₁Data`) — either because one of the
+first three components dropped, or because none did and the clause's rule at the cut, which the run
+discarded first, left a system the source does not subsume, the phase having passed `policyPrune`.
+That the clause then names a rule at the cut is `policyCut_eq_some_of_context₁Data`; the search no
+longer has a case to answer `stuck` at. -/
+def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (rec : Rec D E fuel Γ)
     (x : {x // x ∈ stepContext₁Data fuel R₀ Γ}) (y : {y // y ∈ preSat fuel x.1.2.2})
     (hsub : subsumesTest Γ y.1 = false) (hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = false)
     (z : {z // z ∈ policyAll (xFrameList x.1.1).length y.1}) : Ver E R₀ fuel Γ :=
-  if hall : (narrFinset R₀ z.1 default).card = (narrFinset R₀ Γ default).card ∧
-      cCount z.1 = cCount Γ ∧ levelSumTest R₀ z.1 = levelSumTest R₀ Γ then
-    match hpc : policyCut (xFrameList x.1.1).length y.1 with
-    | some (Λ₁, jt, Λ₂) =>
-      Ver.ofPhase hΓ.pre
-        (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
-        (preSat_sound y.2).1 (preSat_sound y.2).2
-        (discardAll_sound (mem_discardAll_of_policyAll z.2))
-        (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2
-            (mem_discardAll_of_policyAll z.2))
-          (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun _ _ _ =>
-            ⟨Λ₁, Λ₂, jt, hpc, policyPrune_eq_false_of hpol hpc⟩))
-    | none => Ver.silent .stuck fun _ h => nomatch h
-  else
-    Ver.ofPhase hΓ.pre
-      (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
-      (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound (mem_discardAll_of_policyAll z.2))
-      (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2
-          (mem_discardAll_of_policyAll z.2))
-        (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun hn hc hl => absurd ⟨hn, hc, hl⟩ hall))
+  Ver.ofPhase hΓ.pre
+    (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
+    (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound (mem_discardAll_of_policyAll z.2))
+    (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2
+        (mem_discardAll_of_policyAll z.2))
+      (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub hpol))
 
 /-- **One `Context-1` phase**: the pre-resolution rules to saturation, the stopping condition
 tested at the pre-resolved system, clause (3)'s pruning at the cut (`policyPrune`), and every end
 of a `Discard` run respecting the clause from there (`policyAll`, `ctx₁End`). -/
-def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ)
+def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E fuel Γ) : Ver E R₀ fuel Γ :=
   Ver.joinOver (stepContext₁Data fuel R₀ Γ) fun x =>
     Ver.joinOver (preSat fuel x.1.2.2) fun y =>
@@ -933,7 +1000,7 @@ the data `D`: the resolvedness test, and if it fails one phase of each enumerate
 four rules that add no environment rule, then `Context-1` — the recursion continuing at every
 system a phase ends at, where the measure is smaller. -/
 def decideFrom (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ : XSystem S α ι)
-    (hΓ : SearchInv F Γ) : Ver E R₀ fuel Γ :=
+    (hΓ : SearchInv R₀ F Γ) : Ver E R₀ fuel Γ :=
   match hres : resolvedTest? fuel E R₀ Γ with
   | some true => ⟨.found Γ, fun Λ h => by
       cases h
@@ -946,28 +1013,28 @@ termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
 /-- **The decision**, from a system the opening `Discard` run starts at: every system that run can
-end at is searched from, once the start is seen to be pre-resolved — as every encoded input is. -/
+end at is searched from. The start is pre-resolved, totally stratified and satisfies the
+parameter-free invariant — as every encoded input is (`xPreResolved_ofCSystemW`,
+`xTotStratSys_ofCSystemW`, `xParFreePub_ofCSystemW`). -/
 def decideSys (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ₀ : XSystem S α ι)
-    (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) : Verdict S α ι :=
-  if hpre : preResolvedTest Γ₀ = true then
-    (Ver.joinOver (discardAll Γ₀) fun x =>
-      have hinv : SearchInv F x.1 := ⟨hok.discardStar (discardAll_sound x.2),
-        xPreResolved_of_discardStar (discardAll_sound x.2) (preResolved_of_test hpre),
-        discardAll_avoids x.2 hav⟩
-      have v : Ver E R₀ fuel x.1 := decideFrom D E fuel x.1 hinv
-      (⟨v.1, fun Λ h => ⟨(XStdStar.start (discardAll_sound x.2)).trans (v.2 Λ h).1,
-        (v.2 Λ h).2⟩⟩ : Ver E R₀ fuel Γ₀) : Ver E R₀ fuel Γ₀).1
-  else .stuck
+    (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
+    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) : Verdict S α ι :=
+  (Ver.joinOver (discardAll Γ₀) fun x =>
+    have hinv : SearchInv R₀ F x.1 := ⟨hok.discardStar (discardAll_sound x.2),
+      xPreResolved_of_discardStar (discardAll_sound x.2) hpre, discardAll_avoids x.2 hav,
+      xTotStratSys_of_discardStar hok.wf (discardAll_sound x.2) htot,
+      hpf.discardStar (discardAll_sound x.2)⟩
+    have v : Ver E R₀ fuel x.1 := decideFrom D E fuel x.1 hinv
+    (⟨v.1, fun Λ h => ⟨(XStdStar.start (discardAll_sound x.2)).trans (v.2 Λ h).1,
+      (v.2 Λ h).2⟩⟩ : Ver E R₀ fuel Γ₀) : Ver E R₀ fuel Γ₀).1
 
 /-- **Soundness**: a system the decision exhibits is reached from the start by a standard
 derivation and passes the resolvedness test — the claim the verdict carries. -/
 theorem decideSys_found (D : TermData R₀ F) (E : RuleList S α) {fuel : Nat}
-    {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀)
-    (h : decideSys D E fuel Γ₀ hok hav = .found Λ) : Good E R₀ fuel Γ₀ Λ := by
-  rw [decideSys] at h
-  split at h
-  case isTrue => exact (Ver.joinOver _ _).2 Λ h
-  case isFalse => exact absurd h (by simp)
+    {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
+    (h : decideSys D E fuel Γ₀ hok hav hpre htot hpf = .found Λ) : Good E R₀ fuel Γ₀ Λ :=
+  (Ver.joinOver _ _).2 Λ h
 
 end Search
 

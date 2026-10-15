@@ -13,8 +13,9 @@ system asks satisfiability; a file with **two**, separated by a line of dashes, 
 
 Satisfiability is answered by the **decision** (`Tool/Decide.lean`, `Compute/Decide.lean`): a
 search whose recursion is justified by §4.5's termination measure rather than by bounds, so that it
-runs to the end of the space. Two tests the input must pass come first — the system's
-well-formedness and the rules' subterm property — and then the verdict is one of four:
+runs to the end of the space. Three tests the input must pass come first — the system's
+well-formedness, the rules' subterm property, and the publicity of their closed right-hand sides —
+and then the verdict is one of three:
 
 * **satisfiable**, with the resolved system printed: the search exhibited a standard derivation to
   it (`Tool.good_of_decideTool`), which is the right-hand side of `sol_iff_exists_resolved` — so
@@ -30,20 +31,18 @@ well-formedness and the rules' subterm property — and then the verdict is one 
   `Compute/Prune.lean`) — *conditionally on the chapter's hypotheses about `ℛ`* that no tool
   checks: convergence, termination, no rule whose left side is a variable and none inventing a
   variable;
-* **stuck**: a `Context-1` phase met a case §4.5's termination argument does not cover as
-  formalised — layer 6e of `PLAN-TOOL.md`. The case asks its further reading only when the
-  measure's first three components have not moved across the phase, which the search computes
-  (`Compute/NarrTest.lean`, `Compute/LevelTest.lean`); when none has, the step added a rule that
-  made no secret visible. The `Discard` run is ordered as the thesis' clause (3) asks — the rule
-  standing at the cut is discarded first when it can be, and the phase is pruned when the source
-  subsumes the system around it (`policyPrune`, `Compute/Decide.lean`) — so what is left is a cut
-  with no rule the clause names: none standing there, or one that `Discard` cannot remove or whose
-  recipe is a variable, which the thesis' unformalised claim says cannot happen. Nothing is claimed
-  about the problem by the decision, so the
-  **bounded search** of `Compute/Search.lean` is asked next, within the depth and phases given, and
-  its positive answer is sound on its own (`Tool.sol_of_searchFirst`);
-* **out of fuel**: the rewriting oracle, the one three-valued component left, ran dry; the bounded
-  search is asked next as well.
+* **out of fuel**: the rewriting oracle, the one three-valued component left, ran dry. Nothing is
+  claimed about the problem by the decision, so the **bounded search** of `Compute/Search.lean` is
+  asked next, within the depth and phases given, and its positive answer is sound on its own
+  (`Tool.sol_of_searchFirst`).
+
+There is no fourth verdict. The `Context-1` phases used to leave one (`stuck`) where §4.5's
+termination argument asked, with the measure's first three components unmoved, that the rule the
+step added be discardable at the block's cut — a claim the thesis makes under a convention on the
+unifier and which is false when a closed right-hand side carries a private symbol (`PLAN-CH4.md`,
+findings 163 and 164). The development proves it under the third test (`PubRhs`,
+`Procedure/Discardable.lean`), and the search's reading of clause (3) at the cut (`policyCut`,
+`Compute/Decide.lean`) then always names the rule.
 
 The bounded search also serves the S-equivalence question.
 -/
@@ -188,44 +187,44 @@ out (`Compute.stepFail_eq_false_of_preResolved`). The rule is enumerated and sou
 def verdict (fuel depth phases : Nat) (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hsub : subtermPropertyTest p.rules = true then
-      match decideTool fuel p.rules p.system hwf hsub with
-      | .found Λ =>
-        "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool), " ++
-          "and a standard derivation from its encoding reaches this resolved system:\n" ++
-          showSystem Λ ++
-          (if h : kindsTest Λ = true then
-            "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n" ++
-              showSolution Λ p.rules h
-          else "")
-      | .unsat =>
-        "unsatisfiable — the system is well formed and has no solution " ++
-          "(Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was " ++
-          "followed to its end or pruned by the stopping condition, whose completeness is " ++
-          "lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved " ++
-          "system"
-      | v =>
-        -- the decision claims nothing: the bounded search is asked, whose positive answer is
-        -- sound on its own (`Tool.sol_of_searchFirst`)
-        (if v matches .stuck then
-          "the decision is stuck — a Context-1 phase met a case §4.5's termination argument " ++
-            "does not cover as formalised: the measure's first three components did not move " ++
-            "and no rule stands where the step inserted its block that the thesis' clause (3) " ++
-            "would discard first — none, one with a variable recipe, or one Discard cannot " ++
-            "remove (PLAN-TOOL.md layer 6e). "
-        else
-          "the decision ran out of fuel — the rewriting oracle ran dry. ") ++
-        match searchFirst? fuel depth phases p.rules p.rules (encoded p) with
-        | some Λ =>
-          "The bounded search answers instead: satisfiable — the system has a solution " ++
-            "(Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches " ++
-            "this resolved system:\n" ++ showSystem Λ ++
+      if hpub : pubRhsTest p.rules = true then
+        match decideTool fuel p.rules p.system hwf hsub hpub with
+        | .found Λ =>
+          "satisfiable — the system is well formed and has a solution " ++
+            "(Tool.sol_of_decideTool), and a standard derivation from its encoding reaches " ++
+            "this resolved system:\n" ++
+            showSystem Λ ++
             (if h : kindsTest Λ = true then
-              "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_searchFirst):\n" ++
+              "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n" ++
                 showSolution Λ p.rules h
             else "")
-        | none =>
-          "The bounded search found no resolved system within its bounds (depth and phases) " ++
-            "either, which says nothing about the problem"
+        | .unsat =>
+          "unsatisfiable — the system is well formed and has no solution " ++
+            "(Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding " ++
+            "was followed to its end or pruned by the stopping condition, whose completeness " ++
+            "is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a " ++
+            "resolved system"
+        | .outOfFuel =>
+          -- the decision claims nothing: the bounded search is asked, whose positive answer is
+          -- sound on its own (`Tool.sol_of_searchFirst`)
+          "the decision ran out of fuel — the rewriting oracle ran dry. " ++
+          match searchFirst? fuel depth phases p.rules p.rules (encoded p) with
+          | some Λ =>
+            "The bounded search answers instead: satisfiable — the system has a solution " ++
+              "(Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches " ++
+              "this resolved system:\n" ++ showSystem Λ ++
+              (if h : kindsTest Λ = true then
+                "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_searchFirst):\n" ++
+                  showSolution Λ p.rules h
+              else "")
+          | none =>
+            "The bounded search found no resolved system within its bounds (depth and phases) " ++
+              "either, which says nothing about the problem"
+      else
+        "a rewrite rule has a closed right-hand side with a private symbol. The chapter proves " ++
+          "its termination argument for closed right-hand sides that are public, the one " ++
+          "restriction the first paper kept (PLAN-CH4.md, finding 164), and `pubRhsTest` " ++
+          "decides it"
     else
       "the rewrite rules lack the subterm property (Definition 2.2): some right-hand side is " ++
         "neither a proper subterm of its left-hand side nor closed and irreducible. The " ++

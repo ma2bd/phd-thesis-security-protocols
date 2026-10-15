@@ -1,5 +1,6 @@
 import Compute.NarrTest
 import Compute.Deduce
+import Procedure.ParFree
 
 /-!
 # The third component of §4.5's measure, computed
@@ -78,6 +79,24 @@ theorem isGround_of_varFinset_eq_empty : ∀ {τ : S.Srt} {t : Term S α τ}, t.
     exact Finset.subset_empty.mp hsub
 
 end Ground
+
+section PubRhsTest
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)]
+
+/-- **Whether every closed right-hand side is a public term** (`PubRhs`): the hypothesis under which
+the rule a `Context-1` step adds is discardable at the phase's end (`PLAN-CH4.md`, finding 164). -/
+def pubRhsTest (R : RuleList S α) : Bool :=
+  R.all fun p => !decide (p.rhs.varFinset = ∅) || decide (PubTerm p.rhs)
+
+theorem pubRhs_of_test {R : RuleList S α} (h : pubRhsTest R = true) : PubRhs R.toRules := by
+  intro p hp hcl
+  have h := List.all_eq_true.mp h p (RuleList.mem_toRules.mp hp)
+  rw [Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq] at h
+  exact h.resolve_left (not_not.mpr hcl)
+
+end PubRhsTest
 
 section SubtermTest
 

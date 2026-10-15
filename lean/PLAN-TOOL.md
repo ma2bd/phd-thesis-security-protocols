@@ -824,7 +824,7 @@ refutes" is inclusion only through `sol_of_canonical_sol`, three of whose hypoth
 thesis' own assumptions — and which, unlike the forward half, cannot be decided per run, being about
 an arbitrary solution. The verdict for that case says so and claims no more.
 
-### 6 · `Compute/Decide.lean` — the decision — **built; the added rule's discardability open (6e)**
+### 6 · `Compute/Decide.lean` — the decision — **built and total; the added rule's discardability proved (6e)**
 
 **What is missing, in one sentence.** `search` recurses on `depth` and `phases`, so its negative
 answer means *not found within the bounds* and nothing about the problem. A decision needs a search
@@ -977,8 +977,9 @@ conclusions as before, and its covering by the restricted enumerator (`Procedure
 `Compute/Enum.lean`). The data lemma gained one covering per branch for it, each read inside its
 own branch, so that the premise bundle the covering is built from is the step's own.
 
-**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`) — **clause (3) imposed and spent; the added
-rule's discardability open.** What the measure lemma actually spends turned out to be less than the
+**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`) — **done: clause (3) imposed and spent, the
+added rule's discardability proved, the verdict `stuck` gone.** What the measure lemma actually
+spends turned out to be less than the
 trio: `measT_lt_or_cut_context₁_renClosureInj` (`Procedure/NoUnif.lean`) concludes "the measure
 drops, **or** the pre-resolved system the phase reaches carries a rule at the position the block
 was inserted at and the source subsumes that system with the rule cut out" — no `Discard` step is
@@ -987,15 +988,15 @@ gone: the measure lemmas take the phase's `Discard` run as a run respecting clau
 (`XPolicyRun`, `hpol`) together with the rule at the cut being discardable once the first three
 components have not moved (`hdisc`), and read every rule the phase ends with as an old rule's
 image from the two (`exists_rules_context₁_of_policy`, `exists_rules_context₁_of_policy_noUnif`,
-`exists_pull_context₁`), which is what `hadded` used to supply. One obligation remains, reported as
-the verdict `stuck` (`Compute/Decide.lean`): `hdisc` — that the rule standing at the cut has a
-non-variable recipe and `Discard` can remove it, in the branch where no component dropped; the
-search decides it (`policyCut`) and is stuck when the clause names no rule. The thesis closes it
-(procedure.tex:7150–7217): in that branch the added rule *is* discardable, by a recipe `N ⪯ M'σ₂`
-built from `Secr`, `ℓ` and `lem:inv_deduc_local`. That argument is the one piece of §4.5 the
-development has not formalised; until it is, `stuck` is the honest verdict for a `Context-1` phase
-that keeps the three components and whose rule at the cut `Discard` cannot remove — a case the
-thesis' claim says is empty.
+`exists_pull_context₁`), which is what `hadded` used to supply. The one obligation that was left,
+`hdisc` — that the rule standing at the cut can be discarded in the branch where no component
+dropped — is now a theorem (`exists_xDiscardable_context₁`, `Procedure/Discardable.lean`; its
+reading at a phase, `exists_xDiscardable_of_context₁Prem`, `Procedure/DiscardPhase.lean`), proved
+under the explicit hypothesis that every closed right-hand side of `ℛ` is public (`PubRhs`, decided
+by the tool as `pubRhsTest`) and without §4.1's convention on the unifier. The search derives it
+from `SearchInv` and the data (`context₁Data_disc`), the position test therefore never answers
+`none` where the three components agree (`policyCut_eq_some_of_context₁Data`), and the verdict
+`stuck` is gone from `Verdict`.
 
 *First step taken: the readings are asked only where the measure spends them.* `hadded` and the
 cut test enter the measure proof only in the branch where the **first component** has not moved
@@ -1066,13 +1067,11 @@ reshaped) and the size clause's "rule still there" case follow. The side bundle 
 supplies them from `policyAll` and `policyCut` (`measT_lt_of_context₁Data`, `ctx₁End`), and
 `addedTest` is gone: `stuck` is answered only where the clause names no rule at the cut.
 
-What `stuck` still covers is the thesis' claim (procedure.tex:7150–7217) that the development
-does not formalise: in the branch where no component moved, the added rule **is** discardable, by a
-recipe built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that clause (3) names it. Without it
-the search answers `stuck` where no rule stands at the cut, or the rule there has a variable recipe,
-or `Discard` cannot remove it.
+What `stuck` then still covered was the thesis' claim (procedure.tex:7150–7217) that in the branch
+where no component moved the added rule **is** discardable, by a recipe built from `Secr`, `ℓ` and
+`lem:inv_deduc_local`, so that clause (3) names it.
 
-*What proving it takes, and the proof the development makes* (`PLAN-CH4.md`, findings 163 and
+*Last step taken: the claim proved, the verdict gone* (`PLAN-CH4.md`, findings 163 and
 164). `hdisc` is spent under the equality of the **first three** components, before `nmatch` is
 compared, where neither finding 162's unification-free pre-run nor §4.1's convention on the unifier
 is in hand (finding 163); and the claim is **false** as the thesis states it, a closed right-hand
@@ -1080,74 +1079,84 @@ side with a private symbol giving a `Context-1` phase where the added rule is no
 the measure rises (finding 164). So the development (i) takes back the first paper's restriction as
 an explicit, tool-checked hypothesis — every closed right-hand side of `ℛ` is a public term
 (`PubRhs`, `pubRhsTest`, a field of `TermData`) — and (ii) proves the claim under it without the
-convention, by the following argument, read at the pre-resolved `Δ` the phase reaches, where
-`A = M'ρ ▷ u` is the rule the step added (`u = rμν`), `Δ⁻` is `Δ` without `A`, and the three
-equalities hold at `Δ` by descent along the `Discard` run.
+convention (`exists_xDiscardable_context₁`, `Procedure/Discardable.lean`), by the following
+argument, read at the pre-resolved `Δ` the phase reaches, where `A = M'ρ ▷ u` is the rule the step
+added (`u = rμν`), `Δ⁻` is `Δ` without `A`, and the first and third equalities hold at `Δ` by
+descent along the `Discard` run (`exists_xDiscardable_of_context₁Prem`).
 
-* *Parameter-free recipes.* The invariant `XParFreePub`: a rule whose recipe mentions no parameter
-  has a closed public value in normal form. It holds at initial systems (every recipe is a
-  parameter), the pre-resolution rules and the four main rules that add no rule keep it (records
-  never remove a parameter; a closed value is fixed by every unifier and is no redex for
-  `Narrowing`), and `Context-1` keeps it because a parameter-free `M' = D[Mᵢ, Yⱼ, cst]` has
-  parameter-free `Mᵢ`, hence closed public `tᵢ`, and `rμ ∈ st(lᵢμ) = st(tᵢ)` in case A or `r`
-  closed public by `PubRhs` in case B. It is carried by `SearchInv`.
+* *Parameter-free recipes.* The invariant `XParFreePub` (`Procedure/ParFree.lean`): a rule whose
+  recipe mentions no parameter has a closed public value in normal form. It holds at encoded inputs
+  (every recipe is a parameter, `xParFreePub_ofCSystemW`), the pre-resolution rules and the four
+  main rules that add no rule keep it (records never remove a parameter; a closed value is fixed by
+  every unifier and is no redex for `Narrowing`), and `Context-1` keeps it because a parameter-free
+  `M' = D[Mᵢ, Yⱼ, cst]` has parameter-free `Mᵢ`, hence closed public `tᵢ`, and `rμ ∈ st(lᵢμ) =
+  st(tᵢ)` in case A or `r` closed public by `PubRhs` in case B (`XParFreePub.mainStep`). It is
+  carried by `SearchInv` (`pf`), with total stratification (`tot`, restored at every phase's end by
+  `xTotStratSys_phase`).
 * *Case `maxpar(M'ρ) = 0`.* Then `u` is a closed public term and the recipe `u` itself discards
-  `A` (`XDed.app` over public symbols, `⪯` and openness trivial).
+  `A` (`xDed_closed_self`, `⪯` and openness trivial).
 * *Case `k' = maxpar(M'ρ) ≥ 1`.* `A` is totally stratified at `Δ` (`xTotStratSys_context₁`), so
-  `u` is visible at `Δ` at level `k'`, and `k' ≤ nPars Γ₁` (the `Mᵢ` are open at `Γ₁`, the
-  records' images need no more parameters than their variable's arity, `XRecordOk`). `lem:secrets`
-  and `lem:comp_ell` composed along the step and the pre-run give `Secr(Δ) ⊆ Secr(Σ)μν` with every
-  level `≤`, and the equality of `ℓ` makes the image **exact** with levels equal
-  (`xLevel_eq_of_xLevelSum_eq`). Then:
-  - `u ∈ Secr(Δ)`: `u = t₀μν` with `ℓ(Σ,t₀) = ℓ(Δ,u) ≤ k'`, so `t₀` is visible at `Σ` at `k'` by
-    some `N₀`; the **`A`-free replay** of `lem:inv_deduc_local`(1) along the phase carries
-    `N₀ ▷ t₀` to `N₀ρ ▷ u` over the facts of `Δ⁻`, and `N₀ρ ⪯ M'ρ` by the bounds `maxar N₀ < k'`,
-    `maxpar N₀ ≤ k'` and `XRecordOk`.
-  - `u ∉ Secr(Δ)`: in case B the recipe `r` discards `A` outright; in case A, `u` sits strictly
-    inside `tᵢμν`, the value of the old rule's image `Mᵢρ ▷ tᵢμν`, so `u ∉ Secr(Δ⁻)` as well —
-    otherwise `lem:secrets` from `Σ` to `Δ⁻` makes it a secret's image, which exactness puts in
-    `Secr(Δ)` — and clause (iii) of `Secr` at `Δ⁻` yields `N ⪯ Mᵢρ ⪯ M'ρ` deriving `u` over the
+  `u` is visible at `Δ` at level `k'`, and `k' ≤ nPars Λ₁` (`A` is legal at its position,
+  `maxpar_le_nPars_of_recipeOpen`). `lem:secrets` from `Σ` to `Δ⁻` along the `A`-free replay
+  (`xSecrSet_subset_image_subst` with the composite transports) and the added rule's node
+  (`xSecrSet_subset_of_rule_sub`) give `Secr(Δ) ⊆ Secr(Δ⁻) ⊆ Secr(Σ)μν` with every level `≤`, and
+  the equality of `ℓ` makes the image **exact** with levels equal (`xLevel_eq_of_xLevelSum_eq`).
+  Then, `u = rμν` sitting strictly inside `tᵢμν`, the value of the old rule's image
+  `Mᵢρ ▷ tᵢμν` of `Δ⁻` (case A; case B, `r` closed, is discarded by the public `r` itself):
+  - `u ∉ Secr(Δ⁻)`: clause (iii) of `Secr` at `Δ⁻` yields `N ⪯ Mᵢρ ⪯ M'ρ` deriving `u` over the
     facts of `Δ⁻`, which is `A`-free by construction.
-  In both, `XRecipeOpen Λ₁ N` is the position: `N ⪯ M'ρ` puts `N`'s parameters within
-  `k' ≤ nPars Λ₁` and its constraint variables either among `M'ρ`'s — declared before the cut, the
-  rule being legal at its position (`XSysWF`) — or at arity `< k'`, hence before the cut.
-* *The `A`-free replay.* `Project` never uses the added rule during the phase: `XAwayOk`, the
-  phase's record of Corollary 4.26's second conclusion (`xAwayOk_context₁`, `xAwayOk_of_record`),
-  puts every constraint the run resolves `⪯ M'ρ`, while `Project`'s rule is open at the constraint's
-  position and does not mention it (`hleg`, `hX`), which no recipe `⪰` the constraint's variable is.
-  So the carried derivations (`XCarriesDed`, `xCarriesDed_resolve`) restricted to the facts of items
-  other than `A` compose along the run, and `lem:secrets`' hypothesis (3a) holds from `Σ` to `Δ⁻`.
+  - `u ∈ Secr(Δ⁻)`: `u = q₀μν` with `q₀ ∈ Secr(Σ)` and `ℓ(Σ,q₀) = ℓ(Δ,u) ≤ k'`, so `q₀` is visible
+    at `Σ` at `ℓ(Σ,q₀)` by some `N₀`; the **`A`-free replay** of `lem:inv_deduc_local`(1) along
+    the phase carries `N₀ ▷ q₀` to `N₀ρ ▷ u` over the facts of `Δ⁻`, and `N₀ρ ⪯ M'ρ` by the bounds
+    `maxar N₀ < k'`, `maxpar N₀ ≤ k'` and the record's (`XCutRun.xPrec_of_bounds`).
+  In both, `XRecipeOpen Λ₁ N` is the position (`xRecipeOpen_cut_of_xPrec`): `N ⪯ M'ρ` puts `N`'s
+  parameters within `k' ≤ nPars Λ₁` and its constraint variables either among `M'ρ`'s — declared
+  before the cut, the rule being legal at its position (`XSysWF`) — or at arity `< k'`, hence before
+  the cut; and `N` is public, as every derived recipe is (`pubTerm_of_xDed`).
+* *The `A`-free replay* (`Procedure/CutReplay.lean`). `Project` never uses the added rule during
+  the phase: `XAwayOk`, the phase's record of Corollary 4.26's second conclusion
+  (`xAwayOk_context₁`, `xAwayOk_of_record`), puts every constraint the run resolves `⪯ M'ρ`, while
+  `Project`'s rule is open at the constraint's position and does not mention it, which no recipe
+  `⪰` the constraint's variable is (`project_rule_mem_eraseIdx`). So the derivations over the facts
+  other than `A` — read by the frame index of the cut, `xFactsCut` and `xFactsNormCut` — replay step
+  by step (`xDed_cut_of_resolveData`, `xDedNorm_cut_of_resolveData`, from the per-step bundle
+  `XResolveData` of `exists_xPrecOf_xVnps_of_step`) and compose along the run (`XCutRun`,
+  `exists_cutRun`) with the record's bounds, the order's transport and the normality pullback.
 
-With that theorem `hdisc` leaves `XTermSide.context₁` — the rule's recipe is non-variable by the
-decomposition's properness (`Term.subst_ne_var_of_ne_var`) — `measT_lt_of_context₁Data` derives
-the clause's rule at the cut itself, `ctx₁End`'s `policyCut = none` branch is empty, and the
-verdict `stuck` disappears. The threading it needs: `SearchInv` carries `XTotStratSys` and
-`XParFreePub` across phases (`xTotStratSys_context₁`, `xTotStratSys_discard`, the per-rule
-lemmas), and `TermData` carries `PubRhs`.
+With that theorem `hdisc` stays the field of `XTermSide.context₁` but is no longer a hypothesis of
+the search: `context₁Data_disc` derives it from `SearchInv` and `TermData.pubRhs`,
+`measT_lt_of_context₁Data` takes only `policyPrune`'s failing, `ctx₁End` no longer has a
+`policyCut = none` branch (`policyCut_eq_some_of_context₁Data`), `phaseFour` no longer tests the
+rule count at run time (`xKnowSize_le_of_mem_mainSteps₄`), `decideSys` takes the start's
+pre-resolvedness, total stratification and parameter-free invariant instead of testing the first
+(`xPreResolved_ofCSystemW`, `xTotStratSys_ofCSystemW`, `xParFreePub_ofCSystemW`), and `Verdict` has
+three constructors. The tool decides `PubRhs` before the search runs (`pubRhsTest`) and refuses an
+input that fails it, naming the restriction.
 
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed
 rules, the witnesses, the closed constants, the avoided set, and the proofs the measure lemmas spend)
 carried as an argument and never consulted at run time; the invariants (`SearchInv`: `XSysOk`,
-pre-resolvedness, the avoided names absent) are erased proof arguments. A phase is one enumerated
-main step, the pre-resolution rules to saturation (`preSat`) and `Discard` to saturation
-(`discardSat`), both by recursion on `prioMeas`; the stopping condition is tested at the pre-resolved
-system (`measT_lt_of_phase_testedΔ`, for the four rules that add no environment rule, which the search
-tells by the rule count `xKnowSize`) and, for `Context-1`, at the cut as well
+pre-resolvedness, the avoided names absent, total stratification, the parameter-free invariant) are
+erased proof arguments. A phase is one enumerated main step, the pre-resolution rules to saturation
+(`preSat`) and `Discard` to saturation (`discardSat`), both by recursion on `prioMeas`; the stopping
+condition is tested at the pre-resolved system (`measT_lt_of_phase_testedΔ`, for the four rules that
+add no environment rule, `xKnowSize_le_of_mem_mainSteps₄`) and, for `Context-1`, at the cut as well
 (`measT_lt_context₁_cut_renClosureInj`, from the step's data `stepContext₁Data`). The folds over
 the enumerators' lists are **lazy** (`Ver.joinOver`, `Ver.joinThen`): the first resolved system
 found ends the search, so a satisfiable input costs the derivations up to it — the Dolev–Yao
 decryption with two ciphertexts published, which took minutes when every list was computed in full,
 answers in seconds — and only an unsatisfiable one costs the whole space. The verdict is
-`found Λ | unsat | stuck | outOfFuel`, and soundness travels with it (`Ver`, `Good`): `found Λ`
+`found Λ | unsat | outOfFuel`, and soundness travels with it (`Ver`, `Good`): `found Λ`
 carries the standard derivation and the resolvedness test's answer, so `Tool.sol_of_decideTool` is
 `sol_of_searchFirst`'s claim for the decision and `Tool.canonSol_spec_decideTool` the printed
 witness's. At the tool's signature the data is chosen from the input (`Tool/Decide.lean`): the rules
 renamed into a block above every variable of the system and of the rules by an involution
-(`swapRen`), the witness at the block's end, the supply `freshNatAbove` the block. Two of the
-chapter's hypotheses are decided before the search runs — well-formedness (`sysWFTest`) and the
-subterm property (`subtermPropertyTest`) — and the verdict names the failing one. That `unsat`
-says the system has no solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
+(`swapRen`), the witness at the block's end, the supply `freshNatAbove` the block. Three of the
+chapter's hypotheses are decided before the search runs — well-formedness (`sysWFTest`), the
+subterm property (`subtermPropertyTest`) and the publicity of the closed right-hand sides
+(`pubRhsTest`, 6e) — and the verdict names the failing one. That `unsat` says the system has no
+solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
@@ -1189,9 +1198,9 @@ each costs.** `exists_finite_cover_stdStar` assumes four things of a derivation.
 per enumerator (6c, done). The **stopping condition** is something the search *implements* (6a), with
 `lem:comp_std` keeping it complete (6b, done). "No phase takes `Discard` as its main rule" holds because
 the search never does. The `Context` rules' positional condition is the enumerators' cuts (6d,
-done). `Context-1`'s `Discard` order is imposed as the thesis' clause (3) asks and the measure
-lemmas spend it (6e); what remains is its claim that the rule such a phase adds is then
-discardable.
+done). `Context-1`'s `Discard` order is imposed as the thesis' clause (3) asks, the measure lemmas
+spend it, and its claim that the rule such a phase adds is then discardable is proved under the
+first paper's restriction on closed right-hand sides (6e, done).
 
 ## The decisions taken
 
