@@ -169,12 +169,14 @@ section Carry
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **`θ` solves the leaf with its pending equations** (Definition 4.3): an assignment `rc`
-satisfying the leaf, leaving its parameters alone and avoiding its equations' binders, and
-α-variants `P'` of the pending equations `P`, whose binders `rc` avoids too, such that `θ` and `rc`
-are identified on `V` by the equations of the leaf and the variants. -/
+satisfying the leaf, leaving its parameters alone, needing at each constraint no more parameters
+than the constraint's arity (Definition 4.3's well-formed `λ`, `XPhaseOk.levels`) and avoiding its
+equations' binders, and α-variants `P'` of the pending equations `P`, whose binders `rc` avoids
+too, such that `θ` and `rc` are identified on `V` by the equations of the leaf and the variants. -/
 def CarryAt (E R : Rules S α) (V : Set (Sigma α)) (θ : Subst S α α) (Λ P : XSystem S α ι) : Prop :=
   ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (P' : XSystem S α ι),
     XSatBy E R false rc lv Λ ∧ RcOk rc Λ ∧
+    (∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p) ∧
     (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs) ∧
     List.Forall₂ AlphaEqn P P' ∧ (∀ e ∈ P', AvoidsEqn rc e) ∧ XLinked V θ rc (Λ ++ P')
@@ -184,10 +186,11 @@ variable {E R : Rules S α} {V : Set (Sigma α)} {θ : Subst S α α}
 /-- **From the input's solution**, no pending equation yet. -/
 theorem CarryAt.of_sol {Λ : XSystem S α ι} {rc : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hsat : XSatBy E R false rc lv Λ) (hrc : RcOk rc Λ)
+    (hlev : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
     (hlink : XLinked V θ rc Λ) : CarryAt E R V θ Λ [] :=
-  ⟨rc, lv, [], hsat, hrc, havoid, .nil, fun _ h => absurd h List.not_mem_nil,
+  ⟨rc, lv, [], hsat, hrc, hlev, havoid, .nil, fun _ h => absurd h List.not_mem_nil,
     by rw [List.append_nil]; exact hlink⟩
 
 theorem forall₂_imp_mem {β γ : Type} {Rel Rel' : β → γ → Prop} :
@@ -209,10 +212,26 @@ theorem CarryAt.repl {Λ Λ' P : XSystem S α ι} (h : CarryAt E R V θ Λ P) {V
     (hE : ∀ e ∈ Δ₁, XItem.IsEqn e → e ∉ Γ' → e ∈ P)
     (hfree : ∀ e ∈ P, XItem.IsEqn e ∧ ∀ p ∈ e.eqnFreeOf, p ∈ V') :
     CarryAt E R V θ Λ' P := by
-  obtain ⟨rc, lv, P', hsat, hrc, havoid, halpha, havoidP, hlink⟩ := h
+  obtain ⟨rc, lv, P', hsat, hrc, hlev, havoid, halpha, havoidP, hlink⟩ := h
   have hfixσ : ∀ p ∈ V', σ p.1 p.2 = p.2 := hrepl.inv.fix_symm hrepl.fix
   refine ⟨rcRen σ ρ rc, lvRen σ ρ lv, xRen σ P', xSatBy_of_subN_ren hrepl.inv hrepl.sub hsat,
-    rcOk_of_subN_ren hrepl.inv hrepl.sub hrc, ?_, ?_, ?_, ?_⟩
+    rcOk_of_subN_ren hrepl.inv hrepl.sub hrc, ?_, ?_, ?_, ?_, ?_⟩
+  · -- the arities, read through the renaming: the twins' constraints and parameters coincide
+    intro p hp
+    have hpΛ : (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∈ xDed Λ := by
+      rw [← xDed_congr hrepl.sub.1, xDed_xRen]
+      exact ⟨p, hp, rfl⟩
+    have h1 := hlev _ hpΛ
+    rw [← maxpar_congr hrepl.sub.1, ← dedLevel_congr hrepl.sub.1,
+      dedLevel_xRen hrepl.inv.injective] at h1
+    have h2 : maxpar Λ' (rcRen σ ρ rc p.1 p.2) = maxpar (xRen ρ Λ') (rc p.1 (ρ p.1 p.2)) := by
+      rw [← maxpar_ren hrepl.inv.injective Λ' (rcRen σ ρ rc p.1 p.2)]
+      congr 1
+      simp only [rcRen, Term.subst_subst]
+      exact Term.subst_eq_self_of_eq_var fun q _ => by
+        simp only [Ren.toSubst_apply, Term.subst_var, hrepl.inv.right]
+    rw [h2]
+    exact h1
   · -- the poorer leaf's binders are the richer's, renamed
     intro Zs υ A B hit
     refine soAvoids_rcRen hrepl.inv (havoid _ υ (A.subst ρ.toSubst) (B.subst ρ.toSubst) ?_)
@@ -273,7 +292,7 @@ theorem CarryAt.extend [Finite ι] [∀ τ : S.Srt, Infinite (α τ)] {Λ P Q : 
     (hQ : ∀ e ∈ Q, XItem.IsEqn e ∧ ∀ p ∈ e.eqnFreeOf, p ∈ xVars Λ) :
     CarryAt E R V θ Λ (P ++ Q) := by
   have := Fintype.ofFinite ι
-  obtain ⟨rc, lv, P', hsat, hrc, havoid, halpha, havoidP, hlink⟩ := h
+  obtain ⟨rc, lv, P', hsat, hrc, hlev, havoid, halpha, havoidP, hlink⟩ := h
   -- what the fresh binders must avoid: the leaf, the old variants, and the leaf's recipes
   obtain ⟨Q', hQ', hfresh⟩ := exists_alpha_list Q (fun e he => (hQ e he).1)
     (xVarsFinset Λ ∪ xVarsFinset P' ∪ (xVarsFinset Λ).biUnion fun p => (rc p.1 p.2).varFinset)
@@ -286,7 +305,12 @@ theorem CarryAt.extend [Finite ι] [∀ τ : S.Srt, Infinite (α τ)] {Λ P Q : 
   have hBΛ : ∀ p ∈ bindersFinset Q', p ∉ xVars Λ := fun p hp hc =>
     hBF p hp (Finset.mem_union_left _ (Finset.mem_union_left _ (mem_xVarsFinset.mpr hc)))
   refine ⟨rcPatch rc (bindersFinset Q'), lv, P' ++ Q', xSatBy_rcPatch hBΛ hsat, rcOk_rcPatch hrc,
-    fun Zs υ A B hit => soAvoids_rcPatch (havoid Zs υ A B hit), forall₂_append halpha hQ', ?_, ?_⟩
+    fun p hp => ?_, fun Zs υ A B hit => soAvoids_rcPatch (havoid Zs υ A B hit),
+    forall₂_append halpha hQ', ?_, ?_⟩
+  · -- the patch moves no constrained variable's recipe
+    rw [rcPatch_of_not_mem fun hc =>
+      hBΛ p hc (Or.inr (xBound_subset_xIntro Λ (xDed_subset_xBound Λ hp)))]
+    exact hlev p hp
   · intro e he
     rcases List.mem_append.mp he with he | he
     · exact avoidsEqn_rcPatch (havoidP e he)
@@ -571,6 +595,7 @@ theorem exists_leaf_carry (D : TermData R₀ F)
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
     (hθ : ∀ p ∈ xKeep Γ₀, ∀ q ∈ (θ p.1 p.2).varFinset, q ∈ xKeep Γ₀)
     (hsat : XSatBy E.toRules (renClosureInj R₀.toRules) false rc lv Λ) (hrc : RcOk rc Λ)
+    (hlev : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
     (hlink : XLinked (xKeep Γ₀) θ rc Λ) {ls : Leaves E R₀ fuel Γ₀}
@@ -585,7 +610,7 @@ theorem exists_leaf_carry (D : TermData R₀ F)
   have hrepl : XRepl (xKeep Γ₀) σ ρ (xRen ρ Λ) Λ :=
     ⟨hinv.symm, hinv.fix_symm hfix, by rw [xRen_xRen hinv.left]; exact XSubN.refl Λ⟩
   have hcarry₁ : CarryAt E.toRules (renClosureInj R₀.toRules) (xKeep Γ₀) θ (xRen ρ Λ) [] :=
-    (CarryAt.of_sol hsat hrc havoid hlink).repl hrepl subset_rfl hθ (Γ' := Λ) (Δ₁ := Λ)
+    (CarryAt.of_sol hsat hrc hlev havoid hlink).repl hrepl subset_rfl hθ (Γ' := Λ) (Δ₁ := Λ)
       (by rw [xRen_xRen hinv.left]; exact XEqnTrack.refl Λ Λ) (fun e he _ hnot => absurd he hnot)
       (fun e he => absurd he List.not_mem_nil)
   -- then the opening run's pending equations join it
