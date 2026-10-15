@@ -1072,24 +1072,38 @@ recipe built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that clause (3) na
 the search answers `stuck` where no rule stands at the cut, or the rule there has a variable recipe,
 or `Discard` cannot remove it.
 
-*What proving it takes.* The claim is to be a further conjunct of the right branch of
-`measT_lt_or_cut_context₁_renClosureInj`: `∃ N, XDiscardable Λ₁ M t Λ₂ N` at the cut, built where
-the branch is — the pre-run there is **unification-free** (`XNoUnifStar`, `hdata`), so `Σ₂` is
-`Σ₁` renamed by `ρ₀` plus slack, and every transport is a renaming. The thesis' two cases, repaired
-(`PLAN-CH4.md`, finding 162): (i) `rσ₂ ∉ Secr(Σ₂)` — then `rμ ∉ Secr(Σ)` since the equality of
-`ℓ` keeps every secret (`xLevel_eq_of_xLevelSum_eq`), and at `Σ` clause (iii) of `Secr`, read at
-the matched rule `Mᵢ ▷ tᵢ` whose value `rμ` sits strictly inside (`hr`), gives `N ⪯ Mᵢ ⪯ M'` over
-`Φ^𝒩` without any added rule, which `xDedSyn_ren` carries to `Σ₂`; clause (ii) cannot fail at a
-pre-resolved system, whose constraints ask for variables. (ii) `rσ₂ ∈ Secr(Σ₂)`, so `rσ₂ = t₀σ₂`
-for a secret `t₀` of `Σ` with `ℓ(Σ₂, rσ₂) = ℓ(Σ, t₀)`; the added rule is a recipe for `rσ₂` with
-`maxar < maxpar = k'` (the pre-resolved system is totally stratified), so `ℓ(Σ, t₀) ≤ k' ≤ k₀`
-and `XVisibleAt` at `Σ` gives `N₀` with `maxpar ≤ k'`, `maxar < k'`, renamed to `Σ₂` and `⪯ M'σ₂`
-by `maxpar`/`maxar` alone. In both, `XRecipeOpen Λ₁ N` is the position: the parameters of `N`
-have level `≤ k' ≤ nPars Γ₁` and its constraint variables arity `< k'`, so all are declared before
-the zone's cut (`hzone`). With that conjunct, `hdisc` becomes a theorem — the rule's recipe is
-non-variable by the decomposition's properness (`Term.subst_ne_var_of_ne_var`) — so
-`XTermSide.context₁` drops it, `ctx₁End`'s `policyCut = none` branch is empty and `stuck`
-disappears from the verdicts.
+*What proving it takes — and why the earlier sizing was at the wrong place* (`PLAN-CH4.md`,
+finding 163). `hdisc` is spent under the equality of the **first three** components, before
+`nmatch` is compared — the fourth component's bound needs every rule of the end to be an old rule's
+image, so the added rule must already be gone — and there neither the unification-free pre-run of
+finding 162's repair nor §4.1's convention on the unifier is in hand: the convention holds only with
+a common matcher (finding 130), and the development derives the matcher from `nmatch`'s equality
+(`exists_matcher_of_nmatch_eq`), downstream of `hdisc`. The thesis' proof (procedure.tex:7183–7217)
+assumes the convention throughout, so it cannot be run as written. What the three equalities do give,
+once `lem:secrets` and `lem:comp_ell` are composed along the whole phase — the step
+(`xLevelSum_le_context₁`'s ingredients), the pre-run (`xSecrSet_subset_image_subst`,
+`xVisibleAt_subst` per step) and the `Discard` run (`xSecrSet_subset_of_replay`,
+`xVisibleAt_of_replay`), a transport the development has per step and not yet composed — is
+`Secr(Δ)` exactly the image of `Secr(Σ)` with every level kept (`xLevel_eq_of_xLevelSum_eq`), read at
+the pre-resolved `Δ`. Then `rμν` is a secret's image — visible at `Δ` at its level
+`≤ maxpar(M'ρ)` (the added rule is totally stratified once the system is pre-resolved again,
+`prop:total_strat_regles`(ii), to be read off `XTotStratBut`) by a recipe that is the one wanted
+unless it is `M'ρ` itself — or no secret, and clause (iii) of `Secr` at `Mᵢρ ▷ tᵢμν` gives a recipe
+`⪯ Mᵢρ ⪯ M'ρ`, unless it is `M'ρ` itself; a derivation of `rμν` reads the rule `M'ρ ▷ rμν` only at
+its root (`XDed` is syntactic, so a strict use would make the value a strict subterm of itself), and
+`XRecipeOpen Λ₁ N` is the position: the parameters of `N` have level `≤ maxpar(M'ρ) ≤ nPars Γ₁` and
+its constraint variables arity below that, so all are declared before the zone's cut (`hzone`). The
+"unless" is where the convention was spent: with it, `rμ` is a term of `Σ` and finding 162's
+reading at `Σ` gives a recipe over `Φ^𝒩` alone, replayed to `Δ` along the pre-run — a replay that
+avoids the added rule because `Project` cannot use it (`lem:vnps`' `vnps ⪯ M'σ'` against `Project`'s
+legality at the constraint, finding 163). Without it, `rμν` may sit inside the image of a variable of
+`Σ` the unifier instantiated, and the recipe has to come from the records the pre-run made for that
+variable's constraint — an invariant the chapter does not state. Two ways to close: prove the claim
+in general with that invariant; or prove it under the convention, the search deciding the common
+matcher (`ctxMatches`) and answering `stuck` only in the no-matcher case with the three components
+unmoved and no rule the clause names at the cut. Either way `hdisc` then leaves `XTermSide.context₁`
+— the rule's recipe is non-variable by the decomposition's properness
+(`Term.subst_ne_var_of_ne_var`) — and `ctx₁End`'s `policyCut = none` branch empties.
 
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed

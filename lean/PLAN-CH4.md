@@ -8526,6 +8526,51 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    to `Σ₂` by a renaming. Found while imposing clause (3) on the search (`PLAN-TOOL.md`, layer 6e)
    and sizing what it would take to prove the added rule discardable where the thesis claims it.
 
+163. **The `Context-1` case of `lem:term_princ` proves the added rule discardable under §4.1's
+   convention on the unifier, which the chapter has only when the step's problem has a common
+   matcher — and the development's proof of the fourth component's bound is what supplies that
+   matcher, so the two cannot be proved in the thesis' order.** Where the discardability is spent:
+   the fourth component is compared only once the added rule is gone or old
+   (`xNmatch_le_of_rules` asks every rule of the phase's end to be an old rule's image), and the
+   rule goes by clause (3), which removes it first *when it can be removed* — so the measure lemmas
+   take the rule at the cut discardable (`hdisc`, `Procedure/NoUnif.lean`) under the equality of the
+   **first three** components, before `nmatch` and `nres` are read. The thesis proves it there
+   (procedure.tex:7183–7217) with `Σμ = Σ` in force throughout — "`Secr(Σ₁') ⊆ Secr(Σ)μ`, d'où
+   `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`" (7136–7142) reads the image of `Secr(Σ)` as `Secr(Σ)` itself,
+   and `rμ ∈ st(t₁μ,…,tₙμ)` as a term of `Σ` — that is, with the unifier's support inside
+   `var(l₁,…,lₙ)`. Finding 130 showed that convention is satisfiable exactly when the `tᵢ` have a
+   **common** matcher, and the development recovers the matcher from the fourth component's equality
+   (`exists_matcher_of_nmatch_eq`, through the rules pulled back) and, without one, lets the fifth
+   component drop (`suppl_or_xNres_lt_context₁`) — both read *after* the added rule is gone. So in
+   the development the convention is available only after `nmatch` has been compared, and the
+   thesis' discardability argument, which needs it before, cannot be run as written; the earlier
+   plan to prove the claim in the branch where every component agrees and the pre-run is
+   unification-free (finding 162's repair, `PLAN-TOOL.md` 6e) proves it where it is not needed.
+   Without the convention the three equalities still give something: composed along the phase,
+   `lem:secrets` and `lem:comp_ell` make `Secr(Δ)` exactly the image of `Secr(Σ)` with every level
+   kept (`xLevel_eq_of_xLevelSum_eq`), so the rule's value `rμν` is either a secret's image — then
+   visible at `Δ` at its own level `≤ maxpar(M'ρ)` by some recipe, which is the one wanted unless it
+   is the added recipe itself — or no secret, and clause (iii) of `Secr` at the matched rule's image
+   gives a recipe `⪯ Mᵢρ ⪯ M'ρ`, again unless it is the added recipe itself. The convention removes
+   the "unless" by reading at `Σ` (finding 162); without it the "unless" is live exactly when `rμν`
+   sits inside the image of a variable of `Σ` the unifier instantiated, where the only recipes for
+   it come from the records the pre-run made for that variable's constraint, and the chapter states
+   no invariant about those. Two further readings this check settled: the thesis' "le corollaire
+   `cor:appl_context` montre que pendant la phase, `Project` n'utilise pas la règle ajoutée" (7203)
+   does hold, for a reason the text leaves implicit — `Project`'s legality `maxpar(M) ≤ ar(X)` and
+   `X ∉ var(M)` (`XStep.project`'s `hleg`, `hX`) against `lem:vnps`' `vnps(Σ') ⪯ M'σ'`
+   (`exists_xPrecOf_xVnps_of_step`): every constraint `Project` can fire on has arity below
+   `maxpar(M'σ')`, so the added recipe is legal at none of them; and finding 162's repair must be
+   read at the **pre-resolved** system, not at the end of the `Discard` run, the equality of the
+   third component descending to it (`Discard` lowers no level, `xLevelSum_le_discard`). What the
+   search reports: `stuck` exactly where clause (3) names no rule at the cut with the three
+   components unmoved — never on the examples — so the claim is what separates the decision from an
+   unconditional verdict. Two ways to close it: prove the claim in general, with a replay invariant
+   on the records of an instantiated variable's constraint (new material); or prove it under the
+   convention, the search deciding the common matcher (`ctxMatches`) and staying `stuck` only in
+   the no-matcher case. Found while sizing layer 6e's last step after replacing `hadded` by the
+   clause (`PLAN-TOOL.md`, 6e, fourth step).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
