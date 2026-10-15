@@ -50,6 +50,8 @@ import Procedure.Rename
 import Procedure.Replay
 import Procedure.TermStep
 import Procedure.NoUnif
+import Procedure.ParFree
+import Procedure.CutReplay
 import Procedure.TermPrinc
 import Procedure.ClosureCover
 import Procedure.TermSize
