@@ -4052,7 +4052,7 @@ engendrées par une dérivation standard.
   entre règles. Soit $M \ded t$ une règle d'environnement de
   $\Phi$. Alors, l'une des deux conditions suivantes est vraie:
   \begin{enumerate}[(i)]
-  \item $\maxar(M) < \maxpar(M)$ (en particulier $\param(M)\neq \emptyset$);
+  \item pour toute variable $X \in \var(M)$, $\ar(X) < \maxpar(M)$;
   \item $M \ded t$ est la dernière règle créée par \Contextb{1}, et
     $\Sigma$ n'est pas pré-résolu.
   \end{enumerate}
@@ -4060,13 +4060,25 @@ engendrées par une dérivation standard.
 
 \begin{defn}
 Un terme $M$ ou une règle $M\ded t$ vérifiant la condition~(i)
-ci-dessus, $\maxar(M) < \maxpar(M)$, est dit(e) \emph{totalement
-  stratifié(e)}.
+ci-dessus ---~pour toute variable $X \in \var(M)$, $\ar(X) <
+\maxpar(M)$~--- est dit(e) \emph{totalement stratifié(e)}. Lorsque
+$M$ comporte au moins une variable, cette condition s'écrit $\maxar(M)
+< \maxpar(M)$; elle est vide pour un terme clos.
 \end{defn}
 En effet, on remarque que le pré-ordre de stratification~$\preceq$ est
 total sur l'ensemble des termes totalement stratifiés : pour de tels
 termes $M$ et $N$, la condition~$M \preceq N$ équivaut en effet à
 $\maxpar(M) \leq \maxpar(N)$.
+
+Les règles d'environnement closes ne sont pas exclues par la
+proposition, et ne sauraient l'être: la règle \Contextb{1} appliquée
+à une décomposition propre sans aucun $l_i$ ($n=p=0$) ajoute une
+règle $M' \ded r$ dont la recette $M'$ est un terme public clos, et de
+telles règles sont nécessaires à la complétude ---~pour une constante
+privée $k$ et une règle de réécriture $f(c) \rightarrow k$ avec $c$
+public, la valeur $k$ n'est déductible que par la règle
+d'environnement $f(c) \ded k$, aucune recette ne s'évaluant en $k$
+dans l'environnement initial.
 
 %\pagebreak % *** workaround pour un bug très énigmatique
 
@@ -4102,9 +4114,9 @@ $\maxpar(M) \leq \maxpar(N)$.
   définition des dérivations respectant les priorités entre règles.
 
   Tout d'abord, d'après le lemme~\ref{lem:inv_deduc_local}, du fait
-  des contraintes $Y_i\mu \cded y_p\mu$ dans $\Sigma_2$, on a pour
+  des contraintes $Y_i\mu \cded y_i\mu$ dans $\Sigma_2$, on a pour
   tout $1 \leq i \leq p$, $Y_i\sigma = Y_i\mu\sigma \ded_{\Phi,\calC}
-  l_i\mu\sigma = l_i\sigma$. Il existe donc des contextes publics
+  y_i\mu\sigma = y_i\sigma$. Il existe donc des contextes publics
   $C_i$, des règles $N_1 \ded s_1$, \ldots, $N_m \ded s_m$ dans
   $\Phi$, et des contraintes $X_1 \cded x_1$, \ldots, $X_r \cded x_r$
   dans $\calC$ tels que les variables $X_1$, \ldots, $X_r$, $x_1$,
@@ -4112,11 +4124,21 @@ $\maxpar(M) \leq \maxpar(N)$.
   l'on ait
   \begin{eqnarray*}
     Y_i \sigma &=& C_i[N_1,\ldots,N_m, X_1,\ldots,X_r]\\
-    l_i \sigma &=& C_i[s_1,\ldots,s_m, x_1,\ldots,x_r]    
+    y_i \sigma &=& C_i[s_1,\ldots,s_m, x_1,\ldots,x_r]
   \end{eqnarray*}
   Quitte à restreindre et renuméroter les $N_i \ded s_i$ et les $X_j
   \cded x_j$, on peut supposer sans perte de généralité que
   $\bigcup_{i=1}^p \param(C_i) = \{ w_1,\ldots, w_{m+r}\}$.
+
+  Notons que la règle ajoutée $M'\sigma \ded r\sigma$ n'intervient pas
+  dans ces dérivations: une dérivation $N \ded_{\Phi,\calC} s$
+  n'utilise que des règles d'environnement dont la recette est un
+  sous-terme de $N$, et la recette $M'\sigma =
+  D[M_1\sigma,\ldots,M_n\sigma,Y_1\sigma,\ldots,Y_p\sigma,\cst
+  c_{\sort(Z_1)},\ldots]$ de la règle ajoutée est un sur-terme strict
+  de chaque $Y_i\sigma$, la décomposition $D$ étant propre. Les
+  règles $N_k \ded s_k$ sont donc des règles de $\Phi - \{M'\sigma
+  \ded r\sigma\} = \Phi_1\sigma$.
   
   Posons \[C = D[w_{m+r+1},\ldots,w_{m+r+n},C_1,\ldots,C_p,\cst
   c_{\sort(Z_1)},\ldots,\cst c_{\sort(Z_q)}]\] On a ainsi
@@ -4134,14 +4156,15 @@ $\maxpar(M) \leq \maxpar(N)$.
   \end{eqnarray*}
 
   Nous montrons que la règle~$M'\sigma \ded r\sigma$ est totalement
-  stratifiée, en vérifiant que pour tout $X_j \in
-  \var(M'\sigma)$ ($1 \leq j \leq r$), \[\ar(X_j) <
-  \maxpar(N_1,\ldots,N_m,M_1\sigma,\ldots,M_m\sigma) = \maxpar(M'\sigma).\]
+  stratifiée, en vérifiant que pour toute variable $X_j \in
+  \var(M'\sigma)$, \[\ar(X_j) <
+  \maxpar(N_1,\ldots,N_m,M_1\sigma,\ldots,M_n\sigma) = \maxpar(M'\sigma).\]
 
   Tout d'abord, notons que par l'hypothèse sur $\Sigma_1$, tous les
-  termes $N_1$, \ldots, $N_m$, $M_1\sigma$, \ldots, $M_m\sigma$ sont
-  totalement stratifiées (car apparaissant dans $\Phi \subseteq
-  \Phi_1\sigma$).
+  termes $N_1$, \ldots, $N_m$, $M_1\sigma$, \ldots, $M_n\sigma$ sont
+  totalement stratifiés (ce sont des recettes de règles de
+  $\Phi_1\sigma$, et la condition~(i) est stable par substitution
+  bien formée).
 
   Soit $X_j \in \var(M'\sigma)$. Si $X_j$ apparaît dans un des
   $M_i\sigma$ sous-terme de $M'\sigma$, alors $\ar(X_j) <
@@ -4154,19 +4177,21 @@ $\maxpar(M) \leq \maxpar(N)$.
   Si $X_j \in \var(N_1,\ldots,N_m)$, on a bien $\ar(X_j) <
   \maxpar(N_1,\ldots,N_m)= \maxpar(M'\sigma)$.
 
-  Sinon, $x_j$ apparaît dans $l_i\sigma = C_i[s_1,\ldots,s_m,
-  x_1,\ldots,x_r]$. Or, $\sigma = \sigma_1\mu\sigma$ et
-  $l_i\sigma_1\mu = l_i\mu = t_i \mu = t_i\sigma_1\mu$. On a donc
-  $l_i\sigma=t_i\sigma$ et $x_j \in \var(t_i\sigma)$.  De plus, par
-  définition des règles de transformation, $(M_i \ded t_i) \in \Phi_1$
-  implique $(M_i \ded t_i)\sigma \in \Phi$.
+  Sinon, $x_j$ apparaît dans $y_i\sigma = C_i[s_1,\ldots,s_m,
+  x_1,\ldots,x_r]$. Or $y_i \in \var(l_1,\ldots,l_n)$ par définition
+  des décompositions: soit $k$ tel que $y_i \in \var(l_k)$. Comme
+  $\sigma = \sigma_1\mu\sigma$ et $l_k\sigma_1\mu = l_k\mu = t_k \mu =
+  t_k\sigma_1\mu$, on a $l_k\sigma=t_k\sigma$ et $x_j \in
+  \var(y_i\sigma) \subseteq \var(l_k\sigma) = \var(t_k\sigma)$.  De
+  plus, par définition des règles de transformation, $(M_k \ded t_k)
+  \in \Phi_1$ implique $(M_k \ded t_k)\sigma \in \Phi$.
 
   La propriété de stratification sur $\Sigma$
   (proposition~\ref{prop:inv_strat}) implique donc l'existence de
   $(X'\cded t')\in \calC$ tel que $x_j \in \var(t')$ et $X'\preceq
-  M_i\sigma$. Mais $\Sigma$ est pré-résolu, donc $x_j=t'$ et $X_j =
-  X'\preceq M_i\sigma$. $M_i$ et par conséquent $M_i\sigma$ étant
-  totalement stratifié, ceci implique $\ar(X_j) < \maxpar(M_i\sigma)
+  M_k\sigma$. Mais $\Sigma$ est pré-résolu, donc $x_j=t'$ et $X_j =
+  X'\preceq M_k\sigma$. $M_k$ et par conséquent $M_k\sigma$ étant
+  totalement stratifié, ceci implique $\ar(X_j) < \maxpar(M_k\sigma)
   \leq \maxpar(M'\sigma)$.
 \end{dem}
 
@@ -4207,14 +4232,15 @@ la forme des équations engendrées par une dérivation standard%  lorsque le
   est instanciée en une règle stratifiée après la phase de
   pré-résolution: avec les notations de la preuve, $\maxar(M'\sigma) <
   \maxpar(M'\sigma)$ ($\sigma$ représente ici la substitution après
-  pré-résolution). Par définition de $M$ et $M'$, on en déduit que
-  l'équation ajoutée $\forall \beta.M \qded M'$ où
-  $\beta=\{Z_1,\ldots,Z_q\}$ vérifie
-  \begin{eqnarray*}
-    \maxar((\forall \beta.M \qded M')\sigma) &=& \maxar(M'\sigma)\\
-    &<& \maxpar(M'\sigma)\\
-    &=& \maxpar((\forall \beta.M \qded M')\sigma)
-  \end{eqnarray*}
+  pré-résolution): pour toute variable $X \in \var(M'\sigma)$,
+  $\ar(X) < \maxpar(M'\sigma)$. Par définition de $M$ et $M'$, on a
+  $\var(M\sigma) - \beta = \var(M'\sigma)$ et $\maxpar(M\sigma) =
+  \maxpar(M'\sigma)$ où $\beta=\{Z_1,\ldots,Z_q\}$, de sorte que
+  l'équation ajoutée $\forall \beta.M \qded M'$ vérifie, pour toute
+  variable $X \in \var((\forall \beta.M \qded M')\sigma) =
+  \var(M'\sigma)$,
+  \[ \ar(X) \;<\; \maxpar(M'\sigma) \;=\; \maxpar((\forall \beta.M
+  \qded M')\sigma) \]
   Le cas de la règle \Contextb{2} se traite de manière identique.
 
   Il reste donc à considérer le cas des équations créés par
