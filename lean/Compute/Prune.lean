@@ -599,6 +599,26 @@ theorem xEqnTrack_of_map {f : XItem S α ι → XItem S α ι} {L L' Γ Δ : XSy
     (fun rc hrc => hfe rc (by rwa [List.append_nil] at hrc))
   rwa [List.append_nil, List.append_nil] at h
 
+/-- **`Γ'` replays `Γ` through `ρ`**: an invertible renaming fixing `V`, under which `Γ'` is `Γ`
+with slack dropped — `XSubsumesV` with its witness exposed, so that the equations tracked can be
+read at it. -/
+structure XRepl (V : Set (Sigma α)) (ρ σ : Ren S α) (Γ' Γ : XSystem S α ι) : Prop where
+  inv : RenInv ρ σ
+  fix : ∀ p ∈ V, ρ p.1 p.2 = p.2
+  sub : XSubN (xRen ρ Γ') Γ
+
+theorem XRepl.toSubsumesV {V : Set (Sigma α)} {ρ σ : Ren S α} {Γ' Γ : XSystem S α ι}
+    (h : XRepl V ρ σ Γ' Γ) : XSubsumesV V Γ' Γ := ⟨ρ, σ, h.inv, h.fix, h.sub⟩
+
+theorem exists_xRepl_of_subsumesV {V : Set (Sigma α)} {Γ' Γ : XSystem S α ι}
+    (h : XSubsumesV V Γ' Γ) : ∃ ρ σ : Ren S α, XRepl V ρ σ Γ' Γ :=
+  let ⟨ρ, σ, hinv, hfix, hsub⟩ := h
+  ⟨ρ, σ, hinv, hfix, hsub⟩
+
+theorem xRepl_of_subN {V : Set (Sigma α)} {Γ' Γ : XSystem S α ι} (h : XSubN Γ' Γ) :
+    XRepl V (fun _ x => x) (fun _ x => x) Γ' Γ :=
+  ⟨⟨fun _ _ => rfl, fun _ _ => rfl⟩, fun _ _ => rfl, by rw [xRen_id]; exact h⟩
+
 end EqnTrack
 
 /-! ## Replaying a literal step at a system with fewer normality conditions
@@ -722,6 +742,30 @@ The one rule enumerated on the nose, so its replay needs no covering: the relati
 
 section DiscardReplay
 
+/-- **The tracking at a `Discard` step and its twin**: the rule removed is no equation, and the
+equation recorded is the same on both sides. -/
+theorem xEqnTrack_discard {A B Δ₁ Δ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} :
+    XEqnTrack (A ++ XItem.know M t :: B) (Δ₁ ++ XItem.know M t :: Δ₂)
+      (A ++ XItem.eqn [] N M :: B) (Δ₁ ++ XItem.eqn [] N M :: Δ₂) := by
+  intro rc _ e he heqn
+  simp only [List.mem_append, List.mem_cons] at he
+  have hcase : e ∈ Δ₁ ∨ e ∈ Δ₂ → e ∈ A ++ XItem.eqn [] N M :: B ∨
+      ∃ e₀ ∈ Δ₁ ++ XItem.know M t :: Δ₂, XItem.IsEqn e₀ ∧ e₀ ∉ A ++ XItem.know M t :: B ∧
+        XItem.substSo rc e = XItem.substSo rc e₀ := by
+    intro he
+    by_cases hΓ : e ∈ A ++ XItem.know M t :: B
+    · simp only [List.mem_append, List.mem_cons] at hΓ
+      rcases hΓ with hΓ | rfl | hΓ
+      · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+      · exact (heqn : False).elim
+      · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inr ⟨e, by simp only [List.mem_append, List.mem_cons]; tauto, heqn, hΓ, rfl⟩
+  rcases he with he | rfl | he
+  · exact hcase (Or.inl he)
+  · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+  · exact hcase (Or.inr he)
+
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **`Discard` replays as a `Discard` step.** -/
@@ -735,42 +779,31 @@ theorem xDiscardStep_subN {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ) (hstep 
         = xDropSlack (Δ₁ ++ XItem.know M t :: Δ₂) := h.1
     have hfacts : xFactsSyn (A ++ B) = xFactsSyn (Δ₁ ++ Δ₂) :=
       xFactsC_congr hsub.1 Term.idSubst (dsubstVars S α ι)
-    refine ⟨A ++ XItem.eqn [] N M :: B, ?_, XSubN.cons_mid hA hB hsub.2 _, ?_⟩
-    · exact XDiscardStep.mk (by rw [hfacts]; exact hded) (xRecipeOpen_congr hA.symm hN)
-        (xPrec_congr hdΓ.symm hprec)
-    · intro rc _ e he heqn
-      simp only [List.mem_append, List.mem_cons] at he
-      rcases he with he | rfl | he
-      · by_cases hΓ : e ∈ A ++ XItem.know M t :: B
-        · simp only [List.mem_append, List.mem_cons] at hΓ
-          rcases hΓ with hΓ | rfl | hΓ
-          · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
-          · exact (heqn : False).elim
-          · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
-        · exact Or.inr ⟨e, by simp only [List.mem_append, List.mem_cons]; tauto, heqn, hΓ, rfl⟩
-      · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
-      · by_cases hΓ : e ∈ A ++ XItem.know M t :: B
-        · simp only [List.mem_append, List.mem_cons] at hΓ
-          rcases hΓ with hΓ | rfl | hΓ
-          · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
-          · exact (heqn : False).elim
-          · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
-        · exact Or.inr ⟨e, by simp only [List.mem_append, List.mem_cons]; tauto, heqn, hΓ, rfl⟩
+    exact ⟨A ++ XItem.eqn [] N M :: B, XDiscardStep.mk (by rw [hfacts]; exact hded)
+      (xRecipeOpen_congr hA.symm hN) (xPrec_congr hdΓ.symm hprec),
+      XSubN.cons_mid hA hB hsub.2 _, xEqnTrack_discard⟩
 
 variable [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [DecidableEq S.Srt] [Inhabited ι]
   [Fintype ι] [Subsingleton ι]
 
 /-- **And the enumerator's `Discard` steps replay under subsumption**, the renaming's fixed set
 kept. -/
+theorem stepDiscard_repl {V : Set (Sigma α)} {ρ σ : Ren S α} {Γ Δ Θ : XSystem S α ι}
+    (h : XRepl V ρ σ Γ Δ) (hΘ : Θ ∈ stepDiscard Δ) :
+    ∃ Θ' ∈ stepDiscard Γ, XRepl V ρ σ Θ' Θ ∧ XEqnTrack (xRen ρ Γ) Δ (xRen ρ Θ') Θ := by
+  obtain ⟨Θ'', hstep, hsub', htrack⟩ := xDiscardStep_subN h.sub (stepDiscard_discardStep hΘ)
+  have hstep' := xDiscardStep_ren h.inv.symm hstep
+  rw [xRen_xRen h.inv.left] at hstep'
+  refine ⟨xRen σ Θ'', stepDiscard_of_discardStep hstep', ⟨h.inv, h.fix, ?_⟩, ?_⟩
+  · rw [xRen_xRen h.inv.right]; exact hsub'
+  · rw [xRen_xRen h.inv.right]; exact htrack
+
 theorem stepDiscard_subsumesV {V : Set (Sigma α)} {Γ Δ Θ : XSystem S α ι}
     (h : XSubsumesV V Γ Δ) (hΘ : Θ ∈ stepDiscard Δ) :
-    ∃ Θ' ∈ stepDiscard Γ, XSubsumesV V Θ' Θ := by
-  obtain ⟨ρ, σ, hinv, hfix, hsub⟩ := h
-  obtain ⟨Θ'', hstep, hsub', -⟩ := xDiscardStep_subN hsub (stepDiscard_discardStep hΘ)
-  have hstep' := xDiscardStep_ren hinv.symm hstep
-  rw [xRen_xRen hinv.left] at hstep'
-  exact ⟨xRen σ Θ'', stepDiscard_of_discardStep hstep',
-    xSubsumesV_of_renEq_subN (xRenEq_xRen_of_fix hinv.symm (hinv.fix_symm hfix) Θ'') hsub'⟩
+    ∃ Θ' ∈ stepDiscard Γ, XSubsumesV V Θ' Θ :=
+  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV h
+  let ⟨Θ', hmem, hrep, _⟩ := stepDiscard_repl h' hΘ
+  ⟨Θ', hmem, hrep.toSubsumesV⟩
 
 theorem stepDiscard_subsumes {Γ Δ Θ : XSystem S α ι} (h : XSubsumes Γ Δ)
     (hΘ : Θ ∈ stepDiscard Δ) : ∃ Θ' ∈ stepDiscard Γ, XSubsumes Θ' Θ :=
@@ -1640,21 +1673,31 @@ theorem discardAll_trans [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [Decidab
     exact Or.inr ⟨x, hx, ih x h h'⟩
 
 /-- **The `Discard` run replays**, the renaming's fixed set kept. -/
-theorem discardAll_subsumesV [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
+theorem discardAll_repl [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
     [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι]
     [Subsingleton ι] {V : Set (Sigma α)} : ∀ {Δ Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ →
-      ∀ {Γ : XSystem S α ι}, XSubsumesV V Γ Δ → ∃ Γ' ∈ discardAll Γ, XSubsumesV V Γ' Δ' := by
+      ∀ {ρ σ : Ren S α} {Γ : XSystem S α ι}, XRepl V ρ σ Γ Δ →
+        ∃ Γ' ∈ discardAll Γ, XRepl V ρ σ Γ' Δ' ∧ XEqnTrack (xRen ρ Γ) Δ (xRen ρ Γ') Δ' := by
   intro Δ
   refine discardAll.induct (fun Δ => ∀ {Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ →
-    ∀ {Γ : XSystem S α ι}, XSubsumesV V Γ Δ → ∃ Γ' ∈ discardAll Γ, XSubsumesV V Γ' Δ') ?_ Δ
-  intro Δ ih Δ' h Γ hsub
+    ∀ {ρ σ : Ren S α} {Γ : XSystem S α ι}, XRepl V ρ σ Γ Δ →
+      ∃ Γ' ∈ discardAll Γ, XRepl V ρ σ Γ' Δ' ∧ XEqnTrack (xRen ρ Γ) Δ (xRen ρ Γ') Δ') ?_ Δ
+  intro Δ ih Δ' h ρ σ Γ hrep
   rw [discardAll, List.mem_cons, List.mem_flatMap] at h
   rcases h with rfl | ⟨x, -, h⟩
-  · exact ⟨Γ, self_mem_discardAll Γ, hsub⟩
-  · obtain ⟨Θ', hmem, hsubΘ⟩ := stepDiscard_subsumesV hsub x.2
-    obtain ⟨Γ', hΓ', hsubΓ⟩ := ih x h hsubΘ
+  · exact ⟨Γ, self_mem_discardAll Γ, hrep, XEqnTrack.refl _ _⟩
+  · obtain ⟨Θ', hmem, hrepΘ, htrackΘ⟩ := stepDiscard_repl hrep x.2
+    obtain ⟨Γ', hΓ', hrepΓ, htrackΓ⟩ := ih x h hrepΘ
     exact ⟨Γ', discardAll_trans (mem_discardAll_of_step (self_mem_discardAll Γ) hmem) hΓ',
-      hsubΓ⟩
+      hrepΓ, htrackΘ.trans htrackΓ fun _ hrc => xAbsorbs_of_xDiscardStar (discardAll_sound h) hrc⟩
+
+theorem discardAll_subsumesV [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι]
+    [Subsingleton ι] {V : Set (Sigma α)} {Δ Δ' : XSystem S α ι} (h : Δ' ∈ discardAll Δ)
+    {Γ : XSystem S α ι} (hsub : XSubsumesV V Γ Δ) : ∃ Γ' ∈ discardAll Γ, XSubsumesV V Γ' Δ' :=
+  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV hsub
+  let ⟨Γ', hmem, hrep, _⟩ := discardAll_repl h h'
+  ⟨Γ', hmem, hrep.toSubsumesV⟩
 
 theorem discardAll_subsumes [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
     [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι]
@@ -1667,42 +1710,63 @@ theorem discardAll_subsumes [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [Deci
 poorer system (`XSubN.split_cons`), the rule standing there is discardable at one exactly when at
 the other (`xDiscardable_congr`), and the run from the first step replays as any `Discard` run
 does. -/
-theorem policyAll_subsumesV [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
+theorem policyAll_repl [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
     [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι]
     [Subsingleton ι] {V : Set (Sigma α)} {k : Nat} {Δ Δ' : XSystem S α ι}
-    (h : Δ' ∈ policyAll k Δ) {Γ : XSystem S α ι} (hsub : XSubsumesV V Γ Δ) :
-    ∃ Γ' ∈ policyAll k Γ, XSubsumesV V Γ' Δ' := by
-  obtain ⟨ρ, σ, hinv, hfix, hsubN⟩ := hsub
+    (h : Δ' ∈ policyAll k Δ) {ρ σ : Ren S α} {Γ : XSystem S α ι} (hrep : XRepl V ρ σ Γ Δ) :
+    ∃ Γ' ∈ policyAll k Γ, XRepl V ρ σ Γ' Δ' ∧ XEqnTrack (xRen ρ Γ) Δ (xRen ρ Γ') Δ' := by
+  obtain ⟨hinv, hfix, hsubN⟩ := hrep
   -- at the renamed source the comparison has no renaming left
-  suffices hsuff : ∃ Γ'' ∈ policyAll k (xRen ρ Γ), XSubsumesV V Γ'' Δ' by
-    obtain ⟨Γ'', hΓ'', hsub''⟩ := hsuff
-    refine ⟨xRen σ Γ'', ?_,
-      xSubsumesV_of_renEq (xRenEq_xRen_of_fix hinv.symm (hinv.fix_symm hfix) Γ'') hsub''⟩
-    have hpol := xPolicyRun_ren hinv.symm (policyAll_sound hΓ'')
-    rw [xRen_xRen hinv.left] at hpol
-    exact policyAll_complete hpol
+  suffices hsuff : ∃ Γ'' ∈ policyAll k (xRen ρ Γ), XSubN Γ'' Δ' ∧ XEqnTrack (xRen ρ Γ) Δ Γ'' Δ' by
+    obtain ⟨Γ'', hΓ'', hsub'', htrack''⟩ := hsuff
+    refine ⟨xRen σ Γ'', ?_, ⟨hinv, hfix, ?_⟩, ?_⟩
+    · have hpol := xPolicyRun_ren hinv.symm (policyAll_sound hΓ'')
+      rw [xRen_xRen hinv.left] at hpol
+      exact policyAll_complete hpol
+    · rw [xRen_xRen hinv.right]; exact hsub''
+    · rw [xRen_xRen hinv.right]; exact htrack''
   unfold policyAll at h
   split at h
   case h_1 Λ₁ jt Λ₂ hpc =>
     obtain ⟨τ, M, t, rfl, hΔ, hlen, -, -⟩ := policyCut_eq_some hpc
+    subst hΔ
     rw [List.mem_flatMap] at h
     obtain ⟨Δ₁, hΔ₁, h⟩ := h
     obtain ⟨N, hN, rfl⟩ := mem_discardAt_know_iff.mp hΔ₁
-    obtain ⟨A, B, hdec, hA, hB, hsubAB⟩ := hsubN.split_cons hΔ rfl
-    have hsub₁ : XSubsumesV V (A ++ XItem.eqn [] N M :: B) (Λ₁ ++ XItem.eqn [] N M :: Λ₂) :=
-      xSubsumesV_of_subN (XSubN.cons_mid hA hB hsubAB.2 _)
-    obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumesV h hsub₁
-    refine ⟨Γ'', policyAll_complete ?_, hsub''⟩
-    exact xPolicyRun_of_step hdec (xFrameList_eq_of_dropSlack_eq hA ▸ hlen)
-      (xDiscardable_congr hA hB hN) (discardAll_sound hΓ'')
+    obtain ⟨A, B, hdec, hA, hB, hsubAB⟩ := hsubN.split_cons rfl rfl
+    have hsub₁ : XSubN (A ++ XItem.eqn [] N M :: B) (Λ₁ ++ XItem.eqn [] N M :: Λ₂) :=
+      XSubN.cons_mid hA hB hsubAB.2 _
+    obtain ⟨Γ'', hΓ'', hrep'', htrack''⟩ := discardAll_repl h (xRepl_of_subN (V := V) hsub₁)
+    simp only [xRen_id] at htrack''
+    have hsub'' := hrep''.sub
+    rw [xRen_id] at hsub''
+    refine ⟨Γ'', policyAll_complete ?_, hsub'', ?_⟩
+    · exact xPolicyRun_of_step hdec (xFrameList_eq_of_dropSlack_eq hA ▸ hlen)
+        (xDiscardable_congr hA hB hN) (discardAll_sound hΓ'')
+    · rw [hdec]
+      exact xEqnTrack_discard.trans htrack'' fun _ hrc =>
+        xAbsorbs_of_xDiscardStar (discardAll_sound h) hrc
   case h_2 hpc =>
-    obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumesV h (xSubsumesV_of_subN hsubN)
-    refine ⟨Γ'', policyAll_complete (xPolicyRun_of_not ?_ (discardAll_sound hΓ'')), hsub''⟩
+    obtain ⟨Γ'', hΓ'', hrep'', htrack''⟩ := discardAll_repl h (xRepl_of_subN (V := V) hsubN)
+    simp only [xRen_id] at htrack''
+    have hsub'' := hrep''.sub
+    rw [xRen_id] at hsub''
+    refine ⟨Γ'', policyAll_complete (xPolicyRun_of_not ?_ (discardAll_sound hΓ'')), hsub'',
+      htrack''⟩
     rintro ⟨Λ₁, Λ₂, τ, M, t, N, hdec, hlen, hnv, hN⟩
     obtain ⟨A, B, hΔ, hA, hB⟩ :=
       exists_split_cons_of_dropSlack (Γ := Δ) (by rw [← hsubN.1, hdec]) (it := XItem.know M t) rfl
     exact policyCut_eq_none hpc hΔ (xFrameList_eq_of_dropSlack_eq hA ▸ hlen) hnv
       (xDiscardable_congr hA hB hN)
+
+theorem policyAll_subsumesV [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι]
+    [Subsingleton ι] {V : Set (Sigma α)} {k : Nat} {Δ Δ' : XSystem S α ι}
+    (h : Δ' ∈ policyAll k Δ) {Γ : XSystem S α ι} (hsub : XSubsumesV V Γ Δ) :
+    ∃ Γ' ∈ policyAll k Γ, XSubsumesV V Γ' Δ' :=
+  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV hsub
+  let ⟨Γ', hmem, hrep, _⟩ := policyAll_repl h h'
+  ⟨Γ', hmem, hrep.toSubsumesV⟩
 
 theorem policyAll_subsumes [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
     [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι]
@@ -1731,16 +1795,28 @@ theorem mainSteps₄_subN {R₀ : RuleList S α}
 
 /-- **And under subsumption**, the renaming taken out by the covering — which keeps the fixed set,
 a set of variables the poorer system has introduced. -/
+theorem mainSteps₄_repl {R₀ : RuleList S α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {V : Set (Sigma α)}
+    {ρ σ : Ren S α} {Γ Δ Θ : XSystem S α ι} (h : XRepl V ρ σ Γ Δ) (hV : V ⊆ xKeep Γ)
+    (hΘ : Θ ∈ mainSteps₄ fuel R₀ Δ) :
+    ∃ Θ' ∈ mainSteps₄ fuel R₀ Γ, ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Θ' Θ ∧
+      XEqnTrack (xRen ρ Γ) Δ (xRen ρ' Θ') Θ := by
+  obtain ⟨Θ'', hcov, hsub', htrack⟩ := mainSteps₄_subN hvarsR h.sub hΘ
+  obtain ⟨Θ', hmem, hren⟩ := hcov V
+    (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) h.fix) Γ
+    (xRenEq_xRen_of_fix h.inv h.fix Γ).symm
+  obtain ⟨ρ₂, σ₂, hinv₂, hfix₂, rfl⟩ := hren
+  refine ⟨xRen ρ₂ Θ'', hmem, σ₂, ρ₂, ⟨hinv₂.symm, hinv₂.fix_symm hfix₂, ?_⟩, ?_⟩
+  · rw [xRen_xRen hinv₂.left]; exact hsub'
+  · rw [xRen_xRen hinv₂.left]; exact htrack
+
 theorem mainSteps₄_subsumesV {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {V : Set (Sigma α)}
     {Γ Δ Θ : XSystem S α ι} (h : XSubsumesV V Γ Δ) (hV : V ⊆ xKeep Γ)
-    (hΘ : Θ ∈ mainSteps₄ fuel R₀ Δ) : ∃ Θ' ∈ mainSteps₄ fuel R₀ Γ, XSubsumesV V Θ' Θ := by
-  obtain ⟨ρ, σ, hinv, hfix, hsub⟩ := h
-  obtain ⟨Θ'', hcov, hsub', -⟩ := mainSteps₄_subN hvarsR hsub hΘ
-  obtain ⟨Θ', hmem, hren⟩ := hcov V
-    (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) hfix) Γ
-    (xRenEq_xRen_of_fix hinv hfix Γ).symm
-  exact ⟨Θ', hmem, xSubsumesV_of_renEq_subN hren hsub'⟩
+    (hΘ : Θ ∈ mainSteps₄ fuel R₀ Δ) : ∃ Θ' ∈ mainSteps₄ fuel R₀ Γ, XSubsumesV V Θ' Θ :=
+  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV h
+  let ⟨Θ', hmem, _, _, hrep, _⟩ := mainSteps₄_repl hvarsR h' hV hΘ
+  ⟨Θ', hmem, hrep.toSubsumesV⟩
 
 theorem mainSteps₄_subsumes {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {Γ Δ Θ : XSystem S α ι}
@@ -1751,19 +1827,33 @@ theorem mainSteps₄_subsumes {R₀ : RuleList S α}
   ⟨Θ', hmem, h'.toSubsumes⟩
 
 /-- **So does a `Context-1` step with its data**, the cut kept. -/
+theorem stepContext₁Data_repl {R₀ : RuleList S α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {V : Set (Sigma α)}
+    {ρ σ : Ren S α} {Γ Δ c₁ Θ : XSystem S α ι} {it : XItem S α ι} (h : XRepl V ρ σ Γ Δ)
+    (hV : V ⊆ xKeep Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Δ) :
+    ∃ (c₁' : XSystem S α ι) (it' : XItem S α ι) (Θ' : XSystem S α ι),
+      (c₁', it', Θ') ∈ stepContext₁Data fuel R₀ Γ ∧
+      (xFrameList c₁').length = (xFrameList c₁).length ∧
+      ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Θ' Θ ∧ XEqnTrack (xRen ρ Γ) Δ (xRen ρ' Θ') Θ := by
+  obtain ⟨Θ'', hcov, hsub', htrack⟩ := stepContext₁Data_subN hvarsR h.sub hΘ
+  obtain ⟨c₁', it', Θ', hmem, hk, hren⟩ := hcov V
+    (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) h.fix) Γ
+    (xRenEq_xRen_of_fix h.inv h.fix Γ).symm
+  obtain ⟨ρ₂, σ₂, hinv₂, hfix₂, rfl⟩ := hren
+  refine ⟨c₁', it', xRen ρ₂ Θ'', hmem, hk, σ₂, ρ₂, ⟨hinv₂.symm, hinv₂.fix_symm hfix₂, ?_⟩, ?_⟩
+  · rw [xRen_xRen hinv₂.left]; exact hsub'
+  · rw [xRen_xRen hinv₂.left]; exact htrack
+
 theorem stepContext₁Data_subsumesV {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {V : Set (Sigma α)}
     {Γ Δ c₁ Θ : XSystem S α ι} {it : XItem S α ι} (h : XSubsumesV V Γ Δ) (hV : V ⊆ xKeep Γ)
     (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Δ) :
     ∃ (c₁' : XSystem S α ι) (it' : XItem S α ι) (Θ' : XSystem S α ι),
       (c₁', it', Θ') ∈ stepContext₁Data fuel R₀ Γ ∧
-      (xFrameList c₁').length = (xFrameList c₁).length ∧ XSubsumesV V Θ' Θ := by
-  obtain ⟨ρ, σ, hinv, hfix, hsub⟩ := h
-  obtain ⟨Θ'', hcov, hsub', -⟩ := stepContext₁Data_subN hvarsR hsub hΘ
-  obtain ⟨c₁', it', Θ', hmem, hk, hren⟩ := hcov V
-    (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) hfix) Γ
-    (xRenEq_xRen_of_fix hinv hfix Γ).symm
-  exact ⟨c₁', it', Θ', hmem, hk, xSubsumesV_of_renEq_subN hren hsub'⟩
+      (xFrameList c₁').length = (xFrameList c₁).length ∧ XSubsumesV V Θ' Θ :=
+  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV h
+  let ⟨c₁', it', Θ', hmem, hk, _, _, hrep, _⟩ := stepContext₁Data_repl hvarsR h' hV hΘ
+  ⟨c₁', it', Θ', hmem, hk, hrep.toSubsumesV⟩
 
 theorem stepContext₁Data_subsumes {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat}
@@ -1786,15 +1876,25 @@ theorem preSteps_subN {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ
   · exact stepImitate_subN h hΘ
   · exact stepProject_subN h hΘ
 
+theorem preSteps_repl {fuel : Nat} {V : Set (Sigma α)} {ρ σ : Ren S α} {Γ Δ Θ : XSystem S α ι}
+    (h : XRepl V ρ σ Γ Δ) (hV : V ⊆ xKeep Γ) (hΘ : Θ ∈ preSteps fuel Δ) :
+    ∃ Θ' ∈ preSteps fuel Γ, ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Θ' Θ ∧
+      XEqnTrack (xRen ρ Γ) Δ (xRen ρ' Θ') Θ := by
+  obtain ⟨Θ'', hcov, hsub', htrack⟩ := preSteps_subN h.sub hΘ
+  obtain ⟨Θ', hmem, hren⟩ := hcov V
+    (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) h.fix) Γ
+    (xRenEq_xRen_of_fix h.inv h.fix Γ).symm
+  obtain ⟨ρ₂, σ₂, hinv₂, hfix₂, rfl⟩ := hren
+  refine ⟨xRen ρ₂ Θ'', hmem, σ₂, ρ₂, ⟨hinv₂.symm, hinv₂.fix_symm hfix₂, ?_⟩, ?_⟩
+  · rw [xRen_xRen hinv₂.left]; exact hsub'
+  · rw [xRen_xRen hinv₂.left]; exact htrack
+
 theorem preSteps_subsumesV {fuel : Nat} {V : Set (Sigma α)} {Γ Δ Θ : XSystem S α ι}
     (h : XSubsumesV V Γ Δ) (hV : V ⊆ xKeep Γ) (hΘ : Θ ∈ preSteps fuel Δ) :
-    ∃ Θ' ∈ preSteps fuel Γ, XSubsumesV V Θ' Θ := by
-  obtain ⟨ρ, σ, hinv, hfix, hsub⟩ := h
-  obtain ⟨Θ'', hcov, hsub', -⟩ := preSteps_subN hsub hΘ
-  obtain ⟨Θ', hmem, hren⟩ := hcov V
-    (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) hfix) Γ
-    (xRenEq_xRen_of_fix hinv hfix Γ).symm
-  exact ⟨Θ', hmem, xSubsumesV_of_renEq_subN hren hsub'⟩
+    ∃ Θ' ∈ preSteps fuel Γ, XSubsumesV V Θ' Θ :=
+  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV h
+  let ⟨Θ', hmem, _, _, hrep, _⟩ := preSteps_repl h' hV hΘ
+  ⟨Θ', hmem, hrep.toSubsumesV⟩
 
 theorem preSteps_subsumes {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubsumes Γ Δ)
     (hΘ : Θ ∈ preSteps fuel Δ) : ∃ Θ' ∈ preSteps fuel Γ, XSubsumes Θ' Θ :=
@@ -1807,61 +1907,104 @@ variable [Nonempty ι]
 /-- **The run to saturation replays**: step by step, the pre-resolved end being pre-resolved at
 the poorer side too (`XSubsumes.preResolved`), and the fixed set staying inside the domain
 (`xSoDom_mono_of_xStep`). -/
-theorem preSat_subsumesV {fuel : Nat} {V : Set (Sigma α)} : ∀ {Θ Δ : XSystem S α ι},
-    Δ ∈ preSat fuel Θ → ∀ {Θ' : XSystem S α ι}, XSubsumesV V Θ' Θ → V ⊆ xKeep Θ' →
-      ∃ Δ' ∈ preSat fuel Θ', XSubsumesV V Δ' Δ := by
+theorem preSat_repl {fuel : Nat} {V : Set (Sigma α)} : ∀ {Θ Δ : XSystem S α ι},
+    Δ ∈ preSat fuel Θ → ∀ {ρ σ : Ren S α} {Θ' : XSystem S α ι}, XRepl V ρ σ Θ' Θ →
+      V ⊆ xKeep Θ' → ∃ Δ' ∈ preSat fuel Θ', ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Δ' Δ ∧
+        XEqnTrack (xRen ρ Θ') Θ (xRen ρ' Δ') Δ := by
   intro Θ
   refine preSat.induct fuel (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat fuel Θ →
-    ∀ {Θ' : XSystem S α ι}, XSubsumesV V Θ' Θ → V ⊆ xKeep Θ' →
-      ∃ Δ' ∈ preSat fuel Θ', XSubsumesV V Δ' Δ) ?_ Θ
-  intro Θ ih Δ h Θ' hsub hV
+    ∀ {ρ σ : Ren S α} {Θ' : XSystem S α ι}, XRepl V ρ σ Θ' Θ → V ⊆ xKeep Θ' →
+      ∃ Δ' ∈ preSat fuel Θ', ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Δ' Δ ∧
+        XEqnTrack (xRen ρ Θ') Θ (xRen ρ' Δ') Δ) ?_ Θ
+  intro Θ ih Δ h ρ σ Θ' hrep hV
   rw [preSat, List.mem_append, List.mem_flatMap] at h
   rcases h with h | ⟨x, -, h⟩
   · split at h
     case isTrue hres =>
       rw [List.mem_singleton] at h
       subst h
-      exact ⟨Θ', self_mem_preSat
-        (test_of_preResolved (hsub.toSubsumes.preResolved (preResolved_of_test hres))), hsub⟩
+      exact ⟨Θ', self_mem_preSat (test_of_preResolved
+        (hrep.toSubsumesV.toSubsumes.preResolved (preResolved_of_test hres))), ρ, σ, hrep,
+        XEqnTrack.refl _ _⟩
     case isFalse => exact absurd h (by simp)
-  · obtain ⟨Θ₁', hmem, hsub₁⟩ := preSteps_subsumesV hsub hV x.2
-    obtain ⟨Δ', hΔ', hsubΔ⟩ := ih x h hsub₁ (hV.trans (xKeep_mono_of_xStep (preSteps_sound hmem)))
-    exact ⟨Δ', mem_preSat_of_step hmem hΔ', hsubΔ⟩
+  · obtain ⟨Θ₁', hmem, ρ₁, σ₁, hrep₁, htrack₁⟩ := preSteps_repl hrep hV x.2
+    obtain ⟨Δ', hΔ', ρ', σ', hrep', htrack'⟩ :=
+      ih x h hrep₁ (hV.trans (xKeep_mono_of_xStep (preSteps_sound hmem)))
+    exact ⟨Δ', mem_preSat_of_step hmem hΔ', ρ', σ', hrep',
+      htrack₁.trans htrack' fun _ hrc => xAbsorbs_of_xPreStar (preSat_sound h).1 hrc⟩
+
+theorem preSat_subsumesV {fuel : Nat} {V : Set (Sigma α)} {Θ Δ : XSystem S α ι}
+    (h : Δ ∈ preSat fuel Θ) {Θ' : XSystem S α ι} (hsub : XSubsumesV V Θ' Θ) (hV : V ⊆ xKeep Θ') :
+    ∃ Δ' ∈ preSat fuel Θ', XSubsumesV V Δ' Δ :=
+  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV hsub
+  let ⟨Δ', hmem, _, _, hrep, _⟩ := preSat_repl h h' hV
+  ⟨Δ', hmem, hrep.toSubsumesV⟩
 
 theorem preSat_subsumes {fuel : Nat} {Θ Δ : XSystem S α ι} (h : Δ ∈ preSat fuel Θ)
     {Θ' : XSystem S α ι} (hsub : XSubsumes Θ' Θ) : ∃ Δ' ∈ preSat fuel Θ', XSubsumes Δ' Δ :=
   let ⟨Δ', hmem, h'⟩ := preSat_subsumesV h (xSubsumesV_empty_of_subsumes hsub) (Set.empty_subset _)
   ⟨Δ', hmem, h'.toSubsumes⟩
 
-/-- **A literal chain replays under subsumption**, phase by phase, with the same number of
-phases — and with the renaming fixing any set of variables the poorer start has introduced, since
-every phase keeps the domain (`xSoDom_mono_of_xStdStar`'s three pieces). -/
-theorem Lit.subsumesV {R₀ : RuleList S α} (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+/-- **An assignment absorbing a chain's end absorbs its start**, each phase being sound. -/
+theorem Lit.absorbs {R₀ : RuleList S α} {fuel : Nat} {rc : Subst S α α} :
+    ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Lit fuel R₀ n Γ Λ → XAbsorbs rc Λ → XAbsorbs rc Γ
+  | _, _, _, .zero _, h => h
+  | _, _, _, .phase hΘ hΔ hΔ' hrest, h =>
+    xAbsorbs_of_xMainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ))
+      (xAbsorbs_of_xPreStar (preSat_sound hΔ).1
+        (xAbsorbs_of_xDiscardStar (discardAll_sound hΔ') (Lit.absorbs hrest h)))
+  | _, _, _, .phase₁ hΘ hΔ hΔ' hrest, h =>
+    xAbsorbs_of_xMainStep
+      (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)))
+      (xAbsorbs_of_xPreStar (preSat_sound hΔ).1
+        (xAbsorbs_of_xDiscardStar (policyAll_sound hΔ').toStar (Lit.absorbs hrest h)))
+
+/-- **A literal chain replays**, phase by phase, with the same number of phases: the renaming at
+the end fixes any set of variables the poorer start keeps, and every equation of the richer end is
+one of the poorer end's or reads, under an assignment absorbing the richer end's records, as one
+the richer start had and the poorer had not. -/
+theorem Lit.repl {R₀ : RuleList S α} (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     {fuel : Nat} {V : Set (Sigma α)} : ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Lit fuel R₀ n Γ Λ →
-      ∀ {Γ' : XSystem S α ι}, XSubsumesV V Γ' Γ → V ⊆ xKeep Γ' →
-        ∃ Λ' : XSystem S α ι, Lit fuel R₀ n Γ' Λ' ∧ XSubsumesV V Λ' Λ
-  | _, _, _, .zero _, Γ', h, _ => ⟨Γ', .zero Γ', h⟩
-  | _, _, _, .phase hΘ hΔ hΔ' hrest, Γ', h, hV => by
-    obtain ⟨Θ', hΘ', hsubΘ⟩ := mainSteps₄_subsumesV hvarsR h hV hΘ
+      ∀ {ρ σ : Ren S α} {Γ' : XSystem S α ι}, XRepl V ρ σ Γ' Γ → V ⊆ xKeep Γ' →
+        ∃ (Λ' : XSystem S α ι) (ρ' σ' : Ren S α), Lit fuel R₀ n Γ' Λ' ∧ XRepl V ρ' σ' Λ' Λ ∧
+          XEqnTrack (xRen ρ Γ') Γ (xRen ρ' Λ') Λ
+  | _, _, _, .zero _, ρ, σ, Γ', h, _ => ⟨Γ', ρ, σ, .zero Γ', h, XEqnTrack.refl _ _⟩
+  | _, _, _, .phase hΘ hΔ hΔ' hrest, ρ, σ, Γ', h, hV => by
+    obtain ⟨Θ', hΘ', ρ₁, σ₁, hrepΘ, htrackΘ⟩ := mainSteps₄_repl hvarsR h hV hΘ
     have hVΘ : V ⊆ xKeep Θ' :=
       hV.trans (xKeep_mono_of_xMainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ')))
-    obtain ⟨Δ₁', hΔ₁', hsubΔ⟩ := preSat_subsumesV hΔ hsubΘ hVΘ
+    obtain ⟨Δ₁', hΔ₁', ρ₂, σ₂, hrepΔ, htrackΔ⟩ := preSat_repl hΔ hrepΘ hVΘ
     have hVΔ : V ⊆ xKeep Δ₁' := hVΘ.trans (xKeep_mono_of_xPreStar (preSat_sound hΔ₁').1)
-    obtain ⟨Δ₂', hΔ₂', hsubΔ'⟩ := discardAll_subsumesV hΔ' hsubΔ
-    obtain ⟨Λ', hrest', hsubΛ⟩ := Lit.subsumesV hvarsR hrest hsubΔ'
+    obtain ⟨Δ₂', hΔ₂', hrepΔ', htrackΔ'⟩ := discardAll_repl hΔ' hrepΔ
+    obtain ⟨Λ', ρ', σ', hrest', hrepΛ, htrackΛ⟩ := Lit.repl hvarsR hrest hrepΔ'
       (hVΔ.trans (xKeep_mono_of_xDiscardStar (discardAll_sound hΔ₂')))
-    exact ⟨Λ', .phase hΘ' hΔ₁' hΔ₂' hrest', hsubΛ⟩
-  | _, _, _, .phase₁ hΘ hΔ hΔ' hrest, Γ', h, hV => by
-    obtain ⟨c₁', it', Θ', hΘ', hk, hsubΘ⟩ := stepContext₁Data_subsumesV hvarsR h hV hΘ
+    refine ⟨Λ', ρ', σ', .phase hΘ' hΔ₁' hΔ₂' hrest', hrepΛ, ?_⟩
+    refine ((htrackΘ.trans htrackΔ fun _ hrc => xAbsorbs_of_xPreStar (preSat_sound hΔ).1 hrc).trans
+      htrackΔ' fun _ hrc => xAbsorbs_of_xDiscardStar (discardAll_sound hΔ') hrc).trans htrackΛ
+      fun _ hrc => hrest.absorbs hrc
+  | _, _, _, .phase₁ hΘ hΔ hΔ' hrest, ρ, σ, Γ', h, hV => by
+    obtain ⟨c₁', it', Θ', hΘ', hk, ρ₁, σ₁, hrepΘ, htrackΘ⟩ :=
+      stepContext₁Data_repl hvarsR h hV hΘ
     have hVΘ : V ⊆ xKeep Θ' := hV.trans (xKeep_mono_of_xMainStep
       (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ'))))
-    obtain ⟨Δ₁', hΔ₁', hsubΔ⟩ := preSat_subsumesV hΔ hsubΘ hVΘ
+    obtain ⟨Δ₁', hΔ₁', ρ₂, σ₂, hrepΔ, htrackΔ⟩ := preSat_repl hΔ hrepΘ hVΘ
     have hVΔ : V ⊆ xKeep Δ₁' := hVΘ.trans (xKeep_mono_of_xPreStar (preSat_sound hΔ₁').1)
-    obtain ⟨Δ₂', hΔ₂', hsubΔ'⟩ := policyAll_subsumesV hΔ' hsubΔ
-    obtain ⟨Λ', hrest', hsubΛ⟩ := Lit.subsumesV hvarsR hrest hsubΔ'
+    obtain ⟨Δ₂', hΔ₂', hrepΔ', htrackΔ'⟩ := policyAll_repl hΔ' hrepΔ
+    obtain ⟨Λ', ρ', σ', hrest', hrepΛ, htrackΛ⟩ := Lit.repl hvarsR hrest hrepΔ'
       (hVΔ.trans (xKeep_mono_of_xDiscardStar (policyAll_sound hΔ₂').toStar))
     rw [← hk] at hΔ₂'
-    exact ⟨Λ', .phase₁ hΘ' hΔ₁' hΔ₂' hrest', hsubΛ⟩
+    refine ⟨Λ', ρ', σ', .phase₁ hΘ' hΔ₁' hΔ₂' hrest', hrepΛ, ?_⟩
+    refine ((htrackΘ.trans htrackΔ fun _ hrc => xAbsorbs_of_xPreStar (preSat_sound hΔ).1 hrc).trans
+      htrackΔ' fun _ hrc => xAbsorbs_of_xDiscardStar (policyAll_sound hΔ').toStar hrc).trans
+      htrackΛ fun _ hrc => hrest.absorbs hrc
+
+theorem Lit.subsumesV {R₀ : RuleList S α} (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    {fuel : Nat} {V : Set (Sigma α)} {n : Nat} {Γ Λ : XSystem S α ι} (h : Lit fuel R₀ n Γ Λ)
+    {Γ' : XSystem S α ι} (hsub : XSubsumesV V Γ' Γ) (hV : V ⊆ xKeep Γ') :
+    ∃ Λ' : XSystem S α ι, Lit fuel R₀ n Γ' Λ' ∧ XSubsumesV V Λ' Λ :=
+  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV hsub
+  let ⟨Λ', _, _, hlit, hrep, _⟩ := Lit.repl hvarsR h h' hV
+  ⟨Λ', hlit, hrep.toSubsumesV⟩
 
 theorem Lit.subsumes {R₀ : RuleList S α} (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     {fuel : Nat} {n : Nat} {Γ Λ : XSystem S α ι} (h : Lit fuel R₀ n Γ Λ)
