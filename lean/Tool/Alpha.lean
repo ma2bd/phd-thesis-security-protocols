@@ -213,6 +213,32 @@ theorem isEqn_of_mem_alphaListFrom : ∀ (P : XSystem sig var Unit) {base : ℕ}
     · exact isEqn_of_mem_alphaListFrom P (fun e'' he'' => hP e'' (List.mem_cons_of_mem _ he''))
         e' he'
 
+/-- The width of the blocks a list of equations takes. -/
+def widthSum (P : XSystem sig var Unit) : ℕ := (P.map alphaWidth).sum
+
+@[simp] theorem widthSum_nil : widthSum [] = 0 := rfl
+
+@[simp] theorem widthSum_cons (e : XItem sig var Unit) (P : XSystem sig var Unit) :
+    widthSum (e :: P) = alphaWidth e + widthSum P := by
+  rw [widthSum, List.map_cons, List.sum_cons]
+  rfl
+
+/-- **Every binder of the variants is below the base moved past all the blocks.** -/
+theorem alphaListFrom_binders_lt : ∀ (P : XSystem sig var Unit) {base : ℕ},
+    (∀ e ∈ P, XItem.IsEqn e) → ∀ e' ∈ alphaListFrom base P, ∀ Zs' : List (Sigma var),
+      e'.binderList = some Zs' → ∀ z ∈ Zs', z.2 < base + widthSum P
+  | [], _, _, _, h, _, _, _, _ => absurd h List.not_mem_nil
+  | e :: P, base, hP, e', he', Zs', hZs', z, hz => by
+    rw [widthSum_cons]
+    rcases List.mem_cons.mp he' with rfl | he'
+    · obtain ⟨Zs, _, M, N, rfl⟩ := (hP e (List.mem_cons_self ..)).exists
+      have h1 := (alphaEqnAt_binders hZs' z hz).2
+      change z.2 < base + ((binderNums Zs).length + widthSum P)
+      exact Nat.lt_of_lt_of_le h1 (Nat.add_le_add_left (Nat.le_add_right _ _) _)
+    · have h := alphaListFrom_binders_lt P (fun e'' he'' => hP e'' (List.mem_cons_of_mem _ he''))
+        e' he' Zs' hZs' z hz
+      rwa [Nat.add_assoc] at h
+
 /-- **Distinct variants have disjoint binders**, their blocks being consecutive. -/
 theorem alphaListFrom_pairwise : ∀ (P : XSystem sig var Unit) {base : ℕ},
     (∀ e ∈ P, XItem.IsEqn e) →

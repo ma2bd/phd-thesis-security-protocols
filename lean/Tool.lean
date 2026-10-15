@@ -4,5 +4,6 @@ import Tool.Witness
 import Tool.Equiv
 import Tool.Alpha
 import Tool.Include
+import Tool.Refute
 import Tool.Main
 import Tool.Pins

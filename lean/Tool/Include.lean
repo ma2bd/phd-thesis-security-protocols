@@ -275,6 +275,18 @@ theorem optAll_eq_some_true {β : Type} : ∀ {L : List β} {f : β → Option B
     case h_2 => exact absurd h (by simp)
     case h_3 => exact absurd h (by simp)
 
+theorem optAll_eq_some_false {β : Type} : ∀ {L : List β} {f : β → Option Bool},
+    optAll L f = some false → ∃ x ∈ L, f x = some false
+  | [], _, h => by simp [optAll] at h
+  | y :: ys, f, h => by
+    rw [optAll] at h
+    split at h
+    case h_1 =>
+      obtain ⟨x, hx, hf⟩ := optAll_eq_some_false h
+      exact ⟨x, List.mem_cons_of_mem _ hx, hf⟩
+    case h_2 hy => exact ⟨y, List.mem_cons_self .., hy⟩
+    case h_3 => exact absurd h (by simp)
+
 /-- **Every equation of a system is among its pairs.** -/
 theorem mem_eqnPairs_of_mem : ∀ {Λ : XSystem sig var Unit} {Zs : List (Sigma var)}
     {M N : Term sig var ()}, XItem.eqn Zs M N ∈ Λ → (Zs, M, N) ∈ eqnPairs Λ
@@ -520,14 +532,31 @@ theorem lt_leafBase_of_mem_other {p : Sigma var} (hp : p ∈ xVars (ofCSystem Γ
     p.2 < leafBase Λ P Γ' :=
   lt_varBound (Finset.mem_union_right _ (mem_xVarsFinset.mpr hp))
 
-/-- **The equations the verdict reads**: the leaf's own and the pending ones, α-renamed. -/
+/-- **The equations the verdict reads**: the leaf's own and the pending ones, α-renamed — the
+leaf's own into the blocks at the base, the pending ones into the blocks after them, so that the
+two parts can be told apart: a failure at one of the leaf's own equations is a refutation
+(`Tool/Refute.lean`), a failure at a pending one is not yet. -/
 def leafEqns (Λ P : XSystem sig var Unit) (Γ' : CSystem sig var Unit) : XSystem sig var Unit :=
-  alphaListFrom (leafBase Λ P Γ') (xEqns Λ ++ P)
+  alphaListFrom (leafBase Λ P Γ') (xEqns Λ) ++
+    alphaListFrom (leafBase Λ P Γ' + widthSum (xEqns Λ)) P
 
 /-- **The system the verdict tests**: the stripped leaf with the renamed equations appended under
 its record substitution. -/
 def leafSys (Λ P : XSystem sig var Unit) (Γ' : CSystem sig var Unit) : XSystem sig var Unit :=
   xCore Λ ++ xSubstSo (recSubst (xCore Λ)) (leafEqns Λ P Γ')
+
+/-- The leaf's own equations as the verdict reads them. -/
+def leafOwn (Λ P : XSystem sig var Unit) (Γ' : CSystem sig var Unit) : XSystem sig var Unit :=
+  xSubstSo (recSubst (xCore Λ)) (alphaListFrom (leafBase Λ P Γ') (xEqns Λ))
+
+/-- And the pending ones. -/
+def leafPend (Λ P : XSystem sig var Unit) (Γ' : CSystem sig var Unit) : XSystem sig var Unit :=
+  xSubstSo (recSubst (xCore Λ)) (alphaListFrom (leafBase Λ P Γ' + widthSum (xEqns Λ)) P)
+
+theorem leafSys_eq (Λ P : XSystem sig var Unit) (Γ' : CSystem sig var Unit) :
+    leafSys Λ P Γ' = xCore Λ ++ (leafOwn Λ P Γ' ++ leafPend Λ P Γ') := by
+  rw [leafSys, leafEqns, leafOwn, leafPend, xSubstSo, List.map_append]
+  rfl
 
 /-- Every variable of the equations to rename lies below the base. -/
 theorem belowBase_leaf : BelowBase (leafBase Λ P Γ') (xEqns Λ ++ P) := by
@@ -550,6 +579,13 @@ theorem belowBase_leaf : BelowBase (leafBase Λ P Γ') (xEqns Λ ++ P) := by
   · exact mem_xVars_of_mem_recipeVars (List.mem_singleton_self _) (Or.inl (Finset.mem_coe.mpr hp))
   · exact mem_xVars_of_mem_recipeVars (List.mem_singleton_self _) (Or.inr (Finset.mem_coe.mpr hp))
 
+theorem belowBase_own : BelowBase (leafBase Λ P Γ') (xEqns Λ) :=
+  fun e he => belowBase_leaf (P := P) e (List.mem_append_left _ he)
+
+theorem belowBase_pend : BelowBase (leafBase Λ P Γ' + widthSum (xEqns Λ)) P :=
+  BelowBase.mono (Nat.le_add_right _ _)
+    (fun e he => belowBase_leaf (Λ := Λ) e (List.mem_append_right _ he))
+
 variable (hP : ∀ e ∈ P, XItem.IsEqn e)
 include hP
 
@@ -557,15 +593,32 @@ theorem isEqn_of_mem_eqnsAll {e : XItem sig var Unit} (he : e ∈ xEqns Λ ++ P)
   (List.mem_append.mp he).elim isEqn_of_mem_xEqns (hP e)
 
 theorem forall₂_leafEqns : List.Forall₂ AlphaEqn (xEqns Λ ++ P) (leafEqns Λ P Γ') :=
-  forall₂_alphaListFrom _ (fun _ he => isEqn_of_mem_eqnsAll hP he) belowBase_leaf
+  forall₂_append (forall₂_alphaListFrom _ (fun _ he => isEqn_of_mem_xEqns he) belowBase_own)
+    (forall₂_alphaListFrom _ hP belowBase_pend)
 
 theorem isEqn_of_mem_leafEqns {e : XItem sig var Unit} (he : e ∈ leafEqns Λ P Γ') :
-    XItem.IsEqn e :=
-  isEqn_of_mem_alphaListFrom _ (fun _ he => isEqn_of_mem_eqnsAll hP he) e he
+    XItem.IsEqn e := by
+  rcases List.mem_append.mp he with he | he
+  · exact isEqn_of_mem_alphaListFrom _ (fun _ he => isEqn_of_mem_xEqns he) e he
+  · exact isEqn_of_mem_alphaListFrom _ hP e he
 
 theorem leafEqns_binders_ge {e : XItem sig var Unit} (he : e ∈ leafEqns Λ P Γ')
-    {Zs : List (Sigma var)} (hZs : e.binderList = some Zs) : ∀ z ∈ Zs, leafBase Λ P Γ' ≤ z.2 :=
-  alphaListFrom_binders_ge _ (fun _ he => isEqn_of_mem_eqnsAll hP he) e he Zs hZs
+    {Zs : List (Sigma var)} (hZs : e.binderList = some Zs) : ∀ z ∈ Zs, leafBase Λ P Γ' ≤ z.2 := by
+  rcases List.mem_append.mp he with he | he
+  · exact alphaListFrom_binders_ge _ (fun _ he => isEqn_of_mem_xEqns he) e he Zs hZs
+  · exact fun z hz => le_trans (Nat.le_add_right _ _)
+      (alphaListFrom_binders_ge _ hP e he Zs hZs z hz)
+
+/-- **The renamed equations have pairwise disjoint binders**: within each part by the renaming,
+across the two parts by the blocks of the second lying past those of the first. -/
+theorem leafEqns_pairwise : (leafEqns Λ P Γ').Pairwise (fun e e' =>
+    ∀ Zs Zs' : List (Sigma var), e.binderList = some Zs → e'.binderList = some Zs' →
+      ∀ z ∈ Zs', z ∉ Zs) := by
+  refine List.pairwise_append.mpr ⟨alphaListFrom_pairwise _ fun _ he => isEqn_of_mem_xEqns he,
+    alphaListFrom_pairwise _ hP, fun a ha b hb Zs Zs' hZs hZs' z hz hzZs => ?_⟩
+  have h1 := alphaListFrom_binders_lt _ (fun _ he => isEqn_of_mem_xEqns he) a ha Zs hZs z hzZs
+  have h2 := alphaListFrom_binders_ge _ hP b hb Zs' hZs' z hz
+  exact absurd h1 (Nat.not_lt.mpr h2)
 
 /-- **The renamed binders are fresh for the leaf.** -/
 theorem leafEqns_binders_not_mem {e : XItem sig var Unit} (he : e ∈ leafEqns Λ P Γ')
@@ -603,7 +656,7 @@ theorem xSysWF_leafSys (hwf : XSysWF Λ) (hPok : ∀ e ∈ P, PendOk Λ e) :
     exact recipesOk_alpha_recSubst (xSysWF_xCore hwf) hpend hα
       fun Zs' hZs' => leafEqns_binders_not_mem hP he' hZs'
   · refine List.Pairwise.map _ (fun a b hab Zs Zs' h1 h2 => hab Zs Zs' ?_ ?_)
-      (alphaListFrom_pairwise _ fun _ he => isEqn_of_mem_eqnsAll hP he)
+      (leafEqns_pairwise hP)
     · rwa [XItem.binderList_substSo] at h1
     · rwa [XItem.binderList_substSo] at h2
 
@@ -695,19 +748,23 @@ end Encoding
 
 /-- **The leaf test**: §4.1's kinds separated at the tested system, its canonical solution — with
 constants new in the other system too — read as a solution of the other system solving it, and every
-equation holding under it in that system's frame. `some false` records a definite failure of either
-test, `none` an oracle out of fuel. -/
+equation holding under it in that system's frame, the leaf's own equations and the pending ones
+tested apart. `some false` records a failure of the solution test or at one of the leaf's own
+equations — a refutation (`Tool/Refute.lean`); `none` an oracle out of fuel, or a failure at a
+pending equation, which the development does not yet turn into one. -/
 def leafIncl? (fuel : ℕ) (E : List (Rule sig var)) (Γ' : CSystem sig var Unit)
     (W : ∀ τ : sig.Srt, var τ → var τ) (Λ P : XSystem sig var Unit) : Option Bool :=
   if hk : kindsTest (leafSys Λ P Γ') = true then
     match solTest? fuel E
         (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ',
       holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafSys Λ P Γ') with
-    | some true, some true => some true
-    | some false, _ => some false
-    | _, some false => some false
-    | _, _ => none
+        (leafOwn Λ P Γ'),
+      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafPend Λ P Γ') with
+    | some true, some true, some true => some true
+    | some false, _, _ => some false
+    | _, some false, _ => some false
+    | _, _, _ => none
   else none
 
 theorem leafIncl?_eq_some_true {fuel : ℕ} {E : List (Rule sig var)} {Γ' : CSystem sig var Unit}
@@ -718,15 +775,38 @@ theorem leafIncl?_eq_some_true {fuel : ℕ} {E : List (Rule sig var)} {Γ' : CSy
         (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' =
           some true ∧
       holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafSys Λ P Γ') = some true := by
+        (leafOwn Λ P Γ') = some true ∧
+      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafPend Λ P Γ') = some true := by
   rw [leafIncl?] at h
   split at h
   case isTrue hk =>
     refine ⟨hk, ?_⟩
     split at h
-    · rename_i h1 h2
-      exact ⟨h1, h2⟩
+    · exact ⟨by assumption, by assumption, by assumption⟩
     all_goals simp at h
+  case isFalse => exact absurd h (by simp)
+
+/-- **A negative answer is a failure of the solution test or at one of the leaf's own
+equations.** -/
+theorem leafIncl?_eq_some_false {fuel : ℕ} {E : List (Rule sig var)} {Γ' : CSystem sig var Unit}
+    {W : ∀ τ : sig.Srt, var τ → var τ} {Λ P : XSystem sig var Unit}
+    (h : leafIncl? fuel E Γ' W Λ P = some false) :
+    ∃ hk : kindsTest (leafSys Λ P Γ') = true,
+      solTest? fuel E
+        (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' =
+          some false ∨
+      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafOwn Λ P Γ') = some false := by
+  rw [leafIncl?] at h
+  split at h
+  case isTrue hk =>
+    refine ⟨hk, ?_⟩
+    split at h
+    · simp at h
+    · exact Or.inl (by assumption)
+    · exact Or.inr (by assumption)
+    · simp at h
   case isFalse => exact absurd h (by simp)
 
 /-! ## The search, and the verdict -/
@@ -875,7 +955,7 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
   have hwfΛ : XSysWF x.1.1 := hokΛ.wf
   have hsepΛ := hokΛ.sep
   have hPeqn : ∀ e ∈ x.1.2, XItem.IsEqn e := fun e he => (hPok e he).isEqn
-  obtain ⟨hk, hsolT, hholds⟩ := leafIncl?_eq_some_true (optAll_eq_some_true h x hx)
+  obtain ⟨hk, hsolT, hown, hpend⟩ := leafIncl?_eq_some_true (optAll_eq_some_true h x hx)
   have hkeeps : XKeepsSo (encodedTest (inclN Γ₀ Γ₂) Γ₀) x.1.1 :=
     xKeepsSo_of_derivation hder.toTransStar
   have hparsΛ : xPars x.1.1 = csPars (withTestCS (inclN Γ₀ Γ₂) Γ₀) := by
@@ -929,7 +1009,7 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
     (freshConstsOf (leafSys x.1.1 x.1.2 (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
       (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂))))
     () hwfΛf hsepΛf hsat hrcOk ?_ havoid hlinked hwfΓ' hΓ'pos (hparsΛf ▸ subset_rfl) ?_ ?_
-    (sol_of_solTest? hconf hsolT) (valid_of_holdsTest? hconf hholds) ?_ ?_ ?_ ?_ ?_
+    (sol_of_solTest? hconf hsolT) (fun Zs τ M N hmem => ?_) ?_ ?_ ?_ ?_ ?_
   · refine (Sol_congr fun τ z hz => ?_).mp hmain
     rw [csRead_of_not_mem (hwfΓ'.csDed_not_csPars _ hz), rcW_apply hWinj,
       rcOfSol_of_mem_csDed hwfS (by rwa [hded'])]
@@ -984,6 +1064,13 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
         with hlt | rfl
       · exact absurd hlt (Nat.not_lt.mpr (hge q hqZ))
       · exact absurd hr' (Nat.not_lt.mpr (hge _ hqZ))
+  · -- every equation of the tested system holds under the canonical solution, in the other frame
+    rw [leafSys_eq] at hmem
+    rcases List.mem_append.mp hmem with h' | h'
+    · exact absurd (mem_xCore.mp h').2 fun hc => hc trivial
+    · rcases List.mem_append.mp h' with h' | h'
+      · exact valid_of_holdsTest? hconf hown Zs τ M N h'
+      · exact valid_of_holdsTest? hconf hpend Zs τ M N h'
   · -- the constants are new in the other system's values
     rintro υ w t hmem i ⟨f, hf, hocc⟩
     exact freshConsts_backSo_not_mem_extra hf (mem_xOpFinset_of_occursOp

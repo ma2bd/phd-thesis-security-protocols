@@ -4,6 +4,7 @@ import Tool.Equiv
 import Tool.Encode
 import Tool.Decide
 import Tool.Include
+import Tool.Refute
 
 /-!
 # The executable
@@ -144,15 +145,23 @@ def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
                   "inventing a variable"
               | some false, _ =>
                 "But a leaf of the pruned search from the first system fails the leaf test: its " ++
-                  "canonical solution does not solve the second system, or one of its equations " ++
-                  "fails there. Inclusion of the first in the second is not established"
+                  "canonical solution does not solve the second system, or one of the leaf's " ++
+                  "own equations fails there. So the first system is not included in the " ++
+                  "second, and the two are not S-equivalent (Tool.exists_sol_not_sol_of_" ++
+                  "includeTest, Tool.not_sEquiv_of_includeTest) — under the chapter's own " ++
+                  "hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
               | _, some false =>
                 "But a leaf of the pruned search from the second system fails the leaf test: " ++
-                  "its canonical solution does not solve the first system, or one of its " ++
-                  "equations fails there. Inclusion of the second in the first is not established"
+                  "its canonical solution does not solve the first system, or one of the " ++
+                  "leaf's own equations fails there. So the second system is not included in " ++
+                  "the first, and the two are not S-equivalent (Tool.exists_sol_not_sol_of_" ++
+                  "includeTest, Tool.not_sEquiv_of_includeTest) — under the chapter's own " ++
+                  "hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
               | _, _ =>
-                "The inclusion test could not conclude: the rewriting oracle ran dry, or a " ++
-                  "leaf's kinds were not separated"
+                "The inclusion test could not conclude: the rewriting oracle ran dry, a leaf's " ++
+                  "kinds were not separated, or a pending equation — one the pruning dropped " ++
+                  "at a twin of an ancestor of the leaf — failed, which the development does " ++
+                  "not yet turn into a refutation"
             else
               "The inclusion test asks both systems to be positive — no disequality — which " ++
                 "is where the backward half spends positivity, and one of them is not"

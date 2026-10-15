@@ -1161,7 +1161,7 @@ solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
 
-### 7 · S-equivalence as a decision — **in progress** (7a–7c done)
+### 7 · S-equivalence as a decision — **in progress** (7a–7d done, 7d with one gap)
 
 The S-equivalence mode (5b) answers with a **bounded** search and claims only its refutations. A
 decision answers `refuted` or `included`, and `included` has to be the theorem
@@ -1324,10 +1324,19 @@ restated at `XSubN`, the decidable `subNTest`, pending equations: their transpor
 with the same `θ` (fact 3), and the completeness walk of the derivation through the pruned search
 carrying them (`exists_leaf_carry`: a leaf of `leavesSys` that `θ` solves with its pending
 equations). **7c** (done) the backward half at a leaf of the tool's run, every hypothesis
-discharged (fact 1): `Tool/Include.lean`, `sol_of_includeTest`. **7d** the leaf test (fact 4) and
-its soundness both ways — the positive half is 7c's; what is left is the negative one, a leaf
-whose canonical solution misses the other system or one of whose equations fails there being a
-refutation (`leafIncl?`'s `some false`). **7e**
+discharged (fact 1): `Tool/Include.lean`, `sol_of_includeTest`. **7d** (done, with one gap) the
+leaf test (fact 4) and its soundness both ways — the positive half is 7c's; the negative one is
+`Tool/Refute.lean`: a leaf whose canonical solution misses the other system, or one of whose own
+equations fails there, refutes the inclusion (`exists_sol_not_sol_of_includeTest`,
+`not_sEquiv_of_includeTest`), through the soundness of the procedure read at the leaf
+(`XReach.sound`) and the `Φ₀`-correctness of the collected equations (`XReach.phiOk`) — finding
+154's worry was the *normal-form* witness the forward half spends, not validity, which Proposition
+4.12 carries. The gap: a **pending** equation failing. It is an equation of a pruned twin `Δ₁` of an
+ancestor, not of the leaf, so neither `phiOk` at the leaf nor the forward half at the leaf covers
+it; what would is the reverse replay (the search's path from the poorer twin replayed at the richer
+one, where the equation is a genuine equation of a system a standard derivation reaches), or the
+patching of the leaf's canonical solution to a weak solution of `Δ₁`. The leaf test reports such a
+failure as `none`. **7e**
 `decideEquiv`: the total search over the tree 7b prunes, visiting every resolved leaf, with the
 verdict's two theorems — `refuted` is a refutation of inclusion (5b's forward half, or the canonical
 solution's failure), `included` is inclusion (7a–7c) — and S-equivalence as the two inclusions;
