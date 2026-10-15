@@ -2294,8 +2294,7 @@ theorem dedLevel_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
 /-- **Context-1 keeps a system stratified.** -/
 theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     (hproper : d.Proper)
-    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms) ∨
-      r.varFinset = ∅)
+    (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms)
     {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
@@ -2332,7 +2331,7 @@ theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
           rw [Val.vars_isubst_diag] at hz
           obtain ⟨y, hy, hzy⟩ := Set.mem_iUnion₂.mp hz
           obtain ⟨i, hyi⟩ := Set.mem_iUnion.mp hy
-          rcases hr with ⟨q, hq, hsub⟩ | hnil
+          obtain ⟨q, hq, hsub⟩ := hr
           · have hyq : y ∈ (q.2).varFinset :=
               Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hyi)
             have hz' : z ∈ Val.vars (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1)) := by
@@ -2377,8 +2376,6 @@ theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
                     (mem_xDed_of_xCovers hcov),
                   maxpar_insert_substFo (par_eq_none_of_mem_block₁ d)]
                 omega
-          · rw [hnil] at hyi
-            exact absurd hyi (by simp)
       · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
           simpa using hj
         trivial
@@ -2558,9 +2555,8 @@ theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ 
         refine xStrat_context₁ d hproper ?_ hrules hsame hunif
           (fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
             mem_xVars_of_mem_xIntro id))) ih
-        rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-        · exact Or.inl ⟨q, hq, hsub⟩
-        · exact Or.inr hcl
+        obtain ⟨q, hq, hsub, -⟩ := hr
+        exact ⟨q, hq, hsub⟩
       | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh
           μ xs hunif hμ hsupp hxs hleg hcovls hYnew =>
         exact xStrat_context₂ d

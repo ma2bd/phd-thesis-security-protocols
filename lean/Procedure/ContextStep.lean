@@ -1868,11 +1868,8 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
         ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
       List.mem_map.mpr ⟨_, hit, rfl⟩
     have hrvarsls : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
-      rcases hrsub with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
-      · intro p hp
-        rw [hcl] at hp
-        exact absurd hp (by simp)
+      obtain ⟨q, hq, hsub, -⟩ := hrsub
+      exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
     have hYnew'f : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
         xIntro (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
           ∪ {p : Sigma α | p ∈ xs} := by

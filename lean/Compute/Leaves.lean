@@ -379,10 +379,7 @@ theorem measT_lt_of_context₁DataN (D : TermData R₀ F) {fuel : Nat} {Γ c₁ 
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-      (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal D.R r) := by
-    refine hprem.hr.imp id (And.imp id fun hn => normal_renClosureInj_iff.mp ?_)
-    rw [D.clos]
-    exact hn
+      (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hprem.hr
   have hdisc := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
       (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) =>
     context₁Data_disc D hΓ hprem rfl hmain hphase hresΔ (policyAll_sound hΔ').1 hn hl

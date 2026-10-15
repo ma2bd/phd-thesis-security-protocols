@@ -1118,7 +1118,7 @@ theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
   exact hrc₂ p hp
 
 /-- **And the thesis' `Context-1` lemma**, the same with the rule the step derives: its right-hand
-side is a subterm of one of the `lᵢ` — or closed and reduced — so the attacker cannot build the
+side is a strict subterm of one of the `lᵢ`, so the attacker cannot build the
 reduct otherwise, and the step hands it the rule `M' ▷ r` that does. What is assumed of the
 assignment is the **new** system satisfied before the unifier is applied — not the old one, because
 the rule this step adds is what derives the reduct, so the designated constraint's condition can
@@ -1126,8 +1126,7 @@ only be read where that rule is. -/
 theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
     (hrsub : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-      (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩))
     (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} (Ys : (q : Sigma (Hole S α)) → α q.1)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
@@ -1224,17 +1223,6 @@ theorem pubTerm_subst_of_vars [Kinds S] [DecidableEq (Sigma α)] {σ : Subst S �
       rw [Term.varFinset_app]
       exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
 
-/-- A closed term has no variables: with infinitely many variables of each sort, a term fixed by
-every substitution is fixed by one that moves any variable it has. -/
-theorem varFinset_eq_empty_of_isGround [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
-    {τ : S.Srt} {t : Term S α τ} (h : IsGround t) :
-    t.varFinset = ∅ := by
-  refine Finset.eq_empty_iff_forall_notMem.mpr fun p hp => ?_
-  obtain ⟨y, hy⟩ := exists_ne p.2
-  have h1 : (oneSubst p.2 (Term.var y)) p.1 p.2 = Term.var p.2 :=
-    Term.eq_var_of_subst_eq_self (h _) p hp
-  rw [oneSubst_self] at h1
-  exact hy (by simpa using h1)
 
 /-- A replacement by a public target keeps a public term public. -/
 theorem pubTerm_of_replaces [Kinds S] {E : Rules S α} {ρ : ElemRepl S α}
@@ -1634,26 +1622,19 @@ theorem xItemOk_norm_hole {Γf Γ₁ : XSystem S α ι} {rc' : Subst S α α}
   rw [isubst_eq_of_normal hred hnorm]
   exact hnorm
 
-/-- **And so is the rule a `Context-1` step learns.** Its right-hand side is either a proper subterm
-of one of the matched subterms — which are reduced — or closed and reduced already: that is the
-dichotomy `decomp_rule_cases` carries, and it is where the subterm property is spent. -/
+/-- **And so is the rule a `Context-1` step learns.** Its right-hand side is a proper subterm of one
+of the matched subterms, which are reduced: that is what `decomp_rule_cases` carries, and it is
+where the subterm property is spent. -/
 theorem normal_subst_of_rsub {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) {σ : Subst S α α}
     (hnorm : ∀ q ∈ d.pars, Normal R ((q.2).subst σ))
     (hrsub : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-      (r.varFinset = ∅ ∧ Normal R r)) :
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩)) :
     Normal R (r.subst σ) := by
-  rcases hrsub with ⟨q, hq, hsub, -⟩ | ⟨hnil, hr⟩
-  · refine normal_of_mem_subterms
-      (hnorm q (by rw [Decomp.pars]; exact List.mem_append_left _ (List.mem_append_left _ hq)))
-      (q := ⟨τ₀, r.subst σ⟩) ?_
-    exact Term.mem_subterms_subst σ hsub
-  · have h1 : r.subst σ = r := by
-      rw [show r.subst σ = r.subst Term.idSubst from Term.subst_congr fun p hp => by
-        rw [hnil] at hp
-        exact absurd hp (by simp), Term.subst_id]
-    rw [h1]
-    exact hr
+  obtain ⟨q, hq, hsub, -⟩ := hrsub
+  refine normal_of_mem_subterms
+    (hnorm q (by rw [Decomp.pars]; exact List.mem_append_left _ (List.mem_append_left _ hq)))
+    (q := ⟨τ₀, r.subst σ⟩) ?_
+  exact Term.mem_subterms_subst σ hsub
 
 /-- **The public part Lemma 4.6 leaves at a hole is a *proper* sub-context of the redex's.** It is a
 sub-context, and it cannot be the whole one: its instance is what the hole was matched to, which is
@@ -2235,28 +2216,24 @@ theorem xDed_offered_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} 
 
 end Offered
 
+/-- **The two `Context` rules' dichotomy, as the thesis states it.** `R` having the subterm
+property, the rule's right-hand side is a proper subterm of its left-hand side, hence either a
+public context over the decomposition's holes — case (1), where `Context-2` fires, nothing new
+being learnt — or a *proper* subterm of one of the non-variable holes: case (2), where `Context-1`
+fires and the step adds the rule that derives it. -/
+theorem decomp_rule_cases [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+    (hsubp : SubtermProperty R) {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) :
+    (∃ ctx' : Term S (Hole S α) τ₀, PubTerm ctx' ∧ (ctx'.subst fun _ m => m) = r ∧
+      ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars) ∨
+    (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (ν : S.Srt) × Term S α ν) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨q.1, q.2⟩) :=
+  decomp_cases_of_mem_subterms d (mem_subterms_of_isProperSubterm (hsubp ⟨τ₀, l, r⟩ hR))
+
 section Redex
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
   {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-
-/-- **The two `Context` rules' dichotomy, as the thesis states it.** `R` having the subterm
-property, the rule's right-hand side is either a public context over the decomposition's holes —
-case (1), where `Context-2` fires, nothing new being learnt — or a *proper* subterm of one of the
-non-variable holes, or closed and normal: case (2), where `Context-1` fires and the step adds the
-rule that derives it. -/
-theorem decomp_rule_cases {R : Rules S α} (hsubp : SubtermProperty R) {τ₀ : S.Srt}
-    {l r : Term S α τ₀} (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) :
-    (∃ ctx' : Term S (Hole S α) τ₀, PubTerm ctx' ∧ (ctx'.subst fun _ m => m) = r ∧
-      ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars) ∨
-    ((∃ q ∈ d.ls, (⟨τ₀, r⟩ : (ν : S.Srt) × Term S α ν) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨q.1, q.2⟩) ∨
-      (r.varFinset = ∅ ∧ Normal R r)) := by
-  rcases hsubp ⟨τ₀, l, r⟩ hR with hps | ⟨hground, hnorm⟩
-  · rcases decomp_cases_of_mem_subterms d (mem_subterms_of_isProperSubterm hps) with hc | hc
-    · exact Or.inl hc
-    · exact Or.inr (Or.inl hc)
-  · exact Or.inr (Or.inr ⟨varFinset_eq_empty_of_isGround hground, hnorm⟩)
 
 /-- **The data the two `Context` rules are guessed from, read on the system.** `hfresh` is §4.1's
 "quitte à renommer les variables de la règle" read where it is used — the same hypothesis

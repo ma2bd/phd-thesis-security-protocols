@@ -128,15 +128,12 @@ end Ren
 /-! ## And the right-hand side's variables, from the subterm property -/
 
 /-- §4.1.2 reads `var(r) ⊆ var(l)` off convergence; for a subterm-convergent system it is read off
-the subterm property instead, a right-hand side being a proper subterm of the left or closed. -/
+the subterm property instead, a right-hand side being a proper subterm of the left. -/
 theorem rhsVars_of_subtermProperty [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
     (hsub : SubtermProperty R) :
     ∀ p ∈ R, (↑p.rhs.varFinset : Set (Sigma α)) ⊆ ↑p.lhs.varFinset := by
   intro q hq
-  rcases hsub q hq with hps | ⟨hg, -⟩
-  · exact fun p hp => varFinset_subset_of_isProperSubterm hps hp
-  · rw [varFinset_eq_empty_of_isGround hg]
-    simp
+  exact fun p hp => varFinset_subset_of_isProperSubterm (hsub q hq) hp
 
 /-! ## §4.1's renaming convention -/
 

@@ -2076,11 +2076,8 @@ theorem xSysWF_of_derivation' [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {
           (fun q hq => pubClosed_of_pubCst (hzpub q hq)) hleg hunif hcovls
           (fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
             mem_xVars_of_mem_xIntro id))) hYinj hxsnd hxsfresh
-        rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-        · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
-        · intro p hp
-          rw [hcl] at hp
-          exact absurd hp (by simp)
+        obtain ⟨q, hq, hsub, -⟩ := hr
+        exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
       | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
           hleg hcovls hYnew hYinj hxsnd hxsfresh =>
         exact xSysWF_context₂ ih hpub' hvars' hfresh hleg
@@ -2820,15 +2817,13 @@ theorem xValsOk_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (hold : XVal
           · rcases List.mem_cons.mp h1 with rfl | h2
             · rw [XItem.valVars] at hp
               obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
-              rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-              · have hqp : q ∈ d.pars := by
-                  rw [Decomp.pars]
-                  exact List.mem_append_left _ (List.mem_append_left _ hq)
-                exact fun hc => hqfo q hqp p
-                  (Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hi))
-                  (xSolvedFo_subset_xSolved _ hc)
-              · rw [Finset.mem_coe, hcl] at hi
-                exact absurd hi (by simp)
+              obtain ⟨q, hq, hsub, -⟩ := hr
+              have hqp : q ∈ d.pars := by
+                rw [Decomp.pars]
+                exact List.mem_append_left _ (List.mem_append_left _ hq)
+              exact fun hc => hqfo q hqp p
+                (Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hi))
+                (xSolvedFo_subset_xSolved _ hc)
             · rw [List.mem_singleton] at h2
               subst h2
               exact absurd hp (by simp [XItem.valVars])

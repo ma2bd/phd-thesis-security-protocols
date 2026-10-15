@@ -1225,9 +1225,8 @@ theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
         hsupp hxs =>
       refine xReach_context₁ hRE hR hproper (d.varFinset_subset_lsVars ?_) hrules hfresh hsame
         (fun q hq => pubClosed_of_pubCst (hzpub q hq)) hzc hzfix hunif hμ hsupp hreach
-      rcases hr with ⟨p, hp, hsub, -⟩ | ⟨hcl, -⟩
-      · exact Or.inl ⟨p, hp, hsub⟩
-      · exact Or.inr hcl
+      obtain ⟨p, hp, hsub, -⟩ := hr
+      exact ⟨p, hp, hsub⟩
     | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp
         hxs =>
       exact xReach_context₂ hRE hR hinst' hvars' hrules hfresh hunif hμ hsupp hreach

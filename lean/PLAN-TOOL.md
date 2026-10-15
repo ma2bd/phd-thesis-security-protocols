@@ -375,8 +375,7 @@ Two of the premises are not decidable checks on the system and are worth naming.
 `Context-1` adds three readings on top, and all three are **determined** rather than guessed:
 `rcp'` is `rcp` at the `lᵢ` and the `yᵢ` and the sort's own constant `c_τ` at the `z_j` (which is
 what makes the rule branch finitely, finding 132); `zc` closes the rule off at those variables; and
-the reduct's position is a test — strictly inside one of the `lᵢ`, or closed and normal, where
-normality for the renamed rules is normality for the rules (`normal_renClosure_iff`).
+the reduct's position is a test — strictly inside one of the `lᵢ`.
 
 **Both rules cut the system in two and put their block at the cut, and the enumerators take the
 cuts at the ends of the arity zones** (`zoneCuts`, layer 6d). That costs nothing in soundness — the
@@ -992,8 +991,7 @@ image from the two (`exists_rules_context₁_of_policy`, `exists_rules_context�
 `hdisc` — that the rule standing at the cut can be discarded in the branch where no component
 dropped — is now a theorem (`exists_xDiscardable_context₁`, `Procedure/Discardable.lean`; its
 reading at a phase, `exists_xDiscardable_of_context₁Prem`, `Procedure/DiscardPhase.lean`), proved
-under the explicit hypothesis that every closed right-hand side of `ℛ` is public (`PubRhs`, decided
-by the tool as `pubRhsTest`) and without §4.1's convention on the unifier. The search derives it
+without §4.1's convention on the unifier. The search derives it
 from `SearchInv` and the data (`context₁Data_disc`), the position test therefore never answers
 `none` where the three components agree (`policyCut_eq_some_of_context₁Data`), and the verdict
 `stuck` is gone from `Verdict`.
@@ -1074,12 +1072,12 @@ where no component moved the added rule **is** discardable, by a recipe built fr
 *Last step taken: the claim proved, the verdict gone* (`PLAN-CH4.md`, findings 163 and
 164). `hdisc` is spent under the equality of the **first three** components, before `nmatch` is
 compared, where neither finding 162's unification-free pre-run nor §4.1's convention on the unifier
-is in hand (finding 163); and the claim is **false** as the thesis states it, a closed right-hand
-side with a private symbol giving a `Context-1` phase where the added rule is not discardable and
-the measure rises (finding 164). So the development (i) takes back the first paper's restriction as
-an explicit, tool-checked hypothesis — every closed right-hand side of `ℛ` is a public term
-(`PubRhs`, `pubRhsTest`, a field of `TermData`) — and (ii) proves the claim under it without the
-convention (`exists_xDiscardable_context₁`, `Procedure/Discardable.lean`), by the following
+is in hand (finding 163); and the claim would be **false** with a closed right-hand side carrying a
+private symbol, which gives a `Context-1` phase where the added rule is not discardable and the
+measure rises (finding 164). Definition 2.2 now asks every right-hand side to be a proper subterm of
+its left-hand side (the former closed variant, and with it the `PubRhs` hypothesis the development
+first took back from the first paper, are gone), and the claim is proved without the convention
+(`exists_xDiscardable_context₁`, `Procedure/Discardable.lean`), by the following
 argument, read at the pre-resolved `Δ` the phase reaches, where `A = M'ρ ▷ u` is the rule the step
 added (`u = rμν`), `Δ⁻` is `Δ` without `A`, and the first and third equalities hold at `Δ` by
 descent along the `Discard` run (`exists_xDiscardable_of_context₁Prem`).
@@ -1090,7 +1088,7 @@ descent along the `Discard` run (`exists_xDiscardable_of_context₁Prem`).
   main rules that add no rule keep it (records never remove a parameter; a closed value is fixed by
   every unifier and is no redex for `Narrowing`), and `Context-1` keeps it because a parameter-free
   `M' = D[Mᵢ, Yⱼ, cst]` has parameter-free `Mᵢ`, hence closed public `tᵢ`, and `rμ ∈ st(lᵢμ) =
-  st(tᵢ)` in case A or `r` closed public by `PubRhs` in case B (`XParFreePub.mainStep`). It is
+  st(tᵢ)` (`XParFreePub.mainStep`). It is
   carried by `SearchInv` (`pf`), with total stratification (`tot`, restored at every phase's end by
   `xTotStratSys_phase`).
 * *Case `maxpar(M'ρ) = 0`.* Then `u` is a closed public term and the recipe `u` itself discards
@@ -1130,8 +1128,7 @@ the search: `context₁Data_disc` derives it from `SearchInv` and `TermData.pubR
 rule count at run time (`xKnowSize_le_of_mem_mainSteps₄`), `decideSys` takes the start's
 pre-resolvedness, total stratification and parameter-free invariant instead of testing the first
 (`xPreResolved_ofCSystemW`, `xTotStratSys_ofCSystemW`, `xParFreePub_ofCSystemW`), and `Verdict` has
-three constructors. The tool decides `PubRhs` before the search runs (`pubRhsTest`) and refuses an
-input that fails it, naming the restriction.
+three constructors.
 
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed
@@ -1152,10 +1149,9 @@ carries the standard derivation and the resolvedness test's answer, so `Tool.sol
 `sol_of_searchFirst`'s claim for the decision and `Tool.canonSol_spec_decideTool` the printed
 witness's. At the tool's signature the data is chosen from the input (`Tool/Decide.lean`): the rules
 renamed into a block above every variable of the system and of the rules by an involution
-(`swapRen`), the witness at the block's end, the supply `freshNatAbove` the block. Three of the
-chapter's hypotheses are decided before the search runs — well-formedness (`sysWFTest`), the
-subterm property (`subtermPropertyTest`) and the publicity of the closed right-hand sides
-(`pubRhsTest`, 6e) — and the verdict names the failing one. That `unsat` says the system has no
+(`swapRen`), the witness at the block's end, the supply `freshNatAbove` the block. Two of the
+chapter's hypotheses are decided before the search runs — well-formedness (`sysWFTest`) and the
+subterm property (`subtermPropertyTest`) — and the verdict names the failing one. That `unsat` says the system has no
 solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
@@ -1387,8 +1383,8 @@ per enumerator (6c, done). The **stopping condition** is something the search *i
 `lem:comp_std` keeping it complete (6b, done). "No phase takes `Discard` as its main rule" holds because
 the search never does. The `Context` rules' positional condition is the enumerators' cuts (6d,
 done). `Context-1`'s `Discard` order is imposed as the thesis' clause (3) asks, the measure lemmas
-spend it, and its claim that the rule such a phase adds is then discardable is proved under the
-first paper's restriction on closed right-hand sides (6e, done).
+spend it, and its claim that the rule such a phase adds is then discardable is proved, Definition
+2.2's subterm property excluding the closed right-hand sides that would break it (6e, done).
 
 ## The decisions taken
 

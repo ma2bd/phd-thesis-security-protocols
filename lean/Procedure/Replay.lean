@@ -860,8 +860,7 @@ theorem xMainStep_context₁_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
     {l r : Term S α τ₀} (heq : Γ' = Γ'₁ ++ Γ'₂)
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-      (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩))
     (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     (Ys : (q : Sigma (Hole S α)) → α q.1)

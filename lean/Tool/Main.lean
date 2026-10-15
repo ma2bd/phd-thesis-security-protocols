@@ -15,8 +15,8 @@ system asks satisfiability; a file with **two**, separated by a line of dashes, 
 
 Satisfiability is answered by the **decision** (`Tool/Decide.lean`, `Compute/Decide.lean`): a
 search whose recursion is justified by §4.5's termination measure rather than by bounds, so that it
-runs to the end of the space. Three tests the input must pass come first — the system's
-well-formedness, the rules' subterm property, and the publicity of their closed right-hand sides —
+runs to the end of the space. Two tests the input must pass come first — the system's
+well-formedness and the rules' subterm property —
 and then the verdict is one of three:
 
 * **satisfiable**, with the resolved system printed: the search exhibited a standard derivation to
@@ -41,9 +41,10 @@ and then the verdict is one of three:
 There is no fourth verdict. The `Context-1` phases used to leave one (`stuck`) where §4.5's
 termination argument asked, with the measure's first three components unmoved, that the rule the
 step added be discardable at the block's cut — a claim the thesis makes under a convention on the
-unifier and which is false when a closed right-hand side carries a private symbol (`PLAN-CH4.md`,
-findings 163 and 164). The development proves it under the third test (`PubRhs`,
-`Procedure/Discardable.lean`), and the search's reading of clause (3) at the cut (`policyCut`,
+unifier (`PLAN-CH4.md`, finding 163) — and which would be false if a closed right-hand side could
+carry a private symbol, which is why Definition 2.2 asks every right-hand side to be a proper
+subterm of its left-hand side (finding 164). The development proves it without the convention
+(`Procedure/Discardable.lean`), and the search's reading of clause (3) at the cut (`policyCut`,
 `Compute/Decide.lean`) then always names the rule.
 
 The bounded search also serves the S-equivalence question.
@@ -125,45 +126,40 @@ equation: the inclusion test of `Tool/Include.lean`, run **both ways** (`decideE
 answer is S-equivalence (`Tool.sEquiv_of_decideEquiv`), a negative one its failure
 (`Tool.not_sEquiv_of_decideEquiv`), under the chapter's hypotheses about `ℛ`;
 the four finite conditions the theorem asks of the input — both systems well formed, the rules
-with the subterm property and public closed right-hand sides, the two systems of the same shape
-and positive — are tested first. -/
+with the subterm property, the two systems of the same shape and positive — are tested first. -/
 def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hwf₂ : sysWFTest p.other = true then
       if hsub : subtermPropertyTest p.rules = true then
-        if hpub : pubRhsTest p.rules = true then
-          if shapeTest p.system p.other then
-            if positiveTest p.system && positiveTest p.other then
-              match decideEquiv fuel p.rules p.system p.other hwf hwf₂ hsub hpub with
-              | some true =>
-                "And the two systems are S-equivalent (Tool.sEquiv_of_decideEquiv): every leaf " ++
-                  "of the pruned search from either system, stripped of its equations and with " ++
-                  "them and the pending ones appended under its records, has its canonical " ++
-                  "solution solving the other system and every equation holding there " ++
-                  "(Tool.sol_of_includeTest, both ways) — under the chapter's own hypotheses " ++
-                  "about ℛ: confluent, terminating, no rule whose left side is a variable, none " ++
-                  "inventing a variable"
-              | some false =>
-                "But a leaf of the pruned search from one of the systems fails the leaf test: " ++
-                  "its canonical solution does not solve the other system, or one of the " ++
-                  "leaf's own equations fails there. So that system is not included in the " ++
-                  "other, and the two are not S-equivalent (Tool.exists_sol_not_sol_of_" ++
-                  "includeTest, Tool.not_sEquiv_of_decideEquiv) — under the chapter's own " ++
-                  "hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
-              | none =>
-                "The inclusion test could not conclude: the rewriting oracle ran dry, or a " ++
-                  "pending equation — one the pruning dropped at a twin of an ancestor of the " ++
-                  "leaf — failed, which the development does not yet turn into a refutation " ++
-                  "(the kinds test never fails at a leaf: Tool.kindsTest_leaf)"
-            else
-              "The inclusion test asks both systems to be positive — no disequality — which " ++
-                "is where the backward half spends positivity, and one of them is not"
+        if shapeTest p.system p.other then
+          if positiveTest p.system && positiveTest p.other then
+            match decideEquiv fuel p.rules p.system p.other hwf hwf₂ hsub with
+            | some true =>
+              "And the two systems are S-equivalent (Tool.sEquiv_of_decideEquiv): every leaf " ++
+                "of the pruned search from either system, stripped of its equations and with " ++
+                "them and the pending ones appended under its records, has its canonical " ++
+                "solution solving the other system and every equation holding there " ++
+                "(Tool.sol_of_includeTest, both ways) — under the chapter's own hypotheses " ++
+                "about ℛ: confluent, terminating, no rule whose left side is a variable, none " ++
+                "inventing a variable"
+            | some false =>
+              "But a leaf of the pruned search from one of the systems fails the leaf test: " ++
+                "its canonical solution does not solve the other system, or one of the " ++
+                "leaf's own equations fails there. So that system is not included in the " ++
+                "other, and the two are not S-equivalent (Tool.exists_sol_not_sol_of_" ++
+                "includeTest, Tool.not_sEquiv_of_decideEquiv) — under the chapter's own " ++
+                "hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
+            | none =>
+              "The inclusion test could not conclude: the rewriting oracle ran dry, or a " ++
+                "pending equation — one the pruning dropped at a twin of an ancestor of the " ++
+                "leaf — failed, which the development does not yet turn into a refutation " ++
+                "(the kinds test never fails at a leaf: Tool.kindsTest_leaf)"
           else
-            "The inclusion test asks the two systems to have the same shape — the same " ++
-              "parameters and constraints in the same order — and they do not"
+            "The inclusion test asks both systems to be positive — no disequality — which " ++
+              "is where the backward half spends positivity, and one of them is not"
         else
-          "The inclusion test asks every closed right-hand side of the rules to be public " ++
-            "(PLAN-CH4.md, finding 164), and one is not"
+          "The inclusion test asks the two systems to have the same shape — the same " ++
+            "parameters and constraints in the same order — and they do not"
       else
         "The inclusion test asks the rules to have the subterm property (Definition 2.2), " ++
           "and they do not"
@@ -238,48 +234,42 @@ out (`Compute.stepFail_eq_false_of_preResolved`). The rule is enumerated and sou
 def verdict (fuel depth phases : Nat) (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hsub : subtermPropertyTest p.rules = true then
-      if hpub : pubRhsTest p.rules = true then
-        match decideTool fuel p.rules p.system hwf hsub hpub with
-        | .found Λ =>
-          "satisfiable — the system is well formed and has a solution " ++
-            "(Tool.sol_of_decideTool), and a standard derivation from its encoding reaches " ++
-            "this resolved system:\n" ++
-            showSystem Λ ++
+      match decideTool fuel p.rules p.system hwf hsub with
+      | .found Λ =>
+        "satisfiable — the system is well formed and has a solution " ++
+          "(Tool.sol_of_decideTool), and a standard derivation from its encoding reaches " ++
+          "this resolved system:\n" ++
+          showSystem Λ ++
+          (if h : kindsTest Λ = true then
+            "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n" ++
+              showSolution Λ p.rules h
+          else "")
+      | .unsat =>
+        "unsatisfiable — the system is well formed and has no solution " ++
+          "(Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding " ++
+          "was followed to its end or pruned by the stopping condition, whose completeness " ++
+          "is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a " ++
+          "resolved system"
+      | .outOfFuel =>
+        -- the decision claims nothing: the bounded search is asked, whose positive answer is
+        -- sound on its own (`Tool.sol_of_searchFirst`)
+        "the decision ran out of fuel — the rewriting oracle ran dry. " ++
+        match searchFirst? fuel depth phases p.rules p.rules (encoded p) with
+        | some Λ =>
+          "The bounded search answers instead: satisfiable — the system has a solution " ++
+            "(Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches " ++
+            "this resolved system:\n" ++ showSystem Λ ++
             (if h : kindsTest Λ = true then
-              "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n" ++
+              "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_searchFirst):\n" ++
                 showSolution Λ p.rules h
             else "")
-        | .unsat =>
-          "unsatisfiable — the system is well formed and has no solution " ++
-            "(Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding " ++
-            "was followed to its end or pruned by the stopping condition, whose completeness " ++
-            "is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a " ++
-            "resolved system"
-        | .outOfFuel =>
-          -- the decision claims nothing: the bounded search is asked, whose positive answer is
-          -- sound on its own (`Tool.sol_of_searchFirst`)
-          "the decision ran out of fuel — the rewriting oracle ran dry. " ++
-          match searchFirst? fuel depth phases p.rules p.rules (encoded p) with
-          | some Λ =>
-            "The bounded search answers instead: satisfiable — the system has a solution " ++
-              "(Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches " ++
-              "this resolved system:\n" ++ showSystem Λ ++
-              (if h : kindsTest Λ = true then
-                "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_searchFirst):\n" ++
-                  showSolution Λ p.rules h
-              else "")
-          | none =>
-            "The bounded search found no resolved system within its bounds (depth and phases) " ++
-              "either, which says nothing about the problem"
-      else
-        "a rewrite rule has a closed right-hand side with a private symbol. The chapter proves " ++
-          "its termination argument for closed right-hand sides that are public, the one " ++
-          "restriction the first paper kept (PLAN-CH4.md, finding 164), and `pubRhsTest` " ++
-          "decides it"
+        | none =>
+          "The bounded search found no resolved system within its bounds (depth and phases) " ++
+            "either, which says nothing about the problem"
     else
       "the rewrite rules lack the subterm property (Definition 2.2): some right-hand side is " ++
-        "neither a proper subterm of its left-hand side nor closed and irreducible. The " ++
-        "procedure assumes it, and `subtermPropertyTest` decides it"
+        "not a proper subterm of its left-hand side. The procedure assumes it, and " ++
+        "`subtermPropertyTest` decides it"
   else
     "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++

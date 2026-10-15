@@ -43,10 +43,6 @@ theorem xParFreePub_renClosureInj_iff {Γ : XSystem S α ι} :
     obtain ⟨hcl, hn⟩ := h τ M t hrule hpar
     exact ⟨hcl, fun i => ⟨(hn i).1, normal_renClosureInj_iff.mpr (hn i).2⟩⟩
 
-/-- Fewer rules, fewer closed right-hand sides to be public. -/
-theorem PubRhs.anti {R' : Rules S α} (h : R ⊆ R') (hpub : PubRhs R') : PubRhs R :=
-  fun p hp hcl => hpub p (h hp) hcl
-
 /-- **An encoded input satisfies the parameter-free invariant**: every rule it offers has a
 parameter for its recipe. -/
 theorem xParFreePub_ofCSystemW {W : ∀ τ : S.Srt, α τ → α τ} (Γ : CSystem S α ι) :
@@ -122,7 +118,7 @@ the added rule's image, and whatever rule stands at a cut of that length can be 
 (`exists_xDiscardable_context₁`). The source's invariants are `XSysOk`, pre-resolvedness, total
 stratification and the parameter-free invariant; the rules are read at `R`, the step at its
 closure. -/
-theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite) (hpub : PubRhs R)
+theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite)
     {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
     {rcp rcp' : Subst S (Hole S α) α} {zc : Subst S α α}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
@@ -145,8 +141,7 @@ theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite) (hpub : P
   have : Finite ι := Finite.of_subsingleton
   have : Nonempty ι := ⟨i⟩
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-      (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r) :=
-    hprem.hr.imp id (And.imp id normal_renClosureInj_iff.mp)
+      (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hprem.hr
   have hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂) :=
     fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -158,12 +153,12 @@ theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite) (hpub : P
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) (xs := xs)
     (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hprem.hsupp hprem.hxs
     hprem.hunif
-  have hsub := xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm
+  have hsub := xNarrSet_subset_of_context₁ (R := R) d Ys rcp rcp' hr hnorm
   have hokΔ := hoktgt.preStar hphase
   -- the first component is constant along the phase, the third too
   have hpreΘ := xTermPreStep_of_preStar i hR hoktgt.wf hoktgt.strat hoktgt.nps hphase
   have hdisΔ := xTermPreStep_of_prioStar i hR hokΔ.wf hokΔ.strat hokΔ.nps hdis.toPrioStar
-  have h1 := xNarr_le_of_context₁ d Ys rcp rcp' hr hnorm
+  have h1 := xNarr_le_of_context₁ (R := R) d Ys rcp rcp' hr hnorm
   have h2 := hpreΘ.pre.narr
   have h3 := hdisΔ.pre.narr
   have heqs : xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i
@@ -174,7 +169,7 @@ theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite) (hpub : P
   have hnΔ : xNarr R Δ' i = xNarr R Δ i := by omega
   have hl1 := hdisΔ.level hnΔ
   have hl2 := hpreΘ.level heq
-  have hl3 := xLevelSum_le_context₁_renClosureInj i hR d hprem.hR hr hprem.hrules hprem.hsame
+  have hl3 := xLevelSum_le_context₁_renClosureInj i d hr hprem.hrules hprem.hsame
     hprem.hunif hok.wf (xSysWF_block_cut hoktgt.wf) hok.strat
     (fun q hq hc => hYnew q (List.mem_append_left _ hq) (mem_xVars_of_mem_xDed hc)) hnorm₀
     ((xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heqs)
@@ -189,13 +184,13 @@ theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite) (hpub : P
   have htotΔ := xTotStratSys_phase hok htot hprem.toStep.toMainStep hphase hresΔ
   have hpfΔ : XParFreePub R Δ :=
     xParFreePub_renClosureInj_iff.mp (XParFreePub.preStar hoktgt.wf
-      (XParFreePub.mainStep (pubRhs_renClosureInj hpub) (xParFreePub_renClosureInj_iff.mpr hpf)
-        hprem.toStep.toMainStep) hphase)
+      (XParFreePub.mainStep (xParFreePub_renClosureInj_iff.mpr hpf) hprem.toStep.toMainStep)
+      hphase)
   refine ⟨?_, fun Λ₁ Λ₂ τ M t hΔ hlen => ?_⟩
   · obtain ⟨ρ, ν, Λ₁, Λ₂, hΔ, hlen, -, -⟩ :=
       exists_cut_frame_context₁ (R := R) i hR d hoktgt.wf hoktgt.strat hoktgt.nps hphase heq
     exact ⟨Λ₁, Λ₂, ρ, ν, hΔ, hlen⟩
-  · exact exists_xDiscardable_context₁ i hR hpub d hprem.hR hr hprem.hrules hprem.hsame hprem.hunif
+  · exact exists_xDiscardable_context₁ i hR d hr hprem.hrules hprem.hsame hprem.hunif
       hprem.hleg hYnew hsub heqs hok.wf hok.strat hoktgt.wf hoktgt.strat hoktgt.nps haway hphase
       heq hresΔ htotΔ hpfΔ hlev hΔ hlen
 

@@ -2960,13 +2960,10 @@ theorem XStandard.mainStep {Γ Δ : XSystem S α ι}
     refine h.context₁ hrules hfresh (fun q hq hc => hYnew q hq (Or.inl (Or.inl hc)))
       hqfresh hsame (fun q hq => (hzpub q hq).2) ?_ hsupp hxs hμvars
     -- the right-hand side's variables are fresh for the system: it is a strict subterm of one of
-    -- the `lᵢ`, whose variables the rule asks to be fresh, or it is closed
-    rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hempty, -⟩
-    · exact fun p hp => hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
-        (Term.varFinset_subset_of_mem_subterms hsub hp)
-    · intro p hp
-      rw [hempty] at hp
-      exact absurd hp (Finset.notMem_empty p)
+    -- the `lᵢ`, whose variables the rule asks to be fresh
+    obtain ⟨q, hq, hsub, -⟩ := hr
+    exact fun p hp => hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
+      (Term.varFinset_subset_of_mem_subterms hsub hp)
   | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
       hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
     exact h.context₂ hrules hfresh (fun q hq hc => hYnew q hq (Or.inl (Or.inl hc)))

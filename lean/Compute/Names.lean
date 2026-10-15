@@ -949,15 +949,13 @@ theorem stepContext₁_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSyste
       have hYs : ∀ q' : Sigma (Hole S α),
           Minted (⟨q'.1, ctxYs (c.1 ++ c.2) σ d q'⟩ : Sigma α) :=
         fun q' => freshKeyList_minted _ _ q'
-      -- the published right-hand side: a subterm of a hole's term, or closed
+      -- the published right-hand side: a subterm of a hole's term
       have hr : ∀ s ∈ (q.2.2.subst (ruleRen Γ q.2.1)).varFinset, Minted s := by
         intro s hs
-        rcases hok.2.1 with ⟨q', hq', hsub, -⟩ | ⟨hempty, -⟩
-        · exact hL s (Finset.mem_coe.mp (d.varFinset_subset_of_mem_pars
-            (by simp [Decomp.pars, hq']) (Finset.mem_coe.mpr
-              (Term.varFinset_subset_of_mem_subterms (Term.mem_subtermsFinset.mp hsub) hs))))
-        · rw [hempty] at hs
-          exact absurd hs (by simp)
+        obtain ⟨q', hq', hsub, -⟩ := hok.2.1
+        exact hL s (Finset.mem_coe.mp (d.varFinset_subset_of_mem_pars
+          (by simp [Decomp.pars, hq']) (Finset.mem_coe.mpr
+            (Term.varFinset_subset_of_mem_subterms (Term.mem_subtermsFinset.mp hsub) hs))))
       rcases mem_xVars_unifResult hu hp with hp | hp
       · rw [mem_xVars_append, mem_xVars_append] at hp
         rcases hp with (hp | hp) | hp

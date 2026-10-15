@@ -847,18 +847,18 @@ theorem inclInv (hwf : sysWFTest Γ₀ = true) :
 
 /-- **The leaves of the pruned search from the first system with the test appended**, each with its
 pending equations, under the supply above the reserved block. -/
-def inclLeaves (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true)
-    (hpub : pubRhsTest R₀ = true) : Option (Leaves R₀ R₀ fuel (encodedTest (inclN Γ₀ Γ₂) Γ₀)) :=
+def inclLeaves (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
+    Option (Leaves R₀ R₀ fuel (encodedTest (inclN Γ₀ Γ₂) Γ₀)) :=
   letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
-  leavesSys (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)
-      (pubRhs_of_test hpub)) R₀ fuel (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
+  leavesSys (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)) R₀ fuel
+    (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
     (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf) (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _)
     (pendOk_pendingOf_root (inclInv R₀ Γ₀ Γ₂ hwf))
 
 /-- **The inclusion test**: every leaf of the search passes the leaf test. -/
-def includeTest? (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true)
-    (hpub : pubRhsTest R₀ = true) : Option Bool :=
-  match inclLeaves R₀ Γ₀ Γ₂ fuel hwf hsub hpub with
+def includeTest? (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
+    Option Bool :=
+  match inclLeaves R₀ Γ₀ Γ₂ fuel hwf hsub with
   | none => none
   | some ls => optAll ls fun x =>
       leafIncl? fuel R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀) x.1.1 x.1.2
@@ -885,17 +885,16 @@ theorem not_lt_of_eq_shift {a x M : ℕ} (hx : a = x + (3 * M + 1)) (hlt : a < M
 /-- **The tool's central claim for the positive verdict of the second mode**: when every leaf of
 the search passes, every solution of the first system with the test appended solves the second with
 the test appended — under the chapter's hypotheses on `ℛ`, the two systems being well formed, of
-the same shape, the second positive, and the input's three tests passed. -/
+the same shape, the second positive, and the input's two tests passed. -/
 theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    {hpub : pubRhsTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hwf₂ : sysWFTest Γ₂ = true) (hshape : shapeTest Γ₀ Γ₂ = true)
     (hpos : positiveTest Γ₂ = true)
-    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub hpub = some true) {θ : Subst sig var var}
+    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub = some true) {θ : Subst sig var var}
     (hsol : Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ) :
     Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
   have hn₂ : maxVar Γ₂ ≤ inclN Γ₀ Γ₂ := le_max_right _ _
@@ -965,8 +964,7 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
     · exact hlk.linked (Y := xSoDom _) subset_rfl (xLinked_self _ _ _) p hp
   -- the walk through the pruned search
   obtain ⟨x, hx, hcarry⟩ := exists_leaf_carry
-    (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)
-      (pubRhs_of_test hpub))
+    (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub))
     hvars hconf (inclOk Γ₀ Γ₂ hwf) (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf)
     (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _) (pendOk_pendingOf_root (inclInv R₀ Γ₀ Γ₂ hwf))
     hstd hres' hθ hsat' hrc' hpok.avoids hlink hls
@@ -1149,15 +1147,14 @@ test pair, which is fresh for both systems, and one fresh pair is all S-equivale
 sort — the tool's signature has one. -/
 theorem sEquiv_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true} {hsub : subtermPropertyTest R₀ = true}
-    {hpub : pubRhsTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hshape : shapeTest Γ₀ Γ₂ = true) (hpos₀ : positiveTest Γ₀ = true)
     (hpos₂ : positiveTest Γ₂ = true)
-    (h₁ : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub hpub = some true)
-    (h₂ : includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub hpub = some true) :
+    (h₁ : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub = some true)
+    (h₂ : includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub = some true) :
     SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   intro τ
   cases τ

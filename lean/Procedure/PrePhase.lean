@@ -1481,11 +1481,8 @@ theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
       hμvars hmgu hμfix =>
     have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
-      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
-      · intro p hp
-        rw [hcl] at hp
-        exact absurd hp (by simp)
+      obtain ⟨q, hq, hsub, -⟩ := hr
+      exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
     have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
         xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
       intro q hq hc
@@ -1503,9 +1500,8 @@ theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
         hfresh hsame hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd
         hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix)),
       hlevels, havoids⟩
-    · rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact Or.inl ⟨q, hq, hsub⟩
-      · exact Or.inr hcl
+    · obtain ⟨q, hq, hsub, -⟩ := hr
+      exact ⟨q, hq, hsub⟩
     · intro p hp
       obtain ⟨q, hq, hpq⟩ := hrvars p (Finset.mem_coe.mp hp)
       exact Set.mem_biUnion hq (Finset.mem_coe.mpr hpq)
@@ -1606,11 +1602,8 @@ theorem XContext₁Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
       hμvars =>
     have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
-      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
-      · intro p hp
-        rw [hcl] at hp
-        exact absurd hp (by simp)
+      obtain ⟨q, hq, hsub, -⟩ := hr
+      exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
     have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
         xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
       intro q hq hc
@@ -1695,11 +1688,8 @@ theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
       hμvars =>
     have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
-      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
-      · intro p hp
-        rw [hcl] at hp
-        exact absurd hp (by simp)
+      obtain ⟨q, hq, hsub, -⟩ := hr
+      exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
     have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
         xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
       intro q hq hc
@@ -1713,9 +1703,8 @@ theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι
       (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
       hunif hYnew' hwf htot hwf' ?_ hrun hpre
     refine xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' hstrat
-    rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-    · exact Or.inl ⟨q, hq, hsub⟩
-    · exact Or.inr hcl
+    obtain ⟨q, hq, hsub, -⟩ := hr
+    exact ⟨q, hq, hsub⟩
 
 /-- **And so does Proposition 4.29**, the equation it records between the two readings of its
 decomposition. -/
@@ -1728,11 +1717,8 @@ theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α �
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
       hμvars =>
     have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
-      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
-      · intro p hp
-        rw [hcl] at hp
-        exact absurd hp (by simp)
+      obtain ⟨q, hq, hsub, -⟩ := hr
+      exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
     have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
         xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
       intro q hq hc
@@ -1746,9 +1732,8 @@ theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α �
       (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
       hunif hYnew' hwf htot htote hwf' ?_ hrun hpre
     refine xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' hstrat
-    rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-    · exact Or.inl ⟨q, hq, hsub⟩
-    · exact Or.inr hcl
+    obtain ⟨q, hq, hsub, -⟩ := hr
+    exact ⟨q, hq, hsub⟩
 
 /-- **And with Propositions 4.28 and 4.29 it keeps those too**, which is the form a phase opened by
 a rule that publishes no recipe and records no equation uses. -/

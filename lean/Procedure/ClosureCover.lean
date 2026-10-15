@@ -385,12 +385,11 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
       -- the context pulled back is over the rule's own right-hand side
       have hctx'₀ : (ctx'.subst (holeRen σ').toSubst).subst (fun _ m => m) = r₀ := by
         rw [subst_holes_ren, hinst']
-        rcases hsubt _ hR₀ with hsub | ⟨hg, -⟩
-        · rw [Term.subst_subst]
-          refine Term.subst_eq_self_of_eq_var fun p hp => ?_
-          rw [← hagree p (varFinset_subset_of_isProperSubterm hsub hp), Ren.toSubst_apply,
-            Term.subst_var, Ren.toSubst_apply, hinv.left]
-        · rw [hg θ, hg σ'.toSubst]
+        have hsub := hsubt _ hR₀
+        rw [Term.subst_subst]
+        refine Term.subst_eq_self_of_eq_var fun p hp => ?_
+        rw [← hagree p (varFinset_subset_of_isProperSubterm hsub hp), Ren.toSubst_apply,
+          Term.subst_var, Ren.toSubst_apply, hinv.left]
       -- and its holes are the rule's decomposition's
       have hvars'₀ : ∀ q' : Sigma (Hole S α), HoleIn q' (ctx'.subst (holeRen σ').toSubst) →
           q' ∈ d₀.pars := by
@@ -851,10 +850,8 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
         Term.subst_congr fun p hp => (hagree p hp).symm
       -- the right-hand side's variables are the left-hand side's, so its copy is read at `ρ'` too
       have hr₀ : r₀.subst θ = r₀.subst ρ'.toSubst := by
-        rcases hsubt _ hR₀ with hsub | ⟨hg, -⟩
-        · exact Term.subst_congr fun p hp =>
-            (hagree p (varFinset_subset_of_isProperSubterm hsub hp)).symm
-        · rw [hg θ, hg ρ'.toSubst]
+        exact Term.subst_congr fun p hp =>
+          (hagree p (varFinset_subset_of_isProperSubterm (hsubt _ hR₀) hp)).symm
       -- the copy's variables are the holes', hence not the system's
       have hcopyΓ : ∀ p ∈ (l₀.subst θ).varFinset, p ∉ xVars (Γ₁ ++ Γ₂) := by
         intro p hp
@@ -951,30 +948,21 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
           change (⟨w.1, σ' w.1 (ρ' w.1 w.2)⟩ : Sigma α) ∈ (q₀.2).varFinset
           rw [hinv.left]
           exact hw
-      -- the right-hand side's variables are among the `lᵢ`'s: a subterm of one, or closed
+      -- the right-hand side's variables are among the `lᵢ`'s: it is a subterm of one
       have hrvars₀ : ∀ p ∈ r₀.varFinset, ∃ q' ∈ d₀.ls, p ∈ (q'.2).varFinset := by
         intro p hp
-        rcases hrsub with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-        · obtain ⟨q₀, hq₀, rfl⟩ : ∃ q₀ ∈ d₀.ls,
-              (⟨q₀.1, holeRen ρ' q₀.1 q₀.2⟩ : Sigma (Hole S α)) = q := by
-            rw [hls, Decomp.ren_ls] at hq
-            exact List.mem_map.mp hq
-          have h1 : (⟨p.1, ρ' p.1 p.2⟩ : Sigma α) ∈ (r₀.subst θ).varFinset := by
-            rw [hr₀]
-            exact mem_varFinset_subst_ren ρ' hp
-          obtain ⟨w, hw, hpw⟩ := exists_of_mem_varFinset_subst_ren ρ' (t := q₀.2)
-            (Term.varFinset_subset_of_mem_subterms hsub h1)
-          obtain rfl := Ren.sigma_injective hinv.injective hpw
-          exact ⟨q₀, hq₀, hw⟩
-        · exfalso
-          obtain ⟨y, hy⟩ := hθ p.1 p.2
-          have hmem : (⟨p.1, y⟩ : Sigma α) ∈ (r₀.subst θ).varFinset := by
-            rw [Term.varFinset_subst]
-            refine Finset.mem_biUnion.mpr ⟨p, hp, ?_⟩
-            rw [hy, Term.varFinset_var]
-            exact Finset.mem_singleton_self _
-          rw [hcl] at hmem
-          exact Finset.notMem_empty _ hmem
+        obtain ⟨q, hq, hsub, -⟩ := hrsub
+        obtain ⟨q₀, hq₀, rfl⟩ : ∃ q₀ ∈ d₀.ls,
+            (⟨q₀.1, holeRen ρ' q₀.1 q₀.2⟩ : Sigma (Hole S α)) = q := by
+          rw [hls, Decomp.ren_ls] at hq
+          exact List.mem_map.mp hq
+        have h1 : (⟨p.1, ρ' p.1 p.2⟩ : Sigma α) ∈ (r₀.subst θ).varFinset := by
+          rw [hr₀]
+          exact mem_varFinset_subst_ren ρ' hp
+        obtain ⟨w, hw, hpw⟩ := exists_of_mem_varFinset_subst_ren ρ' (t := q₀.2)
+          (Term.varFinset_subset_of_mem_subterms hsub h1)
+        obtain rfl := Ren.sigma_injective hinv.injective hpw
+        exact ⟨q₀, hq₀, hw⟩
       -- the step's data, read at the rule's decomposition
       have hblock : d.block₁ (ι := ι) Ys rcp rcp' (r₀.subst θ)
           = (d₀.ren hinv).block₁ Ys rcp rcp' (r₀.subst ρ'.toSubst) :=
@@ -1431,10 +1419,8 @@ theorem exists_finite_cover_narrowing_renClosureInj (i₀ : ι)
     have hl : l₀.subst θ = l₀.subst ρ'.toSubst :=
       Term.subst_congr fun p hp => (hagree p hp).symm
     have hr₀ : r₀.subst θ = r₀.subst ρ'.toSubst := by
-      rcases hsubt _ hR₀ with hsub | ⟨hg, -⟩
-      · exact Term.subst_congr fun p hp =>
-          (hagree p (varFinset_subset_of_isProperSubterm hsub hp)).symm
-      · rw [hg θ, hg ρ'.toSubst]
+      exact Term.subst_congr fun p hp =>
+        (hagree p (varFinset_subset_of_isProperSubterm (hsubt _ hR₀) hp)).symm
     have hunif : (Term.app e.head rfl e.args).subst μ = (l₀.subst θ).subst μ :=
       hmgu.unifies _ (List.mem_singleton_self _)
     -- what the target carries is unreserved
@@ -1585,13 +1571,12 @@ theorem exists_finite_cover_narrowing_renClosureInj (i₀ : ι)
       change (Term.var (ρ₁ w.1 w.2)).subst ρ.toSubst = Term.var (ρ₂ w.1 w.2)
       rw [Term.subst_var, Ren.toSubst_apply, hρρ₁ w hw]
     have hrt : (r₀.subst ρ₁.toSubst).subst ρ.toSubst = r₀.subst ρ₂.toSubst := by
-      rcases hsubt _ hR₀ with hsub | ⟨hg', -⟩
-      · rw [Term.subst_subst]
-        refine Term.subst_congr fun w hw => ?_
-        change (Term.var (ρ₁ w.1 w.2)).subst ρ.toSubst = Term.var (ρ₂ w.1 w.2)
-        rw [Term.subst_var, Ren.toSubst_apply,
-          hρρ₁ w (varFinset_subset_of_isProperSubterm hsub hw)]
-      · rw [hg' ρ₁.toSubst, hg' ρ.toSubst, hg' ρ₂.toSubst]
+      have hsub := hsubt _ hR₀
+      rw [Term.subst_subst]
+      refine Term.subst_congr fun w hw => ?_
+      change (Term.var (ρ₁ w.1 w.2)).subst ρ.toSubst = Term.var (ρ₂ w.1 w.2)
+      rw [Term.subst_var, Ren.toSubst_apply,
+        hρρ₁ w (varFinset_subset_of_isProperSubterm hsub hw)]
     have ht₀ : (Term.app eh rfl ea).subst ρ.toSubst = Term.app eh rfl ea :=
       Term.subst_ren_eq_self fun p hp => hfixΓ p (ht₀Γ p hp)
     have hargs : (fun i => (ea i).subst ρ.toSubst) = ea := funext fun i =>

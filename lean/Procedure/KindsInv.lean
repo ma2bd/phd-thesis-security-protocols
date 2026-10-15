@@ -1169,12 +1169,9 @@ theorem xKindsOk_of_mainStep {R : Rules S α} {Γ Γ' : XSystem S α ι} (hstep 
   | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
     have hrvars : ↑r.varFinset ⊆ d.lsVars := by
-      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact fun p hp => Set.mem_biUnion hq (Finset.mem_coe.mpr
-          (Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hp)))
-      · intro p hp
-        rw [Finset.mem_coe, hcl] at hp
-        exact absurd hp (by simp)
+      obtain ⟨q, hq, hsub, -⟩ := hr
+      exact fun p hp => Set.mem_biUnion hq (Finset.mem_coe.mpr
+        (Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hp)))
     exact xKindsOk_context₁ d hrvars hrules hsupp hxs
       (fun p hp q hq => (hμimg p hp q hq).1) hμvars hYnew hqfresh h
   | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs

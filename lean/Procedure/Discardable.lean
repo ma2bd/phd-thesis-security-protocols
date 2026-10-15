@@ -11,13 +11,12 @@ step added, standing at the block's cut, must be discardable there once the firs
 of the measure have not moved. The thesis claims this under §4.1's convention on the unifier, which
 is not in hand where the claim is spent (`PLAN-CH4.md`, finding 163), and the claim is false as
 stated
-when a closed right-hand side of `ℛ` carries a private symbol (finding 164). This file proves it
-under the explicit hypothesis that every closed right-hand side of `ℛ` is public (`PubRhs`), and
-without the convention, by the argument `PLAN-TOOL.md` (layer 6e) records:
+when a closed right-hand side of `ℛ` carries a private symbol (finding 164) — which is why
+Definition 2.2 asks every right-hand side to be a proper subterm of its left-hand side. This file
+proves it without the convention, by the argument `PLAN-TOOL.md` (layer 6e) records:
 
 * when `M'ρ` mentions no parameter, `u` is a closed public term in normal form (`XParFreePub`), and
   the recipe `u` itself discards `A`;
-* when the reduct `r` is closed, `r` is public (`PubRhs`) and discards `A` outright;
 * otherwise `u = rμν` sits strictly inside the value of the matched rule's image `Mᵢρ ▷ tᵢμν`, a
   rule of `Δ⁻`, the system without `A`. If `u` is not a secret of `Δ⁻`, clause (iii) of `Secr`
   hands a recipe `N ⪯ Mᵢρ ⪯ M'ρ` deriving `u` there. If it is one, `lem:secrets` from the source
@@ -317,20 +316,19 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
 
 /-- **The rule a `Context-1` step adds can be discarded at the pre-resolved system the phase
 reaches**, once the first component has not moved along the phase and the third has not moved
-across it — the thesis' claim at the `Context-1` case of `lem:term_princ`, proved here under
-`PubRhs` and without §4.1's convention on the unifier (`PLAN-CH4.md`, findings 163 and 164). The
+across it — the thesis' claim at the `Context-1` case of `lem:term_princ`, proved here without
+§4.1's convention on the unifier (`PLAN-CH4.md`, findings 163 and 164). The
 hypotheses are the step's premises (`XMainStep.context₁`), the invariants at the source and at the
 step's target, Corollary 4.26's bound at the target (`XAwayOk`, from `xAwayOk_context₁`), the
 phase, and at its end pre-resolvedness, total stratification (`xTotStratSys_context₁`) and the
 parameter-free invariant (`XParFreePub.preStar`); the conclusion is clause (3)'s premise at the
 cut, for whatever rule stands there. -/
-theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite) (hpub : PubRhs R)
+theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite)
     {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) {Γ₁ Γ₂ Δ : XSystem S α ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
-    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
@@ -382,19 +380,8 @@ theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite) (hpub : PubRhs R
   have hlevΘ := xLevelsOk_context₁ (μ := μ) (xs := xs) (rcp := rcp) (rcp' := rcp') (r := r)
     d hYnew
   have hrecΘ := xRecordOk_idSubst hwf hlevΘ
-  -- the reduct is closed: its recipe is itself
-  rcases hr with ⟨q, hq, hsubq, hneq⟩ | ⟨hcl, hnf⟩
-  swap
-  · have hval' : Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ : ι => r)) = fun _ : ι => r := by
-      funext j
-      simp only [isubst_diag_apply, Term.subst_eq_self_of_closed hcl]
-    have hpubr : PubTerm r := pubRhs_renClosureInj hpub _ hRmem hcl
-    refine ⟨r, ?_, ⟨hpubr, by rw [hcl]; simp⟩, ⟨by rw [maxpar, hcl]; simp, fun p hp => ?_⟩⟩
-    · rw [hval']
-      exact xDed_closed_self _ hpubr hcl
-    · rw [hcl] at hp
-      exact absurd hp (Finset.notMem_empty p)
   -- the reduct is a proper subterm of the matched `lᵢ`
+  obtain ⟨q, hq, hsubq, hneq⟩ := hr
   have hprop : IsProperSubterm r q.2 := isProperSubterm_of_mem_subterms_ne hsubq hneq
   have hpropμ : IsProperSubterm ((r.subst μ).subst ν) (((q.2).subst μ).subst ν) :=
     (hprop.subst μ).subst ν
@@ -509,7 +496,7 @@ theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite) (hpub : PubRhs R
       (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ : ι => r))) :: Λ₂) ⊆
       (fun q : STerm S α => (⟨q.1, q.2.subst (compSo μ ν)⟩ : STerm S α)) ''
         xSecrSet R (Γ₁ ++ Γ₂) := by
-    refine (xSecrSet_subset_of_rule_sub i (Or.inl ⟨q.1, _, _, hruleΛ, hnbΛ, ?_, hprecΛ⟩)).trans
+    refine (xSecrSet_subset_of_rule_sub i ⟨q.1, _, _, hruleΛ, hnbΛ, ?_, hprecΛ⟩).trans
       hsecrΛ
     rw [hval]
     exact mem_subterms_of_isProperSubterm hnode
@@ -552,7 +539,7 @@ theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite) (hpub : PubRhs R
         (⟨q₀.1, q₀.2.subst (compSo μ ν)⟩ : STerm S α) ≤ xLevel R (Γ₁ ++ Γ₂) q₀ :=
     fun q₀ _ => xLevel_le_of_visible_mono (le_of_eq hpars) fun k hk => hvis q₀ k hk
   -- the third component not having moved, the image is exact
-  obtain ⟨hlevEq, -⟩ := xLevel_eq_of_xLevelSum_eq (μ := compSo μ ν) hR hsecrΔ hlevΔ hlev
+  obtain ⟨hlevEq, -⟩ := xLevel_eq_of_xLevelSum_eq (μ := compSo μ ν) hsecrΔ hlevΔ hlev
   -- a recipe deriving the value, `⪯` the added rule's recipe, discards it
   have hfinish : ∀ N : Term S α τ,
       XDed (xFactsNorm R (Λ₁ ++ Λ₂)) N (fun _ => (r.subst μ).subst ν) →
@@ -656,8 +643,8 @@ theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite) (hpub : PubRhs R
       exact (xPrec_congr_of_levels (fun p => parLevel_insert_know _ _ p)
         (fun p => dedLevel_insert_know _ _ p) hpN).trans hprecΔ
     · exfalso
-      refine hsecr (Or.inr ⟨q.1, _, _, hruleΛ, hnbΛ, ⟨i, hnode⟩, fun υ X s hXs _ j hps => ?_,
-        fun N hpN hN => hex ⟨N, hpN, hN⟩⟩)
+      refine hsecr ⟨q.1, _, _, hruleΛ, hnbΛ, ⟨i, hnode⟩, fun υ X s hXs _ j hps => ?_,
+        fun N hpN hN => hex ⟨N, hpN, hN⟩⟩
       obtain ⟨x, rfl⟩ := hresΔ.varRhs _ (subset_cut _ _ _ hXs)
       exact IsProperSubterm.var_inv hps
 

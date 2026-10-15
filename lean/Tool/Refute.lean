@@ -705,14 +705,14 @@ end Refutation
 /-- **The tool's central claim for the negative verdict of the second mode**: when a leaf of the
 search fails the leaf test, some solution of the first system with the test appended does not
 solve the second with the test appended — under the chapter's hypotheses on `ℛ`, the two systems
-being well formed and of the same shape, and the input's three tests passed. -/
+being well formed and of the same shape, and the input's two tests passed. -/
 theorem exists_sol_not_sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
-    {hsub : subtermPropertyTest R₀ = true} {hpub : pubRhsTest R₀ = true}
+    {hsub : subtermPropertyTest R₀ = true}
     (hwf₂ : sysWFTest Γ₂ = true) (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
-    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub hpub = some false) :
+    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub = some false) :
     ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
       ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
   rw [includeTest?] at h
@@ -726,12 +726,12 @@ theorem exists_sol_not_sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig va
 /-- **And S-equivalence fails** when the inclusion test fails either way. -/
 theorem not_sEquiv_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
-    {hsub : subtermPropertyTest R₀ = true} {hpub : pubRhsTest R₀ = true}
+    {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
-    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub hpub = some false ∨
-      includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub hpub = some false) :
+    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub = some false ∨
+      includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub = some false) :
     ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   intro hequiv
   have hn₀ : maxVar Γ₀ ≤ inclN Γ₀ Γ₂ := le_max_left _ _
@@ -761,8 +761,8 @@ theorem not_sEquiv_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)}
 `some false` its failure, `none` an oracle out of fuel or a pending equation failing. -/
 def decideEquiv (fuel : ℕ) (R₀ : List (Rule sig var)) (Γ₀ Γ₂ : CSystem sig var Unit)
     (hwf : sysWFTest Γ₀ = true) (hwf₂ : sysWFTest Γ₂ = true)
-    (hsub : subtermPropertyTest R₀ = true) (hpub : pubRhsTest R₀ = true) : Option Bool :=
-  match includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub hpub, includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub hpub with
+    (hsub : subtermPropertyTest R₀ = true) : Option Bool :=
+  match includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub, includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub with
   | some true, some true => some true
   | some false, _ => some false
   | _, some false => some false
@@ -772,14 +772,13 @@ def decideEquiv (fuel : ℕ) (R₀ : List (Rule sig var)) (Γ₀ Γ₂ : CSystem
 systems being of the same shape and positive. -/
 theorem sEquiv_of_decideEquiv {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true} {hsub : subtermPropertyTest R₀ = true}
-    {hpub : pubRhsTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hshape : shapeTest Γ₀ Γ₂ = true) (hpos₀ : positiveTest Γ₀ = true)
     (hpos₂ : positiveTest Γ₂ = true)
-    (h : decideEquiv fuel R₀ Γ₀ Γ₂ hwf hwf₂ hsub hpub = some true) :
+    (h : decideEquiv fuel R₀ Γ₀ Γ₂ hwf hwf₂ hsub = some true) :
     SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   rw [decideEquiv] at h
   split at h
@@ -791,18 +790,18 @@ theorem sEquiv_of_decideEquiv {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ �
 its rules mentioning no symbol free for the theory, and the two systems being of the same shape. -/
 theorem not_sEquiv_of_decideEquiv {fuel : ℕ} {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
-    {hsub : subtermPropertyTest R₀ = true} {hpub : pubRhsTest R₀ = true}
+    {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
-    (h : decideEquiv fuel R₀ Γ₀ Γ₂ hwf hwf₂ hsub hpub = some false) :
+    (h : decideEquiv fuel R₀ Γ₀ Γ₂ hwf hwf₂ hsub = some false) :
     ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   rw [decideEquiv] at h
   split at h
   · simp at h
-  · exact not_sEquiv_of_includeTest (hwf₂ := hwf₂) (hsub := hsub) (hpub := hpub) hconf hRfree
+  · exact not_sEquiv_of_includeTest (hwf₂ := hwf₂) (hsub := hsub) hconf hRfree
       hshape (Or.inl (by assumption))
-  · exact not_sEquiv_of_includeTest (hwf := hwf) (hsub := hsub) (hpub := hpub) hconf hRfree
+  · exact not_sEquiv_of_includeTest (hwf := hwf) (hsub := hsub) hconf hRfree
       hshape (Or.inr (by assumption))
   · simp at h
 

@@ -8,18 +8,17 @@ import Procedure.TotStrat
 three components of the measure have not moved (`PLAN-TOOL.md`, layer 6e). Where the added recipe
 mentions no parameter, the only recipes `⪯` it are closed, and the one closed recipe that can derive
 its value is the value itself read as a recipe — which it is exactly when that value is a closed
-**public** term. The thesis does not have this: §2.2 drops the first paper's restriction that the
-symbols of a closed right-hand side be public, and with a private symbol there the claim is false
-(`PLAN-CH4.md`, finding 164). So the development takes the restriction back as a hypothesis on `ℛ`
-(`PubRhs`, which the tool decides) and carries the invariant it yields along derivations: **a rule
-whose recipe mentions no parameter has a closed public value in normal form** (`XParFreePub`).
+**public** term. So the development carries along derivations the invariant **a rule whose recipe
+mentions no parameter has a closed public value in normal form** (`XParFreePub`). (A closed
+right-hand side with a private symbol would break it; Definition 2.2 asks every right-hand side to
+be a proper subterm of its left-hand side, so `Context-1`'s reduct always sits inside a matched
+term — `PLAN-CH4.md`, finding 164, records the counterexample the former closed variant allowed.)
 
 The invariant holds at initial systems, every recipe there being a parameter; the pre-resolution
 rules and the five main rules that add no rule keep it, a record never removing a parameter and a
 closed value being fixed by every unifier and no redex for `Narrowing`; and `Context-1` keeps it
 because a parameter-free `M' = D[M₁,…,Mₙ,Y,cst]` has parameter-free `Mᵢ`, hence closed public `tᵢ`,
-so that `rμ ∈ st(lᵢμ) = st(tᵢ)` when `r` sits inside an `lᵢ`, and `r` itself is closed and public
-otherwise.
+so that `rμ ∈ st(lᵢμ) = st(tᵢ)`, `r` sitting inside an `lᵢ`.
 -/
 
 namespace Procedure
@@ -28,16 +27,11 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-! ## The hypothesis on the rules -/
+/-! ## Public terms under renamings -/
 
-section PubRhs
+section PubTerms
 
 variable [Kinds S] {R : Rules S α}
-
-/-- **Every closed right-hand side of `ℛ` is a public term**: the restriction of the first paper
-that §2.2 dropped, taken back because `lem:term_princ` needs it (`PLAN-CH4.md`, finding 164). -/
-def PubRhs [DecidableEq (Sigma α)] (R : Rules S α) : Prop :=
-  ∀ p ∈ R, p.rhs.varFinset = ∅ → PubTerm p.rhs
 
 /-- A variable is a public term, having no symbol. -/
 theorem pubTerm_var {τ : S.Srt} (x : α τ) : PubTerm (Term.var x : Term S α τ) :=
@@ -51,24 +45,7 @@ theorem PubTerm.subst_isRen {τ : S.Srt} {t : Term S α τ} (ht : PubTerm t) {ρ
     rw [hy]
     exact pubTerm_var y
 
-/-- **The fresh copies of the rules have public closed right-hand sides too**: a renamed closed
-term is the renaming of a closed one. -/
-theorem pubRhs_renClosureInj [DecidableEq (Sigma α)] (h : PubRhs R) :
-    PubRhs (renClosureInj R) := by
-  rintro ⟨τ, a, b⟩ hq hb
-  obtain ⟨l, r, ρ, hR, hren, -, rfl, rfl⟩ := mem_renClosureInj_iff.mp hq
-  have hr : r.varFinset = ∅ := by
-    by_contra hne
-    obtain ⟨x, hx⟩ := Finset.nonempty_iff_ne_empty.mpr hne
-    obtain ⟨y, hy⟩ := hren x.1 x.2
-    have hmem : (⟨x.1, y⟩ : Sigma α) ∈ (r.subst ρ).varFinset := by
-      rw [Term.varFinset_subst, Finset.mem_biUnion]
-      exact ⟨x, hx, by rw [hy, Term.varFinset_var]; exact Finset.mem_singleton_self _⟩
-    rw [hb] at hmem
-    exact absurd hmem (Finset.notMem_empty _)
-  exact PubTerm.subst_isRen (h _ hR hr) hren
-
-end PubRhs
+end PubTerms
 
 /-! ## The invariant -/
 
@@ -231,8 +208,8 @@ theorem XParFreePub.discardStar {Γ Δ : XSystem S α ι} (h : XParFreePub R Γ)
   | refl => exact h
   | tail _ hstep ih => exact ih.discardStep hstep
 
-/-- **A main rule keeps it**, `Context-1` through the hypothesis on the rules. -/
-theorem XParFreePub.mainStep {Γ Δ : XSystem S α ι} (hpub : PubRhs R) (h : XParFreePub R Γ)
+/-- **A main rule keeps it**, `Context-1` because its reduct sits inside a matched term. -/
+theorem XParFreePub.mainStep {Γ Δ : XSystem S α ι} (h : XParFreePub R Γ)
     (hstep : XMainStep R Γ Δ) : XParFreePub R Δ := by
   cases hstep with
   | @narrowing Γ Γ' ρ l μ xs hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg
@@ -319,10 +296,10 @@ theorem XParFreePub.mainStep {Γ Δ : XSystem S α ι} (hpub : PubRhs R) (h : XP
             obtain ⟨rfl, hM, ht⟩ := hq
             obtain rfl := eq_of_heq hM
             obtain rfl := eq_of_heq ht
-            -- the value `rμ`, from the matched rules in case A and from the rule itself in case B
+            -- the value `rμ`, from the matched rule it sits inside
             have hval : Val.Closed (fun _ : ι => r.subst μ) ∧
                 ∀ i : ι, PubTerm (r.subst μ) ∧ Normal R (r.subst μ) := by
-              rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, hnf⟩
+              obtain ⟨q, hq, hsub, -⟩ := hr
               · -- `Mᵢ` is parameter-free with `M'`, so `tᵢ` is closed and public, and
                 -- `rμ ∈ st(lᵢμ) = st(tᵢμ) = st(tᵢ)`
                 have hhole : HoleIn q d.ctx :=
@@ -347,8 +324,6 @@ theorem XParFreePub.mainStep {Γ Δ : XSystem S α ι} (hpub : PubRhs R) (h : XP
                   exact Finset.subset_empty.mp hsub'
                 · exact Term.occurs_of_mem_subterms (hmem i) hf
                 · exact normal_of_mem_subterms (hpn i).2 (hmem i)
-              · rw [Term.subst_eq_self_of_closed hcl]
-                exact ⟨fun _ => hcl, fun _ => ⟨hpub _ hR hcl, hnf⟩⟩
             have heq : Val.isubst (diag μ) (fun _ : ι => r) = fun _ : ι => r.subst μ :=
               funext fun i => isubst_diag_apply μ _ i
             rw [heq]

@@ -3,9 +3,9 @@ import Preliminaires.Interreduction
 /-!
 # Subterm-convergent theories
 
-§2.7 of the thesis: Definition 2.2 (the subterm property), Proposition 2.8 (the subterm
-property implies termination) and the part of Proposition 2.9 that does not depend on
-Proposition 2.7.
+§2.7 of the thesis: Definition 2.2 (the subterm property: every right-hand side is a proper
+subterm of its left-hand side), Proposition 2.8 (the subterm property implies termination) and the
+part of Proposition 2.9 that does not depend on Proposition 2.7.
 
 Proposition 2.8 uses the thesis' measure — the number of non-normal positions — written
 structurally, since the development has no positions.
@@ -17,13 +17,10 @@ open Relation
 
 variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
 
-/-- A term is closed when substitution does not change it. -/
-def IsGround {τ : S.Srt} (t : Term S α τ) : Prop := ∀ σ : Subst S α α, t.subst σ = t
-
 /-- **Definition 2.2.** Every right-hand side is a proper subterm of the corresponding
-left-hand side, or a closed term in normal form. -/
+left-hand side. -/
 def SubtermProperty (R : Rules S α) : Prop :=
-  ∀ p ∈ R, IsProperSubterm p.rhs p.lhs ∨ (IsGround p.rhs ∧ Normal R p.rhs)
+  ∀ p ∈ R, IsProperSubterm p.rhs p.lhs
 
 /-- Subterm-convergent: convergent with the subterm property. -/
 def SubtermConvergent (R : Rules S α) : Prop := Convergent R ∧ SubtermProperty R
@@ -118,10 +115,7 @@ theorem mu_lt_of_step (hsub : SubtermProperty R) {τ : S.Srt} {s t : Term S α �
   induction h with
   | @rule υ l r σ hlr =>
     have hs : ¬ Normal R (l.subst σ) := fun hc => hc _ (Step.rule σ hlr)
-    rcases hsub ⟨υ, l, r⟩ hlr with hsubterm | ⟨hground, hnormal⟩
-    · exact mu_lt_of_isProperSubterm (hsubterm.subst σ) hs
-    · rw [hground σ, mu_eq_zero_of_normal hnormal]
-      exact mu_pos_of_not_normal hs
+    exact mu_lt_of_isProperSubterm ((hsub ⟨υ, l, r⟩ hlr).subst σ) hs
   | @congr υ f hf ts us i hstep hj ih =>
     have hne : ¬ Normal R (Term.app f hf ts) := fun hc => hc _ (Step.congr i hstep hj)
     have hsum : ∑ j, mu R (us j) < ∑ j, mu R (ts j) := by
@@ -154,8 +148,7 @@ theorem normal_rhs_of_kept (hsub : SubtermProperty R) {υ : S.Srt} {l r : Term S
   obtain ⟨w, hw⟩ : ∃ w, Step R r w := by
     by_contra hcon
     exact hnr fun w hw => hcon ⟨w, hw⟩
-  rcases hsub ⟨υ, l, r⟩ hmem with hsubterm | ⟨_, hnormal⟩
-  case inr => exact hnormal w hw
+  have hsubterm := hsub ⟨υ, l, r⟩ hmem
   obtain ⟨ν, l₂, r₂, hmem₂, henc₂⟩ := Step.exists_rule hw
   have hlr₂ : (⟨ν, l₂, r₂⟩ : Rule S α) ≠ ⟨υ, l, r⟩ := by
     intro heq
@@ -193,8 +186,6 @@ theorem subtermConvergent_thesisReduct {nf : Normaliser S α} (hsc : SubtermConv
   have hnormal : Normal R pr := normal_rhs_of_kept hsub hp hkept
   have hfix : nf υ pr = pr := (ARS.Normal.eq_of_reflTransGen hnormal (hnf υ pr).1).symm
   rw [hfix]
-  rcases hsub ⟨υ, pl, pr⟩ hp with hsubterm | ⟨hground, _⟩
-  · exact Or.inl hsubterm
-  · exact Or.inr ⟨hground, normal_reduct_of_normal hnf hnormal⟩
+  exact hsub ⟨υ, pl, pr⟩ hp
 
 end Preliminaires

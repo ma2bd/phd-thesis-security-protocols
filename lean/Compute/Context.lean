@@ -867,7 +867,7 @@ end Context₂
 /-! ## `Context-1`
 
 The branch that **adds** an environment rule: the rule's right-hand side sits strictly inside one of
-the `lᵢ` (or is closed and normal), so the reduct is something new, and the block records it as a
+the `lᵢ`, so the reduct is something new, and the block records it as a
 rule of the frame together with the equation between the two recipes for `l`.
 
 Three things are read here that `Context-2` does not need, and all three are **determined**:
@@ -941,13 +941,13 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
 
 /-- **The tests `Context-1` asks**: `Context-2`'s, with the cut of the right-hand side replaced by
-the reduct's **position** — strictly inside one of the `lᵢ`, or closed and normal — and the
-constants at the `z`-holes asked to be public. -/
-def Context₁Ok (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀}
+the reduct's **position** — strictly inside one of the `lᵢ` — and the constants at the
+`z`-holes asked to be public. -/
+def Context₁Ok (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) (r : Term S α τ₀) (cs : List (HoleRule S α ι)) (σ : Assoc S α) : Prop :=
   isApp d.ctx = true ∧
   ((∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ Term.subtermsFinset q.2 ∧
-      (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ step? R₀ r = none)) ∧
+      (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩)) ∧
   (∀ q ∈ d.zs, Kinds.Pub (S.cst q.1)) ∧
   (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d) q.1 q.2)) ∧
   (∀ q ∈ d.ls, ∀ p ∈ Val.varsFinset (tvOf cs q.1 q.2), p ∈ xCoveredFinset Γ₁) ∧
@@ -962,12 +962,12 @@ def Context₁Ok (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ :
   (ctxMatches (ctxMatch cs d.ls) = false ∨
     ∀ p ∈ xVarsFinset (Γ₁ ++ Γ₂), Assoc.toSubst σ p.1 p.2 = Term.var p.2)
 
-instance decidableContext₁Ok {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+instance decidableContext₁Ok {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
-    {σ : Assoc S α} : Decidable (Context₁Ok R₀ Γ₁ Γ₂ d r cs σ) :=
+    {σ : Assoc S α} : Decidable (Context₁Ok Γ₁ Γ₂ d r cs σ) :=
   decidable_of_iff (isApp d.ctx = true ∧
     ((∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ Term.subtermsFinset q.2 ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ step? R₀ r = none)) ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩)) ∧
     (∀ q ∈ d.zs, Kinds.Pub (S.cst q.1)) ∧
     (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d) q.1 q.2)) ∧
     (∀ q ∈ d.ls, ∀ p ∈ Val.varsFinset (tvOf cs q.1 q.2), p ∈ xCoveredFinset Γ₁) ∧
@@ -983,12 +983,12 @@ instance decidableContext₁Ok {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S �
       ∀ p ∈ xVarsFinset (Γ₁ ++ Γ₂), Assoc.toSubst σ p.1 p.2 = Term.var p.2)) Iff.rfl
 
 /-- **`Context-1` at a rule, a decomposition and a choice.** -/
-def context₁At (fuel : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
+def context₁At (fuel : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) (r : Term S α τ₀) (cs : List (HoleRule S α ι)) :
     List (XSystem S α ι) :=
   match unifyT fuel (ctxMatch cs d.ls) [] with
   | .success σ =>
-    if Context₁Ok R₀ Γ₁ Γ₂ d r cs σ then
+    if Context₁Ok Γ₁ Γ₂ d r cs σ then
       [xSubstFo (Assoc.toSubst σ)
           (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d))
             (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σ d) d.zs) r ++ Γ₂) ++
@@ -996,11 +996,11 @@ def context₁At (fuel : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α
     else []
   | _ => []
 
-theorem context₁At_success {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+theorem context₁At_success {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
     {σ : Assoc S α} (h : unifyT fuel (ctxMatch cs d.ls) [] = .success σ) :
-    context₁At fuel R₀ Γ₁ Γ₂ d r cs =
-      (if Context₁Ok R₀ Γ₁ Γ₂ d r cs σ then
+    context₁At fuel Γ₁ Γ₂ d r cs =
+      (if Context₁Ok Γ₁ Γ₂ d r cs σ then
         [xSubstFo (Assoc.toSubst σ)
             (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d))
               (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σ d) d.zs) r ++ Γ₂) ++
@@ -1008,16 +1008,16 @@ theorem context₁At_success {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : 
       else []) := by
   rw [context₁At, h]
 
-theorem context₁At_fail {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+theorem context₁At_fail {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
     (h : unifyT fuel (ctxMatch cs d.ls) [] = .fail) :
-    context₁At fuel R₀ Γ₁ Γ₂ d r cs = [] := by
+    context₁At fuel Γ₁ Γ₂ d r cs = [] := by
   rw [context₁At, h]
 
-theorem context₁At_outOfFuel {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+theorem context₁At_outOfFuel {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀}
     {cs : List (HoleRule S α ι)} (h : unifyT fuel (ctxMatch cs d.ls) [] = .outOfFuel) :
-    context₁At fuel R₀ Γ₁ Γ₂ d r cs = [] := by
+    context₁At fuel Γ₁ Γ₂ d r cs = [] := by
   rw [context₁At, h]
 
 end Context₁
@@ -1035,7 +1035,7 @@ theorem context₁Prem_of_ok [Subsingleton ι] {R₀ : RuleList S α} {fuel : Na
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
     (hu : unifyT fuel (ctxMatch cs d.ls) [] = .success σ)
-    (htests : Context₁Ok R₀ Γ₁ Γ₂ d r cs σ) :
+    (htests : Context₁Ok Γ₁ Γ₂ d r cs σ) :
     XContext₁Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d
       (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σ d) d.zs) (zcOf d.zs)
       (tvOf cs) (ctxYs (Γ₁ ++ Γ₂) σ d) (Assoc.toSubst σ) (Assoc.dom σ) := by
@@ -1053,9 +1053,8 @@ theorem context₁Prem_of_ok [Subsingleton ι] {R₀ : RuleList S α} {fuel : Na
     ?_, ?_, fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp, ?_, ?_, ?_, ?_, ?_,
     unify_dom_nodup hu, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- hr
-    rcases hr with ⟨q, hq, hsub, hne⟩ | ⟨hclosed, hnorm⟩
-    · exact Or.inl ⟨q, hq, Term.mem_subtermsFinset.mp hsub, hne⟩
-    · exact Or.inr ⟨hclosed, normal_renClosureInj_iff.mpr (step?_eq_none hnorm)⟩
+    obtain ⟨q, hq, hsub, hne⟩ := hr
+    exact ⟨q, hq, Term.mem_subtermsFinset.mp hsub, hne⟩
   · -- hunif
     intro q hq
     refine (isubst_diag_eq_iff (default : ι)).mpr ?_
@@ -1130,7 +1129,7 @@ theorem context₁At_prem [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {cs : List (HoleRule S α ι)} {Δ : XSystem S α ι}
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
-    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs) :
+    (h : Δ ∈ context₁At fuel Γ₁ Γ₂ d r cs) :
     ∃ σ : Assoc S α,
       Δ = xSubstFo (Assoc.toSubst σ)
           (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d))
@@ -1157,7 +1156,7 @@ theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {cs : List (HoleRule S α ι)} {Δ : XSystem S α ι}
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
-    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs) :
+    (h : Δ ∈ context₁At fuel Γ₁ Γ₂ d r cs) :
     XMainStep (renClosureInj R₀.toRules) (Γ₁ ++ Γ₂) Δ := by
   obtain ⟨σ, rfl, hprem⟩ := context₁At_prem hR hcs h
   exact hprem.toStep.toMainStep
@@ -1166,7 +1165,7 @@ theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
 reading as `Context-2`'s, with the cut of the right-hand side replaced by the reduct's **position**
 and the constants at the `z`-holes asked to be public — both of which the rule's own premises give,
 the second through `PubTerm` read at the constant's head. -/
-theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S α}
+theorem context₁At_complete [Subsingleton ι] {fuel : Nat}
     {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) {r : Term S α τ₀}
     {cs : List (HoleRule S α ι)} {σa : Assoc S α} {μ : Subst S α α}
     {rcp' : Subst S (Hole S α) α}
@@ -1176,7 +1175,7 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
     (hproper : d.Proper)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R₀.toRules r))
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
     (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
     (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d) q.1 q.2))
     (hcovls : ∀ q ∈ d.ls, Val.vars (tvOf cs q.1 q.2) ⊆ xCovered Γ₁)
@@ -1190,7 +1189,7 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
     xSubstFo μ (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σa d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d))
           (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σa d) d.zs) r ++ Γ₂)
         ++ xRecordsFo (Assoc.dom σa) μ
-      ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs := by
+      ∈ context₁At fuel Γ₁ Γ₂ d r cs := by
   have hlist : (ctxMatch cs d.ls).map (fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α))
       = d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 (default : ι), q.2⟩ : Rule S α) := by
     rw [ctxMatch, List.map_map]
@@ -1214,12 +1213,8 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
     · cases hctx : d.ctx with
       | var m => exact absurd hctx (hproper m)
       | app f hf args => rfl
-    · rcases hr with ⟨q, hq, hsub, hne⟩ | ⟨hvar, hnorm⟩
-      · exact Or.inl ⟨q, hq, Term.mem_subtermsFinset.mpr hsub, hne⟩
-      · refine Or.inr ⟨hvar, ?_⟩
-        cases hs : step? R₀ r with
-        | none => rfl
-        | some u => exact absurd (step?_sound hs) (hnorm u)
+    · obtain ⟨q, hq, hsub, hne⟩ := hr
+      exact ⟨q, hq, Term.mem_subtermsFinset.mpr hsub, hne⟩
     · have h := (hzpub q hq).1
       rw [(hzpub q hq).2, cstTerm, constTerm] at h
       exact h _ (Occurs.head _ _)
@@ -1234,7 +1229,7 @@ def stepContext₁ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : 
     R₀.flatMap fun p =>
       (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
         (choiceList Γ d.ls).flatMap fun cs =>
-          context₁At fuel R₀ c.1 c.2 d (p.2.2.subst (ruleRen Γ p.2.1)) cs
+          context₁At fuel c.1 c.2 d (p.2.2.subst (ruleRen Γ p.2.1)) cs
 
 /-- **And the enumerator's list contains the step**, at the cut, the rule, the decomposition and
 the choice the step names — the reduct being the rule's own right-hand side here, so there is no cut
@@ -1245,7 +1240,7 @@ theorem mem_stepContext₁_of_mem_context₁At {fuel : Nat} {R₀ : RuleList S �
     {d : Decomp (p.2.1.subst (ruleRen Γ p.2.1))}
     (hd : d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)))
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
-    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
+    (h : Δ ∈ context₁At fuel Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
     Δ ∈ stepContext₁ fuel R₀ Γ :=
   List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
     List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
@@ -1258,7 +1253,7 @@ theorem mem_stepContext₁_of_mem_context₁At' {fuel : Nat} {R₀ : RuleList S 
     {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
     (hd : d ∈ decompList L)
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
-    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
+    (h : Δ ∈ context₁At fuel Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
     Δ ∈ stepContext₁ fuel R₀ Γ := by
   subst hL
   exact mem_stepContext₁_of_mem_context₁At hcut hzone hp hd hcs h
@@ -1292,12 +1287,12 @@ half, whose non-slack length is the position, and the rule as the target holds i
 
 /-- **`Context-1`'s step at a cut, with the search's data**: the cut's first half and the rule the
 block adds, as the target carries it. -/
-def context₁AtData (fuel : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
+def context₁AtData (fuel : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) (r : Term S α τ₀) (cs : List (HoleRule S α ι)) :
     List (XSystem S α ι × XItem S α ι × XSystem S α ι) :=
   match unifyT fuel (ctxMatch cs d.ls) [] with
   | .success σ =>
-    if Context₁Ok R₀ Γ₁ Γ₂ d r cs σ then
+    if Context₁Ok Γ₁ Γ₂ d r cs σ then
       [(Γ₁,
         XItem.know (d.ctx.subst (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σ d) d.zs))
           (Val.isubst (diag (Assoc.toSubst σ)) (fun _ => r)),
@@ -1308,11 +1303,11 @@ def context₁AtData (fuel : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem 
     else []
   | _ => []
 
-theorem context₁AtData_success {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+theorem context₁AtData_success {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
     {σ : Assoc S α} (h : unifyT fuel (ctxMatch cs d.ls) [] = .success σ) :
-    context₁AtData fuel R₀ Γ₁ Γ₂ d r cs =
-      (if Context₁Ok R₀ Γ₁ Γ₂ d r cs σ then
+    context₁AtData fuel Γ₁ Γ₂ d r cs =
+      (if Context₁Ok Γ₁ Γ₂ d r cs σ then
         [(Γ₁,
           XItem.know (d.ctx.subst (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σ d) d.zs))
             (Val.isubst (diag (Assoc.toSubst σ)) (fun _ => r)),
@@ -1323,24 +1318,24 @@ theorem context₁AtData_success {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ�
       else []) := by
   rw [context₁AtData, h]
 
-theorem context₁AtData_fail {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+theorem context₁AtData_fail {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
     (h : unifyT fuel (ctxMatch cs d.ls) [] = .fail) :
-    context₁AtData fuel R₀ Γ₁ Γ₂ d r cs = [] := by
+    context₁AtData fuel Γ₁ Γ₂ d r cs = [] := by
   rw [context₁AtData, h]
 
-theorem context₁AtData_outOfFuel {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+theorem context₁AtData_outOfFuel {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
     (h : unifyT fuel (ctxMatch cs d.ls) [] = .outOfFuel) :
-    context₁AtData fuel R₀ Γ₁ Γ₂ d r cs = [] := by
+    context₁AtData fuel Γ₁ Γ₂ d r cs = [] := by
   rw [context₁AtData, h]
 
 /-- **The step is the enumerator's**, whatever data comes with it. -/
-theorem mem_context₁At_of_data {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+theorem mem_context₁At_of_data {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
     {c₁ : XSystem S α ι} {it : XItem S α ι} {Δ : XSystem S α ι}
-    (h : (c₁, it, Δ) ∈ context₁AtData fuel R₀ Γ₁ Γ₂ d r cs) :
-    Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs := by
+    (h : (c₁, it, Δ) ∈ context₁AtData fuel Γ₁ Γ₂ d r cs) :
+    Δ ∈ context₁At fuel Γ₁ Γ₂ d r cs := by
   cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
   | fail => rw [context₁AtData_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₁AtData_outOfFuel hu] at h; exact absurd h (by simp)
@@ -1362,7 +1357,7 @@ theorem context₁AtData_prem [Subsingleton ι] {R₀ : RuleList S α} {fuel : N
     {cs : List (HoleRule S α ι)} {c₁ : XSystem S α ι} {it : XItem S α ι} {Δ : XSystem S α ι}
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
-    (h : (c₁, it, Δ) ∈ context₁AtData fuel R₀ Γ₁ Γ₂ d r cs) :
+    (h : (c₁, it, Δ) ∈ context₁AtData fuel Γ₁ Γ₂ d r cs) :
     ∃ σ : Assoc S α, c₁ = Γ₁ ∧
       it = XItem.know (d.ctx.subst (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σ d) d.zs))
         (Val.isubst (diag (Assoc.toSubst σ)) (fun _ => r)) ∧
@@ -1386,10 +1381,10 @@ theorem context₁AtData_prem [Subsingleton ι] {R₀ : RuleList S α} {fuel : N
       exact ⟨σ, rfl, rfl, rfl, context₁Prem_of_ok hR hcs hu htests⟩
 
 /-- **And the data twin lists the step at the cut it was made at.** -/
-theorem exists_mem_context₁AtData_of_mem {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+theorem exists_mem_context₁AtData_of_mem {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
-    {Δ : XSystem S α ι} (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs) :
-    ∃ it : XItem S α ι, (Γ₁, it, Δ) ∈ context₁AtData fuel R₀ Γ₁ Γ₂ d r cs := by
+    {Δ : XSystem S α ι} (h : Δ ∈ context₁At fuel Γ₁ Γ₂ d r cs) :
+    ∃ it : XItem S α ι, (Γ₁, it, Δ) ∈ context₁AtData fuel Γ₁ Γ₂ d r cs := by
   cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
   | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
@@ -1413,7 +1408,7 @@ def stepContext₁Data (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι
     R₀.flatMap fun p =>
       (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
         (choiceList Γ d.ls).flatMap fun cs =>
-          context₁AtData fuel R₀ c.1 c.2 d (p.2.2.subst (ruleRen Γ p.2.1)) cs
+          context₁AtData fuel c.1 c.2 d (p.2.2.subst (ruleRen Γ p.2.1)) cs
 
 /-- **Its steps are `stepContext₁`'s.** -/
 theorem mem_stepContext₁_of_data {fuel : Nat} {R₀ : RuleList S α} {Γ c₁ : XSystem S α ι}
@@ -1439,7 +1434,7 @@ theorem exists_mem_stepContext₁Data_of_mem_context₁At' {fuel : Nat} {R₀ : 
     {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
     (hd : d ∈ decompList L)
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
-    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
+    (h : Δ ∈ context₁At fuel Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
     ∃ it : XItem S α ι, (Γ₁, it, Δ) ∈ stepContext₁Data fuel R₀ Γ := by
   subst hL
   obtain ⟨it, hit⟩ := exists_mem_context₁AtData_of_mem h

@@ -54,8 +54,7 @@ discards first, its recipe not a variable and `Discard` able to remove it (`poli
 `Discard` run then removes it first (`policyAll`), the source must not subsume the pre-resolved
 system without it (`policyPrune`), and every rule left at the end is an old rule's image. That a
 rule the clause names does stand at the cut is a theorem (`exists_xDiscardable_of_context₁Prem`,
-`Procedure/DiscardPhase.lean`), proved under the explicit hypothesis that every closed right-hand
-side of the rules is public (`PubRhs`, a field of `TermData` the tool decides), and
+`Procedure/DiscardPhase.lean`), and
 `policyCut_eq_some_of_context₁Data` is its reading at the search's data — so the branch the search
 used to answer `stuck` at is empty. The invariants that theorem reads at the source — total
 stratification and the parameter-free invariant — travel with `SearchInv`.
@@ -578,23 +577,12 @@ theorem rulesRen_finite {R : Rules S α} (ρ : Ren S α) (h : R.Finite) : (rules
   exact ⟨r, hr, rfl⟩
 
 /-- **The subterm property survives an invertible renaming**: a renaming keeps a proper subterm
-proper and does not touch a closed right-hand side, and the renamed rules rewrite as the rules
-do. -/
-theorem subtermProperty_rulesRen {R : Rules S α} {ρ σ : Ren S α} (hinv : RenInv ρ σ)
+proper. -/
+theorem subtermProperty_rulesRen {R : Rules S α} {ρ : Ren S α}
     (hsub : SubtermProperty R) : SubtermProperty (rulesRen ρ R) := by
   classical
   rintro q ⟨r, hr, rfl⟩
-  rcases hsub r hr with hps | ⟨hg, hn⟩
-  · exact Or.inl (hps.subst ρ.toSubst)
-  · refine Or.inr ⟨?_, ?_⟩
-    · change IsGround (r.rhs.subst ρ.toSubst)
-      rw [hg ρ.toSubst]
-      exact hg
-    · change Normal (rulesRen ρ R) (r.rhs.subst ρ.toSubst)
-      rw [hg ρ.toSubst]
-      refine normal_renClosureInj_iff.mp ?_
-      rw [renClosureInj_rulesRen hinv]
-      exact normal_renClosureInj_iff.mpr hn
+  exact (hsub r hr).subst ρ.toSubst
 
 end RulesRen
 
@@ -623,10 +611,6 @@ structure TermData (R₀ : RuleList S α) (F : Set (Sigma α)) : Type where
   subt : SubtermProperty R
   /-- And so has the input, which the `Narrowing` reading asks of it directly. -/
   subt₀ : SubtermProperty R₀.toRules
-  /-- Every closed right-hand side of the input is a public term (`PubRhs`): the hypothesis under
-  which the rule a `Context-1` step adds is discardable at the phase's end (`PLAN-CH4.md`, finding
-  164). -/
-  pubRhs : PubRhs R₀.toRules
   /-- The constants are closed. -/
   cst : ∀ τ : S.Srt, (Cst τ).varFinset = ∅
   /-- The copy has the input's closure, so the enumerators' steps are steps over it. -/
@@ -691,7 +675,7 @@ theorem xPhaseResvd_of_sat (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ' : XS
 
 /-- **And the invariants travel along it**: total stratification is restored at the pre-resolved
 system by every main rule (`xTotStratSys_phase`), and the parameter-free invariant is kept by every
-rule under `PubRhs` (`XParFreePub.mainStep`). -/
+rule (`XParFreePub.mainStep`). -/
 theorem SearchInv.phase (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ' : XSystem S α ι}
     (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ)
     (hΔ' : Δ' ∈ discardAll Δ) : SearchInv R₀ F Δ' where
@@ -703,7 +687,7 @@ theorem SearchInv.phase (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ' : XSyst
   tot := xTotStratSys_of_discardStar
     ((hΓ.ok.mainStep (mainSteps_sound hΘ)).preStar (preSat_sound hΔ).1).wf (discardAll_sound hΔ')
     (xTotStratSys_phase hΓ.ok hΓ.tot (mainSteps_sound hΘ) (preSat_sound hΔ).1 (preSat_sound hΔ).2)
-  pf := ((hΓ.pf.mainStep (pubRhs_renClosureInj D.pubRhs) (mainSteps_sound hΘ)).preStar
+  pf := ((hΓ.pf.mainStep (mainSteps_sound hΘ)).preStar
     (hΓ.ok.mainStep (mainSteps_sound hΘ)).wf (preSat_sound hΔ).1).discardStar
     (discardAll_sound hΔ')
 
@@ -759,15 +743,11 @@ theorem context₁Data_disc [Kinds S] [DecidableEq (Sigma α)] [Fresh S α] [Inh
   have hprem' : XContext₁Prem (renClosureInj D.R) c₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs := by
     rw [D.clos]
     exact hprem
-  have hpub : PubRhs D.R := by
-    refine PubRhs.anti subset_renClosureInj ?_
-    rw [D.clos]
-    exact pubRhs_renClosureInj D.pubRhs
   have hpf : XParFreePub D.R (c₁ ++ Γ₂) := by
     refine xParFreePub_renClosureInj_iff.mp ?_
     rw [D.clos]
     exact hΓ.pf
-  exact exists_xDiscardable_of_context₁Prem default D.fin hpub hprem' hΓ.ok hΓ.pre hΓ.tot hpf
+  exact exists_xDiscardable_of_context₁Prem default D.fin hprem' hΓ.ok hΓ.pre hΓ.tot hpf
     (hΓ.ok.mainStep hmain) hphase hresΔ hdis hn hl
 
 /-- **The clause names a rule at the cut**, when the first three components have not moved: the
@@ -841,10 +821,7 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ �
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-      (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal D.R r) := by
-    refine hprem.hr.imp id (And.imp id fun hn => normal_renClosureInj_iff.mp ?_)
-    rw [D.clos]
-    exact hn
+      (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hprem.hr
   -- the clause's premise at the cut, under the two equalities
   have hdisc := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
       (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) =>

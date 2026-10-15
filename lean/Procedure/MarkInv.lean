@@ -1418,12 +1418,9 @@ theorem exists_xMarked_of_mainStep {R : Rules S α} {mk : Marking S α} {Γ Γ' 
   | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
     have hrvars : ↑r.varFinset ⊆ d.lsVars := by
-      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact fun p hp => Set.mem_biUnion hq (Finset.mem_coe.mpr
-          (Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hp)))
-      · intro p hp
-        rw [Finset.mem_coe, hcl] at hp
-        exact absurd hp (by simp)
+      obtain ⟨q, hq, hsub, -⟩ := hr
+      exact fun p hp => Set.mem_biUnion hq (Finset.mem_coe.mpr
+        (Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hp)))
     refine ⟨_, ?_, xMarked_context₁ d hrvars hrules hfresh hsame
       (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
       hsupp hxs hμvars hYnew hqfresh hmk⟩

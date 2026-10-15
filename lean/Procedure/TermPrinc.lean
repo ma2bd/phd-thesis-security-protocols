@@ -379,7 +379,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     {υ₀ : S.Srt} {M N : Term S α υ₀} {t : Val S α ι υ₀}
     (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
@@ -447,7 +447,7 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
@@ -530,7 +530,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     {υ₀ : S.Srt} {M N : Term S α υ₀} {t : Val S α ι υ₀}
     (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
@@ -732,7 +732,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
       (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-          (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+          (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
       (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
       (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
       (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
@@ -795,7 +795,7 @@ theorem measT_lt_of_phase_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subter
     cases hcut with
     | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
       exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
-        (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
+        hr hrules hsame hunif hsupp hxs
         hqfresh
         hYnew hsuppl hpol
         (fun hn hc hl => hdisc (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
@@ -835,7 +835,7 @@ theorem measT_lt_of_phase_tested (i : ι) (hR : R.Finite) (hsubt : SubtermProper
     cases hcut with
     | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
       exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
-        (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
+        hr hrules hsame hunif hsupp hxs
         hqfresh
         hYnew hsuppl hpol
         (fun hn hc hl => hdisc (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
@@ -1038,7 +1038,7 @@ theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem
     {rcp rcp' : Subst S (Hole S α) α}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
@@ -1370,7 +1370,7 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     (hRmem : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
     (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
@@ -1420,17 +1420,15 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     (xCtxQfresh_ren hinv hqfresh) ?_ ?_ ?_ ?_ ?_ (xDiscardStep_ren hinv hcut) ?_
   · have hm := Mgu.ren hinv hmgu
     rwa [← eqs_ren_of_decomp hinv d tv i] at hm
-  · rcases hr with ⟨q₀, hq₀, hsub, hne⟩ | ⟨hv, hn⟩
-    · refine Or.inl ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩,
-        by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq₀, ?_, ?_⟩
-      · change (⟨τ₀, r.subst ρ.toSubst⟩ : STerm S α)
-          ∈ ((q₀.2).subst ρ.toSubst).subterms
-        rw [Term.subterms_subst_ren]
-        exact ⟨_, hsub, rfl⟩
-      · intro hc
-        exact hne (STerm.subst_ren_injective hinv hc)
-    · refine Or.inr ⟨?_, normal_ren hinv.left hn⟩
-      rw [Term.varFinset_ren', hv, Finset.image_empty]
+  · obtain ⟨q₀, hq₀, hsub, hne⟩ := hr
+    refine ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩,
+      by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq₀, ?_, ?_⟩
+    · change (⟨τ₀, r.subst ρ.toSubst⟩ : STerm S α)
+        ∈ ((q₀.2).subst ρ.toSubst).subterms
+      rw [Term.subterms_subst_ren]
+      exact ⟨_, hsub, rfl⟩
+    · intro hc
+      exact hne (STerm.subst_ren_injective hinv hc)
   · intro q hq
     rw [Decomp.ren_ls, Decomp.ren_ys, ← List.map_append] at hq
     obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq

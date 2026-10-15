@@ -146,7 +146,7 @@ theorem xAvoids_encoded (R₀ : List (Rule sig var)) (Γ₀ : CSystem sig var Un
 
 /-- **The termination data at the tool's signature**, under the supply above the block. -/
 def toolData (R₀ : List (Rule sig var)) (Γ₀ : CSystem sig var Unit)
-    (hsub : SubtermProperty (RuleList.toRules R₀)) (hpub : PubRhs (RuleList.toRules R₀)) :
+    (hsub : SubtermProperty (RuleList.toRules R₀)) :
     letI : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
     TermData R₀ (avoided R₀ Γ₀) :=
   letI : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
@@ -154,23 +154,22 @@ def toolData (R₀ : List (Rule sig var)) (Γ₀ : CSystem sig var Unit)
     Z := toolZ R₀ Γ₀
     Cst := cstTerm sig var
     fin := rulesRen_finite _ (List.finite_toSet R₀)
-    subt := subtermProperty_rulesRen (swapRen_inv (ruleBound_le_offset R₀ Γ₀)) hsub
+    subt := subtermProperty_rulesRen hsub
     subt₀ := hsub
-    pubRhs := hpub
     cst := fun τ => varFinset_cstTerm τ
     clos := renClosureInj_rulesRen (swapRen_inv (ruleBound_le_offset R₀ Γ₀))
     resvd := xResvdSet_subset_avoided R₀ Γ₀
     avoid := freshNatAbove_avoids _ }
 
-/-- **The decision**, once the three tests the input must pass have passed — well-formedness, the
-subterm property, and every closed right-hand side public: the total search from the encoding,
+/-- **The decision**, once the two tests the input must pass have passed — well-formedness and the
+subterm property: the total search from the encoding,
 under the supply above the reserved block. The encoding is pre-resolved, totally stratified and
 satisfies the parameter-free invariant, which the search carries along. -/
 def decideTool (fuel : ℕ) (R₀ : List (Rule sig var)) (Γ₀ : CSystem sig var Unit)
-    (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true)
-    (hpub : pubRhsTest R₀ = true) : Verdict sig var Unit :=
+    (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
+    Verdict sig var Unit :=
   letI : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
-  decideSys (toolData R₀ Γ₀ (subtermProperty_of_test hsub) (pubRhs_of_test hpub)) R₀ fuel
+  decideSys (toolData R₀ Γ₀ (subtermProperty_of_test hsub)) R₀ fuel
     (ofCSystemW (Wof Γ₀) Γ₀) (xSysOk_ofCSystemW (wfresh_Wof Γ₀) (sysWF_of_test hwf))
     (xAvoids_encoded R₀ Γ₀) (xPreResolved_ofCSystemW (wfresh_Wof Γ₀) (sysWF_of_test hwf))
     (xTotStratSys_ofCSystemW (xSysOk_ofCSystemW (wfresh_Wof Γ₀) (sysWF_of_test hwf)).wf)
@@ -182,8 +181,8 @@ def decideTool (fuel : ℕ) (R₀ : List (Rule sig var)) (Γ₀ : CSystem sig va
 theory being confluent. -/
 theorem good_of_decideTool {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    {hpub : pubRhsTest R₀ = true} (hconf : Confluent (RuleList.toRules R₀))
-    {Λ : XSystem sig var Unit} (h : decideTool fuel R₀ Γ₀ hwf hsub hpub = .found Λ) :
+    (hconf : Confluent (RuleList.toRules R₀))
+    {Λ : XSystem sig var Unit} (h : decideTool fuel R₀ Γ₀ hwf hsub = .found Λ) :
     XStdStar (renClosureInj (RuleList.toRules R₀)) (ofCSystemW (Wof Γ₀) Γ₀) Λ ∧
       XResolved (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) Λ := by
   let _ : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
@@ -196,11 +195,11 @@ wrote has a solution — under the chapter's hypotheses on `ℛ` that no tool ch
 that the rules mention none of the public constants §3.1.1's assumption is proved from. -/
 theorem sol_of_decideTool {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    {hpub : pubRhsTest R₀ = true} (hconf : Confluent (RuleList.toRules R₀))
+    (hconf : Confluent (RuleList.toRules R₀))
     (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
-    {Λ : XSystem sig var Unit} (h : decideTool fuel R₀ Γ₀ hwf hsub hpub = .found Λ) :
+    {Λ : XSystem sig var Unit} (h : decideTool fuel R₀ Γ₀ hwf hsub = .found Λ) :
     ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
   obtain ⟨hder, hres⟩ := good_of_decideTool hconf h
   refine sol_of_resolved_stdStarW (freeConstsInfinite_sig hpc) ?_ ?_ (sysWF_of_test hwf)
@@ -215,10 +214,10 @@ theorem sol_of_decideTool {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ : CSy
 search (`canonSol_spec_searchFirst`). -/
 theorem canonSol_spec_decideTool {fuel : ℕ} {R₀ : List (Rule sig var)}
     {Γ₀ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    {hpub : pubRhsTest R₀ = true} (hconf : Confluent (RuleList.toRules R₀))
+    (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
-    {Λ : XSystem sig var Unit} (h : decideTool fuel R₀ Γ₀ hwf hsub hpub = .found Λ)
+    {Λ : XSystem sig var Unit} (h : decideTool fuel R₀ Γ₀ hwf hsub = .found Λ)
     (hk : kindsTest Λ = true) :
     RcOk (canonSol Λ R₀ hk).1 Λ ∧
       XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) false
@@ -245,16 +244,15 @@ hypotheses are the chapter's own conditions on `ℛ`, those `exists_searchFirst_
 
 /-- **The tool's central claim, for the negative verdict**: `unsat` means the system the user wrote
 has no solution, under the chapter's hypotheses on `ℛ` — convergence, termination, no rule whose
-left side is a variable, no rule inventing a variable — the subterm property, the publicity of the
-closed right-hand sides and the input's well-formedness being the three tests already passed. -/
+left side is a variable, no rule inventing a variable — the subterm property and the input's
+well-formedness being the two tests already passed. -/
 theorem not_sol_of_decideTool_unsat {fuel : ℕ} {R₀ : List (Rule sig var)}
     {Γ₀ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    {hpub : pubRhsTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
-    (h : decideTool fuel R₀ Γ₀ hwf hsub hpub = .unsat) :
+    (h : decideTool fuel R₀ Γ₀ hwf hsub = .unsat) :
     ¬ ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
   rintro ⟨θ, hsol⟩
   let _ : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)

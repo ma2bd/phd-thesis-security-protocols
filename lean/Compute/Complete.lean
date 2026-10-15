@@ -1461,8 +1461,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hproper : d.Proper)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨
-      (r.varFinset = ∅ ∧ Normal (renClosureInj R₀.toRules) r))
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
@@ -1784,22 +1783,19 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
   rw [hYedef] at hleg'' hrcpls hmatchω₂
   -- the reduct's position, the two recipes and the constants at the `z`-holes travel too
   have hr' : (∃ q ∈ (d.ren hinvχ).ls, (⟨τ₀, r.subst χ.toSubst⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r.subst χ.toSubst⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨
-      ((r.subst χ.toSubst).varFinset = ∅ ∧ Normal R₀.toRules (r.subst χ.toSubst)) := by
-    rcases hr with ⟨q₀, hq₀, hsub, hne⟩ | ⟨hcl, hn⟩
-    · refine Or.inl ⟨⟨q₀.1, holeRen χ q₀.1 q₀.2⟩, ?_, ?_, ?_⟩
-      · rw [Decomp.ren_ls]
-        exact List.mem_map_of_mem hq₀
-      · exact mem_subterms_subst_of_mem χ.toSubst hsub
-      · intro hc
-        simp only [Sigma.mk.injEq] at hc
-        obtain ⟨rfl, hh⟩ := hc
-        refine hne ?_
-        rw [Sigma.mk.injEq]
-        exact ⟨rfl, heq_of_eq
-          (Preliminaires.Term.subst_ren_injective hinvχ.left (eq_of_heq hh))⟩
-    · refine Or.inr ⟨?_, normal_renClosureInj_iff.mp (normal_ren hinvχ.left hn)⟩
-      rw [Term.varFinset_ren', hcl, Finset.image_empty]
+        (⟨τ₀, r.subst χ.toSubst⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := by
+    obtain ⟨q₀, hq₀, hsub, hne⟩ := hr
+    refine ⟨⟨q₀.1, holeRen χ q₀.1 q₀.2⟩, ?_, ?_, ?_⟩
+    · rw [Decomp.ren_ls]
+      exact List.mem_map_of_mem hq₀
+    · exact mem_subterms_subst_of_mem χ.toSubst hsub
+    · intro hc
+      simp only [Sigma.mk.injEq] at hc
+      obtain ⟨rfl, hh⟩ := hc
+      refine hne ?_
+      rw [Sigma.mk.injEq]
+      exact ⟨rfl, heq_of_eq
+        (Preliminaires.Term.subst_ren_injective hinvχ.left (eq_of_heq hh))⟩
   have hsame' : ∀ q ∈ (d.ren hinvχ).ls ++ (d.ren hinvχ).ys,
       rcpRen χ χ' rcp' q.1 q.2 = rcpRen χ χ' rcp q.1 q.2 := by
     intro q hq

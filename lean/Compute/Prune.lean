@@ -149,9 +149,9 @@ theorem stepContext₂_fuel (n m : Nat) (R₀ : RuleList S α) (Γ : XSystem S �
     stepContext₂ n R₀ Γ = stepContext₂ m R₀ Γ := by
   simp only [stepContext₂, context₂At_fuel n m]
 
-theorem context₁At_fuel (n m : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
+theorem context₁At_fuel (n m : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) (r : Term S α τ₀) (cs : List (HoleRule S α ι)) :
-    context₁At n R₀ Γ₁ Γ₂ d r cs = context₁At m R₀ Γ₁ Γ₂ d r cs := by
+    context₁At n Γ₁ Γ₂ d r cs = context₁At m Γ₁ Γ₂ d r cs := by
   unfold context₁At
   rw [unifyT_fuel n m]
 
@@ -159,10 +159,10 @@ theorem stepContext₁_fuel (n m : Nat) (R₀ : RuleList S α) (Γ : XSystem S �
     stepContext₁ n R₀ Γ = stepContext₁ m R₀ Γ := by
   simp only [stepContext₁, context₁At_fuel n m]
 
-theorem context₁AtData_fuel (n m : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι)
+theorem context₁AtData_fuel (n m : Nat) (Γ₁ Γ₂ : XSystem S α ι)
     {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) (r : Term S α τ₀)
     (cs : List (HoleRule S α ι)) :
-    context₁AtData n R₀ Γ₁ Γ₂ d r cs = context₁AtData m R₀ Γ₁ Γ₂ d r cs := by
+    context₁AtData n Γ₁ Γ₂ d r cs = context₁AtData m Γ₁ Γ₂ d r cs := by
   unfold context₁AtData
   rw [unifyT_fuel n m]
 

@@ -151,17 +151,13 @@ theorem conv_renClosure_iff {τ : S.Srt} {t u : Term S α τ} :
     Conv (renClosure R) t u ↔ Conv R t u := by
   rw [Conv, Conv, step_renClosure]
 
-/-- **The subterm property survives the closure**: a renaming keeps a proper subterm proper, and it
-does not touch a closed right-hand side at all. -/
+/-- **The subterm property survives the closure**: a renaming keeps a proper subterm proper. -/
 theorem subtermProperty_renClosure (hsub : SubtermProperty R) :
     SubtermProperty (renClosure R) := by
   intro q hq
   obtain ⟨l, r, ρ, hR, -, hl, hr⟩ := hq
-  rcases hsub ⟨q.sort, l, r⟩ hR with hps | ⟨hg, hn⟩
-  · exact Or.inl (by rw [hl, hr]; exact hps.subst ρ)
-  · refine Or.inr ⟨?_, ?_⟩
-    · rw [hr, hg ρ]; exact hg
-    · rw [hr, hg ρ]; exact normal_renClosure_iff.mpr hn
+  rw [hl, hr]
+  exact (hsub ⟨q.sort, l, r⟩ hR).subst ρ
 
 /-- The equational theory the rules are correct for is unchanged. -/
 theorem conv_of_mem_renClosure {E : Rules S α} (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) :
@@ -356,11 +352,8 @@ theorem conv_of_mem_renClosureInj {E : Rules S α} (hRE : ∀ p ∈ R, Conv E p.
   conv_of_mem_renClosure hRE p (renClosureInj_subset_renClosure hp)
 
 theorem subtermProperty_renClosureInj (hsub : SubtermProperty R) :
-    SubtermProperty (renClosureInj R) := by
-  intro q hq
-  rcases subtermProperty_renClosure hsub q (renClosureInj_subset_renClosure hq) with hps | ⟨hg, hn⟩
-  · exact Or.inl hps
-  · exact Or.inr ⟨hg, normal_renClosureInj_iff.mpr (normal_renClosure_iff.mp hn)⟩
+    SubtermProperty (renClosureInj R) := fun q hq =>
+  subtermProperty_renClosure hsub q (renClosureInj_subset_renClosure hq)
 
 theorem lhs_ne_var_renClosureInj
     (h : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →

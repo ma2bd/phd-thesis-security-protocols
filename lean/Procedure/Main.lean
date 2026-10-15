@@ -638,8 +638,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-          (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-        (r.varFinset = ∅ ∧ Normal R r))
+          (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩))
       (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
       {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
       (Ys : (q : Sigma (Hole S α)) → α q.1)
@@ -741,8 +740,7 @@ inductive XContext₁Step (R : Rules S α) : XSystem S α ι → XSystem S α ι
     mk {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-          (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-        (r.varFinset = ∅ ∧ Normal R r))
+          (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩))
       (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
       {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
       (Ys : (q : Sigma (Hole S α)) → α q.1)
@@ -858,10 +856,9 @@ structure XContext₁Prem (R : Rules S α) (Γ₁ Γ₂ : XSystem S α ι) {τ�
   hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R
   /-- The decomposition is proper. -/
   hproper : d.Proper
-  /-- The reduct is a proper subterm of one of the `lᵢ`, or is closed and reduced. -/
+  /-- The reduct is a proper subterm of one of the `lᵢ`. -/
   hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-      (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-    (r.varFinset = ∅ ∧ Normal R r)
+      (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩)
   /-- Each `lᵢ` is matched by an environment rule of the system. -/
   hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2)
   /-- The other holes take the fresh names the block binds. -/

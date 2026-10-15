@@ -582,17 +582,15 @@ variable `z_j` the very term the recipe puts at the hole, which is legitimate be
 *closed* term is at once a recipe and a value of the algebra — and computes itself.
 -/
 
-/-- What `Context-1` asks of a right-hand side, in the form the computation uses: `r` has no
-variable outside the `lᵢ`. -/
+/-- What `Context-1` asks of a right-hand side, in the form the computation uses: `r` sits inside
+one of the `lᵢ`, so it has no variable outside them. -/
 theorem varFinset_subset_lsVars {r : Term S α τ₀}
-    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms) ∨
-      r.varFinset = ∅) : ↑r.varFinset ⊆ d.lsVars := by
-  rcases hr with ⟨q, hq, hsub⟩ | hcl
-  · intro p hp
-    refine Set.mem_biUnion hq (Finset.mem_coe.mpr ?_)
-    exact Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hp)
-  · rw [hcl, Finset.coe_empty]
-    exact Set.empty_subset _
+    (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms) :
+    ↑r.varFinset ⊆ d.lsVars := by
+  obtain ⟨q, hq, hsub⟩ := hr
+  intro p hp
+  refine Set.mem_biUnion hq (Finset.mem_coe.mpr ?_)
+  exact Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hp)
 
 /-- The `z_j` are variables of neither the `lᵢ` nor the `yᵢ`, so extending the assignment at them
 changes nothing the other holes compute. -/

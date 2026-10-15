@@ -1928,15 +1928,14 @@ theorem XEqnsVis.narrowing {Γ Γ' : XSystem S α ι} {ρ₀ : ElemRepl S α}
 had are carried by `substFo`; what the rule has to answer for is the **one equation the block
 records**, between the recipe for the redex and the recipe for the reduct. Its witness is the second
 side, and the block itself supplies both halves: the environment rule the step derives *is* the fact
-that derives that recipe, and the rule's branch condition on its right-hand side — a strict subterm
-of one of the matched terms, or closed and already normal — is exactly `XNormBased`'s dichotomy, the
-matched terms' normalisation conditions standing in the same block. -/
+that derives that recipe, and the rule's condition on its right-hand side — a strict subterm of
+one of the matched terms — puts it under `XNormBased`'s first clause, the matched terms'
+normalisation conditions standing in the same block. -/
 theorem XEqnsVis.context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
     {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α} {μ : Subst S α α} {xs : List (Sigma α)}
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-      (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩))
     (havoid' : ∀ p ∈ (d.ctx.subst rcp').varFinset, p ∉ d.binders Ys)
     (h : XEqnsVis R (Γ₁ ++ Γ₂)) :
     XEqnsVis R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
@@ -1960,25 +1959,17 @@ theorem XEqnsVis.context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
   -- and the reduct is a value `Φ^𝒩` keeps
   have hnbr : XNormBased R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
       (Val.isubst (diag μ) (fun _ : ι => r)) := by
-    rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hvar, hnf⟩
-    · have hnq : XItem.norm (Val.isubst (diag μ) (fun _ : ι => q.2)) ∈
-          xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ :=
-        hblk _ (List.mem_append_left _ (List.mem_append_right _
-          (List.mem_map.mpr ⟨q, hq, rfl⟩)))
-      refine XNormBased.sub (t := Val.isubst (diag μ) (fun _ : ι => q.2))
-        (Or.inl fun p hp i => ?_) fun i => ?_
-      · obtain rfl := hp
-        exact mem_termSubs_self hnq i
-      · rw [isubst_diag_apply, isubst_diag_apply]
-        exact Term.mem_subterms_subst μ hsub
-    · refine Or.inr ⟨fun i => ?_, fun i => ?_⟩
-      · rw [isubst_diag_apply]
-        rw [Term.subst_eq_self_of_eq_var (ρ := μ)
-          (fun p hp => absurd hp (by rw [hvar]; simp))]
-        exact hvar
-      · rw [isubst_diag_apply, Term.subst_eq_self_of_eq_var (ρ := μ)
-          (fun p hp => absurd hp (by rw [hvar]; simp))]
-        exact hnf
+    obtain ⟨q, hq, hsub, -⟩ := hr
+    have hnq : XItem.norm (Val.isubst (diag μ) (fun _ : ι => q.2)) ∈
+        xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ :=
+      hblk _ (List.mem_append_left _ (List.mem_append_right _
+        (List.mem_map.mpr ⟨q, hq, rfl⟩)))
+    refine XNormBased.sub (t := Val.isubst (diag μ) (fun _ : ι => q.2))
+      (Or.inl fun p hp i => ?_) fun i => ?_
+    · obtain rfl := hp
+      exact mem_termSubs_self hnq i
+    · rw [isubst_diag_apply, isubst_diag_apply]
+      exact Term.mem_subterms_subst μ hsub
   refine h.substFo (μ := μ) (fun τ Zs M N hit => ?_) (fun it hit his => ?_)
     (fun υ P u hF => ?_) (fun q hq => ?_)
   -- the equations: the ones the system had, or the one the block records

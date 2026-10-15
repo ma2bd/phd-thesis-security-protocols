@@ -1831,6 +1831,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    and 4.29 alike. §4.4 will have to read its measure on recipes that may be closed; on those the
    pre-order says only `maxpar(M) ≤ maxpar(N)`, which is what the measure compares anyway.
 
+   **Note (15 October 2026).** The example `f(c) → k` above is not a subterm rule, and with the
+   closed-right-hand-side variant removed from Definition 2.2 (finding 164's note) `Context-1`'s
+   premise `r ∈ sst(l₁,…,lₙ)` forces `n ≥ 1`, so an added rule's recipe always contains a rule's
+   recipe and so a parameter. The per-variable definition of "totally stratified" stays: it is the
+   form every proof uses, and it is now equivalent to `maxar(M) < maxpar(M)` for every rule.
+
 42. **"Variable fraîche" means fresh for `var(Σ)`, and that is what makes the marking an
    invariant.** The marking of `Procedure/Marking.lean` is preserved by a rule only if the variables
    the rule invents are of the right kind, and with a *fixed* marking a rule cannot say so without
@@ -4806,6 +4812,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `nres(Σ₂') ≤ nres(Σ₂')` (the first is `nres(Σ')`), a `|Σ|²_st` that is not a notation of the
    chapter (it is `|Σρ|¹_st = |Σ|¹_st`, `ρ` being a renaming), and two set-builders missing their
    separator. `latex main.tex` is clean, 292 pages, no undefined references.
+
+   **Superseded (15 October 2026).** With the closed-right-hand-side variant removed from
+   Definition 2.2 (finding 164's note), `Context-1` never adds a rule whose value is a closed
+   right-hand side, so the unconditional part `st(𝓡^∅)` of `Secr` is gone from both the thesis and
+   the development (`xSecrSet` is the strict-subterm clause alone, `xRulesClosedSub` deleted), and
+   `ℓ(Σ) ≤ (k₀+1)|Σ|¹_st`.
 
 100. **Stage 2 is largely already done, and its deletion targets are not deletable.** Measuring the
    three invariants the ledger of §4a listed before touching the state type says the refactor as
@@ -8604,6 +8616,16 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    (finding 163; `exists_xDiscardable_context₁`, `Procedure/Discardable.lean`), and the verdict
    `stuck` is gone from the decision: see `PLAN-TOOL.md`, 6e, for the proof the development makes.
 
+   **Superseded (15 October 2026).** The author decided to drop the closed-right-hand-side variant
+   from Definition 2.2 altogether: a subterm-convergent system now has every right-hand side a
+   proper subterm of its left-hand side. The counterexample above is then outside the class, the
+   hypothesis `PubRhs` and its test `pubRhsTest` are gone from the development, `Context-1`'s
+   premise is `r ∈ sst(l₁,…,lₙ)` alone, and the thesis states no hypothesis (H): §4.5 opens with a
+   remark recording why the variant was dropped. The price is that the `ok`-returning test
+   equations of chapter 3's table of examples (`sdecsuccess(senc(x,y,z),y) = ok`,
+   `check(sig(x,y,z),pub(y)) = ok`, …) no longer belong to the class, which the table's caption now
+   says.
+
 165. **`prop:syst_resolus`(2)'s backward half reads the equations of `Ψ` under the wrong
    assignment: clause (2) tests their canonical instances, the proof uses their `λ`-instances, and
    the two differ in the canonical frame.** Clause (2) (procedure.tex:630–636) asks, of the
@@ -8660,9 +8682,24 @@ Not touched, because the finding is about the encoding and the thesis' text is r
 (Lemma 4.6(ii) already makes the public parts sub-contexts), 117, 139 (follows from termination),
 147, 151, 153.
 
-What the repaired text leaves open, now stated as hypotheses rather than hidden: (H), which the
-development also takes (`PubRhs`); and (P), the polynomial size bound of §4.6, which neither the
-thesis nor the development establishes (finding 120).
+What the repaired text leaves open, now stated as a hypothesis rather than hidden: (P), the
+polynomial size bound of §4.6, which neither the thesis nor the development establishes
+(finding 120).
+
+**Definition 2.2 simplified (15 October 2026, the author's decision).** The closed-right-hand-side
+variant of the subterm property is dropped everywhere: `preliminaires.tex` defines a
+subterm-convergent system as convergent with every right-hand side a proper subterm of its
+left-hand side, and the discussion after the definition says what this excludes (Abadi–Cortier's
+constants, the first paper's closed public terms, the `ok`-returning test equations of chapter 3's
+table, whose caption now says so). In chapter 4: `Context-1`'s premise is `r ∈ sst(l₁,…,lₙ)`, the
+case split of `lem:comp_context` says why the remaining case is inside an `lᵢ`, `𝓡^∅` and the
+unconditional part of `Secr` are gone with the bound `ℓ(Σ) ≤ (k₀+1)|Σ|¹_st`, hypothesis (H) and its
+counterexample are replaced by a remark at the head of §4.5, and the closed cases of `lem:secrets`
+and of `lem:term_princ`'s `Narrowing` and `Context-1` arguments are removed. In the development:
+`SubtermProperty` is the proper-subterm clause alone, `IsGround` and the ground helpers are gone,
+`XMainStep.context₁`/`XContext₁Step` take `hr : ∃ q ∈ d.ls, r ∈ st(q) ∧ r ≠ q`, `xSecrSet` loses
+`xRulesClosedSub`, `PubRhs`/`pubRhsTest`/`TermData.pubRhs` are deleted (the tool runs two input
+tests), and `XParFreePub.mainStep` needs no hypothesis on `ℛ`.
 
 ## Plan for the rest, and what the encoding should let us cut
 

@@ -188,7 +188,7 @@ section Secrets
 variable [DecidableEq (Sigma α)] {R : Rules S α}
 
 /-- **A closed `R`-reduced term has closed `R`-reduced subterms**, so the terms `Narr(Σ)` takes
-away stay away — and the secrets a closed right-hand side carries are closed and reduced too. -/
+away stay away. -/
 theorem ClosedRed.subterm {q w : STerm S α} (hq : ClosedRed R q) (hw : w ∈ q.2.subterms) :
     ClosedRed R w :=
   ⟨Finset.eq_empty_iff_forall_notMem.mpr fun p hp => by
@@ -209,40 +209,6 @@ theorem xPhiNormVals_subset (Γ : XSystem S α ι) :
 
 theorem xPhiNormVals_finite (Γ : XSystem S α ι) : (xPhiNormVals R Γ).Finite :=
   (List.finite_toSet _).subset (xPhiNormVals_subset Γ)
-
-/-- **`𝓡^∅`** (procedure.tex:6045–6047): the right-hand sides of `R` that are closed and
-`R`-reduced. For a subterm-convergent `R` every right-hand side is a strict subterm of its own
-left-hand side or one of these, which is why these terms are secrets outright: nothing in the
-system has to produce them, a rule can hand one over at any time. -/
-def xRulesClosedRhs (R : Rules S α) : Set (STerm S α) :=
-  {q | (∃ p ∈ R, (⟨p.sort, p.rhs⟩ : STerm S α) = q) ∧ ClosedRed R q}
-
-theorem xRulesClosedRhs_finite (hR : R.Finite) : (xRulesClosedRhs R).Finite :=
-  (hR.image fun p => (⟨p.sort, p.rhs⟩ : STerm S α)).subset <| by
-    rintro q ⟨⟨p, hp, rfl⟩, -⟩
-    exact ⟨p, hp, rfl⟩
-
-/-- **And `𝒡^∅` closed under subterms**, which is what `Secr` has to be read over,
-`lem:term_princ`'s `Context-1` case being false in one branch without it. The thesis' bound
-`ℓ(Σ) ≤ (k₀+1)(|Σ|¹_st + |𝒡^∅|_st)` (procedure.tex:6130) already counts the **subterms** of `𝒡^∅`,
-so nothing downstream of it moves. -/
-def xRulesClosedSub (R : Rules S α) : Set (STerm S α) :=
-  {q | (∃ p ∈ R, q ∈ (p.rhs).subterms) ∧ ClosedRed R q}
-
-theorem xRulesClosedRhs_subset_sub : xRulesClosedRhs R ⊆ xRulesClosedSub R := by
-  rintro q ⟨⟨p, hp, rfl⟩, hcl⟩
-  exact ⟨⟨p, hp, Term.self_mem_subterms _⟩, hcl⟩
-
-theorem xRulesClosedSub_finite (hR : R.Finite) : (xRulesClosedSub R).Finite :=
-  (hR.biUnion fun p _ => Term.subterms_finite (p.rhs)).subset (by
-    rintro q ⟨⟨p, hp, hq⟩, -⟩
-    exact Set.mem_biUnion hp hq)
-
-/-- **A subterm of one is one again**, which is the whole point of the enlargement. -/
-theorem xRulesClosedSub_subterm {q : STerm S α} (hq : q ∈ xRulesClosedSub R) {u : STerm S α}
-    (hu : u ∈ (q.2).subterms) : u ∈ xRulesClosedSub R := by
-  obtain ⟨⟨p, hp, hqs⟩, hcl⟩ := hq
-  exact ⟨⟨p, hp, Term.subterms_subset hqs hu⟩, ClosedRed.subterm hcl hu⟩
 
 end Secrets
 
@@ -297,32 +263,27 @@ theorem xLevel_pos (Γ : XSystem S α ι) (q : STerm S α) : 0 < xLevel R Γ q :
     rw [h]
     exact Nat.succ_pos _
 
-/-- **The secrets of `Σ`** (procedure.tex:6089–6103): a closed reduced right-hand side of `R`, or a
-**strict** subterm `t` of the value `t₀` of a rule `M₀ ▷ t₀` of `Φ^𝒩` such that (ii) no constraint
-`X ▷? s` with `X ⪯ M₀` already asks for something `t` sits strictly inside, and (iii) no recipe
-`N ⪯ M₀` derives `t` from `Φ^𝒩, 𝒞`. A secret is a term "intéressant à deviner" for the attacker —
-one the procedure has not yet handed it a way to build. -/
+/-- **The secrets of `Σ`** (procedure.tex:6089–6103): a **strict** subterm `t` of the value `t₀` of
+a rule `M₀ ▷ t₀` of `Φ^𝒩` such that (ii) no constraint `X ▷? s` with `X ⪯ M₀` already asks for
+something `t` sits strictly inside, and (iii) no recipe `N ⪯ M₀` derives `t` from `Φ^𝒩, 𝒞`. A
+secret is a term "intéressant à deviner" for the attacker — one the procedure has not yet handed
+it a way to build. -/
 def xSecrSet (R : Rules S α) (Γ : XSystem S α ι) : Set (STerm S α) :=
-  xRulesClosedSub R ∪
-    {q | ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀),
-        XRule Γ M₀ t₀ ∧ XNormBased R Γ t₀ ∧
-        (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
-        (∀ (υ : S.Srt) (X : α υ) (s : Val S α ι υ), XItem.ded X s ∈ Γ →
-          XPrec Γ (Term.var X : Term S α υ) M₀ → ∀ i : ι, ¬ IsProperSubterm q.2 (s i)) ∧
-        ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R Γ) N (fun _ => q.2)}
+  {q | ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀),
+      XRule Γ M₀ t₀ ∧ XNormBased R Γ t₀ ∧
+      (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
+      (∀ (υ : S.Srt) (X : α υ) (s : Val S α ι υ), XItem.ded X s ∈ Γ →
+        XPrec Γ (Term.var X : Term S α υ) M₀ → ∀ i : ι, ¬ IsProperSubterm q.2 (s i)) ∧
+      ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R Γ) N (fun _ => q.2)}
 
-/-- **A secret is a closed reduced right-hand side or a strict subterm of a rule's value**, which
-is where its finiteness comes from. -/
+/-- **A secret is a strict subterm of a rule's value**, which is where its finiteness comes from. -/
 theorem xSecrSet_subset (Γ : XSystem S α ι) :
-    xSecrSet R Γ ⊆ xRulesClosedSub R ∪ termSubsStrict (xPhiNormVals R Γ) := by
-  rintro q (hq | ⟨τ₀, M₀, t₀, hrule, hnb, ⟨i, hsub⟩, -, -⟩)
-  · exact Or.inl hq
-  · exact Or.inr ⟨⟨τ₀, t₀⟩, ⟨M₀, hrule, hnb⟩, i, hsub⟩
+    xSecrSet R Γ ⊆ termSubsStrict (xPhiNormVals R Γ) := by
+  rintro q ⟨τ₀, M₀, t₀, hrule, hnb, ⟨i, hsub⟩, -, -⟩
+  exact ⟨⟨τ₀, t₀⟩, ⟨M₀, hrule, hnb⟩, i, hsub⟩
 
-theorem xSecrSet_finite [Finite ι] (hR : R.Finite) (Γ : XSystem S α ι) :
-    (xSecrSet R Γ).Finite :=
-  ((xRulesClosedSub_finite hR).union
-    (termSubsStrict_finite (xPhiNormVals_finite Γ))).subset (xSecrSet_subset Γ)
+theorem xSecrSet_finite [Finite ι] (Γ : XSystem S α ι) : (xSecrSet R Γ).Finite :=
+  (termSubsStrict_finite (xPhiNormVals_finite Γ)).subset (xSecrSet_subset Γ)
 
 /-- **The global level** `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, the measure's third component. It is the
 one component that measures *progress in learning*: each rule the procedure derives makes some
@@ -602,15 +563,14 @@ noncomputable def cstOf {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
   open scoped Classical in
   fun υ y => if ∃ q ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) = ⟨υ, y⟩ then C υ else Term.var y
 
-/-- **Clause (c)**, `Context-1`'s equation: the same data, with `r` a strict subterm of the `lᵢ` or
-a closed reduced right-hand side of `R`, and the other side of the equation `M` with its binders
-closed off by the fixed constants. -/
+/-- **Clause (c)**, `Context-1`'s equation: the same data, with `r` a strict subterm of the `lᵢ`,
+and the other side of the equation `M` with its binders closed off by the fixed constants. -/
 def XQaddContext₁ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
     (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) (e : XItem S α ι) : Prop :=
   ∃ (τ₀ : S.Srt) (l r : Term S α τ₀), (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧
     ∃ (d : Decomp l) (μ : Subst S α α) (rcp : Subst S (Hole S α) α),
       XQaddCtxOk Γ d μ Z rcp ∧
-      ((∃ q ∈ d.ls, IsProperSubterm r q.2) ∨ (⟨τ₀, r⟩ : STerm S α) ∈ xRulesClosedRhs R) ∧
+      (∃ q ∈ d.ls, IsProperSubterm r q.2) ∧
       e = XItem.eqn (d.binders Z) (d.ctx.subst rcp)
         ((d.ctx.subst rcp).subst (cstOf d Z C))
 
@@ -1363,38 +1323,6 @@ theorem xNormBased_renClosureInj_iff {Γ : XSystem S α ι} {τ : S.Srt} {t : Va
     XNormBased (renClosureInj R) Γ t ↔ XNormBased R Γ t :=
   or_congr_right (and_congr_right' (forall_congr' fun _ => normal_renClosureInj_iff))
 
-/-- **A closed reduced subterm of a right-hand side of the closure is one of `ℛ`'s own.** A
-renaming carries a term to one of the same shape, so a *closed* node of a renamed right-hand side
-is a closed node of the right-hand side, and the renaming fixes it. -/
-theorem xRulesClosedSub_renClosureInj :
-    xRulesClosedSub (renClosureInj R) = xRulesClosedSub R := by
-  refine Set.eq_of_subset_of_subset ?_ ?_
-  · rintro q ⟨⟨p, hp, hq⟩, hcl⟩
-    obtain ⟨υ, a, b⟩ := p
-    obtain ⟨l, r, κ, hR, hren, -, rfl, rfl⟩ := mem_renClosureInj_iff.mp hp
-    have hcl' : ClosedRed R q := closedRed_renClosureInj_iff.mp hcl
-    refine ⟨⟨⟨υ, l, r⟩, hR, ?_⟩, hcl'⟩
-    rcases Preliminaires.Term.subterms_subst r κ hq with ⟨q₀, hq₀, rfl⟩ | hc
-    · -- the node is a node of `r`, substituted; being closed, it is that node
-      have hvar : q₀.2.varFinset = ∅ := by
-        by_contra hne
-        obtain ⟨z, hz⟩ := Finset.nonempty_iff_ne_empty.mpr hne
-        obtain ⟨w, hw⟩ := hren z.1 z.2
-        refine absurd hcl'.1 (Finset.nonempty_iff_ne_empty.mp ⟨⟨z.1, w⟩, ?_⟩)
-        rw [Term.varFinset_subst]
-        exact Finset.mem_biUnion.mpr ⟨z, hz, by rw [hw]; simp⟩
-      change (⟨q₀.1, q₀.2.subst κ⟩ : STerm S α) ∈ r.subterms
-      rw [Term.subst_eq_self_of_eq_var_empty hvar κ]
-      exact hq₀
-    · -- or it is a node of an image, which is a variable and so not closed
-      obtain ⟨z, -, hqz⟩ := Set.mem_iUnion₂.mp hc
-      obtain ⟨w, hw⟩ := hren z.1 z.2
-      rw [hw] at hqz
-      obtain rfl : q = ⟨z.1, Term.var w⟩ := hqz
-      exact absurd hcl'.1 (by simp)
-  · rintro q ⟨⟨p, hp, hq⟩, hcl⟩
-    exact ⟨⟨p, subset_renClosureInj hp, hq⟩, closedRed_renClosureInj_iff.mpr hcl⟩
-
 /-- **A pair `Nmatch` counts at the closure is one it counts at `ℛ` itself**, with the rule's own
 subterm in place of the fresh copy's. This is the fourth component's half of the decoupling, and the
 set itself is *not* the same — over the closure it holds every renaming of every proper subterm of
@@ -1448,8 +1376,7 @@ theorem xVisibleAt_renClosureInj_iff {Γ : XSystem S α ι} {q : STerm S α} {k 
 /-- **So the secrets are the same**, and the third component with them. -/
 theorem xSecrSet_renClosureInj (Γ : XSystem S α ι) :
     xSecrSet (renClosureInj R) Γ = xSecrSet R Γ := by
-  simp only [xSecrSet, xRulesClosedSub_renClosureInj, xNormBased_renClosureInj_iff,
-    xFactsNorm_renClosureInj]
+  simp only [xSecrSet, xNormBased_renClosureInj_iff, xFactsNorm_renClosureInj]
 
 @[simp] theorem xLevelSum_renClosureInj (Γ : XSystem S α ι) :
     xLevelSum (renClosureInj R) Γ = xLevelSum R Γ := by

@@ -56,47 +56,7 @@ theorem isProperSubterm_of_mem_subterms {τ : S.Srt} {a : Term S α τ} :
 
 end SubtermLemmas
 
-section Ground
 
-variable [DecidableEq (Sigma α)]
-
-/-- **A term without variables is closed**: no substitution moves it. -/
-theorem isGround_of_varFinset_eq_empty : ∀ {τ : S.Srt} {t : Term S α τ}, t.varFinset = ∅ →
-    IsGround t
-  | _, .var x, h => by
-    rw [Term.varFinset_var] at h
-    exact absurd h (Finset.singleton_ne_empty _)
-  | _, .app f hf ts, h => by
-    intro σ
-    rw [Term.subst_app]
-    congr 1
-    funext i
-    refine isGround_of_varFinset_eq_empty ?_ σ
-    rw [Term.varFinset_app] at h
-    have hsub := Finset.subset_biUnion_of_mem (s := Finset.univ) (fun j => (ts j).varFinset)
-      (Finset.mem_univ i)
-    rw [h] at hsub
-    exact Finset.subset_empty.mp hsub
-
-end Ground
-
-section PubRhsTest
-
-variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)]
-
-/-- **Whether every closed right-hand side is a public term** (`PubRhs`): the hypothesis under which
-the rule a `Context-1` step adds is discardable at the phase's end (`PLAN-CH4.md`, finding 164). -/
-def pubRhsTest (R : RuleList S α) : Bool :=
-  R.all fun p => !decide (p.rhs.varFinset = ∅) || decide (PubTerm p.rhs)
-
-theorem pubRhs_of_test {R : RuleList S α} (h : pubRhsTest R = true) : PubRhs R.toRules := by
-  intro p hp hcl
-  have h := List.all_eq_true.mp h p (RuleList.mem_toRules.mp hp)
-  rw [Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq] at h
-  exact h.resolve_left (not_not.mpr hcl)
-
-end PubRhsTest
 
 section SubtermTest
 
@@ -107,22 +67,16 @@ def properSubtermTest {τ τ' : S.Srt} (a : Term S α τ) (b : Term S α τ') : 
   decide ((⟨τ, a⟩ : STerm S α) ∈ Term.subtermsFinset b ∧ (⟨τ, a⟩ : STerm S α) ≠ ⟨τ', b⟩)
 
 /-- **Whether the rules have the subterm property**, each right-hand side a proper subterm of its
-left-hand side or closed and irreducible — the latter by the oracle `step?`, which is complete for
-irreducibility (`step?_eq_none`). -/
+left-hand side. -/
 def subtermPropertyTest (R : RuleList S α) : Bool :=
-  R.all fun p => properSubtermTest p.rhs p.lhs ||
-    (decide (p.rhs.varFinset = ∅) && (step? R p.rhs).isNone)
+  R.all fun p => properSubtermTest p.rhs p.lhs
 
 theorem subtermProperty_of_test {R : RuleList S α} (h : subtermPropertyTest R = true) :
     SubtermProperty R.toRules := by
   intro p hp
   have h := List.all_eq_true.mp h p (RuleList.mem_toRules.mp hp)
-  rw [Bool.or_eq_true] at h
-  rcases h with h | h
-  · rw [properSubtermTest, decide_eq_true_eq] at h
-    exact Or.inl (isProperSubterm_of_mem_subterms (Term.mem_subtermsFinset.mp h.1) h.2)
-  · rw [Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at h
-    exact Or.inr ⟨isGround_of_varFinset_eq_empty h.1, step?_eq_none h.2⟩
+  rw [properSubtermTest, decide_eq_true_eq] at h
+  exact isProperSubterm_of_mem_subterms (Term.mem_subtermsFinset.mp h.1) h.2
 
 end SubtermTest
 
@@ -295,23 +249,6 @@ end Levels
 
 /-! ## The secrets -/
 
-section ClosedSub
-
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
-
-/-- **The closed reduced subterms of the rules' right-hand sides**: `xRulesClosedSub`'s twin. -/
-def closedSubList (R₀ : RuleList S α) : List (STerm S α) :=
-  (R₀.flatMap fun p => Term.subtermsList p.rhs).filter (closedRedTest R₀)
-
-theorem mem_closedSubList_iff {R₀ : RuleList S α} {q : STerm S α} :
-    q ∈ closedSubList R₀ ↔ q ∈ xRulesClosedSub R₀.toRules := by
-  rw [closedSubList, List.mem_filter, List.mem_flatMap, closedRedTest_iff]
-  refine and_congr ⟨fun ⟨p, hp, hq⟩ => ⟨p, RuleList.mem_toRules.mpr hp, ?_⟩,
-    fun ⟨p, hp, hq⟩ => ⟨p, RuleList.mem_toRules.mp hp, ?_⟩⟩ Iff.rfl
-  · exact Term.mem_subtermsList.mp hq
-  · exact Term.mem_subtermsList.mpr hq
-
-end ClosedSub
 
 section Secrets
 
@@ -334,7 +271,7 @@ def ruleSecrets (R₀ : RuleList S α) (Γ : XSystem S α ι) {τ₀ : S.Srt} (M
 
 /-- **The secrets of a system, as a list.** -/
 def secrList (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (STerm S α) :=
-  closedSubList R₀ ++ Γ.flatMap fun it =>
+  Γ.flatMap fun it =>
     match it with
     | .know M₀ t₀ => ruleSecrets R₀ Γ M₀ t₀
     | _ => []
@@ -393,10 +330,9 @@ theorem mem_ruleSecrets_iff {R₀ : RuleList S α} {Γ : XSystem S α ι} {τ₀
 theorem coe_secrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) :
     (secrFinset R₀ Γ : Set (STerm S α)) = xSecrSet R₀.toRules Γ := by
   ext q
-  rw [secrFinset, Finset.mem_coe, List.mem_toFinset, secrList, List.mem_append,
-    mem_closedSubList_iff, List.mem_flatMap, xSecrSet, Set.mem_union]
-  refine or_congr Iff.rfl ⟨fun ⟨it, hit, hq⟩ => ?_,
-    fun ⟨τ₀, M₀, t₀, hrule, hnb, hsub, hded, hrec⟩ => ?_⟩
+  rw [secrFinset, Finset.mem_coe, List.mem_toFinset, secrList, List.mem_flatMap, xSecrSet,
+    Set.mem_ofPred_eq]
+  refine ⟨fun ⟨it, hit, hq⟩ => ?_, fun ⟨τ₀, M₀, t₀, hrule, hnb, hsub, hded, hrec⟩ => ?_⟩
   · cases it with
     | know M₀ t₀ =>
       obtain ⟨hnb, hsub, hded, hrec⟩ := mem_ruleSecrets_iff.mp hq

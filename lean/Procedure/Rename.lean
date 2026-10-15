@@ -3437,8 +3437,7 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
     (d : Decomp l) (hproper : d.Proper)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-      (r.varFinset = ∅ ∧ Normal R r))
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩))
     (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     (Ys : (q : Sigma (Hole S α)) → α q.1)
@@ -3473,21 +3472,18 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)) := by
   have hr' : (∃ q ∈ (d.ren hinv).ls,
         (⟨τ₀, r.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
-        (⟨τ₀, r.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
-      ((r.subst ρ.toSubst).varFinset = ∅ ∧ Normal R (r.subst ρ.toSubst)) := by
-    rcases hr with ⟨q₀, hq₀, hsub, hne⟩ | ⟨hcl, hn⟩
-    · refine Or.inl ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩, ?_, ?_, ?_⟩
-      · rw [Decomp.ren_ls]
-        exact List.mem_map_of_mem hq₀
-      · exact mem_subterms_subst_of_mem ρ.toSubst hsub
-      · intro hc
-        simp only [Sigma.mk.injEq] at hc
-        obtain ⟨rfl, hh⟩ := hc
-        refine hne ?_
-        rw [Sigma.mk.injEq]
-        exact ⟨rfl, heq_of_eq (Term.subst_ren_injective hinv.left (eq_of_heq hh))⟩
-    · refine Or.inr ⟨?_, normal_ren hinv.left hn⟩
-      rw [Term.varFinset_ren', hcl, Finset.image_empty]
+        (⟨τ₀, r.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) := by
+    obtain ⟨q₀, hq₀, hsub, hne⟩ := hr
+    refine ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩, ?_, ?_, ?_⟩
+    · rw [Decomp.ren_ls]
+      exact List.mem_map_of_mem hq₀
+    · exact mem_subterms_subst_of_mem ρ.toSubst hsub
+    · intro hc
+      simp only [Sigma.mk.injEq] at hc
+      obtain ⟨rfl, hh⟩ := hc
+      refine hne ?_
+      rw [Sigma.mk.injEq]
+      exact ⟨rfl, heq_of_eq (Term.subst_ren_injective hinv.left (eq_of_heq hh))⟩
   have hsame' : ∀ q ∈ (d.ren hinv).ls ++ (d.ren hinv).ys,
       rcpRen ρ σ rcp' q.1 q.2 = rcpRen ρ σ rcp q.1 q.2 := by
     intro q hq
