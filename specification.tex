@@ -574,7 +574,11 @@ comprenant une unique sorte.)
     & $\ffun(\ffun(x)) \eqq x$\\
     \hline
   \end{tabular}
-  \caption{Exemples de théories équationnelles sous-terme-convergentes}
+  \caption{Exemples de théories équationnelles. Les équations dont le
+    membre droit est la constante $\ok$ sortent de la classe des
+    théories sous-terme-convergentes (définition~\ref{def:theorie_st}),
+    leur membre droit n'étant pas un sous-terme du membre gauche; les
+    autres y appartiennent.}
 \label{tab:ex_primitives1}
 \end{table}
 \begin{table}
@@ -634,8 +638,12 @@ comprenant une unique sorte.)
 
 Pour commencer, nous considérons dans la
 table~\ref{tab:ex_primitives1} plusieurs primitives modélisées
-naturellement par des théories équationnelles
-sous-terme-conver\-gentes (définition~\ref{def:theorie_st}). Ces
+naturellement par des théories équationnelles dont les équations ont
+pour membre droit un sous-terme du membre gauche, ou la constante de
+succès $\ok$. Les premières sont sous-terme-convergentes
+(définition~\ref{def:theorie_st}); les équations de test de succès,
+en revanche, sortent de cette classe, qui requiert que chaque membre
+droit soit un sous-terme strict du membre gauche. Ces
 exemples s'inspirent de modélisations
 classiques~\cite{Abadi_Fournet_POPL01_mobil_values,Abadi_Cortier_ICALP04_deciding_knowledge,Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor,Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks}.
 

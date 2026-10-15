@@ -28,9 +28,7 @@ Rappelons qu'une théorie équationnelle est sous-terme-convergente
 (section~\ref{sec:theories_stc}%chapitre~\ref{chap:preliminaires}
 ) ssi elle est engendrée par un système
 de réécriture $\calR$ convergent tel que pour toute règle $l
-\rightarrow r$ dans $\calR$, $r$ est ou bien un sous-terme strict de
-$l$, ou bien un terme % public
-clos en forme $\calR$-normale.
+\rightarrow r$ dans $\calR$, $r$ est un sous-terme strict de $l$.
 
 Les sections qui suivent ont pour but de prouver le résultat suivant:
 \begin{thm}\label{th:decision}
@@ -45,14 +43,10 @@ Les sections qui suivent ont pour but de prouver le résultat suivant:
 \end{thm}
 Comme le veut l'usage, les classes de complexité s'entendent en
 fonction de la taille des systèmes de contraintes, le système de
-réécriture étant fixé. La preuve donnée dans ce chapitre établit la
-décidabilité sous l'hypothèse supplémentaire que les membres droits
-clos des règles de réécriture sont des termes publics (hypothèse~(H)
-de la section~\ref{sec:terminaison}); les bornes de complexité
-reposent de plus sur une borne polynomiale de la taille des systèmes
-accessibles que la preuve de terminaison n'établit pas, et qui est
-énoncée comme hypothèse~(P) en tête de la
-section~\ref{sec:algo_NP}.
+réécriture étant fixé. Les bornes de complexité reposent sur une borne
+polynomiale de la taille des systèmes accessibles que la preuve de
+terminaison n'établit pas, et qui est énoncée comme hypothèse~(P) en
+tête de la section~\ref{sec:algo_NP}.
 
 Grâce au théorème~\ref{th:dec_sem_symb}, on en déduira que pour une
 telle théorie équationnelle, les propriétés d'accessibilité du
@@ -1429,7 +1423,7 @@ tables~\ref{tab:proc_rules1} et~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         l \rightarrow r \text{ règle fraîche issue de }\calR\\
         l=D[l_1,\ldots,l_n,y_1,\ldots,y_p,z_1,\ldots,z_q] \text{ décomposition propre}\\
         \qquad \text{ telle que } %\var(r) \subseteq \var(l_1,\ldots,l_n)\\
-        r \in \sst(l_1,\ldots,l_n) \cup \calF[\emptyset]\downR\\
+        r \in \sst(l_1,\ldots,l_n)\\
         (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Phi \qquad
         \mu = \mgu(\,(t_1,\ldots,t_n),\,(l_1,\ldots,l_n)\,)\\
         Y_1,\ldots,Y_p,\, Z_1,\ldots,Z_q \text{ variables fraîches
@@ -4077,15 +4071,11 @@ total sur l'ensemble des termes totalement stratifiés : pour de tels
 termes $M$ et $N$, la condition~$M \preceq N$ équivaut en effet à
 $\maxpar(M) \leq \maxpar(N)$.
 
-Les règles d'environnement closes ne sont pas exclues par la
-proposition, et ne sauraient l'être: la règle \Contextb{1} appliquée
-à une décomposition propre sans aucun $l_i$ ($n=p=0$) ajoute une
-règle $M' \ded r$ dont la recette $M'$ est un terme public clos, et de
-telles règles sont nécessaires à la complétude ---~pour une constante
-privée $k$ et une règle de réécriture $f(c) \rightarrow k$ avec $c$
-public, la valeur $k$ n'est déductible que par la règle
-d'environnement $f(c) \ded k$, aucune recette ne s'évaluant en $k$
-dans l'environnement initial.
+Notons qu'une règle d'environnement ajoutée par \Contextb{1} n'est
+jamais close: la condition $r \in \sst(l_1,\ldots,l_n)$ exige $n
+\geq 1$, de sorte que $M'$ contient la recette $M_1$ d'une règle du
+système, laquelle mentionne un paramètre (par récurrence, les recettes
+des règles initiales étant les paramètres eux-mêmes).
 
 %\pagebreak % *** workaround pour un bug très énigmatique
 
@@ -5361,9 +5351,13 @@ implique l'existence d'un $\lambda^1$ solution du système ${\cal
     \end{eqnarray*}
     de sorte que $\Sigma \Longrightarrow_{\Contextb{2}} \Sigma'$.
 
-  \item Sinon, $\calR$ ayant la propriété
-    sous-terme%** généralisation : \var(r) \subseteq \var(l_1,\ldots,l_n)
-    , on a $r \in \sst(l_1,\ldots,l_n) \cup \calF[\emptyset]\downR$.
+  \item Sinon, $\calR$ ayant la propriété sous-terme, $r$ est un
+    sous-terme strict de $l = D[l_1,\ldots,l_n,y_1,\ldots,y_p,
+    z_1,\ldots,z_q]$ qui ne s'écrit pas $D'[l_1,\ldots,z_q]$: il se
+    trouve donc strictement à l'intérieur de l'un des $l_i$, c'est-à-dire
+    $r \in \sst(l_1,\ldots,l_n)$ (un sous-terme de $l$ situé à une
+    position de $D$, ou égal à un $l_i$, un $y_j$ ou un $z_k$, relève
+    du cas précédent).
     Pour tout $1 \leq j \leq q$, soit $\cst c_j = \cst c_{\sort(Z_j)}$
     la constante fixée précédemment de même sorte que $Z_j$. Posons
     \begin{eqnarray*}
@@ -6200,38 +6194,18 @@ lemme~\ref{lem:comp_std}.
 Nous établissons la terminaison de la procédure dans le cas d'un
 système de réécriture $\calR$ sous-terme-convergent et fini.
 
-Nous supposons de plus, dans toute cette section, que les membres
-droits clos des règles de $\calR$ sont des termes publics:
-\begin{quote}
-  (H)~pour toute règle $(l \rightarrow r) \in \calR$ telle que $r$ est
-  clos, tous les symboles de $r$ sont publics.
-\end{quote}
-Cette hypothèse rétablit une restriction du premier
-article~\cite{Baudet_CCS05_deciding_security} que la définition des
-systèmes sous-terme-convergents du chapitre~\ref{chap:preliminaires}
-avait levée. Elle est utilisée dans la preuve du
-lemme~\ref{lem:term_princ} ci-dessous, et le lemme est faux sans
-elle. Considérons en effet $\calR = \{ g(z) \rightarrow f(c_1,k),\;
-h(f(x,y)) \rightarrow x\}$ où $f$, $g$, $h$ et $k$ sont publics et
-$c_1$ est une constante privée, et un système pré-résolu $\Sigma$,
-saturé par les règles prioritaires, dont $\Phi$ contient la règle
-$w_1 \ded c_1$. La règle \Contextb{1} appliquée à la première règle
-de réécriture avec la décomposition propre $D = g(w_1)$ ($n=p=0$,
-$z_1 = z$) ajoute la règle d'environnement $g(\cst c_{\sort(z)}) \ded
-f(c_1,k)$ et l'équation $\forall Z.\, g(Z) \qded g(\cst c_{\sort(z)})$;
-aucune règle de pré-résolution ni \Discard{} ne s'applique ensuite
-(la valeur $f(c_1,k)$ n'a pas de recette $\preceq g(\cst
-c_{\sort(z)})$: une telle recette est close, et $c_1$ est privée), et
-le système $\Theta$ obtenu vérifie $\Sigma \not\geq \Theta$. Or les
-cinq premières composantes de la mesure de terminaison définie
-ci-dessous sont inchangées, et la sixième croît: la seconde règle de
-réécriture filtre désormais la nouvelle valeur, ce qui rend ajoutable
-l'équation $h(g(\cst c_{\sort(z)})) \qded w_1$ (l'équation ajoutée
-par la transition, dont la variable liée est fraîche, n'est pas
-comptée parmi les équations ajoutables de la sixième composante,
-définie plus bas). Avec $c_1$ publique au contraire, la règle
-ajoutée est éliminable par \Discard{} au moyen de la recette
-$f(c_1,k)$ elle-même, et l'argument du lemme s'applique.
+Rappelons que la propriété sous-terme (définition~\ref{def:theorie_st})
+demande que le membre droit de chaque règle soit un sous-terme strict
+de son membre gauche. La variante de cette définition autorisant un
+membre droit clos $\calR$-normal arbitraire, que nous avions adoptée
+dans un premier temps, mettrait en défaut le lemme~\ref{lem:term_princ}
+ci-dessous dès qu'un tel membre droit comporte un symbole privé: pour
+$\calR = \{ g(z) \rightarrow f(c_1,k),\; h(f(x,y)) \rightarrow x\}$
+avec $c_1$ privée et $f$, $g$, $h$, $k$ publics, la règle
+\Contextb{1} ajouterait une règle d'environnement $g(\cst c) \ded
+f(c_1,k)$ qu'aucune recette plus petite ne permet d'éliminer, et dont
+la seule conséquence sur la mesure définie ci-dessous est de faire
+croître sa sixième composante.
 
 \subsection{Notion de taille des systèmes de contraintes}
 
@@ -6344,22 +6318,9 @@ Rappelons que la notation $\Phi^\calN$ désigne l'ensemble \[\Phi^\calN
 \eqdef \{(M \ded t) \in \Phi \;|\; t\in \st(\calN) \cup
 \calF[\emptyset]\downR\}\]
 
-\newcommand{\calRcst}{{\calR}^{\emptyset}}
+Le système $\calR$ étant sous-terme-convergent, on a par définition:
+pour toute règle $(l \rightarrow r)\in\calR$, $r \in \sst(l)$.
 
-Nous notons également $\calRcst$ l'ensemble des membres droits de règles $l
-\rightarrow r$ dans $\calR$ tels que $r$ est clos $\calR$-réduit:
-\[ \calRcst \;\eqdef\; \{\, r \;|\; (l \rightarrow r)\in\calR,\, r \in
-\calF[\emptyset]\downR \}\]
-%
-Le système $\calR$ étant
-sous-terme-convergent, on a par définition: pour toute règle $(l
-\rightarrow r)\in\calR$, $r \in \sst(l) \cup \calRcst$.
-%
-Nous utiliserons l'ensemble $\st(\calRcst)$ des sous-termes des
-éléments de $\calRcst$. Un sous-terme d'un terme clos
-$\calR$-réduit étant clos $\calR$-réduit, on a
-$\calRcst \subseteq \st(\calRcst) \subseteq \calF[\emptyset]\downR$.
- 
 \newcommand{\narr}{\operatorname{narr}}
 \newcommand{\nmatch}{\operatorname{nmatch}}
 \newcommand{\nres}{\operatorname{nres}}
@@ -6398,8 +6359,8 @@ d'environnement $M \ded t$.
 % \bigcup_{(M \ded t)\in\Phi} \st(t)$.
 
 Tout d'abord, soit $\Secr(\Sigma)$ l'ensemble des \emph{secrets} de
-$\Sigma$ défini de la manière suivante: $t \in \Secr(\Sigma)$ ssi $t
-\in \st(\calRcst)$ ou s'il existe une règle $(M_0 \ded t_0) \in \Phi^\calN$
+$\Sigma$ défini de la manière suivante: $t \in \Secr(\Sigma)$ ss'il
+existe une règle $(M_0 \ded t_0) \in \Phi^\calN$
 vérifiant %les conditions suivantes:
 \begin{enumerate}[(i)]
 \item $t \in \sst(t_0)$,
@@ -6414,17 +6375,6 @@ vérifiant %les conditions suivantes:
 
 Par secret, on entend ici un terme <<~intéressant à deviner~>> pour
 l'attaquant.
-
-Il est essentiel que la première alternative porte sur
-$\st(\calRcst)$ et non sur $\calRcst$ seul. La règle
-\Contextb{1} peut en effet ajouter à $\Phi$ une règle $M' \ded r$
-dont la valeur $r$ est un membre droit clos $\calR$-réduit; les
-sous-termes stricts de $r$ vérifient alors (i) à (iii) pour cette
-règle, et aucune autre règle de $\Phi^\calN$ ne les porte en
-général --- ils doivent donc être des secrets de tout système, sans
-quoi $\Secr$ croît et le niveau global avec lui. La borne sur le
-niveau global ci-dessous n'en est pas affectée, étant déjà exprimée
-à l'aide de $|\calRcst|_{\st}$.
 
 Un terme $t$ est \emph{visible au
   niveau $k$ dans $\Sigma$} ($0 \leq k \leq k_0$) ss'il existe un
@@ -6448,7 +6398,7 @@ Enfin, le \emph{niveau global} de $\Sigma$ est défini par
 \[\ell(\Sigma) \eqdef \sum_{t \in \Secr(\Sigma)}
 \ell(\Sigma,t)\]
 En particulier, pour tout $\Sigma$, $\ell(\Sigma) 
- \leq (k_0 + 1)\,(|\Sigma|^1_{\st} + |\calRcst|_{\st})$.
+ \leq (k_0 + 1)\,|\Sigma|^1_{\st}$.
 
 \subsubsection{Termes connus substituables par \Contextb{$\{1,2\}$}}
 
@@ -6513,7 +6463,7 @@ n'appartient pas à $\Psi$ et elle est d'une des formes suivantes:
   \item $M$ est de la forme $D[M_1,\ldots,M_n,N_1,\ldots,N_p,Z_1\ldots
     Z_q]$ où pour tout $1 \leq i \leq n$, $M_i \ded l_i\mu$ est dans $\Phi$, et
     pour tout $1 \leq j \leq p$, on a $N_j \ded_{\Phi,\,\calC} y_j\mu$,
-  \item $r \in \sst(l_1,\ldots,l_n) \cup \calRcst$ et $N = M\{ Z_k \mapsto
+  \item $r \in \sst(l_1,\ldots,l_n)$ et $N = M\{ Z_k \mapsto
     \cst c_{\sort(Z_k)}\}_{1 \leq k \leq q}$. (\Contextb{1})
   \end{itemize}
 \end{enumerate}
@@ -6836,8 +6786,7 @@ accessible, dans les cas suivants:
   . Montrons que
   $\Secr(\Sigma')\subseteq \Secr(\Sigma)\sigma'$.
 
-  Soit $t' \in \Secr(\Sigma')$. Si $t'\in \st(\calRcst)$ alors, un tel
-  terme étant clos, $t'\sigma' = t'$ et $t' \in \Secr(\Sigma)\sigma'$. Sinon, comme ${\Phi'}^{\calN'} \subseteq
+  Soit $t' \in \Secr(\Sigma')$. Comme ${\Phi'}^{\calN'} \subseteq
   {\Phi}^{\calN}\sigma'$, il existe une règle $(M_0 \ded t_0) \in
   \Phi^\calN$ vérifiant les conditions suivantes:
   \begin{enumerate}[(i)]
@@ -7268,9 +7217,9 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \calF[\emptyset]\downR$ ce qui contredit $t_1 \in
   \Narr(\Sigma_1)$. Par conséquent, $t \in \Narr(\Sigma)$.
   
-  De plus, comme $r \in \sst(l)\cup \calRcst$ et
-  $f(t_1,\ldots,t_n)\mu=l\mu$, on a $r\mu \in \calN_1 \cup
-  \calRcst$; donc $t_1 \neq r\mu$.
+  De plus, comme $r \in \sst(l)$ et $f(t_1,\ldots,t_n)\mu=l\mu$, on
+  a $r\mu \in \st(t_1\mu,\ldots,t_n\mu) \subseteq \st(\calN_1)$; donc
+  $t_1 \neq r\mu$.
   
   En outre, $|\Sigma_1|^1_{\st} \leq |\Sigma|^1_{\st} +
   |\calR|_{\st}$. En effet, les nœuds de $\Sigma_1 = (\Phi\{t_0
@@ -7449,9 +7398,8 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   Or, par définition de $\mu=\mgu((t_1,\ldots,t_n),(l_1,\ldots,l_n))$
   et de $y_1,\ldots,y_n\in\var(t_1,\ldots,t_n)$, on a pour tout $i$,
   $y_i\mu \in \st(l_1\mu,\ldots,l_n\mu) \subseteq \st(\calN_1)$. Pour
-  la même raison, du fait de $r \in \st(l_1,\ldots,l_n) \cup
-  \calF[\emptyset]\downR$, on a $r \mu \in \st(\calN_1) \cup
-  \calF[\emptyset]\downR$. Par conséquent,
+  la même raison, du fait de $r \in \sst(l_1,\ldots,l_n)$, on a $r \mu
+  \in \st(\calN_1)$. Par conséquent,
   $\narr(\Sigma_1) = \narr(\Sigma'_1)\leq \narr(\Sigma)$.
 
   Dans le cas où $\narr(\Sigma_1) < \narr(\Sigma)$, on conclut
@@ -7473,35 +7421,24 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
 
   Montrons que $\Secr(\Sigma_1) \subseteq \Secr(\Sigma_1')$.
   %
-  En effet, comme $r \in \st(l_1,\ldots,l_n) \cup
-  \calF[\emptyset]\downR$ et $l_i\mu=t_i\mu$, on a d'une part \[r\mu
-  \in \st(t_1\mu,\ldots,t_n\mu) \cup \calF[\emptyset]\downR\]
-  et d'autre part, $(M_i \ded t_i)\in\Phi$ et $t_i\mu \in \st(\calN_1)$
-  implique $(M_i \ded t_i\mu) \in (\Phi\mu)^{\calN_1}$.
+  En effet, comme $r \in \sst(l_1,\ldots,l_n)$ et $l_i\mu=t_i\mu$, il
+  existe $i$ tel que \[r\mu \in \st(t_i\mu)\] et par ailleurs $(M_i
+  \ded t_i)\in\Phi$ et $t_i\mu \in \st(\calN_1)$ impliquent $(M_i
+  \ded t_i\mu) \in (\Phi\mu)^{\calN_1}$.
 
-  Soit $u \in \sst(r\mu) \cap \Secr(\Sigma_1)$, et distinguons les
-  deux cas de l'alternative ci-dessus.
+  Soit $u \in \sst(r\mu) \cap \Secr(\Sigma_1)$. Alors $u \in
+  \sst(t_i\mu)$, et la règle $(M_i \ded t_i\mu)$ est dans
+  $(\Phi\mu)^{\calN_1}$, donc dans ${\Phi_1'}^{\calN_1}$. Elle
+  témoigne de $u \in \Secr(\Sigma_1')$: la condition (i) vient d'être
+  vérifiée, et comme $M_i \preceq M'$, les conditions (ii) et (iii)
+  énoncées en $M'$ --- dont $u$ dispose, étant un secret de $\Sigma_1$
+  --- entraînent par transitivité de $\preceq$ celles énoncées en
+  $M_i$, et (iii) se lit a fortiori dans ${\Phi_1'}^{\calN_1}
+  \subseteq {\Phi_1}^{\calN_1}$.
 
-  Si $r\mu \in \st(t_1\mu,\ldots,t_n\mu)$, soit $i$ tel que $r\mu \in
-  \st(t_i\mu)$; alors $u \in \sst(t_i\mu)$, et la règle $(M_i \ded
-  t_i\mu)$ est dans $(\Phi\mu)^{\calN_1}$, donc dans
-  ${\Phi_1'}^{\calN_1}$. Elle témoigne de $u \in \Secr(\Sigma_1')$:
-  la condition (i) vient d'être vérifiée, et comme $M_i \preceq M'$,
-  les conditions (ii) et (iii) énoncées en $M'$ --- dont $u$ dispose,
-  étant un secret de $\Sigma_1$ --- entraînent par transitivité de
-  $\preceq$ celles énoncées en $M_i$, et (iii) se lit a fortiori dans
-  ${\Phi_1'}^{\calN_1} \subseteq {\Phi_1}^{\calN_1}$.
-
-  Si $r\mu \in \calF[\emptyset]\downR$, alors $\mu$ fixe $r$ et $r\mu
-  = r \in \calRcst$, de sorte que $u \in \sst(r) \subseteq
-  \st(\calRcst)$: $u$ est un secret de tout système, en particulier
-  de $\Sigma_1'$. C'est ici que la première alternative de la
-  définition de $\Secr$ doit porter sur les sous-termes des membres
-  droits clos et non sur ces membres droits seuls.
-
-  Dans les deux cas $\sst(r\mu) \cap \Secr(\Sigma_1) \subseteq
-  \Secr(\Sigma_1')$, d'où $\Secr(\Sigma_1) \subseteq
-  \Secr(\Sigma_1') \subseteq \Secr(\Sigma)\mu$.
+  Ainsi $\sst(r\mu) \cap \Secr(\Sigma_1) \subseteq \Secr(\Sigma_1')$,
+  d'où $\Secr(\Sigma_1) \subseteq \Secr(\Sigma_1') \subseteq
+  \Secr(\Sigma)\mu$.
 
   Soit $\Sigma_2 = \Phi_2; \Psi_2;
   \calC_2; \calN_2; \sigma_2$ le premier système pré-résolu après $\Sigma_1$ dans
@@ -7550,7 +7487,7 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   $\ell(\Sigma_2^-) \leq \ell(\Sigma)$. Par ailleurs, l'argument
   donné plus haut pour $\Sigma_1$ et $\Sigma_1'$ s'applique mot pour
   mot à $\Sigma_2$ et $\Sigma_2^-$ ($r\sigma_2 \in
-  \st(t_1\sigma_2,\ldots,t_n\sigma_2) \cup \calF[\emptyset]\downR$ et
+  \st(t_1\sigma_2,\ldots,t_n\sigma_2)$ et
   $(M_i\sigma_2 \ded t_i\sigma_2) \in (\Phi\sigma_2)^{\calN_2}$): on
   a $\Secr(\Sigma_2) \subseteq \Secr(\Sigma_2^-)$, et $\ell(\Sigma_2,
   t) \leq \ell(\Sigma_2^-, t)$ pour tout $t$ puisque $\Phi_2
@@ -7563,15 +7500,7 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   même niveau, faute de quoi la somme $\ell(\Sigma_2)$ serait
   strictement inférieure à $\ell(\Sigma_2^-)$.
 
-  Si $r$ est clos ($r \in \calF[\emptyset]\downR$), alors $r\sigma_2 =
-  r$ est un terme public clos par l'hypothèse~(H) énoncée en tête de
-  la section; il se déduit lui-même ($r \ded_{\Phi\sigma_2,\calC_2}
-  r$) et $N = r$ convient, la condition $N \preceq M'\sigma_2$ étant
-  triviale pour une recette close sans paramètre. (Sans
-  l'hypothèse~(H), une telle règle n'est pas éliminable en général, et
-  le lemme est faux: voir l'exemple donné en tête de la section.)
-
-  Supposons désormais $r \in \sst(l_1,\ldots,l_n)$, de sorte que
+  Comme $r \in \sst(l_1,\ldots,l_n)$, on a
   $r\sigma_2 \in \st(t_1\sigma_2,\ldots,t_n\sigma_2)$: soit $i$ tel
   que $r\sigma_2 \in \st(t_i\sigma_2)$. Si $r\sigma_2 = t_i\sigma_2$,
   la recette $N = M_i\sigma_2 \preceq M'\sigma_2$ convient. Sinon
@@ -8192,11 +8121,10 @@ initialement par M.~Abadi et
 V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge} dans un
 formalisme % similaire au notre mais
 non typé, sans symboles privés excepté les noms, et pour des systèmes
-sous-terme-convergents dans le sens (légèrement plus strict) suivant:
+sous-terme-convergents dans le sens (légèrement plus large) suivant:
 \begin{quote}
   $\calR$ est convergent, et pour tout $(l \rightarrow r)\in \calR$,
-  $r$ est un sous-terme strict de $l$ ou une constante publique
-  (plutôt qu'un terme clos en forme normal).
+  $r$ est un sous-terme strict de $l$ ou une constante publique.
 \end{quote}
 Toutefois, les algorithmes proposés par M.~Abadi et V.~Cortier
 s'appliquent à notre formalisme sans modification
@@ -8204,9 +8132,10 @@ substantielle.\footnote{On peut observer à titre indicatif que les
   sortes, les symboles privés et les membres droits de règle $l
   \rightarrow r$ non constants ne posent pas de difficultés
   particulières dans les preuves de %décidabilité de
-  ce chapitre, à ceci près que la preuve de terminaison requiert que
-  les membres droits clos des règles de $\calR$ soient des termes
-  publics (hypothèse~(H) de la section~\ref{sec:terminaison}).}
+  ce chapitre; notre définition de la propriété sous-terme
+  (définition~\ref{def:theorie_st}) n'autorise en revanche pas les
+  membres droits constants de M.~Abadi et V.~Cortier, un tel membre
+  droit n'étant pas un sous-terme du membre gauche.}
 %
 Pour les besoins de l'analyse de complexité, nous admettons donc ce
 résultat tel qu'il est énoncé ici.

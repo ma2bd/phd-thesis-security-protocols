@@ -796,9 +796,8 @@ contraintes paramétrés par une théorie sous-terme-convergente.
 \begin{defn}%[Propriété sous-terme]
   \label{def:theorie_st}
   Un système de réécriture $\calR$ a la propriété \emph{sous-terme}
-  lorsque pour toute règle $l \rightarrow r \in \calR$, $r$ est ou
-  bien un sous-terme strict de $l$, ou bien un terme clos en forme
-  $\calR$-normale.
+  lorsque pour toute règle $l \rightarrow r \in \calR$, $r$ est un
+  sous-terme strict de $l$.
 
   On appelle \emph{sous-terme-convergent} un système de réécriture
   convergent ayant la propriété sous-terme.
@@ -808,19 +807,20 @@ contraintes paramétrés par une théorie sous-terme-convergente.
   de réécriture sous-terme-convergent.
 \end{defn}
 
-Cette définition s'inspire de celle proposée par M.~Abadi et
-V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge}. La
-différence entre les deux définitions réside dans le fait que, dans le
-cas où $r$ n'est pas un sous-terme de $l$, nous autorisons ici un
-terme clos, $\calR$-normal $r$ arbitraire plutôt qu'une constante.
-Par rapport à la définition donnée dans un premier
-article~\cite{Baudet_CCS05_deciding_security}, nous supprimons
-également une restriction mineure sur ce même $r$ (à savoir: les
-symboles de $r$ sont pris dans un sous-ensemble fixé $\calFpub
-\subseteq \calF$). Cette restriction est toutefois rétablie, sous la
-forme d'une hypothèse explicite sur les membres droits clos, pour la
-preuve de terminaison de la procédure du chapitre~\ref{chap:procedure}
-(section~\ref{sec:terminaison}), où elle s'avère nécessaire.
+Cette définition est plus restrictive que celle proposée par M.~Abadi
+et V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge}, qui
+autorise également pour $r$ une constante publique, et que celle de
+notre premier article~\cite{Baudet_CCS05_deciding_security}, où $r$
+pouvait être un terme clos $\calR$-normal dont les symboles sont pris
+dans un sous-ensemble fixé $\calFpub \subseteq \calF$. Nous nous
+restreignons ici aux sous-termes stricts: c'est le cas qui porte
+l'essentiel des difficultés, et la variante à membres droits clos
+compliquerait la preuve de terminaison de la procédure du
+chapitre~\ref{chap:procedure} (section~\ref{sec:terminaison}), où la
+publicité des symboles d'un tel $r$ s'avérerait nécessaire. Les
+modélisations usuelles dont une équation a pour membre droit une
+constante de succès ---~telle $\symbfun{check}(\symbfun{sig}(x,y,z),
+\pub(y)) \eqq \ok$~--- sortent donc de la classe considérée.
 
 Une autre classe de théories équationnelles, appelées \emph{publiques-effondrantes} (\emph{public collapsing}) est proposée par S.~Delaune et
 F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}.
@@ -839,8 +839,11 @@ Enfin, une théorie est \emph{publique-effondrante} ssi elle est engendrée
 par un système de réécriture convergent et public-effondrant.
 
 Ces définitions impliquent que tout système de réécriture
-public-effondrant a en particulier la propriété sous-terme, ou encore
-que toute théorie publique-effondrante est sous-terme-convergente.
+public-effondrant dont les membres droits sont des variables a la
+propriété sous-terme; les systèmes publics-effondrants dont une règle
+a pour membre droit un terme clos sortent en revanche de la classe des
+systèmes sous-terme-convergents au sens de la
+définition~\ref{def:theorie_st}.
 
 Inversement, certains systèmes de réécriture sous-terme-convergents
 ne sont pas publics-effondrants. C'est le cas par exemple des
@@ -849,10 +852,9 @@ asymétrique\footnote{Dans le cas du chiffrement asymétrique, S.~Delaune
   et
   F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}
   proposent une modélisation différente à l'aide d'un symbole privé
-  involutif $(\_)^{-1}$.}, de la signature et d'un symbole idempotent~$\hfun$:
+  involutif $(\_)^{-1}$.} et d'un symbole idempotent~$\hfun$:
 \begin{eqnarray*}
   \calR_1 &=& \{ \pdec(\penc(x, \pub(y), z), y) \rightarrow x \} \\
-  \calR_2 &=& \{ \symbfun{check}(\symbfun{sig}(x,y,z), \pub(y)) \rightarrow \ok \} \\
   \calR_3 &=& \{ \hfun(\hfun(x)) \rightarrow \hfun(x) \}
 \end{eqnarray*}
 les symboles mentionnés étant publics.
