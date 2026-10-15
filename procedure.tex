@@ -45,7 +45,14 @@ Les sections qui suivent ont pour but de prouver le résultat suivant:
 \end{thm}
 Comme le veut l'usage, les classes de complexité s'entendent en
 fonction de la taille des systèmes de contraintes, le système de
-réécriture étant fixé.
+réécriture étant fixé. La preuve donnée dans ce chapitre établit la
+décidabilité sous l'hypothèse supplémentaire que les membres droits
+clos des règles de réécriture sont des termes publics (hypothèse~(H)
+de la section~\ref{sec:terminaison}); les bornes de complexité
+reposent de plus sur une borne polynomiale de la taille des systèmes
+accessibles que la preuve de terminaison n'établit pas, et qui est
+énoncée comme hypothèse~(P) en tête de la
+section~\ref{sec:algo_NP}.
 
 Grâce au théorème~\ref{th:dec_sem_symb}, on en déduira que pour une
 telle théorie équationnelle, les propriétés d'accessibilité du
@@ -6193,6 +6200,39 @@ lemme~\ref{lem:comp_std}.
 Nous établissons la terminaison de la procédure dans le cas d'un
 système de réécriture $\calR$ sous-terme-convergent et fini.
 
+Nous supposons de plus, dans toute cette section, que les membres
+droits clos des règles de $\calR$ sont des termes publics:
+\begin{quote}
+  (H)~pour toute règle $(l \rightarrow r) \in \calR$ telle que $r$ est
+  clos, tous les symboles de $r$ sont publics.
+\end{quote}
+Cette hypothèse rétablit une restriction du premier
+article~\cite{Baudet_CCS05_deciding_security} que la définition des
+systèmes sous-terme-convergents du chapitre~\ref{chap:preliminaires}
+avait levée. Elle est utilisée dans la preuve du
+lemme~\ref{lem:term_princ} ci-dessous, et le lemme est faux sans
+elle. Considérons en effet $\calR = \{ g(z) \rightarrow f(c_1,k),\;
+h(f(x,y)) \rightarrow x\}$ où $f$, $g$, $h$ et $k$ sont publics et
+$c_1$ est une constante privée, et un système pré-résolu $\Sigma$,
+saturé par les règles prioritaires, dont $\Phi$ contient la règle
+$w_1 \ded c_1$. La règle \Contextb{1} appliquée à la première règle
+de réécriture avec la décomposition propre $D = g(w_1)$ ($n=p=0$,
+$z_1 = z$) ajoute la règle d'environnement $g(\cst c_{\sort(z)}) \ded
+f(c_1,k)$ et l'équation $\forall Z.\, g(Z) \qded g(\cst c_{\sort(z)})$;
+aucune règle de pré-résolution ni \Discard{} ne s'applique ensuite
+(la valeur $f(c_1,k)$ n'a pas de recette $\preceq g(\cst
+c_{\sort(z)})$: une telle recette est close, et $c_1$ est privée), et
+le système $\Theta$ obtenu vérifie $\Sigma \not\geq \Theta$. Or les
+cinq premières composantes de la mesure de terminaison définie
+ci-dessous sont inchangées, et la sixième croît: la seconde règle de
+réécriture filtre désormais la nouvelle valeur, ce qui rend ajoutable
+l'équation $h(g(\cst c_{\sort(z)})) \qded w_1$ (l'équation ajoutée
+par la transition, dont la variable liée est fraîche, n'est pas
+comptée parmi les équations ajoutables de la sixième composante,
+définie plus bas). Avec $c_1$ publique au contraire, la règle
+ajoutée est éliminable par \Discard{} au moyen de la recette
+$f(c_1,k)$ elle-même, et l'argument du lemme s'applique.
+
 \subsection{Notion de taille des systèmes de contraintes}
 
 % Rappelons que les arités des symboles de la signature sont supposés bornés
@@ -6660,7 +6700,7 @@ $\ell(\Sigma)$.
   \item ${\Phi'}^{\calN'} \subseteq ({\Phi}^{\calN})\sigma'$.
   \end{enumerate}
   
-  Alors, on a $\Secr(\Sigma')\subseteq \Secr(\Sigma)\sigma$.
+  Alors, on a $\Secr(\Sigma')\subseteq \Secr(\Sigma)\sigma'$.
 \end{lem}
 
 Notons que les conditions~(1), (2) et~(3) découlent en particulier de
@@ -6761,7 +6801,11 @@ accessible, dans les cas suivants:
   \var(s_0)$ et $X_0 \preceq M_i$.
 
   On a donc $X_0 \in \sst(M_i)$ ou $\ar(X_0) < \maxpar(M_i)$. Dans les
-  deux cas, sachant que $\sigma$ est bien formée et que $M_i\sigma'
+  deux cas, sachant que $\sigma'$ est bien formée (c'est-à-dire que
+  $\max(\maxpar(X\sigma'),\maxar(X\sigma')) \leq \ar(X)$ pour toute
+  variable $X$: c'est ici la seule utilisation de cette hypothèse,
+  nécessaire parce que $\sigma'$ peut déplacer des recettes) et que
+  $M_i\sigma'
   \in \st(M_0\sigma')$, on obtient $X_0\sigma' \in \sst(M_0 \sigma')$
   ou $\max(\maxpar(X_0\sigma'), \maxar(X_0\sigma')) < \maxpar(M_0
   \sigma')$; d'où $X_0\sigma' \prec M_0 \sigma'$.
@@ -6942,8 +6986,22 @@ et de la taille des systèmes de contraintes.
   lemme~\ref{lem:comp_ell}.
 
   Concernant la règle \Project{}, $|\Sigma|^1_{\st} \geq
-  |\Sigma'|^1_{\st}$ découle de la définition de l'unificateur
-  principal $\mu$. % ** justification... ??
+  |\Sigma'|^1_{\st}$ découle de la propriété suivante des
+  unificateurs principaux: tout sous-terme d'une image de $\mu =
+  \mgu(t,f(t_1,\ldots,t_n))$ est l'instance par $\mu$ d'un sous-terme
+  de $t$ ou de $f(t_1,\ldots,t_n)$, c'est-à-dire d'un nœud de
+  $\Sigma$. (Les images de $\mu$ ne sont pas en général des
+  sous-termes des termes unifiés: pour $f(x,y)$ et $f(g(y),h(z))$,
+  l'unificateur principal $\{x \mapsto g(h(z)),\, y \mapsto h(z)\}$ a
+  pour image $g(h(z))$, qui n'est sous-terme d'aucun des deux termes
+  mais est l'instance du sous-terme $g(y)$. La propriété se vérifie
+  par récurrence sur l'algorithme d'unification usuel, et vaut pour
+  tout unificateur principal, deux unificateurs principaux ne
+  différant que par un renommage.) Les nœuds de $\Sigma' = (\Phi;\,
+  \Psi;\, \calC;\, \calN;\, \sigma)\{X \mapsto M\}\mu$, y compris les
+  valeurs $x\mu$ enregistrées dans $\sigma'$, sont donc des instances
+  par $\mu$ de nœuds de $\Sigma$, d'où $|\Sigma'|^1_{\st} \leq
+  |\Sigma|^1_{\st}$.
 
   L'inégalité $\narr(\Sigma') \leq \narr(\Sigma)$ découle des
   lemmes~\ref{lem:secrets} et~\ref{lem:subst_phiN}.
@@ -7214,15 +7272,35 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   $f(t_1,\ldots,t_n)\mu=l\mu$, on a $r\mu \in \calN_1 \cup
   \calRcst$; donc $t_1 \neq r\mu$.
   
-  En outre, comme par convention $\var(\mgu(t_0,l)) \subseteq
-  \var(t_0,l)$%** justification ?
-  , on a $|\Sigma|^1_{\st} \leq
-  |\Sigma|_{\st} + |\calR|_{\st}$.
-  
+  En outre, $|\Sigma_1|^1_{\st} \leq |\Sigma|^1_{\st} +
+  |\calR|_{\st}$. En effet, les nœuds de $\Sigma_1 = (\Phi\{t_0
+  \mapsto r\};\, \Psi;\, \calC\{t_0 \mapsto r\};\, \calN \cup
+  \{t_1,\ldots,t_n\};\, \sigma)\mu$ sont des instances par $\mu$ de
+  nœuds de $\Sigma$, de sous-termes de $r$ et de sous-termes des
+  $t_i$ (eux-mêmes nœuds de $\Sigma$), ou de sous-termes d'images de
+  $\mu$; or tout sous-terme d'une image de l'unificateur principal
+  $\mu = \mgu(t_0,l)$ est l'instance par $\mu$ d'un sous-terme de
+  $t_0$ ou de $l$ (voir la preuve du lemme~\ref{lem:term_preres}).
+  Les nœuds de $\Sigma_1$ qui ne sont pas des instances de nœuds de
+  $\Sigma$ sont donc des instances de sous-termes de $l$ ou de $r$,
+  en nombre au plus $|\calR|_{\st}$. Il convient enfin de vérifier que
+  le remplacement $\{t_0 \mapsto r\}$, qui porte sur $\Phi$ et $\calC$
+  mais ni sur $\calN$ ni sur $\sigma$, ne dédouble pas de nœud: un
+  nœud de $\Sigma$ contenant $t_0$ serait compté deux fois s'il
+  apparaissait à la fois dans une partie remplacée et dans une partie
+  non remplacée. Or $t_0 \not\in \st(\calN)$ par définition de la
+  règle, et $\st(\supp(\sigma)\sigma) \subseteq \st(\calN)$ par la
+  proposition~\ref{prop:inv_calN}: les parties non remplacées ne
+  contiennent pas $t_0$, et le remplacement les laisse invariantes.
+  (Sans la proposition~\ref{prop:inv_calN}, la borne serait fausse:
+  pour $\calR = \{g(a) \rightarrow b\}$, $\Phi = \{w \ded
+  h^k(g(a))\}$, $\sigma = \{x \mapsto h^k(g(a))\}$ et $\calN =
+  \emptyset$, le remplacement ferait passer de $k+3$ à $2k+4$ nœuds.)
+
   Finalement, par les lemmes~\ref{lem:term_preres}
   et~\ref{lem:term_discard}, on obtient $\Sigma >_t \Sigma'$ (avec en
   particulier $\narr(\Sigma) > \narr(\Sigma')$) et $|\Sigma'|^1_{\st}
-  \leq |\Sigma|_{\st} + |\calR|_{\st}$.
+  \leq |\Sigma|^1_{\st} + |\calR|_{\st}$.
  
   \medskip
   \case{\Constrain.} Posons $\Sigma = \Phi;\,\Psi;\,\calC \uplus \{ t
@@ -7235,20 +7313,39 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   Par le lemme~\ref{lem:subst_phiN}, on a $\Narr(\Sigma_1) \subseteq
   \Narr(\Sigma\mu) \subseteq \Narr(\Sigma)\mu$.
   
-  Or, clairement $\cfun(\Sigma_1) < \cfun(\Sigma)$, et par ailleurs,
-  du fait de la convention sur les $\mgu$%** justification ?
-  , on a $|\Sigma|^1_{\st} \leq |\Sigma|_{\st}$.
-  
+  Or, clairement $\cfun(\Sigma_1) < \cfun(\Sigma)$, et par ailleurs
+  $|\Sigma_1|^1_{\st} \leq |\Sigma|^1_{\st}$: les nœuds de $\Sigma_1
+  = (\Phi;\,\Psi;\,\calC;\,\calN \cup \{t\};\,\sigma)\mu$ sont des
+  instances par $\mu = \mgu(t,t')$ de nœuds de $\Sigma$, tout
+  sous-terme d'une image de $\mu$ étant l'instance d'un sous-terme de
+  $t$ ou de $t'$ (voir la preuve du lemme~\ref{lem:term_preres}).
+
   Finalement, par les lemmes~\ref{lem:term_preres}
   et~\ref{lem:term_discard}, on obtient $\Sigma >_t \Sigma'$ et
-  $|\Sigma'|^1_{\st} \leq |\Sigma|_{\st}$.
+  $|\Sigma'|^1_{\st} \leq |\Sigma|^1_{\st}$.
   
   \medskip
   \case{\Relate.} Avec les notations de la règle, posons $\Sigma =
   \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ et $\Sigma_1 = \Phi;\,\Psi
-  \cup \{ X \qded M \};\,\calC \cup \{ X \cded t\};\,\calN;\,\sigma$.
-  
-  On a clairement
+  \cup \{ X \qded M \};\,\calC \cup \{ X \cded t\};\,\calN \cup
+  \{t\};\,\sigma$.
+
+  Si $t \not\in \st(\calN) \cup \calF[\emptyset]\downR$, alors $t \in
+  \st^1(\Phi) - \st(\calN) - \calF[\emptyset]\downR - \calX$ (le terme
+  $t$ n'est pas une variable, $\Sigma$ étant saturé par \Discard{}:
+  voir la propriété~(a) de la preuve du lemme~\ref{lem:comp_prio}),
+  c'est-à-dire $t \in \Narr(\Sigma)$, tandis que $t \in \calN_1$
+  donne $t \not\in \Narr(\Sigma_1)$; comme par ailleurs
+  $\Narr(\Sigma_1) \subseteq \Narr(\Sigma)$, on a $\narr(\Sigma_1) <
+  \narr(\Sigma)$ et l'on conclut directement par les
+  lemmes~\ref{lem:term_preres} et~\ref{lem:term_discard}. Notons que
+  dans ce cas la règle $M \ded t$ entre dans $\Phi^{\calN_1}$ sans
+  avoir été dans $\Phi^\calN$, de sorte que $\Nmatch$ et $\Secr$
+  peuvent croître: c'est la première composante qui absorbe ce cas.
+
+  Supposons donc $t \in \st(\calN) \cup \calF[\emptyset]\downR$. Alors
+  $\st(\calN_1) \cup \calF[\emptyset]\downR = \st(\calN) \cup
+  \calF[\emptyset]\downR$, d'où $\Phi^{\calN_1} = \Phi^\calN$ et
   \begin{itemize}
   \item $\Narr(\Sigma_1)=\Narr(\Sigma)$,
   \item $\cfun(\Sigma_1)=\cfun(\Sigma)$,
@@ -7404,7 +7501,7 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
 
   Dans les deux cas $\sst(r\mu) \cap \Secr(\Sigma_1) \subseteq
   \Secr(\Sigma_1')$, d'où $\Secr(\Sigma_1) \subseteq
-  \Secr(\Sigma_1') \subseteq \Secr(\Sigma)$.
+  \Secr(\Sigma_1') \subseteq \Secr(\Sigma)\mu$.
 
   Soit $\Sigma_2 = \Phi_2; \Psi_2;
   \calC_2; \calN_2; \sigma_2$ le premier système pré-résolu après $\Sigma_1$ dans
@@ -7415,98 +7512,141 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \Secr(\Sigma)\sigma_2\]
 
   D'après le lemme~\ref{lem:comp_ell} et le
-  lemme~\ref{lem:inv_deduc_global}, on a donc 
+  lemme~\ref{lem:inv_deduc_global}, on a donc
   \[\ell(\Sigma_2) \leq \ell(\Sigma_1) \leq \ell(\Sigma) \]
 
   Supposons à nouveau sans perte de généralité que $\ell(\Sigma_2) =
-  \ell(\Sigma)$. Étant donné le lemme~\ref{lem:comp_ell}, on en
-  déduit: pour tout $t \in \Secr(\Sigma)$, \[ \ell(\Sigma_2,t\sigma_2) =
-  \ell(\Sigma_1,t\mu) =\ell(\Sigma,t)
-  \]
+  \ell(\Sigma)$.
 
   \paragraph{}
   Montrons qu'il existe $N \preceq M'\sigma_2$ tel que $N
-  \ded_{\Phi\sigma_2,\calC_2} r\sigma_2$.
-  
-  En effet, si $r\sigma_2 \not\in\Secr(\Sigma_2)$, alors comme
+  \ded_{\Phi\sigma_2,\calC_2} r\sigma_2$, c'est-à-dire que la règle
+  ajoutée $M'\sigma_2 \ded r\sigma_2$ est éliminable par \Discard{}
+  dans $\Sigma_2$. Il importe que la recette $N$ soit lue dans
+  $\Phi\sigma_2$, sans la règle ajoutée, comme le demande la règle
+  \Discard{}: une recette déduisant $r\sigma_2$ dans $\Phi_2$ peut
+  utiliser la règle ajoutée tout en vérifiant $N \preceq M'\sigma_2$
+  (par exemple $\dec(w_2,w_1) \preceq w_2$ lorsque $w_1 \ded k$ et
+  $w_2 \ded \enc(n,k)$), et ne convient pas. Nous raisonnons donc sur
+  le système
+  \[\Sigma_2^- \eqdef \Phi\sigma_2;\,\Psi_2;\,\calC_2;\,\calN_2;\,\sigma_2\]
+  obtenu en retirant la règle ajoutée de $\Sigma_2$, et de même sur
+  $\Sigma_1^- \eqdef \Sigma_1 - \{M' \ded r\mu\}$.
+
+  Le système $\Sigma_2^-$ est accessible depuis $\Sigma_1^-$ par la
+  même séquence de règles de pré-résolution que $\Sigma_2$ depuis
+  $\Sigma_1$: le corollaire~\ref{cor:appl_context} montre que, pendant
+  cette phase, la règle \Project{} n'utilise pas la règle ajoutée, et
+  les règles \Coalesce{} et \Imitate{} ne lisent pas $\Phi$. Les
+  hypothèses du lemme~\ref{lem:secrets} sont donc satisfaites entre
+  $\Sigma$ et $\Sigma_2^-$: le point~(3a) par le
+  lemme~\ref{lem:inv_deduc_local} le long de cette séquence (la
+  transition $\Sigma \Longrightarrow \Sigma_1$ privée de la règle
+  ajoutée se contente d'instancier par $\mu$ et d'ajouter des
+  contraintes, ce qui préserve aussi les dérivations), et le
+  point~(4) par le lemme~\ref{lem:subst_phiN}, puisque
+  $\narr(\Sigma_2)=\narr(\Sigma)$. D'où $\Secr(\Sigma_2^-) \subseteq
+  \Secr(\Sigma)\sigma_2$ et, par le lemme~\ref{lem:comp_ell},
+  $\ell(\Sigma_2^-) \leq \ell(\Sigma)$. Par ailleurs, l'argument
+  donné plus haut pour $\Sigma_1$ et $\Sigma_1'$ s'applique mot pour
+  mot à $\Sigma_2$ et $\Sigma_2^-$ ($r\sigma_2 \in
+  \st(t_1\sigma_2,\ldots,t_n\sigma_2) \cup \calF[\emptyset]\downR$ et
+  $(M_i\sigma_2 \ded t_i\sigma_2) \in (\Phi\sigma_2)^{\calN_2}$): on
+  a $\Secr(\Sigma_2) \subseteq \Secr(\Sigma_2^-)$, et $\ell(\Sigma_2,
+  t) \leq \ell(\Sigma_2^-, t)$ pour tout $t$ puisque $\Phi_2
+  \supseteq \Phi\sigma_2$. Ainsi
+  \[\ell(\Sigma) = \ell(\Sigma_2) \leq \ell(\Sigma_2^-) \leq \ell(\Sigma)\]
+  et ces inégalités sont des égalités. Le lemme~\ref{lem:comp_ell}
+  donne alors, pour tout $t \in \Secr(\Sigma)$,
+  $\ell(\Sigma_2^-,t\sigma_2) = \ell(\Sigma,t)$; et tout secret $u$
+  de $\Sigma_2^-$ de niveau non nul est un secret de $\Sigma_2$ de
+  même niveau, faute de quoi la somme $\ell(\Sigma_2)$ serait
+  strictement inférieure à $\ell(\Sigma_2^-)$.
+
+  Si $r$ est clos ($r \in \calF[\emptyset]\downR$), alors $r\sigma_2 =
+  r$ est un terme public clos par l'hypothèse~(H) énoncée en tête de
+  la section; il se déduit lui-même ($r \ded_{\Phi\sigma_2,\calC_2}
+  r$) et $N = r$ convient, la condition $N \preceq M'\sigma_2$ étant
+  triviale pour une recette close sans paramètre. (Sans
+  l'hypothèse~(H), une telle règle n'est pas éliminable en général, et
+  le lemme est faux: voir l'exemple donné en tête de la section.)
+
+  Supposons désormais $r \in \sst(l_1,\ldots,l_n)$, de sorte que
+  $r\sigma_2 \in \st(t_1\sigma_2,\ldots,t_n\sigma_2)$: soit $i$ tel
+  que $r\sigma_2 \in \st(t_i\sigma_2)$. Si $r\sigma_2 = t_i\sigma_2$,
+  la recette $N = M_i\sigma_2 \preceq M'\sigma_2$ convient. Sinon
+  $r\sigma_2 \in \sst(t_i\sigma_2)$, et deux cas se présentent.
+
+  Si $r\sigma_2 \not\in\Secr(\Sigma_2^-)$, alors comme
   \begin{itemize}
-  \item $r \sigma_2 \in \st(t_1 \sigma_2,\ldots,t_n\sigma_2)$,
-  \item pour tout $1 \leq i \leq n$, $(M_i \ded t_i\sigma_2) \in
+  \item $r \sigma_2 \in \sst(t_i \sigma_2)$,
+  \item $(M_i\sigma_2 \ded t_i\sigma_2) \in
     (\Phi\sigma_2)^{\calN_2}$ et $M_i\sigma_2 \preceq M'\sigma_2$, et
-  \item $\Sigma_2$ est pré-résolu,
+  \item $\Sigma_2^-$ est pré-résolu (ses contraintes sont celles de
+    $\Sigma_2$),
   \end{itemize}
-  par définition de $\Secr(\Sigma_2)$, on en déduit qu'il existe $N
-  \preceq M_i \preceq M'\sigma_2$ tel que $N \ded_{{\Phi_2}^{\calN_2},\calC_2}
-  t$.
+  par définition de $\Secr(\Sigma_2^-)$, la condition~(ii) étant vide
+  dans un système pré-résolu, c'est la condition~(iii) qui est en
+  défaut: il existe $N \preceq M_i\sigma_2 \preceq M'\sigma_2$ tel que
+  $N \ded_{(\Phi\sigma_2)^{\calN_2},\calC_2} r\sigma_2$, et a fortiori
+  $N \ded_{\Phi\sigma_2,\calC_2} r\sigma_2$.
 
-  Dans le cas contraire, $r\sigma_2 \in\Secr(\Sigma_2) \subseteq
-  \Secr(\Sigma) \sigma_2$. Soit donc $t_0 \in \Secr(\Sigma)$ tel que
-  $r\sigma_2 = t_0\sigma_2$. Par hypothèse, on a 
-  $\ell(\Sigma_2,r\sigma_2) = \ell(\Sigma, t_0)$.
+  Dans le cas contraire, $r\sigma_2 \in\Secr(\Sigma_2^-) \subseteq
+  \Secr(\Sigma) \sigma_2$. Soit $k'\eqdef \maxpar(M'\sigma_2)$. Comme
+  le système $\Sigma_2$ est pré-résolu et accessible par une
+  dérivation respectant les priorités entre règles, la
+  proposition~\ref{prop:total_strat_regles} implique que la règle
+  $M'\sigma_2 \ded r\sigma_2$ de $\Phi_2$ est totalement stratifiée:
+  $\maxar(M'\sigma_2) < k'$, et la recette $M'\sigma_2$ elle-même
+  montre $\ell(\Sigma_2, r\sigma_2) \leq k'$. Si $\ell(\Sigma_2^-,
+  r\sigma_2) = 0$, il existe une recette close sans paramètre $N$
+  déduisant $r\sigma_2$ dans $(\Phi\sigma_2)^{\calN_2},\calC_2$, qui
+  convient. Sinon, d'après ce qui précède, $r\sigma_2$ est un secret
+  de $\Sigma_2$ et $\ell(\Sigma_2^-,r\sigma_2) = \ell(\Sigma_2,
+  r\sigma_2) \leq k'$. Soit $t_0 \in \Secr(\Sigma)$ tel que $r\sigma_2
+  = t_0\sigma_2$; d'après ce qui précède, $\ell(\Sigma,t_0) =
+  \ell(\Sigma_2^-, t_0\sigma_2) \leq k'$.
 
-  D'autre part, comme le système $\Sigma_2$ pré-résolu et accessible
-  par une dérivation respectant les priorités entre règles, la
-  proposition~\ref{prop:total_strat_regles} implique que les équations
-  de $\Phi_2$ sont totalement stratifiées.  Soit $k'\eqdef
-  \maxpar(M'\sigma_2)$. Comme $(M'\sigma_2 \ded r\sigma_2) \in
-  \Phi_2$, on a donc $\maxar(M'\sigma_2) < k'$ et
-  $\ell(\Sigma_2,r\sigma_2) = \ell(\Sigma, t_0) \leq k'$.
-
-  Soit donc $N_0$ tel que $N_0 \ded_{\Phi,\calC} t_0$ et
+  Soit donc $N_0$ tel que $N_0 \ded_{\Phi^\calN,\calC} t_0$ et
   $\max(\maxpar(N_0),\maxar(N_0)+1) \leq k'$ (avec la convention
   $-\infty + 1 = -\infty$).
 
-  Le corollaire~\ref{cor:appl_context} montre que pendant la phase
-  règles de pré-résolution suivant $\Sigma_1$, la règle \Project{}
-  n'utilise pas la règle ajoutée $M'\ded r\mu$; dans ces conditions,
-  on déduit de la preuve du lemme~\ref{lem:inv_deduc_local} que $N_0
-  \ded_{\Phi,\calC} t_0$ implique $N_0\sigma_2
-  \ded_{\Phi\sigma_2,\calC_2} t_0\sigma_2$ ($\Phi\sigma_2$ au lieu de
-  $\Phi_2$).
+  Le long de la séquence de règles de pré-résolution menant de
+  $\Sigma_1^-$ à $\Sigma_2^-$, le lemme~\ref{lem:inv_deduc_local}
+  implique $N_0\sigma_2 \ded_{\Phi\sigma_2,\calC_2} t_0\sigma_2$.
 
   Ainsi, en posant $N=N_0\sigma_2$, on a $N
   \ded_{\Phi\sigma_2,\calC_2} t_0\sigma_2=r\sigma_2$ et, comme
   $\sigma_2$ est bien formée, $\max(\maxpar(N),\maxar(N)+1) \leq k'$.
-  % 
+  %
   Par conséquent, étant donné que $k'= \maxpar(M'\sigma_2)$, on a
   $N \preceq M'\sigma_2$.
 
   \paragraph{}
-  Nous avons montré qu'il existait $N \preceq M'\sigma_2$ tel que $N
-  \ded_{\Phi\sigma_2,\calC_2} r\sigma_2$. Par définition des
-  dérivations standard, deux cas sont donc possibles:
-  \begin{itemize}
-  \item $(M'\sigma_2 \ded
-    r\sigma_2) \in \Phi\sigma_2$, ou bien
-  \item la règle $M'\sigma_2 \ded r\sigma_2$ est éliminée par \Discard{}
-    à la prochaine transition.
-  \end{itemize}
+  Nous avons montré que la règle $M'\sigma_2 \ded r\sigma_2$ est
+  éliminable par \Discard{} dans $\Sigma_2$. Le système $\Sigma_2$
+  n'est donc pas saturé par les règles prioritaires, et la transition
+  suivante de la dérivation est une étape de \Discard{} ($\Sigma_2$
+  étant pré-résolu). Par définition des dérivations standard
+  (point~(3), la règle ajoutée étant la plus récente), cette étape
+  retire la règle $M'\sigma_2 \ded r\sigma_2$ et mène au système
+  \[\Sigma_2' = \Phi\sigma_2;\,\Psi_2 \cup \{N \qded
+  M'\sigma_2\};\,\calC_2;\,\calN_2;\,\sigma_2\] pour une certaine
+  recette $N \preceq M'\sigma_2$ déduisant $r\sigma_2$ dans
+  $\Phi\sigma_2,\calC_2$. Le système $\Sigma_2'$ a ainsi pour règles
+  d'environnement exactement $\Phi\sigma_2$, et pour équations celles
+  de $\Sigma_2$ augmentées de celle qu'enregistre \Discard{}; par
+  hypothèse sur la dérivation, $\Sigma \not\geq \Sigma_2'$. (C'est ici
+  qu'intervient le point~(3) de la définition des dérivations
+  standard: sans lui, la phase de \Discard{} pourrait retirer d'abord
+  une règle de $\Phi\sigma_2$ servant de témoin à la règle ajoutée,
+  et le système finalement atteint n'aurait plus la forme ci-dessus.)
 
-  Dans les deux cas, la règle $M'\sigma_2 \ded r\sigma_2$ est
-  éliminable par \Discard{} à partir de $\Sigma_2$, et elle le reste
-  tant qu'elle est présente. En effet, $\Sigma_2$ étant pré-résolu,
-  les règles appliquées entre $\Sigma_2$ et $\Sigma'$ sont toutes des
-  \Discard{}, qui ne font que retirer des règles d'environnement; et le
-  lemme~\ref{lem:inv_deduc_local} rejoue par un récipient plus petit
-  toute dérivation qu'un tel retrait fait perdre, de sorte que de $N
-  \preceq M'\sigma_2$ dérivant $r\sigma_2$ sans cette règle on tire
-  après chaque étape un $N' \preceq M'\sigma_2$ qui la dérive encore
-  sans elle. Comme $\Sigma'$ est par hypothèse saturé par les règles
-  prioritaires, la dérivation contient donc un premier système
-  $\Sigma_2'$ ne contenant pas cette règle, et
-  \[\Sigma_2' = \Phi_2';\,\Psi_2';\,\calC_2;\,\calN_2;\,\sigma_2\]
-  avec $\Phi_2' \subseteq \Phi\sigma_2$ et $\Psi_2 \subseteq
-  \Psi_2'$, les équations de $\Psi_2' - \Psi_2$ étant celles que les
-  étapes de \Discard{} franchies ont créées. Seules des inégalités sur
-  les composantes de la mesure seront utilisées, de sorte que ces
-  inclusions suffisent --- noter que \Discard{} ne touche ni $\calC$,
-  ni $\calN$, ni $\sigma$.
- 
   Comme nous avons supposé
   $\narr(\Sigma_2)=\narr(\Sigma_1)=\narr(\Sigma)$, on a
   \[(\Phi\sigma_2)^{\calN_2} \subseteq (\Phi_2)^{\calN_2} \subseteq
   (\Phi^\calN)\sigma_2\]
-  % 
+  %
   Par conséquent, \begin{eqnarray*}
     \Nmatch(\Sigma'_2) &\subseteq& \{
     (t'\sigma_2, l') \;|\; (t',l') \in \Nmatch(\Sigma\mu)\}\\
@@ -7516,23 +7656,57 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   et en particulier $\nmatch(\Sigma_2') \leq \nmatch(\Sigma)$.
 
   Si $\nmatch(\Sigma_2') < \nmatch(\Sigma)$, on conclut $\Sigma >_t \Sigma'$.
-  Supposons l'égalité. Dans ce cas, étant donné la définition de
-  $\mu$, cela signifie que pour tout $1 \leq i \leq n$, $t_i$ est une
-  instance $l_i$. Nous avons supposé par convention que dans ce
-  cas-là, $\supp(\mu) \subseteq \var(l_1,\ldots,l_n)$.
-  Ainsi $\Sigma_1$ s'écrit
+  Supposons l'égalité, et montrons que pour tout $1 \leq i \leq n$,
+  $t_i$ est une instance de $l_i$. L'inclusion ci-dessus étant une
+  inclusion dans l'image de $\Nmatch(\Sigma)$ par l'application
+  $(t,l') \mapsto (t\sigma_2,l')$, l'égalité des cardinaux en fait
+  une égalité: tout couple $(t,l') \in \Nmatch(\Sigma)$ a son image
+  dans $\Nmatch(\Sigma_2')$. Or, pour tout $i$, le couple $(t_i,l_i)$
+  satisfait les deux premières conditions de la définition de
+  $\Nmatch(\Sigma)$: $l_i$ est un sous-terme strict de $l$, la
+  décomposition étant propre, et $(M_i \ded t_i) \in \Phi^\calN$. Ce
+  dernier point découle de l'égalité $\narr(\Sigma_1) = \narr(\Sigma)$:
+  dans le cas contraire, le terme $t_i$, qui n'est pas une variable
+  ($\Sigma$ étant saturé par \Discard{}, voir la propriété~(a) de la
+  preuve du lemme~\ref{lem:comp_prio}), appartiendrait à
+  $\Narr(\Sigma)$, tandis que $t_i\mu = l_i\mu \in \calN_1$
+  n'appartient pas à $\Narr(\Sigma_1)$, ce qui contredit
+  $\Narr(\Sigma_1) = \Narr(\Sigma)\mu$ (lemme~\ref{lem:subst_phiN}).
+  Si $t_i$ n'était pas une instance de $l_i$, le couple $(t_i,l_i)$
+  serait donc dans $\Nmatch(\Sigma)$ et son image $(t_i\sigma_2, l_i)
+  = (l_i\mu\sigma_2, l_i)$ dans $\Nmatch(\Sigma_2')$, ce qui est
+  absurde puisque $l_i\mu\sigma_2$ est une instance de $l_i$.
+
+  Chaque $t_i$ étant une instance de $l_i$, la convention sur les
+  unificateurs principaux (sous-section~\ref{subsec:rules_convergent})
+  s'applique: les images de $\mu$ sont des termes construits sur
+  $\var(t_1,\ldots,t_n)$. En particulier, $\var(r\mu, y_1
+  \mu,\ldots,y_p \mu) \subseteq \var(l_1\mu,\ldots,l_n\mu) =
+  \var(t_1\mu,\ldots,t_n\mu) \subseteq \var(t_1,\ldots,t_n)$, et par
+  conséquent $\Nres(\Sigma_1) \subseteq \Nres(\Sigma)$.
+
+  Deux cas se présentent alors. Si $\mu$ ne fixe pas toutes les
+  variables de $\Sigma$, soit $x \in \var(\Sigma) \cap \supp(\mu)$; on
+  a $x \in \var(t_1,\ldots,t_n) \subseteq \Nres(\Sigma)$ (les
+  variables de la règle de réécriture étant fraîches) et, $\mu$ étant
+  idempotent, $x$ n'apparaît dans aucune image de $\mu$ ni dans
+  $\Sigma_1$: l'inclusion $\Nres(\Sigma_1) \subseteq \Nres(\Sigma)$
+  est stricte, et les lemmes~\ref{lem:term_preres}
+  et~\ref{lem:term_discard} donnent $\nres(\Sigma') \leq
+  \nres(\Sigma_2') \leq \nres(\Sigma_1) < \nres(\Sigma)$, d'où $\Sigma
+  >_t \Sigma'$. (C'est ce qui se produit lorsque les $l_i$ partagent
+  une variable sans que les $t_i$ aient de filtre commun.)
+
+  Sinon, $\mu$ fixe toutes les variables de $\Sigma$, c'est-à-dire
+  $\supp(\mu) \subseteq \var(l_1,\ldots,l_n)$, et $\Sigma_1$ s'écrit
   \begin{multline*}
     \Sigma_1 =
     \Phi \cup \{M' \ded r\mu\};\, \Psi \cup \{\forall Z_1,\ldots,Z_q. M \qded M'\};\\
     \calC \cup \{Y_1 \cded y_1\mu,\ldots,Y_p \cded y_p\mu\};\, \calN \cup
     \{l_1\mu,\ldots,l_n\mu\};\, \sigma \mu
   \end{multline*}
-  De plus, $\var(r\mu, y_1 \mu,\ldots,y_n \mu) \subseteq
-  \var(t_1,\ldots,t_n)$ et par conséquent $\Nres(\Sigma_1) \subseteq
-  \Nres(\Sigma)$.
-
   Les lemmes~\ref{lem:term_preres} et~\ref{lem:term_discard}
-  impliquent donc $\nres(\Sigma') \leq \nres(\Sigma_2') \leq
+  impliquent $\nres(\Sigma') \leq \nres(\Sigma_2') \leq
   \nres(\Sigma_1) \leq \nres(\Sigma)$.
 
   À nouveau, on peut supposer l'égalité sans perte de généralité. Dans
@@ -7558,27 +7732,22 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
     y_1\mu,\ldots,Y_p \cded y_p\mu\})$.
   \end{itemize}
   Par stratification de
-  $\Sigma$ et comme $\var(y_1 \mu,\ldots,y_n \mu) \subseteq
-  \var(t_1,\ldots,t_n)$, le deuxième point implique
+  $\Sigma$ et comme $\var(y_1 \mu,\ldots,y_p \mu) \subseteq
+  \var(t_1,\ldots,t_n)$, le dernier point implique
   $\var^1(\calC) = \var^1(\calC'_0) \subseteq
   \var^1(\calC_2) \subseteq \var^1(\calC)$. Autrement dit, comme
   $\calC_2$ est pré-résolu, $\calC_1'=\emptyset$ ou encore
   $\calC_2=\calC\rho$. On obtient ainsi
   \begin{multline*}
     \Sigma_2 = (\Phi \cup \{M'\ded r\mu\})\rho;\;\Psi\rho \cup
-    \{(\forall Z_1,\ldots,Z_q. M \qded M')\rho\};\,\\\calC\rho;\;\calN
-    \cup \{ \{l_1\mu,\ldots,l_n\mu \}\rho;\;\sigma\rho
+    \{(\forall Z_1,\ldots,Z_q. M \qded M')\rho\};\,\\\calC\rho;\;\calN\rho
+    \cup \{l_1\mu,\ldots,l_n\mu \}\rho;\;\sigma\rho
   \end{multline*}
   et par conséquent
-  \begin{equation*}
-    \Sigma_2' = \Phi\rho;\,\Psi_2';\,\calC\rho;\,\calN \cup \{
+  \begin{multline*}
+    \Sigma_2' = \Phi\rho;\,\Psi\rho \cup \{(\forall Z_1,\ldots,Z_q. M
+    \qded M')\rho,\; N \qded M'\rho\};\,\\\calC\rho;\,\calN\rho \cup
     \{l_1\mu,\ldots,l_n\mu \}\rho;\,\sigma\rho
-  \end{equation*}
-  où \begin{multline*}
-    \Psi_2 \cup \{(\forall Z_1,\ldots,Z_q. M \qded M')\rho\}
-    \subseteq
-    \Psi_2' \\ \subseteq \Psi_2 \cup \{(\forall Z_1,\ldots,Z_q. M \qded
-    M')\rho, \; N \qded M'\rho\}
   \end{multline*}
 
   Comme $\rho|_{\var(\Sigma)}$ est un renommage, on en déduit
@@ -7590,26 +7759,37 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \qadd(\Sigma)$ et $\Sigma >_t \Sigma'$.
 
   Dans le cas contraire, $\qadd(\Sigma_2') = \qadd(\Sigma)$ implique
-  $(\forall Z_1,\ldots,Z_q. M \qded M')\rho \in \Psi\rho$ et (le cas échéant)
-  $(N \qded M'\rho) \in \Psi\rho$ --- toute équation créée par une
-  étape de \Discard{} franchie étant déjà dans $\Psi\rho$, faute de
-  quoi $\qadd$ aurait strictement décru --- d'où finalement
-  \[\Sigma_2' = \Phi_2';\,\Psi\rho;\,\calC\rho;\,\calN\rho;\,\sigma\rho
-  \qquad \text{avec } \Phi_2' \subseteq \Phi\rho\]
+  $(\forall Z_1,\ldots,Z_q. M \qded M')\rho \in \Psi\rho$ et
+  $(N \qded M'\rho) \in \Psi\rho$ --- ces deux équations étant
+  ajoutables, $\qadd$ aurait strictement décru si l'une d'elles
+  n'était pas déjà dans $\Psi\rho$ --- d'où finalement
+  \[\Sigma_2' = \Phi\rho;\,\Psi\rho;\,\calC\rho;\,\calN_2';\,\sigma\rho
+  \qquad \text{avec } \calN\rho \subseteq \calN_2' = \calN\rho \cup
+  \{l_1\mu,\ldots,l_n\mu\}\rho\]
+  et $\sigma_2'|_\calY = (\sigma\rho)|_\calY = \sigma|_\calY\,\rho$.
 
   Sachant que $\var^*(\Sigma) \subseteq \var(\Sigma)$, si le renommage
   $\rho|_{\var^*(\Sigma)}$ est bien formé inversible, alors $\Sigma
-  \geq \Sigma_2'$; contradiction. Sinon, il existe $Y \in
-  \var^*(\Sigma)$ tel que $\ar(Y\rho) < \ar(Y)$. Par conséquent, en
-  utilisant le
+  \geq \Sigma_2'$ par définition de $\geq$; contradiction. Sinon, il
+  existe $Y \in \var^*(\Sigma)$ tel que $\ar(Y\rho) < \ar(Y)$. Or,
+  d'après la forme de $\Sigma_2'$, on a $\var^*(\Sigma_2') \subseteq
+  \var^*(\Sigma)\rho$ (les variables des $l_i\mu\rho = t_i\rho$ sont
+  celles de $\Phi\rho$), $\rho$ est injective sur $\var^*(\Sigma)$ et
+  n'augmente aucune arité ($\rho|_{\var(\Sigma)}$ est un renommage
+  bien formé): la somme des arités sur $\var^*(\Sigma_2')$ est donc au
+  plus celle sur $\var^*(\Sigma)$, et strictement inférieure puisque
+  l'arité de $Y$ décroît. Par conséquent, en utilisant le
   lemme~\ref{lem:term_discard}% , et le fait que $\Sigma$ et
-%   $\Sigma_1$ sont pré-résolus, 
+%   $\Sigma_1$ sont pré-résolus,
   \[\sar(\Sigma') \leq \sar(\Sigma_2')
   < \sar(\Sigma)\]
   et finalement $\Sigma >_t \Sigma'$.
-  
+
   \medskip \case{\Contextb{2}.} Le cas de {\Contextb{2}} est similaire
-  à celui de {\Contextb{1}} (la discussion sur $\ell(\Sigma')$ en moins).
+  à celui de {\Contextb{1}} (la discussion sur $\ell(\Sigma')$ et
+  l'élimination de la règle ajoutée en moins; le cas où $\mu$ ne fixe
+  pas toutes les variables de $\Sigma$ se traite de même par la
+  cinquième composante).
 % Avec les notations de la règle, la
 %   transition s'écrit:
 %   \begin{multline*}
@@ -7637,17 +7817,35 @@ accessibles par les dérivations standard.
   que $\Sigma_0 \Longrightarrow^* \Sigma$ par une dérivation standard
   est fini.
 
-  De plus, il existe une fonction polynomiale $f$ ne dépendant que de
-  $\calR$ telle que pour tout $\Sigma$ obtenu de cette manière,
-  $|\Sigma|_{\st}^1 \leq f( |\Sigma_0|_{\st}^1)$.
+  De plus, pour tout $\Sigma$ obtenu de cette manière,
+  $|\Sigma|_{\st}^1 \leq |\Sigma_0|_{\st}^1 + n\,|\calR|_{\st}$, où
+  $n$ est le nombre de phases de la dérivation (une règle principale
+  suivie des règles prioritaires jusqu'à saturation) faisant
+  décroître l'une des cinq premières composantes de la mesure $m_t$.
 \end{prop}
 \begin{dem}
   À partir du lemme~\ref{lem:term_princ}, sachant que les règles
   prioritaires terminent, et que l'ordre $>_t$ est bien fondé, on en
-  déduit la terminaison des dérivations standard. Comme le nombre de
-  successeurs d'un système (modulo renommage) par les règles est fini,
-  on obtient par le lemme de König que le nombre de systèmes
-  accessibles par de telles dérivations est fini.
+  déduit la terminaison des dérivations standard.
+
+  Le nombre de successeurs d'un système $\Sigma$ par une phase,
+  modulo renommage~$\equiv$, est fini: une fois choisis la règle
+  principale, le terme ou la contrainte de $\Sigma$ sur lesquels elle
+  porte, la règle de réécriture de $\calR$ (fini) et sa décomposition
+  (en nombre fini), le système obtenu est déterminé au renommage près
+  des variables fraîches introduites, les unificateurs principaux
+  étant uniques à renommage près; et il en va de même de chaque
+  règle prioritaire. Ceci suppose que les variables fraîches sont
+  prises hors des variables réservées ($\calY$, $X^*$, $Y^*$ et les
+  variables des règles de $\calR$), conformément aux conventions de la
+  section~\ref{sec:proc_decision}: deux successeurs différant par le
+  choix d'une variable réservée ne seraient pas équivalents modulo
+  $\equiv$. Une relation bien fondée et à branchement fini n'atteint
+  qu'un nombre fini de points à partir d'un point donné ---~par
+  induction bien fondée, l'ensemble des points accessibles depuis
+  $\Sigma$ est la réunion de $\{\Sigma\}$ et des ensembles accessibles
+  depuis ses successeurs, en nombre fini~--- d'où la finitude du
+  nombre de systèmes accessibles, sans recours au lemme de König.
 
   Par ailleurs, le lemme~\ref{lem:term_princ} montre que seules les
   instances de règles principales faisant décroître les cinq premières
@@ -7658,15 +7856,35 @@ accessibles par les dérivations standard.
     \nres(\Sigma))
   \end{equation*}
   sont susceptibles d'augmenter la taille au premier ordre $|\Sigma|^1_{\st}$ des
-  systèmes $\Sigma$, ce d'au plus $|\calR|_{\st}$.
-
-  Étant donné que, chacune de ces composantes est elle-même bornée
-  polynomialement par $|\Sigma|^1_{\st}$, et que les règles
-  prioritaires n'augmentent pas $|\Sigma|^1_{\st}$, on en déduit
-  qu'une dérivation standard à partir de $\Sigma_0$ conduit à des
-  systèmes accessibles de taille polynomiale au premier ordre dans
-  $|\Sigma_0|^1_{\st}$.
+  systèmes $\Sigma$, ce d'au plus $|\calR|_{\st}$, et que les règles
+  prioritaires n'augmentent pas $|\Sigma|^1_{\st}$
+  (lemmes~\ref{lem:term_preres} et~\ref{lem:term_discard}); d'où la
+  seconde partie de l'énoncé.
 \end{dem}
+
+\begin{rem}
+  Une version antérieure de cette proposition affirmait de plus
+  l'existence d'une fonction polynomiale $f$, ne dépendant que de
+  $\calR$, telle que $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$
+  pour tout système $\Sigma$ accessible par une dérivation standard,
+  au motif que chacune des cinq premières composantes de la mesure est
+  bornée polynomialement par $|\Sigma|^1_{\st}$. Cet argument ne
+  conclut pas: il borne le nombre $n$ de phases par un polynôme en la
+  taille du système \emph{courant}, laquelle croît avec $n$, et une
+  inéquation de la forme $|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} +
+  P(|\Sigma|^1_{\st})\,|\calR|_{\st}$ ne borne pas $|\Sigma|^1_{\st}$.
+  Seules les deux premières composantes sont bornées en fonction de
+  $\Sigma_0$, car elles ne croissent jamais au cours d'une dérivation
+  standard: le nombre de phases les faisant décroître est au plus
+  $\narr(\Sigma_0) + \cfun(\Sigma_0)$. La cinquième composante croît
+  au contraire à chaque règle principale important les variables
+  d'une règle de réécriture (\Narrowing{}, \Constrain{},
+  \Contextb{\{1,2\}}), et les troisième et quatrième ne sont bornées
+  qu'à première composante fixée. La borne polynomiale
+  $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$ reste donc à
+  établir; la section~\ref{sec:algo_NP}, qui en dépend, l'énonce
+  explicitement comme hypothèse.
+\end{rem}
 
 \section{Obtention d'un algorithme NP} \label{sec:algo_NP}
 
@@ -7675,8 +7893,22 @@ Les résultats obtenus (propositions~\ref{prop:correction},
 déjà un algorithme de décision pour la satisfiabilité et la
 S-équiva\-lence (positive), consistant à parcourir les systèmes de
 contraintes accessibles par une dérivation standard à partir de chaque
-système initial, et à appliquer le critère du
-lemme~\ref{prop:syst_resolus}.
+système initial, et à appliquer le critère de la
+proposition~\ref{prop:syst_resolus}.
+
+Les bornes de complexité de cette section reposent sur l'hypothèse
+suivante, que la preuve de terminaison n'établit pas (voir la remarque
+suivant la proposition~\ref{prop:terminaison}):
+\begin{quote}
+  (P)~il existe une fonction polynomiale $f$, ne dépendant que de
+  $\calR$, telle que $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$
+  pour tout système initial $\Sigma_0$ et tout système $\Sigma$
+  accessible depuis $\Sigma_0$ par une dérivation standard.
+\end{quote}
+La proposition~\ref{prop:terminaison} ramène~(P) à une borne
+polynomiale sur le nombre de phases d'une dérivation standard qui font
+décroître l'une des cinq premières composantes de la mesure de
+terminaison.
 
 Toutefois, la procédure décrite ne permet pas de conclure directement
 que le problème de la S-équivalence est dans co-NP\@. En effet, on remarque
@@ -7770,16 +8002,23 @@ chapitre dans la proposition suivante.
   alors il existe une dérivation standard allant de $\Sigma$ vers un
   système résolu $\Sigma' = \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$.% telle que $\theta_0 \models \Sigma'$.
 
-  Par l'analyse de la terminaison (proposition~\ref{prop:terminaison}),
-  on a $|\Sigma'|^1_{\st} \leq f(|\Sigma|^1_{\st})$ pour une certain
-  fonction polynomiale $f$ ne dépendant que de $\calR$. D'après la
-  construction donnée dans la preuve de la
-  proposition~\ref{prop:syst_resolus}, on en déduit l'existence de
-  $\theta_1$ et $\lambda_1$ tels que $\theta_1,\lambda_1 \models \Sigma'$ et
-  \[|\!\var^1(\Sigma)\,\lambda_1|_{\st} =
-  |\!\var^1(\Sigma)\,\sigma'|_{\st} \leq |\Sigma'|^1_{\st} \leq
-  f(|\Sigma|^1_{\st})\]
-  % 
+  Par l'hypothèse~(P), on a $|\Sigma'|^1_{\st} \leq
+  f(|\Sigma|^1_{\st})$ pour une certaine fonction polynomiale $f$ ne
+  dépendant que de $\calR$. D'après la construction donnée dans la
+  preuve de la proposition~\ref{prop:syst_resolus} (point~1), on en
+  déduit l'existence de $\theta_1$ et $\lambda_1$ tels que
+  $\theta_1,\lambda_1 \models \Sigma'$ et
+  \[|\!\var^1(\Sigma)\,\lambda_1|_{\st} \leq
+  |\!\var^1(\Sigma)\,\sigma'|_{\st} + \card(\var^1(\Sigma)) \leq
+  |\Sigma'|^1_{\st} + \card(\var^1(\Sigma)) \leq
+  f(|\Sigma|^1_{\st}) + |\Sigma|\]
+  En effet, $\lambda_1$ coïncide avec $\sigma'$ sur les variables que
+  celle-ci résout et envoie les autres sur des constantes libres: son
+  graphe de sous-termes est l'image de celui de $\sigma'$, augmenté
+  d'au plus une constante par variable; et les valeurs de $\sigma'$
+  sont des sommets de $\Sigma'$ par définition de la représentation
+  des systèmes (section~\ref{sec:terminaison}).
+  %
   Par la propriété de correction (proposition~\ref{prop:correction}),
   on obtient $\theta_1,\lambda \models^\sharp \Sigma$ pour un certain
   $\lambda$ tel que
@@ -7787,7 +8026,18 @@ chapitre dans la proposition suivante.
 
   Les conditions supplémentaires sur les symboles de
   $\lambda|_{\var^1(\Sigma)}$ découlent de la définition des règles et de
-  la construction de $\lambda|_{\var^1(\Sigma)}$.
+  la construction de $\lambda|_{\var^1(\Sigma)}$: les termes du
+  premier ordre des systèmes accessibles (membres droits des règles et
+  des contraintes, termes de $\calN$, valeurs de $\sigma$) ne
+  comportent que des symboles de $\Sigma$ et de $\calR$, car
+  \Narrowing{} et \Contextb{\{1,2\}} y écrivent des sous-termes des
+  règles de $\calR$, les autres règles n'y écrivent que des termes
+  déjà présents, et les unificateurs principaux ne créent pas de
+  symboles; les constantes libres sont celles introduites par la
+  construction de $\lambda_1$. Notons que la même propriété est fausse
+  des recettes: \Discard{} enregistre une recette $N$ arbitraire,
+  pouvant comporter des symboles publics absents de $\Sigma$ et de
+  $\calR$; mais $\lambda|_{\var^1(\Sigma)}$ ne lit pas les recettes.
 
 %  La réciproque est claire.
 
@@ -7810,7 +8060,7 @@ chapitre dans la proposition suivante.
   \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ telle que $\theta_0 \models
   \Sigma$.
 
-  À nouveau par l'analyse de la terminaison (proposition~\ref{prop:terminaison}),
+  À nouveau par l'hypothèse~(P),
   on a $|\Sigma|^1_{\st} \leq f(|\Sigma_1|^1_{\st})$. De plus, soit
   $\theta$ et $\lambda$ la solution canonique de $\Sigma$ construite
   dans la preuve de la proposition~\ref{prop:syst_resolus}
@@ -7954,7 +8204,9 @@ substantielle.\footnote{On peut observer à titre indicatif que les
   sortes, les symboles privés et les membres droits de règle $l
   \rightarrow r$ non constants ne posent pas de difficultés
   particulières dans les preuves de %décidabilité de
-  ce chapitre.}
+  ce chapitre, à ceci près que la preuve de terminaison requiert que
+  les membres droits clos des règles de $\calR$ soient des termes
+  publics (hypothèse~(H) de la section~\ref{sec:terminaison}).}
 %
 Pour les besoins de l'analyse de complexité, nous admettons donc ce
 résultat tel qu'il est énoncé ici.
