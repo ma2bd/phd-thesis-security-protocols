@@ -1830,6 +1830,47 @@ theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : 
 
 end PreData
 
+section DiscardStep
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **Any `Discard` step keeps the solution and the measure**: the step's three premises at a
+position (`XDiscardable`), plus `comp_discard`'s side condition that the removed recipe, if a
+variable, is not one the replacing recipe mentions — vacuous for a recipe that is not a variable.
+The construction asks for one fresh variable, and the invariant travels by `XPhaseOk.discard`. -/
+theorem exists_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {M₀ N : Term S α τ₀} {t₀ : Val S α ι τ₀} (hdec : Γ = Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+    (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hN : XDiscardable Γ₁ M₀ t₀ Γ₂ N)
+    (hM₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∉ N.varFinset) :
+    ∃ rc' : Subst S α α, XPhaseOk (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' ∧
+      RcOk rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
+      XSatBy E R false rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
+      MeasLe R (measOf R rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂)) (measOf R rc lv Γ) ∧
+      rFun (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂)) (tMulti R lv Γ) ∧
+      ∀ (k : ℕ) (Ψ : XSystem S α ι),
+        (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+          (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ) →
+        ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ →
+          rStar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv
+            (xFactsBelow (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) k)
+            ((Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂).filter XItem.isEqn) u = ∅ := by
+  subst hdec
+  obtain ⟨hded, hopen, hprec⟩ := hN
+  -- the construction asks for one fresh variable
+  obtain ⟨X₀, hX₀⟩ := exists_fresh_sigma (xVars_finite (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) τ₀
+  obtain ⟨-, rc', hrc', hsat', hle, hr, hmaxpar, havoid', htr⟩ :=
+    comp_discard (X₀ := X₀) hinv.wf hinv.strat hrc hX₀ hopen hprec hM₀ hded hinv.avoids
+      (rFinite_all i₀ _ rc lv) (fun rc'' => rFinite_all i₀ _ rc'' lv) hsat
+  exact ⟨rc', hinv.discard hded hopen hprec hmaxpar havoid', hrc', hsat', hle, hr,
+    MultiLe.of_le tMulti_le_discard,
+    fun k Ψ hΨ υ u hu => Set.subset_eq_empty (htr k Ψ hΨ υ u) (by rw [hu, Set.image_empty])⟩
+
+end DiscardStep
+
 section PrioStep
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
@@ -1837,9 +1878,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingl
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **A rule whose value is a variable is one `Discard` removes**, keeping the solution and the
-measure: the data of `exists_discard_data` is what `comp_discard` reads, and the invariant travels
-by `XPhaseOk.discard`. With the dispatch of the three pre-resolution rules this is the whole
-priority phase's step. -/
+measure: the data of `exists_discard_data` is what the step reads. With the dispatch of the three
+pre-resolution rules this is the whole priority phase's step. -/
 theorem exists_prio_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {M₀ : Term S α τ₀} {x₀ : α τ₀}
     (hdec : Γ = Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
@@ -1855,20 +1895,14 @@ theorem exists_prio_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} 
         ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ →
           rStar Δ rc' lv (xFactsBelow Δ k) (Δ.filter XItem.isEqn) u = ∅ := by
   obtain ⟨X, hX, hN, hprec, hM₀⟩ := exists_discard_data hdec hinv.wf hinv.strat hpre
-  subst hdec
-  -- the construction asks for one fresh variable
-  obtain ⟨X₀, hX₀⟩ := exists_fresh_sigma
-    (xVars_finite (Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)) τ₀
-  -- and the constraint is the fact the step reads
+  -- the constraint is the fact the step reads
   have hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) (Term.var X : Term S α τ₀)
       (fun _ => Term.var x₀ : Val S α ι τ₀) :=
     .fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨X, rfl, List.mem_append_left _ hX⟩))
-  obtain ⟨-, rc', hrc', hsat', hle, hr, hmaxpar, havoid', htr⟩ :=
-    comp_discard (X₀ := X₀) hinv.wf hinv.strat hrc hX₀ hN hprec hM₀ hded hinv.avoids
-      (rFinite_all i₀ _ rc lv) (fun rc'' => rFinite_all i₀ _ rc'' lv) hsat
-  exact ⟨_, rc', .mk hded hN hprec, hinv.discard hded hN hprec hmaxpar havoid', hrc',
-    hsat', hle, hr, MultiLe.of_le tMulti_le_discard,
-    fun k Ψ hΨ υ u hu => Set.subset_eq_empty (htr k Ψ hΨ υ u) (by rw [hu, Set.image_empty])⟩
+  obtain ⟨rc', hinv', hrc', hsat', hle, hr, ht, htr⟩ :=
+    exists_step_discard i₀ hdec hinv hrc hsat ⟨hded, hN, hdec ▸ hprec⟩ hM₀
+  exact ⟨_, rc', hdec ▸ XDiscardStep.mk hded hN (hdec ▸ hprec), hinv', hrc', hsat', hle, hr, ht,
+    htr⟩
 
 end PrioStep
 
@@ -1887,9 +1921,29 @@ end DiscardPhase
 
 section PrioResolved
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A pre-resolved system carries the phase's data for free**: it leaves nothing not pre-resolved,
+so every condition the data asks of the class is vacuous, the equations are its own and nothing is
+excused. This is the observation the `Discard` phase makes at each of its steps. -/
+theorem xPreRun_of_preResolved {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} {Δ : XSystem S α ι}
+    {rc : Subst S α α} (hinv : XPhaseOk Δ rc) (hpre : XPreResolved Δ) :
+    XPreRun P k Δ rc lv b := by
+  have hnps : xNps Δ = ∅ := xNps_eq_empty_of_preResolved hpre
+  refine ⟨Δ.filter XItem.isEqn, none, ⟨xEqnsOk_self hinv.toteqn, hinv.tot.but,
+    by simp [XAwayOk], ?_, fun hc => absurd hpre hc, ?_⟩, fun _ => rfl⟩
+  · intro p hp
+    obtain ⟨t, -, hc | ⟨x, -, q, hq, -⟩⟩ := mem_xVnps.mp hp
+    · rw [hnps] at hc
+      exact absurd hc (Set.notMem_empty _)
+    · rw [hnps] at hq
+      exact absurd hq (Set.notMem_empty _)
+  · intro q hq
+    rw [hnps] at hq
+    exact absurd hq (Set.notMem_empty _)
+
+variable [Fintype ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
+  {rc : Subst S α α}
 
 /-- **Saturated for the priority rules** (Table 4.3): pre-resolved, and no environment rule the
 procedure has published asks for a bare variable — `lem:comp_prio`'s property (a). The second
@@ -1906,7 +1960,8 @@ where no published rule asks for a bare variable — `lem:comp_prio`'s property 
 solution, the invariant, the class and the measure in both its readings. The induction is on the
 number of environment rules, §4.1.3's own line for the rule, and pre-resolvedness survives
 (`xPreResolved_discard`), so the phase this follows is not undone — which is also why the class
-costs nothing here: a pre-resolved system leaves nothing not pre-resolved. -/
+costs nothing here: a pre-resolved system leaves nothing not pre-resolved
+(`xPreRun_of_preResolved`). -/
 theorem exists_discarded_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop}
     (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ)
     (hrc : RcOk rc Γ)
@@ -1937,24 +1992,41 @@ theorem exists_discarded_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k :
   obtain ⟨Δ, rc₁, hstep, hinvΔ, hrcΔ, hsatΔ, hleΔ, hrΔ, htΔ, htrΔ⟩ :=
     exists_prio_step_discard i₀ hdec hinvΘ hpreΘ hrcΘ hsatΘ
   have hpreΔ : XPreResolved Δ := xPreResolved_discard hstep hpreΘ
-  -- a pre-resolved system leaves nothing not pre-resolved, so the class and the levels are free
-  have hnpsΔ : xNps Δ = ∅ := xNps_eq_empty_of_preResolved hpreΔ
-  have hdataΔ : XPreRun P k Δ rc₁ lv b := by
-    refine ⟨Δ.filter XItem.isEqn, none, ⟨xEqnsOk_self hinvΔ.toteqn, hinvΔ.tot.but,
-      by simp [XAwayOk], ?_, fun hc => absurd hpreΔ hc, ?_⟩, fun _ => rfl⟩
-    · intro p hp
-      obtain ⟨t, -, hc | ⟨x, -, q, hq, -⟩⟩ := mem_xVnps.mp hp
-      · rw [hnpsΔ] at hc
-        exact absurd hc (Set.notMem_empty _)
-      · rw [hnpsΔ] at hq
-        exact absurd hq (Set.notMem_empty _)
-    · intro q hq
-      rw [hnpsΔ] at hq
-      exact absurd hq (Set.notMem_empty _)
   obtain ⟨Λ, rc₂, hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hdataΛ, hleΛ, hrΛ, htΛ⟩ :=
-    ih Δ (xKnowSize_of_xDiscardStep hstep) rc₁ hinvΔ hpreΔ hrcΔ hsatΔ hdataΔ
+    ih Δ (xKnowSize_of_xDiscardStep hstep) rc₁ hinvΔ hpreΔ hrcΔ hsatΔ
+      (xPreRun_of_preResolved hinvΔ hpreΔ)
   exact ⟨Λ, rc₂, XDiscardStar.head hstep hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hdataΛ,
     MeasLe.trans hleΛ hleΔ, le_trans hrΛ hrΔ, MultiLe.trans htΛ htΔ⟩
+
+/-- **The `Discard` phase respecting clause (3) at a cut**: if the rule standing at the cut has a
+non-variable recipe and can be removed, it is removed first — by `exists_step_discard`, the side
+condition being vacuous — and the phase runs from there; otherwise the phase is the one above. The
+run comes out as an `XPolicyRun`, which is what a standard derivation's `Context-1` phase records,
+and the invariant, the class, the solution and the measure travel as before. -/
+theorem exists_discarded_policy (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} (kc : ℕ)
+    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPolicyRun kc Γ Λ ∧ XPrioResolved Λ ∧
+      XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  classical
+  by_cases hcut : ∃ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ)
+      (N : Term S α τ), Γ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = kc ∧
+        (∀ y : α τ, M ≠ Term.var y) ∧ XDiscardable Λ₁ M t Λ₂ N
+  · obtain ⟨Λ₁, Λ₂, τ, M, t, N, hdec, hlen, hnv, hN⟩ := hcut
+    obtain ⟨rc₁, hinv₁, hrc₁, hsat₁, hle₁, hr₁, ht₁, -⟩ :=
+      exists_step_discard i₀ hdec hinv hrc hsat hN fun y hy => absurd hy (hnv y)
+    have hpre₁ : XPreResolved (Λ₁ ++ XItem.eqn [] N M :: Λ₂) :=
+      xPreResolved_discard (hdec ▸ hN.toStep) hpre
+    obtain ⟨Λ, rc₂, hrun, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂⟩ :=
+      exists_discarded_of_preData i₀ _ rc₁ hinv₁ hpre₁ hrc₁ hsat₁
+        (xPreRun_of_preResolved hinv₁ hpre₁)
+    exact ⟨Λ, rc₂, xPolicyRun_of_step hdec hlen hN hrun, hres, hinv₂, hrc₂, hsat₂, hdata₂,
+      MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁⟩
+  · obtain ⟨Λ, rc', hrun, hres, hinv', hrc', hsat', hdata', hle, hr, ht⟩ :=
+      exists_discarded_of_preData i₀ Γ rc hinv hpre hrc hsat hdata
+    exact ⟨Λ, rc', xPolicyRun_of_not hcut hrun, hres, hinv', hrc', hsat', hdata', hle, hr, ht⟩
 
 /-- **The same phase at a system that is already pre-resolved**, which is the one the thesis opens
 a derivation with: "étant donné un système initial (et donc pré-résolu) `Σ₀`, la seule règle
@@ -1967,21 +2039,9 @@ theorem exists_discarded_of_preResolved (i₀ : ι) (Γ : XSystem S α ι) (rc :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
       XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) := by
-  have hnps : xNps Γ = ∅ := xNps_eq_empty_of_preResolved hpre
-  have hdata : XPreRun (fun _ => True) 0 Γ rc lv True := by
-    refine ⟨Γ.filter XItem.isEqn, none, ⟨xEqnsOk_self hinv.toteqn, hinv.tot.but,
-      by simp [XAwayOk], ?_, fun hc => absurd hpre hc, ?_⟩, fun _ => rfl⟩
-    · intro p hp
-      obtain ⟨t, -, hc | ⟨x, -, q, hq, -⟩⟩ := mem_xVnps.mp hp
-      · rw [hnps] at hc
-        exact absurd hc (Set.notMem_empty _)
-      · rw [hnps] at hq
-        exact absurd hq (Set.notMem_empty _)
-    · intro q hq
-      rw [hnps] at hq
-      exact absurd hq (Set.notMem_empty _)
   obtain ⟨Λ, rc', hrun, hres, hinvΛ, hrcΛ, hsatΛ, -, hle, -, -⟩ :=
-    exists_discarded_of_preData i₀ Γ rc hinv hpre hrc hsat hdata
+    exists_discarded_of_preData i₀ Γ rc hinv hpre hrc hsat
+      (xPreRun_of_preResolved (P := fun _ => True) (k := 0) (b := True) hinv hpre)
   exact ⟨Λ, rc', hrun, hres, hinvΛ, hrcΛ, hsatΛ, hle⟩
 
 end PrioResolved
@@ -2097,6 +2157,33 @@ theorem exists_prioResolved_seq_of_preData (i₀ : ι) {P : SVal S α ι → Pro
     exists_preResolved_of_preData i₀ hP Γ rc hinv hrc hsat hdata hrefl hhead hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂⟩ :=
     exists_discarded_of_preData i₀ Λ₁ rc₁
+      ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
+  exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
+    fun hb => ⟨MeasLe.trans hle₂ (hmeas₁ hb).1, le_trans hr₂ (hmeas₁ hb).2⟩,
+    MultiLe.trans ht₂ ht₁⟩
+
+/-- **The same, with the `Discard` phase respecting clause (3) at a cut** — the priority phase a
+`Context-1` step opens, the cut being the one the step inserted its block at. -/
+theorem exists_prioResolved_seq_policy (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop}
+    (kc : ℕ) (hP : SubClosed i₀ P) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hdata : XPreRun P k Γ rc lv b)
+    (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
+    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
+      XPolicyRun kc Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
+      XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
+      (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
+        rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hmeas₁, ht₁⟩ :=
+    exists_preResolved_of_preData i₀ hP Γ rc hinv hrc hsat hdata hrefl hhead hspec
+  obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂⟩ :=
+    exists_discarded_policy i₀ kc Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
   exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
     fun hb => ⟨MeasLe.trans hle₂ (hmeas₁ hb).1, le_trans hr₂ (hmeas₁ hb).2⟩,

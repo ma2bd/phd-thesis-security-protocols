@@ -888,7 +888,12 @@ it (`xAwayOk_context₁`), and the `Rfun*` transfer is read over the frame that 
 
 So the phase runs at `b := False` and is carried by the measure's **first** component alone, the
 third being free to rise there — and that is all the statement needs, the step's own drop being in
-`tMulti`. -/
+`tMulti`.
+
+The `Discard` run respects **clause (3)** at the cut `k₁` the caller names (`XPolicyRun`,
+`exists_prioResolved_seq_policy`): the rule standing there is discarded first when it can be. The
+covering `MCov₁` is indexed by that cut so that what is reported of the step carries the position
+the clause is read at, and the phase is reported through `hstdPhase` with the run in that form. -/
 theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : Subst S α α}
     {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {k : ℕ} {ν₀ : S.Srt} {M₀ : Term S α ν₀}
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hstep : XContext₁Step R Γ Δ)
@@ -907,15 +912,15 @@ theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
     (hlt : MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ))
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hcov : MCov Γ Δ)
+    {PCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
+    {k₁ : ℕ} {MCov₁ : ℕ → XSystem S α ι → XSystem S α ι → Prop} (hcov : MCov₁ k₁ Γ Δ)
     (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
     (hpreHead : ∀ {Θ Δ' Λ : XSystem S α ι}, XStep Θ (some Δ') → PCov Θ Δ' → PRun Δ' Λ →
       PRun Θ Λ)
     (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
       PreCovSpec Θ lv₂ QP PCov)
-    (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XPreResolved Γ' → XMainStep R Γ' Θ →
-      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ →
+    (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι} {k : ℕ}, XPreResolved Γ' → XMainStep R Γ' Θ →
+      ¬ XDiscardStep Γ' Θ → MCov₁ k Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XPolicyRun k Λ₁ Λ →
       Std Γ' Λ) :
     ∃ (Λ : XSystem S α ι) (rc₂ : Subst S α α) (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ Std Γ Λ ∧ XPhaseOk Λ rc₂ ∧ XPrioResolved Λ ∧ RcOk rc₂ Λ ∧
@@ -932,12 +937,12 @@ theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
     · exact normal_of_mem_xNps hsat' hinvΔ.nps
         (fun u _ j l => by rw [Subsingleton.elim j l]) hq i
   obtain ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, -, ht₂⟩ :=
-    exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
+    exists_prioResolved_seq_policy i₀ k₁ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
       (fun _ hrun' hpre' => hstep.totStratSys hinv.wf hinv.strat hinv.tot hrun' hpre')
       (fun _ hrun' hpre' => hstep.totStratEqns hinv.wf hinv.strat hinv.tot hinv.toteqn hrun'
         hpre')
       hpreRefl hpreHead (hpreSpec lv')
-  exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc,
+  exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc.toStar,
     hstdPhase hpre.pre hstep.toMainStep (not_discardStep_of_context₁Step hstep) hcov
       hrunc hpre₁ hdisc, hinv₂, hres,
     hrc₂, hsat₂, measLt_of_t (ht₂.trans_lt hlt)⟩
@@ -1138,9 +1143,10 @@ theorem xContextPhase_of_data {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
       (fun hpre' hstep' hnd' _ hrun' hres' hdisc' =>
         hstdPhase hpre' hstep' hnd' hrun' hres' hdisc')
   · exact exists_phase_of_context₁ i₀ hinv₀ hpre hstep₁ hlevels havoids harity hbut haway htr
-      hrc' hsat' hlt hempty₀ (MCov := fun _ _ => True) trivial hpreRefl hpreHead hpreSpec
+      hrc' hsat' hlt hempty₀ (k₁ := 0) (MCov₁ := fun _ _ _ => True) trivial hpreRefl hpreHead
+      hpreSpec
       (fun hpre' hstep' hnd' _ hrun' hres' hdisc' =>
-        hstdPhase hpre' hstep' hnd' hrun' hres' hdisc')
+        hstdPhase hpre' hstep' hnd' hrun' hres' hdisc'.toStar)
 
 /-- **`lem:comp_prio`, assembled, with what the phase reports**: a satisfied system saturated for
 the four priority rules and not resolved admits a phase of a standard derivation that keeps the

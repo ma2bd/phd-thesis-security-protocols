@@ -1385,6 +1385,26 @@ theorem context₁AtData_prem [Subsingleton ι] {R₀ : RuleList S α} {fuel : N
       obtain ⟨rfl, rfl, rfl⟩ := h
       exact ⟨σ, rfl, rfl, rfl, context₁Prem_of_ok hR hcs hu htests⟩
 
+/-- **And the data twin lists the step at the cut it was made at.** -/
+theorem exists_mem_context₁AtData_of_mem {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+    {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
+    {Δ : XSystem S α ι} (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs) :
+    ∃ it : XItem S α ι, (Γ₁, it, Δ) ∈ context₁AtData fuel R₀ Γ₁ Γ₂ d r cs := by
+  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
+  | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
+  | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [context₁At_success hu] at h
+    rw [context₁AtData_success hu]
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htests =>
+      rw [List.mem_singleton] at h
+      subst h
+      split
+      case isTrue => exact ⟨_, List.mem_singleton_self _⟩
+      case isFalse hc => exact absurd htests hc
+
 /-- **The enumerator with the search's data**, over the same cuts, rules, decompositions and
 choices as `stepContext₁`. -/
 def stepContext₁Data (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) :
@@ -1409,6 +1429,23 @@ theorem mem_stepContext₁_of_data {fuel : Nat} {R₀ : RuleList S α} {Γ c₁ 
   obtain ⟨cs, hcs, h⟩ := h
   exact List.mem_flatMap.mpr ⟨c, hc, List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
     List.mem_flatMap.mpr ⟨cs, hcs, mem_context₁At_of_data h⟩⟩⟩⟩
+
+/-- **The data enumerator lists the step at the cut it was made at**: the twin of
+`mem_stepContext₁_of_mem_context₁At'` that keeps the cut, which is what the covering of a
+`Context-1` step carries (`MainCovered₁`). -/
+theorem exists_mem_stepContext₁Data_of_mem_context₁At' {fuel : Nat} {R₀ : RuleList S α}
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
+    {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
+    (hd : d ∈ decompList L)
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
+    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
+    ∃ it : XItem S α ι, (Γ₁, it, Δ) ∈ stepContext₁Data fuel R₀ Γ := by
+  subst hL
+  obtain ⟨it, hit⟩ := exists_mem_context₁AtData_of_mem h
+  exact ⟨it, List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
+    List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
+      List.mem_flatMap.mpr ⟨cs, hcs, hit⟩⟩⟩⟩⟩
 
 end Context₁
 

@@ -29,6 +29,15 @@ the cut whose first half has as many non-slack items as the cut the step was mad
 (`ruleCut`). A phase whose `Δ` the source subsumes is pruned, since nothing the measure lemmas prove
 is lost — its completeness, `lem:comp_std` (`exists_noLoop_xSubsumes`), is layer 6b's business.
 
+**Clause (3) at the cut.** A `Context-1` phase's `Discard` run is ordered as the thesis orders it
+(procedure.tex:1752–1754): if the rule standing at the cut has a non-variable recipe and `Discard`
+can remove it, the runs explored remove it first (`policyAll`, the search's reading of
+`XPolicyRun`), and when the source subsumes the pre-resolved system without that rule the phase is
+pruned outright (`policyPrune`) — every run the clause allows being pruned at its first step. That
+is where `lem:term_princ`'s `Context-1` case spends the clause, and the completeness side builds its
+derivations in that order (`exists_phase_of_context₁`, `XStdEnum.phaseCtx₁`), so the pruning is
+complete (`Compute/Prune.lean`).
+
 **The verdicts, and what each claims.** `found Λ` exhibits a standard derivation to the resolved
 system `Λ`, and that is soundness (`Good`), carried with the verdict (`Ver`) so that it is built
 where the derivation is built. `unsat` says every phase was explored or pruned — the claim that the
@@ -38,12 +47,13 @@ unifier always answers (`unifyT`), so only `resolvedTest?` can run dry. And `stu
 the **first three components** of the measure have not moved across the phase, and the search
 computes them (`narrFinset`, `cCount`, `levelSumTest`: `Compute/NarrTest.lean`,
 `Compute/LevelTest.lean`): when one dropped, the measure dropped and the search recurses; when none
-did, the case reads two things more — that the rule the step added is
-gone by the phase's end or was there already (`hadded`, decided by `addedTest`), and — when the
-source subsumes the cut — that the phase may be pruned, which the thesis' clause (3) on the order of
-`Discard` steps secures (procedure.tex:7212–7217) and the development does not yet prove
-(`PLAN-TOOL.md`, layer 6e). A `stuck` verdict claims nothing; it marks a case the formalisation has
-not closed.
+did, the case reads two things more — that the rule the step added is gone by the phase's end or
+was there already (`hadded`, decided by `addedTest`), and that the source does not subsume the cut.
+With the clause imposed, the second fails only at a rule `Discard` cannot remove or whose recipe is
+a variable, and the first only when an instance of the added rule outlived the run: the thesis
+closes both by its claim that the added rule is then discardable, which the development does not
+prove (`PLAN-TOOL.md`, layer 6e). A `stuck` verdict claims nothing; it marks a case the
+formalisation has not closed.
 -/
 
 namespace Compute
@@ -465,6 +475,176 @@ theorem discardAll_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α
 
 end DiscardAll
 
+/-! ## Clause (3) at the cut
+
+The thesis' standard derivations apply `Discard` "en priorité aux règles d'environnement les plus
+récemment ajoutées" (procedure.tex:1752–1754), and `lem:term_princ`'s `Context-1` case is where the
+clause is spent: when the measure's first three components have not moved, the item standing at the
+cut is a rule the source subsumes the system around, and the pruning is complete only if the
+derivation removes that rule first (`Compute/Prune.lean`). The search imposes exactly that order
+(`XPolicyRun`): at the pre-resolved system, if the rule at the cut has a non-variable recipe and
+`Discard` can remove it, the `Discard` runs explored are those that remove it first; and when the
+source subsumes the system without that rule, every such run is pruned at its first step
+(`xSubsumes_cons_slack_mid`), so the phase is pruned outright. -/
+
+section Policy
+
+/-- Whether a term is a variable. -/
+def termIsVar {τ : S.Srt} : Term S α τ → Bool
+  | .var _ => true
+  | .app _ _ _ => false
+
+theorem termIsVar_eq_false_iff {τ : S.Srt} {M : Term S α τ} :
+    termIsVar M = false ↔ ∀ y : α τ, M ≠ Term.var y := by
+  cases M with
+  | var x => simp [termIsVar]
+  | app f hf ts => simp [termIsVar]
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι]
+
+/-- **The rule clause (3) discards first**, if any: the rule standing at cut `k` of `Δ`, when its
+recipe is not a variable and `Discard` can remove it (`discardAt` lists a step). -/
+def policyCut (k : Nat) (Δ : XSystem S α ι) :
+    Option (XSystem S α ι × XItem S α ι × XSystem S α ι) :=
+  match ruleCut k Δ with
+  | some (Λ₁, .know M t, Λ₂) =>
+    if termIsVar M then none
+    else if (discardAt Λ₁ (.know M t) Λ₂).isEmpty then none else some (Λ₁, .know M t, Λ₂)
+  | _ => none
+
+/-- **The `Discard` runs respecting clause (3) at cut `k`**: through a first step at the rule the
+clause names when there is one, any run otherwise. -/
+def policyAll [Nonempty ι] [Subsingleton ι] (k : Nat) (Δ : XSystem S α ι) :
+    List (XSystem S α ι) :=
+  match policyCut k Δ with
+  | some (Λ₁, jt, Λ₂) => (discardAt Λ₁ jt Λ₂).flatMap discardAll
+  | none => discardAll Δ
+
+/-- **Clause (3)'s pruning at the cut**: the rule standing at the cut is one the clause discards
+first, and the source subsumes the pre-resolved system without it. -/
+def policyPrune (Γ : XSystem S α ι) (k : Nat) (Δ : XSystem S α ι) : Bool :=
+  match policyCut k Δ with
+  | some (Λ₁, _, Λ₂) => subsumesTest Γ (Λ₁ ++ Λ₂)
+  | none => false
+
+/-- **What the position test says** when it names a rule. -/
+theorem policyCut_eq_some {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι} {jt : XItem S α ι}
+    (h : policyCut k Δ = some (Λ₁, jt, Λ₂)) :
+    ∃ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), jt = XItem.know M t ∧
+      Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = k ∧
+      (∀ y : α τ, M ≠ Term.var y) ∧ discardAt Λ₁ (XItem.know M t) Λ₂ ≠ [] := by
+  unfold policyCut at h
+  split at h
+  case h_1 Λ₁' τ M t Λ₂' hrc =>
+    split at h
+    case isTrue => exact absurd h (by simp)
+    case isFalse hnv =>
+      split at h
+      case isTrue => exact absurd h (by simp)
+      case isFalse hne =>
+        rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl, rfl⟩ := h
+        obtain ⟨hΔ, hlen⟩ := ruleCut_spec hrc
+        refine ⟨τ, M, t, rfl, hΔ, hlen, termIsVar_eq_false_iff.mp (Bool.eq_false_iff.mpr hnv),
+          fun hc => hne ?_⟩
+        rw [hc]
+        rfl
+  case h_2 => exact absurd h (by simp)
+
+/-- **What the pruning test says**: the clause names a rule at the cut, and the source subsumes
+the system around it. -/
+theorem policyPrune_eq_true {Γ : XSystem S α ι} {k : Nat} {Δ : XSystem S α ι}
+    (h : policyPrune Γ k Δ = true) :
+    ∃ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι), policyCut k Δ = some (Λ₁, jt, Λ₂) ∧
+      subsumesTest Γ (Λ₁ ++ Λ₂) = true := by
+  unfold policyPrune at h
+  split at h
+  case h_1 Λ₁ jt Λ₂ hpc => exact ⟨Λ₁, Λ₂, jt, hpc, h⟩
+  case h_2 => exact absurd h (by simp)
+
+variable [Subsingleton ι]
+
+/-- **A `Discard` step at a position, as the enumerator lists it**: a recipe with the step's three
+premises there, the item replaced by the equation. -/
+theorem mem_discardAt_know_iff {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} {Δ : XSystem S α ι} :
+    Δ ∈ discardAt Γ₁ (XItem.know M t) Γ₂ ↔
+      ∃ N : Term S α τ, XDiscardable Γ₁ M t Γ₂ N ∧ Δ = Γ₁ ++ XItem.eqn [] N M :: Γ₂ := by
+  rw [discardAt_know, List.mem_filterMap]
+  constructor
+  · rintro ⟨N, hN, h⟩
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htests =>
+      rw [Option.some.injEq] at h
+      exact ⟨N, ⟨XDed.mono (fun G hG => mem_factList hG) (deduce_sound hN), htests.1, htests.2⟩,
+        h.symm⟩
+  · rintro ⟨N, ⟨hded, hopen, hprec⟩, rfl⟩
+    refine ⟨N, deduce_complete (hded.mono fun G hG => mem_factList_of_mem hG), ?_⟩
+    split
+    · rfl
+    · next hc => exact absurd ⟨hopen, hprec⟩ hc
+
+/-- **And when it names none**, no rule at the cut is one the clause speaks of. -/
+theorem policyCut_eq_none {k : Nat} {Δ : XSystem S α ι} (h : policyCut k Δ = none)
+    {Λ₁ Λ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂) (hlen : (xDropSlack Λ₁).length = k)
+    (hnv : ∀ y : α τ, M ≠ Term.var y) {N : Term S α τ} (hN : XDiscardable Λ₁ M t Λ₂ N) :
+    False := by
+  unfold policyCut at h
+  rw [ruleCut_eq_some hΔ hlen] at h
+  simp only [termIsVar_eq_false_iff.mpr hnv, Bool.false_eq_true, ↓reduceIte] at h
+  split at h
+  case isTrue hemp =>
+    rw [List.isEmpty_iff] at hemp
+    exact List.not_mem_nil (hemp ▸ discardAt_complete hN.1 hN.2.1 hN.2.2)
+  case isFalse => exact absurd h (by simp)
+
+variable [Nonempty ι]
+
+/-- **Soundness**: what the list holds is a run respecting the clause. -/
+theorem policyAll_sound {k : Nat} {Δ Δ' : XSystem S α ι} (h : Δ' ∈ policyAll k Δ) :
+    XPolicyRun k Δ Δ' := by
+  unfold policyAll at h
+  split at h
+  case h_1 Λ₁ jt Λ₂ hpc =>
+    obtain ⟨τ, M, t, rfl, hΔ, hlen, -, -⟩ := policyCut_eq_some hpc
+    rw [List.mem_flatMap] at h
+    obtain ⟨Δ₁, hΔ₁, h⟩ := h
+    obtain ⟨N, hN, rfl⟩ := mem_discardAt_know_iff.mp hΔ₁
+    exact xPolicyRun_of_step hΔ hlen hN (discardAll_sound h)
+  case h_2 hpc =>
+    exact ⟨discardAll_sound h, fun Λ₁ Λ₂ τ M t hΔ hlen hnv ⟨N, hN⟩ =>
+      (policyCut_eq_none hpc hΔ hlen hnv hN).elim⟩
+
+/-- **Completeness**: every run respecting the clause is listed. -/
+theorem policyAll_complete {k : Nat} {Δ Δ' : XSystem S α ι} (h : XPolicyRun k Δ Δ') :
+    Δ' ∈ policyAll k Δ := by
+  unfold policyAll
+  split
+  case h_1 Λ₁ jt Λ₂ hpc =>
+    obtain ⟨τ, M, t, rfl, hΔ, hlen, hnv, hne⟩ := policyCut_eq_some hpc
+    obtain ⟨Δ₁, hΔ₁⟩ := List.exists_mem_of_ne_nil _ hne
+    obtain ⟨N₀, hN₀, -⟩ := mem_discardAt_know_iff.mp hΔ₁
+    obtain ⟨N, hN, hrun⟩ := h.2 Λ₁ Λ₂ τ M t hΔ hlen hnv ⟨N₀, hN₀⟩
+    exact List.mem_flatMap.mpr ⟨_, mem_discardAt_know_iff.mpr ⟨N, hN, rfl⟩,
+      discardAll_complete hrun⟩
+  case h_2 => exact discardAll_complete h.1
+
+/-- A run respecting the clause is a `Discard` run. -/
+theorem mem_discardAll_of_policyAll {k : Nat} {Δ Δ' : XSystem S α ι} (h : Δ' ∈ policyAll k Δ) :
+    Δ' ∈ discardAll Δ :=
+  discardAll_complete (policyAll_sound h).1
+
+/-- **And the list is closed under further `Discard` steps**, the clause speaking of the first
+only. -/
+theorem mem_policyAll_trans {k : Nat} {Δ Δ' Δ'' : XSystem S α ι} (h : Δ' ∈ policyAll k Δ)
+    (h' : Δ'' ∈ discardAll Δ') : Δ'' ∈ policyAll k Δ :=
+  policyAll_complete ((policyAll_sound h).trans (discardAll_sound h'))
+
+end Policy
+
 
 /-! ## A renamed copy of the rules
 
@@ -547,27 +727,6 @@ structure SearchInv (F : Set (Sigma α)) (Γ : XSystem S α ι) : Prop where
   avoid : XAvoids F Γ
 
 end Data
-
-section Phase
-
-variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
-
-/-- **The four main rules that add no environment rule**, `Context-1` being enumerated apart with
-the data its reading needs. -/
-def mainSteps₄ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ ++ stepContext₂ fuel R₀ Γ
-
-theorem mem_mainSteps_of_mainSteps₄ {fuel : Nat} {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
-    (h : Θ ∈ mainSteps₄ fuel R₀ Γ) : Θ ∈ mainSteps fuel R₀ Γ := by
-  rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append] at h
-  rcases h with ((h | h) | h) | h
-  · exact mem_mainSteps_of_constrain h
-  · exact mem_mainSteps_of_narrow h
-  · exact mem_mainSteps_of_relate h
-  · exact mem_mainSteps_of_context₂ h
-
-end Phase
 
 section PhaseSide
 
@@ -775,9 +934,10 @@ def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ
 /-- **One end of a `Context-1` phase's `Discard` run.** The first three components are computed at
 the end and at the source (`narrFinset`, `cCount`, `levelSumTest`): if one dropped, the measure
 dropped and the search recurses; if none did, `lem:term_princ`'s two further readings decide — the
-cut the source must not subsume, `stuck` if it does, pruning there being complete only through
-clause (3) of the thesis' standard derivations (layer 6e), and the rule's survival (`addedTest`),
-`stuck` when it survives. -/
+cut the source must not subsume, and the rule's survival (`addedTest`). Where the first fails the
+phase is `stuck`: clause (3) prunes it when the rule at the cut can be discarded (`policyPrune`,
+tested before this), so what is left is a rule at the cut that `Discard` cannot remove, or whose
+recipe is a variable; where the second fails, an instance of the added rule outlived the run. -/
 def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ) (rec : Rec D E fuel Γ)
     (x : {x // x ∈ stepContext₁Data fuel R₀ Γ}) (y : {y // y ∈ preSat fuel x.1.2.2})
     (hsub : subsumesTest Γ y.1 = false) (z : {z // z ∈ discardAll y.1}) : Ver E R₀ fuel Γ :=
@@ -816,15 +976,20 @@ def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ
         (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub fun hn hc hl => absurd ⟨hn, hc, hl⟩ hall))
 
 /-- **One `Context-1` phase**: the pre-resolution rules to saturation, the stopping condition
-tested at the pre-resolved system, and every end of a `Discard` run from there (`ctx₁End`). -/
+tested at the pre-resolved system, clause (3)'s pruning at the cut (`policyPrune`), and every end
+of a `Discard` run respecting the clause from there (`policyAll`, `ctx₁End`). -/
 def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ)
     (rec : Rec D E fuel Γ) : Ver E R₀ fuel Γ :=
   Ver.joinList ((stepContext₁Data fuel R₀ Γ).attach.map
       fun (x : {x // x ∈ stepContext₁Data fuel R₀ Γ}) =>
     Ver.joinList ((preSat fuel x.1.2.2).attach.map fun (y : {y // y ∈ preSat fuel x.1.2.2}) =>
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
-      else Ver.joinList ((discardAll y.1).attach.map fun (z : {z // z ∈ discardAll y.1}) =>
-        ctx₁End D Γ hΓ rec x y (Bool.eq_false_iff.mpr hsub) z)))
+      else if policyPrune Γ (xDropSlack x.1.1).length y.1 = true then
+        Ver.silent .unsat fun _ h => nomatch h
+      else Ver.joinList ((policyAll (xDropSlack x.1.1).length y.1).attach.map
+        fun (z : {z // z ∈ policyAll (xDropSlack x.1.1).length y.1}) =>
+          ctx₁End D Γ hΓ rec x y (Bool.eq_false_iff.mpr hsub)
+            ⟨z.1, mem_discardAll_of_policyAll z.2⟩)))
 
 /-- **The search from a pre-resolved system**, by well-founded recursion on §4.5's measure read at
 the data `D`: the resolvedness test, and if it fails one phase of each enumerated main step — the

@@ -3,7 +3,7 @@ import Tool.Main
 /-!
 # The tool's pins
 
-Five of the twelve examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
+Six of the thirteen examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
 *instances* compute; these pin that the **procedure answers**, and they are the regression test for
 every layer at once: the parser, the ten enumerators, the unifier, the equality oracle, the search's
 phase structure and §4.1.1's construction all have to work for a verdict to come out right.
@@ -60,6 +60,17 @@ namespace Tool
 /-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\nded x1\neq x1 n2" with
+  | .error e => e
+  | .ok p => verdict 200 6 3 p
+
+-- **A third name, with a ciphertext and its key published**: `Context-1` learns to decrypt, a
+-- second `Context-1` would add the decryption rule again, and clause (3) of the thesis' standard
+-- derivations discards the copy first — the phase is pruned at the cut (`policyPrune`), where the
+-- decision was stuck before. Every derivation ends or is pruned: unsatisfiable.
+/-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
+#guard_msgs in
+#eval match parseProblem
+    "rule dec(enc(x0,x1),x1) x0\npub w0 enc(n1,n2)\npub w1 n2\nded x2\neq x2 n3" with
   | .error e => e
   | .ok p => verdict 200 6 3 p
 

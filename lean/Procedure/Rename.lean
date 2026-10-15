@@ -538,52 +538,6 @@ end Levels
 
 section Drop
 
-/-- **Whether an item is one the subsumption order lets the subsumed system have more of**: a
-visible equation, a normality condition, or a **record** of either order — in one phrase, the
-components the rules only ever *write*, `Ψ`, `𝒩` and `σ`, as against the ones they read.
-
-The thesis asks `𝒩ρ ⊆ 𝒩'` of the conditions, and of the records its display asks `σρ = σ'`, while
-the prose right after it asks only that `σ'` be "`σ` augmentée d'une substitution portant sur des
-variables n'apparaissant pas dans `var*(Σ)`" (procedure.tex:1663–1667). The prose is the reading the
-endgame needs, and `𝒴` — the family `var*` reads `σ` at — is *finitely many variables fixed with the
-structure* (procedure.tex:66–70), so a record at a variable the problem did not ask for is invisible
-to `var*` whatever its order. As a `Bool` so that it can filter a list. -/
-def XItem.isSlack : XItem S α ι → Bool
-  | .norm _ => true
-  | .solFo _ _ => true
-  | .solSo _ _ => true
-  | .eqn _ _ _ => true
-  | _ => false
-
-/-- **The system without those** — the parameters, `Φ`, `𝒞` and the equality and disequality
-constraints, which are what the rules read and what the subsumption order asks to agree
-*exactly*. -/
-def xDropSlack (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !XItem.isSlack it
-
-@[simp] theorem XItem.isSlack_substFo (μ : Subst S α α) (it : XItem S α ι) :
-    XItem.isSlack (XItem.substFo μ it) = XItem.isSlack it := by cases it <;> rfl
-
-@[simp] theorem XItem.isSlack_substSo (μ : Subst S α α) (it : XItem S α ι) :
-    XItem.isSlack (XItem.substSo μ it) = XItem.isSlack it := by cases it <;> rfl
-
-@[simp] theorem xDropSlack_nil : xDropSlack ([] : XSystem S α ι) = [] := rfl
-
-@[simp] theorem xDropSlack_append (A B : XSystem S α ι) :
-    xDropSlack (A ++ B) = xDropSlack A ++ xDropSlack B := List.filter_append ..
-
-theorem xDropSlack_subset {Γ : XSystem S α ι} : xDropSlack Γ ⊆ Γ :=
-  fun _ h => List.mem_of_mem_filter h
-
-theorem xDropSlack_cons_slack {it : XItem S α ι} (h : XItem.isSlack it = true)
-    (Γ : XSystem S α ι) : xDropSlack (it :: Γ) = xDropSlack Γ := by
-  rw [xDropSlack, List.filter_cons, xDropSlack]
-  simp [h]
-
-theorem xDropSlack_cons_not_slack {it : XItem S α ι} (h : XItem.isSlack it = false)
-    (Γ : XSystem S α ι) : xDropSlack (it :: Γ) = it :: xDropSlack Γ := by
-  rw [xDropSlack, List.filter_cons, xDropSlack]
-  simp [h]
-
 /-- **The slack items carry no term of the system**, so dropping them leaves `st(Σ)` alone: a
 normality condition and a record are neither an environment rule nor a constraint. -/
 theorem flatMap_measVals_xDropSlack (Γ : XSystem S α ι) :
@@ -4175,6 +4129,48 @@ theorem xDiscardStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XD
   induction h with
   | refl => exact .refl _
   | tail _ hstep ih => exact ih.tail (xDiscardStep_ren hinv hstep)
+
+/-- **`Discard`'s premises at a position replay**, position and recipe renamed along. -/
+theorem xDiscardable_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {M N : Term S α τ} {t : Val S α ι τ} (h : XDiscardable Γ₁ M t Γ₂ N) :
+    XDiscardable (xRen ρ Γ₁) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) (xRen ρ Γ₂)
+      (N.subst ρ.toSubst) := by
+  have hded := xDedSyn_ren hinv h.1
+  have hprec := xPrec_ren hinv.injective h.2.2
+  simp only [xRen_append, xRen_cons, XItem.ren] at hded hprec
+  exact ⟨hded, xRecipeOpen_ren h.2.1, hprec⟩
+
+/-- **And so does a `Discard` run respecting clause (3) at a cut**: the cut is read back through
+the inverse renaming, where the clause gives the first step, and both are renamed forward. -/
+theorem xPolicyRun_ren (hinv : RenInv ρ σ) {k : ℕ} {Δ Δ' : XSystem S α ι}
+    (h : XPolicyRun k Δ Δ') : XPolicyRun k (xRen ρ Δ) (xRen ρ Δ') := by
+  refine ⟨xDiscardStar_ren hinv h.1, fun Λ₁ Λ₂ τ M t hΔ hlen hnv hdis => ?_⟩
+  -- the cut, read back at the system itself
+  have hΔ₀ : Δ = xRen σ Λ₁ ++
+      XItem.know (M.subst σ.toSubst) (Val.isubst (diag σ.toSubst) t) :: xRen σ Λ₂ := by
+    have h₀ := congrArg (xRen σ) hΔ
+    rw [xRen_xRen hinv.left] at h₀
+    simpa only [xRen_append, xRen_cons, XItem.ren] using h₀
+  have hlen₀ : (xDropSlack (xRen σ Λ₁)).length = k := by
+    rw [xDropSlack_xRen, xRen, List.length_map]
+    exact hlen
+  have hnv₀ : ∀ y : α τ, M.subst σ.toSubst ≠ Term.var y := by
+    intro y hy
+    refine hnv (ρ τ y) ?_
+    rw [← Term.subst_ren_ren hinv.right M, hy, Term.subst_var, Ren.toSubst_apply]
+  have hdis₀ : ∃ N : Term S α τ, XDiscardable (xRen σ Λ₁) (M.subst σ.toSubst)
+      (Val.isubst (diag σ.toSubst) t) (xRen σ Λ₂) N := by
+    obtain ⟨N, hN⟩ := hdis
+    exact ⟨_, xDiscardable_ren hinv.symm hN⟩
+  obtain ⟨N₀, hN₀, hrun₀⟩ := h.2 _ _ τ _ _ hΔ₀ hlen₀ hnv₀ hdis₀
+  -- and renamed forward again
+  have hN := xDiscardable_ren hinv hN₀
+  rw [xRen_xRen hinv.right, xRen_xRen hinv.right, Term.subst_ren_ren hinv.right,
+    Val.isubst_ren_ren hinv.right] at hN
+  have hrun := xDiscardStar_ren hinv hrun₀
+  simp only [xRen_append, xRen_cons, XItem.ren, List.map_nil, xRen_xRen hinv.right,
+    Term.subst_ren_ren hinv.right] at hrun
+  exact ⟨N₀.subst ρ.toSubst, hN, hrun⟩
 
 end RunsRen
 

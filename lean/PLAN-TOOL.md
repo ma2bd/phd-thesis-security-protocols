@@ -824,7 +824,7 @@ refutes" is inclusion only through `sol_of_canonical_sol`, three of whose hypoth
 thesis' own assumptions — and which, unlike the forward half, cannot be decided per run, being about
 an arbitrary solution. The verdict for that case says so and claims no more.
 
-### 6 · `Compute/Decide.lean` — the decision — **built; `Context-1`'s trio open (6e)**
+### 6 · `Compute/Decide.lean` — the decision — **built; one `Context-1` reading open (6e)**
 
 **What is missing, in one sentence.** `search` recurses on `depth` and `phases`, so its negative
 answer means *not found within the bounds* and nothing about the problem. A decision needs a search
@@ -921,7 +921,8 @@ literal step: `XSubN Γ Δ → Θ ∈ stepX fuel Δ → ∃ Θ', MainCovered fue
 covering theorems of `Compute/Complete.lean` read at the enumerator's own data transported along
 the split (`XSubN.split_cons`, `XSubN.split_append`), its tests being freshness conditions that
 only get easier at the poorer system; the renaming is then taken out by the covering's quantifier
-(`xSubsumes_of_renEq_subN`, `mainSteps_subsumes`, `preSteps_subsumes`). The two `Context` rules
+(`xSubsumes_of_renEq_subN`, `mainSteps₄_subsumes`, `stepContext₁Data_subsumes`,
+`preSteps_subsumes`). The two `Context` rules
 replay through their premise bundles (`XContext₂Prem.subN`, `XContext₁Prem.subN`, mirroring
 `xMainStep_context₁_subN` field by field) and the coverings `contextCov₂_of_prem`,
 `contextCov₁_of_prem`, whose `ContextQ` the unifier's answer supplies from the fuel it spent on
@@ -935,10 +936,12 @@ tool's `not_sol_of_decideTool_unsat` is the negative verdict's claim under the s
 `ℛ` as `exists_searchFirst_of_sol`. The verdict `unsat` now prints **unsatisfiable**, and
 `examples/unsat.txt` is pinned.
 
-What this does not cover is the `stuck` verdict's own completeness — a chain through a `Context-1`
-phase whose cut the source subsumes does reach the end, and the search stops there. That is 6e's
-clause (3): the thesis' derivations discard the added rule first, so the chain passes through the
-cut and the stopping condition prunes it there too.
+What this did not cover at first was the cut: a chain through a `Context-1` phase whose cut the
+source subsumes reached the end, and the search stopped there. That is 6e's clause (3), since
+imposed (see 6e): the derivations discard the rule at the cut first, so the chain passes through a
+system the source subsumes and the stopping condition prunes it there too — the literal chain's
+`Context-1` phases run through `policyAll` and the induction's list is closed under `Discard`
+steps (`exists_ne_unsat_of_lit`, now over any such list).
 
 **6c · The reservations — done.** `XResvd ℛ Z Ξ` at every system of a phase's two runs
 (`XPhaseResvd`): no witness `Z q` and no variable of a rule of `ℛ` occurs in `Ξ`. The rules'
@@ -974,7 +977,7 @@ conclusions as before, and its covering by the restricted enumerator (`Procedure
 `Compute/Enum.lean`). The data lemma gained one covering per branch for it, each read inside its
 own branch, so that the premise bundle the covering is built from is the step's own.
 
-**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`) — **reduced, not closed.** What the measure
+**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`) — **clause (3) imposed; one reading open.** What the measure
 lemma actually spends turned out to be less than the trio: `measT_lt_or_cut_context₁_renClosureInj`
 (`Procedure/NoUnif.lean`) concludes "the measure drops, **or** the pre-resolved system the phase
 reaches carries a rule at the position the block was inserted at and the source subsumes that system
@@ -1019,11 +1022,37 @@ lemma (`cCount_ren`, `xLevelSum_ren`) and the size clause (`ncard_xSt_le_of_phas
 recipes `deduce` lists from `factListNorm`, all of them by `deduce_complete`, capped at `k₀ + 1` —
 and `levelSumTest_eq` is the equality with `xLevelSum`; `ctx₁End` tests the three components at
 once and recurses when one dropped. **`examples/decrypt.txt` is now answered by the decision
-itself**, in a fraction of a second. What `stuck` still covers is the branch where the three
+itself**, in a fraction of a second. What `stuck` then still covered is the branch where the three
 components agree — a `Context-1` step that made no secret visible — which is where the thesis'
-clause (3) is spent: the policy of discarding the added rule first, to be imposed on the search's
-`Discard` runs and carried by the completeness construction, after which the cut subsumed prunes by
-6b's own argument.
+clause (3) is spent.
+
+*Third step taken: clause (3) imposed.* The order is a relation on the `Discard` run of a
+`Context-1` phase (`XPolicyRun`, `Procedure/Standard.lean`): at the cut `k` the step inserted its
+block at, if the rule standing there has a non-variable recipe and `Discard` can remove it
+(`XDiscardable`, the step's premises at a position), the run removes it first, by any recipe. That
+is the thesis' "en priorité aux règles les plus récemment ajoutées" read at the one position the
+measure lemma spends it, and the variable case is kept out because it is what `comp_discard`'s side
+condition excludes — the block's rule has a non-variable recipe, so nothing is lost where the case
+arises. The completeness side builds its runs in that order (`exists_step_discard`, any `Discard`
+step keeping the solution; `exists_discarded_policy`, `exists_prioResolved_seq_policy`;
+`exists_phase_of_context₁` with the covering indexed by the cut, `MainCovered₁`, and a second
+constructor of the enumerated derivations, `XStdEnum.phaseCtx₁`, the four other rules going through
+`MainCovered₄`), the policy run survives a renaming (`xPolicyRun_ren`) and subsumption
+(`policyAll_subsumes`, through `xDiscardable_congr`). The search lists the runs the clause allows
+(`policyAll`, sound and complete for `XPolicyRun`) and **prunes the phase outright** when the
+source subsumes the pre-resolved system without the rule at the cut (`policyPrune`): every run the
+clause allows passes through a system the source then subsumes (`xSubsumes_cons_slack_mid`), and
+6b's argument prunes it there — the literal chain has a `Context-1` phase through `policyAll`
+(`Lit.phase₁`), and the induction runs over any list closed under `Discard` steps. The input that
+showed the gap — the key published and a never-published name asked for, where a second
+`Context-1` adds the decryption rule again — is now `unsatisfiable` in under two seconds, where
+the decision was stuck and the bounded search ran for minutes.
+
+What `stuck` still covers is the thesis' claim (procedure.tex:7150–7217) that the development
+does not formalise: in the branch where no component moved, the added rule **is** discardable, by a
+recipe built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that clause (3) discards it and
+`hadded` follows. Without it the search answers `stuck` where the rule at the cut cannot be
+removed, or where an instance of the added rule outlived the run (`addedTest`).
 
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed
@@ -1085,7 +1114,8 @@ each costs.** `exists_finite_cover_stdStar` assumes four things of a derivation.
 per enumerator (6c, done). The **stopping condition** is something the search *implements* (6a), with
 `lem:comp_std` keeping it complete (6b, done). "No phase takes `Discard` as its main rule" holds because
 the search never does. The `Context` rules' positional condition is the enumerators' cuts (6d,
-done). What remains is `Context-1`'s `Discard` order (6e).
+done). `Context-1`'s `Discard` order is imposed as the thesis' clause (3) asks (6e); what remains
+is its claim that the rule such a phase adds is then discardable.
 
 ## The decisions taken
 

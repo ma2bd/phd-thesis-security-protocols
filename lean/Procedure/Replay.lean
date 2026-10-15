@@ -304,6 +304,18 @@ theorem xFactsC_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack
     mem_mapOpt_dropSlack
       (fun it hit => by cases it <;> simp_all [XItem.isSlack, XItem.factC, XItem.fact]) Γ', h]
 
+/-- **So do `Discard`'s premises at a position**, all three reading the non-slack items only. -/
+theorem xDiscardable_congr [Kinds S] [DecidableEq (Sigma α)] {A B Γ₁ Γ₂ : XSystem S α ι}
+    (hA : xDropSlack A = xDropSlack Γ₁) (hB : xDropSlack B = xDropSlack Γ₂) {τ : S.Srt}
+    {M N : Term S α τ} {t : Val S α ι τ} (h : XDiscardable Γ₁ M t Γ₂ N) :
+    XDiscardable A M t B N := by
+  have hfacts : xFactsSyn (A ++ B) = xFactsSyn (Γ₁ ++ Γ₂) :=
+    xFactsC_congr (by rw [xDropSlack_append, xDropSlack_append, hA, hB]) Term.idSubst
+      (dsubstVars S α ι)
+  refine ⟨by rw [hfacts]; exact h.1, xRecipeOpen_congr hA.symm h.2.1, xPrec_congr ?_ h.2.2⟩
+  rw [xDropSlack_append, xDropSlack_append, xDropSlack_cons_not_slack rfl,
+    xDropSlack_cons_not_slack rfl, hA, hB]
+
 /-! ### What the rules do to the list
 
 Every rule's output is built by mapping a substitution over a list and appending; neither changes

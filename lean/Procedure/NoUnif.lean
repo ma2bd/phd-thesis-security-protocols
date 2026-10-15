@@ -4994,36 +4994,6 @@ theorem exists_cut_of_dropSlack_eq {it : XItem S α ι} (hit : it.isSlack = fals
         obtain ⟨Λ₁, Λ₂, rfl, h₁, h₂⟩ := exists_cut_of_dropSlack_eq hit h
         exact ⟨jt :: Λ₁, Λ₂, rfl, by rw [xDropSlack_cons_not_slack hs, h₁], h₂⟩
 
-/-- **And a non-slack item is pinned by its position in the non-slack list**: two cuts of one
-system at non-slack items with as many non-slack items before them are the same cut. -/
-theorem cut_unique {it it' : XItem S α ι} (hit : it.isSlack = false)
-    (hit' : it'.isSlack = false) :
-    ∀ {Λ₁ Λ₂ Λ₁' Λ₂' : XSystem S α ι}, Λ₁ ++ it :: Λ₂ = Λ₁' ++ it' :: Λ₂' →
-      (xDropSlack Λ₁).length = (xDropSlack Λ₁').length → Λ₁ = Λ₁' ∧ it = it' ∧ Λ₂ = Λ₂'
-  | [], _, [], _, h, _ => by
-    rw [List.nil_append, List.nil_append, List.cons.injEq] at h
-    exact ⟨rfl, h.1, h.2⟩
-  | [], _, _ :: Λ₁', _, h, hlen => by
-    rw [List.nil_append, List.cons_append, List.cons.injEq] at h
-    obtain ⟨rfl, -⟩ := h
-    simp [xDropSlack, hit] at hlen
-  | _ :: Λ₁, _, [], _, h, hlen => by
-    rw [List.cons_append, List.nil_append, List.cons.injEq] at h
-    obtain ⟨rfl, -⟩ := h
-    simp [xDropSlack, hit'] at hlen
-  | a :: Λ₁, Λ₂, b :: Λ₁', Λ₂', h, hlen => by
-    rw [List.cons_append, List.cons_append, List.cons.injEq] at h
-    obtain ⟨rfl, h⟩ := h
-    have hlen' : (xDropSlack Λ₁).length = (xDropSlack Λ₁').length := by
-      by_cases hs : a.isSlack = true
-      · rwa [xDropSlack_cons_slack hs, xDropSlack_cons_slack hs] at hlen
-      · rw [Bool.not_eq_true] at hs
-        rw [xDropSlack_cons_not_slack hs, xDropSlack_cons_not_slack hs, List.length_cons,
-          List.length_cons] at hlen
-        omega
-    obtain ⟨rfl, h₂, rfl⟩ := cut_unique hit hit' h hlen'
-    exact ⟨rfl, h₂, rfl⟩
-
 /-- **Subsumption survives a slack item inserted on the subsumed side.** -/
 theorem xSubsumes_cons_slack_mid {Γ A B : XSystem S α ι} (h : XSubsumes Γ (A ++ B))
     {it : XItem S α ι} (hit : it.isSlack = true) : XSubsumes Γ (A ++ it :: B) := by

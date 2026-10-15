@@ -546,6 +546,77 @@ theorem XDiscardStar.trans {Γ Δ Θ : XSystem S α ι} (h : XDiscardStar Γ Δ)
   | refl => exact h
   | tail _ hstep ih => exact ih.tail hstep
 
+/-- **`Discard`'s premises at a position**: the rule standing between `Γ₁` and `Γ₂` has a recipe `N`
+that deduces its value from the rest of the system, is open at the prefix, and precedes the rule's
+own recipe. This is `XDiscardStep.mk`'s hypotheses with the position named, which is what a policy
+on the *order* of `Discard` steps has to speak of. -/
+def XDiscardable (Γ₁ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ)
+    (Γ₂ : XSystem S α ι) (N : Term S α τ) : Prop :=
+  XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t ∧ XRecipeOpen Γ₁ N ∧ XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M
+
+/-- The step those premises make. -/
+theorem XDiscardable.toStep {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (h : XDiscardable Γ₁ M t Γ₂ N) :
+    XDiscardStep (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂) :=
+  .mk h.1 h.2.1 h.2.2
+
+/-- **Clause (3) of a standard derivation, read at one cut** (procedure.tex:1752–1754: "la règle
+`Discard` est appliquée en priorité aux règles d'environnement les plus récemment ajoutées au
+système"). A `Discard` run from `Δ` respects the clause at the cut `k` when, if the rule standing at
+`k` — the `k`-th non-slack item — has a recipe that is not a variable and `Discard` can remove it,
+the run removes it **first**, by some recipe, and goes on from there. Nothing is asked when no rule
+stands there, when its recipe is a variable, or when it cannot be removed.
+
+The cut is the one §4.5's `Context-1` case tests the stopping condition at: the position where the
+step inserted the block's rule (`measT_lt_context₁_cut_renClosureInj`). The clause is what makes
+the pruning complete there — a source subsuming the cut subsumes the system the first `Discard`
+leaves — and the recipe is asked not to be a variable so that the step keeps the solution
+(`comp_discard`'s side condition, vacuous then). The block's rule has a non-variable recipe, so the
+restriction costs the search nothing where the case arises. -/
+def XPolicyRun (k : ℕ) (Δ Δ' : XSystem S α ι) : Prop :=
+  XDiscardStar Δ Δ' ∧
+    ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+      Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xDropSlack Λ₁).length = k →
+      (∀ y : α τ, M ≠ Term.var y) → (∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N) →
+      ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N ∧
+        XDiscardStar (Λ₁ ++ XItem.eqn [] N M :: Λ₂) Δ'
+
+/-- The run itself. -/
+theorem XPolicyRun.toStar {k : ℕ} {Δ Δ' : XSystem S α ι} (h : XPolicyRun k Δ Δ') :
+    XDiscardStar Δ Δ' := h.1
+
+/-- **More `Discard` at the end** keeps the clause, which speaks of the run's first step only. -/
+theorem XPolicyRun.trans {k : ℕ} {Δ Δ' Δ'' : XSystem S α ι} (h : XPolicyRun k Δ Δ')
+    (h' : XDiscardStar Δ' Δ'') : XPolicyRun k Δ Δ'' := by
+  refine ⟨h.1.trans h', fun Λ₁ Λ₂ τ M t hΔ hlen hnv hdis => ?_⟩
+  obtain ⟨N, hN, hrun⟩ := h.2 Λ₁ Λ₂ τ M t hΔ hlen hnv hdis
+  exact ⟨N, hN, hrun.trans h'⟩
+
+/-- **A run from a system where the clause asks nothing** respects it. -/
+theorem xPolicyRun_of_not {k : ℕ} {Δ Δ' : XSystem S α ι}
+    (hnot : ¬ ∃ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ)
+      (N : Term S α τ), Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = k ∧
+        (∀ y : α τ, M ≠ Term.var y) ∧ XDiscardable Λ₁ M t Λ₂ N)
+    (h : XDiscardStar Δ Δ') : XPolicyRun k Δ Δ' :=
+  ⟨h, fun Λ₁ Λ₂ τ M t hΔ hlen hnv ⟨N, hN⟩ =>
+    absurd ⟨Λ₁, Λ₂, τ, M, t, N, hΔ, hlen, hnv, hN⟩ hnot⟩
+
+/-- **And a run that discards the rule at the cut first** respects it: the cut is pinned by its
+position (`cut_unique`), so the clause's quantifier meets the one decomposition the run was made
+at. -/
+theorem xPolicyRun_of_step {k : ℕ} {Δ Δ' Λ₁ Λ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂) (hlen : (xDropSlack Λ₁).length = k)
+    (hN : XDiscardable Λ₁ M t Λ₂ N) (h : XDiscardStar (Λ₁ ++ XItem.eqn [] N M :: Λ₂) Δ') :
+    XPolicyRun k Δ Δ' := by
+  refine ⟨hΔ ▸ XDiscardStar.head hN.toStep h, fun Λ₁' Λ₂' τ' M' t' hΔ' hlen' _ _ => ?_⟩
+  rw [hΔ] at hΔ'
+  obtain ⟨rfl, hit, rfl⟩ := cut_unique rfl rfl hΔ' (hlen.trans hlen'.symm)
+  rw [XItem.know.injEq] at hit
+  obtain ⟨rfl, hM, ht⟩ := hit
+  rw [heq_eq_eq] at hM ht
+  subst hM ht
+  exact ⟨N, hN, h⟩
+
 /-- A `Discard` step is a main rule of the procedure, and a priority rule. -/
 theorem XDiscardStep.toMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
     XMainStep R Γ Δ := by

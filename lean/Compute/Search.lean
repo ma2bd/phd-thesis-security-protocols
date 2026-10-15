@@ -412,6 +412,43 @@ theorem mem_mainSteps_of_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ Δ :
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inr h
 
+/-- **The four main rules that add no environment rule**, `Context-1` being enumerated apart with
+the data its reading needs (`stepContext₁Data`): the decision (`Compute/Decide.lean`) tests the
+stopping condition at the pre-resolved system alone for these, and at the cut as well for
+`Context-1`, whose `Discard` run it also orders. -/
+def mainSteps₄ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ ++ stepContext₂ fuel R₀ Γ
+
+theorem mem_mainSteps₄_of_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepConstrain fuel Γ) : Δ ∈ mainSteps₄ fuel R₀ Γ := by
+  rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inl (Or.inl (Or.inl h))
+
+theorem mem_mainSteps₄_of_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepNarrow fuel R₀ Γ) : Δ ∈ mainSteps₄ fuel R₀ Γ := by
+  rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inl (Or.inl (Or.inr h))
+
+theorem mem_mainSteps₄_of_relate {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepRelate Γ) : Δ ∈ mainSteps₄ fuel R₀ Γ := by
+  rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inl (Or.inr h)
+
+theorem mem_mainSteps₄_of_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ fuel R₀ Γ) : Δ ∈ mainSteps₄ fuel R₀ Γ := by
+  rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inr h
+
+/-- **And each of the four is one of the five.** -/
+theorem mem_mainSteps_of_mainSteps₄ {fuel : Nat} {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
+    (h : Θ ∈ mainSteps₄ fuel R₀ Γ) : Θ ∈ mainSteps fuel R₀ Γ := by
+  rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append] at h
+  rcases h with ((h | h) | h) | h
+  · exact mem_mainSteps_of_constrain h
+  · exact mem_mainSteps_of_narrow h
+  · exact mem_mainSteps_of_relate h
+  · exact mem_mainSteps_of_context₂ h
+
 end MainStepsDef
 
 section Search

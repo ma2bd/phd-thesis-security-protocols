@@ -1,0 +1,12 @@
+# The ciphertext and its key are published and the attacker is asked for a third name, which no
+# rule of the frame has and no decryption reveals. `Context-1` learns to decrypt (the rule
+# `dec(w0,w1) ▷ n1`, making `n1` visible, so §4.5's measure drops); a second `Context-1` would add
+# that rule again, and the thesis' clause (3) discards the copy first — the phase is pruned at
+# the cut (`policyPrune`), where the decision was stuck before. Every standard derivation is
+# followed to its end or pruned, so the decision answers unsatisfiable
+# (Tool.not_sol_of_decideTool_unsat).
+rule dec(enc(x0,x1),x1) x0
+pub w0 enc(n1,n2)
+pub w1 n2
+ded x2
+eq x2 n3
