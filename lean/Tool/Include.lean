@@ -192,7 +192,8 @@ def itemTest? (fuel : ℕ) (E : List (Rule sig var)) (θ : Subst sig var var)
   | .neq u v => (convDec? E fuel (Val.isubst (fo θ pre) u ()) (Val.isubst (fo θ pre) v ())).map not
 
 theorem itemOk_of_itemTest? {fuel : ℕ} {E : List (Rule sig var)}
-    (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} {pre : CSystem sig var Unit} {it : Item sig var Unit}
+    (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} {pre : CSystem sig var Unit}
+    {it : Item sig var Unit}
     (h : itemTest? fuel E θ pre it = some true) : ItemOk (RuleList.toRules E) θ pre it := by
   cases it with
   | pub w t => trivial
@@ -222,7 +223,8 @@ def solTestFrom (fuel : ℕ) (E : List (Rule sig var)) (θ : Subst sig var var) 
     | none => none
 
 theorem sol_of_solTestFrom {fuel : ℕ} {E : List (Rule sig var)}
-    (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} : ∀ (pre rest : CSystem sig var Unit),
+    (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} :
+    ∀ (pre rest : CSystem sig var Unit),
       solTestFrom fuel E θ pre rest = some true → Sol (RuleList.toRules E) pre θ →
         Sol (RuleList.toRules E) (pre ++ rest) θ
   | pre, [], _, hsol => by simpa using hsol
@@ -241,7 +243,8 @@ def solTest? (fuel : ℕ) (E : List (Rule sig var)) (θ : Subst sig var var)
     (Γ : CSystem sig var Unit) : Option Bool :=
   solTestFrom fuel E θ [] Γ
 
-theorem sol_of_solTest? {fuel : ℕ} {E : List (Rule sig var)} (hconf : Confluent (RuleList.toRules E))
+theorem sol_of_solTest? {fuel : ℕ} {E : List (Rule sig var)}
+    (hconf : Confluent (RuleList.toRules E))
     {θ : Subst sig var var} {Γ : CSystem sig var Unit} (h : solTest? fuel E θ Γ = some true) :
     Sol (RuleList.toRules E) Γ θ := by
   have := sol_of_solTestFrom hconf [] Γ h ⟨_, Runs.nil⟩
@@ -295,7 +298,8 @@ def holdsTest? (fuel : ℕ) (E : List (Rule sig var)) (Γ' : CSystem sig var Uni
     convDec? E fuel (dsubst (fo (csRead W Γ' σ) Γ') (q.2.1.subst σ) ())
       (dsubst (fo (csRead W Γ' σ) Γ') (q.2.2.subst σ) ())
 
-theorem valid_of_holdsTest? {fuel : ℕ} {E : List (Rule sig var)} (hconf : Confluent (RuleList.toRules E))
+theorem valid_of_holdsTest? {fuel : ℕ} {E : List (Rule sig var)}
+    (hconf : Confluent (RuleList.toRules E))
     {Γ' : CSystem sig var Unit} {W : ∀ τ : sig.Srt, var τ → var τ} {σ : Subst sig var var}
     {Λ : XSystem sig var Unit} (h : holdsTest? fuel E Γ' W σ Λ = some true) :
     ∀ (Zs : List (Sigma var)) (τ : sig.Srt) (M N : Term sig var τ), XItem.eqn Zs M N ∈ Λ →
@@ -394,9 +398,9 @@ end FrameVars
 
 The equations appended to the leaf are its own and the pending ones, α-renamed and read under the
 leaf's record substitution. Each is legal at the end of the stripped leaf: a free variable of the
-equation is a parameter, a constraint's variable or a resolved one (`PendOk`), and the renaming fixes
-it, so the records substitute a recipe over the parameters and constraints for it; a binder is
-fresh, so the records leave it alone.
+equation is a parameter, a constraint's variable or a resolved one (`PendOk`), and the renaming
+fixes it, so the records substitute a recipe over the parameters and constraints for it; a binder
+is fresh, so the records leave it alone.
 -/
 
 section Positions

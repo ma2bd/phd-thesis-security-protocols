@@ -3,6 +3,7 @@ import Tool.Witness
 import Tool.Equiv
 import Tool.Encode
 import Tool.Decide
+import Tool.Include
 
 /-!
 # The executable
@@ -118,6 +119,55 @@ def encoded (p : Problem) : Procedure.XSystem sig var Unit :=
 
 /-! ## The second verdict: S-equivalence -/
 
+/-- **The positive verdict of the second mode**, asked once the scan has found no distinguishing
+equation: the inclusion test of `Tool/Include.lean`, run **both ways**. A positive answer both ways
+is S-equivalence at the test pair (`Tool.sol_of_includeTest`, twice), under the chapter's
+hypotheses about `ℛ`; the four finite conditions the theorem asks of the input — both systems well
+formed, the rules with the subterm property and public closed right-hand sides, the two systems of
+the same shape and positive — are tested first. -/
+def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
+  if hwf : sysWFTest p.system = true then
+    if hwf₂ : sysWFTest p.other = true then
+      if hsub : subtermPropertyTest p.rules = true then
+        if hpub : pubRhsTest p.rules = true then
+          if shapeTest p.system p.other then
+            if positiveTest p.system && positiveTest p.other then
+              match includeTest? p.rules p.system p.other fuel hwf hsub hpub,
+                  includeTest? p.rules p.other p.system fuel hwf₂ hsub hpub with
+              | some true, some true =>
+                "And the two systems are S-equivalent at the test pair: every leaf of the " ++
+                  "pruned search from either system, stripped of its equations and with them and " ++
+                  "the pending ones appended under its records, has its canonical solution " ++
+                  "solving the other system and every equation holding there " ++
+                  "(Tool.sol_of_includeTest, both ways) — under the chapter's own hypotheses " ++
+                  "about ℛ: confluent, terminating, no rule whose left side is a variable, none " ++
+                  "inventing a variable"
+              | some false, _ =>
+                "But a leaf of the pruned search from the first system fails the leaf test: its " ++
+                  "canonical solution does not solve the second system, or one of its equations " ++
+                  "fails there. Inclusion of the first in the second is not established"
+              | _, some false =>
+                "But a leaf of the pruned search from the second system fails the leaf test: its " ++
+                  "canonical solution does not solve the first system, or one of its equations " ++
+                  "fails there. Inclusion of the second in the first is not established"
+              | _, _ =>
+                "The inclusion test could not conclude: the rewriting oracle ran dry, or a " ++
+                  "leaf's kinds were not separated"
+            else
+              "The inclusion test asks both systems to be positive — no disequality — which " ++
+                "is where the backward half spends positivity, and one of them is not"
+          else
+            "The inclusion test asks the two systems to have the same shape — the same " ++
+              "parameters and constraints in the same order — and they do not"
+        else
+          "The inclusion test asks every closed right-hand side of the rules to be public " ++
+            "(PLAN-CH4.md, finding 164), and one is not"
+      else
+        "The inclusion test asks the rules to have the subterm property (Definition 2.2), " ++
+          "and they do not"
+    else "The inclusion test asks the second system to be well formed, and it is not"
+  else "The inclusion test asks the first system to be well formed, and it is not"
+
 /-- **What the tool answers when the file has two systems.** The question is Proposition 4.5(2)'s:
 the procedure collects from the first system a set of visible equations between recipes, equations
 that hold in its own frame, and inclusion fails exactly when one of them fails in the second
@@ -166,9 +216,8 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
             ++ "the one condition this half still owes (PLAN-CH4.md, findings 148 and 154)")
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
-      "equations could be read has them holding in the second system's frame too. That is " ++
-      "inclusion only through the criterion's backward half, three of whose hypotheses are " ++
-      "still the thesis' own assumptions"
+      "equations could be read has them holding in the second system's frame too. " ++
+      inclusionVerdict fuel p
 
 /-! ## The verdict -/
 

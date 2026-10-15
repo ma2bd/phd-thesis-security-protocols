@@ -1161,7 +1161,7 @@ solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
 
-### 7 · S-equivalence as a decision — **in progress** (7a, 7b done)
+### 7 · S-equivalence as a decision — **in progress** (7a–7c done)
 
 The S-equivalence mode (5b) answers with a **bounded** search and claims only its refutations. A
 decision answers `refuted` or `included`, and `included` has to be the theorem
@@ -1282,6 +1282,37 @@ forward half (5b) refutes it. Four facts this reading settled:
      of resolvedness) and its procedure collects every resolved system one reaches, whereas this
      search stops at the first on each branch, as the decision does, and the record is what makes
      that stopping complete.
+   **What 7c took** (done — `Compute/Strip.lean`, `Tool/Alpha.lean`, `Tool/Include.lean`), beyond
+   fact 1's list:
+   - *The leaf's own binders.* The backward half asks every binder of the system it reads to be
+     unbound in the other system and absent from its frame, and the leaf's own equations have
+     binders the search chose — fresh for the system they were created in and nothing else, with
+     no invariant recording where they lie. Rather than add one, the tool **strips** the leaf's
+     equations (`xCore`) and renames them with the pending ones, so that every binder of the
+     tested system comes from one renaming, above both systems. The strip costs nothing: the
+     satisfaction, resolvedness, well-formedness and record substitution of a system are those of
+     its non-equation items (`Compute/Strip.lean`), and the carried solution transfers
+     (`CarryAt.strip`).
+   - *The arity condition between the two systems.* `sol_csRead_of_test` asks the carried
+     recipe at a constraint of `Σ'` to be legal at that constraint's position *in `Σ'`*. The two
+     systems must have the same **shape** — the same parameters and constraints in the same
+     order (`shapeTest`, which the thesis takes for granted in asking `Σ ⊆ Σ'` of systems over
+     the same variables) — and then the constraint of `Σ'` sits at the same position in `Σ`, the
+     recipe the search carries for it is legal at that position at the start
+     (`xSoAt_of_dec`) and stays so along the derivation (`xKeepsSo_of_derivation`), which is what
+     `recipeIn_of_xSoAt` reads at the leaf.
+   - *Fresh constants for the other system.* The canonical solution's constants must be new in
+     `Σ'`'s values as well, so the tool's bound takes an extra finite set of symbols
+     (`bound Γ E X`), the one change to `Tool/Witness.lean`.
+   - *The frame's variables.* A binder is absent from `Σ'`'s frame because that frame's values
+     mention only `Σ'`'s own variables, the recipes' variables, and the variable itself
+     (`fo_vars_cases`), all of them below the renaming's base.
+   - *What the tool decides at the leaf*: §4.1's kinds (`kindsTest`), chapter 3's `Sol` clause by
+     clause (`solTest?`) and the equations under the canonical solution in the other system's frame
+     (`holdsTest?`), the three turning into `sol_csRead_of_test`'s `hc`, `hsol₀` and `hvalid₀`.
+     The equations are tested **open**, their binders left as variables, which is what `hvalid₀`
+     reads; the refutation (`Tool/Equiv.lean`) tests them closed, and the two agree where the
+     binders are fresh for the frame.
 4. *The leaf test has two halves.* `refutes` tests the equations only; (1) ⇒ (2) hands back
    either a bad equation **or** the canonical solution missing `Σ'` — in which case the canonical
    solution is itself the witness. So the leaf test is `canonSol ⊨ Σ'` (decidable: legality by
@@ -1292,8 +1323,11 @@ forward half (5b) refutes it. Four facts this reading settled:
 restated at `XSubN`, the decidable `subNTest`, pending equations: their transport across `XSubN`
 with the same `θ` (fact 3), and the completeness walk of the derivation through the pruned search
 carrying them (`exists_leaf_carry`: a leaf of `leavesSys` that `θ` solves with its pending
-equations). **7c** the backward half at a leaf of the tool's run, every
-hypothesis discharged (fact 1). **7d** the leaf test (fact 4) and its soundness both ways. **7e**
+equations). **7c** (done) the backward half at a leaf of the tool's run, every hypothesis
+discharged (fact 1): `Tool/Include.lean`, `sol_of_includeTest`. **7d** the leaf test (fact 4) and
+its soundness both ways — the positive half is 7c's; what is left is the negative one, a leaf
+whose canonical solution misses the other system or one of whose equations fails there being a
+refutation (`leafIncl?`'s `some false`). **7e**
 `decideEquiv`: the total search over the tree 7b prunes, visiting every resolved leaf, with the
 verdict's two theorems — `refuted` is a refutation of inclusion (5b's forward half, or the canonical
 solution's failure), `included` is inclusion (7a–7c) — and S-equivalence as the two inclusions.
