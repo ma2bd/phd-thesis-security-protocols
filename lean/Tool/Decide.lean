@@ -258,7 +258,7 @@ theorem not_sol_of_decideTool_unsat {fuel : ℕ} {R₀ : List (Rule sig var)}
     ¬ ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
   rintro ⟨θ, hsol⟩
   let _ : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
-  obtain ⟨Λ, -, -, hstd, hres, -, -⟩ :=
+  obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
     exists_resolved_enum (i₀ := ()) hvars (subtermProperty_of_test hsub)
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar

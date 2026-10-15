@@ -282,7 +282,7 @@ theorem exists_resolved_of_phase
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ Std Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
-      XSatBy E R false rc' lv' Λ ∧ XLinkStep rc Γ rc' Λ := by
+      XSatBy E R false rc' lv' Λ ∧ XLinkStep rc Γ rc' Λ ∧ Inv Λ rc' lv' := by
   refine (wellFounded_measLt (ι := ι) hsub).induction
     (C := fun m => ∀ (Δ : XSystem S α ι) (rc₀ : Subst S α α)
       (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ), measOf R rc₀ lv₀ Δ = m → Inv Δ rc₀ lv₀ →
@@ -290,17 +290,17 @@ theorem exists_resolved_of_phase
       RcOk rc₀ Δ → XSatBy E R false rc₀ lv₀ Δ →
       ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
         XStdStar R Δ Λ ∧ Std Δ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
-        XSatBy E R false rc' lv' Λ ∧ XLinkStep rc₀ Δ rc' Λ)
+        XSatBy E R false rc' lv' Λ ∧ XLinkStep rc₀ Δ rc' Λ ∧ Inv Λ rc' lv')
     (measOf R rc lv Γ) ?_ Γ rc lv rfl hinv hpre hrc hsat
   intro m ih Δ rc₀ lv₀ hm hinvΔ hpreΔ hrcΔ hsatΔ
   by_cases hres : XResolved E R Δ
-  · exact ⟨Δ, rc₀, lv₀, .refl Δ, hstdRefl Δ, hres, hrcΔ, hsatΔ, XLinkStep.refl _ _⟩
+  · exact ⟨Δ, rc₀, lv₀, .refl Δ, hstdRefl Δ, hres, hrcΔ, hsatΔ, XLinkStep.refl _ _, hinvΔ⟩
   obtain ⟨Λ, rc₁, lv₁, hstd, hstdc, hinvΛ, hpreΛ, hrcΛ, hsatΛ, hlt, hlink⟩ :=
     hphase rc₀ lv₀ Δ hinvΔ hpreΔ hrcΔ hsatΔ hres
-  obtain ⟨Λ', rc₂, lv₂, hstd', hstdc', hresΛ', hrcΛ', hsatΛ', hlink'⟩ :=
+  obtain ⟨Λ', rc₂, lv₂, hstd', hstdc', hresΛ', hrcΛ', hsatΛ', hlink', hinvΛ'⟩ :=
     ih (measOf R rc₁ lv₁ Λ) (hm ▸ hlt) Λ rc₁ lv₁ rfl hinvΛ hpreΛ hrcΛ hsatΛ
   exact ⟨Λ', rc₂, lv₂, hstd.trans hstd', hstdTrans hstdc hstdc', hresΛ', hrcΛ', hsatΛ',
-    hlink.trans hlink'⟩
+    hlink.trans hlink', hinvΛ'⟩
 
 end Complete
 
@@ -504,10 +504,11 @@ theorem exists_resolved_of_main_of_step
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ Std Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv' Λ ∧ XLinkStep rc Γ rc' Λ :=
-  exists_resolved_of_phase hstdRefl hstdTrans hsub
+  let ⟨Λ, rc', lv', h₁, h₂, h₃, h₄, h₅, h₆, _⟩ := exists_resolved_of_phase hstdRefl hstdTrans hsub
     (fun rc₀ lv₀ Γ₀ h₁ h₂ h₃ h₄ h₅ =>
       exists_phase_of_main_of_step hstdRefl hstdPhase hmain hphase rc₀ lv₀ Γ₀ h₁ h₂ h₃ h₄ h₅)
     hinv hpre hrc hsat
+  ⟨Λ, rc', lv', h₁, h₂, h₃, h₄, h₅, h₆⟩
 
 /-- **Proposition 4.30 for derivations respecting the priorities, from the main rule alone.** The
 phase after the step is a theorem (`exists_prioResolved_seq_of_preData`), so what the induction
@@ -1285,17 +1286,19 @@ theorem exists_resolved_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : 
       XContextPhase E R i₀ Θ rc₀ lv₀ Std) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ Std Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
-      XSatBy E R false rc' lv' Λ ∧ XLinkStep rc Γ rc' Λ :=
-  exists_resolved_of_phase (Inv := fun Θ rc₀ _ => XPhaseOk Θ rc₀ ∧ XStdStar R Γ Θ)
-    hspec.stdRefl hspec.stdTrans hsub
-    (fun rc₀ lv₀ Θ hinvΘ hpreΘ hrcΘ hsatΘ hnotresΘ => by
-      obtain ⟨Λ, rc₁, lv₁, hrun, hstd, hinvΛ, hpreΛ, hrcΛ, hsatΛ, hlt, hlink⟩ :=
-        exists_phase_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar (hfresh Θ hinvΘ.2)
-          hinvΘ.1 hpreΘ hrcΘ hsatΘ hnotresΘ hspec
-          (fun hempty => hcontext rc₀ lv₀ Θ hinvΘ.2 hinvΘ.1 hpreΘ hrcΘ hsatΘ hempty)
-      exact ⟨Λ, rc₁, lv₁, hrun, hstd, ⟨hinvΛ, hinvΘ.2.trans hrun⟩, hpreΛ, hrcΛ, hsatΛ, hlt,
-        hlink⟩)
-    ⟨hinv, .refl Γ⟩ hpre hrc hsat
+      XSatBy E R false rc' lv' Λ ∧ XLinkStep rc Γ rc' Λ ∧ XPhaseOk Λ rc' :=
+  let ⟨Λ, rc', lv', h₁, h₂, h₃, h₄, h₅, h₆, hinvΛ⟩ :=
+    exists_resolved_of_phase (Inv := fun Θ rc₀ _ => XPhaseOk Θ rc₀ ∧ XStdStar R Γ Θ)
+      hspec.stdRefl hspec.stdTrans hsub
+      (fun rc₀ lv₀ Θ hinvΘ hpreΘ hrcΘ hsatΘ hnotresΘ => by
+        obtain ⟨Λ, rc₁, lv₁, hrun, hstd, hinvΛ, hpreΛ, hrcΛ, hsatΛ, hlt, hlink⟩ :=
+          exists_phase_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar (hfresh Θ hinvΘ.2)
+            hinvΘ.1 hpreΘ hrcΘ hsatΘ hnotresΘ hspec
+            (fun hempty => hcontext rc₀ lv₀ Θ hinvΘ.2 hinvΘ.1 hpreΘ hrcΘ hsatΘ hempty)
+        exact ⟨Λ, rc₁, lv₁, hrun, hstd, ⟨hinvΛ, hinvΘ.2.trans hrun⟩, hpreΛ, hrcΛ, hsatΛ, hlt,
+          hlink⟩)
+      ⟨hinv, .refl Γ⟩ hpre hrc hsat
+  ⟨Λ, rc', lv', h₁, h₂, h₃, h₄, h₅, h₆, hinvΛ.1⟩
 
 set_option linter.unusedFintypeInType false in
 /-- **Proposition 4.30 for derivations respecting the priorities**: a solution of a system
@@ -1319,7 +1322,7 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ ∧
       XLinkStep rc Γ rc' Λ := by
-  obtain ⟨Λ, rc', lv', hrun, -, hres, hrc', hsat', hlink⟩ :=
+  obtain ⟨Λ, rc', lv', hrun, -, hres, hrc', hsat', hlink, -⟩ :=
     exists_resolved_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar hfresh hinv hpre hrc hsat
       (xStdSpec_trivial R)
       (fun _ _ Θ hstd hinvΘ hpreΘ hrcΘ hsatΘ hempty =>
@@ -1351,7 +1354,7 @@ theorem exists_resolved_of_cases_noDisc {Γ : XSystem S α ι} (i₀ : ι) (hsub
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdNoDisc R Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ ∧
       XLinkStep rc Γ rc' Λ := by
-  obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat', hlink⟩ :=
+  obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat', hlink, -⟩ :=
     exists_resolved_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar hfresh hinv hpre hrc hsat
       (xStdSpec_noDisc R)
       (fun _ _ Θ hstdΘ hinvΘ hpreΘ hrcΘ hsatΘ hempty =>

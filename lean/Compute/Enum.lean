@@ -1086,8 +1086,8 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       StdEnumN R₀ (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ ∧
       RcOk rc' Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc' lv' Λ ∧
-      XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
-  obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat', hlink⟩ :=
+      XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' := by
+  obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat', hlink, hinvΛ⟩ :=
     exists_resolved_of_initial_renClosureInj_cov i₀ hsub hRE hER hconf hterm hRvar hW hwf hsol
       (xStdSpec_enum hvarsR)
       (fun _ _ Θ _ hinvΘ hpreΘ hrcΘ hsatΘ hemptyΘ =>
@@ -1096,7 +1096,7 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
           (lhs_ne_var_renClosureInj hRvar)
           (xRulesFresh_renClosureInj_of_subtermProperty hsub Θ) hcst hinvΘ hpreΘ hrcΘ hsatΘ
           hemptyΘ)
-  exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink⟩
+  exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink, hinvΛ⟩
 
 /-- **And the leaf is one the input's own solution solves** (Definition 4.3, clause (vi)
 included): the solution's recipes, read at the encoded system's two names, solve the resolved leaf
@@ -1117,7 +1117,7 @@ theorem exists_resolved_enum_sol {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSy
       XResolved E (renClosureInj R₀.toRules) Λ ∧
       XSol E (renClosureInj R₀.toRules) false (xSoDom (ofCSystemW W Γ₀))
         (rcW W (rcOfSol Γ₀ θ)) Λ := by
-  obtain ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink⟩ :=
+  obtain ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink, -⟩ :=
     exists_resolved_enum i₀ hvarsR hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
   exact ⟨Λ, hstd, hres, hlink.xSol (fun _ hp => hp) (xLinked_self _ _ _) hrc' hsat'⟩
 

@@ -209,7 +209,7 @@ theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (R
     ∃ (fuel depth phases : ℕ) (Λ : XSystem sig var Unit),
       searchFirst? fuel depth phases R₀ R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
   obtain ⟨θ, hsol⟩ := hsol
-  obtain ⟨Λ, -, -, hstd, hres, -, -⟩ :=
+  obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
     exists_resolved_enum (i₀ := ()) hvars hsub
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar

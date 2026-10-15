@@ -1119,7 +1119,7 @@ theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R (ofCSystemW W Γ₀) Λ ∧ Std (ofCSystemW W Γ₀) Λ ∧ XResolved E R Λ ∧
       RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ ∧
-      XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
+      XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' := by
   -- the solution's recipes, with the parameters keeping themselves, re-indexed along `W`
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ₀ →
       θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
@@ -1139,12 +1139,12 @@ theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
     exists_discarded_of_preResolved i₀ (ofCSystemW W Γ₀) (rcW W (rcOfSol Γ₀ θ))
       (xPhaseOk_ofCSystemW hW hwf hsat) (xPreResolved_ofCSystemW hW hwf)
       (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
-  obtain ⟨Λ, rc', lv', hrun, hstd, hresΛ, hrcΛ, hsatΛ, hlink⟩ :=
+  obtain ⟨Λ, rc', lv', hrun, hstd, hresΛ, hrcΛ, hsatΛ, hlink, hinvΛ⟩ :=
     exists_resolved_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar
       (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hinv₀ hres₀ hrc₀ hsat₀ hspec
       (fun rc₁ lv₁ Θ h => hcontext rc₁ lv₁ Θ ((XStdStar.start hdisc).trans h))
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun,
-    hspec.stdTrans (hspec.stdStart hdisc) hstd, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink⟩
+    hspec.stdTrans (hspec.stdStart hdisc) hstd, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink, hinvΛ⟩
 
 set_option linter.unusedFintypeInType false in
 /-- **Proposition 4.30 (completeness of standard derivations)**: let `R` be subterm-convergent,
@@ -1302,7 +1302,7 @@ theorem exists_resolved_of_initial_renClosureInj_cov (i₀ : ι) {Γ₀ : CSyste
       XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧ Std (ofCSystemW W Γ₀) Λ ∧
         XResolved E (renClosureInj R) Λ ∧
         RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ ∧
-        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
+        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' := by
   exact exists_resolved_of_initial_cov i₀ (subtermProperty_renClosureInj hsub)
     (conv_of_mem_renClosureInj hRE) (fun p hp => conv_renClosureInj_iff.mpr (hER p hp))
     (confluent_renClosureInj_iff.mpr hconf) (terminating_renClosureInj_iff.mpr hterm)
