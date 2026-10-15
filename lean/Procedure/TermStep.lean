@@ -7037,15 +7037,15 @@ sixth component and the endgame both rest on the phase being unification-free, a
 (procedure.tex:7013–7017). Both are handed **all five** equalities, not just the fifth: at the two
 `Context` rules the reading of the fifth itself rests on the fourth, so the branch a case works in
 has to carry the earlier comparisons with it. -/
-theorem measT_lt_or_subsumes_of_main (i : ι) {Γ Δ Δ' : XSystem S α ι}
+theorem measT_lt_or_subsumes_of_main (i : ι) {Γ Δ' : XSystem S α ι} {P : Prop}
     (hmain : XTermMain R i Γ Δ')
     (hqadd : xNarr R Δ' i = xNarr R Γ i → cCount Δ' = cCount Γ →
       xLevelSum R Δ' = xLevelSum R Γ → xNmatch R Δ' i = xNmatch R Γ i → xNres Δ' = xNres Γ →
       xQadd R Z Cst Δ' ≤ xQadd R Z Cst Γ)
     (hend : xNarr R Δ' i = xNarr R Γ i → cCount Δ' = cCount Γ →
       xLevelSum R Δ' = xLevelSum R Γ → xNmatch R Δ' i = xNmatch R Γ i → xNres Δ' = xNres Γ →
-      XSubsumes Γ Δ ∨ xSar Δ' < xSar Γ) :
-    measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
+      P ∨ xSar Δ' < xSar Γ) :
+    measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ P := by
   rcases measT_lt_or_eq_of_main i hmain hqadd with h | ⟨hn, hc, hl, hm, hr, hq⟩
   · exact Or.inl h
   rcases hend hn hc hl hm hr with hsub | hsar

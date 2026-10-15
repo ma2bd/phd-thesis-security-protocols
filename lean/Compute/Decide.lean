@@ -820,8 +820,9 @@ theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ
     (hΓ.ok.mainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ)))
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_mainSteps₄ hΘ) hΔ hΔ') hphase hresΔ
     (discardAll_sound hΔ') fun hsub => ?_
-  rw [← subsumesTest_iff, hstop] at hsub
-  exact Bool.false_ne_true hsub
+  have hsub' := xSubsumes_of_subN hsub
+  rw [← subsumesTest_iff, hstop] at hsub'
+  exact Bool.false_ne_true hsub'
 
 /-- **And along a `Context-1` phase**: the `Discard` run respects clause (3) at the block's cut
 (`policyAll`), the stopping condition is tested at the pre-resolved system and, when the first
@@ -877,8 +878,9 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ �
       (mem_discardAll_of_policyAll hΔ'))
     hphase hresΔ (policyAll_sound hΔ').1 hzone fun hn _ hl Λ₁ Λ₂ υ₀ M t hΔeq hlen hsub => ?_
   have hfalse := hcut hn hl Λ₁ Λ₂ υ₀ M t hΔeq hlen
-  rw [← subsumesTest_iff, hfalse] at hsub
-  exact Bool.false_ne_true hsub
+  have hsub' := xSubsumes_of_subN hsub
+  rw [← subsumesTest_iff, hfalse] at hsub'
+  exact Bool.false_ne_true hsub'
 
 end PhaseDrop
 

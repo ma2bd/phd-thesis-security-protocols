@@ -1,5 +1,6 @@
 import Compute.Match
 import Procedure.Rename
+import Procedure.Replay
 
 /-!
 # The stopping condition, decided
@@ -958,6 +959,76 @@ theorem subsumesTest_of_xSubsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ �
 theorem subsumesTest_iff [Subsingleton ι] {Γ Γ' : XSystem S α ι} :
     subsumesTest Γ Γ' = true ↔ XSubsumes Γ Γ' :=
   ⟨xSubsumes_of_subsumesTest, subsumesTest_of_xSubsumes⟩
+
+/-! ## Item equality, and the stopping condition at the identity renaming
+
+The S-equivalence search prunes on `XSubN` — the same non-slack part as a list, the slack items
+kept — which is what the measure's planks prove and what lets the pruned end's extra equations be
+read at the source without a renaming. It is decided by item equality, and item equality by the
+structural match above with a trivial accumulator: `renItem` either fails or finds the one renaming
+carrying one item onto the other, and the items are equal exactly when that renaming is the identity
+on what it maps. -/
+
+/-- **Two items are equal** when matching one against the other finds a renaming that is the
+identity on every variable it maps. -/
+def itemEqTest (it it' : XItem S α ι) : Bool :=
+  match renItem [] it it' with
+  | none => false
+  | some acc => acc.all fun p => decide ((⟨p.1, p.2.1⟩ : Sigma α) = ⟨p.1, p.2.2⟩)
+
+theorem itemEqTest_iff [Subsingleton ι] {it it' : XItem S α ι} :
+    itemEqTest it it' = true ↔ it = it' := by
+  constructor
+  · intro h
+    rw [itemEqTest] at h
+    split at h
+    case h_1 => exact absurd h (by simp)
+    case h_2 acc hacc =>
+      have hag : RenAcc.Agrees (fun _ x => x) acc := by
+        intro p hp
+        have h2 := of_decide_eq_true (List.all_eq_true.mp h p hp)
+        exact (eq_of_heq (Sigma.mk.inj_iff.mp h2).2).symm
+      have := renItem_sound hacc hag
+      rwa [XItem.ren_id] at this
+  · rintro rfl
+    obtain ⟨acc, hacc, hag⟩ := renItem_isSome (ρ := fun _ x => x) (fun _ _ _ h => h)
+      (RenAcc.agrees_nil _) it
+    rw [XItem.ren_id] at hacc
+    rw [itemEqTest, hacc, List.all_eq_true]
+    intro p hp
+    exact decide_eq_true (by rw [hag p hp])
+
+/-- Lists of items, item by item. -/
+def listEqTest : List (XItem S α ι) → List (XItem S α ι) → Bool
+  | [], [] => true
+  | it :: l, it' :: l' => itemEqTest it it' && listEqTest l l'
+  | _, _ => false
+
+theorem listEqTest_iff [Subsingleton ι] :
+    ∀ {l l' : List (XItem S α ι)}, listEqTest l l' = true ↔ l = l'
+  | [], [] => by simp [listEqTest]
+  | [], _ :: _ => by simp [listEqTest]
+  | _ :: _, [] => by simp [listEqTest]
+  | it :: l, it' :: l' => by
+    rw [listEqTest, Bool.and_eq_true, itemEqTest_iff, listEqTest_iff, List.cons.injEq]
+
+/-- **The stopping condition at the identity renaming**: the non-slack parts are the same list,
+and every slack item of the first system is an item of the second. -/
+def subNTest (Γ Γ' : XSystem S α ι) : Bool :=
+  listEqTest (xDropSlack Γ) (xDropSlack Γ') &&
+    (Γ.filter XItem.isSlack).all fun it => (Γ'.filter XItem.isSlack).any (itemEqTest it)
+
+/-- **It decides `XSubN`.** -/
+theorem subNTest_iff [Subsingleton ι] {Γ Γ' : XSystem S α ι} :
+    subNTest Γ Γ' = true ↔ XSubN Γ Γ' := by
+  rw [subNTest, Bool.and_eq_true, listEqTest_iff, List.all_eq_true, XSubN]
+  refine and_congr Iff.rfl ⟨fun h it hit hs => ?_, fun h it hit => ?_⟩
+  · obtain ⟨it', hit', heq⟩ := List.any_eq_true.mp (h it (List.mem_filter.mpr ⟨hit, hs⟩))
+    rw [itemEqTest_iff] at heq
+    exact heq ▸ (List.mem_filter.mp hit').1
+  · obtain ⟨hmem, hs⟩ := List.mem_filter.mp hit
+    exact List.any_eq_true.mpr
+      ⟨it, List.mem_filter.mpr ⟨h it hmem hs, hs⟩, itemEqTest_iff.mpr rfl⟩
 
 end Systems
 

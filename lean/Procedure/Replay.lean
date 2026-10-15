@@ -71,6 +71,32 @@ theorem XSubN.subset {Γ Γ' : XSystem S α ι} (h : XSubN Γ Γ') : ∀ it ∈ 
       exact mem_xDropSlack_iff.mpr ⟨hit, by simpa using hn⟩
     exact (mem_xDropSlack_iff.mp hmem).1
 
+/-- **The identity-renaming subsumption is a subsumption.** -/
+theorem xSubsumes_of_subN {Γ Γ' : XSystem S α ι} (h : XSubN Γ Γ') : XSubsumes Γ Γ' :=
+  ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, by rw [xRen_id]; exact h.1,
+    fun it hit hs => h.2 it (by rwa [xRen_id] at hit) hs⟩
+
+/-- **And it is what `xSubsumes_of_dropSlack` builds**: a record that is the identity on the
+system's variables does not change its non-slack part. -/
+theorem xSubN_of_dropSlack [DecidableEq (Sigma α)] {Γ₀ Δ : XSystem S α ι}
+    {ρ : Subst S α α} (heq : xDropSlack Δ = xSubstSo ρ (xDropSlack Γ₀))
+    (hfix : ∀ p ∈ xVars Γ₀, ρ p.1 p.2 = Term.var p.2)
+    (hslack : ∀ it ∈ Γ₀, XItem.isSlack it = true → it ∈ Δ) : XSubN Γ₀ Δ :=
+  ⟨by
+    rw [heq, xSubstSo_eq_self_of_fix (Γ := xDropSlack Γ₀) fun p hp =>
+      hfix p (xVars_mono xDropSlack_subset hp)], hslack⟩
+
+/-- **A slack item inserted anywhere keeps it.** -/
+theorem XSubN.cons_slack_mid {Γ A B : XSystem S α ι} (h : XSubN Γ (A ++ B))
+    {it : XItem S α ι} (hit : it.isSlack = true) : XSubN Γ (A ++ it :: B) := by
+  obtain ⟨hdrop, hslack⟩ := h
+  refine ⟨?_, fun jt hjt hs => ?_⟩
+  · rw [xDropSlack_append, xDropSlack_cons_slack hit, ← xDropSlack_append]
+    exact hdrop
+  · rcases List.mem_append.mp (hslack jt hjt hs) with hc | hc
+    · exact List.mem_append_left _ hc
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc)
+
 theorem XSubN.refl (Γ : XSystem S α ι) : XSubN Γ Γ := ⟨rfl, fun _ hit _ => hit⟩
 
 /-! ### Transporting a split

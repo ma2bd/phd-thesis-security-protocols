@@ -248,7 +248,7 @@ theorem measT_lt_relate (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Δ Δ')
     (hphase : XPreStar (Γ ++ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Δ)
-    (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ') (hstop : ¬ XSubsumes Γ Δ) :
+    (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ') (hstop : ¬ XSubN Γ Δ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
   have hokΓ₁ := hok.relate hrule hX₀
   have hokΔ := hokΓ₁.preStar hphase
@@ -288,7 +288,7 @@ theorem measT_lt_context₂_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
       ++ xRecordsFo xs μ) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
-    (hstop : ¬ XSubsumes (Γ₁ ++ Γ₂) Δ) :
+    (hstop : ¬ XSubN (Γ₁ ++ Γ₂) Δ) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -353,7 +353,7 @@ theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
       ++ xRecordsFo xs μ) Δ)
     (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
-    (hstop : ¬ XSubsumes (Γ₁ ++ Γ₂) Δ) :
+    (hstop : ¬ XSubN (Γ₁ ++ Γ₂) Δ) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -411,7 +411,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length)
     (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ¬ XSubN (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -479,7 +479,7 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
       xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
       ∀ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
-      ¬ XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) :
+      ¬ XSubN (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -562,7 +562,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length)
     (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ¬ XSubN (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -775,7 +775,7 @@ theorem measT_lt_of_phase_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subter
     (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
     (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
     (hdis : XDiscardStar Δ Δ')
-    (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
+    (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubN Γ Λ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
   cases hside with
   | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
@@ -815,8 +815,8 @@ theorem measT_lt_of_phase_tested (i : ι) (hR : R.Finite) (hsubt : SubtermProper
     (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
     (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
     (hdis : XDiscardStar Δ Δ')
-    (hstopΔ : ¬ XSubsumes Γ Δ)
-    (hstopD : ∀ Δ'' : XSystem S α ι, XDiscardStep Δ Δ'' → ¬ XSubsumes Γ Δ'') :
+    (hstopΔ : ¬ XSubN Γ Δ)
+    (hstopD : ∀ Δ'' : XSystem S α ι, XDiscardStep Δ Δ'' → ¬ XSubN Γ Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
   cases hside with
   | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
@@ -853,7 +853,7 @@ theorem measT_lt_of_phase_testedΔ (i : ι) (hR : R.Finite) (hsubt : SubtermProp
     (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
     (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
     (hdis : XDiscardStar Δ Δ')
-    (hstopΔ : ¬ XSubsumes Γ Δ) :
+    (hstopΔ : ¬ XSubN Γ Δ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
   cases hside with
   | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
@@ -889,7 +889,7 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hok : XSysOk Γ) (hresΓ : XPreResolved Γ) (hoktgt : XSysOk Θ)
     (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ)
     (hdis : XDiscardStar Δ Δ')
-    (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
+    (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubN Γ Λ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
   cases hside with
   | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
@@ -1878,7 +1878,7 @@ theorem wellFounded_xTermPhase_renClosureInj [Nonempty ι] [∀ τ : S.Srt, Infi
     (InvImage.wf (fun Θ => measT R Z Cst Θ i) wellFounded_measT)
   obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
   exact measT_lt_of_phase_renClosureInj i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ
-    hdis hstop
+    hdis fun Λ hΛ h => hstop Λ hΛ (xSubsumes_of_subN h)
 
 /-- **`prop:terminaison`'s first half**: that relation is **well founded**, so a standard derivation
 respecting the stopping condition cannot go on for ever. It is `lem:term_princ` read as a
@@ -1898,7 +1898,8 @@ theorem wellFounded_xTermPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] 
     fun Θ => measT R Z Cst Θ i) (fun {Δ' Γ} h => ?_)
     (InvImage.wf (fun Θ => measT R Z Cst Θ i) wellFounded_measT)
   obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
-  exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
+  exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis
+    fun Λ hΛ h => hstop Λ hΛ (xSubsumes_of_subN h)
 
 /-- **And so is the relation the chapter's termination is about** (`XStdTermPhase`): a standard
 derivation whose phases satisfy §4.5's readings cannot go on for ever. The invariants enter where
@@ -4092,7 +4093,8 @@ theorem exists_finite_cover_of_termPhase_of_branching [Nonempty ι]
     (fun _ _ h => measT_renEq hV hC h) (fun _ _ h => ?_) (XRenEq.refl V)
     (fun _ _ _ h h' => h.trans h') (xTermPhase_bisim hV) hfin Γ
   obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
-  exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
+  exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis
+    fun Λ hΛ h => hstop Λ hΛ (xSubsumes_of_subN h)
 
 /-! ### Down to the rules
 
@@ -4290,7 +4292,8 @@ theorem exists_finite_cover_of_stdTermPhase_of_branching (i : ι) (hR : R.Finite
     (fun _ _ _ h h' => h.trans h') (fun Θ Θ' Λ hren hr => ?_) hfin Γ
   · obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ :=
       xTermPhase_of_stdTermPhase h.1 h.2
-    exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
+    exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis
+      fun Λ hΛ h => hstop Λ hΛ (xSubsumes_of_subN h)
   · obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := hren
     obtain ⟨hokΘ, hph⟩ := hr
     exact ⟨xRen ρ Λ, ⟨xSysOk_ren hinv hokΘ,

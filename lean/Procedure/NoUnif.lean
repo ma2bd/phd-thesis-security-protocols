@@ -1,3 +1,4 @@
+import Procedure.Replay
 import Procedure.TermStep
 
 /-!
@@ -3209,7 +3210,7 @@ two rules that add no rule of `Φ`, and `Context-1` gives it at the one-step tar
 that takes its own rule away again, spent exactly once. Everything else is the run's: the list
 equality (`xDropSlack_eq_of_noUnifOk`), the record's being the identity on `Σ`
 (`fix_of_noUnifOk_of_mem_xVars`), and the slack items' survival (`mem_of_slack_of_noUnifOk`). -/
-theorem xSubsumes_of_noUnifOk [Nonempty ι] [Finite ι] {V V' : Set (Sigma α)}
+theorem xSubN_of_noUnifOk [Nonempty ι] [Finite ι] {V V' : Set (Sigma α)}
     {Γ₀ Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
     (hwf : XSysWF Γ) (hwfΔ : XSysWF Δ) (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
     (hK : K.Sublist (xDedList Γ)) (hKV : ∀ p ∈ K, p ∉ V)
@@ -3226,10 +3227,10 @@ theorem xSubsumes_of_noUnifOk [Nonempty ι] [Finite ι] {V V' : Set (Sigma α)}
       dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p)
     (hkept : xKeptList K Γ = xDropSlack Γ₀)
     (hfresh : ∀ p ∈ xVars Γ₀, p ∉ V) (hsub0 : ∀ it ∈ Γ₀, it ∈ Γ) :
-    XSubsumes Γ₀ Δ := by
+    XSubN Γ₀ Δ := by
   have hfix : ∀ p ∈ xVars Γ₀, ρ p.1 p.2 = Term.var p.2 := fun p hp =>
     fix_of_noUnifOk_of_mem_xVars hwf hrun h hK hKV hKall hafter hlev hfresh hsub0 hp
-  refine xSubsumes_of_dropSlack ?_ hfix fun it hit hs =>
+  refine xSubN_of_dropSlack ?_ hfix fun it hit hs =>
     mem_of_slack_of_noUnifOk h hsub0 hfix hit hs
   rw [xDropSlack_eq_of_noUnifOk hwf hwfΔ hrun h hK hKV hKall hafter hpre hpreΔ hnodupΔ hcov hlev,
     hkept]
@@ -4336,7 +4337,7 @@ in a standard derivation the measure drops.
 The seven components, in order: the first five are the step's own bundle composed with the tail's
 (`xTermPreStep_relate`, `xTermPreStep_of_prioStar`), the sixth is `xQadd_le_relate`, and the seventh
 is the dichotomy (`arity_eq_or_xSar_lt_relate`), whose first branch feeds the subsumption
-(`xSubsumes_of_noUnifOk`) and whose second drops `sar`. The cascade is
+(`xSubN_of_noUnifOk`) and whose second drops `sar`. The cascade is
 `measT_lt_or_eq_of_narr … _of_qadd`. -/
 theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [Fintype ι]
     [∀ τ' : S.Srt, Infinite (α τ')] (i : ι) {R : Rules S α} (hR : R.Finite)
@@ -4364,7 +4365,7 @@ theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [F
     (hRres : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset,
       p ∉ xVars (Γ ++ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ∧ p ∉ xVars Δ) :
-    measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
+    measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubN Γ Δ := by
   have hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ →
       ∃ y : α υ, t = fun _ => Term.var y := fun _ _ _ hit => hresΓ.varRhs _ hit
   have hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
@@ -4417,7 +4418,7 @@ theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [F
   obtain ⟨ρ₀, ρ, σ, V', hrun, hok, hinv, hagree⟩ := hdata hr
   refine (arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree hpreΔ
     hnodupΔ).imp_left fun harity => ?_
-  refine xSubsumes_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ ?_ ?_ xDedAfter_relate ?_
+  refine xSubN_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ ?_ ?_ xDedAfter_relate ?_
       hpreΔ hnodupΔ (hcov_of_relate_readings hrule hX₀ hstrat hok)
       (lev_of_arity_eq_relate hX₀ hdis hagree harity) ?_ ?_
       (fun it hit => List.mem_append_left _ hit)
@@ -4470,7 +4471,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {μ : Subst S α α
 
 /-- **`Context-2`'s subsumption**, in the branch where every arity is kept: the system the phase
 first makes pre-resolved is subsumed by the one the step started from. -/
-theorem xSubsumes_context₂ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l : Term S α τ₀}
+theorem xSubN_context₂ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {ρ₀ : Subst S α α} {ρ : Ren S α}
@@ -4509,7 +4510,7 @@ theorem xSubsumes_context₂ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l : Ter
       p ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} → ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
     (harity : ∀ p ∈ xVarStarFinset (Γ₁ ++ Γ₂),
       dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel (Γ₁ ++ Γ₂) p) :
-    XSubsumes (Γ₁ ++ Γ₂) Δ := by
+    XSubN (Γ₁ ++ Γ₂) Δ := by
   -- the tracked constraints are the old system's, and the block's are `𝒞₁`
   have hvars : ∀ p ∈ xDedList (Γ₁ ++ Γ₂), p ∈ xVars (Γ₁ ++ Γ₂) := fun p hp =>
     mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
@@ -4520,7 +4521,7 @@ theorem xSubsumes_context₂ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l : Ter
     exact hYnew q (List.mem_append_left _ hq) (by rw [← hqe]; exact hp)
   have hKV : ∀ p ∈ xDedList (Γ₁ ++ Γ₂), p ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} :=
     fun p hp => hfresh p (hvars p hp)
-  refine xSubsumes_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ hKV ?_
+  refine xSubN_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ hKV ?_
     (xDedAfter_context₂ d hYnew hzone) ?_ hpreΔ hnodupΔ
     (hcov_of_readings hstrat hrules hYnew hsub0 hcov6 hok) ?_ ?_ hfresh hsub0
   · rw [xDedList_context₂, xDedList_append, List.append_assoc]
@@ -4597,7 +4598,7 @@ theorem measT_lt_or_subsumes_context₂_renClosureInj [Nonempty ι] [Subsingleto
         xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
-    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨ XSubsumes (Γ₁ ++ Γ₂) Δ := by
+    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨ XSubN (Γ₁ ++ Γ₂) Δ := by
   have hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ₁ ++ Γ₂ →
       ∃ y : α υ, t = fun _ => Term.var y := fun _ _ _ hit => hresΓ.varRhs _ hit
   have hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
@@ -4682,7 +4683,7 @@ theorem measT_lt_or_subsumes_context₂_renClosureInj [Nonempty ι] [Subsingleto
   exact (arity_eq_or_xSar_lt_context₂ d hrules hunif hsupp hxs hqfresh hYnew
     (hμnres hn hm hr) hpreΓ
     hwfΓ₁ hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat).imp_left fun harity =>
-    xSubsumes_context₂ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
+    xSubN_context₂ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
       hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity
 
 
@@ -4694,7 +4695,7 @@ condition forbids.
 The four arguments the shared skeleton asks for: the five main components (`xTermMain_context₂`
 composed with the tail's bundle), the sixth (`xQadd_le_context₂`, whose condition on the added rule
 is vacuous here), the seventh's dichotomy (`arity_eq_or_xSar_lt_context₂`), and the subsumption its
-first branch builds (`xSubsumes_context₂`). The step's own readings — that the unifier fixes
+first branch builds (`xSubN_context₂`). The step's own readings — that the unifier fixes
 everything the system had, and what its block contributes — are read off its premises by
 `context₂_insert_data` and `context₂_readings`, so they are not hypotheses here. -/
 theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype ι]
@@ -4743,7 +4744,7 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
         xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
-    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨ XSubsumes (Γ₁ ++ Γ₂) Δ := by
+    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨ XSubN (Γ₁ ++ Γ₂) Δ := by
   have hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ₁ ++ Γ₂ →
       ∃ y : α υ, t = fun _ => Term.var y := fun _ _ _ hit => hresΓ.varRhs _ hit
   have hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
@@ -4826,7 +4827,7 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
   exact (arity_eq_or_xSar_lt_context₂ d hrules hunif hsupp hxs hqfresh hYnew
     (hμnres hn hm hr) hpreΓ
     hwfΓ₁ hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat).imp_left fun harity =>
-    xSubsumes_context₂ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
+    xSubN_context₂ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
       hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity
 
 end Context2Princ
@@ -5653,7 +5654,7 @@ conditions — with the rule the step added inserted at the block's position, so
 rule out leaves a system the step's source subsumes. The cut is **produced** here, the position of
 the rule being the number of non-slack items before the block, which is what a search reads
 (`PLAN-TOOL.md`, layer 6f). -/
-theorem exists_cut_xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt}
+theorem exists_cut_xSubN_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt}
     {l r : Term S α τ₀} (d : Decomp l) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {ρ₀ : Subst S α α} {ρ : Ren S α}
@@ -5696,7 +5697,7 @@ theorem exists_cut_xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Sr
       dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel (Γ₁ ++ Γ₂) p) :
     ∃ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = (xFrameList Γ₁).length ∧
-      XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂) := by
+      XSubN (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂) := by
   have hvars : ∀ p ∈ xDedList (Γ₁ ++ Γ₂), p ∈ xVars (Γ₁ ++ Γ₂) := fun p hp =>
     mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
       (xDed_subset_xBound _ (mem_xDedList.mp hp)))
@@ -5757,7 +5758,7 @@ theorem exists_cut_xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Sr
   -- the equality puts one rule where the block was, and that is the cut
   obtain ⟨Λ₁, Λ₂, hΔ, hΛ₁, hΛ₂⟩ := exists_cut_of_dropSlack_eq rfl heq
   refine ⟨Λ₁, Λ₂, _, _, _, hΔ, by rw [xFrameList_eq_of_dropSlack_eq hΛ₁], ?_⟩
-  refine xSubsumes_of_dropSlack (ρ := ρ₀) ?_ hfix fun jt hjt hs => ?_
+  refine xSubN_of_dropSlack (ρ := ρ₀) ?_ hfix fun jt hjt hs => ?_
   · rw [xDropSlack_append, hΛ₁, hΛ₂, ← xDropSlack_append, xSubstSo_eq_self_of_fix
       (Γ := xDropSlack (Γ₁ ++ Γ₂)) fun p hp => hfix p (xVars_mono xDropSlack_subset hp)]
   · have h1 : jt ∈ Δ := mem_of_slack_of_noUnifOk hok hsub0 hfix hjt hs
@@ -5770,7 +5771,7 @@ theorem exists_cut_xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Sr
 
 /-- **And the target of the `Discard` that removes the rule the step added is subsumed by the
 system the step started from**, the cut being the one the equality produces. -/
-theorem xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l r : Term S α τ₀}
+theorem xSubN_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l r : Term S α τ₀}
     (d : Decomp l) {Γ₁ Γ₂ Δ Δ' Δ'' Λ₁ Λ₂ : XSystem S α ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {ρ₀ : Subst S α α} {ρ : Ren S α}
@@ -5814,12 +5815,12 @@ theorem xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l r : T
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
     (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
-    XSubsumes (Γ₁ ++ Γ₂) Δ'' := by
-  obtain ⟨Λ₁', Λ₂', υ', M', t', hΔ, hlen', hsub'⟩ := exists_cut_xSubsumes_context₁ d hwfΓ₁ hwfΔ
+    XSubN (Γ₁ ++ Γ₂) Δ'' := by
+  obtain ⟨Λ₁', Λ₂', υ', M', t', hΔ, hlen', hsub'⟩ := exists_cut_xSubN_context₁ d hwfΓ₁ hwfΔ
     hrun hok hdis hYnew hzone hμ hstrat hrules hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity
   obtain ⟨rfl, -, rfl⟩ := cut_unique_frame rfl rfl (hcut.symm.trans hΔ) (hlen.trans hlen'.symm)
   rw [hcut']
-  exact xSubsumes_cons_slack_mid hsub' rfl
+  exact XSubN.cons_slack_mid hsub' rfl
 
 /-- **And `Context-1`'s, over the closure, with the cut produced**: either the measure drops across
 the step and the phase that follows it, or the pre-resolved system the phase reaches carries the
@@ -5901,7 +5902,7 @@ theorem measT_lt_or_cut_context₁_renClosureInj [Nonempty ι] [Subsingleton ι]
         xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) ∧
         ∃ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
           Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = (xFrameList Γ₁).length ∧
-          XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) := by
+          XSubN (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) := by
   have hprio : XPrioStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ) Δ' :=
     hphase.toPrioStar.trans hdis.toPrioStar
@@ -6018,7 +6019,7 @@ theorem measT_lt_or_cut_context₁_renClosureInj [Nonempty ι] [Subsingleton ι]
   exact (arity_eq_or_xSar_lt_context₁ d hrules hunif hsupp hxs hqfresh hYnew
     (hμnres hn hcc hl hnm hres) hpreΓ
     hwfΓ₁ hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat).imp_left fun harity =>
-    ⟨hn, hcc, hl, exists_cut_xSubsumes_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ
+    ⟨hn, hcc, hl, exists_cut_xSubN_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ
       hstrat hrules hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity⟩
 
 
@@ -6099,7 +6100,7 @@ theorem measT_lt_or_subsumes_context₁_renClosureInj [Nonempty ι] [Subsingleto
     (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨
       (xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i ∧ cCount Δ' = cCount (Γ₁ ++ Γ₂) ∧
-        xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) ∧ XSubsumes (Γ₁ ++ Γ₂) Δ'') := by
+        xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) ∧ XSubN (Γ₁ ++ Γ₂) Δ'') := by
   rcases measT_lt_or_cut_context₁_renClosureInj i hR hsubt hC d hproper hRmem hr hrules hsame
       hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hresΓ hwf hstrat hnorm hsub hwf'₀ hnorm₀
       heq₀ hwfΓ₁ hstratΓ₁ hokΓ₁ hphase hdis hwfΔ hresΔ hsep hZres hRres hzone with
@@ -6107,7 +6108,7 @@ theorem measT_lt_or_subsumes_context₁_renClosureInj [Nonempty ι] [Subsingleto
   · exact Or.inl hlt
   · obtain ⟨rfl, -, rfl⟩ := cut_unique_frame rfl rfl (hcut.symm.trans hΔ) (hlen.trans hlen'.symm)
     rw [hcut']
-    exact Or.inr ⟨hn, hc, hl, xSubsumes_cons_slack_mid hsub' rfl⟩
+    exact Or.inr ⟨hn, hc, hl, XSubN.cons_slack_mid hsub' rfl⟩
 
 /-- **`lem:term_princ`'s `Context-1` case** (procedure.tex:7066–7345), the case the thesis spends
 two pages on: either the measure drops across the step and its priority phase, or the target of the
@@ -6116,7 +6117,7 @@ which a standard derivation's stopping condition forbids.
 
 The four arguments the shared skeleton asks for are `xTermMain_context₁` (whose fourth component is
 read across the step *and* its phase), `xQadd_le_context₁`, `arity_eq_or_xSar_lt_context₁` and
-`xSubsumes_context₁`. The `Discard` the subsumption is built at enters as its decomposition and the
+`xSubN_context₁`. The `Discard` the subsumption is built at enters as its decomposition and the
 position of the rule it removes (a length), spent exactly once.
 
 Like the other two cases this reads at **derivation** level: the phase enters as it is (`XPreStar`
@@ -6199,7 +6200,7 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
     (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨
       (xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i ∧ cCount Δ' = cCount (Γ₁ ++ Γ₂) ∧
-        xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) ∧ XSubsumes (Γ₁ ++ Γ₂) Δ'') := by
+        xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) ∧ XSubN (Γ₁ ++ Γ₂) Δ'') := by
   have hprio : XPrioStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ) Δ' :=
     hphase.toPrioStar.trans hdis.toPrioStar
@@ -6315,7 +6316,7 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
   exact (arity_eq_or_xSar_lt_context₁ d hrules hunif hsupp hxs hqfresh hYnew
     (hμnres hn hcc hl hnm hres) hpreΓ
     hwfΓ₁ hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat).imp_left fun harity =>
-    ⟨hn, hcc, hl, xSubsumes_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
+    ⟨hn, hcc, hl, xSubN_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
       hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity hcut hcut' hlen⟩
 
 end Context1Princ

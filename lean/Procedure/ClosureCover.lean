@@ -1887,7 +1887,7 @@ theorem exists_finite_cover_of_stdTermPhase_of_branching_renClosureInj (i : ι) 
   · obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ :=
       xTermPhase_of_stdTermPhase_renClosureInj h.1 h.2
     exact measT_lt_of_phase_renClosureInj i hR hsubt hC hside hok hresΓ hoktgt hconv hphase
-      hresΔ hdis hstop
+      hresΔ hdis fun Λ hΛ h => hstop Λ hΛ (xSubsumes_of_subN h)
   · obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := hren
     obtain ⟨hokΘ, hph⟩ := hr
     exact ⟨xRen ρ Λ, ⟨xSysOk_ren hinv hokΘ,
