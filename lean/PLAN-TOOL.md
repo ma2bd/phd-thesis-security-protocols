@@ -1072,38 +1072,58 @@ recipe built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that clause (3) na
 the search answers `stuck` where no rule stands at the cut, or the rule there has a variable recipe,
 or `Discard` cannot remove it.
 
-*What proving it takes — and why the earlier sizing was at the wrong place* (`PLAN-CH4.md`,
-finding 163). `hdisc` is spent under the equality of the **first three** components, before
-`nmatch` is compared — the fourth component's bound needs every rule of the end to be an old rule's
-image, so the added rule must already be gone — and there neither the unification-free pre-run of
-finding 162's repair nor §4.1's convention on the unifier is in hand: the convention holds only with
-a common matcher (finding 130), and the development derives the matcher from `nmatch`'s equality
-(`exists_matcher_of_nmatch_eq`), downstream of `hdisc`. The thesis' proof (procedure.tex:7183–7217)
-assumes the convention throughout, so it cannot be run as written. What the three equalities do give,
-once `lem:secrets` and `lem:comp_ell` are composed along the whole phase — the step
-(`xLevelSum_le_context₁`'s ingredients), the pre-run (`xSecrSet_subset_image_subst`,
-`xVisibleAt_subst` per step) and the `Discard` run (`xSecrSet_subset_of_replay`,
-`xVisibleAt_of_replay`), a transport the development has per step and not yet composed — is
-`Secr(Δ)` exactly the image of `Secr(Σ)` with every level kept (`xLevel_eq_of_xLevelSum_eq`), read at
-the pre-resolved `Δ`. Then `rμν` is a secret's image — visible at `Δ` at its level
-`≤ maxpar(M'ρ)` (the added rule is totally stratified once the system is pre-resolved again,
-`prop:total_strat_regles`(ii), to be read off `XTotStratBut`) by a recipe that is the one wanted
-unless it is `M'ρ` itself — or no secret, and clause (iii) of `Secr` at `Mᵢρ ▷ tᵢμν` gives a recipe
-`⪯ Mᵢρ ⪯ M'ρ`, unless it is `M'ρ` itself; a derivation of `rμν` reads the rule `M'ρ ▷ rμν` only at
-its root (`XDed` is syntactic, so a strict use would make the value a strict subterm of itself), and
-`XRecipeOpen Λ₁ N` is the position: the parameters of `N` have level `≤ maxpar(M'ρ) ≤ nPars Γ₁` and
-its constraint variables arity below that, so all are declared before the zone's cut (`hzone`). The
-"unless" is where the convention was spent: with it, `rμ` is a term of `Σ` and finding 162's
-reading at `Σ` gives a recipe over `Φ^𝒩` alone, replayed to `Δ` along the pre-run — a replay that
-avoids the added rule because `Project` cannot use it (`lem:vnps`' `vnps ⪯ M'σ'` against `Project`'s
-legality at the constraint, finding 163). Without it, `rμν` may sit inside the image of a variable of
-`Σ` the unifier instantiated, and the recipe has to come from the records the pre-run made for that
-variable's constraint — an invariant the chapter does not state. Two ways to close: prove the claim
-in general with that invariant; or prove it under the convention, the search deciding the common
-matcher (`ctxMatches`) and answering `stuck` only in the no-matcher case with the three components
-unmoved and no rule the clause names at the cut. Either way `hdisc` then leaves `XTermSide.context₁`
-— the rule's recipe is non-variable by the decomposition's properness
-(`Term.subst_ne_var_of_ne_var`) — and `ctx₁End`'s `policyCut = none` branch empties.
+*What proving it takes, and the proof the development makes* (`PLAN-CH4.md`, findings 163 and
+164). `hdisc` is spent under the equality of the **first three** components, before `nmatch` is
+compared, where neither finding 162's unification-free pre-run nor §4.1's convention on the unifier
+is in hand (finding 163); and the claim is **false** as the thesis states it, a closed right-hand
+side with a private symbol giving a `Context-1` phase where the added rule is not discardable and
+the measure rises (finding 164). So the development (i) takes back the first paper's restriction as
+an explicit, tool-checked hypothesis — every closed right-hand side of `ℛ` is a public term
+(`PubRhs`, `pubRhsTest`, a field of `TermData`) — and (ii) proves the claim under it without the
+convention, by the following argument, read at the pre-resolved `Δ` the phase reaches, where
+`A = M'ρ ▷ u` is the rule the step added (`u = rμν`), `Δ⁻` is `Δ` without `A`, and the three
+equalities hold at `Δ` by descent along the `Discard` run.
+
+* *Parameter-free recipes.* The invariant `XParFreePub`: a rule whose recipe mentions no parameter
+  has a closed public value in normal form. It holds at initial systems (every recipe is a
+  parameter), the pre-resolution rules and the four main rules that add no rule keep it (records
+  never remove a parameter; a closed value is fixed by every unifier and is no redex for
+  `Narrowing`), and `Context-1` keeps it because a parameter-free `M' = D[Mᵢ, Yⱼ, cst]` has
+  parameter-free `Mᵢ`, hence closed public `tᵢ`, and `rμ ∈ st(lᵢμ) = st(tᵢ)` in case A or `r`
+  closed public by `PubRhs` in case B. It is carried by `SearchInv`.
+* *Case `maxpar(M'ρ) = 0`.* Then `u` is a closed public term and the recipe `u` itself discards
+  `A` (`XDed.app` over public symbols, `⪯` and openness trivial).
+* *Case `k' = maxpar(M'ρ) ≥ 1`.* `A` is totally stratified at `Δ` (`xTotStratSys_context₁`), so
+  `u` is visible at `Δ` at level `k'`, and `k' ≤ nPars Γ₁` (the `Mᵢ` are open at `Γ₁`, the
+  records' images need no more parameters than their variable's arity, `XRecordOk`). `lem:secrets`
+  and `lem:comp_ell` composed along the step and the pre-run give `Secr(Δ) ⊆ Secr(Σ)μν` with every
+  level `≤`, and the equality of `ℓ` makes the image **exact** with levels equal
+  (`xLevel_eq_of_xLevelSum_eq`). Then:
+  - `u ∈ Secr(Δ)`: `u = t₀μν` with `ℓ(Σ,t₀) = ℓ(Δ,u) ≤ k'`, so `t₀` is visible at `Σ` at `k'` by
+    some `N₀`; the **`A`-free replay** of `lem:inv_deduc_local`(1) along the phase carries
+    `N₀ ▷ t₀` to `N₀ρ ▷ u` over the facts of `Δ⁻`, and `N₀ρ ⪯ M'ρ` by the bounds `maxar N₀ < k'`,
+    `maxpar N₀ ≤ k'` and `XRecordOk`.
+  - `u ∉ Secr(Δ)`: in case B the recipe `r` discards `A` outright; in case A, `u` sits strictly
+    inside `tᵢμν`, the value of the old rule's image `Mᵢρ ▷ tᵢμν`, so `u ∉ Secr(Δ⁻)` as well —
+    otherwise `lem:secrets` from `Σ` to `Δ⁻` makes it a secret's image, which exactness puts in
+    `Secr(Δ)` — and clause (iii) of `Secr` at `Δ⁻` yields `N ⪯ Mᵢρ ⪯ M'ρ` deriving `u` over the
+    facts of `Δ⁻`, which is `A`-free by construction.
+  In both, `XRecipeOpen Λ₁ N` is the position: `N ⪯ M'ρ` puts `N`'s parameters within
+  `k' ≤ nPars Λ₁` and its constraint variables either among `M'ρ`'s — declared before the cut, the
+  rule being legal at its position (`XSysWF`) — or at arity `< k'`, hence before the cut.
+* *The `A`-free replay.* `Project` never uses the added rule during the phase: `XAwayOk`, the
+  phase's record of Corollary 4.26's second conclusion (`xAwayOk_context₁`, `xAwayOk_of_record`),
+  puts every constraint the run resolves `⪯ M'ρ`, while `Project`'s rule is open at the constraint's
+  position and does not mention it (`hleg`, `hX`), which no recipe `⪰` the constraint's variable is.
+  So the carried derivations (`XCarriesDed`, `xCarriesDed_resolve`) restricted to the facts of items
+  other than `A` compose along the run, and `lem:secrets`' hypothesis (3a) holds from `Σ` to `Δ⁻`.
+
+With that theorem `hdisc` leaves `XTermSide.context₁` — the rule's recipe is non-variable by the
+decomposition's properness (`Term.subst_ne_var_of_ne_var`) — `measT_lt_of_context₁Data` derives
+the clause's rule at the cut itself, `ctx₁End`'s `policyCut = none` branch is empty, and the
+verdict `stuck` disappears. The threading it needs: `SearchInv` carries `XTotStratSys` and
+`XParFreePub` across phases (`xTotStratSys_context₁`, `xTotStratSys_discard`, the per-rule
+lemmas), and `TermData` carries `PubRhs`.
 
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed

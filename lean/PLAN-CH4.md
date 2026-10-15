@@ -8571,6 +8571,32 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    the no-matcher case. Found while sizing layer 6e's last step after replacing `hadded` by the
    clause (`PLAN-TOOL.md`, 6e, fourth step).
 
+164. **`lem:term_princ` is false when a closed right-hand side of `ℛ` carries a private symbol —
+   a case the thesis explicitly admits — and the claim its `Context-1` case rests on, that the
+   added rule is discardable once no component moved, is false there too.** §2.2 says the
+   definition of subterm-convergence "supprime également une restriction mineure" of the first
+   paper, that the symbols of a closed `r` be public (preliminaires.tex:816–819), and the chapter's
+   closing footnote that "les symboles privés … ne posent pas de difficultés particulières"
+   (procedure.tex:7681–7684). Take `ℛ = {g(z) → f(c₁, k), h(f(x,y)) → x}` with `f, g, h, k`
+   public, `c₁` a private constant, and `Σ = [w₀ ▷ c₁, X ▷? x, …]` pre-resolved. The `Context-1`
+   step with the first rule and the decomposition `D = g(·)`, `ls = ys = ∅`, `zs = {z}` — a proper
+   decomposition, `r` closed and normal — adds `g(cst) ▷ f(c₁,k)` and the equation
+   `∀Z. g(Z) ⋈ g(cst)`; nothing is left to pre-resolve or to discard, since `f(c₁,k)` has no
+   recipe `⪯ g(cst)` (such a recipe is closed, and `c₁` is private), so the phase is one standard
+   phase `Σ ⟹ Θ` with `Σ ≱ Θ`. Its measure: `narr`, `c` unchanged (the new value is closed and
+   reduced); `ℓ` unchanged — the secrets are `f(c₁,k)`, `c₁`, `k`, each visible at level `1` before
+   (`f(w₀,k)`, `w₀`, `k`) and after; `nmatch` unchanged (`f(c₁,k)` is an instance of every strict
+   subterm of a left-hand side); `nres` unchanged; and `qadd` **rises**: the second rule now
+   matches the new value, so `h(g(cst)) ⋈ h(g(cst))` and `h(g(cst)) ⋈ w₀` become addable while
+   nothing addable before has been added (the equation the step adds carries fresh binders and is
+   not the canonical one `Qadd` counts). So `Σ >_t Θ` fails. With `c₁` public the added rule is
+   discardable by the recipe `f(c₁,k)` itself — a closed public term derives itself — and the
+   thesis' argument goes through. The development takes the first paper's restriction back as an
+   explicit, tool-checked hypothesis: every closed right-hand side of `ℛ` is a public term
+   (`PubRhs`, `pubRhsTest`), and the tool refuses an input outside it as it refuses one without the
+   subterm property. Under it the claim is true in general, with no convention on the unifier
+   (finding 163): see `PLAN-TOOL.md`, 6e, for the proof the development makes.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
