@@ -279,6 +279,24 @@ theorem xLevel_le_of_visibleAt {Γ : XSystem S α ι} {q : STerm S α} {k : ℕ}
     (h : XVisibleAt R Γ q k) : xLevel R Γ q ≤ k :=
   Nat.sInf_le (Or.inl h)
 
+/-- **Nothing is visible at level `0`**: `maxar N < 0` has no solution. -/
+theorem not_xVisibleAt_zero (Γ : XSystem S α ι) (q : STerm S α) : ¬ XVisibleAt R Γ q 0 :=
+  fun ⟨_, _, hlt, _⟩ => Nat.not_lt_zero _ hlt
+
+/-- **So every level is positive**, which is what makes the third component *count* its secrets: a
+secret lost between two systems is a positive term lost from the sum (`xLevel_eq_of_xLevelSum_eq`,
+`Procedure/TermStep.lean`). -/
+theorem xLevel_pos (Γ : XSystem S α ι) (q : STerm S α) : 0 < xLevel R Γ q := by
+  have hne : ({k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1}).Nonempty := ⟨_, Or.inr rfl⟩
+  have hmem : xLevel R Γ q ∈ {k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1} := Nat.sInf_mem hne
+  rcases hmem with h | h
+  · refine Nat.pos_of_ne_zero fun h0 => not_xVisibleAt_zero (R := R) Γ q ?_
+    rw [h0] at h
+    exact h
+  · rw [Set.mem_singleton_iff] at h
+    rw [h]
+    exact Nat.succ_pos _
+
 /-- **The secrets of `Σ`** (procedure.tex:6089–6103): a closed reduced right-hand side of `R`, or a
 **strict** subterm `t` of the value `t₀` of a rule `M₀ ▷ t₀` of `Φ^𝒩` such that (ii) no constraint
 `X ▷? s` with `X ⪯ M₀` already asks for something `t` sits strictly inside, and (iii) no recipe

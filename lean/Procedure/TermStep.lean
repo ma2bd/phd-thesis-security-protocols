@@ -3686,6 +3686,60 @@ theorem xLevelSum_le [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι} 
     _ ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Γ q :=
         Finset.sum_le_sum fun q hq => hlev q (Set.Finite.mem_toFinset _ |>.mp hq)
 
+/-- **`lem:comp_ell`'s last clause** (procedure.tex:6615–6617), and one thing more: when the third
+component has not moved, every secret keeps its level **and no secret is lost**. The sum over the
+new secrets is at most the sum over the image of the old ones, which is at most the sum over the
+old ones of their new levels, which is at most the old sum; equality of the two ends makes each step
+an equality — pointwise for the last (`Finset.sum_eq_sum_iff_of_le`), and for the first because a
+level is never `0` (`xLevel_pos`), so a term dropped from the sum would lower it. The second
+conclusion is what repairs the thesis' `Context-1` case (`PLAN-CH4.md`, finding 162). -/
+theorem xLevel_eq_of_xLevelSum_eq [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι}
+    (hR : R.Finite)
+    (hsecr : xSecrSet R Δ ⊆
+      (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ)
+    (hlev : ∀ q ∈ xSecrSet R Γ,
+      xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α) ≤ xLevel R Γ q)
+    (heq : xLevelSum R Δ = xLevelSum R Γ) :
+    (∀ q ∈ xSecrSet R Γ, xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α) = xLevel R Γ q) ∧
+      ∀ q ∈ xSecrSet R Γ, (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xSecrSet R Δ := by
+  classical
+  have hfinΓ := xSecrSet_finite hR Γ
+  have hfinΔ := xSecrSet_finite hR Δ
+  rw [xLevelSum, xLevelSum, finsum_mem_eq_finite_toFinset_sum _ hfinΔ,
+    finsum_mem_eq_finite_toFinset_sum _ hfinΓ] at heq
+  have hsub : hfinΔ.toFinset ⊆
+      hfinΓ.toFinset.image fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α) := by
+    intro q hq
+    obtain ⟨p, hp, rfl⟩ := hsecr (Set.Finite.mem_toFinset _ |>.mp hq)
+    exact Finset.mem_image_of_mem _ (Set.Finite.mem_toFinset _ |>.mpr hp)
+  have h1 : ∑ q ∈ hfinΔ.toFinset, xLevel R Δ q
+      ≤ ∑ q ∈ hfinΓ.toFinset.image fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α),
+          xLevel R Δ q := Finset.sum_le_sum_of_subset hsub
+  have h2 : ∑ q ∈ hfinΓ.toFinset.image fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α),
+        xLevel R Δ q
+      ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α) :=
+    Finset.sum_image_le_of_nonneg fun _ _ => Nat.zero_le _
+  have h3 : ∑ q ∈ hfinΓ.toFinset, xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α)
+      ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Γ q :=
+    Finset.sum_le_sum fun q hq => hlev q (Set.Finite.mem_toFinset _ |>.mp hq)
+  have h3eq : ∑ q ∈ hfinΓ.toFinset, xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α)
+      = ∑ q ∈ hfinΓ.toFinset, xLevel R Γ q := by omega
+  refine ⟨fun q hq => (Finset.sum_eq_sum_iff_of_le fun q hq =>
+    hlev q (Set.Finite.mem_toFinset _ |>.mp hq)).mp h3eq q
+      (Set.Finite.mem_toFinset _ |>.mpr hq), fun q hq => ?_⟩
+  -- a secret lost would lower the first sum, every level being positive
+  by_contra hc
+  have hmem : (⟨q.1, q.2.subst μ⟩ : STerm S α)
+      ∈ hfinΓ.toFinset.image fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α) :=
+    Finset.mem_image_of_mem _ (Set.Finite.mem_toFinset _ |>.mpr hq)
+  have hnot : (⟨q.1, q.2.subst μ⟩ : STerm S α) ∉ hfinΔ.toFinset :=
+    fun h => hc (Set.Finite.mem_toFinset _ |>.mp h)
+  have hlt : ∑ q ∈ hfinΔ.toFinset, xLevel R Δ q
+      < ∑ q ∈ hfinΓ.toFinset.image fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α),
+          xLevel R Δ q :=
+    Finset.sum_lt_sum_of_subset hsub hmem hnot (xLevel_pos Δ _) fun _ _ _ => Nat.zero_le _
+  omega
+
 end Level
 
 /-! ## The sixth component under a renaming

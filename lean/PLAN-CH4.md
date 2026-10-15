@@ -8506,6 +8506,26 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    rules' variables and the witnesses placed off it, every system the search builds keeps it. That
    is layer 6c as planned, and with this repair it is also sufficient.
 
+162. **The `Context-1` case of `lem:term_princ` derives the added rule's recipe over a frame that
+   still holds the rule, where `Discard` asks for one without it.** In the branch where no component
+   of the measure moved, the thesis shows the rule `M'σ₂ ▷ rσ₂` discardable at the pre-resolved
+   `Σ₂` by a recipe `N ⪯ M'σ₂` (procedure.tex:7183–7217). Its first case reads `rσ₂ ∉ Secr(Σ₂)` off
+   the definition of `Secr` at `Σ₂` and so gets `N ⪯ Mᵢ ⪯ M'σ₂` with `N ▷_{Φ₂^{𝒩₂},𝒞₂} rσ₂` — over
+   `Φ₂`, which **contains** the added rule — and then states the conclusion as `N ▷_{Φσ₂,𝒞₂} rσ₂`,
+   over `Φσ₂`, which does not; `Discard`'s premise (Table 4.2) is the latter, the rule standing in
+   `Φ ⊎ {M ▷ t}` and the recipe read over `Φ`. The two are not the same when the added rule is itself
+   `⪯ Mᵢ`: with the key published before the ciphertext (`w₀ ▷ n₂`, `w₁ ▷ enc(n₁,n₂)`), the recipe
+   `dec(w₁,w₀)` the step adds satisfies `dec(w₁,w₀) ⪯ w₁` — `maxpar` is `2` on both sides and the
+   parameter `w₀` has arity `0 < 2` — so `n₁ ∉ Secr(Σ₂)` on account of the added rule alone, while
+   no recipe derives `n₁` over `Φσ₂` syntactically. The case is repaired by reading the definition at
+   `Σ` instead: the equality of the third component makes the image of `Secr(Σ)` **exactly**
+   `Secr(Σ₂)` (a level is never `0`, so a secret lost would lower the sum,
+   `xLevel_eq_of_xLevelSum_eq`), so `rσ₂ ∉ Secr(Σ₂)` means `rμ ∉ Secr(Σ)` for the preimage, and at
+   `Σ` — which has no added rule — clause (iii) of `Secr` gives `N ⪯ Mᵢ` deriving `rμ` over
+   `Φ^𝒩` alone; the pre-run of that branch is unification-free (`XNoUnifStar`), so `N` replays
+   to `Σ₂` by a renaming. Found while imposing clause (3) on the search (`PLAN-TOOL.md`, layer 6e)
+   and sizing what it would take to prove the added rule discardable where the thesis claims it.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

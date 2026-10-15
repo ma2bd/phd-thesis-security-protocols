@@ -1054,6 +1054,28 @@ recipe built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that clause (3) di
 `hadded` follows. Without it the search answers `stuck` where the rule at the cut cannot be
 removed, or where an instance of the added rule outlived the run (`addedTest`).
 
+*What proving it takes.* The claim is to be a further conjunct of the right branch of
+`measT_lt_or_cut_context₁_renClosureInj`: `∃ N, XDiscardable Λ₁ M t Λ₂ N` at the cut, built where
+the branch is — the pre-run there is **unification-free** (`XNoUnifStar`, `hdata`), so `Σ₂` is
+`Σ₁` renamed by `ρ₀` plus slack, and every transport is a renaming. The thesis' two cases, repaired
+(`PLAN-CH4.md`, finding 162): (i) `rσ₂ ∉ Secr(Σ₂)` — then `rμ ∉ Secr(Σ)` since the equality of
+`ℓ` keeps every secret (`xLevel_eq_of_xLevelSum_eq`), and at `Σ` clause (iii) of `Secr`, read at
+the matched rule `Mᵢ ▷ tᵢ` whose value `rμ` sits strictly inside (`hr`), gives `N ⪯ Mᵢ ⪯ M'` over
+`Φ^𝒩` without any added rule, which `xDedSyn_ren` carries to `Σ₂`; clause (ii) cannot fail at a
+pre-resolved system, whose constraints ask for variables. (ii) `rσ₂ ∈ Secr(Σ₂)`, so `rσ₂ = t₀σ₂`
+for a secret `t₀` of `Σ` with `ℓ(Σ₂, rσ₂) = ℓ(Σ, t₀)`; the added rule is a recipe for `rσ₂` with
+`maxar < maxpar = k'` (the pre-resolved system is totally stratified), so `ℓ(Σ, t₀) ≤ k' ≤ k₀`
+and `XVisibleAt` at `Σ` gives `N₀` with `maxpar ≤ k'`, `maxar < k'`, renamed to `Σ₂` and `⪯ M'σ₂`
+by `maxpar`/`maxar` alone. In both, `XRecipeOpen Λ₁ N` is the position: the parameters of `N`
+have level `≤ k' ≤ nPars Γ₁` and its constraint variables arity `< k'`, so all are declared before
+the zone's cut (`hzone`). Then `hadded` is to be **replaced** by the policy run: `know_of_context₁`
+and `exists_xRule_context₁` are to read the rules of `Δ'` as the rules of `Δ` other than the cut
+rule — the pre-run neither duplicates nor reorders `know` items, so every other rule of `Δ` is an
+old rule of `Θ` renamed — which is the thesis' own "`∈ Φσ₂` or discarded at the next transition",
+and makes `ctx₁End`'s two tests proofs: with the three components equal the rule at the cut is
+discardable and non-variable, so `policyPrune` has already pruned the subsumed cut, and the run
+listed by `policyAll` has discarded it.
+
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed
 rules, the witnesses, the closed constants, the avoided set, and the proofs the measure lemmas spend)
