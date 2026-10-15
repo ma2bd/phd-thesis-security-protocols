@@ -1181,10 +1181,17 @@ forward half (5b) refutes it. Four facts this reading settled:
 1. *Legality is the solution's own.* Chapter 3's `Runs.ded` carries `Recipe Γ (θ x)`, so the
    backward half's `hrec` is not a hypothesis once the two systems' constraints have the same
    arities at the variables `Σ'` reads — the test's two variables of maximal arity by Definition
-   4.7 (`XStdArity`), and `𝒞₀`'s at their positions. The level condition `hlevel` is the thesis'
-   regularity condition (2), which is `SysWF Γ'`. `hinvert`, `hlink`, `hfix` are the pairing lemmas
-   already proved (`invert_csRead_canonFrom`, `conv_dsubst_of_xLinked_prefix`), to be
-   instantiated at the tool's `canonSol`.
+   4.7 (`XStdArity`), and `𝒞₀`'s at their positions. **The half to instantiate is not
+   `sol_of_canonical_sol`** (`PLAN-CH4.md`, finding 165): its `hlink` asks the equations under the
+   solution's `λ` to hold in `Σ'`'s canonical frame, where the test gives their canonical
+   instances, and its `hlevel` cannot be met. The half at the test is `sol_csRead_of_test`
+   (`Procedure/Backward.lean`), whose hypotheses beyond the test are: the leaf well formed with
+   its kinds separated (`SearchInv`), the carried assignment satisfying it, fixing its parameters
+   and its binders and with recipes over the parameters, the link on the variables `Σ'` reads;
+   the constants fresh for `Σ'`; `Σ'` positive and well formed, sharing the leaf's parameters;
+   the leaf's binders fresh for `Σ'` and for the frame of `λ` read at it; and the two assignments'
+   recipes legal at `Σ'`'s constraints (the arities, as above). `hinvert` and `hfix` are no longer
+   hypotheses, the pairing being inside.
 2. *Completeness has to keep `θ`.* The thesis' lemmas keep `θ` and change `λ` (`lem:comp_coalesce`:
    "il existe `λ'` … `θ, λ' ⊨ Σ'`"); the development's keep only `XSatBy rc' lv'`, the second-order
    assignment `rc'` being existential and unrelated to the one it started from — enough for

@@ -435,9 +435,9 @@ theorem sol_csRead_of_test {θ : Subst S α α} {V : Set (Sigma α)}
       (conv_subst_congr fun p _ => hC' p.1 p.2) ?_
     have hwfΔ : SysWF (Δ₁ ++ (Item.ded z' :: (Δ₂ ++ Γ₂))) := hdecΓ' ▸ hwf'
     have hlink := conv_dsubst_of_xLinked_prefix (E := E) (Γ₁ := Δ₁)
-      (Γ₂ := Item.ded z' :: (Δ₂ ++ Γ₂)) hwfΔ (by rw [← hdecΓ']; exact hfresh) (by rw [← hdecΓ']; exact hvalid) hlinked
-      (hW Δ₁ (Δ₂ ++ Γ₂) υ' z' hdecΓ').2 (hrecθ Δ₁ (Δ₂ ++ Γ₂) υ' z' hdecΓ')
-      (hrec Δ₁ (Δ₂ ++ Γ₂) υ' z' hdecΓ') i'
+      (Γ₂ := Item.ded z' :: (Δ₂ ++ Γ₂)) hwfΔ (by rw [← hdecΓ']; exact hfresh)
+      (by rw [← hdecΓ']; exact hvalid) hlinked (hW Δ₁ (Δ₂ ++ Γ₂) υ' z' hdecΓ').2
+      (hrecθ Δ₁ (Δ₂ ++ Γ₂) υ' z' hdecΓ') (hrec Δ₁ (Δ₂ ++ Γ₂) υ' z' hdecΓ') i'
     exact hlink
 
 end Transport

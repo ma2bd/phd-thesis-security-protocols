@@ -7673,8 +7673,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    \[ρ¹ = \{\, c ↦ (cρ²λ)[Φ'λ₀'] \,\}_{c ∈ dom(ρ²)}\]
    where `ρ²` inverts the fresh constants `prop:syst_resolus`(1) gave the unresolved variables. The
    chain's first three steps are sound — the induction hypothesis, the frame, and pulling `ρ¹` out
-   past a `c`-free recipe — and so is the fourth, `lem:context_equations` turning `Xᵢθ ⋈_Ψ Xᵢλ`
-   into `(Xᵢθ)[Φ'λ₀'] =ᴱ (Xᵢλ)[Φ'λ₀']`. The fifth, rewriting `Xᵢλ` as `Xᵢθ₀ρ²λ`, is sound too.
+   past a `c`-free recipe — and the fourth, `lem:context_equations` turning `Xᵢθ ⋈_Ψ Xᵢλ` into
+   `(Xᵢθ)[Φ'λ₀'] =ᴱ (Xᵢλ)[Φ'λ₀']`, is sound **under the hypothesis it needs**, that the equations
+   of `Ψ` hold in `Φ'λ₀'` *instantiated by `λ`*; what clause (2) gives is their canonical
+   instances, and the two differ — finding 165, which is where this half is actually repaired. The
+   fifth, rewriting `Xᵢλ` as `Xᵢθ₀ρ²λ`, is sound too.
 
    The **last** one is not. It reads `(Xᵢθ₀ρ¹)[Φ'λ₀'] = (Xᵢλ₀)[Φ'λ₀']` — that is, it asserts that
    `ρ¹` fixes `Xᵢλ₀`. But `θ₀ = λ₀|_𝒴` and `λ₀`'s images at the unresolved variables are **exactly**
@@ -8600,6 +8603,43 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    subterm property. Under it the claim is proved in general, with no convention on the unifier
    (finding 163; `exists_xDiscardable_context₁`, `Procedure/Discardable.lean`), and the verdict
    `stuck` is gone from the decision: see `PLAN-TOOL.md`, 6e, for the proof the development makes.
+
+165. **`prop:syst_resolus`(2)'s backward half reads the equations of `Ψ` under the wrong
+   assignment: clause (2) tests their canonical instances, the proof uses their `λ`-instances, and
+   the two differ in the canonical frame.** Clause (2) (procedure.tex:630–636) asks, of the
+   canonical `θ₀, λ₀` and the `λ₀'` with `θ₀, λ₀' ⊨ Σ'`, that every equation `∀β. M ⋈ N` of `Ψ`
+   satisfy `M[Φ'λ₀'] =_E N[Φ'λ₀']` — read, since the equations' free variables are second-order
+   variables of `Σ`, at the canonical instance `Mλ₀`, which is what makes the clause decidable
+   ("`θ₀`, `λ₀` et `λ₀'` sont constructibles en temps polynomial"). The proof of ¬(2) ⇒ ¬(1)
+   (procedure.tex:715–728) then takes an arbitrary `θ, λ ⊨ Σ` and derives
+   `(Xᵢθ)[Φ'λ₀'] =_E (Xᵢλ)[Φ'λ₀']` from "l'hypothèse sur les équations de `Ψ` (eq:phiok) et le fait
+   que `Xᵢλ ⋈_{Ψλ} Xᵢθ`" by `lem:context_equations` — which needs the equations of **`Ψλ`** to
+   hold in `Φ'λ₀'`. They need not. Take `Σ = {w₁ ▷ a; w₃ ▷ h(a); X ▷? x}` with `Ψ = {w₃ ⋈ h(X)}`
+   (a `Discard` of the rule `h(X) ▷ h(a)` by the recipe `w₃`) and `Σ' = {w₁ ▷ a; w₃ ▷ h(x); X ▷? x}`,
+   `ar(X) = 1 < 3`. The canonical instance passes: `x λ₀' = c` and `h(c) =_E h(c)`. But
+   `θ, λ ⊨ Σ` with `Xλ = w₁` gives `Ψλ = {w₃ ⋈ h(w₁)}`, and in `Σ'`'s canonical frame `w₃` is `h(c)`
+   while `h(w₁)` is `h(a)`: `h(c) ≠_E h(a)`. So the step is unjustified, and the development's
+   assembly of the half (`sol_of_canonical_sol`, `Procedure/Inclusion.lean`), which followed the
+   thesis' chain with finding 137's `κ`, asks for the `λ`-instances in the canonical frame as its
+   `hlink`/`hvalid` hypothesis — a hypothesis the test cannot discharge. (Its `hlevel` is
+   likewise unsatisfiable as stated: it asks every canonical constant's recipe to evaluate alike
+   in the whole frame and in each prefix, at every constraint.)
+
+   **What the test does give, and the half that follows from it.** Replacing each canonical
+   constant `c_X` by the recipe `Xλ` and then evaluating the parameters sends the canonical
+   instance `(Mλ₀)[Φ'λ₀']` to `(Mλ)[Φ'λ_λ]`, where `λ_λ` is **`λ` read as a solution of `Σ'`**
+   (`csRead W Γ' rc`, with the frame `fo (csRead W Γ' rc) Γ'`); conversion is stable under both
+   (`prop:symb_libre`), so the equations of `Ψλ` hold in **that** frame, and there
+   `lem:context_equations` gives `(Xᵢθ)[Φ'λ_λ] =_E (Xᵢλ)[Φ'λ_λ]` with no circularity, the frame
+   being a function of `λ` and `Σ'`. The half is then two transports along the thesis' own induction
+   (`Procedure/Backward.lean`): `λ_λ ⊨ Σ'` from `θ₀' ⊨ Σ'` along the replacement `κ` read in
+   `λ_λ`'s frame — the induction of finding 137 run at `λ` itself, where the link is reflexive and
+   the `ded` step is the computation `conv_replaceConsts_subst_replaceConsts` with the invariant
+   asked at the recipe's own variables (`sol_csRead_of_canonical`); and `θ ⊨ Σ'` from `λ_λ ⊨ Σ'`
+   along the trivial replacement, the two frames being `=_E` at every prefix because at each
+   constraint the step is the link above (`sol_csRead_of_test`). Nothing is replaced in `θ`, and
+   `λ`'s symbols need not avoid the constants. The thesis' `ρ¹`, in either frame, is not needed
+   for the link at all; it survives only in the first transport.
 
 ## Plan for the rest, and what the encoding should let us cut
 
