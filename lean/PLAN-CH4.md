@@ -8710,7 +8710,9 @@ theories gives each success test a trailing *test variable* returned on success,
 simplified Definition 2.2. The caption, the paragraph introducing the table and the "Fonctions
 partielles" paragraph explain the encoding and why the observation is unchanged (for every `t`,
 `sdecsuccess(u,v,t) =_E t` iff the decryption succeeds, the normal form otherwise keeping
-`sdecsuccess` at its head), and the discussion after Definition 2.2 in chapter 2 points to it. The
+`sdecsuccess` at its head), and the discussion after Definition 2.2 in chapter 2 points to it; the sort tests of the
+names-and-constants remark follow the same encoding (`ispubk(pubk(x),t) = t`, …), so chapter 3 has
+no `= ok` equation left, while chapter 5's `E_senc` keeps its constant on purpose. The
 development is untouched, and the tool's fixed signature (`enc`, `dec`, `f`) has no ternary symbol, so
 the encoding is not among its examples; `t` is a direct argument of the left-hand side, hence a
 proper subterm, which is all the simplified definition asks.

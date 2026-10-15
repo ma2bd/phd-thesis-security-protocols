@@ -883,24 +883,25 @@ de~\cite{Blanchet_SAS02_authenticity,Cortier_RRLSV02_equivalence_spi_calculus,Bo
   valeurs aléatoires dans ce formalisme en utilisant au choix:
   \begin{itemize}
   \item un système de sortes approprié, ou
-  \item des symboles unaires et des prédicats de tests dédiés.
+  \item des symboles unaires et des symboles de test dédiés.
   \end{itemize}
   Par exemple, dans le second cas, pour différencier clés publiques,
   privées et symétriques, on utilise les symboles unaires $\pubk$,
   $\prk$, $\symk$ et $\ispubk$, $\isprk$, $\issymk$, munis des
   équations:
   \begin{eqnarray*}
-    \ispubk(\pubk(x)) &\eqq& \ok\\
-    \isprk(\prk(x)) &\eqq& \ok\\
-    \issymk(\symk(x)) &\eqq& \ok
+    \ispubk(\pubk(x),t) &\eqq& t\\
+    \isprk(\prk(x),t) &\eqq& t\\
+    \issymk(\symk(x),t) &\eqq& t
   \end{eqnarray*}
-  où $\ok$ est une constante dédiée. Les équations relatives aux
+  où $t$ est une variable de test, comme dans la
+  table~\ref{tab:ex_primitives1}. Les équations relatives aux
   chiffrements symétrique et asymétrique deviennent par exemple:
   \begin{eqnarray*}
     \sdec(\senc(x,\symk(y),z),\symk(y)) &\eqq& x\\
-%    \sdecsuccess(\senc(x,\symk(y),z),\symk(y)) &\eqq& \ok\\
+%    \sdecsuccess(\senc(x,\symk(y),z),\symk(y),t) &\eqq& t\\
     \pdec(\penc(x,\pubk(y),z),\prk(y)) &\eqq& x\\
-%    \pdecsuccess(\penc(x,\pubk(y),z),\prk(y)) &\eqq& \ok
+%    \pdecsuccess(\penc(x,\pubk(y),z),\prk(y),t) &\eqq& t
   \end{eqnarray*}
 
 
