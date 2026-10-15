@@ -8641,6 +8641,29 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    `λ`'s symbols need not avoid the constants. The thesis' `ρ¹`, in either frame, is not needed
    for the link at all; it survives only in the first transport.
 
+## Thesis repairs applied to `procedure.tex` (15 October 2026)
+
+The text-level findings above have been applied to the French source, in the thesis' own voice
+and without erratum marks, in five commits (`2bde185`, `dfdda67`, `e6b015f`, `1e08c89`,
+`947503d`). The chapter builds (`make all`, no error). What each commit changed, by finding:
+
+| commit | findings | what the text now says |
+|---|---|---|
+| `2bde185` | 135, 136, 137, 146, 148, 159, 165 | Definition 4.7's forms (b) and (c) list `x ∈ 𝒩`. `prop:syst_resolus`(2) is stated for a resolved standard `Σ` **relative to the initial standard `Σ₀`**, with two hypotheses discharged by `prop:correction`: solutions of `Σ` are solutions of `Σ₀`, and `Ψ`'s equations are `Φ₀`-correct. The criterion (T) reads the equations at their canonical instances `Mλ₀`. "Non (T) ⇒ inclusion" reads `λ` as a solution `λ''` of `Σ'`, transports `λ₀'` to `λ''` along `κ = {c ↦ (cρ²λ)[Φ'λ'']}` in **that** frame, derives the validity of `Ψλ` in `Φ'λ''`, and only then applies `lem:context_equations`. "(T) ⇒ non-inclusion" builds the witness **at `Σ₀`** by re-pointing `X*, Y*` to the equation's closed canonical sides, through `h_υ` when the equation's sort is not `τ*₀` (`cor:symb_libre1`); a remark gives the `dec(w₁,w₂) ⋈ w₃` example showing why no witness exists at `Σ` in general. `prop:resume`'s proof cites the new cases. |
+| `dfdda67` | 12/141, 87, 106, 108, 109 | The mgu convention is stated for simultaneous matching problems (images over `var(t̄)`; the support claim is false when the `lᵢ` share variables, with the `f(y), g(y)` example). The remark that `k = k₀` "subsume" the other arities is replaced by why it does not. `≥` compares `σ|𝒴` as `≡` does. `prop:syst_equiv_sub`(3),(6) record that `R` is read closed under renaming. The use of clause (3) of standard derivations is spelled out, with the mutual-witness example showing discardability is not preserved forwards. Rule-name macros moved to the top of the chapter. |
+| `e6b015f` | 38, 41 | "Totalement stratifié" is `∀X ∈ var(M), ar(X) < maxpar(M)` (vacuous for closed recipes; the `f(c) → k` example says why closed rules are needed). Proposition 4.28's `Context-1` case excludes the added rule from the derivations it reads (its recipe is a strict super-term of each `Yᵢσ`) and reads the `yᵢ`, not the `lᵢ`, at the holes (a slip found while repairing). Proposition 4.29's `Context` case is per variable. |
+| `1e08c89` | 49, 56, 70, 78, 94 | `Coalesce`'s cases are a trichotomy (case 2 asks `X₂λ ∉ st(X₁λ)`, case 3 derives the exchanged hypotheses). `lem:comp_context`'s second chaining step holds equations fixed up to `≤ ar(X₀)`, with the reason. `lem:comp_prio` 3(c) lists disequalities and notes `Coalesce` cannot fire right after `Relate`. The `% à détailler` mark at the `Narrowing` lemma is removed. |
+| `947503d` | 89, 92, 93, 94, 104(3), 106, 107, 108, 115, 118, 120, 121, 122, 126, 133, 134, 162, 163, 164 | §4.5 opens with hypothesis **(H)** (closed right-hand sides public) and the `g(z) → f(c₁,k)` counterexample. `lem:secrets` concludes `Secr(Σ)σ'` and names the well-formedness of `σ'` it uses. Size bounds at `Project`/`Narrowing`/`Constrain` are justified by "every subterm of an mgu image is an instance of a subterm of the problem" (with the `f(x,y)` example) and, for `Narrowing`, by `prop:inv_calN` (with the `g(a) → b` counterexample). `Relate` splits on `t ∈ st(𝒩) ∪ ℱ[∅]↓`. `Context-1`: `Secr(Σ₁) ⊆ Secr(Σ)μ`; discardability is proved at `Σ₂⁻` (the system without the added rule, reached by the replayed phase), using the exactness of levels and (H) for closed `r`; the rule is removed first by clause (3), so `Σ₂'` is exact; the common matcher is derived from the first and fourth components; the support convention is replaced by the case split "`μ` fixes `var(Σ)` or `nres` drops"; the `sar` step states `var*(Σ₂') ⊆ var*(Σ)ρ`. `prop:terminaison` keeps finiteness (counted modulo renaming, fresh names outside the reservations, no König) and states the size bound as `|Σ₀|¹_st + n|ℛ|_st`; a remark explains why the polynomial bound did not follow. §4.6 states that bound as hypothesis **(P)**, the theorem's preamble says the complexity bounds rest on (H) and (P), `prop:resume`'s size chain is `≤` with `+ card(var¹(Σ))`, and its symbol condition is justified for values and noted false for recipes. `preliminaires.tex` and the closing footnote point to (H). |
+
+Not touched, because the finding is about the encoding and the thesis' text is right as it stands: 46
+(parameters are not variables in the thesis), 55 (`var(𝒞)` excludes `𝒩` and `σ` there), 61
+(Lemma 4.6(ii) already makes the public parts sub-contexts), 117, 139 (follows from termination),
+147, 151, 153.
+
+What the repaired text leaves open, now stated as hypotheses rather than hidden: (H), which the
+development also takes (`PubRhs`); and (P), the polynomial size bound of §4.6, which neither the
+thesis nor the development establishes (finding 120).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
