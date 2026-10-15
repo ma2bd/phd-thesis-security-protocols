@@ -734,7 +734,7 @@ theorem xTotStratEqnsBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF 
     (htot : XTotStratEqnsBut Γ e) :
     ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧ XEqnTo Γ Γ' ρ ∧
       (∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs) ∧ XTotStratEqnsBut Γ' (e.map (eqnDataSubst ρ)) := by
-  obtain ⟨ρ, μ, hlev, hrec, -, ⟨hrule, hded, heqto⟩, -, heqn, hav⟩ :=
+  obtain ⟨ρ, μ, hlev, hrec, -, ⟨hrule, hded, heqto⟩, -, heqn, hav, -⟩ :=
     exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
   exact ⟨ρ, μ, hrule, hded, heqto, hav,
     xTotStratEqnsBut_of_keeps hwf hwf' hlev hrec heqn hav htot⟩

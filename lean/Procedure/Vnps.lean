@@ -1100,6 +1100,25 @@ theorem xRecordOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
 
 variable [Nonempty ι]
 
+/-- **What a pre-resolution step does, read for a replay that keeps one rule out.** Its frame
+list is the old one substituted, item by item; it resolves one constraint `X ▷? v`, the record
+fixing every other variable and carrying every other constraint across; and the recipe it puts at
+`X` derives `vμ` either from constraints alone (`Coalesce`, `Imitate`) or by a rule of the old
+system whose recipe is legal at the constraint's position and does not mention it (`Project`). The
+last clause is what lets a replay avoid a named rule: Corollary 4.26's second conclusion puts every
+constraint the run resolves `⪯` that rule's recipe, which no legal recipe at the constraint is. -/
+def XResolveData (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
+  xFrameList Γ' = xSubstFo μ (xSubstSo ρ (xFrameList Γ)) ∧
+    ∃ (τ₀ : S.Srt) (X : α τ₀) (v : Val S α ι τ₀), XItem.ded X v ∈ Γ ∧
+      (∀ p : Sigma α, p ≠ ⟨τ₀, X⟩ → ρ p.1 p.2 = Term.var p.2) ∧
+      (∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ →
+        (⟨υ, Y⟩ : Sigma α) ≠ ⟨τ₀, X⟩ → XItem.ded Y (Val.isubst (diag μ) u) ∈ Γ') ∧
+      (XDed (xFactsDed Γ') (ρ τ₀ X) (Val.isubst (diag μ) v) ∨
+        ∃ (M : Term S α τ₀) (t : Val S α ι τ₀) (Γ₁ Γ₂ : XSystem S α ι),
+          Γ = Γ₁ ++ XItem.ded X v :: Γ₂ ∧ XItem.know M t ∈ Γ ∧ ρ τ₀ X = M ∧
+          XRecipeOpen Γ₁ M ∧ (⟨τ₀, X⟩ : Sigma α) ∉ M.varFinset ∧
+          Val.isubst (diag μ) t = Val.isubst (diag μ) v)
+
 /-- **Lemma 4.24.** A pre-resolution step can only lower, in the stratification pre-order, the
 variables a further pre-resolution step could touch. -/
 theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
@@ -1107,7 +1126,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
     ∃ ρ μ : Subst S α α, XLevelsOk Γ Γ' ∧ XRecordOk Γ Γ' ρ ∧ XKnowFrom Γ Γ' ρ ∧
       (XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧ XEqnTo Γ Γ' ρ) ∧
       XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ ∧
-      (XEqnFrom Γ Γ' ρ ∧ ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs) := by
+      (XEqnFrom Γ Γ' ρ ∧ (∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs) ∧ XResolveData Γ Γ' ρ μ) := by
   classical
   cases hstep with
   | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
@@ -1166,7 +1185,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
           simpa using h1
     refine ⟨oneSubst X₂ (Term.var X₁), Term.idSubst, hlev, xRecordOk_coalesce hwf hlev, ?_,
       xRuleTo_carries_of_resolve hwf (List.mem_append_right _ (List.mem_cons_self ..)) ?_ ?_,
-      xPrecOf_xVnps_coalesce hwf hwf', ⟨?_, ?_⟩⟩
+      xPrecOf_xVnps_coalesce hwf hwf', ⟨?_, ?_, ?_⟩⟩
     · intro υ M t hmem
       obtain ⟨M₀, hmem', rfl⟩ := mem_know_of_mem_xSubstSo hmem
       refine ⟨M₀, t, ?_, rfl⟩
@@ -1199,6 +1218,28 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
       subst hp
       exact fun hc => not_mem_xDed_of_binder hwf hZs hc
         (mem_xDed_of_mem (List.mem_append_left _ hX₁))
+    · refine ⟨?_, τ, X₂, t, List.mem_append_right _ (List.mem_cons_self ..),
+        fun p hp => oneSubst_of_ne X₂ _ p.2 fun hc => hp ((Sigma.eta p).symm.trans hc),
+        fun υ Y u hu hne => ?_, Or.inl ?_⟩
+      · rw [show xSubstFo Term.idSubst (xSubstSo (oneSubst X₂ (Term.var X₁)) (xFrameList _))
+            = xSubstSo (oneSubst X₂ (Term.var X₁)) (xFrameList _) from
+            (List.map_congr_left (g := id) fun it _ => XItem.substFo_id it).trans (List.map_id _),
+          xFrameList_xSubstSo]
+        congr 1
+        simp only [xFrameList_append, xFrameList_cons_ded,
+          xFrameList_cons_slack (rfl : XItem.isSlack (XItem.solSo X₂ (Term.var X₁)) = true)]
+      · rw [isubst_diag_id]
+        refine List.mem_map.mpr ⟨XItem.ded Y u, ?_, rfl⟩
+        rcases List.mem_append.mp hu with hj | hj
+        · exact List.mem_append_left _ hj
+        · rcases List.mem_cons.mp hj with heq | hj
+          · exfalso
+            rw [XItem.ded.injEq] at heq
+            obtain ⟨rfl, hY, -⟩ := heq
+            exact hne (by rw [eq_of_heq hY])
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+      · rw [oneSubst_self, isubst_diag_id]
+        exact .fact ⟨X₁, rfl, List.mem_map.mpr ⟨XItem.ded X₁ t, List.mem_append_left _ hX₁, rfl⟩⟩
   | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
     have hblist : (Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂
@@ -1268,7 +1309,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
     refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), Term.idSubst, hlev,
       xRecordOk_imitate hwf hXs hlev, ?_,
       xRuleTo_carries_of_resolve hwf (List.mem_append_right _ (List.mem_cons_self ..)) ?_ ?_,
-      xPrecOf_xVnps_imitate hwf hwf', ⟨?_, ?_⟩⟩
+      xPrecOf_xVnps_imitate hwf hwf', ⟨?_, ?_, ?_⟩⟩
     · intro υ M t hmem
       obtain ⟨M₀, hmem', rfl⟩ := mem_know_of_mem_xSubstSo hmem
       refine ⟨M₀, t, ?_, rfl⟩
@@ -1312,6 +1353,37 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
       rw [Term.varFinset_var, Finset.mem_singleton] at hp
       subst hp
       exact fun hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_binder hZs hc))
+    · refine ⟨?_, τ, X, fun j => Term.app f hf fun i => ts i j,
+        List.mem_append_right _ (List.mem_cons_self ..),
+        fun p hp => oneSubst_of_ne X _ p.2 fun hc => hp ((Sigma.eta p).symm.trans hc),
+        fun υ Y u hu hne => ?_, Or.inl ?_⟩
+      · have hofn : xFrameList (List.ofFn fun i => XItem.ded (ι := ι) (Xs i) (ts i)) = [] :=
+          xFrameList_eq_nil fun it hit => by
+            obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+            exact Or.inr rfl
+        rw [show xSubstFo Term.idSubst
+              (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) (xFrameList _))
+            = xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) (xFrameList _) from
+            (List.map_congr_left (g := id) fun it _ => XItem.substFo_id it).trans (List.map_id _),
+          xFrameList_xSubstSo]
+        congr 1
+        simp only [xFrameList_append, xFrameList_cons_ded, hofn, List.append_nil,
+          xFrameList_cons_slack
+            (rfl : XItem.isSlack (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = true)]
+      · rw [isubst_diag_id]
+        refine List.mem_map.mpr ⟨XItem.ded Y u, ?_, rfl⟩
+        rcases List.mem_append.mp hu with hj | hj
+        · exact List.mem_append_left _ (List.mem_append_left _ hj)
+        · rcases List.mem_cons.mp hj with heq | hj
+          · exfalso
+            rw [XItem.ded.injEq] at heq
+            obtain ⟨rfl, hY, -⟩ := heq
+            exact hne (by rw [eq_of_heq hY])
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+      · rw [oneSubst_self, isubst_diag_id]
+        refine .app hf hpub _ _ fun i => .fact ⟨Xs i, rfl, List.mem_map.mpr
+          ⟨XItem.ded (Xs i) (ts i), ?_, rfl⟩⟩
+        exact List.mem_append_left _ (List.mem_append_right _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
       hμimg hμvars =>
     obtain ⟨hXΓ₁, hXΓ₂⟩ := not_mem_xDed_of_dedVar
@@ -1340,7 +1412,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
         exact hp)
     refine ⟨oneSubst X M, μ, hlev, xRecordOk_project hwf hwf' hleg hlev, ?_,
       xRuleTo_carries_of_resolve hwf (List.mem_append_right _ (List.mem_cons_self ..)) ?_ ?_,
-      xPrecOf_xVnps_project hwf hwf' hstrat hrule hsupp hxs hμvars, ⟨?_, ?_⟩⟩
+      xPrecOf_xVnps_project hwf hwf' hstrat hrule hsupp hxs hμvars, ⟨?_, ?_, ?_⟩⟩
     · intro υ N u hmem
       rcases List.mem_append.mp hmem with hj | hj
       · obtain ⟨u₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
@@ -1396,6 +1468,27 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
           = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
           xDed_append, xDed_append]
         exact Or.inl (Or.inl hded)
+    · refine ⟨?_, τ, X, fun j => Term.app f hf fun i => ts i j,
+        List.mem_append_right _ (List.mem_cons_self ..),
+        fun p hp => oneSubst_of_ne X _ p.2 fun hc => hp ((Sigma.eta p).symm.trans hc),
+        fun υ Y u hu hne => ?_,
+        Or.inr ⟨M, t, Γ₁, Γ₂, rfl, hrule, oneSubst_self X M, hleg, hX, hunif⟩⟩
+      · rw [xFrameList_append, xFrameList_xRecordsFo, List.append_nil, xFrameList_xSubstFo,
+          xFrameList_xSubstSo]
+        congr 2
+        simp only [xFrameList_append, xFrameList_cons_ded,
+          xFrameList_cons_slack (rfl : XItem.isSlack (XItem.solSo X M) = true)]
+      · refine List.mem_append_left _ (List.mem_map.mpr
+          ⟨XItem.substSo (oneSubst X M) (XItem.ded Y u), List.mem_map.mpr ⟨XItem.ded Y u, ?_, rfl⟩,
+            rfl⟩)
+        rcases List.mem_append.mp hu with hj | hj
+        · exact List.mem_append_left _ hj
+        · rcases List.mem_cons.mp hj with heq | hj
+          · exfalso
+            rw [XItem.ded.injEq] at heq
+            obtain ⟨rfl, hY, -⟩ := heq
+            exact hne (by rw [eq_of_heq hY])
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
 
 /-- **The arity bound on what a step leaves not pre-resolved travels along the step**, which is the
 second conclusion of Corollaries 4.26 and 4.27 read at one pre-resolution rule. Lemma 4.24 puts
