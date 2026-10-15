@@ -926,6 +926,38 @@ theorem normal_of_isubst {R : Rules S α} {lv : ∀ τ : S.Srt, α τ → Val S 
     {t : Val S α ι τ} (h : ∀ i, Normal R ((Val.isubst lv t) i)) (i : ι) : Normal R (t i) :=
   fun _u hu => h i _ (hu.subst _)
 
+section Open
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A system a phase is due at**: pre-resolved, the values it marks normal in `R`-normal form, and
+yet not resolved. Completeness builds its derivations one phase at a time from such systems only,
+stopping at the first resolved one (`exists_resolved_of_phase`), and the derivations it hands over
+(`XStdEnum`, the literal chains of `Compute/Prune.lean`) record it at every phase: the search stops
+at every system passing the resolvedness test, so a derivation it is to follow must not continue
+past one. The normality clause is what lets the record travel to a system subsuming the phase's
+start (`XOpen.of_subsumes`): the poorer twin has fewer normality conditions, and if it were resolved
+the richer one would be too, its remaining conditions holding by this clause. -/
+structure XOpen (E R : Rules S α) (Γ : XSystem S α ι) : Prop where
+  /-- Pre-resolved. -/
+  pre : XPreResolved Γ
+  /-- Every value it marks normal is in `R`-normal form. -/
+  norm : ∀ {τ : S.Srt} {t : Val S α ι τ}, XItem.norm t ∈ Γ → ∀ i, Normal R (t i)
+  /-- And it is not resolved. -/
+  notRes : ¬ XResolved E R Γ
+
+/-- **A satisfied pre-resolved system that is not resolved is open**: a normality condition it
+carries holds at the solution, hence outright. -/
+theorem xOpen_of_satBy {E R : Rules S α} {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hsat : XSatBy E R false rc lv Γ)
+    (hnot : ¬ XResolved E R Γ) : XOpen E R Γ :=
+  ⟨hpre, fun hit i => by
+    obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit
+    have hok : ∀ i, Normal R ((Val.isubst lv _) i) := hsat.ok_of_eq hdec
+    exact normal_of_isubst hok i, hnot⟩
+
+end Open
+
 section NotResolved
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}

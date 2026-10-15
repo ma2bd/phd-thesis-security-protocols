@@ -1110,7 +1110,7 @@ theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
     {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hspec : XStdSpec R QP PCov MCov PRun Std)
+    (hspec : XStdSpec E R QP PCov MCov PRun Std)
     (hcontext : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
       (Θ : XSystem S α ι), XStdStar R (ofCSystemW W Γ₀) Θ → XPhaseOk Θ rc₀ →
       XPrioResolved Θ → RcOk rc₀ Θ → XSatBy E R false rc₀ lv₀ Θ →
@@ -1292,7 +1292,7 @@ theorem exists_resolved_of_initial_renClosureInj_cov (i₀ : ι) {Γ₀ : CSyste
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
     {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hspec : XStdSpec (renClosureInj R) QP PCov MCov PRun Std)
+    (hspec : XStdSpec E (renClosureInj R) QP PCov MCov PRun Std)
     (hcontext : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
       (Θ : XSystem S α ι), XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Θ → XPhaseOk Θ rc₀ →
       XPrioResolved Θ → RcOk rc₀ Θ → XSatBy E (renClosureInj R) false rc₀ lv₀ Θ →

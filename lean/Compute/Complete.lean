@@ -400,36 +400,41 @@ thing more: a `Context-1` phase's `Discard` run respects **clause (3)** of the t
 derivations at the step's cut (`XPolicyRun`), the rule the step inserted there being discarded first
 when it can be. That is what makes the decision's pruning at the cut complete
 (`Compute/Prune.lean`), and `exists_phase_of_context₁` builds the run in that form. -/
-inductive XStdEnum (fuel : Nat) (R₀ : RuleList S α) : XSystem S α ι → XSystem S α ι → Prop
+inductive XStdEnum (E : Rules S α) (fuel : Nat) (R₀ : RuleList S α) :
+    XSystem S α ι → XSystem S α ι → Prop
   | /-- The opening run of `Discard` steps. -/
-    start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdEnum fuel R₀ Γ Λ
-  | /-- One phase of one of the four rules that add no environment rule, whose main step and whose
-    pre-resolution steps the enumerators make. -/
-    phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdEnum fuel R₀ Γ Δ) (hpre : XPreResolved Δ)
+    start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdEnum E fuel R₀ Γ Λ
+  | /-- One phase of one of the four rules that add no environment rule, at a system a phase is due
+    at (`XOpen`: pre-resolved, not resolved), whose main step and whose pre-resolution steps the
+    enumerators make. -/
+    phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdEnum E fuel R₀ Γ Δ)
+      (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
       (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCovered₄ fuel R₀ Δ Θ)
       (hrun : XPreEnum fuel Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) :
-      XStdEnum fuel R₀ Γ Λ
+      XStdEnum E fuel R₀ Γ Λ
   | /-- One `Context-1` phase: the step covered with its cut, and the `Discard` run respecting
     clause (3) at that cut. -/
-    phaseCtx₁ {Γ Δ Θ Λ₁ Λ : XSystem S α ι} {k : ℕ} (h : XStdEnum fuel R₀ Γ Δ)
-      (hpre : XPreResolved Δ) (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ)
-      (hcov : MainCovered₁ fuel R₀ k Δ Θ) (hrun : XPreEnum fuel Θ Λ₁) (hres : XPreResolved Λ₁)
-      (hdisc : XPolicyRun k Λ₁ Λ) : XStdEnum fuel R₀ Γ Λ
+    phaseCtx₁ {Γ Δ Θ Λ₁ Λ : XSystem S α ι} {k : ℕ} (h : XStdEnum E fuel R₀ Γ Δ)
+      (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
+      (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCovered₁ fuel R₀ k Δ Θ)
+      (hrun : XPreEnum fuel Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XPolicyRun k Λ₁ Λ) :
+      XStdEnum E fuel R₀ Γ Λ
 
 /-- **And it is a standard derivation.** -/
-theorem XStdEnum.toStdStar {fuel : Nat} {R₀ : RuleList S α} {Γ Λ : XSystem S α ι}
-    (h : XStdEnum fuel R₀ Γ Λ) : XStdStar (renClosureInj R₀.toRules) Γ Λ := by
+theorem XStdEnum.toStdStar {E : Rules S α} {fuel : Nat} {R₀ : RuleList S α}
+    {Γ Λ : XSystem S α ι} (h : XStdEnum E fuel R₀ Γ Λ) :
+    XStdStar (renClosureInj R₀.toRules) Γ Λ := by
   induction h with
   | start hdisc => exact .start hdisc
-  | phase _ hpre hstep _ hrun hres hdisc ih =>
-    exact .phase ih hpre hstep hrun.toPreStar hres hdisc
-  | phaseCtx₁ _ hpre hstep _ hrun hres hdisc ih =>
-    exact .phase ih hpre hstep hrun.toPreStar hres hdisc.toStar
+  | phase _ hopen hstep _ hrun hres hdisc ih =>
+    exact .phase ih hopen.pre hstep hrun.toPreStar hres hdisc
+  | phaseCtx₁ _ hopen hstep _ hrun hres hdisc ih =>
+    exact .phase ih hopen.pre hstep hrun.toPreStar hres hdisc.toStar
 
 /-- **More `Discard` at the end**, which is how a derivation is extended by its next phase's
 opening run. -/
-theorem XStdEnum.discard {fuel : Nat} {R₀ : RuleList S α} : ∀ {Γ Δ Λ : XSystem S α ι},
-    XStdEnum fuel R₀ Γ Δ → XDiscardStar Δ Λ → XStdEnum fuel R₀ Γ Λ
+theorem XStdEnum.discard {E : Rules S α} {fuel : Nat} {R₀ : RuleList S α} :
+    ∀ {Γ Δ Λ : XSystem S α ι}, XStdEnum E fuel R₀ Γ Δ → XDiscardStar Δ Λ → XStdEnum E fuel R₀ Γ Λ
   | _, _, _, .start hdisc, hdisc' => .start (hdisc.trans hdisc')
   | _, _, _, .phase h hpre hstep hcov hrun hres hdisc, hdisc' =>
     .phase h hpre hstep hcov hrun hres (hdisc.trans hdisc')
@@ -437,9 +442,9 @@ theorem XStdEnum.discard {fuel : Nat} {R₀ : RuleList S α} : ∀ {Γ Δ Λ : X
     .phaseCtx₁ h hpre hstep hcov hrun hres (hdisc.trans hdisc')
 
 /-- **And two such derivations compose.** -/
-theorem XStdEnum.trans {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : XStdEnum fuel R₀ Γ Δ) : ∀ {Λ : XSystem S α ι},
-    XStdEnum fuel R₀ Δ Λ → XStdEnum fuel R₀ Γ Λ
+theorem XStdEnum.trans {E : Rules S α} {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : XStdEnum E fuel R₀ Γ Δ) : ∀ {Λ : XSystem S α ι},
+    XStdEnum E fuel R₀ Δ Λ → XStdEnum E fuel R₀ Γ Λ
   | _, .start hdisc => h.discard hdisc
   | _, .phase h' hpre hstep hcov hrun hres hdisc => .phase (h.trans h') hpre hstep hcov hrun hres
       hdisc
@@ -1997,8 +2002,8 @@ ends at: at its own number of phases, and at a depth its runs fit in. There is n
 the derivation itself — in particular nothing about the one rule that answers `none`, the search's
 guard where a phase starts being pre-resolvedness alone
 (`stepFail_eq_false_of_preResolved`). -/
-theorem stdReach_complete {fuel : Nat} {R₀ : RuleList S α} :
-    ∀ {Γ Λ : XSystem S α ι}, XStdEnum fuel R₀ Γ Λ →
+theorem stdReach_complete {E : Rules S α} {fuel : Nat} {R₀ : RuleList S α} :
+    ∀ {Γ Λ : XSystem S α ι}, XStdEnum E fuel R₀ Γ Λ →
     ∀ {Γ' : XSystem S α ι}, XRenEq ∅ Γ Γ' →
     ∃ depth phases, ∃ Λ' ∈ stdReach fuel depth R₀ phases Γ', XRenEq ∅ Λ Λ' := by
   intro Γ Λ h
@@ -2012,7 +2017,7 @@ theorem stdReach_complete {fuel : Nat} {R₀ : RuleList S α} :
     intro Γ' hren
     obtain ⟨depth₀, phases₀, Δ', hmemΔ, hΔ⟩ := ih hren
     obtain ⟨depth₁, Λ', hmemΛ, hΛ⟩ :=
-      phaseReach_complete hpres hcovm.toCovered hrun hres hdisc hΔ
+      phaseReach_complete hpres.pre hcovm.toCovered hrun hres hdisc hΔ
     refine ⟨max depth₀ depth₁, phases₀ + 1, Λ', ?_, hΛ⟩
     rw [stdReach]
     refine List.mem_flatMap.mpr
@@ -2022,7 +2027,7 @@ theorem stdReach_complete {fuel : Nat} {R₀ : RuleList S α} :
     intro Γ' hren
     obtain ⟨depth₀, phases₀, Δ', hmemΔ, hΔ⟩ := ih hren
     obtain ⟨depth₁, Λ', hmemΛ, hΛ⟩ :=
-      phaseReach_complete hpres hcovm.toCovered hrun hres hdisc.toStar hΔ
+      phaseReach_complete hpres.pre hcovm.toCovered hrun hres hdisc.toStar hΔ
     refine ⟨max depth₀ depth₁, phases₀ + 1, Λ', ?_, hΛ⟩
     rw [stdReach]
     refine List.mem_flatMap.mpr
@@ -2169,7 +2174,7 @@ large. -/
 theorem search_complete {fuel : Nat} {E R₀ : RuleList S α}
     (hvarsE : ∀ p ∈ E, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
-    {Γ Λ : XSystem S α ι} (hstd : XStdEnum fuel R₀ Γ Λ)
+    {Γ Λ : XSystem S α ι} (hstd : XStdEnum E.toRules fuel R₀ Γ Λ)
     (htest : resolvedTest? fuel E R₀ Λ = some true) :
     ∃ depth phases, search fuel depth phases E R₀ Γ = true := by
   obtain ⟨depth, phases, Λ', hmem, hΛ⟩ :=

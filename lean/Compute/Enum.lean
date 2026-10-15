@@ -901,14 +901,16 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
 
 /-- **A standard derivation the enumerators make from some fuel on.** -/
-def StdEnumN (R₀ : RuleList S α) (Γ Λ : XSystem S α ι) : Prop :=
-  ∃ N : Nat, ∀ fuel, N ≤ fuel → XStdEnum fuel R₀ Γ Λ
+def StdEnumN (E : Rules S α) (R₀ : RuleList S α) (Γ Λ : XSystem S α ι) : Prop :=
+  ∃ N : Nat, ∀ fuel, N ≤ fuel → XStdEnum E fuel R₀ Γ Λ
+
+variable {E : Rules S α}
 
 theorem stdEnumN_start {R₀ : RuleList S α} {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) :
-    StdEnumN R₀ Γ Λ := ⟨0, fun _ _ => .start hdisc⟩
+    StdEnumN E R₀ Γ Λ := ⟨0, fun _ _ => .start hdisc⟩
 
-theorem stdEnumN_trans {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι} (h : StdEnumN R₀ Γ Δ)
-    (h' : StdEnumN R₀ Δ Λ) : StdEnumN R₀ Γ Λ := by
+theorem stdEnumN_trans {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι} (h : StdEnumN E R₀ Γ Δ)
+    (h' : StdEnumN E R₀ Δ Λ) : StdEnumN E R₀ Γ Λ := by
   obtain ⟨N₁, h₁⟩ := h
   obtain ⟨N₂, h₂⟩ := h'
   exact ⟨max N₁ N₂, fun fuel hf => (h₁ fuel (le_trans (le_max_left _ _) hf)).trans
@@ -916,28 +918,30 @@ theorem stdEnumN_trans {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι} (h : 
 
 /-- **One phase appended**, which is the shape §4.4's recursion hands over: a main step the
 enumerator makes, the pre-resolution run after it, and the `Discard` run that closes it. -/
-theorem stdEnumN_phase {R₀ : RuleList S α} {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : StdEnumN R₀ Γ Δ)
-    (hpre : XPreResolved Δ) (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ)
-    (hcov : MainCov₄N R₀ Δ Θ) (hrun : PreEnumN Θ Λ₁) (hres : XPreResolved Λ₁)
-    (hdisc : XDiscardStar Λ₁ Λ) : StdEnumN R₀ Γ Λ := by
+theorem stdEnumN_phase {R₀ : RuleList S α} {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : StdEnumN E R₀ Γ Δ)
+    (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
+    (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCov₄N R₀ Δ Θ)
+    (hrun : PreEnumN Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) :
+    StdEnumN E R₀ Γ Λ := by
   obtain ⟨N₁, h₁⟩ := h
   obtain ⟨N₂, h₂⟩ := hcov
   obtain ⟨N₃, h₃⟩ := hrun
   refine ⟨max N₁ (max N₂ N₃), fun fuel hf => ?_⟩
-  exact .phase (h₁ fuel (le_trans (le_max_left _ _) hf)) hpre hstep
+  exact .phase (h₁ fuel (le_trans (le_max_left _ _) hf)) hopen hstep
     (h₂ fuel (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hf))
     (h₃ fuel (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hf)) hres hdisc
 
 /-- **And a `Context-1` phase**, its `Discard` run respecting clause (3) at the step's cut. -/
 theorem stdEnumN_phase₁ {R₀ : RuleList S α} {Γ Δ Θ Λ₁ Λ : XSystem S α ι} {k : ℕ}
-    (h : StdEnumN R₀ Γ Δ) (hpre : XPreResolved Δ) (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ)
+    (h : StdEnumN E R₀ Γ Δ) (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
+    (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ)
     (hcov : MainCov₁N R₀ k Δ Θ) (hrun : PreEnumN Θ Λ₁) (hres : XPreResolved Λ₁)
-    (hdisc : XPolicyRun k Λ₁ Λ) : StdEnumN R₀ Γ Λ := by
+    (hdisc : XPolicyRun k Λ₁ Λ) : StdEnumN E R₀ Γ Λ := by
   obtain ⟨N₁, h₁⟩ := h
   obtain ⟨N₂, h₂⟩ := hcov
   obtain ⟨N₃, h₃⟩ := hrun
   refine ⟨max N₁ (max N₂ N₃), fun fuel hf => ?_⟩
-  exact .phaseCtx₁ (h₁ fuel (le_trans (le_max_left _ _) hf)) hpre hstep
+  exact .phaseCtx₁ (h₁ fuel (le_trans (le_max_left _ _) hf)) hopen hstep
     (h₂ fuel (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hf))
     (h₃ fuel (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hf)) hres hdisc
 
@@ -948,16 +952,16 @@ their choices are made at a decomposition the caller lists, which no clause of a
 so that branch is `exists_context_step_covered`'s business and the lemma below's hypothesis. -/
 theorem xStdSpec_enum [Subsingleton ι] {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) :
-    XStdSpec (ι := ι) (renClosureInj R₀.toRules) PreQ PreCovN (MainCov₄N R₀) PreEnumN
-      (StdEnumN R₀) where
+    XStdSpec (ι := ι) E (renClosureInj R₀.toRules) PreQ PreCovN (MainCov₄N R₀) PreEnumN
+      (StdEnumN E R₀) where
   preRefl := preEnumN_refl
   preHead := preEnumN_head
   preSpec lv₂ Θ := preCovSpec_enum Θ lv₂
   stdRefl Θ := stdEnumN_start (.refl Θ)
   stdTrans := stdEnumN_trans
   stdStart := stdEnumN_start
-  stdPhase hpre hstep _ hcov hrun hres hdisc :=
-    stdEnumN_phase (stdEnumN_start (.refl _)) hpre hstep hcov hrun hres hdisc
+  stdPhase hopen hstep _ hcov hrun hres hdisc :=
+    stdEnumN_phase (stdEnumN_start (.refl _)) hopen hstep hcov hrun hres hdisc
   covRelate hrule hX := ⟨0, fun _ _ => mainCovered_relate hrule hX⟩
   covConstrain := by
     rintro Γ₁ Γ₂ υ w₁ w₂ μ zs ⟨N, σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
@@ -1007,8 +1011,8 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
-    XContextPhase E R i₀ Γ rc lv (StdEnumN R₀) := by
-  intro τ₀ X₀ x₀ hit hnn hmin hsame
+    XContextPhase E R i₀ Γ rc lv (StdEnumN E R₀) := by
+  intro hopen τ₀ X₀ x₀ hit hnn hmin hsame
   -- the assignment trimmed to where the system reads it, which the `Context` rules need
   obtain ⟨rc₀, hagree, hrc₀, hsat₀, hoff⟩ :=
     exists_rcOff_of_satBy hinv.wf hrc hsat hinv.avoids
@@ -1036,14 +1040,14 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
   rcases hstep with ⟨hstep₂, hlevels, havoids, harity, htr, hcov⟩ |
     ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr, k, hcov⟩
   · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
-      exists_phase_of_context₂ i₀ hinv₀ hpre hstep₂ hlevels havoids harity htr hrc' hsat' hlink
-        hlt hempty₀ (MCov := MainCov₄N R₀) hcov preEnumN_refl preEnumN_head
+      exists_phase_of_context₂ i₀ hinv₀ hpre hopen hstep₂ hlevels havoids harity htr hrc' hsat'
+        hlink hlt hempty₀ (MCov := MainCov₄N R₀) hcov preEnumN_refl preEnumN_head
         (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
         (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
           stdEnumN_phase (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
     exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
   · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
-      exists_phase_of_context₁ i₀ hinv₀ hpre hstep₁ hlevels havoids harity hbut haway htr
+      exists_phase_of_context₁ i₀ hinv₀ hpre hopen hstep₁ hlevels havoids harity hbut haway htr
         hrc' hsat' hlink hlt hempty₀ (MCov₁ := MainCov₁N R₀) hcov preEnumN_refl preEnumN_head
         (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
         (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
@@ -1084,7 +1088,7 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      StdEnumN R₀ (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ ∧
+      StdEnumN E R₀ (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ ∧
       RcOk rc' Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc' lv' Λ ∧
       XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' := by
   obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat', hlink, hinvΛ⟩ :=
@@ -1113,7 +1117,7 @@ theorem exists_resolved_enum_sol {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSy
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
-    ∃ Λ : XSystem S α ι, StdEnumN R₀ (ofCSystemW W Γ₀) Λ ∧
+    ∃ Λ : XSystem S α ι, StdEnumN E R₀ (ofCSystemW W Γ₀) Λ ∧
       XResolved E (renClosureInj R₀.toRules) Λ ∧
       XSol E (renClosureInj R₀.toRules) false (xSoDom (ofCSystemW W Γ₀))
         (rcW W (rcOfSol Γ₀ θ)) Λ := by

@@ -3885,6 +3885,15 @@ theorem mem_of_not_isSlack {Γ Γ' : XSystem S α ι} {ρ : Ren S α}
   rw [heq] at hmem
   exact (List.mem_filter.mp hmem).1
 
+/-- **A non-slack item of the richer system is the renaming of one of the poorer**: the two agree
+on their non-slack items. -/
+theorem mem_xRen_of_not_isSlack {Γ Γ' : XSystem S α ι} {ρ : Ren S α}
+    (heq : xDropSlack (xRen ρ Γ) = xDropSlack Γ') {it : XItem S α ι} (hit : it ∈ Γ')
+    (hn : XItem.isSlack it = false) : ∃ it' ∈ Γ, XItem.ren ρ it' = it := by
+  have hmem : it ∈ xDropSlack Γ' := List.mem_filter.mpr ⟨hit, by simp [hn]⟩
+  rw [← heq] at hmem
+  exact List.mem_map.mp (List.mem_filter.mp hmem).1
+
 /-- **Normality reflects along a substitution**: a step at `t` is a step at `tσ`. -/
 theorem normal_of_normal_subst {R : Rules S α} {τ : S.Srt} {t : Term S α τ} {σ : Subst S α α}
     (h : Normal R (t.subst σ)) : Normal R t := fun _u hu => h _ (hu.subst σ)
@@ -3948,6 +3957,36 @@ theorem XSubsumes.resolved {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XS
     cases it <;> simp_all [XItem.isSlack, XItem.IsEq]
   · exact neqv_of_neqv_ren (hres.neq (mem_of_not_isSlack heq hmem rfl))
   · exact normal_of_normal_subst (hres.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i)
+
+/-- **And a resolved poorer system makes the richer one resolved**, when the richer is pre-resolved
+and its normality conditions hold: the two agree on their equality and disequality constraints up
+to the renaming, which is all that is left of Definition 4.4. -/
+theorem XSubsumes.resolved_rev {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+    (hpre : XPreResolved Γ')
+    (hnorm : ∀ {τ : S.Srt} {t : Val S α ι τ}, XItem.norm t ∈ Γ' → ∀ i, Normal R (t i))
+    (hres : XResolved E R Γ) : XResolved E R Γ' := by
+  obtain ⟨ρ, σ, hinv, heq, -⟩ := h
+  refine ⟨hpre, fun it hit hiseq => ?_, fun {τ u v} hmem => ?_, fun {τ t} hmem i => hnorm hmem i⟩
+  · obtain ⟨it', hit', rfl⟩ := mem_xRen_of_not_isSlack heq hit
+      (by cases it <;> simp_all [XItem.isSlack, XItem.IsEq])
+    exact hres.noEq it' hit' ((XItem.isEq_ren ρ it').mp hiseq)
+  · obtain ⟨it', hit', hren⟩ := mem_xRen_of_not_isSlack heq hmem rfl
+    cases it' <;> simp only [XItem.ren, reduceCtorEq, XItem.neq.injEq] at hren
+    obtain ⟨rfl, hu, hv⟩ := hren
+    obtain rfl := eq_of_heq hu
+    obtain rfl := eq_of_heq hv
+    refine neqv_of_neqv_ren (ρ := σ) ?_
+    rw [Val.isubst_ren_ren hinv.left, Val.isubst_ren_ren hinv.left]
+    exact hres.neq hit'
+
+/-- **A phase due at the richer system is due at the poorer**: the poorer is pre-resolved and its
+normality conditions are among the richer's, and were it resolved the richer would be too. -/
+theorem XOpen.of_subsumes {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+    (ho : XOpen E R Γ') : XOpen E R Γ :=
+  ⟨h.preResolved ho.pre, fun hmem i => by
+      obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
+      exact normal_of_normal_subst (ho.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i),
+    fun hres => ho.notRes (h.resolved_rev ho.pre ho.norm hres)⟩
 
 /-- **`prop:syst_equiv_sub` (5)**: "toute solution de `Σ'` est solution de `Σ`"
 (procedure.tex:1692). Two steps. The extra normality conditions and records the order allows are
