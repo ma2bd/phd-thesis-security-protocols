@@ -820,7 +820,11 @@ chapitre~\ref{chap:procedure} (section~\ref{sec:terminaison}), où la
 publicité des symboles d'un tel $r$ s'avérerait nécessaire. Les
 modélisations usuelles dont une équation a pour membre droit une
 constante de succès ---~telle $\symbfun{check}(\symbfun{sig}(x,y,z),
-\pub(y)) \eqq \ok$~--- sortent donc de la classe considérée.
+\pub(y)) \eqq \ok$~--- sortent donc de la classe considérée. Elles s'y
+ramènent toutefois en remplaçant la constante par une variable de test
+rendue en cas de succès, soit $\symbfun{check}(\symbfun{sig}(x,y,z),
+\pub(y), t) \eqq t$, comme le fait la table~\ref{tab:ex_primitives1}
+du chapitre~\ref{chap:specification}.
 
 Une autre classe de théories équationnelles, appelées \emph{publiques-effondrantes} (\emph{public collapsing}) est proposée par S.~Delaune et
 F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}.

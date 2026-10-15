@@ -8621,10 +8621,11 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    proper subterm of its left-hand side. The counterexample above is then outside the class, the
    hypothesis `PubRhs` and its test `pubRhsTest` are gone from the development, `Context-1`'s
    premise is `r ∈ sst(l₁,…,lₙ)` alone, and the thesis states no hypothesis (H): §4.5 opens with a
-   remark recording why the variant was dropped. The price is that the `ok`-returning test
+   remark recording why the variant was dropped. The `ok`-returning test
    equations of chapter 3's table of examples (`sdecsuccess(senc(x,y,z),y) = ok`,
-   `check(sig(x,y,z),pub(y)) = ok`, …) no longer belong to the class, which the table's caption now
-   says.
+   `check(sig(x,y,z),pub(y)) = ok`, …) would fall outside the class, so the table now gives each
+   test a trailing *test variable* returned on success, `sdecsuccess(senc(x,y,z),y,t) = t`, and the
+   "Fonctions partielles" paragraph explains why the observation is the same.
 
 165. **`prop:syst_resolus`(2)'s backward half reads the equations of `Ψ` under the wrong
    assignment: clause (2) tests their canonical instances, the proof uses their `λ`-instances, and
@@ -8690,8 +8691,9 @@ polynomial size bound of §4.6, which neither the thesis nor the development est
 variant of the subterm property is dropped everywhere: `preliminaires.tex` defines a
 subterm-convergent system as convergent with every right-hand side a proper subterm of its
 left-hand side, and the discussion after the definition says what this excludes (Abadi–Cortier's
-constants, the first paper's closed public terms, the `ok`-returning test equations of chapter 3's
-table, whose caption now says so). In chapter 4: `Context-1`'s premise is `r ∈ sst(l₁,…,lₙ)`, the
+constants, the first paper's closed public terms, and `ok`-returning test equations, which
+chapter 3's table now encodes with a test variable, `sdecsuccess(senc(x,y,z),y,t) = t`, so that
+they stay in the class). In chapter 4: `Context-1`'s premise is `r ∈ sst(l₁,…,lₙ)`, the
 case split of `lem:comp_context` says why the remaining case is inside an `lᵢ`, `𝓡^∅` and the
 unconditional part of `Secr` are gone with the bound `ℓ(Σ) ≤ (k₀+1)|Σ|¹_st`, hypothesis (H) and its
 counterexample are replaced by a remark at the head of §4.5, and the closed cases of `lem:secrets`
@@ -8700,6 +8702,18 @@ and of `lem:term_princ`'s `Narrowing` and `Context-1` arguments are removed. In 
 `XMainStep.context₁`/`XContext₁Step` take `hr : ∃ q ∈ d.ls, r ∈ st(q) ∧ r ≠ q`, `xSecrSet` loses
 `xRulesClosedSub`, `PubRhs`/`pubRhsTest`/`TermData.pubRhs` are deleted (the tool runs two input
 tests), and `XParFreePub.mainStep` needs no hypothesis on `ℛ`.
+
+**Success tests re-encoded (15 October 2026, the author's decision).** Chapter 3's table of example
+theories gives each success test a trailing *test variable* returned on success,
+`sdecsuccess(senc(x,y,z),y,t) = t` in place of `sdecsuccess(senc(x,y,z),y) = ok` (likewise
+`pdecsuccess`, `samekey`, `check`), so every theory of the table is subterm-convergent under the
+simplified Definition 2.2. The caption, the paragraph introducing the table and the "Fonctions
+partielles" paragraph explain the encoding and why the observation is unchanged (for every `t`,
+`sdecsuccess(u,v,t) =_E t` iff the decryption succeeds, the normal form otherwise keeping
+`sdecsuccess` at its head), and the discussion after Definition 2.2 in chapter 2 points to it. The
+development is untouched, and the tool's fixed signature (`enc`, `dec`, `f`) has no ternary symbol, so
+the encoding is not among its examples; `t` is a direct argument of the left-hand side, hence a
+proper subterm, which is all the simplified definition asks.
 
 ## Plan for the rest, and what the encoding should let us cut
 

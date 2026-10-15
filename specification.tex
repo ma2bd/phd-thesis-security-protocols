@@ -534,19 +534,19 @@ comprenant une unique sorte.)
     Chiffrement symétrique probabiliste avec intégrité
     & $\begin{array}{c}
       \sdec(\senc(x,y,z),y) \eqq x\\
-      \sdecsuccess(\senc(x,y,z),y) \eqq \ok
+      \sdecsuccess(\senc(x,y,z),y,t) \eqq t
     \end{array}$\\
     \hline
     Chiffrement asymétrique probabiliste avec intégrité
     & $\begin{array}{c}
       \pdec(\penc(x,\pub(y),z),y) \eqq x\\
-      \pdecsuccess(\penc(x,\pub(y),z),y) \eqq \ok
+      \pdecsuccess(\penc(x,\pub(y),z),y,t) \eqq t
     \end{array}$\\
     \hline
     Chiffrement asymétrique probabiliste avec intégrité, mais révélant la clé (publique) de chiffrement
     & $\begin{array}{c}
       \pdec(\penc(x,\pub(y),z),y) \eqq x\\
-      \pdecsuccess(\penc(x,\pub(y),z),y) \eqq \ok\\
+      \pdecsuccess(\penc(x,\pub(y),z),y,t) \eqq t\\
       \symbfun{getkey}(\penc(x,y',z)) \eqq y'
     \end{array}$\\
     \hline
@@ -554,12 +554,12 @@ comprenant une unique sorte.)
     les égalités entre clés de chiffrement
     & $\begin{array}{c}
       \sdec(\senc(x,y,z),y) \eqq x\\
-      \symbfun{samekey}(\senc(x,y,z),\; \senc(x',y,z')) \eqq \ok
+      \symbfun{samekey}(\senc(x,y,z),\; \senc(x',y,z'),\; t) \eqq t
     \end{array}$\\
     \hline
     Signature probabiliste et contenant le message signé en clair
     & $\begin{array}{c}
-      \symbfun{check}(\symbfun{sig}(x,y,z), \pub(y)) \eqq \ok\\
+      \symbfun{check}(\symbfun{sig}(x,y,z), \pub(y), t) \eqq t\\
       \symbfun{getmsg}(\symbfun{sig}(x,y,z)% , \pub(y)
       ) \eqq x\\
     \end{array}$\\
@@ -574,11 +574,11 @@ comprenant une unique sorte.)
     & $\ffun(\ffun(x)) \eqq x$\\
     \hline
   \end{tabular}
-  \caption{Exemples de théories équationnelles. Les équations dont le
-    membre droit est la constante $\ok$ sortent de la classe des
-    théories sous-terme-convergentes (définition~\ref{def:theorie_st}),
-    leur membre droit n'étant pas un sous-terme du membre gauche; les
-    autres y appartiennent.}
+  \caption{Exemples de théories équationnelles sous-terme-convergentes
+    (définition~\ref{def:theorie_st}). Les tests de succès prennent en
+    dernier argument une variable de test~$t$, rendue telle quelle en
+    cas de succès: pour tout $t$, on a $\sdecsuccess(u,v,t) =_E t$ ssi
+    le déchiffrement de $u$ par $v$ réussit.}
 \label{tab:ex_primitives1}
 \end{table}
 \begin{table}
@@ -639,11 +639,13 @@ comprenant une unique sorte.)
 Pour commencer, nous considérons dans la
 table~\ref{tab:ex_primitives1} plusieurs primitives modélisées
 naturellement par des théories équationnelles dont les équations ont
-pour membre droit un sous-terme du membre gauche, ou la constante de
-succès $\ok$. Les premières sont sous-terme-convergentes
-(définition~\ref{def:theorie_st}); les équations de test de succès,
-en revanche, sortent de cette classe, qui requiert que chaque membre
-droit soit un sous-terme strict du membre gauche. Ces
+pour membre droit un sous-terme strict du membre gauche. Ces théories
+sont donc sous-terme-convergentes (définition~\ref{def:theorie_st}),
+y compris pour les tests de succès: plutôt que de rendre une
+constante dédiée $\ok$, ce qui ferait sortir l'équation de la classe,
+un test tel que $\sdecsuccess$ reçoit en dernier argument une
+variable de test~$t$ qu'il rend en cas de succès (voir le paragraphe
+\emph{Fonctions partielles} ci-dessous). Ces
 exemples s'inspirent de modélisations
 classiques~\cite{Abadi_Fournet_POPL01_mobil_values,Abadi_Cortier_ICALP04_deciding_knowledge,Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor,Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks}.
 
@@ -699,7 +701,7 @@ le langage.
 Il est généralement admis (voir par exemple M.~Abadi et
 C.~Fournet~\cite{Abadi_Fournet_POPL01_mobil_values}) que les propriétés
 de sécurité d'un protocole restent inchangées si l'on modélise chaque
-fonction partielle par une fonction totale complétée d'un prédicat
+fonction partielle par une fonction totale complétée d'un symbole
 testant le \emph{succès} de l'application~---~comme nous l'avons fait
 dans la table~\ref{tab:ex_primitives1}. Par exemple, plutôt que
 modéliser le (dé)chiffrement symétrique par une règle de réécriture
@@ -719,14 +721,34 @@ de~\cite{Blanchet_SAS02_authenticity,Cortier_RRLSV02_equivalence_spi_calculus,Bo
     \end{cases}
   \end{eqnarray*}
   on préférera ici une modélisation sous la forme d'un symbole total
-  plus un prédicat testant le succès du déchiffrement:
+  plus un symbole testant le succès du déchiffrement:
   \begin{eqnarray*}
     \sdec(\senc(x,y,z),y) &\eqq& x\\
-    \sdecsuccess(\senc(x,y,z),y) &\eqq&\ok
+    \sdecsuccess(\senc(x,y,z),y,t) &\eqq& t
   \end{eqnarray*}
   Outre une certaine uniformisation, l'intérêt de ce formalisme est de
   permettre des raisonnements équationnels dans lesquels la stratégie
   d'évaluation des expressions n'est pas spécifiée a priori.
+
+  Le test de succès est habituellement modélisé par un prédicat
+  rendant une constante dédiée~$\ok$, soit
+  $\sdecsuccess(\senc(x,y,z),y) \eqq
+  \ok$~\cite{Abadi_Fournet_POPL01_mobil_values}. Une telle équation
+  sort toutefois de la classe des théories sous-terme-convergentes
+  (définition~\ref{def:theorie_st}), son membre droit n'étant pas un
+  sous-terme du membre gauche. Nous lui substituons donc une
+  \emph{variable de test}~$t$, passée en dernier argument et rendue
+  telle quelle en cas de succès: le membre droit devient un sous-terme
+  strict du membre gauche et la théorie reste dans la classe. Le
+  pouvoir d'observation est le même. En effet, pour tout terme $t$,
+  on a $\sdecsuccess(u,v,t) =_E t$ ssi $u =_E \senc(x,v,z)$ pour
+  certains $x$ et $z$, puisque dans le cas contraire la forme normale
+  de $\sdecsuccess(u,v,t)$ a pour symbole de tête $\sdecsuccess$ et
+  contient strictement celle de $t$. Un processus teste donc le succès
+  d'un déchiffrement par un branchement $\pif
+  \sdecsuccess(x,y,\cst c)=\cst c \pthen P \pelse Q$, où $\cst c$ est
+  une constante quelconque, et l'attaquant procède de même avec
+  n'importe quel terme à sa disposition.
 %  Notons
 %   toutefois qu'en pratique, les
 %   fonctions partielles peuvent se justifier par un souci d'efficacité.
