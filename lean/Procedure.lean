@@ -52,6 +52,7 @@ import Procedure.TermStep
 import Procedure.NoUnif
 import Procedure.ParFree
 import Procedure.CutReplay
+import Procedure.Discardable
 import Procedure.TermPrinc
 import Procedure.ClosureCover
 import Procedure.TermSize
