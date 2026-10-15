@@ -2482,6 +2482,110 @@ theorem xDropSlack_cons_not_slack {it : XItem S α ι} (h : XItem.isSlack it = f
   rw [xDropSlack, List.filter_cons, xDropSlack]
   simp [h]
 
+/-- **A frame item**: a parameter, an environment rule, or an equality or disequality constraint —
+what is neither slack nor a constraint of `𝒞`. These are the items no pre-resolution rule creates
+or removes, so a position among them is stable along a pre-resolution run, which is how the rule a
+`Context-1` step adds is found again at the phase's end (`XPolicyRun`). -/
+def XItem.isFrame (it : XItem S α ι) : Bool := !XItem.isSlack it && (XItem.dedVar it).isNone
+
+/-- **The items `≥` compares apart from the constraints**: the parameters, the environment rules,
+and the equality and disequality constraints. This is `xDropSlack` with `𝒞` taken out as well — what
+the pre-resolution rules leave entirely alone, up to substituting the recipes. -/
+def xFrameList (Γ : XSystem S α ι) : XSystem S α ι :=
+  Γ.filter fun it => !XItem.isSlack it && (XItem.dedVar it).isNone
+
+@[simp] theorem xFrameList_append (A B : XSystem S α ι) :
+    xFrameList (A ++ B) = xFrameList A ++ xFrameList B := List.filter_append ..
+
+theorem xFrameList_cons_ded {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (Γ : XSystem S α ι) :
+    xFrameList (XItem.ded X t :: Γ) = xFrameList Γ := by
+  rw [xFrameList, List.filter_cons, xFrameList]
+  simp [XItem.dedVar]
+
+theorem xFrameList_cons_slack {it : XItem S α ι} (h : XItem.isSlack it = true)
+    (Γ : XSystem S α ι) : xFrameList (it :: Γ) = xFrameList Γ := by
+  rw [xFrameList, List.filter_cons, xFrameList]
+  simp [h]
+
+theorem xFrameList_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xFrameList (xSubstSo ρ Γ) = xSubstSo ρ (xFrameList Γ) := by
+  rw [xFrameList, xFrameList, xSubstSo, xSubstSo, List.filter_map]
+  congr 1
+  refine List.filter_congr fun it _ => ?_
+  rw [Function.comp_apply, XItem.isSlack_substSo, XItem.dedVar_substSo]
+
+/-- **A block of records, conditions and constraints contributes nothing to it.** -/
+theorem xFrameList_eq_nil {A : XSystem S α ι}
+    (h : ∀ it ∈ A, XItem.isSlack it = true ∨ (XItem.dedVar it).isSome) : xFrameList A = [] := by
+  rw [xFrameList, List.filter_eq_nil_iff]
+  intro it hit
+  rcases h it hit with hc | hc
+  · simp [hc]
+  · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hc
+    simp [hp]
+
+theorem xFrameList_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
+    xFrameList (xRecordsFo (ι := ι) xs μ) = [] := by
+  refine xFrameList_eq_nil fun it hit => ?_
+  obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+  exact Or.inl rfl
+
+theorem xFrameList_eq_filter_isFrame (Γ : XSystem S α ι) :
+    xFrameList Γ = Γ.filter XItem.isFrame := rfl
+
+theorem xFrameList_cons_frame {it : XItem S α ι} (h : XItem.isFrame it = true)
+    (Γ : XSystem S α ι) : xFrameList (it :: Γ) = it :: xFrameList Γ := by
+  rw [xFrameList_eq_filter_isFrame, List.filter_cons, xFrameList_eq_filter_isFrame]
+  simp [h]
+
+theorem xFrameList_cons_not_frame {it : XItem S α ι} (h : XItem.isFrame it = false)
+    (Γ : XSystem S α ι) : xFrameList (it :: Γ) = xFrameList Γ := by
+  rw [xFrameList_eq_filter_isFrame, List.filter_cons, xFrameList_eq_filter_isFrame]
+  simp [h]
+
+/-- **The frame items are the non-slack items that are no constraint**, so two systems agreeing
+away from the slack agree on them. -/
+theorem xFrameList_eq_filter_dropSlack (Γ : XSystem S α ι) :
+    xFrameList Γ = (xDropSlack Γ).filter fun it => (XItem.dedVar it).isNone := by
+  rw [xFrameList, xDropSlack, List.filter_filter]
+  exact List.filter_congr fun it _ => Bool.and_comm _ _
+
+theorem xFrameList_eq_of_dropSlack_eq {Γ Γ' : XSystem S α ι}
+    (h : xDropSlack Γ = xDropSlack Γ') : xFrameList Γ = xFrameList Γ' := by
+  rw [xFrameList_eq_filter_dropSlack, xFrameList_eq_filter_dropSlack, h]
+
+/-- **And a frame item is pinned by its position in the frame list**: two cuts of one system at
+frame items with as many frame items before them are the same cut. -/
+theorem cut_unique_frame {it it' : XItem S α ι} (hit : it.isFrame = true)
+    (hit' : it'.isFrame = true) :
+    ∀ {Λ₁ Λ₂ Λ₁' Λ₂' : XSystem S α ι}, Λ₁ ++ it :: Λ₂ = Λ₁' ++ it' :: Λ₂' →
+      (xFrameList Λ₁).length = (xFrameList Λ₁').length → Λ₁ = Λ₁' ∧ it = it' ∧ Λ₂ = Λ₂'
+  | [], _, [], _, h, _ => by
+    rw [List.nil_append, List.nil_append, List.cons.injEq] at h
+    exact ⟨rfl, h.1, h.2⟩
+  | [], _, _ :: Λ₁', _, h, hlen => by
+    rw [List.nil_append, List.cons_append, List.cons.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    rw [xFrameList_cons_frame hit] at hlen
+    simp [xFrameList] at hlen
+  | _ :: Λ₁, _, [], _, h, hlen => by
+    rw [List.cons_append, List.nil_append, List.cons.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    rw [xFrameList_cons_frame hit'] at hlen
+    simp [xFrameList] at hlen
+  | a :: Λ₁, Λ₂, b :: Λ₁', Λ₂', h, hlen => by
+    rw [List.cons_append, List.cons_append, List.cons.injEq] at h
+    obtain ⟨rfl, h⟩ := h
+    have hlen' : (xFrameList Λ₁).length = (xFrameList Λ₁').length := by
+      by_cases hs : a.isFrame = true
+      · rw [xFrameList_cons_frame hs, xFrameList_cons_frame hs, List.length_cons,
+          List.length_cons] at hlen
+        omega
+      · rw [Bool.not_eq_true] at hs
+        rwa [xFrameList_cons_not_frame hs, xFrameList_cons_not_frame hs] at hlen
+    obtain ⟨rfl, h₂, rfl⟩ := cut_unique_frame hit hit' h hlen'
+    exact ⟨rfl, h₂, rfl⟩
+
 /-- **And a non-slack item is pinned by its position in the non-slack list**: two cuts of one
 system at non-slack items with as many non-slack items before them are the same cut. -/
 theorem cut_unique {it it' : XItem S α ι} (hit : it.isSlack = false)

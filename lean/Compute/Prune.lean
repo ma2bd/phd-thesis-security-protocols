@@ -296,7 +296,7 @@ inductive Lit (fuel : Nat) (R₀ : RuleList S α) : Nat → XSystem S α ι → 
     the rest. -/
     phase₁ {n : Nat} {Γ c₁ Θ Δ Δ' Λ : XSystem S α ι} {it : XItem S α ι}
       (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ)
-      (hΔ' : Δ' ∈ policyAll (xDropSlack c₁).length Δ) (hrest : Lit fuel R₀ n Δ' Λ) :
+      (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ) (hrest : Lit fuel R₀ n Δ' Λ) :
       Lit fuel R₀ (n + 1) Γ Λ
 
 /-- One more phase at the end, of one of the four rules. -/
@@ -313,7 +313,7 @@ theorem Lit.snoc {fuel : Nat} {R₀ : RuleList S α} : ∀ {n : Nat} {Γ Δ₀ �
 theorem Lit.snoc₁ {fuel : Nat} {R₀ : RuleList S α} :
     ∀ {n : Nat} {Γ Δ₀ c₁ Θ Δ Δ' : XSystem S α ι} {it : XItem S α ι},
     Lit fuel R₀ n Γ Δ₀ → (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Δ₀ → Δ ∈ preSat fuel Θ →
-      Δ' ∈ policyAll (xDropSlack c₁).length Δ → Lit fuel R₀ (n + 1) Γ Δ'
+      Δ' ∈ policyAll (xFrameList c₁).length Δ → Lit fuel R₀ (n + 1) Γ Δ'
   | _, _, _, _, _, _, _, _, .zero _, hΘ, hΔ, hΔ' => .phase₁ hΘ hΔ hΔ' (.zero _)
   | _, _, _, _, _, _, _, _, .phase hΘ₀ hΔ₀ hΔ₀' hrest, hΘ, hΔ, hΔ' =>
     .phase hΘ₀ hΔ₀ hΔ₀' (hrest.snoc₁ hΘ hΔ hΔ')
@@ -1170,12 +1170,12 @@ theorem stepContext₂_subN {R₀ : RuleList S α}
       (XSubN.append_mid hA hB hs _).2⟩
 
 /-- **`Context-1` replays, at the same cut**: the step listed with its data at the richer system is
-covered at the poorer one at a cut with as many non-slack items before it. -/
+covered at the poorer one at a cut with as many frame items before it. -/
 theorem stepContext₁Data_subN {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat}
     {Γ Δ c₁ Θ : XSystem S α ι} {it : XItem S α ι} (h : XSubN Γ Δ)
     (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Δ) :
-    ∃ Θ' : XSystem S α ι, MainCovered₁ fuel R₀ (xDropSlack c₁).length Γ Θ' ∧ XSubN Θ' Θ := by
+    ∃ Θ' : XSystem S α ι, MainCovered₁ fuel R₀ (xFrameList c₁).length Γ Θ' ∧ XSubN Θ' Θ := by
   obtain ⟨Δ₂, τ₀, l, r, d, cs, σ, rfl, hzone, hd, hu, rfl, hprem⟩ := stepContext₁Data_data hΘ
   obtain ⟨A, B, rfl, hA, hB, hs⟩ := h.split_append rfl
   obtain ⟨hdls, hdys, hdzs⟩ := decomp_eqs_of_mem_decompList hd
@@ -1183,7 +1183,7 @@ theorem stepContext₁Data_subN {R₀ : RuleList S α}
     (hprem.subN hA hB hs) (zone_of_dropSlack hA hB hzone)
   refine ⟨_, ?_, XSubN.of_map_append (XItem.isSlack_substFo _) (XSubN.append_mid hA hB hs _).1
     (XSubN.append_mid hA hB hs _).2⟩
-  rw [← hA]
+  rw [← xFrameList_eq_of_dropSlack_eq hA]
   exact mainCovered₁_fuel (hN N le_rfl)
 
 end ContextData
@@ -1258,7 +1258,8 @@ theorem policyAll_subsumes [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [Decid
       xSubsumes_of_renEq_subN (XRenEq.refl ∅ _) (XSubN.cons_mid hA hB hsubAB.2 _)
     obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumes h hsub₁
     refine ⟨Γ'', policyAll_complete ?_, hsub''⟩
-    exact xPolicyRun_of_step hdec (hA ▸ hlen) (xDiscardable_congr hA hB hN) (discardAll_sound hΓ'')
+    exact xPolicyRun_of_step hdec (xFrameList_eq_of_dropSlack_eq hA ▸ hlen)
+      (xDiscardable_congr hA hB hN) (discardAll_sound hΓ'')
   case h_2 hpc =>
     obtain ⟨Γ'', hΓ'', hsub''⟩ :=
       discardAll_subsumes h (xSubsumes_of_renEq_subN (XRenEq.refl ∅ _) hsubN)
@@ -1266,7 +1267,8 @@ theorem policyAll_subsumes [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [Decid
     rintro ⟨Λ₁, Λ₂, τ, M, t, N, hdec, hlen, hnv, hN⟩
     obtain ⟨A, B, hΔ, hA, hB⟩ :=
       exists_split_cons_of_dropSlack (Γ := Δ) (by rw [← hsubN.1, hdec]) (it := XItem.know M t) rfl
-    exact policyCut_eq_none hpc hΔ (hA ▸ hlen) hnv (xDiscardable_congr hA hB hN)
+    exact policyCut_eq_none hpc hΔ (xFrameList_eq_of_dropSlack_eq hA ▸ hlen) hnv
+      (xDiscardable_congr hA hB hN)
 
 section RunReplays
 
@@ -1302,7 +1304,7 @@ theorem stepContext₁Data_subsumes {R₀ : RuleList S α}
     (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Δ) :
     ∃ (c₁' : XSystem S α ι) (it' : XItem S α ι) (Θ' : XSystem S α ι),
       (c₁', it', Θ') ∈ stepContext₁Data fuel R₀ Γ ∧
-      (xDropSlack c₁').length = (xDropSlack c₁).length ∧ XSubsumes Θ' Θ := by
+      (xFrameList c₁').length = (xFrameList c₁).length ∧ XSubsumes Θ' Θ := by
   obtain ⟨ρ, σ, hinv, hsub⟩ := xSubsumes_iff_subN.mp h
   obtain ⟨Θ'', hcov, hsub'⟩ := stepContext₁Data_subN hvarsR hsub hΘ
   obtain ⟨c₁', it', Θ', hmem, hk, hren⟩ := hcov Γ (xRenEq_xRen hinv Γ).symm
@@ -1500,8 +1502,8 @@ is not: where it does not descend, it answers `stuck`. -/
 theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv F Γ)
     (rec : Rec D E fuel Γ) {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ Δ₁ Γ₂ : XSystem S α ι}
     (hx : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ) (hΔ₁ : Δ₁ ∈ preSat fuel Θ)
-    (hsub : subsumesTest Γ Δ₁ = false) (hpol : policyPrune Γ (xDropSlack c₁).length Δ₁ = false)
-    (hΓ₂ : Γ₂ ∈ policyAll (xDropSlack c₁).length Δ₁)
+    (hsub : subsumesTest Γ Δ₁ = false) (hpol : policyPrune Γ (xFrameList c₁).length Δ₁ = false)
+    (hΓ₂ : Γ₂ ∈ policyAll (xFrameList c₁).length Δ₁)
     (hrec : ∀ (hinv : SearchInv F Γ₂)
       (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
       (rec Γ₂ hinv hlt).1 ≠ .unsat) :
@@ -1583,7 +1585,7 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
           (xSubsumes_of_subsumesTest hsub)
         obtain ⟨Λ', hlit', hsubΛ⟩ := Lit.subsumes hvarsR hrest hsub''
         exact ih hP (hP hΓ' hΓ'') hlit' (hsubΛ.resolved hres)
-      · by_cases hpol : policyPrune Γ' (xDropSlack c₁).length Δ₁ = true
+      · by_cases hpol : policyPrune Γ' (xFrameList c₁).length Δ₁ = true
         · -- pruned at the cut: the run's first step leaves a system the source subsumes
           obtain ⟨Λ₁, Λ₂, jt, hpc, hcut⟩ := policyPrune_eq_true hpol
           obtain ⟨τ, M, t, rfl, -, -, -, -⟩ := policyCut_eq_some hpc
@@ -1597,7 +1599,7 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
           obtain ⟨Λ', hlit', hsubΛ⟩ := Lit.subsumes hvarsR hrest hsub''
           exact ih hP (hP hΓ' hΓ'') hlit' (hsubΛ.resolved hres)
         · refine ⟨Γ', hΓ', fun hinv => ?_⟩
-          obtain ⟨Γ₂, hΓ₂, hne⟩ := ih (P := (· ∈ policyAll (xDropSlack c₁).length Δ₁))
+          obtain ⟨Γ₂, hΓ₂, hne⟩ := ih (P := (· ∈ policyAll (xFrameList c₁).length Δ₁))
             (fun h h' => mem_policyAll_trans h h') hΔ₁' hrest hres
           rw [decideFrom]
           split

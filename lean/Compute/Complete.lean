@@ -357,12 +357,12 @@ def MainCovered₄ (fuel : Nat) (R₀ : RuleList S α) (Δ Θ : XSystem S α ι)
   ∀ Δ' : XSystem S α ι, XRenEq ∅ Δ Δ' → ∃ Θ' ∈ mainSteps₄ fuel R₀ Δ', XRenEq ∅ Θ Θ'
 
 /-- **And by `Context-1`, with its cut**: at any renaming of the system, the data enumerator lists
-the step at a cut with `k` non-slack items before it — the position §4.5's case tests the stopping
+the step at a cut with `k` frame items before it — the position §4.5's case tests the stopping
 condition at, and the one clause (3) orders the `Discard` run by (`XPolicyRun`). -/
 def MainCovered₁ (fuel : Nat) (R₀ : RuleList S α) (k : ℕ) (Δ Θ : XSystem S α ι) : Prop :=
   ∀ Δ' : XSystem S α ι, XRenEq ∅ Δ Δ' →
     ∃ (c₁ : XSystem S α ι) (it : XItem S α ι) (Θ' : XSystem S α ι),
-      (c₁, it, Θ') ∈ stepContext₁Data fuel R₀ Δ' ∧ (xDropSlack c₁).length = k ∧ XRenEq ∅ Θ Θ'
+      (c₁, it, Θ') ∈ stepContext₁Data fuel R₀ Δ' ∧ (xFrameList c₁).length = k ∧ XRenEq ∅ Θ Θ'
 
 /-- Each of the two is a covering by one of the five. -/
 theorem MainCovered₄.toCovered {fuel : Nat} {R₀ : RuleList S α} {Δ Θ : XSystem S α ι}
@@ -1454,7 +1454,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     (hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
     (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx) :
-    MainCovered₁ fuel R₀ (xDropSlack Γ₁).length (Γ₁ ++ Γ₂)
+    MainCovered₁ fuel R₀ (xFrameList Γ₁).length (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo (Assoc.dom σa) μ) := by
   intro Δ' hren
   obtain ⟨ρ₀, σ₀, hinv₀, -, rfl⟩ := hren
@@ -1783,7 +1783,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
       exact context₁At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
         (Decomp.proper_ren hinvχ hproper) hr' hzpub' hleg'' hcovls'' hxsfresh'' himgsol''
         hqfo'' hqfresh'' hμ'' hμfix'')
-  refine ⟨xRen ρ₀ Γ₁, it, _, hmem, by rw [xDropSlack_xRen, xRen, List.length_map], ?_⟩
+  refine ⟨xRen ρ₀ Γ₁, it, _, hmem, by rw [xFrameList_xRen, xRen, List.length_map], ?_⟩
   -- the unifier and its records are untouched by the second renaming
   have hμ₂ : rcRen ω₂ ω₂' (rcRen χ χ' μ) = rcRen χ χ' μ := by
     refine rcRen_eq_self_of_fix hinvω₂ (V := V) (fun p hpm => ?_) (fun p hp w hw => ?_) hfixω₂

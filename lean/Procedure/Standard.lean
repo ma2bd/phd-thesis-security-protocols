@@ -563,7 +563,8 @@ theorem XDiscardable.toStep {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : 
 /-- **Clause (3) of a standard derivation, read at one cut** (procedure.tex:1752–1754: "la règle
 `Discard` est appliquée en priorité aux règles d'environnement les plus récemment ajoutées au
 système"). A `Discard` run from `Δ` respects the clause at the cut `k` when, if the rule standing at
-`k` — the `k`-th non-slack item — has a recipe that is not a variable and `Discard` can remove it,
+`k` — the `k`-th **frame** item, the frame items being those no pre-resolution rule creates or
+removes (`XItem.isFrame`) — has a recipe that is not a variable and `Discard` can remove it,
 the run removes it **first**, by some recipe, and goes on from there. Nothing is asked when no rule
 stands there, when its recipe is a variable, or when it cannot be removed.
 
@@ -576,7 +577,7 @@ restriction costs the search nothing where the case arises. -/
 def XPolicyRun (k : ℕ) (Δ Δ' : XSystem S α ι) : Prop :=
   XDiscardStar Δ Δ' ∧
     ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
-      Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xDropSlack Λ₁).length = k →
+      Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = k →
       (∀ y : α τ, M ≠ Term.var y) → (∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N) →
       ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N ∧
         XDiscardStar (Λ₁ ++ XItem.eqn [] N M :: Λ₂) Δ'
@@ -595,22 +596,22 @@ theorem XPolicyRun.trans {k : ℕ} {Δ Δ' Δ'' : XSystem S α ι} (h : XPolicyR
 /-- **A run from a system where the clause asks nothing** respects it. -/
 theorem xPolicyRun_of_not {k : ℕ} {Δ Δ' : XSystem S α ι}
     (hnot : ¬ ∃ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ)
-      (N : Term S α τ), Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = k ∧
+      (N : Term S α τ), Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = k ∧
         (∀ y : α τ, M ≠ Term.var y) ∧ XDiscardable Λ₁ M t Λ₂ N)
     (h : XDiscardStar Δ Δ') : XPolicyRun k Δ Δ' :=
   ⟨h, fun Λ₁ Λ₂ τ M t hΔ hlen hnv ⟨N, hN⟩ =>
     absurd ⟨Λ₁, Λ₂, τ, M, t, N, hΔ, hlen, hnv, hN⟩ hnot⟩
 
 /-- **And a run that discards the rule at the cut first** respects it: the cut is pinned by its
-position (`cut_unique`), so the clause's quantifier meets the one decomposition the run was made
-at. -/
+position (`cut_unique_frame`), so the clause's quantifier meets the one decomposition the run was
+made at. -/
 theorem xPolicyRun_of_step {k : ℕ} {Δ Δ' Λ₁ Λ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂) (hlen : (xDropSlack Λ₁).length = k)
+    {t : Val S α ι τ} (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂) (hlen : (xFrameList Λ₁).length = k)
     (hN : XDiscardable Λ₁ M t Λ₂ N) (h : XDiscardStar (Λ₁ ++ XItem.eqn [] N M :: Λ₂) Δ') :
     XPolicyRun k Δ Δ' := by
   refine ⟨hΔ ▸ XDiscardStar.head hN.toStep h, fun Λ₁' Λ₂' τ' M' t' hΔ' hlen' _ _ => ?_⟩
   rw [hΔ] at hΔ'
-  obtain ⟨rfl, hit, rfl⟩ := cut_unique rfl rfl hΔ' (hlen.trans hlen'.symm)
+  obtain ⟨rfl, hit, rfl⟩ := cut_unique_frame rfl rfl hΔ' (hlen.trans hlen'.symm)
   rw [XItem.know.injEq] at hit
   obtain ⟨rfl, hM, ht⟩ := hit
   rw [heq_eq_eq] at hM ht

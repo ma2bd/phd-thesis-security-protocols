@@ -277,7 +277,7 @@ theorem xTermSide_context₁_of_prem {R : Rules S α} (i : ι) {Γ₁ Γ₂ Δ �
     (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
       (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
       Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N₀ M₀ :: Λ₂ →
-      (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+      (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     XTermSide R i (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
   xTermSide_context₁_of_rule i d hprem.hproper hprem.hR hprem.hr hprem.hrules hprem.hsame

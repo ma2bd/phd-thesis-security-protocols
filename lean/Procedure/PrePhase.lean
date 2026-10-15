@@ -2012,7 +2012,7 @@ theorem exists_discarded_policy (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
   classical
   by_cases hcut : ∃ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ)
-      (N : Term S α τ), Γ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = kc ∧
+      (N : Term S α τ), Γ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = kc ∧
         (∀ y : α τ, M ≠ Term.var y) ∧ XDiscardable Λ₁ M t Λ₂ N
   · obtain ⟨Λ₁, Λ₂, τ, M, t, N, hdec, hlen, hnv, hN⟩ := hcut
     obtain ⟨rc₁, hinv₁, hrc₁, hsat₁, hle₁, hr₁, ht₁, -⟩ :=

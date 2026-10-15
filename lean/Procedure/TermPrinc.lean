@@ -409,7 +409,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
-    (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length)
+    (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length)
     (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
       xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
@@ -479,7 +479,7 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
     (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
       xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
       ∀ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
-      Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xDropSlack Λ₁).length = (xDropSlack Γ₁).length →
+      Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
       ¬ XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
@@ -562,7 +562,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
-    (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length)
+    (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length)
     (hstop : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
       xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
@@ -760,7 +760,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
         (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
         Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N₀ M₀ :: Λ₂ →
-        (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+        (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
       XTermSide R i (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
 
@@ -1065,7 +1065,7 @@ theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem
     (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
       (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
       Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N₀ M₀ :: Λ₂ →
-      (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+      (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     XTermSide R i (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
   XTermSide.context₁ d hproper hR (hmgu i) hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg
@@ -1397,7 +1397,7 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
       (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
       Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N₀ M₀ :: Λ₂ →
-      (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+      (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     XTermSide R i (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
       (xRen ρ Δ) (xRen ρ Δ') := by
@@ -1527,8 +1527,8 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
         exact ⟨M, rfl⟩
       | _ => simp [XItem.ren] at ha''
     have hlen' := hlen A B' υ₀ M₁ N₁ t₁ (by rw [hAB, hB']) (by rw [hAB'', hB₂])
-    rw [← hA, show List.map (XItem.ren ρ) A = xRen ρ A from rfl, xDropSlack_xRen,
-      length_xRen, xDropSlack_xRen, length_xRen]
+    rw [← hA, show List.map (XItem.ren ρ) A = xRen ρ A from rfl, xFrameList_xRen,
+      length_xRen, xFrameList_xRen, length_xRen]
     exact hlen'
 
 /-- **So the whole bundle replays**, under a renaming that fixes the rewrite rules' own

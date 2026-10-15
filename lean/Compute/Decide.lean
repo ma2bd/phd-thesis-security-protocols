@@ -112,40 +112,41 @@ end Verdict
 /-! ## The cut a `Context-1` phase is tested at
 
 `lem:term_princ`'s `Context-1` case reads the pre-resolved system the phase reaches cut before the
-item standing where the block's rule was inserted: as many non-slack items before it as the cut the
-step was made at (`measT_lt_or_cut_context₁_renClosureInj`). That position pins the cut, so the
-search computes it. -/
+item standing where the block's rule was inserted: as many **frame** items before it — parameters,
+rules, equality and disequality constraints, the items no pre-resolution rule creates or removes
+(`XItem.isFrame`) — as the cut the step was made at (`measT_lt_or_cut_context₁_renClosureInj`).
+That position pins the cut, so the search computes it. -/
 
 section Cut
 
-/-- **The cut before the `k`-th non-slack item** (counting from zero), if there is one: the items
+/-- **The cut before the `k`-th frame item** (counting from zero), if there is one: the items
 before it, the item, the items after. -/
 def cutAt : Nat → XSystem S α ι → Option (XSystem S α ι × XItem S α ι × XSystem S α ι)
   | _, [] => none
   | 0, it :: Δ =>
-    if it.isSlack then (cutAt 0 Δ).map (fun c => (it :: c.1, c.2.1, c.2.2)) else some ([], it, Δ)
+    if it.isFrame then some ([], it, Δ) else (cutAt 0 Δ).map (fun c => (it :: c.1, c.2.1, c.2.2))
   | k + 1, it :: Δ =>
-    (cutAt (if it.isSlack then k + 1 else k) Δ).map fun c => (it :: c.1, c.2.1, c.2.2)
+    (cutAt (if it.isFrame then k else k + 1) Δ).map fun c => (it :: c.1, c.2.1, c.2.2)
 
-/-- **What the cut is**: the system split at a non-slack item with `k` non-slack items before. -/
+/-- **What the cut is**: the system split at a frame item with `k` frame items before. -/
 theorem cutAt_spec : ∀ {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι},
     cutAt k Δ = some (Λ₁, it, Λ₂) →
-      Δ = Λ₁ ++ it :: Λ₂ ∧ it.isSlack = false ∧ (xDropSlack Λ₁).length = k
+      Δ = Λ₁ ++ it :: Λ₂ ∧ it.isFrame = true ∧ (xFrameList Λ₁).length = k
   | _, [], _, _, _, h => by simp [cutAt] at h
   | 0, jt :: Δ, Λ₁, Λ₂, it, h => by
     rw [cutAt] at h
     split at h
     case isTrue hs =>
+      rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      exact ⟨rfl, hs, rfl⟩
+    case isFalse hs =>
       rw [Option.map_eq_some_iff] at h
       obtain ⟨⟨Λ₁', it', Λ₂'⟩, hc, h⟩ := h
       rw [Prod.mk.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl, rfl⟩ := h
       obtain ⟨rfl, hit, hlen⟩ := cutAt_spec hc
-      exact ⟨rfl, hit, by rw [xDropSlack_cons_slack hs, hlen]⟩
-    case isFalse hs =>
-      rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl, rfl⟩ := h
-      exact ⟨rfl, Bool.eq_false_iff.mpr hs, rfl⟩
+      exact ⟨rfl, hit, by rw [xFrameList_cons_not_frame (Bool.eq_false_iff.mpr hs), hlen]⟩
   | k + 1, jt :: Δ, Λ₁, Λ₂, it, h => by
     rw [cutAt, Option.map_eq_some_iff] at h
     obtain ⟨⟨Λ₁', it', Λ₂'⟩, hc, h⟩ := h
@@ -154,48 +155,48 @@ theorem cutAt_spec : ∀ {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι} {it : XIte
     split at hc
     case isTrue hs =>
       obtain ⟨rfl, hit, hlen⟩ := cutAt_spec hc
-      exact ⟨rfl, hit, by rw [xDropSlack_cons_slack hs, hlen]⟩
+      refine ⟨rfl, hit, ?_⟩
+      rw [xFrameList_cons_frame hs, List.length_cons, hlen]
     case isFalse hs =>
       obtain ⟨rfl, hit, hlen⟩ := cutAt_spec hc
-      refine ⟨rfl, hit, ?_⟩
-      rw [xDropSlack_cons_not_slack (Bool.eq_false_iff.mpr hs), List.length_cons, hlen]
+      exact ⟨rfl, hit, by rw [xFrameList_cons_not_frame (Bool.eq_false_iff.mpr hs), hlen]⟩
 
-/-- **And the cut is the only one**: a system split at a non-slack item with `k` non-slack items
-before is what `cutAt k` computes. -/
-theorem cutAt_eq_of {it : XItem S α ι} (hit : it.isSlack = false) :
-    ∀ {Λ₁ : XSystem S α ι} {k : Nat} (Λ₂ : XSystem S α ι), (xDropSlack Λ₁).length = k →
+/-- **And the cut is the only one**: a system split at a frame item with `k` frame items before is
+what `cutAt k` computes. -/
+theorem cutAt_eq_of {it : XItem S α ι} (hit : it.isFrame = true) :
+    ∀ {Λ₁ : XSystem S α ι} {k : Nat} (Λ₂ : XSystem S α ι), (xFrameList Λ₁).length = k →
       cutAt k (Λ₁ ++ it :: Λ₂) = some (Λ₁, it, Λ₂)
   | [], k, Λ₂, hlen => by
-    rw [xDropSlack, List.filter_nil, List.length_nil] at hlen
+    rw [xFrameList, List.filter_nil, List.length_nil] at hlen
     subst hlen
     rw [List.nil_append, cutAt]
     split
-    case isTrue hs => rw [hit] at hs; exact Bool.noConfusion hs
-    case isFalse => rfl
+    case isTrue => rfl
+    case isFalse hs => exact absurd hit hs
   | jt :: Λ₁, k, Λ₂, hlen => by
     rw [List.cons_append]
-    by_cases hs : jt.isSlack = true
-    · rw [xDropSlack_cons_slack hs] at hlen
-      cases k with
-      | zero =>
-        rw [cutAt]
-        split
-        case isTrue => rw [cutAt_eq_of hit Λ₂ hlen]; rfl
-        case isFalse h => exact absurd hs h
-      | succ k =>
-        rw [cutAt]
-        split
-        case isTrue => rw [cutAt_eq_of hit Λ₂ hlen]; rfl
-        case isFalse h => exact absurd hs h
-    · rw [Bool.not_eq_true] at hs
-      rw [xDropSlack_cons_not_slack hs, List.length_cons] at hlen
+    by_cases hs : jt.isFrame = true
+    · rw [xFrameList_cons_frame hs, List.length_cons] at hlen
       cases k with
       | zero => exact absurd hlen (by omega)
       | succ k =>
         rw [cutAt]
         split
+        case isTrue => rw [cutAt_eq_of hit Λ₂ (Nat.succ_injective hlen)]; rfl
+        case isFalse h => exact absurd hs h
+    · rw [Bool.not_eq_true] at hs
+      rw [xFrameList_cons_not_frame hs] at hlen
+      cases k with
+      | zero =>
+        rw [cutAt]
+        split
         case isTrue h => rw [hs] at h; exact Bool.noConfusion h
-        case isFalse => rw [cutAt_eq_of hit Λ₂ (Nat.succ_injective hlen)]; rfl
+        case isFalse => rw [cutAt_eq_of hit Λ₂ hlen]; rfl
+      | succ k =>
+        rw [cutAt]
+        split
+        case isTrue h => rw [hs] at h; exact Bool.noConfusion h
+        case isFalse => rw [cutAt_eq_of hit Λ₂ hlen]; rfl
 
 /-- **The cut, if a rule stands there**: the `Context-1` case has nothing to test otherwise. -/
 def ruleCut (k : Nat) (Δ : XSystem S α ι) :
@@ -207,14 +208,14 @@ def ruleCut (k : Nat) (Δ : XSystem S α ι) :
 /-- A rule at the position is found. -/
 theorem ruleCut_eq_some {Δ Λ₁ Λ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
     {t : Val S α ι τ} {k : Nat} (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
-    (hlen : (xDropSlack Λ₁).length = k) :
+    (hlen : (xFrameList Λ₁).length = k) :
     ruleCut k Δ = some (Λ₁, XItem.know M t, Λ₂) := by
   rw [ruleCut, hΔ, cutAt_eq_of rfl Λ₂ hlen]
 
 /-- And what is found is a rule at the position. -/
 theorem ruleCut_spec {Δ Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι} {k : Nat}
     (h : ruleCut k Δ = some (Λ₁, it, Λ₂)) :
-    Δ = Λ₁ ++ it :: Λ₂ ∧ (xDropSlack Λ₁).length = k := by
+    Δ = Λ₁ ++ it :: Λ₂ ∧ (xFrameList Λ₁).length = k := by
   rw [ruleCut] at h
   split at h
   case h_1 Λ₁' τ M t Λ₂' hc =>
@@ -532,7 +533,7 @@ def policyPrune (Γ : XSystem S α ι) (k : Nat) (Δ : XSystem S α ι) : Bool :
 theorem policyCut_eq_some {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι} {jt : XItem S α ι}
     (h : policyCut k Δ = some (Λ₁, jt, Λ₂)) :
     ∃ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), jt = XItem.know M t ∧
-      Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = k ∧
+      Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = k ∧
       (∀ y : α τ, M ≠ Term.var y) ∧ discardAt Λ₁ (XItem.know M t) Λ₂ ≠ [] := by
   unfold policyCut at h
   split at h
@@ -589,7 +590,7 @@ theorem mem_discardAt_know_iff {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M :
 /-- **And when it names none**, no rule at the cut is one the clause speaks of. -/
 theorem policyCut_eq_none {k : Nat} {Δ : XSystem S α ι} (h : policyCut k Δ = none)
     {Λ₁ Λ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
-    (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂) (hlen : (xDropSlack Λ₁).length = k)
+    (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂) (hlen : (xFrameList Λ₁).length = k)
     (hnv : ∀ y : α τ, M ≠ Term.var y) {N : Term S α τ} (hN : XDiscardable Λ₁ M t Λ₂ N) :
     False := by
   unfold policyCut at h
@@ -825,7 +826,7 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {fuel : Nat} {Γ c₁ �
     (hcond : (narrFinset R₀ Δ' default).card = (narrFinset R₀ Γ default).card →
       cCount Δ' = cCount Γ → levelSumTest R₀ Δ' = levelSumTest R₀ Γ →
       (∀ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι),
-        ruleCut (xDropSlack c₁).length Δ = some (Λ₁, jt, Λ₂) →
+        ruleCut (xFrameList c₁).length Δ = some (Λ₁, jt, Λ₂) →
           subsumesTest Γ (Λ₁ ++ Λ₂) = false) ∧
       addedTest Γ it Δ' = true) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
@@ -955,7 +956,7 @@ def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F Γ
     (hsub : subsumesTest Γ y.1 = false) (z : {z // z ∈ discardAll y.1}) : Ver E R₀ fuel Γ :=
   if hall : (narrFinset R₀ z.1 default).card = (narrFinset R₀ Γ default).card ∧
       cCount z.1 = cCount Γ ∧ levelSumTest R₀ z.1 = levelSumTest R₀ Γ then
-    match hrc : ruleCut (xDropSlack x.1.1).length y.1 with
+    match hrc : ruleCut (xFrameList x.1.1).length y.1 with
     | some (Λ₁, _, Λ₂) =>
       if hcut : subsumesTest Γ (Λ₁ ++ Λ₂) = true then Ver.silent .stuck fun _ h => nomatch h
       else if hadd : addedTest Γ x.1.2.1 z.1 = true then
@@ -995,9 +996,9 @@ def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv F 
   Ver.joinOver (stepContext₁Data fuel R₀ Γ) fun x =>
     Ver.joinOver (preSat fuel x.1.2.2) fun y =>
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
-      else if policyPrune Γ (xDropSlack x.1.1).length y.1 = true then
+      else if policyPrune Γ (xFrameList x.1.1).length y.1 = true then
         Ver.silent .unsat fun _ h => nomatch h
-      else Ver.joinOver (policyAll (xDropSlack x.1.1).length y.1) fun z =>
+      else Ver.joinOver (policyAll (xFrameList x.1.1).length y.1) fun z =>
         ctx₁End D Γ hΓ rec x y (Bool.eq_false_iff.mpr hsub)
           ⟨z.1, mem_discardAll_of_policyAll z.2⟩
 

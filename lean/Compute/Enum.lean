@@ -460,10 +460,10 @@ def MainCov₁N (R₀ : RuleList S α) (k : ℕ) (Δ Θ : XSystem S α ι) : Pro
 def ContextCov₂ (R₀ : RuleList S α) (Γ₁ Γ₂ Δ : XSystem S α ι) : Prop :=
   MainCov₄N R₀ (Γ₁ ++ Γ₂) Δ
 
-/-- For `Context-1`, the covering carries the cut the block went at, counted among the non-slack
+/-- For `Context-1`, the covering carries the cut the block went at, counted among the frame
 items: the position clause (3) orders the phase's `Discard` run by. -/
 def ContextCov₁ (R₀ : RuleList S α) (Γ₁ Γ₂ Δ : XSystem S α ι) : Prop :=
-  MainCov₁N R₀ (xDropSlack Γ₁).length (Γ₁ ++ Γ₂) Δ
+  MainCov₁N R₀ (xFrameList Γ₁).length (Γ₁ ++ Γ₂) Δ
 
 /-- **`Context-2`'s premises, at the enumerators' data, cover the step.** -/
 theorem contextCov₂_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
@@ -753,7 +753,7 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
       rw [hnew, rStar_move_block hbpar hzpar, xFactsAway_move_block hbpar hzpar]
       exact h
     · obtain ⟨N, hN⟩ := contextCov₁_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
-      refine ⟨(xDropSlack (Γ₁ ++ Cz)).length, N, fun fuel hfuel => ?_⟩
+      refine ⟨(xFrameList (Γ₁ ++ Cz)).length, N, fun fuel hfuel => ?_⟩
       have h := hN fuel hfuel
       rwa [List.append_assoc] at h
     · intro p hp

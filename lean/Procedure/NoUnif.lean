@@ -5523,7 +5523,7 @@ theorem exists_cut_xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Sr
     (harity : ∀ p ∈ xVarStarFinset (Γ₁ ++ Γ₂),
       dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel (Γ₁ ++ Γ₂) p) :
     ∃ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
-      Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = (xDropSlack Γ₁).length ∧
+      Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = (xFrameList Γ₁).length ∧
       XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂) := by
   have hvars : ∀ p ∈ xDedList (Γ₁ ++ Γ₂), p ∈ xVars (Γ₁ ++ Γ₂) := fun p hp =>
     mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
@@ -5584,7 +5584,7 @@ theorem exists_cut_xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Sr
   rw [xSubstSo, List.map_append, List.map_cons, ← xSubstSo, ← xSubstSo, hfix₁, hfix₂] at heq
   -- the equality puts one rule where the block was, and that is the cut
   obtain ⟨Λ₁, Λ₂, hΔ, hΛ₁, hΛ₂⟩ := exists_cut_of_dropSlack_eq rfl heq
-  refine ⟨Λ₁, Λ₂, _, _, _, hΔ, by rw [hΛ₁], ?_⟩
+  refine ⟨Λ₁, Λ₂, _, _, _, hΔ, by rw [xFrameList_eq_of_dropSlack_eq hΛ₁], ?_⟩
   refine xSubsumes_of_dropSlack (ρ := ρ₀) ?_ hfix fun jt hjt hs => ?_
   · rw [xDropSlack_append, hΛ₁, hΛ₂, ← xDropSlack_append, xSubstSo_eq_self_of_fix
       (Γ := xDropSlack (Γ₁ ++ Γ₂)) fun p hp => hfix p (xVars_mono xDropSlack_subset hp)]
@@ -5641,11 +5641,11 @@ theorem xSubsumes_context₁ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l r : T
       dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
-    (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+    (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     XSubsumes (Γ₁ ++ Γ₂) Δ'' := by
   obtain ⟨Λ₁', Λ₂', υ', M', t', hΔ, hlen', hsub'⟩ := exists_cut_xSubsumes_context₁ d hwfΓ₁ hwfΔ
     hrun hok hdis hYnew hzone hμ hstrat hrules hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity
-  obtain ⟨rfl, -, rfl⟩ := cut_unique rfl rfl (hcut.symm.trans hΔ) (hlen.trans hlen'.symm)
+  obtain ⟨rfl, -, rfl⟩ := cut_unique_frame rfl rfl (hcut.symm.trans hΔ) (hlen.trans hlen'.symm)
   rw [hcut']
   exact xSubsumes_cons_slack_mid hsub' rfl
 
@@ -5729,7 +5729,7 @@ theorem measT_lt_or_cut_context₁_renClosureInj [Nonempty ι] [Subsingleton ι]
       (xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i ∧ cCount Δ' = cCount (Γ₁ ++ Γ₂) ∧
         xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) ∧
         ∃ (Λ₁ Λ₂ : XSystem S α ι) (υ₀ : S.Srt) (M : Term S α υ₀) (t : Val S α ι υ₀),
-          Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xDropSlack Λ₁).length = (xDropSlack Γ₁).length ∧
+          Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = (xFrameList Γ₁).length ∧
           XSubsumes (Γ₁ ++ Γ₂) (Λ₁ ++ Λ₂)) := by
   have hprio : XPrioStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ) Δ' :=
@@ -5898,7 +5898,7 @@ theorem measT_lt_or_subsumes_context₁_renClosureInj [Nonempty ι] [Subsingleto
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
-    (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+    (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨
       (xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i ∧ cCount Δ' = cCount (Γ₁ ++ Γ₂) ∧
         xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) ∧ XSubsumes (Γ₁ ++ Γ₂) Δ'') := by
@@ -5907,7 +5907,7 @@ theorem measT_lt_or_subsumes_context₁_renClosureInj [Nonempty ι] [Subsingleto
       heq₀ hwfΓ₁ hstratΓ₁ hokΓ₁ hphase hdis hwfΔ hresΔ hsep hZres hRres hzone with
     hlt | ⟨hn, hc, hl, Λ₁', Λ₂', υ', M', t', hΔ, hlen', hsub'⟩
   · exact Or.inl hlt
-  · obtain ⟨rfl, -, rfl⟩ := cut_unique rfl rfl (hcut.symm.trans hΔ) (hlen.trans hlen'.symm)
+  · obtain ⟨rfl, -, rfl⟩ := cut_unique_frame rfl rfl (hcut.symm.trans hΔ) (hlen.trans hlen'.symm)
     rw [hcut']
     exact Or.inr ⟨hn, hc, hl, xSubsumes_cons_slack_mid hsub' rfl⟩
 
@@ -5999,7 +5999,7 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hcut' : Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Λ₂)
-    (hlen : (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+    (hlen : (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨
       (xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i ∧ cCount Δ' = cCount (Γ₁ ++ Γ₂) ∧
         xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) ∧ XSubsumes (Γ₁ ++ Γ₂) Δ'') := by

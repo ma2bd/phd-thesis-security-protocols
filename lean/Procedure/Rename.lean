@@ -556,48 +556,6 @@ theorem flatMap_measVals_xDropSlack (Γ : XSystem S α ι) :
 theorem xSt_xDropSlack (Γ : XSystem S α ι) (i : ι) : xSt (xDropSlack Γ) i = xSt Γ i := by
   rw [xSt, xSt, flatMap_measVals_xDropSlack]
 
-/-- **The items `≥` compares apart from the constraints**: the parameters, the environment rules,
-and the equality and disequality constraints. This is `xDropSlack` with `𝒞` taken out as well — what
-the pre-resolution rules leave entirely alone, up to substituting the recipes. -/
-def xFrameList (Γ : XSystem S α ι) : XSystem S α ι :=
-  Γ.filter fun it => !XItem.isSlack it && (XItem.dedVar it).isNone
-
-@[simp] theorem xFrameList_append (A B : XSystem S α ι) :
-    xFrameList (A ++ B) = xFrameList A ++ xFrameList B := List.filter_append ..
-
-theorem xFrameList_cons_ded {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (Γ : XSystem S α ι) :
-    xFrameList (XItem.ded X t :: Γ) = xFrameList Γ := by
-  rw [xFrameList, List.filter_cons, xFrameList]
-  simp [XItem.dedVar]
-
-theorem xFrameList_cons_slack {it : XItem S α ι} (h : XItem.isSlack it = true)
-    (Γ : XSystem S α ι) : xFrameList (it :: Γ) = xFrameList Γ := by
-  rw [xFrameList, List.filter_cons, xFrameList]
-  simp [h]
-
-theorem xFrameList_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
-    xFrameList (xSubstSo ρ Γ) = xSubstSo ρ (xFrameList Γ) := by
-  rw [xFrameList, xFrameList, xSubstSo, xSubstSo, List.filter_map]
-  congr 1
-  refine List.filter_congr fun it _ => ?_
-  rw [Function.comp_apply, XItem.isSlack_substSo, XItem.dedVar_substSo]
-
-/-- **A block of records, conditions and constraints contributes nothing to it.** -/
-theorem xFrameList_eq_nil {A : XSystem S α ι}
-    (h : ∀ it ∈ A, XItem.isSlack it = true ∨ (XItem.dedVar it).isSome) : xFrameList A = [] := by
-  rw [xFrameList, List.filter_eq_nil_iff]
-  intro it hit
-  rcases h it hit with hc | hc
-  · simp [hc]
-  · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hc
-    simp [hp]
-
-theorem xFrameList_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
-    xFrameList (xRecordsFo (ι := ι) xs μ) = [] := by
-  refine xFrameList_eq_nil fun it hit => ?_
-  obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
-  exact Or.inl rfl
-
 section Kept
 
 variable [DecidableEq (Sigma α)]
@@ -3886,6 +3844,13 @@ theorem xDropSlack_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
   congr 1
   exact List.filter_congr fun it _ => by rw [Function.comp_apply, XItem.isSlack_ren]
 
+/-- **And neither does it turn a frame item into anything else.** -/
+theorem xFrameList_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xFrameList (xRen ρ Γ) = xRen ρ (xFrameList Γ) := by
+  rw [xFrameList, xFrameList, xRen, xRen, List.filter_map]
+  congr 1
+  exact List.filter_congr fun it _ => by cases it <;> rfl
+
 /-- A normality condition asks for nothing. -/
 theorem XItem.varRhs_of_isSlack {it : XItem S α ι} (h : XItem.isSlack it = true) :
     XItem.VarRhs it := by
@@ -4151,8 +4116,8 @@ theorem xPolicyRun_ren (hinv : RenInv ρ σ) {k : ℕ} {Δ Δ' : XSystem S α ι
     have h₀ := congrArg (xRen σ) hΔ
     rw [xRen_xRen hinv.left] at h₀
     simpa only [xRen_append, xRen_cons, XItem.ren] using h₀
-  have hlen₀ : (xDropSlack (xRen σ Λ₁)).length = k := by
-    rw [xDropSlack_xRen, xRen, List.length_map]
+  have hlen₀ : (xFrameList (xRen σ Λ₁)).length = k := by
+    rw [xFrameList_xRen, xRen, List.length_map]
     exact hlen
   have hnv₀ : ∀ y : α τ, M.subst σ.toSubst ≠ Term.var y := by
     intro y hy
