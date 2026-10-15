@@ -49,6 +49,7 @@ import Procedure.TermMeasure
 import Procedure.Subsume
 import Procedure.Rename
 import Procedure.Replay
+import Procedure.Pending
 import Procedure.TermStep
 import Procedure.NoUnif
 import Procedure.ParFree
