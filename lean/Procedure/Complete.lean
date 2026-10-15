@@ -1076,20 +1076,20 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystem Γ₀) Θ → XRulesFresh R Θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R (ofCSystem Γ₀) Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
-      XSatBy E R false rc' lv' Λ := by
+      XSatBy E R false rc' lv' Λ ∧ XLinkStep (rcOfSol Γ₀ θ) (ofCSystem Γ₀) rc' Λ := by
   -- the solution's recipes, with the parameters keeping themselves (`rcOfSol`)
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ₀ →
       θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
   have hsat : XSatBy E R false (rcOfSol Γ₀ θ) (fo (rcOfSol Γ₀ θ) Γ₀) (ofCSystem Γ₀) :=
     xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol)
   -- the opening run of the priority rules, which at an initial system is `Discard` alone
-  obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -⟩ :=
+  obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -, hlink₀⟩ :=
     exists_discarded_of_preResolved i₀ (ofCSystem Γ₀) (rcOfSol Γ₀ θ)
       (xPhaseOk_ofCSystem hwf hsat hsep) (xPreResolved_ofCSystem hwf) rcOk_rcOfSol hsat
-  obtain ⟨Λ, rc', lv', hrun, hresΛ, hrcΛ, hsatΛ⟩ :=
+  obtain ⟨Λ, rc', lv', hrun, hresΛ, hrcΛ, hsatΛ, hlink⟩ :=
     exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar
       (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hcst hinv₀ hres₀ hrc₀ hsat₀
-  exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ⟩
+  exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink⟩
 
 set_option linter.unusedFintypeInType false in
 /-- **Proposition 4.30 from an initial system, with what the derivation reports**: the same
@@ -1118,7 +1118,8 @@ theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
       XContextPhase E R i₀ Θ rc₀ lv₀ Std) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R (ofCSystemW W Γ₀) Λ ∧ Std (ofCSystemW W Γ₀) Λ ∧ XResolved E R Λ ∧
-      RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ := by
+      RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ ∧
+      XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
   -- the solution's recipes, with the parameters keeping themselves, re-indexed along `W`
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ₀ →
       θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
@@ -1134,16 +1135,16 @@ theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
       (ofCSystemW W Γ₀) :=
     xSatBy_ofCSystemW (fun τ x => rcW_apply hW.inj _ x) hpar hpar' hsat₀
   -- the opening run of the priority rules, which at an initial system is `Discard` alone
-  obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -⟩ :=
+  obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -, hlink₀⟩ :=
     exists_discarded_of_preResolved i₀ (ofCSystemW W Γ₀) (rcW W (rcOfSol Γ₀ θ))
       (xPhaseOk_ofCSystemW hW hwf hsat) (xPreResolved_ofCSystemW hW hwf)
       (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
-  obtain ⟨Λ, rc', lv', hrun, hstd, hresΛ, hrcΛ, hsatΛ⟩ :=
+  obtain ⟨Λ, rc', lv', hrun, hstd, hresΛ, hrcΛ, hsatΛ, hlink⟩ :=
     exists_resolved_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar
       (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hinv₀ hres₀ hrc₀ hsat₀ hspec
       (fun rc₁ lv₁ Θ h => hcontext rc₁ lv₁ Θ ((XStdStar.start hdisc).trans h))
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun,
-    hspec.stdTrans (hspec.stdStart hdisc) hstd, hresΛ, hrcΛ, hsatΛ⟩
+    hspec.stdTrans (hspec.stdStart hdisc) hstd, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink⟩
 
 set_option linter.unusedFintypeInType false in
 /-- **Proposition 4.30 (completeness of standard derivations)**: let `R` be subterm-convergent,
@@ -1174,7 +1175,7 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R (ofCSystemW W Γ₀) Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
-      XSatBy E R false rc' lv' Λ := by
+      XSatBy E R false rc' lv' Λ ∧ XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
   -- the solution's recipes, with the parameters keeping themselves, re-indexed along `W`
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ₀ →
       θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
@@ -1190,14 +1191,14 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
       (ofCSystemW W Γ₀) :=
     xSatBy_ofCSystemW (fun τ x => rcW_apply hW.inj _ x) hpar hpar' hsat₀
   -- the opening run of the priority rules, which at an initial system is `Discard` alone
-  obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -⟩ :=
+  obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -, hlink₀⟩ :=
     exists_discarded_of_preResolved i₀ (ofCSystemW W Γ₀) (rcW W (rcOfSol Γ₀ θ))
       (xPhaseOk_ofCSystemW hW hwf hsat) (xPreResolved_ofCSystemW hW hwf)
       (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
-  obtain ⟨Λ, rc', lv', hrun, hresΛ, hrcΛ, hsatΛ⟩ :=
+  obtain ⟨Λ, rc', lv', hrun, hresΛ, hrcΛ, hsatΛ, hlink⟩ :=
     exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar
       (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hcst hinv₀ hres₀ hrc₀ hsat₀
-  exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ⟩
+  exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink⟩
 
 set_option linter.unusedFintypeInType false in
 
@@ -1233,7 +1234,8 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosure R) Λ ∧
-        RcOk rc' Λ ∧ XSatBy E (renClosure R) false rc' lv' Λ :=
+        RcOk rc' Λ ∧ XSatBy E (renClosure R) false rc' lv' Λ ∧
+        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ :=
   exists_resolved_of_initial i₀ (subtermProperty_renClosure hsub)
     (conv_of_mem_renClosure hRE) (fun p hp => conv_renClosure_iff.mpr (hER p hp))
     (confluent_renClosure_iff.mpr hconf) (terminating_renClosure_iff.mpr hterm)
@@ -1262,7 +1264,8 @@ theorem exists_resolved_of_initial_renClosureInj (i₀ : ι) {Γ₀ : CSystem S 
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧
         XResolved E (renClosureInj R) Λ ∧
-        RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ := by
+        RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ ∧
+        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
   have : Fintype ι := Fintype.ofFinite ι
   exact exists_resolved_of_initial i₀ (subtermProperty_renClosureInj hsub)
     (conv_of_mem_renClosureInj hRE) (fun p hp => conv_renClosureInj_iff.mpr (hER p hp))
@@ -1298,7 +1301,8 @@ theorem exists_resolved_of_initial_renClosureInj_cov (i₀ : ι) {Γ₀ : CSyste
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧ Std (ofCSystemW W Γ₀) Λ ∧
         XResolved E (renClosureInj R) Λ ∧
-        RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ := by
+        RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ ∧
+        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
   exact exists_resolved_of_initial_cov i₀ (subtermProperty_renClosureInj hsub)
     (conv_of_mem_renClosureInj hRE) (fun p hp => conv_renClosureInj_iff.mpr (hER p hp))
     (confluent_renClosureInj_iff.mpr hconf) (terminating_renClosureInj_iff.mpr hterm)

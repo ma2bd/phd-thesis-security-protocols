@@ -610,6 +610,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
             ∀ (ν : S.Srt) (M : Term S α ν) (u : Val S α ι ν), XRule Γf M u →
               maxpar Γ M ≤ k → ∀ z ∈ Val.vars u, z ∈ V) →
         ∀ p ∈ V, lv'' p.1 p.2 = lv₁ p.1 p.2) ∧
+      (∀ {ι' : Type} {Δ : XSystem S α ι'}, XEqv Δ (c.sub.subst rc) (N.subst rc) →
+        ∀ p : Sigma α, XEqv Δ (rc p.1 p.2) (rc'' p.1 p.2)) ∧
       ∃ j : ι, lv'' τ₀ x₀ j ≠ lv τ₀ x₀ j := by
   classical
   have hWd : (⟨υ, W⟩ : Sigma α) ∉ xDed Γ := fun hc =>
@@ -770,11 +772,11 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     intro τ X s hit
     obtain ⟨x, rfl⟩ := hres.varRhs _ hit
     exact hcon' τ X x hit
-  obtain ⟨rc₂, hrc₂off, -, hrcok₂, hsat₂⟩ :=
+  obtain ⟨rc₂, hrc₂off, hrc₂sol, hrcok₂, hsat₂⟩ :=
     exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γf) hwf hsat hRE hres
       hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p) hΓext
   refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', fun p hps hpsub => ?_, fun p hps hne => ?_,
-    fun p hps => ?_, fun k V hV p hp => ?_, ?_⟩
+    fun p hps => ?_, fun k V hV p hp => ?_, fun {ι'} {Δ} heq p => ?_, ?_⟩
   · -- away from what the system resolves and from the recipes the replaced one sits in, the
     -- assignment has not moved
     rw [hrc₂off p.1 p.2 hps]
@@ -803,6 +805,15 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       exact hsub
     · rw [hu]
       exact hzr
+  · -- **the link**: the recipes the hole replacement moved are identified with the old ones by
+    -- `M ⋈ N` (`exists_rc_replace_hole`), and a solved variable's recipe is its record read under
+    -- either assignment, so it is identified too
+    by_cases hsol : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ Γ
+    · obtain ⟨M, hM⟩ := hsol
+      rw [hrc₂sol p.1 p.2 M hM, eq_subst_of_solSo_mem hsat hM]
+      exact XEqv.subst_congr_of_vars fun q _ => (hEqv heq q).symm
+    · rw [hrc₂off p.1 p.2 fun M hM => hsol ⟨M, hM⟩]
+      exact (hEqv heq p).symm
   -- and the designated constraint's value *moved*: the hole held a redex where the reduct now
   -- stands, and a value that reduced to another and back would not have moved at all
   obtain ⟨j, hj⟩ := (hof τ₀ x₀ X₀ hX₀).2.2.2.2.2.1 rfl
@@ -2280,6 +2291,7 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
         (⟨υ₁, Term.app f hf Cs⟩ : (ν : S.Srt) × Term S α ν) ∈ C.subterms ∧
         PubTerm (Term.app f hf Cs) ∧
         ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (∀ i, Normal R ((Cs i).subst fun υ y => Val.isubst lv (vv υ y) i₀)) ∧
         (⟨υ₁, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
         l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
         (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧ ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
@@ -2332,7 +2344,7 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
     exists_decomp_of_rules_redex i₀ hCspub hRvar hfresh (fun p hp => hnormvv p (hvars p hp))
       hCsargs hCsred
   exact ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
-    hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars,
+    hmemC, hCspub, hCsred, hCsargs, hR, hproper, hmatch, hlfresh, hrvars,
     hls, fun q hq => d.normal_subst_of_mem_pars hproper hmatch hCsargs hq, hholes⟩
 
 end Redex

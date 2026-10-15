@@ -40,7 +40,8 @@ info: @Procedure.exists_resolved_of_initial_renClosure : ∀ {S : Preliminaires.
   → Specification.SysWF Γ₀ → Specification.Sol E Γ₀ θ → ∃ Λ rc' lv', Procedure.XStdStar
   (Preliminaires.renClosure R) (Procedure.ofCSystemW W Γ₀) Λ ∧ Procedure.XResolved E
   (Preliminaires.renClosure R) Λ ∧ Procedure.RcOk rc' Λ ∧ Procedure.XSatBy E
-  (Preliminaires.renClosure R) false rc' lv' Λ
+  (Preliminaires.renClosure R) false rc' lv' Λ ∧
+  Procedure.XLinkStep (Procedure.rcW W (Procedure.rcOfSol Γ₀ θ)) (Procedure.ofCSystemW W Γ₀) rc' Λ
 -/
 #guard_msgs (whitespace := lax) in
 #check @Procedure.exists_resolved_of_initial_renClosure
@@ -59,7 +60,8 @@ info: @Procedure.exists_resolved_of_initial : ∀ {S : Preliminaires.Signature} 
   Γ₀ → Specification.Sol E Γ₀ θ → (∀ (Θ : Procedure.XSystem S α ι), Procedure.XStdStar R
   (Procedure.ofCSystemW W Γ₀) Θ → Procedure.XRulesFresh R Θ) → ∃ Λ rc' lv',
   Procedure.XStdStar R (Procedure.ofCSystemW W Γ₀) Λ ∧ Procedure.XResolved E R Λ ∧
-  Procedure.RcOk rc' Λ ∧ Procedure.XSatBy E R false rc' lv' Λ
+  Procedure.RcOk rc' Λ ∧ Procedure.XSatBy E R false rc' lv' Λ ∧
+  Procedure.XLinkStep (Procedure.rcW W (Procedure.rcOfSol Γ₀ θ)) (Procedure.ofCSystemW W Γ₀) rc' Λ
 -/
 #guard_msgs (whitespace := lax) in
 #check @Procedure.exists_resolved_of_initial

@@ -1,4 +1,5 @@
 import Procedure.Discard
+import Procedure.LinkStep
 
 /-!
 # §4.4's `Coalesce`: the assignment rebuilt
@@ -961,6 +962,8 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
         (∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) ∧
         (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
           (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc' Zs) ∧
+        XLinkStep rc Γ rc' (xSubstSo (oneSubst X₂ (Term.var X₁))
+          (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) ∧
         ∀ (k : ℕ) (υ : S.Srt) (u : Val S α ι υ),
           rStar (xSubstSo (oneSubst X₂ (Term.var X₁))
               (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv
@@ -1027,7 +1030,7 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
     rw [hparsmod]
     exact hp
   refine ⟨rc', hrcok'', XSatBy.coalesce heq' hsat', fun he => ⟨?_, ?_⟩,
-    hmaxpar, havoid', fun k υ u => ?_⟩
+    hmaxpar, havoid', xLinkStep_coalesce heq' hΨ₀Γ heqv havoid havoid', fun k υ u => ?_⟩
   · subst he
     exact measLe_coalesce' hfin (hfin' rc') (xTotStratSys_of_but_none hwf htotsys)
       (hstrat' rfl) hlev hcompSo hX₂par hFvars havoid₂ hrc

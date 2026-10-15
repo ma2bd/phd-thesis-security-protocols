@@ -199,7 +199,7 @@ theorem exists_resolved_of_xSatBy [Subsingleton ι] (i₀ : ι) (hsub : SubtermP
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ Λ : XSystem S α ι, XStdStar R Γ Λ ∧ XResolved E R Λ := by
   have : Fintype ι := Fintype.ofFinite ι
-  obtain ⟨Λ, rc', lv', hrun, hres, -, -⟩ :=
+  obtain ⟨Λ, rc', lv', hrun, hres, -, -, -⟩ :=
     exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar hfresh hcst hinv hpre hrc hsat
   exact ⟨Λ, hrun, hres⟩
 

@@ -403,6 +403,7 @@ theorem exists_context_data_canon [Subsingleton ι] {Γ : XSystem S α ι} (i₀
         (⟨υ₁, Term.app f hf Cs⟩ : (ν : S.Srt) × Term S α ν) ∈ C.subterms ∧
         PubTerm (Term.app f hf Cs) ∧
         ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (∀ i, Normal R ((Cs i).subst fun υ y => Val.isubst lv (vv υ y) i₀)) ∧
         (⟨υ₁, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
         l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
         (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧ ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
@@ -417,10 +418,11 @@ theorem exists_context_data_canon [Subsingleton ι] {Γ : XSystem S α ι} (i₀
             (q ∈ d.ls → ∃ w : α q.1, c = Term.var w)) ∧
         d.ls = lsOf d.ctx ∧ d.ys = ysOf d.ctx ∧ d.zs = zsOf d.ctx := by
   obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
-    hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes⟩ :=
+    hmemC, hCspub, hCsred, hCsargs, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars,
+    hholes⟩ :=
     exists_context_data i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
   refine ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d.canon, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
-    hmemC, hCspub, hCsred, hR, d.canon_proper hproper, hmatch, hlfresh, hrvars,
+    hmemC, hCspub, hCsred, hCsargs, hR, d.canon_proper hproper, hmatch, hlfresh, hrvars,
     fun q hq => hls q (d.mem_canon_ls_iff.mp hq),
     fun q hq => hnormpars q (d.mem_canon_pars_iff.mp hq), fun q hq => ?_, rfl, rfl, rfl⟩
   obtain ⟨c, h₁, h₂, h₃, h₄, h₅⟩ := hholes q hq
@@ -555,6 +557,8 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
       ∀ i : ι, Normal R (Val.isubst lv t i))
+    (htoteqn : XTotStratEqns Γ)
+    (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
     (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ y : α υ, t ≠ fun _ => Term.var y)
     {τ₀ : S.Srt} {X₀ x₀ : α τ₀} (hit : XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ)
@@ -592,16 +596,16 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
                     (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) Ψ u = ∅) ∧
               ∃ k : ℕ, MainCov₁N R₀ k Γ Δ)) ∧
         RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
-        MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
+        MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Δ := by
   subst hRR₀
   obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, -,
-    hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes,
+    hmemC, hCspub, hCsred, hCsargs, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes,
     hdls, hdys, hdzs⟩ :=
     exists_context_data_canon i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
-  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
+  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt, hlink⟩ :=
     exists_context_step_of_data i₀ hsubp hterm hcst hwf hstrat hres htot hsig hrc hlevel hoff
-      hsat hRE hsep hsolnorm hit hnn hf d hC hCfresh hCrec hCval hrules hmemC hCspub hCsred
-      hR hproper hmatch hlfresh hrvars hls hnormpars hholes
+      hsat hRE hsep hsolnorm htoteqn hempty hit hnn hf d hC hCfresh hCrec hCval hrules hmemC
+      hCspub hCsred hCsargs hR hproper hmatch hlfresh hrvars hls hnormpars hholes
       (Q := ContextQ d) (fun h₁ h₂ h₃ h₄ => exists_unify_context_fix d h₁ h₂ h₃ h₄)
       (Cov₂ := fun Γ₁ Γ₂ Θ => ∃ (ctx' : Term S (Hole S α) υ₁) (rp : Subst S (Hole S α) α)
         (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
@@ -663,7 +667,7 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
       exact maxpar_move_block hbpar hzpar M
     have hstep' := hprem'.toStep
     rw [List.append_assoc] at hstep'
-    refine ⟨_, rc', lv', Or.inl ⟨hstep', ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+    refine ⟨_, rc', lv', Or.inl ⟨hstep', ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, hlink.perm hperm⟩
     · intro p hp
       rw [← xDed_perm hperm] at hp
       rw [hmaxpar, hded]
@@ -735,7 +739,8 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
       exact maxpar_move_block hbpar hzpar M
     have hstep' := hprem'.toStep
     rw [List.append_assoc] at hstep'
-    refine ⟨_, rc', lv', Or.inr ⟨hstep', ?_, ?_, ?_, ν₀, M₀, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+    refine ⟨_, rc', lv', Or.inr ⟨hstep', ?_, ?_, ?_, ν₀, M₀, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_,
+      hlink.perm hperm⟩
     · intro p hp
       rw [← xDed_perm hperm] at hp
       rw [hmaxpar, hded]
@@ -1015,28 +1020,35 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
       fun p hp => by rw [hagree p (mem_xRcDom_of_mem_xDed hp)]; exact hinv.levels p hp,
       fun Zs υ A B hmem => soAvoids_of_rcOff hoff fun p hpZ => Or.inr ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩⟩,
       hinv.tot, hinv.toteqn⟩
-  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
+  have hempty₀ : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc₀ lv q.2 = ∅ :=
+    fun q hq => by rw [rSet_congr_rc hFvars hagree]; exact hempty q hq
+  -- the trimming keeps the link: the assignment moves only where the system does not read it
+  have hlink₀ : XLinkStep rc Γ rc₀ Γ :=
+    xLinkStep_of_agree hagree (fun _ _ _ _ h => List.mem_map.mpr ⟨_, h, rfl⟩) fun _ hp => hp
+  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt, hlink⟩ :=
     exists_context_step_covered i₀ hvarsR hRR₀ hsub hterm hRvar hfresh hcst hinv.wf hinv.strat
       hpre.pre hinv.tot hinv.sigma hrc₀ hinv₀.levels hoff hsat₀ hRE hinv.sep
       (fun υ y t hit' i => normal_of_mem_solFo hsat₀ hinv.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i)
-      hpre.rules hit hnn hmin hsame
-  have hempty₀ : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc₀ lv q.2 = ∅ :=
-    fun q hq => by rw [rSet_congr_rc hFvars hagree]; exact hempty q hq
+      hinv.toteqn hempty₀ hpre.rules hit hnn hmin hsame
   rw [← hmeas]
   subst hRR₀
   rcases hstep with ⟨hstep₂, hlevels, havoids, harity, htr, hcov⟩ |
     ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr, k, hcov⟩
-  · exact exists_phase_of_context₂ i₀ hinv₀ hpre hstep₂ hlevels havoids harity htr hrc' hsat'
-      hlt hempty₀ (MCov := MainCov₄N R₀) hcov preEnumN_refl preEnumN_head
-      (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
-      (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
-        stdEnumN_phase (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
-  · exact exists_phase_of_context₁ i₀ hinv₀ hpre hstep₁ hlevels havoids harity hbut haway htr
-      hrc' hsat' hlt hempty₀ (MCov₁ := MainCov₁N R₀) hcov preEnumN_refl preEnumN_head
-      (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
-      (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
-        stdEnumN_phase₁ (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
+  · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
+      exists_phase_of_context₂ i₀ hinv₀ hpre hstep₂ hlevels havoids harity htr hrc' hsat' hlink
+        hlt hempty₀ (MCov := MainCov₄N R₀) hcov preEnumN_refl preEnumN_head
+        (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
+        (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
+          stdEnumN_phase (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
+    exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
+  · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
+      exists_phase_of_context₁ i₀ hinv₀ hpre hstep₁ hlevels havoids harity hbut haway htr
+        hrc' hsat' hlink hlt hempty₀ (MCov₁ := MainCov₁N R₀) hcov preEnumN_refl preEnumN_head
+        (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
+        (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
+          stdEnumN_phase₁ (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
+    exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
 
 end ContextPhase
 
@@ -1073,8 +1085,9 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       StdEnumN R₀ (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ ∧
-      RcOk rc' Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc' lv' Λ := by
-  obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat'⟩ :=
+      RcOk rc' Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc' lv' Λ ∧
+      XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
+  obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat', hlink⟩ :=
     exists_resolved_of_initial_renClosureInj_cov i₀ hsub hRE hER hconf hterm hRvar hW hwf hsol
       (xStdSpec_enum hvarsR)
       (fun _ _ Θ _ hinvΘ hpreΘ hrcΘ hsatΘ hemptyΘ =>
@@ -1083,7 +1096,30 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
           (lhs_ne_var_renClosureInj hRvar)
           (xRulesFresh_renClosureInj_of_subtermProperty hsub Θ) hcst hinvΘ hpreΘ hrcΘ hsatΘ
           hemptyΘ)
-  exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat'⟩
+  exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink⟩
+
+/-- **And the leaf is one the input's own solution solves** (Definition 4.3, clause (vi)
+included): the solution's recipes, read at the encoded system's two names, solve the resolved leaf
+the enumerators reach, on every second-order variable the encoded system introduces. This is the
+form the inclusion verdict of §4.4's equivalence criterion reads completeness in. -/
+theorem exists_resolved_enum_sol {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem S α ι}
+    {W : ∀ τ : S.Srt, α τ → α τ}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsub : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs)
+    (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent R₀.toRules) (hterm : Terminating R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
+    ∃ Λ : XSystem S α ι, StdEnumN R₀ (ofCSystemW W Γ₀) Λ ∧
+      XResolved E (renClosureInj R₀.toRules) Λ ∧
+      XSol E (renClosureInj R₀.toRules) false (xSoDom (ofCSystemW W Γ₀))
+        (rcW W (rcOfSol Γ₀ θ)) Λ := by
+  obtain ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink⟩ :=
+    exists_resolved_enum i₀ hvarsR hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+  exact ⟨Λ, hstd, hres, hlink.xSol (fun _ hp => hp) (xLinked_self _ _ _) hrc' hsat'⟩
 
 end Enumerable
 

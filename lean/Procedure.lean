@@ -39,6 +39,7 @@ import Procedure.FreeVars
 import Procedure.RuleFresh
 import Procedure.Progress
 import Procedure.Correct
+import Procedure.LinkStep
 import Procedure.Initial
 import Procedure.Complete
 import Procedure.Decomp

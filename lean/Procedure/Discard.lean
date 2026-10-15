@@ -1,4 +1,5 @@
 import Procedure.Witness
+import Procedure.LinkStep
 import Procedure.SoUnif
 import Procedure.Survive
 
@@ -1696,6 +1697,7 @@ theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : T
           ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc p.1 p.2)) ∧
         (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
           (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) → SoAvoids rc' Zs) ∧
+        XLinkStep rc (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
         ∀ (k : ℕ) (Ψ : XSystem S α ι),
           (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
             (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
@@ -1761,6 +1763,7 @@ theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : T
       (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
       hrc hparsrc' hwfrc hwfrc' hNM hEqv hmaxΓ hchange).1,
     hmax, fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit),
+    xLinkStep_discard hEqv havoid fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit),
     (rFun_le_discard' hfin (hfin' rc')
       (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq)
       (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)

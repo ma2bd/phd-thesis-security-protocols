@@ -1161,7 +1161,7 @@ solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
 
-### 7 · S-equivalence as a decision — **planned**
+### 7 · S-equivalence as a decision — **in progress** (7a done)
 
 The S-equivalence mode (5b) answers with a **bounded** search and claims only its refutations. A
 decision answers `refuted` or `included`, and `included` has to be the theorem
@@ -1191,13 +1191,27 @@ forward half (5b) refutes it. Four facts this reading settled:
    satisfiability, not for inclusion. The invariant to add is `XLinked Y θ rc Θ` (Definition
    4.3(vi)) with `Y` the input's second-order variables, through every per-rule completeness lemma
    (`Procedure/PrePhase.lean`, `Procedure/Progress.lean`, `Procedure/ContextStep.lean`,
-   `Procedure/Complete.lean`, `Compute/Enum.lean`). The rules that extend `rc` on fresh variables
-   or record the equation that links keep it by monotonicity (`XEqv.mono_eqn`, `xLinked_of_substFo`);
-   `Project` keeps it because its record is what `rc` already says (`rc X = M rc`); `Coalesce`,
-   the one rule that **changes** `rc` on an old variable (`rc' X₂ := rc X₁`), keeps it because
-   two derivations of the same value are `XEqv` under `rc` once the third component's sets are
-   empty — `exists_eqns_of_rSet_empty`, which is `lem:comp_coalesce`'s hypothesis
-   `Rfun* = ∅` read in this encoding. The leaf then carries `XSol E R false Y θ Λ`.
+   `Procedure/Complete.lean`, `Compute/Enum.lean`). **Done** (`Procedure/LinkStep.lean`): the
+   conjunct is `XLinkStep rc Γ rc' Δ` — the equations' identifications are carried, the new
+   assignment is identified with the old one by the new equations on `xSoDom` (the thesis'
+   `dom(λ)`, constrained or resolved variables), and that domain is kept — transitive along runs,
+   and `XLinkStep.xSol` turns it into `XSol E R false Y θ Λ` at the leaf for any `Y ⊆ dom(λ)`
+   (`exists_resolved_enum_sol`). The domain is not `intro(Σ)`: the trimming
+   `exists_rcOff_of_satBy` moves the assignment on first-order variables the system binds but never
+   reads. `Project`, `Imitate` and the trimming keep it by agreement where the system reads the
+   assignment (`XRcDom`) and a record it absorbs; `Relate`, `Constrain`, `Narrowing` keep the
+   equations as items; `Discard` and `Coalesce` identify the moved recipe with the old one by the
+   equation recorded or by `exists_xSatBy_eqns_coalesce`'s family, both assignments avoiding the
+   binders (`xLinkStep_of_eqv`). The `Context` rules were not monotone as first written here: the
+   recorded equation identifies the reduct's recipe with the thesis' `C''` (the decomposition's
+   context over the holes' own recipes), not with the redex's `C`, which may fill one hole with
+   two recipes (`lem:comp_context`, "en général, `C` n'est pas présentable sous cette forme"). So
+   `C''` is identified with `C` argument by argument through the equations the system already
+   carried, the arguments being `R`-reduced (`exists_eqns_of_rSet_empty_on` at `Rfun = ∅`), and
+   that identification survives the replacement because total stratification keeps those
+   equations' variables below the hole's `maxpar`, where nothing moved (`xEqv_of_unmoved`, the
+   thesis' `eq:sigma_tot_strat`). The two `Context` step lemmas now take `XTotStratEqns` and
+   `Rfun = ∅` as hypotheses, both of which the phase had.
 3. *Pruning and equations.* The subsumption the measure lemmas hand back is by the **identity**
    renaming (`xSubsumes_of_dropSlack`), so the stopping condition they need is `XSubN` and no
    renaming has to be searched for — but `XSubN` lets the subsumed system carry **more equations**
@@ -1217,7 +1231,7 @@ forward half (5b) refutes it. Four facts this reading settled:
    `recipeTest`, the equalities by the oracle) **and** every equation holding, and the verdict
    `refuted` carries whichever failed.
 
-**Steps, in order.** **7a** `θ`-tracking completeness (fact 2). **7b** the measure lemmas'
+**Steps, in order.** **7a** (done) `θ`-tracking completeness (fact 2). **7b** the measure lemmas'
 subsumption branch strengthened to `XSubEq`, the pruning relation and `lem:comp_std` for it, and
 `XSol`'s transport across it (fact 3). **7c** the backward half at a leaf of the tool's run, every
 hypothesis discharged (fact 1). **7d** the leaf test (fact 4) and its soundness both ways. **7e**
