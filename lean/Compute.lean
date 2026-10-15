@@ -24,4 +24,5 @@ import Compute.Decide
 import Compute.Prune
 import Compute.Leaves
 import Compute.Carry
+import Compute.Leaf
 import Compute.Smoke
