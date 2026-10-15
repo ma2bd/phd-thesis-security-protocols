@@ -1085,7 +1085,11 @@ main step, the pre-resolution rules to saturation (`preSat`) and `Discard` to sa
 (`discardSat`), both by recursion on `prioMeas`; the stopping condition is tested at the pre-resolved
 system (`measT_lt_of_phase_testedΔ`, for the four rules that add no environment rule, which the search
 tells by the rule count `xKnowSize`) and, for `Context-1`, at the cut as well
-(`measT_lt_context₁_cut_renClosureInj`, from the step's data `stepContext₁Data`). The verdict is
+(`measT_lt_context₁_cut_renClosureInj`, from the step's data `stepContext₁Data`). The folds over
+the enumerators' lists are **lazy** (`Ver.joinOver`, `Ver.joinThen`): the first resolved system
+found ends the search, so a satisfiable input costs the derivations up to it — the Dolev–Yao
+decryption with two ciphertexts published, which took minutes when every list was computed in full,
+answers in seconds — and only an unsatisfiable one costs the whole space. The verdict is
 `found Λ | unsat | stuck | outOfFuel`, and soundness travels with it (`Ver`, `Good`): `found Λ`
 carries the standard derivation and the resolvedness test's answer, so `Tool.sol_of_decideTool` is
 `sol_of_searchFirst`'s claim for the decision and `Tool.canonSol_spec_decideTool` the printed

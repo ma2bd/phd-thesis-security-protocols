@@ -55,17 +55,6 @@ theorem Verdict.join_eq_unsat {a b : Verdict S α ι} (h : a.join b = .unsat) :
     a = .unsat ∧ b = .unsat := by
   cases a <;> cases b <;> simp_all [Verdict.join]
 
-theorem Verdict.joinList_eq_unsat {vs : List (Verdict S α ι)} (h : Verdict.joinList vs = .unsat) :
-    ∀ v ∈ vs, v = .unsat := by
-  induction vs with
-  | nil => intro v hv; exact absurd hv (by simp)
-  | cons v vs ih =>
-    intro w hw
-    obtain ⟨h₁, h₂⟩ := Verdict.join_eq_unsat h
-    rcases List.mem_cons.mp hw with rfl | hw
-    · exact h₁
-    · exact ih h₂ w hw
-
 end Verdicts
 
 /-! ## The enumerators do not depend on the fuel
@@ -1447,20 +1436,32 @@ section VerJoin
 variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
   [Fintype ι] {E R₀ : RuleList S α} {fuel : Nat}
 
-/-- The value of a joined list of claimed verdicts. -/
-theorem Ver.joinList_val {Γ : XSystem S α ι} :
-    ∀ L : List (Ver E R₀ fuel Γ), (Ver.joinList L).1 = Verdict.joinList (L.map Subtype.val)
-  | [] => rfl
-  | v :: vs => by
-    change v.1.join (Ver.joinList vs).1 = v.1.join (Verdict.joinList (vs.map Subtype.val))
-    rw [Ver.joinList_val vs]
+/-- **A lazy join is `unsat` only when both sides are**: a first side exhibiting a system is kept
+as it stands, and is not `unsat`. -/
+theorem Ver.joinThen_eq_unsat {Γ : XSystem S α ι} {a : Ver E R₀ fuel Γ}
+    {b : Unit → Ver E R₀ fuel Γ} (h : (Ver.joinThen a b).1 = .unsat) :
+    a.1 = .unsat ∧ (b ()).1 = .unsat := by
+  unfold Ver.joinThen at h
+  split at h
+  case isTrue hf =>
+    rw [h] at hf
+    exact absurd hf (by simp [Verdict.isFound])
+  case isFalse => exact Verdict.join_eq_unsat h
 
-/-- **A join is not `unsat` once one of its members is not.** -/
-theorem Ver.joinList_ne_unsat_of_mem {Γ : XSystem S α ι} {L : List (Ver E R₀ fuel Γ)}
-    {v : Ver E R₀ fuel Γ} (hv : v ∈ L) (hne : v.1 ≠ .unsat) : (Ver.joinList L).1 ≠ .unsat := by
-  intro h
-  rw [Ver.joinList_val] at h
-  exact hne (Verdict.joinList_eq_unsat h v.1 (List.mem_map_of_mem hv))
+/-- **A join over a list is not `unsat` once one of its members is not**, wherever the fold
+stopped: before the member, at a system exhibited; or at the end, with the member's verdict
+joined in. -/
+theorem Ver.joinOver_ne_unsat_of_mem {Γ : XSystem S α ι} {β : Type} :
+    ∀ {L : List β} {f : {x // x ∈ L} → Ver E R₀ fuel Γ} {x : β} (hx : x ∈ L),
+      (f ⟨x, hx⟩).1 ≠ .unsat → (Ver.joinOver L f).1 ≠ .unsat
+  | [], _, _, hx, _ => absurd hx List.not_mem_nil
+  | y :: ys, f, x, hx, hne => by
+    intro h
+    obtain ⟨h₁, h₂⟩ := Ver.joinThen_eq_unsat h
+    rcases List.mem_cons.mp hx with rfl | hx'
+    · exact hne h₁
+    · exact Ver.joinOver_ne_unsat_of_mem (f := fun y' => f ⟨y'.1, List.mem_cons_of_mem y y'.2⟩)
+        hx' hne h₂
 
 end VerJoin
 
@@ -1480,19 +1481,16 @@ theorem phaseFour_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : S
       (rec Γ₂ hinv hlt).1 ≠ .unsat) :
     (phaseFour D Γ hΓ rec).1 ≠ .unsat := by
   unfold phaseFour
-  refine Ver.joinList_ne_unsat_of_mem
-    (List.mem_map.mpr ⟨⟨Θ, hΘ⟩, List.mem_attach _ _, rfl⟩) ?_
+  refine Ver.joinOver_ne_unsat_of_mem hΘ ?_
   dsimp only
   split
   case isTrue hknow =>
-    refine Ver.joinList_ne_unsat_of_mem
-      (List.mem_map.mpr ⟨⟨Δ₁, hΔ₁⟩, List.mem_attach _ _, rfl⟩) ?_
+    refine Ver.joinOver_ne_unsat_of_mem hΔ₁ ?_
     dsimp only
     split
     case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
     case isFalse =>
-      refine Ver.joinList_ne_unsat_of_mem
-        (List.mem_map.mpr ⟨⟨Γ₂, hΓ₂⟩, List.mem_attach _ _, rfl⟩) ?_
+      refine Ver.joinOver_ne_unsat_of_mem hΓ₂ ?_
       exact hrec _ _
   case isFalse => simp [Ver.silent]
 
@@ -1509,11 +1507,9 @@ theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ :
       (rec Γ₂ hinv hlt).1 ≠ .unsat) :
     (phaseCtx₁ D Γ hΓ rec).1 ≠ .unsat := by
   unfold phaseCtx₁
-  refine Ver.joinList_ne_unsat_of_mem
-    (List.mem_map.mpr ⟨⟨(c₁, it, Θ), hx⟩, List.mem_attach _ _, rfl⟩) ?_
+  refine Ver.joinOver_ne_unsat_of_mem hx ?_
   dsimp only
-  refine Ver.joinList_ne_unsat_of_mem
-    (List.mem_map.mpr ⟨⟨Δ₁, hΔ₁⟩, List.mem_attach _ _, rfl⟩) ?_
+  refine Ver.joinOver_ne_unsat_of_mem hΔ₁ ?_
   dsimp only
   split
   case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
@@ -1521,8 +1517,7 @@ theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ :
     split
     case isTrue hpol' => rw [hpol] at hpol'; exact absurd hpol' (by simp)
     case isFalse =>
-      refine Ver.joinList_ne_unsat_of_mem
-        (List.mem_map.mpr ⟨⟨Γ₂, hΓ₂⟩, List.mem_attach _ _, rfl⟩) ?_
+      refine Ver.joinOver_ne_unsat_of_mem hΓ₂ ?_
       unfold ctx₁End
       split
       · split
@@ -1579,7 +1574,7 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
         case h_2 => simp [Ver.silent]
         case h_3 =>
           intro hu
-          obtain ⟨h4, -⟩ := Verdict.join_eq_unsat hu
+          obtain ⟨h4, -⟩ := Ver.joinThen_eq_unsat hu
           exact phaseFour_ne_unsat D hinv _ hΘ hΔ₁ (Bool.eq_false_iff.mpr hsub) hΓ₂
             (fun hinv' _ => hne hinv') h4
     | @phase₁ _ _ c₁ Θ Δ₁ Δ₁' _ it hΘ hΔ₁ hΔ₁' hrest =>
@@ -1610,7 +1605,7 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
           case h_2 => simp [Ver.silent]
           case h_3 =>
             intro hu
-            obtain ⟨-, h1⟩ := Verdict.join_eq_unsat hu
+            obtain ⟨-, h1⟩ := Ver.joinThen_eq_unsat hu
             exact phaseCtx₁_ne_unsat D hinv _ hΘ hΔ₁ (Bool.eq_false_iff.mpr hsub)
               (Bool.eq_false_iff.mpr hpol) hΓ₂ (fun hinv' _ => hne hinv') h1
 
@@ -1631,8 +1626,7 @@ theorem decideSys_unsat (D : TermData R₀ F)
       (xSubsumes_of_renEq_subN hren (XSubN.refl Λ)).resolved hres
     obtain ⟨Γ'', hΓ'', hne⟩ := exists_ne_unsat_of_lit D hvarsR hconf n
       (P := (· ∈ discardAll Γ₀)) (fun h h' => discardAll_trans h h') hΓ₁ hlit hres'
-    exact Ver.joinList_ne_unsat_of_mem
-      (List.mem_map.mpr ⟨⟨Γ'', hΓ''⟩, List.mem_attach _ _, rfl⟩) (hne _) h
+    exact Ver.joinOver_ne_unsat_of_mem hΓ'' (hne _) h
 
 end Search
 
