@@ -824,7 +824,7 @@ refutes" is inclusion only through `sol_of_canonical_sol`, three of whose hypoth
 thesis' own assumptions — and which, unlike the forward half, cannot be decided per run, being about
 an arbitrary solution. The verdict for that case says so and claims no more.
 
-### 6 · `Compute/Decide.lean` — the decision — **built; one `Context-1` reading open (6e)**
+### 6 · `Compute/Decide.lean` — the decision — **built; the added rule's discardability open (6e)**
 
 **What is missing, in one sentence.** `search` recurses on `depth` and `phases`, so its negative
 answer means *not found within the bounds* and nothing about the problem. A decision needs a search
@@ -872,8 +872,8 @@ hand was `exists_resolved_enum`: a solution yields an
 enumerated standard derivation `XStdEnum fuel R₀ Γ₀ Λ` to a resolved `Λ` — each main step and
 each pre-resolution step covered by the enumerators *up to a renaming* (`MainCovered`,
 `PreCovered`), the `Discard` runs literal. The search explores exactly those derivations, except
-that it **prunes** a phase whose pre-resolved system `Δ` the phase's source `Γ` subsumes (and
-reports `stuck` at a `Context-1` phase whose cut it subsumes). So the claim is: an enumerated
+that it **prunes** a phase whose pre-resolved system `Δ` the phase's source `Γ` subsumes (and a
+`Context-1` phase whose cut it subsumes, through clause (3), 6e). So the claim is: an enumerated
 derivation to a resolved system can be replaced by one no phase of which is pruned. The plan,
 after sizing the alternatives:
 
@@ -977,28 +977,31 @@ conclusions as before, and its covering by the restricted enumerator (`Procedure
 `Compute/Enum.lean`). The data lemma gained one covering per branch for it, each read inside its
 own branch, so that the premise bundle the covering is built from is the step's own.
 
-**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`) — **clause (3) imposed; one reading open.** What the measure
-lemma actually spends turned out to be less than the trio: `measT_lt_or_cut_context₁_renClosureInj`
-(`Procedure/NoUnif.lean`) concludes "the measure drops, **or** the pre-resolved system the phase
-reaches carries a rule at the position the block was inserted at and the source subsumes that system
-with the rule cut out" — no `Discard` step is needed, the cut alone is tested, and it is the cut the
-search computes (`ruleCut`). Two obligations remain, both reported as the verdict `stuck`
-(`Compute/Decide.lean`): (i) `hadded` — the rule the step added, as the phase substitutes it, is gone
-by the phase's end or was in the source already; the search decides it (`addedTest`) and is stuck
-when it fails; (ii) the cut subsumed by the source, where pruning is complete only through clause
-(3) — the derivation discarding the added rule first, so that it passes through the cut — which the
-enumerated derivations the completeness construction yields do not yet carry. The thesis closes both at once
-(procedure.tex:7150–7217): in the branch where no component dropped, the added rule *is*
-discardable, by a recipe `N ⪯ M'σ₂` built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that
-clause (3) of a standard derivation discards it first — which gives (i) and makes (ii) empty. That
-argument is the one piece of §4.5 the development has not formalised; until it is, `stuck` is the
-honest verdict for a `Context-1` phase whose added rule is new and survives, which is the common
-case, so the decision answers `unsatisfiable` only on inputs whose `Context-1` steps all loop.
+**6e · `Context-1`'s trio** (`hadded`, `hcut`, `hlen`) — **clause (3) imposed and spent; the added
+rule's discardability open.** What the measure lemma actually spends turned out to be less than the
+trio: `measT_lt_or_cut_context₁_renClosureInj` (`Procedure/NoUnif.lean`) concludes "the measure
+drops, **or** the pre-resolved system the phase reaches carries a rule at the position the block
+was inserted at and the source subsumes that system with the rule cut out" — no `Discard` step is
+needed, the cut alone is tested, and it is the cut the search computes (`ruleCut`). `hadded` is
+gone: the measure lemmas take the phase's `Discard` run as a run respecting clause (3) at the cut
+(`XPolicyRun`, `hpol`) together with the rule at the cut being discardable once the first three
+components have not moved (`hdisc`), and read every rule the phase ends with as an old rule's
+image from the two (`exists_rules_context₁_of_policy`, `exists_rules_context₁_of_policy_noUnif`,
+`exists_pull_context₁`), which is what `hadded` used to supply. One obligation remains, reported as
+the verdict `stuck` (`Compute/Decide.lean`): `hdisc` — that the rule standing at the cut has a
+non-variable recipe and `Discard` can remove it, in the branch where no component dropped; the
+search decides it (`policyCut`) and is stuck when the clause names no rule. The thesis closes it
+(procedure.tex:7150–7217): in that branch the added rule *is* discardable, by a recipe `N ⪯ M'σ₂`
+built from `Secr`, `ℓ` and `lem:inv_deduc_local`. That argument is the one piece of §4.5 the
+development has not formalised; until it is, `stuck` is the honest verdict for a `Context-1` phase
+that keeps the three components and whose rule at the cut `Discard` cannot remove — a case the
+thesis' claim says is empty.
 
 *First step taken: the readings are asked only where the measure spends them.* `hadded` and the
 cut test enter the measure proof only in the branch where the **first component** has not moved
-(`know_of_context₁` is spent in `XTermMain.nmatch` and `.nres`, both conditional on `narr`
-equality, and in the `qadd` and `sar` branches of the cascade), so both hypotheses are now
+(the rule reading — then `know_of_context₁`, since replaced by `exists_pull_context₁` — is spent
+in `XTermMain.nmatch` and `.nres`, both conditional on `narr` equality, and in the `qadd` and `sar`
+branches of the cascade), so both hypotheses are now
 conditional on `xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i` — through `xTermMain_context₁`,
 `measT_lt_or_cut_context₁_renClosureInj` (whose right branch now carries the equality),
 `measT_lt_context₁_cut_renClosureInj`, `XTermSide.context₁` and its renaming lemma (`xNarr_ren`)
@@ -1048,11 +1051,26 @@ showed the gap — the key published and a never-published name asked for, where
 `Context-1` adds the decryption rule again — is now `unsatisfiable` in under two seconds, where
 the decision was stuck and the bounded search ran for minutes.
 
+*Fourth step taken: `hadded` replaced by the clause.* The measure lemmas no longer ask that the
+added rule be gone or old (`hadded`): they take the `Discard` run as a policy run at the cut
+(`hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ'`) and the rule at the cut as discardable once the
+three first components agree (`hdisc`), and derive what `hadded` gave — along a pre-run that keeps
+the first component the inserted rule stands at the block's cut, after as many frame items
+(`xFrameList_of_preStar`, `exists_cut_frame_context₁`), the policy run removes it first, and the
+rules left are the source's frame items substituted (`exists_rules_context₁_of_policy`; along a
+unification-free run, their recipes under the record with the old values,
+`exists_rules_context₁_of_policy_noUnif`), from which the fourth component's pullback
+(`exists_pull_context₁`), the sixth component's rule reading (`xQadd_le_of_run`'s `hknow0`,
+reshaped) and the size clause's "rule still there" case follow. The side bundle carries `hpol` and
+`hdisc` (`XTermSide.context₁`, renamed by `xPolicyRun_ren` and `xDiscardable_ren`), the search
+supplies them from `policyAll` and `policyCut` (`measT_lt_of_context₁Data`, `ctx₁End`), and
+`addedTest` is gone: `stuck` is answered only where the clause names no rule at the cut.
+
 What `stuck` still covers is the thesis' claim (procedure.tex:7150–7217) that the development
 does not formalise: in the branch where no component moved, the added rule **is** discardable, by a
-recipe built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that clause (3) discards it and
-`hadded` follows. Without it the search answers `stuck` where the rule at the cut cannot be
-removed, or where an instance of the added rule outlived the run (`addedTest`).
+recipe built from `Secr`, `ℓ` and `lem:inv_deduc_local`, so that clause (3) names it. Without it
+the search answers `stuck` where no rule stands at the cut, or the rule there has a variable recipe,
+or `Discard` cannot remove it.
 
 *What proving it takes.* The claim is to be a further conjunct of the right branch of
 `measT_lt_or_cut_context₁_renClosureInj`: `∃ N, XDiscardable Λ₁ M t Λ₂ N` at the cut, built where
@@ -1068,13 +1086,10 @@ for a secret `t₀` of `Σ` with `ℓ(Σ₂, rσ₂) = ℓ(Σ, t₀)`; the added
 and `XVisibleAt` at `Σ` gives `N₀` with `maxpar ≤ k'`, `maxar < k'`, renamed to `Σ₂` and `⪯ M'σ₂`
 by `maxpar`/`maxar` alone. In both, `XRecipeOpen Λ₁ N` is the position: the parameters of `N`
 have level `≤ k' ≤ nPars Γ₁` and its constraint variables arity `< k'`, so all are declared before
-the zone's cut (`hzone`). Then `hadded` is to be **replaced** by the policy run: `know_of_context₁`
-and `exists_xRule_context₁` are to read the rules of `Δ'` as the rules of `Δ` other than the cut
-rule — the pre-run neither duplicates nor reorders `know` items, so every other rule of `Δ` is an
-old rule of `Θ` renamed — which is the thesis' own "`∈ Φσ₂` or discarded at the next transition",
-and makes `ctx₁End`'s two tests proofs: with the three components equal the rule at the cut is
-discardable and non-variable, so `policyPrune` has already pruned the subsumed cut, and the run
-listed by `policyAll` has discarded it.
+the zone's cut (`hzone`). With that conjunct, `hdisc` becomes a theorem — the rule's recipe is
+non-variable by the decomposition's properness (`Term.subst_ne_var_of_ne_var`) — so
+`XTermSide.context₁` drops it, `ctx₁End`'s `policyCut = none` branch is empty and `stuck`
+disappears from the verdicts.
 
 **6f · The total search — built** (`Compute/Decide.lean`, `Tool/Decide.lean`). `decideFrom`
 recurses on `measT D.R D.Z D.Cst Γ default` with the termination data `D` (`TermData`: the renamed
@@ -1140,8 +1155,9 @@ each costs.** `exists_finite_cover_stdStar` assumes four things of a derivation.
 per enumerator (6c, done). The **stopping condition** is something the search *implements* (6a), with
 `lem:comp_std` keeping it complete (6b, done). "No phase takes `Discard` as its main rule" holds because
 the search never does. The `Context` rules' positional condition is the enumerators' cuts (6d,
-done). `Context-1`'s `Discard` order is imposed as the thesis' clause (3) asks (6e); what remains
-is its claim that the rule such a phase adds is then discardable.
+done). `Context-1`'s `Discard` order is imposed as the thesis' clause (3) asks and the measure
+lemmas spend it (6e); what remains is its claim that the rule such a phase adds is then
+discardable.
 
 ## The decisions taken
 

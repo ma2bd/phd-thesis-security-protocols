@@ -388,16 +388,16 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
-      XItem.know ((d.ctx.subst rcp').subst ρ₁)
-          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
-      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+    (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+      ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+        Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+        ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ))
@@ -424,8 +424,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
   exact (measT_lt_or_subsumes_context₁_renClosureInj
       i hR hsubt hC d hproper hRmem hr hrules hsame hunif
     hsupp hxs
-    hqfresh hYnew (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq) hsuppl
-    hadded hresΓ hok.wf
+    hqfresh hYnew hsuppl hpol hdisc hresΓ hok.wf
     hok.strat hnorm
     (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf) hnorm₀
     (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
@@ -457,16 +456,16 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
     (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
-      XItem.know ((d.ctx.subst rcp').subst ρ₁)
-          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
-      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+    (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+      ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+        Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+        ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ))
@@ -493,8 +492,7 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
   exact (measT_lt_or_cut_context₁_renClosureInj
       i hR hsubt hC d hproper hRmem hr hrules hsame hunif
     hsupp hxs
-    hqfresh hYnew (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq) hsuppl
-    hadded hresΓ hok.wf
+    hqfresh hYnew hsuppl hpol hdisc hresΓ hok.wf
     hok.strat hnorm
     (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf) hnorm₀
     (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
@@ -541,16 +539,16 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
-      XItem.know ((d.ctx.subst rcp').subst ρ₁)
-          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
-      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+    (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+      ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+        Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+        ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
       ++ xRecordsFo xs μ))
@@ -576,8 +574,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
   exact (measT_lt_or_subsumes_context₁ i hR hsubt hC d hproper hRmem hr hrules hsame hunif
     hsupp hxs
-    hqfresh hYnew (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq) hsuppl
-    hadded hresΓ hok.wf
+    hqfresh hYnew hsuppl hpol hdisc hresΓ hok.wf
     hok.strat hnorm
     (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf) hnorm₀
     (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
@@ -724,10 +721,10 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
   | /-- **Context-1**, with the same three — the premise of its convention being read at the
     **phase's** end, which is where this rule's fourth component is read at all — and,
-    besides, the `Discard` that takes the rule it adds away again (spent at its position), the
-    fact that the rule is gone by the phase's end — or was in the system
-    already — and `hμimg`, the rule's own premise that its unifier's images avoid the support,
-    which is what makes the unifier idempotent. -/
+    besides, the `Discard` that takes the rule it adds away again (spent at its position), and
+    the thesis' clause (3) on the phase's `Discard` run: it removes the rule standing at the
+    block's cut first (`hpol`), and that rule can be removed once the three first components have
+    not moved (`hdisc`) — which the thesis claims and the search tests. -/
     context₁ {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (d : Decomp l) (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
       {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
@@ -745,16 +742,16 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
       (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
       (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-      (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
       (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
         (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
           xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
             < xNres (Γ₁ ++ Γ₂))
-      (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
-        XItem.know ((d.ctx.subst rcp').subst ρ₁)
-            (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
-        XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+      (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+      (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+        xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+        ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+          Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+          ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
       (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
       (hcut : XDiscardStep Δ Δ'')
       (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
@@ -794,14 +791,14 @@ theorem measT_lt_of_phase_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subter
       hqfresh hYnew hsuppl hok hresΓ hoktgt hconv hphase hresΔ hdis hzone
       (hstop Δ hphase.toPrioStar)
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
     cases hcut with
     | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
       exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
         (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
         hqfresh
-        hYnew hμimg hsuppl
-        (fun hn hc hl => hadded (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
+        hYnew hsuppl hpol
+        (fun hn hc hl => hdisc (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
           (by rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj]))
         hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl)
@@ -833,15 +830,15 @@ theorem measT_lt_of_phase_tested (i : ι) (hR : R.Finite) (hsubt : SubtermProper
     exact measT_lt_context₂_renClosureInj i hR hsubt hC d hproper hRmem hrules hunif hsupp hxs
       hqfresh hYnew hsuppl hok hresΓ hoktgt hconv hphase hresΔ hdis hzone hstopΔ
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
     have hstop'' := hstopD Δ'' hcut
     cases hcut with
     | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
       exact measT_lt_context₁_renClosureInj i hR hsubt hC d hproper hRmem
         (hr.imp id (And.imp id normal_renClosureInj_iff.mp)) hrules hsame hunif hsupp hxs
         hqfresh
-        hYnew hμimg hsuppl
-        (fun hn hc hl => hadded (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
+        hYnew hsuppl hpol
+        (fun hn hc hl => hdisc (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
           (by rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj]))
         hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl) fun _ _ _ => hstop''
@@ -906,12 +903,12 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     exact measT_lt_context₂ i hR hsubt hC d hproper hRmem hrules hunif hsupp hxs hqfresh hYnew
       hsuppl hok hresΓ hoktgt hconv hphase hresΔ hdis hzone (hstop Δ hphase.toPrioStar)
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
     cases hcut with
     | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
       exact measT_lt_context₁ i hR hsubt hC d hproper hRmem hr hrules hsame hunif hsupp hxs
         hqfresh
-        hYnew hμimg hsuppl hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
+        hYnew hsuppl hpol hdisc hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M N t rfl rfl)
         fun _ _ _ => hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep)
 
@@ -1000,9 +997,9 @@ step drops the fifth component and the case of `lem:term_princ` closes there.
 
 So the planks below read everything §4.5 asks of the **step** off the rule. What is left is about
 positions, not unifiers: `hzone` is the block's place at the end of an arity zone, which the rule
-does not fix but `XContext₂Step.move` does, and at `Context-1` the trio `hadded`, `hlen`, `hcut` is
-about the **phase** — the `Discard` that takes the added rule away again — so it can only come from
-the phase-level plank.
+does not fix but `XContext₂Step.move` does, and at `Context-1` the four `hpol`, `hdisc`, `hlen`,
+`hcut` are about the **phase** — the `Discard` run that takes the added rule away again, first — so
+they can only come from the phase-level plank.
 -/
 
 section SideOfContext
@@ -1051,15 +1048,15 @@ theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem
       p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hmgu : ∀ j : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 j, q.2⟩ : Rule S α)))
     (hμfix : ∀ j : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 j) →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
-      XItem.know ((d.ctx.subst rcp').subst ρ₁)
-          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
-      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+    (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+      ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+        Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+        ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : XDiscardStep Δ Δ'')
     (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
@@ -1068,9 +1065,9 @@ theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem
       (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
     XTermSide R i (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
-  XTermSide.context₁ d hproper hR (hmgu i) hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg
+  XTermSide.context₁ d hproper hR (hmgu i) hr hrules hsame hunif hsupp hxs hqfresh hYnew
     (fun hinst => suppl_or_xNres_lt_context₁ i d (hmgu i) hunif hsupp hxs hrules hqfresh hr
-      (hμfix i) hinst) hadded hzone hcut hlen
+      (hμfix i) hinst) hpol hdisc hzone hcut hlen
 
 end SideOfContext
 
@@ -1358,12 +1355,13 @@ theorem xTermSide_context₂_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' : XSy
     rw [nPars_xRen, ← xRen_append, dedLevel_xRen hinv.injective]
     exact hzone p₀ hp₀
 
-/-- **`Context-1` replays.** It shares every premise of `Context-2` but carries four more, and
-each is read back through the renaming: the rule's right-hand side is a strict subterm of one of
-the `lᵢ` or a closed normal term (`Term.subterms_subst_ren` and `normal_ren`), the second recipe
-agrees with the first on the holes it reuses (`rcpRen_ren`), the unifier's images avoid its support
-(`exists_mem_varFinset_rcRen`), and the rule the step adds is gone by the phase's end — that last
-clause quantifying over *all* substitutions, which is what `subst_comp_ren_inv` inverts. -/
+/-- **`Context-1` replays.** It shares every premise of `Context-2` but carries more, and each is
+read back through the renaming: the rule's right-hand side is a strict subterm of one of the `lᵢ`
+or a closed normal term (`Term.subterms_subst_ren` and `normal_ren`), the second recipe agrees with
+the first on the holes it reuses (`rcpRen_ren`), the `Discard` run respects clause (3) at the
+renamed cut (`xPolicyRun_ren`), and the rule standing at that cut can be removed — the cut read
+back at the system itself and the discardability renamed forward (`xDiscardable_ren`), as in
+`xPolicyRun_ren`'s proof. -/
 theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem S α ι}
     {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
@@ -1382,16 +1380,16 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
       p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
       (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
         xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
           < xNres (Γ₁ ++ Γ₂))
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
-      XItem.know ((d.ctx.subst rcp').subst ρ₁)
-          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
-      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+    (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+      ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+        Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+        ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hcut : XDiscardStep Δ Δ'')
     (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
@@ -1442,12 +1440,6 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
     rw [ysRen_ren hinv, ← xRen_append]
     exact not_mem_xVars_ren hinv (hYnew q₀ hq₀)
-  · intro p hp w hw
-    obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
-    obtain ⟨w₀, hw₀, rfl⟩ := exists_mem_varFinset_rcRen hinv μ p₀ w hw
-    intro hc
-    obtain ⟨w', hw', hwe⟩ := List.mem_map.mp hc
-    exact hμimg p₀ hp₀ _ hw₀ (Ren.sigma_injective hinv.injective hwe ▸ hw')
   · intro hinst
     have hinst' : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i := by
       intro q hq
@@ -1464,7 +1456,9 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     · refine Or.inr ?_
       rw [← hΘ, ← xRen_append, xNres_ren hinv, xNres_ren hinv]
       exact hlt
-  · intro hn hc hl ρ₁ ν₁ hmem
+  · rw [xFrameList_xRen, length_xRen]
+    exact xPolicyRun_ren hinv hpol
+  · intro hn hc hl Λ₁ Λ₂ τ M t hΔ hlen'
     have hn' : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i := by
       rw [← xNarr_ren hinv Δ', ← xNarr_ren hinv (Γ₁ ++ Γ₂), xRen_append]
       exact hn
@@ -1474,19 +1468,20 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     have hl' : xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) := by
       rw [← xLevelSum_ren hinv Δ', ← xLevelSum_ren hinv (Γ₁ ++ Γ₂), xRen_append]
       exact hl
-    rw [hctx, hval] at hmem
-    rw [hctx, hval]
-    obtain ⟨M₀, t₀, hit, hM, ht⟩ := exists_know_of_mem_xRen hmem
-    rw [← xRen_append]
-    refine mem_xRen_of_mem (hadded hn' hc' hl' (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst)
-      (fun υ y => (ν₁ υ (ρ υ y)).subst σ.toSubst) ?_)
-    have hM₀ : (d.ctx.subst rcp').subst (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst) = M₀ := by
-      rw [subst_comp_ren_inv ρ₁, hM, Term.subst_ren_ren hinv.left]
-    have ht₀ : Val.isubst (diag fun υ y => (ν₁ υ (ρ υ y)).subst σ.toSubst)
-        (Val.isubst (diag μ) (fun _ : ι => r)) = t₀ := by
-      rw [isubst_comp_ren_inv ν₁, ht, Val.isubst_ren_ren hinv.left]
-    rw [hM₀, ht₀]
-    exact hit
+    -- the cut, read back at the system itself
+    have hΔ₀ : Δ = xRen σ Λ₁ ++
+        XItem.know (M.subst σ.toSubst) (Val.isubst (diag σ.toSubst) t) :: xRen σ Λ₂ := by
+      have h₀ := congrArg (xRen σ) hΔ
+      rw [xRen_xRen hinv.left] at h₀
+      simpa only [xRen_append, xRen_cons, XItem.ren] using h₀
+    have hlen₀ : (xFrameList (xRen σ Λ₁)).length = (xFrameList Γ₁).length := by
+      rw [xFrameList_xRen, length_xRen, hlen', xFrameList_xRen, length_xRen]
+    obtain ⟨N, hN⟩ := hdisc hn' hc' hl' _ _ τ _ _ hΔ₀ hlen₀
+    -- and the discardability renamed forward again
+    have hN' := xDiscardable_ren hinv hN
+    rw [xRen_xRen hinv.right, xRen_xRen hinv.right, Term.subst_ren_ren hinv.right,
+      Val.isubst_ren_ren hinv.right] at hN'
+    exact ⟨_, hN'⟩
   · intro p hp
     rw [xDed_xRen] at hp
     obtain ⟨p₀, hp₀, rfl⟩ := hp
@@ -1558,13 +1553,13 @@ theorem xTermSide_ren (hinv : RenInv ρ σ)
     exact xTermSide_context₂_ren (r := r) hinv d hproper (by rw [hl, hr]; exact hRmem) hmgu
       hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone
   | @context₁ Γ₁ Γ₂ Δ₁ Δ₂ Δ₃ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
     have hl : l.subst ρ.toSubst = l :=
       Term.subst_ren_eq_self fun p hp => hR _ hRmem p (Finset.mem_union_left _ hp)
     have hr' : r.subst ρ.toSubst = r :=
       Term.subst_ren_eq_self fun p hp => hR _ hRmem p (Finset.mem_union_right _ hp)
     exact xTermSide_context₁_ren (r := r) hinv d hproper (by rw [hl, hr']; exact hRmem) hmgu hr
-      hrules hsame hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen
+      hrules hsame hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen
 
 end SideRen
 
@@ -1603,8 +1598,8 @@ theorem ncard_xSt_le_of_phase (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S
       hok.strat hX₀).pre.st (Nat.le_add_right _ _)
   | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
     exact ncard_xSt_le_context₂ d hR hRmem hrules hmgu
-  | context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg hsuppl
-      hadded hzone hcut hlen =>
+  | context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hsuppl
+      hpol hdisc hzone hcut hlen =>
     exact ncard_xSt_le_context₁ d hR hRmem hrules hmgu
 
 section StClauseEq
@@ -1621,9 +1616,10 @@ the hypothesis is contradictory there. `Relate` never raises the size anyway. An
 insertion**: the first two make each `tᵢ` an instance of `lᵢ`, the convention then puts the
 unifier's support inside `var(l₁,…,lₙ)` so that it fixes everything the system had, and then the
 block's constraints ask for terms the system already has and the only term the step can add is the
-value of the one rule `Context-1` derives. That rule is then either still there at the phase's end —
-and `hadded` says it was in the system to begin with — or gone, and then nothing carries that value
-(`XStBut`, `xSt_subset_of_xStBut`). -/
+value of the one rule `Context-1` derives. A rule carrying that value at the phase's end is then an
+old rule's image, clause (3) having removed the added one first
+(`exists_rules_context₁_of_policy_noUnif`), so the value was in the system to begin with — or no
+rule carries it, and then nothing does (`XStBut`, `xSt_subset_of_xStBut`). -/
 theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
     (hside : XTermSide R i Γ Θ Δ Δ') (hok : XSysOk Γ) (hresΓ : XPreResolved Γ)
     (hoktgt : XSysOk Θ) (hconv : XPhaseResvd R Z Θ Δ Δ') (hphase : XPreStar Θ Δ)
@@ -1687,7 +1683,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
     exact le_trans htail.pre.st (Set.ncard_le_ncard
       (xSt_subset_of_block₂ d hμ hrules hunif) (xSt_finite (Γ₁ ++ Γ₂) i))
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
     -- the same two components, read at the phase's end, which is where this rule's fourth is read
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
       (B := d.block₁ Ys rcp rcp' r) (xs := xs)
@@ -1697,13 +1693,22 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
       have h1 := xNarr_le_of_context₁ (R := R) (i := i) d Ys rcp rcp' hr hnorm
       have h2 := htail.pre.narr
       omega
+    have hpull : ∃ ν : Subst S α α, ∀ (υ : S.Srt) (M : Term S α υ) (v : Val S α ι υ),
+        XRule Δ' M v → XNormBased R Δ' v →
+        ∃ (M₁ : Term S α υ) (v₁ : Val S α ι υ), XRule (Γ₁ ++ Γ₂) M₁ v₁ ∧
+          XNormBased R (Γ₁ ++ Γ₂) v₁ ∧ v i = (v₁ i).subst (compSo μ ν) := by
+      have h2 : xNarr R Δ i ≤ xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+          ++ xRecordsFo xs μ) i :=
+        (xTermPreStep_of_preStar i hR hoktgt.wf hoktgt.strat hoktgt.nps hphase).pre.narr
+      have h3 : xNarr R Δ' i ≤ xNarr R Δ i :=
+        (xTermPre_of_discardStar (R := R) (i := i) hdis).narr
+      exact exists_pull_context₁ i hR d hproper
+        (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) hnarrstep hoktgt.wf hoktgt.strat
+        hoktgt.nps hphase (by omega) hpol (hdisc hnarr hc hl)
     have hs : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars := by
       rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif
-          (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) hnarrstep
-          (know_of_context₁ d (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq)
-            (hadded hnarr hc hl))
-          hoktgt.wf hoktgt.strat hoktgt.nps (hphase.toPrioStar.trans hdis.toPrioStar)
-          (by omega) hnmatch) with hs | hlt
+          (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) hnarrstep hpull hnmatch)
+        with hs | hlt
       · exact hs
       · exfalso
         have h3 := htail.pre.nres
@@ -1732,35 +1737,22 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
     obtain ⟨ρ₀, ρ, σ, V', hrun, hok', hinv, hagree⟩ :=
       exists_noUnif_data i hoktgt.wf hphase hnresmid hded0 hresΓ
     have hB' := (hB.noUnifStar hrun).discardStar hdis
-    -- either the rule the step added is still there, and it was there before, or it is gone
+    -- either a rule carries the added rule's value at the end — an old rule's image, whose value
+    -- the unifier fixes — or none does
     by_cases hsome : ∃ M : Term S α τ₀, XItem.know M (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Δ'
     · obtain ⟨M, hM⟩ := hsome
-      obtain ⟨M₀, hr₀, rfl⟩ :=
-        exists_know_of_noUnifStar hrun (mem_know_of_discardStar hdis hM)
+      obtain ⟨M₀, v₀, hv₀, -, hveq⟩ :=
+        exists_rules_context₁_of_policy_noUnif d hproper hrun hpol (hdisc hnarr hc hl) τ₀ M _ hM
       have hold : Term.subterms ((Val.isubst (diag μ) (fun _ : ι => r)) i) ⊆ xSt (Γ₁ ++ Γ₂) i := by
-        rcases mem_know_of_mem_block₁ d hr₀ with ⟨v₀, hv₀, hveq⟩ | heq
-        · -- it is an old rule's value, which the unifier fixes
-          intro w hw
-          have hfix : Val.isubst (diag μ) v₀ = v₀ :=
-            Val.isubst_diag_eq_self fun z hz => hμ z
-              (mem_xVars_of_mem_xValVars (Set.mem_biUnion hv₀ hz))
-          rw [hveq, hfix] at hw
-          have hmem : (⟨τ₀, v₀ i⟩ : STerm S α) ∈ xSt (Γ₁ ++ Γ₂) i :=
-            mem_xSt_of_mem_measVals hv₀
-              (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
-          exact mem_xSt_of_mem_subterms hmem hw
-        · -- it is the rule the step added, and `hadded` says the system had it already
-          rw [XItem.substFo] at heq
-          simp only [XItem.know.injEq] at heq
-          obtain ⟨-, hMM, -⟩ := heq
-          obtain rfl := eq_of_heq hMM
-          have hGamma := hadded hnarr hc hl ρ₀ Term.idSubst (by rwa [isubst_diag_id])
-          intro w hw
-          have hmem : (⟨τ₀, (Val.isubst (diag μ) (fun _ : ι => r)) i⟩ : STerm S α) ∈
-              xSt (Γ₁ ++ Γ₂) i :=
-            mem_xSt_of_mem_measVals hGamma
-              (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
-          exact mem_xSt_of_mem_subterms hmem hw
+        intro w hw
+        have hfix : Val.isubst (diag μ) v₀ = v₀ :=
+          Val.isubst_diag_eq_self fun z hz => hμ z
+            (mem_xVars_of_mem_xValVars (Set.mem_biUnion hv₀ hz))
+        rw [hveq, hfix] at hw
+        have hmem : (⟨τ₀, v₀ i⟩ : STerm S α) ∈ xSt (Γ₁ ++ Γ₂) i :=
+          mem_xSt_of_mem_measVals hv₀
+            (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+        exact mem_xSt_of_mem_subterms hmem hw
       exact Set.ncard_le_ncard (xSt_subset_of_xStBut_of_old hB' hold) (xSt_finite (Γ₁ ++ Γ₂) i)
     · exact Set.ncard_le_ncard
         (xSt_subset_of_xStBut hB' (fun M hM => hsome ⟨M, hM⟩)) (xSt_finite (Γ₁ ++ Γ₂) i)
@@ -2013,7 +2005,7 @@ theorem le_of_termRun (i : ι) (hR : R.Finite) {m n : ℕ} {Γ Λ : XSystem S α
       exact ⟨le_trans htail.pre.narr (xNarr_le_of_context₂ d Ys rcp ctx' hnorm),
         le_of_eq (htail.pre.c.trans (cCount_context₂ d Ys rcp ctx' μ xs))⟩
     | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-        hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+        hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
       have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
         (B := d.block₁ Ys rcp rcp' r) (xs := xs)
         (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif

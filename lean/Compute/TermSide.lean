@@ -268,11 +268,12 @@ theorem xTermSide_context₁_of_prem {R : Rules S α} (i : ι) {Γ₁ Γ₂ Δ �
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hprem : XContext₁Prem R Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
-    (hadded : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
-      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) → ∀ ρ₁ ν₁ : Subst S α α,
-      XItem.know ((d.ctx.subst rcp').subst ρ₁)
-          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
-      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+    (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+      ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+        Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+        ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
     (hcut : XDiscardStep Δ Δ'')
     (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
       (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
@@ -282,8 +283,8 @@ theorem xTermSide_context₁_of_prem {R : Rules S α} (i : ι) {Γ₁ Γ₂ Δ �
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
   xTermSide_context₁_of_rule i d hprem.hproper hprem.hR hprem.hr hprem.hrules hprem.hsame
     hprem.hunif hprem.hsupp hprem.hxs hprem.hqfresh
-    (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc)))
-    (fun p hp q hq => (hprem.hμimg p hp q hq).1) hprem.hmgu hprem.hμfix hadded hzone hcut hlen
+    (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))) hprem.hmgu hprem.hμfix hpol hdisc hzone
+    hcut hlen
 
 end ContextSide
 

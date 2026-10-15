@@ -1523,15 +1523,8 @@ theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ :
       unfold ctx₁End
       split
       · split
-        · split
-          case isTrue => simp [Ver.silent]
-          case isFalse =>
-            split
-            case isTrue => exact hrec _ _
-            case isFalse => simp [Ver.silent]
-        · split
-          case isTrue => exact hrec _ _
-          case isFalse => simp [Ver.silent]
+        · exact hrec _ _
+        · simp [Ver.silent]
       · exact hrec _ _
 
 /-- **The induction**: a literal chain of `n` phases to a resolved system, from a system of a list

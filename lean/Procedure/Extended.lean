@@ -2554,6 +2554,44 @@ theorem xFrameList_eq_of_dropSlack_eq {Γ Γ' : XSystem S α ι}
     (h : xDropSlack Γ = xDropSlack Γ') : xFrameList Γ = xFrameList Γ' := by
   rw [xFrameList_eq_filter_dropSlack, xFrameList_eq_filter_dropSlack, h]
 
+theorem xFrameList_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xFrameList (xSubstFo μ Γ) = xSubstFo μ (xFrameList Γ) := by
+  rw [xFrameList, xFrameList, xSubstFo, xSubstFo, List.filter_map]
+  congr 1
+  exact List.filter_congr fun it _ => by cases it <;> rfl
+
+theorem xFrameList_subset {Γ : XSystem S α ι} : xFrameList Γ ⊆ Γ :=
+  fun _ h => List.mem_of_mem_filter h
+
+/-- An environment rule is a frame item. -/
+theorem mem_xFrameList_of_know {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (h : XItem.know M t ∈ Γ) : XItem.know M t ∈ xFrameList Γ :=
+  List.mem_filter.mpr ⟨h, rfl⟩
+
+/-- **A cut of the frame list is a cut of the system**: an item of the frame list splits the system
+at a frame item with the two halves' frame lists the two sides. -/
+theorem exists_cut_of_frameList_eq {it : XItem S α ι} (hit : it.isFrame = true) :
+    ∀ {Δ A B : XSystem S α ι}, xFrameList Δ = A ++ it :: B →
+      ∃ Λ₁ Λ₂ : XSystem S α ι, Δ = Λ₁ ++ it :: Λ₂ ∧ xFrameList Λ₁ = A ∧ xFrameList Λ₂ = B
+  | [], _, _, h => by simp [xFrameList] at h
+  | jt :: Δ, A, B, h => by
+    by_cases hs : jt.isFrame = true
+    · rw [xFrameList_cons_frame hs] at h
+      cases A with
+      | nil =>
+        rw [List.nil_append, List.cons.injEq] at h
+        obtain ⟨rfl, h⟩ := h
+        exact ⟨[], Δ, rfl, rfl, h⟩
+      | cons a A =>
+        rw [List.cons_append, List.cons.injEq] at h
+        obtain ⟨rfl, h⟩ := h
+        obtain ⟨Λ₁, Λ₂, rfl, h₁, h₂⟩ := exists_cut_of_frameList_eq hit h
+        exact ⟨jt :: Λ₁, Λ₂, rfl, by rw [xFrameList_cons_frame hs, h₁], h₂⟩
+    · rw [Bool.not_eq_true] at hs
+      rw [xFrameList_cons_not_frame hs] at h
+      obtain ⟨Λ₁, Λ₂, rfl, h₁, h₂⟩ := exists_cut_of_frameList_eq hit h
+      exact ⟨jt :: Λ₁, Λ₂, rfl, by rw [xFrameList_cons_not_frame hs, h₁], h₂⟩
+
 /-- **And a frame item is pinned by its position in the frame list**: two cuts of one system at
 frame items with as many frame items before them are the same cut. -/
 theorem cut_unique_frame {it it' : XItem S α ι} (hit : it.isFrame = true)
