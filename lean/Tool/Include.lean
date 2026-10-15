@@ -682,6 +682,14 @@ theorem sep_leafSys (hsep : ∀ p ∈ xValVars Λ, p ∉ xIntro Λ) :
     exact absurd (lt_leafBase_of_mem_leaf (P := P) (Γ' := Γ') (mem_xVars_of_mem_xValVars hp))
       (Nat.not_lt.mpr (leafEqns_binders_ge hP he' rfl p hpe))
 
+/-- **The kinds test holds at the tested system**: it is well formed, pre-resolved, and its kinds
+are separated (`kindsTest_of_wf`). So the leaf test never stops there. -/
+theorem kindsTest_leafSys {E R : Rules sig var} (hwf : XSysWF Λ) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (hres : XResolved E R Λ) (hsep : ∀ p ∈ xValVars Λ, p ∉ xIntro Λ) :
+    kindsTest (leafSys Λ P Γ') = true :=
+  kindsTest_of_wf (xSysWF_leafSys hP hwf hPok) (xResolved_leafSys hP hres).pre
+    (sep_leafSys hP hsep)
+
 /-- **A constraint's or resolved variable of the leaf is a second-order variable of the tested
 system.** -/
 theorem mem_xSoVars_leafSys (hsep : ∀ p ∈ xValVars Λ, p ∉ xIntro Λ) {p : Sigma var}
@@ -751,7 +759,8 @@ constants new in the other system too — read as a solution of the other system
 equation holding under it in that system's frame, the leaf's own equations and the pending ones
 tested apart. `some false` records a failure of the solution test or at one of the leaf's own
 equations — a refutation (`Tool/Refute.lean`); `none` an oracle out of fuel, or a failure at a
-pending equation, which the development does not yet turn into one. -/
+pending equation, which the development does not yet turn into one. The kinds test never fails at a
+leaf of the search (`kindsTest_leaf`). -/
 def leafIncl? (fuel : ℕ) (E : List (Rule sig var)) (Γ' : CSystem sig var Unit)
     (W : ∀ τ : sig.Srt, var τ → var τ) (Λ P : XSystem sig var Unit) : Option Bool :=
   if hk : kindsTest (leafSys Λ P Γ') = true then
@@ -853,6 +862,17 @@ def includeTest? (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermProp
   | none => none
   | some ls => optAll ls fun x =>
       leafIncl? fuel R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀) x.1.1 x.1.2
+
+/-- **At every leaf of the search the kinds test passes**, the leaf being reached by a standard
+derivation from a well-formed encoding. -/
+theorem kindsTest_leaf (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (RuleList.toRules R₀))
+    {fuel : ℕ} {Λ P : XSystem sig var Unit}
+    (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
+    (htest : resolvedTest? fuel R₀ R₀ Λ = some true) (hPok : ∀ e ∈ P, PendOk Λ e) :
+    kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true :=
+  have hokΛ : XSysOk Λ := (inclOk Γ₀ Γ₂ hwf).stdStar hder
+  kindsTest_leafSys (fun e he => (hPok e he).isEqn) hokΛ.wf hPok
+    (resolved_of_test hconf htest) hokΛ.sep
 
 end Search
 

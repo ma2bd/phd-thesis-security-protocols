@@ -1336,7 +1336,8 @@ ancestor, not of the leaf, so neither `phiOk` at the leaf nor the forward half a
 it; what would is the reverse replay (the search's path from the poorer twin replayed at the richer
 one, where the equation is a genuine equation of a system a standard derivation reaches), or the
 patching of the leaf's canonical solution to a weak solution of `Δ₁`. The leaf test reports such a
-failure as `none`. **7e**
+failure as `none`; it is, with the oracle's fuel, the only source of one, the kinds test being a
+theorem at every leaf (`kindsTest_of_wf`, `kindsTest_leaf`). **7e**
 `decideEquiv`: the total search over the tree 7b prunes, visiting every resolved leaf, with the
 verdict's two theorems — `refuted` is a refutation of inclusion (5b's forward half, or the canonical
 solution's failure), `included` is inclusion (7a–7c) — and S-equivalence as the two inclusions;

@@ -87,23 +87,26 @@ theorem lt_bound_of_mem_rules {Γ : XSystem sig var Unit} {E : List (Rule sig va
 
 /-! ## The pairing, read off the system -/
 
+/-- The variable a constraint deduces, read off one item: the item is the constraint of `z` and
+asks for a variable. -/
+def dedOfItem (z : ℕ) : XItem sig var Unit → Option ℕ
+  | .ded X t => if X = z then (match t () with | .var y => some y | .app .. => none) else none
+  | _ => none
+
 /-- The variable a constraint deduces, if this is a constraint's own variable. -/
-def dedOf (Γ : XSystem sig var Unit) (z : ℕ) : Option ℕ :=
-  Γ.findSome? fun it =>
-    match it with
-    | .ded X t => if X = z then (match t () with | .var y => some y | .app .. => none) else none
-    | _ => none
+def dedOf (Γ : XSystem sig var Unit) (z : ℕ) : Option ℕ := Γ.findSome? (dedOfItem z)
 
 /-- **The pairing of `FreshConsts.paired`**: a constraint's variable goes to the variable it
 deduces, and everything else to itself. -/
 def rep (Γ : XSystem sig var Unit) (z : ℕ) : ℕ := (dedOf Γ z).getD z
 
-/-- And its inverse: the constraint that asks for this variable, if there is one. -/
-def soOf (Γ : XSystem sig var Unit) (z : ℕ) : ℕ :=
-  (Γ.findSome? fun it =>
-    match it with
-    | .ded X t => (match t () with | .var y => if y = z then some X else none | .app .. => none)
-    | _ => none).getD z
+/-- The constraint asking for `z`, read off one item. -/
+def soOfItem (z : ℕ) : XItem sig var Unit → Option ℕ
+  | .ded X t => (match t () with | .var y => if y = z then some X else none | .app .. => none)
+  | _ => none
+
+/-- And the pairing's inverse: the constraint that asks for this variable, if there is one. -/
+def soOf (Γ : XSystem sig var Unit) (z : ℕ) : ℕ := (Γ.findSome? (soOfItem z)).getD z
 
 /-! ## The constants and the two inverses -/
 
@@ -309,6 +312,202 @@ theorem kindsTest_ded {Γ : XSystem sig var Unit} (h : kindsTest Γ = true) (τ 
   rw [kindsTest, Bool.and_eq_true, Bool.and_eq_true] at h
   have := List.all_eq_true.mp h.2 _ hmem
   simpa using this
+
+/-! ### The test holds at every well-formed, pre-resolved system with separated kinds
+
+The three conditions are not assumptions about the input: at a system a standard derivation reaches
+— well formed, pre-resolved, its kinds separated — each is a theorem, so a leaf of the search never
+fails the test (`kindsTest_of_wf`). The scans `dedOf` and `soOf` find what they look for because a
+well-formed system binds each variable once and a pre-resolved one asks for each variable once.
+-/
+
+section KindsOfWF
+
+/-- Two distinct members of a list sit at two positions, in one order or the other. -/
+theorem exists_dec_pair {β : Type} {l : List β} {a b : β} (ha : a ∈ l) (hb : b ∈ l)
+    (hne : a ≠ b) :
+    ∃ l₁ l₂ l₃ : List β, l = l₁ ++ a :: (l₂ ++ b :: l₃) ∨ l = l₁ ++ b :: (l₂ ++ a :: l₃) := by
+  induction l with
+  | nil => exact absurd ha List.not_mem_nil
+  | cons x xs ih =>
+    rcases List.mem_cons.mp ha with rfl | ha'
+    · have hb' : b ∈ xs := (List.mem_cons.mp hb).resolve_left (Ne.symm hne)
+      obtain ⟨l₂, l₃, hdec⟩ := List.append_of_mem hb'
+      exact ⟨[], l₂, l₃, Or.inl (by rw [hdec]; rfl)⟩
+    · rcases List.mem_cons.mp hb with rfl | hb'
+      · obtain ⟨l₂, l₃, hdec⟩ := List.append_of_mem ha'
+        exact ⟨[], l₂, l₃, Or.inr (by rw [hdec]; rfl)⟩
+      · obtain ⟨l₁, l₂, l₃, h | h⟩ := ih ha' hb'
+        · exact ⟨x :: l₁, l₂, l₃, Or.inl (by rw [h]; rfl)⟩
+        · exact ⟨x :: l₁, l₂, l₃, Or.inr (by rw [h]; rfl)⟩
+
+/-- **A well-formed system has one constraint per second-order variable.** -/
+theorem ded_unique {Γ : XSystem sig var Unit} (hwf : XSysWF Γ) {X : ℕ}
+    {t t' : Val sig var Unit ()} (h₁ : XItem.ded X t ∈ Γ) (h₂ : XItem.ded X t' ∈ Γ) : t = t' := by
+  by_contra hne
+  have hne' : (XItem.ded X t : XItem sig var Unit) ≠ XItem.ded X t' := fun he => by
+    simp only [XItem.ded.injEq, heq_eq_eq, true_and] at he
+    exact hne he
+  obtain ⟨l₁, l₂, l₃, hdec | hdec⟩ := exists_dec_pair h₁ h₂ hne'
+  · exact hwf.intro_ne hdec (p := ⟨(), X⟩) (by simp) (by simp)
+  · exact hwf.intro_ne hdec (p := ⟨(), X⟩) (by simp) (by simp)
+
+/-- **A pre-resolved system asks for each variable once.** -/
+theorem covered_unique {Γ : XSystem sig var Unit} (hpre : XPreResolved Γ) {X X' y : ℕ}
+    (h₁ : (XItem.ded X (fun _ : Unit => (Term.var y : Term sig var ())) : XItem sig var Unit) ∈ Γ)
+    (h₂ : (XItem.ded X' (fun _ : Unit => (Term.var y : Term sig var ())) :
+      XItem sig var Unit) ∈ Γ) :
+    X = X' := by
+  by_contra hne
+  have hne' : (XItem.ded X (fun _ : Unit => (Term.var y : Term sig var ())) : XItem sig var Unit) ≠
+      XItem.ded X' (fun _ : Unit => (Term.var y : Term sig var ())) := fun he => by
+    simp only [XItem.ded.injEq, heq_eq_eq, true_and, and_true] at he
+    exact hne he
+  have hcov : ∀ Z : ℕ, (⟨(), y⟩ : Sigma var) ∈
+      XItem.covered (XItem.ded Z (fun _ : Unit => (Term.var y : Term sig var ()))) := fun Z =>
+    Set.mem_iUnion.mpr ⟨(), by simp⟩
+  obtain ⟨l₁, l₂, l₃, hdec | hdec⟩ := exists_dec_pair h₁ h₂ hne'
+  · exact Set.disjoint_left.mp (hpre.disj _ _ _ _ _ hdec) (hcov X) (hcov X')
+  · exact Set.disjoint_left.mp (hpre.disj _ _ _ _ _ hdec) (hcov X') (hcov X)
+
+/-- The scan finds nothing for a variable no constraint has. -/
+theorem dedOf_eq_none {Γ : XSystem sig var Unit} {z : ℕ}
+    (h : (⟨(), z⟩ : Sigma var) ∉ xDed Γ) : dedOf Γ z = none := by
+  rw [dedOf, List.findSome?_eq_none_iff]
+  intro it hit
+  cases it with
+  | @ded τ X t =>
+    cases τ
+    simp only [dedOfItem]
+    split
+    · rename_i hX
+      exact absurd (List.mem_map.mpr ⟨_, hit, by rw [hX]; rfl⟩) h
+    · rfl
+  | _ => rfl
+
+/-- And finds the variable a constraint asks for. -/
+theorem dedOf_eq_some {Γ : XSystem sig var Unit} (hwf : XSysWF Γ) {X y : ℕ}
+    (h : (XItem.ded X (fun _ : Unit => (Term.var y : Term sig var ())) : XItem sig var Unit) ∈ Γ) :
+    dedOf Γ X = some y := by
+  have hsome : (dedOf Γ X).isSome = true := by
+    rw [dedOf, List.findSome?_isSome_iff]
+    exact ⟨_, h, by simp [dedOfItem]⟩
+  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp hsome
+  rw [hb]
+  rw [dedOf] at hb
+  obtain ⟨a, ha, hfa⟩ := List.exists_of_findSome?_eq_some hb
+  cases a with
+  | @ded τ X' t' =>
+    cases τ
+    simp only [dedOfItem] at hfa
+    split at hfa
+    · rename_i hX'
+      subst hX'
+      split at hfa
+      · rename_i y' ht'
+        rw [Option.some.injEq] at hfa
+        subst hfa
+        have ht : t' = fun _ => Term.var y' := funext fun i => by cases i; exact ht'
+        subst ht
+        have := congrFun (ded_unique hwf ha h) ()
+        rw [Term.var.injEq] at this
+        rw [this]
+      · cases hfa
+    · cases hfa
+  | _ => cases hfa
+
+/-- The scan back finds the constraint asking for a variable. -/
+theorem soOf_eq_of_mem {Γ : XSystem sig var Unit} (hpre : XPreResolved Γ) {X y : ℕ}
+    (h : (XItem.ded X (fun _ : Unit => (Term.var y : Term sig var ())) : XItem sig var Unit) ∈ Γ) :
+    soOf Γ y = X := by
+  rw [soOf]
+  have hsome : (Γ.findSome? (soOfItem y)).isSome = true := by
+    rw [List.findSome?_isSome_iff]
+    exact ⟨_, h, by simp [soOfItem]⟩
+  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp hsome
+  rw [hb, Option.getD_some]
+  obtain ⟨a, ha, hfa⟩ := List.exists_of_findSome?_eq_some hb
+  cases a with
+  | @ded τ X' t' =>
+    cases τ
+    simp only [soOfItem] at hfa
+    split at hfa
+    · rename_i y' ht'
+      split at hfa
+      · rename_i hy
+        subst hy
+        rw [Option.some.injEq] at hfa
+        subst hfa
+        have ht : t' = fun _ => Term.var y' := funext fun i => by cases i; exact ht'
+        subst ht
+        exact covered_unique hpre ha h
+      · cases hfa
+    · cases hfa
+  | _ => cases hfa
+
+/-- And leaves alone a variable no constraint asks for. -/
+theorem soOf_eq_self {Γ : XSystem sig var Unit} {z : ℕ}
+    (h : ∀ X : ℕ, (XItem.ded X (fun _ : Unit => (Term.var z : Term sig var ())) :
+      XItem sig var Unit) ∉ Γ) : soOf Γ z = z := by
+  rw [soOf, List.findSome?_eq_none_iff.mpr ?_, Option.getD_none]
+  intro it hit
+  cases it with
+  | @ded τ X t =>
+    cases τ
+    simp only [soOfItem]
+    split
+    · rename_i y hy
+      split
+      · rename_i hyz
+        subst hyz
+        have ht : t = fun _ => Term.var y := funext fun i => by cases i; exact hy
+        subst ht
+        exact absurd hit (h X)
+      · rfl
+    · rfl
+  | _ => rfl
+
+/-- **The kinds test holds at every well-formed, pre-resolved system whose kinds are separated.** -/
+theorem kindsTest_of_wf {Γ : XSystem sig var Unit} (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) : kindsTest Γ = true := by
+  rw [kindsTest, Bool.and_eq_true, Bool.and_eq_true]
+  refine ⟨⟨decide_eq_true fun p hp => ?_, decide_eq_true fun p hp => ?_⟩,
+    List.all_eq_true.mpr fun it hit => ?_⟩
+  · obtain ⟨τ, n⟩ := p
+    cases τ
+    have hp' := mem_xValVarsFinset_iff.mp hp
+    have hnd : (⟨(), n⟩ : Sigma var) ∉ xDed Γ := fun hc =>
+      hsep _ hp' (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))
+    change rep Γ n = n
+    rw [rep, dedOf_eq_none hnd]
+    rfl
+  · obtain ⟨τ, n⟩ := p
+    cases τ
+    obtain ⟨-, hp2⟩ := mem_xSoVarsFinset.mp hp
+    change soOf Γ (rep Γ n) = n
+    by_cases hd : (⟨(), n⟩ : Sigma var) ∈ xDed Γ
+    · obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hd
+      cases it with
+      | @ded τ X t =>
+        cases τ
+        simp only [XItem.dedVar, Option.some.injEq, Sigma.mk.injEq, heq_eq_eq, true_and] at hdv
+        subst hdv
+        obtain ⟨y, rfl⟩ := hpre.varRhs _ hit
+        rw [rep, dedOf_eq_some hwf hit, Option.getD_some, soOf_eq_of_mem hpre hit]
+      | _ => cases hdv
+    · rw [rep, dedOf_eq_none hd, Option.getD_none]
+      refine soOf_eq_self fun X hX => hp2 ?_
+      exact Set.mem_biUnion hX (Set.mem_iUnion.mpr ⟨(), by simp⟩)
+  · cases it with
+    | @ded τ X t =>
+      cases τ
+      obtain ⟨y, rfl⟩ := hpre.varRhs _ hit
+      change (rep Γ X == y) = true
+      rw [rep, dedOf_eq_some hwf hit, Option.getD_some]
+      exact beq_self_eq_true _
+    | _ => rfl
+
+end KindsOfWF
 
 /-- **The construction, from the test alone** — which is what the tool has: a system in hand and a
 decision about it, not the thesis' standing assumptions. -/

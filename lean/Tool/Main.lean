@@ -158,10 +158,10 @@ def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
                   "includeTest, Tool.not_sEquiv_of_includeTest) — under the chapter's own " ++
                   "hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
               | _, _ =>
-                "The inclusion test could not conclude: the rewriting oracle ran dry, a leaf's " ++
-                  "kinds were not separated, or a pending equation — one the pruning dropped " ++
-                  "at a twin of an ancestor of the leaf — failed, which the development does " ++
-                  "not yet turn into a refutation"
+                "The inclusion test could not conclude: the rewriting oracle ran dry, or a " ++
+                  "pending equation — one the pruning dropped at a twin of an ancestor of the " ++
+                  "leaf — failed, which the development does not yet turn into a refutation " ++
+                  "(the kinds test never fails at a leaf: Tool.kindsTest_leaf)"
             else
               "The inclusion test asks both systems to be positive — no disequality — which " ++
                 "is where the backward half spends positivity, and one of them is not"
