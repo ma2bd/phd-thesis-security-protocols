@@ -493,6 +493,114 @@ theorem exists_lit_of_xStdEnum {fuel : Nat} {R₀ : RuleList S α} {Γ₀ Λ : X
 
 end Lit
 
+/-! ## The equations a replay tracks
+
+A replay drops items: the poorer twin of a step's target has the poorer source's items where the
+richer had the richer source's. The equations it drops are not lost to the account the inclusion
+verdict keeps (`PLAN-TOOL.md`, layer 7, fact 3): every equation of the richer target is either an
+equation of the poorer twin or the image, under the records the step added, of an equation the
+richer *source* had and the poorer had not — and under an assignment that absorbs those records
+(`XAbsorbs`), the image and the original substitute to the same item. Composed along a chain
+(`XEqnTrack.trans`, with `xAbsorbs_of_xMainStep` and the runs' to carry the absorption back), that
+reads every equation of the richer chain's end as one of the poorer end's or as one of the richer
+start's extras — the **pending equations** the search carries from a pruned phase. -/
+
+section EqnTrack
+
+/-- **Every equation of `Θ` is one of `Θ'`, or reads — under an assignment absorbing `Θ`'s
+records — as an equation of `Δ` that `Γ` has not.** `Θ'` and `Θ` are the poorer and richer
+targets, `Γ` and `Δ` the poorer and richer sources. -/
+def XEqnTrack (Γ Δ Θ' Θ : XSystem S α ι) : Prop :=
+  ∀ rc : Subst S α α, XAbsorbs rc Θ → ∀ e ∈ Θ, XItem.IsEqn e →
+    e ∈ Θ' ∨ ∃ e₀ ∈ Δ, XItem.IsEqn e₀ ∧ e₀ ∉ Γ ∧ XItem.substSo rc e = XItem.substSo rc e₀
+
+theorem XEqnTrack.refl (Γ Δ : XSystem S α ι) : XEqnTrack Γ Δ Γ Δ := fun _ _ e he heqn => by
+  by_cases h : e ∈ Γ
+  · exact Or.inl h
+  · exact Or.inr ⟨e, he, heqn, h, rfl⟩
+
+/-- **Composition**, the absorption carried back across the middle pair. -/
+theorem XEqnTrack.trans {G D T' T U' U : XSystem S α ι} (h₁ : XEqnTrack G D T' T)
+    (h₂ : XEqnTrack T' T U' U) (habs : ∀ rc : Subst S α α, XAbsorbs rc U → XAbsorbs rc T) :
+    XEqnTrack G D U' U := by
+  intro rc hrc e he heqn
+  rcases h₂ rc hrc e he heqn with h | ⟨e₁, he₁, heqn₁, hne₁, heq₁⟩
+  · exact Or.inl h
+  · rcases h₁ rc (habs rc hrc) e₁ he₁ heqn₁ with h | ⟨e₀, he₀, heqn₀, hne₀, heq₀⟩
+    · exact absurd h hne₁
+    · exact Or.inr ⟨e₀, he₀, heqn₀, hne₀, heq₁.trans heq₀⟩
+
+theorem XItem.IsEqn.of_substFo {μ : Subst S α α} {e : XItem S α ι}
+    (h : XItem.IsEqn (XItem.substFo μ e)) : XItem.IsEqn e := by
+  cases e <;> simp_all [XItem.substFo, XItem.IsEqn]
+
+theorem XItem.IsEqn.of_substSo {ρ : Subst S α α} {e : XItem S α ι}
+    (h : XItem.IsEqn (XItem.substSo ρ e)) : XItem.IsEqn e := by
+  cases e <;> simp_all [XItem.substSo, XItem.IsEqn]
+
+theorem XItem.IsEqn.substSo {ρ : Subst S α α} {e : XItem S α ι} (h : XItem.IsEqn e) :
+    XItem.IsEqn (XItem.substSo ρ e) := by
+  obtain ⟨Zs, υ, A, B, rfl⟩ := h.exists
+  trivial
+
+/-- A first-order substitution leaves an equation alone. -/
+theorem XItem.substFo_of_isEqn {μ : Subst S α α} {e : XItem S α ι} (h : XItem.IsEqn e) :
+    XItem.substFo μ e = e := by
+  obtain ⟨Zs, υ, A, B, rfl⟩ := h.exists
+  rfl
+
+section NarrowItem
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+
+theorem XItem.IsEqn.of_narrowItem {ρ : ElemRepl S α} {e : XItem S α ι}
+    (h : XItem.IsEqn (narrowItem ρ e)) : XItem.IsEqn e := by
+  cases e <;> simp_all [narrowItem, XItem.IsEqn]
+
+/-- And so does the replacement. -/
+theorem narrowItem_of_isEqn {ρ : ElemRepl S α} {e : XItem S α ι} (h : XItem.IsEqn e) :
+    narrowItem ρ e = e := by
+  obtain ⟨Zs, υ, A, B, rfl⟩ := h.exists
+  rfl
+
+end NarrowItem
+
+/-- **The tracking at a pair of mapped systems**: the two targets are the two sources' lists under
+one map `f`, with the same tail `E`; an equation of the richer list is either one of the poorer
+list or one of the richer source, `f` acts on equations as a substitution the assignment
+absorbs, and the poorer source's equations are in its list. -/
+theorem xEqnTrack_of_map_append {f : XItem S α ι → XItem S α ι} {L L' E Γ Δ : XSystem S α ι}
+    (hLΔ : ∀ e ∈ L', XItem.IsEqn e → e ∈ L ∨ e ∈ Δ)
+    (hΓL : ∀ e ∈ Γ, XItem.IsEqn e → e ∈ L)
+    (hfeqn : ∀ e : XItem S α ι, XItem.IsEqn (f e) → XItem.IsEqn e)
+    (hfe : ∀ rc : Subst S α α, XAbsorbs rc (L'.map f ++ E) → ∀ e ∈ L', XItem.IsEqn e →
+      XItem.substSo rc (f e) = XItem.substSo rc e) :
+    XEqnTrack Γ Δ (L.map f ++ E) (L'.map f ++ E) := by
+  intro rc hrc e he heqn
+  rcases List.mem_append.mp he with he | he
+  · obtain ⟨e₁, he₁, rfl⟩ := List.mem_map.mp he
+    have heqn₁ := hfeqn e₁ heqn
+    by_cases hL : e₁ ∈ L
+    · exact Or.inl (List.mem_append_left _ (List.mem_map.mpr ⟨e₁, hL, rfl⟩))
+    · rcases hLΔ e₁ he₁ heqn₁ with h | h
+      · exact absurd h hL
+      · exact Or.inr ⟨e₁, h, heqn₁, fun hc => hL (hΓL e₁ hc heqn₁), hfe rc hrc e₁ he₁ heqn₁⟩
+  · exact Or.inl (List.mem_append_right _ he)
+
+/-- The same with no tail. -/
+theorem xEqnTrack_of_map {f : XItem S α ι → XItem S α ι} {L L' Γ Δ : XSystem S α ι}
+    (hLΔ : ∀ e ∈ L', XItem.IsEqn e → e ∈ L ∨ e ∈ Δ)
+    (hΓL : ∀ e ∈ Γ, XItem.IsEqn e → e ∈ L)
+    (hfeqn : ∀ e : XItem S α ι, XItem.IsEqn (f e) → XItem.IsEqn e)
+    (hfe : ∀ rc : Subst S α α, XAbsorbs rc (L'.map f) → ∀ e ∈ L', XItem.IsEqn e →
+      XItem.substSo rc (f e) = XItem.substSo rc e) :
+    XEqnTrack Γ Δ (L.map f) (L'.map f) := by
+  have h := xEqnTrack_of_map_append (E := []) hLΔ hΓL hfeqn
+    (fun rc hrc => hfe rc (by rwa [List.append_nil] at hrc))
+  rwa [List.append_nil, List.append_nil] at h
+
+end EqnTrack
+
 /-! ## Replaying a literal step at a system with fewer normality conditions
 
 The stopping condition prunes a pre-resolved system the phase's source subsumes. What makes the
@@ -618,19 +726,36 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **`Discard` replays as a `Discard` step.** -/
 theorem xDiscardStep_subN {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ) (hstep : XDiscardStep Δ Θ) :
-    ∃ Θ' : XSystem S α ι, XDiscardStep Γ Θ' ∧ XSubN Θ' Θ := by
+    ∃ Θ' : XSystem S α ι, XDiscardStep Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   cases hstep with
   | @mk Δ₁ Δ₂ τ M N t hded hN hprec =>
     obtain ⟨A, B, hdec, hA, hB, hsub⟩ := h.split_cons rfl rfl
+    subst hdec
     have hdΓ : xDropSlack (A ++ XItem.know M t :: B)
-        = xDropSlack (Δ₁ ++ XItem.know M t :: Δ₂) := by
-      rw [← hdec, h.1]
+        = xDropSlack (Δ₁ ++ XItem.know M t :: Δ₂) := h.1
     have hfacts : xFactsSyn (A ++ B) = xFactsSyn (Δ₁ ++ Δ₂) :=
       xFactsC_congr hsub.1 Term.idSubst (dsubstVars S α ι)
-    refine ⟨A ++ XItem.eqn [] N M :: B, ?_, XSubN.cons_mid hA hB hsub.2 _⟩
-    rw [hdec]
-    exact XDiscardStep.mk (by rw [hfacts]; exact hded) (xRecipeOpen_congr hA.symm hN)
-      (xPrec_congr hdΓ.symm hprec)
+    refine ⟨A ++ XItem.eqn [] N M :: B, ?_, XSubN.cons_mid hA hB hsub.2 _, ?_⟩
+    · exact XDiscardStep.mk (by rw [hfacts]; exact hded) (xRecipeOpen_congr hA.symm hN)
+        (xPrec_congr hdΓ.symm hprec)
+    · intro rc _ e he heqn
+      simp only [List.mem_append, List.mem_cons] at he
+      rcases he with he | rfl | he
+      · by_cases hΓ : e ∈ A ++ XItem.know M t :: B
+        · simp only [List.mem_append, List.mem_cons] at hΓ
+          rcases hΓ with hΓ | rfl | hΓ
+          · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+          · exact (heqn : False).elim
+          · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+        · exact Or.inr ⟨e, by simp only [List.mem_append, List.mem_cons]; tauto, heqn, hΓ, rfl⟩
+      · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+      · by_cases hΓ : e ∈ A ++ XItem.know M t :: B
+        · simp only [List.mem_append, List.mem_cons] at hΓ
+          rcases hΓ with hΓ | rfl | hΓ
+          · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+          · exact (heqn : False).elim
+          · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+        · exact Or.inr ⟨e, by simp only [List.mem_append, List.mem_cons]; tauto, heqn, hΓ, rfl⟩
 
 variable [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [DecidableEq S.Srt] [Inhabited ι]
   [Fintype ι] [Subsingleton ι]
@@ -641,7 +766,7 @@ theorem stepDiscard_subsumesV {V : Set (Sigma α)} {Γ Δ Θ : XSystem S α ι}
     (h : XSubsumesV V Γ Δ) (hΘ : Θ ∈ stepDiscard Δ) :
     ∃ Θ' ∈ stepDiscard Γ, XSubsumesV V Θ' Θ := by
   obtain ⟨ρ, σ, hinv, hfix, hsub⟩ := h
-  obtain ⟨Θ'', hstep, hsub'⟩ := xDiscardStep_subN hsub (stepDiscard_discardStep hΘ)
+  obtain ⟨Θ'', hstep, hsub', -⟩ := xDiscardStep_subN hsub (stepDiscard_discardStep hΘ)
   have hstep' := xDiscardStep_ren hinv.symm hstep
   rw [xRen_xRen hinv.left] at hstep'
   exact ⟨xRen σ Θ'', stepDiscard_of_discardStep hstep',
@@ -943,16 +1068,22 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 minted is fresh there as it was at the richer one. -/
 theorem stepRelate_subN {fuel : Nat} {R₀ : RuleList S α} {Γ Δ Θ : XSystem S α ι}
     (h : XSubN Γ Δ) (hΘ : Θ ∈ stepRelate Δ) :
-    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   obtain ⟨τ, M, t, hit, rfl⟩ := exists_of_mem_stepRelate hΘ
-  refine ⟨_, mainCovered_relate (h.mem_of_not_slack hit rfl) fun hc => ?_, h.append_right _⟩
-  exact Fresh.fresh_notMem _ _ (mem_xVarsFinset.mpr (xVars_mono_of_subset h.subset hc))
+  refine ⟨_, mainCovered_relate (h.mem_of_not_slack hit rfl) fun hc => ?_, h.append_right _, ?_⟩
+  · exact Fresh.fresh_notMem _ _ (mem_xVarsFinset.mpr (xVars_mono_of_subset h.subset hc))
+  · intro rc _ e he heqn
+    rcases List.mem_append.mp he with he | he
+    · by_cases hΓ : e ∈ Γ
+      · exact Or.inl (List.mem_append_left _ hΓ)
+      · exact Or.inr ⟨e, he, heqn, hΓ, rfl⟩
+    · exact Or.inl (List.mem_append_right _ he)
 
 /-- **`Constrain` replays**: the same unifier at the transported position; the three tests are
 freshness conditions, read at the poorer system through the finite twins. -/
 theorem stepConstrain_subN [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S α}
     {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ) (hΘ : Θ ∈ stepConstrain fuel Δ) :
-    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   obtain ⟨Δ₁, Δ₂, τ, u, v, σ, rfl, hu, hintro, himgsol, hfosol, rfl⟩ :=
     exists_of_mem_stepConstrain hΘ
   obtain ⟨A, B, rfl, hA, hB, hsub⟩ := h.split_cons rfl rfl
@@ -961,7 +1092,24 @@ theorem stepConstrain_subN [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S α}
   refine ⟨_, mainCovered_constrain hu (unify_spec hu).1
     (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp)
     (fun p hp q hq => unify_img_not_mem_dom hu hp hq) ?_ ?_ ?_,
-    XSubN.of_map_append (XItem.isSlack_substFo _) hsub'.1 hsub'.2⟩
+    XSubN.of_map_append (XItem.isSlack_substFo _) hsub'.1 hsub'.2,
+    xEqnTrack_of_map_append (f := XItem.substFo (Assoc.toSubst σ))
+      (L := A ++ B ++ [XItem.norm u]) (L' := Δ₁ ++ Δ₂ ++ [XItem.norm u]) ?_ ?_
+      (fun _ he => XItem.IsEqn.of_substFo he)
+      (fun _ _ _ _ heqn => by rw [XItem.substFo_of_isEqn heqn])⟩
+  rotate_left 3
+  · intro e he heqn
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with (he | he) | rfl
+    · exact Or.inr (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inr (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact (heqn : False).elim
+  · intro e he heqn
+    simp only [List.mem_append, List.mem_cons] at he
+    rcases he with he | rfl | he
+    · simp only [List.mem_append, List.mem_cons]; tauto
+    · exact (heqn : False).elim
+    · simp only [List.mem_append, List.mem_cons]; tauto
   · exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr (xIntro_mono h.subset hc))
   · exact fun p hp q hq hc =>
       himgsol p hp q hq (mem_xSolvedFinset.mpr (xSolved_mono h.subset hc))
@@ -971,12 +1119,42 @@ theorem stepConstrain_subN [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S α}
 
 /-- **`Coalesce` replays**: two positions to transport and nothing to test. -/
 theorem stepCoalesce_subN {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ)
-    (hΘ : Θ ∈ stepCoalesce Δ) : ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ := by
+    (hΘ : Θ ∈ stepCoalesce Δ) :
+    ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   obtain ⟨Δ₁, Δ₂, Δ₃, τ, X₁, X₂, t, rfl, hne, rfl⟩ := exists_of_mem_stepCoalesce hΘ
   obtain ⟨A, B', rfl, hA, hB', -⟩ := h.split_cons rfl rfl
   obtain ⟨B, C, rfl, hB, hC⟩ :=
     exists_split_cons_of_dropSlack (A' := Δ₂) (B' := Δ₃) (it := XItem.ded X₂ t) hB' rfl
-  refine ⟨_, preCovered_coalesce hne, XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_⟩
+  refine ⟨_, preCovered_coalesce hne, XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_,
+    xEqnTrack_of_map (f := XItem.substSo (oneSubst X₂ (Term.var X₁)))
+      (L := A ++ XItem.ded X₁ t :: (B ++ XItem.solSo X₂ (Term.var X₁) :: C))
+      (L' := Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃)) ?_ ?_
+      (fun _ he => XItem.IsEqn.of_substSo he) ?_⟩
+  rotate_left 2
+  · intro e he heqn
+    refine Or.inr ?_
+    simp only [List.mem_append, List.mem_cons] at he ⊢
+    rcases he with he | rfl | he | rfl | he
+    · tauto
+    · exact (heqn : False).elim
+    · tauto
+    · exact (heqn : False).elim
+    · tauto
+  · intro e he heqn
+    simp only [List.mem_append, List.mem_cons] at he ⊢
+    rcases he with he | rfl | he | rfl | he
+    · tauto
+    · exact (heqn : False).elim
+    · tauto
+    · exact (heqn : False).elim
+    · tauto
+  · intro rc hrc e _ _
+    have hX : rc τ X₂ = (Term.var X₁).subst rc := by
+      have h' := hrc τ X₂ ((Term.var X₁).subst (oneSubst X₂ (Term.var X₁)))
+        (List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁),
+          by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩)
+      rwa [Term.subst_var, oneSubst_of_ne _ _ _ hne] at h'
+    rw [XItem.substSo_substSo, compSo_oneSubst_eq hX]
   · simp only [xDropSlack_append,
       xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.ded X₁ t) = false),
       xDropSlack_cons_slack (rfl : XItem.isSlack (XItem.solSo X₂ (Term.var X₁)) = true),
@@ -1006,21 +1184,62 @@ theorem stepCoalesce_subN {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN �
 /-- **`Imitate` replays**: the family it mints is fresh for the poorer system, whose variables are
 among the richer one's. -/
 theorem stepImitate_subN [Subsingleton ι] {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ)
-    (hΘ : Θ ∈ stepImitate Δ) : ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ := by
+    (hΘ : Θ ∈ stepImitate Δ) :
+    ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   obtain ⟨Δ₁, Δ₂, τ, X, f, hf, ts, hpub, hΔ, rfl⟩ := exists_of_mem_stepImitate hΘ
   obtain ⟨A, B, rfl, hA, hB, hsub⟩ := h.split_cons hΔ rfl
-  refine ⟨_, preCovered_imitate (Xs := freshFam (xVarsFinset Δ) fun i => S.argSort f i) hpub
-    (fun i hc => freshFam_notMem _ _ i (mem_xVarsFinset.mpr (xVars_mono_of_subset h.subset hc)))
-    (freshFam_inj _ _), ?_⟩
-  refine XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_
-  · exact (XSubN.block_mid hA hB hsub.2 _ _).1
-  · exact (XSubN.block_mid hA hB hsub.2 _ _).2
+  set Xs := freshFam (xVarsFinset Δ) fun i => S.argSort f i with hXs
+  have hXnot : (⟨τ, X⟩ : Sigma α) ∉ (Term.app f hf fun i => Term.var (Xs i)).varFinset := by
+    intro hc
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hc
+    obtain ⟨i, -, hi⟩ := hc
+    rw [Term.varFinset_var, Finset.mem_singleton] at hi
+    refine freshFam_notMem (fun i => S.argSort f i) (xVarsFinset Δ) i (mem_xVarsFinset.mpr ?_)
+    rw [← hi, hΔ]
+    exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _
+      (by simp only [xDed_append, mem_xDed_cons, Set.mem_union, XItem.dedVar]; tauto)))
+  refine ⟨_, preCovered_imitate (Xs := Xs) hpub
+    (fun i hc => freshFam_notMem (fun i => S.argSort f i) (xVarsFinset Δ) i
+      (mem_xVarsFinset.mpr (xVars_mono_of_subset h.subset hc)))
+    (freshFam_inj (fun i => S.argSort f i) (xVarsFinset Δ)),
+    XSubN.of_map (XItem.isSlack_substSo _)
+      (XSubN.block_mid hA hB hsub.2 _ _).1 (XSubN.block_mid hA hB hsub.2 _ _).2,
+    xEqnTrack_of_map (f := XItem.substSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))))
+      (L := A ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: B)
+      (L' := Δ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Δ₂) ?_ ?_
+      (fun _ he => XItem.IsEqn.of_substSo he) ?_⟩
+  · intro e he heqn
+    refine Or.inr ?_
+    rw [hΔ]
+    simp only [List.mem_append, List.mem_cons] at he ⊢
+    rcases he with (he | he) | rfl | he
+    · tauto
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp he
+      exact (heqn : False).elim
+    · exact (heqn : False).elim
+    · tauto
+  · intro e he heqn
+    simp only [List.mem_append, List.mem_cons] at he ⊢
+    rcases he with he | rfl | he
+    · tauto
+    · exact (heqn : False).elim
+    · tauto
+  · intro rc hrc e _ _
+    have hX : rc τ X = (Term.app f hf fun i => Term.var (Xs i)).subst rc := by
+      have h' := hrc τ X _ (List.mem_map.mpr
+        ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)),
+          by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩)
+      rwa [subst_oneSubst_self hXnot] at h'
+    rw [XItem.substSo_substSo, compSo_oneSubst_eq hX]
 
 /-- **`Project` replays**: the same unifier, the rule it reads being in the poorer system, and the
 tests read there — legality and coverage through the agreement away from the slack, freshness
 through the inclusion. -/
 theorem stepProject_subN [Subsingleton ι] {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ)
-    (hΘ : Θ ∈ stepProject fuel Δ) : ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ := by
+    (hΘ : Θ ∈ stepProject fuel Δ) :
+    ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   obtain ⟨Δ₁, Δ₂, τ, X, tX, M, t, σ, hΔ, hitR, happ, hu, hleg, hX, hcov, hintro, himgsol, hfosol,
     rfl⟩ := exists_of_mem_stepProject hΘ
   obtain ⟨A, B, rfl, hA, hB, hsub⟩ := h.split_cons hΔ rfl
@@ -1033,7 +1252,35 @@ theorem stepProject_subN [Subsingleton ι] {fuel : Nat} {Γ Δ Θ : XSystem S α
     (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp)
     (fun p hp q hq => unify_img_not_mem_dom hu hp hq) (h.mem_of_not_slack hitR rfl) happ
     (xRecipeOpen_congr hA.symm hleg) hX ?_ ?_ ?_ ?_,
-    XSubN.of_map_append (XItem.isSlack_substFo _) hsub''.1 hsub''.2⟩
+    XSubN.of_map_append (XItem.isSlack_substFo _) hsub''.1 hsub''.2, ?_⟩
+  rotate_left 4
+  · unfold xSubstFo xSubstSo
+    rw [List.map_map, List.map_map]
+    refine xEqnTrack_of_map_append ?_ ?_
+      (fun _ he => XItem.IsEqn.of_substSo (XItem.IsEqn.of_substFo he)) ?_
+    · intro e he heqn
+      refine Or.inr ?_
+      rw [hΔ]
+      simp only [List.mem_append, List.mem_cons] at he ⊢
+      rcases he with he | rfl | he
+      · tauto
+      · exact (heqn : False).elim
+      · tauto
+    · intro e he heqn
+      simp only [List.mem_append, List.mem_cons] at he ⊢
+      rcases he with he | rfl | he
+      · tauto
+      · exact (heqn : False).elim
+      · tauto
+    · intro rc hrc e _ heqn
+      have hXM : rc τ X = M.subst rc := by
+        have h' := hrc τ X (M.subst (oneSubst X M)) (List.mem_append_left _
+          (List.mem_map.mpr ⟨XItem.solSo X M,
+            by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩))
+        rwa [subst_oneSubst_self hX] at h'
+      change XItem.substSo rc (XItem.substFo _ (XItem.substSo _ e)) = _
+      rw [XItem.substFo_of_isEqn (XItem.IsEqn.substSo heqn), XItem.substSo_substSo,
+        compSo_oneSubst_eq hXM]
   · intro p hp
     rw [xCovered_congr hA]
     exact mem_xCoveredFinset.mp (hcov p (Val.mem_varsFinset hp))
@@ -1051,7 +1298,7 @@ negatively: fewer conditions, fewer subterms to avoid. -/
 theorem stepNarrow_subN [Subsingleton ι] {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {Γ Δ Θ : XSystem S α ι}
     (h : XSubN Γ Δ) (hΘ : Θ ∈ stepNarrow fuel R₀ Δ) :
-    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   obtain ⟨e, l, σ, hR, hl, hu, hnorm, hvfo, hphi, hintro, himgsol, hlfresh, hμ, hst, rfl⟩ :=
     exists_of_mem_stepNarrow hΘ
   have hsub : XSubN (narrowSys e Γ ++ xNorms e) (narrowSys e Δ ++ xNorms e) :=
@@ -1060,7 +1307,24 @@ theorem stepNarrow_subN [Subsingleton ι] {R₀ : RuleList S α}
     (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp)
     (fun p hp q hq => unify_img_not_mem_dom hu hp hq) ?_ ?_ ?_ ?_ ?_ ?_
     (foOk_mono hsub.subset hμ) ?_,
-    XSubN.of_map_append (XItem.isSlack_substFo _) hsub.1 hsub.2⟩
+    XSubN.of_map_append (XItem.isSlack_substFo _) hsub.1 hsub.2,
+    xEqnTrack_of_map_append (f := XItem.substFo (Assoc.toSubst σ))
+      (L := narrowSys e Γ ++ xNorms e) (L' := narrowSys e Δ ++ xNorms e) ?_ ?_
+      (fun _ he => XItem.IsEqn.of_substFo he)
+      (fun _ _ _ _ heqn => by rw [XItem.substFo_of_isEqn heqn])⟩
+  rotate_left 7
+  · intro e' he heqn
+    rcases List.mem_append.mp he with he | he
+    · rw [narrowSys] at he
+      obtain ⟨e₁, he₁, rfl⟩ := List.mem_map.mp he
+      have heqn₁ := XItem.IsEqn.of_narrowItem heqn
+      rw [narrowItem_of_isEqn heqn₁]
+      exact Or.inr he₁
+    · exact Or.inl (List.mem_append_right _ he)
+  · intro e' he heqn
+    refine List.mem_append_left _ ?_
+    rw [narrowSys]
+    exact List.mem_map.mpr ⟨e', he, narrowItem_of_isEqn heqn⟩
   · exact fun υ t ht i => hnorm υ t (h.2 _ ht rfl) i
   · exact fun p hp hc => hvfo p hp (xSolved_mono h.subset hc)
   · intro p hp
@@ -1302,16 +1566,25 @@ theorem stepContext₁Data_data {R₀ : RuleList S α} {fuel : Nat} {Γ c₁ Δ 
 theorem stepContext₂_subN {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {Γ Δ Θ : XSystem S α ι}
     (h : XSubN Γ Δ) (hΘ : Θ ∈ stepContext₂ fuel R₀ Δ) :
-    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   obtain ⟨Δ₁, Δ₂, τ₀, l, r, d, ctx', cs, σ, rfl, hzone, hd, hu, rfl, hprem⟩ :=
     stepContext₂_data hΘ
   obtain ⟨A, B, rfl, hA, hB, hs⟩ := h.split_append rfl
   obtain ⟨hdls, hdys, hdzs⟩ := decomp_eqs_of_mem_decompList hd
   obtain ⟨N, hN⟩ := contextCov₂_of_prem hvarsR hdls hdys hdzs (contextQ_of_unifyT hu)
     (hprem.subN hA hB hs) (zone_of_dropSlack hA hB hzone)
-  exact ⟨_, mainCovered₄_fuel (hN N le_rfl),
+  refine ⟨_, mainCovered₄_fuel (hN N le_rfl),
     XSubN.of_map_append (XItem.isSlack_substFo _) (XSubN.append_mid hA hB hs _).1
-      (XSubN.append_mid hA hB hs _).2⟩
+      (XSubN.append_mid hA hB hs _).2, ?_⟩
+  refine xEqnTrack_of_map_append (f := XItem.substFo _) ?_ ?_
+    (fun _ he => XItem.IsEqn.of_substFo he)
+    (fun _ _ _ _ heqn => by rw [XItem.substFo_of_isEqn heqn])
+  · intro e he _
+    simp only [List.mem_append] at he ⊢
+    tauto
+  · intro e he _
+    simp only [List.mem_append] at he ⊢
+    tauto
 
 /-- **`Context-1` replays, at the same cut**: the step listed with its data at the richer system is
 covered at the poorer one at a cut with as many frame items before it. -/
@@ -1319,16 +1592,26 @@ theorem stepContext₁Data_subN {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat}
     {Γ Δ c₁ Θ : XSystem S α ι} {it : XItem S α ι} (h : XSubN Γ Δ)
     (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Δ) :
-    ∃ Θ' : XSystem S α ι, MainCovered₁ fuel R₀ (xFrameList c₁).length Γ Θ' ∧ XSubN Θ' Θ := by
+    ∃ Θ' : XSystem S α ι, MainCovered₁ fuel R₀ (xFrameList c₁).length Γ Θ' ∧ XSubN Θ' Θ ∧
+      XEqnTrack Γ Δ Θ' Θ := by
   obtain ⟨Δ₂, τ₀, l, r, d, cs, σ, rfl, hzone, hd, hu, rfl, hprem⟩ := stepContext₁Data_data hΘ
   obtain ⟨A, B, rfl, hA, hB, hs⟩ := h.split_append rfl
   obtain ⟨hdls, hdys, hdzs⟩ := decomp_eqs_of_mem_decompList hd
   obtain ⟨N, hN⟩ := contextCov₁_of_prem hvarsR hdls hdys hdzs (contextQ_of_unifyT hu)
     (hprem.subN hA hB hs) (zone_of_dropSlack hA hB hzone)
   refine ⟨_, ?_, XSubN.of_map_append (XItem.isSlack_substFo _) (XSubN.append_mid hA hB hs _).1
-    (XSubN.append_mid hA hB hs _).2⟩
-  rw [← xFrameList_eq_of_dropSlack_eq hA]
-  exact mainCovered₁_fuel (hN N le_rfl)
+    (XSubN.append_mid hA hB hs _).2, ?_⟩
+  · rw [← xFrameList_eq_of_dropSlack_eq hA]
+    exact mainCovered₁_fuel (hN N le_rfl)
+  · refine xEqnTrack_of_map_append (f := XItem.substFo _) ?_ ?_
+      (fun _ he => XItem.IsEqn.of_substFo he)
+      (fun _ _ _ _ heqn => by rw [XItem.substFo_of_isEqn heqn])
+    · intro e he _
+      simp only [List.mem_append] at he ⊢
+      tauto
+    · intro e he _
+      simp only [List.mem_append] at he ⊢
+      tauto
 
 end ContextData
 
@@ -1438,7 +1721,7 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 theorem mainSteps₄_subN {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) {fuel : Nat} {Γ Δ Θ : XSystem S α ι}
     (h : XSubN Γ Δ) (hΘ : Θ ∈ mainSteps₄ fuel R₀ Δ) :
-    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ := by
+    ∃ Θ' : XSystem S α ι, MainCovered₄ fuel R₀ Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append] at hΘ
   rcases hΘ with ((hΘ | hΘ) | hΘ) | hΘ
   · exact stepConstrain_subN h hΘ
@@ -1453,7 +1736,7 @@ theorem mainSteps₄_subsumesV {R₀ : RuleList S α}
     {Γ Δ Θ : XSystem S α ι} (h : XSubsumesV V Γ Δ) (hV : V ⊆ xKeep Γ)
     (hΘ : Θ ∈ mainSteps₄ fuel R₀ Δ) : ∃ Θ' ∈ mainSteps₄ fuel R₀ Γ, XSubsumesV V Θ' Θ := by
   obtain ⟨ρ, σ, hinv, hfix, hsub⟩ := h
-  obtain ⟨Θ'', hcov, hsub'⟩ := mainSteps₄_subN hvarsR hsub hΘ
+  obtain ⟨Θ'', hcov, hsub', -⟩ := mainSteps₄_subN hvarsR hsub hΘ
   obtain ⟨Θ', hmem, hren⟩ := hcov V
     (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) hfix) Γ
     (xRenEq_xRen_of_fix hinv hfix Γ).symm
@@ -1476,7 +1759,7 @@ theorem stepContext₁Data_subsumesV {R₀ : RuleList S α}
       (c₁', it', Θ') ∈ stepContext₁Data fuel R₀ Γ ∧
       (xFrameList c₁').length = (xFrameList c₁).length ∧ XSubsumesV V Θ' Θ := by
   obtain ⟨ρ, σ, hinv, hfix, hsub⟩ := h
-  obtain ⟨Θ'', hcov, hsub'⟩ := stepContext₁Data_subN hvarsR hsub hΘ
+  obtain ⟨Θ'', hcov, hsub', -⟩ := stepContext₁Data_subN hvarsR hsub hΘ
   obtain ⟨c₁', it', Θ', hmem, hk, hren⟩ := hcov V
     (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) hfix) Γ
     (xRenEq_xRen_of_fix hinv hfix Γ).symm
@@ -1495,7 +1778,8 @@ theorem stepContext₁Data_subsumes {R₀ : RuleList S α}
 
 /-- **Every pre-resolution step replays.** -/
 theorem preSteps_subN {fuel : Nat} {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ)
-    (hΘ : Θ ∈ preSteps fuel Δ) : ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ := by
+    (hΘ : Θ ∈ preSteps fuel Δ) :
+    ∃ Θ' : XSystem S α ι, PreCovered fuel Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
   rw [preSteps, List.mem_append, List.mem_append] at hΘ
   rcases hΘ with (hΘ | hΘ) | hΘ
   · exact stepCoalesce_subN h hΘ
@@ -1506,7 +1790,7 @@ theorem preSteps_subsumesV {fuel : Nat} {V : Set (Sigma α)} {Γ Δ Θ : XSystem
     (h : XSubsumesV V Γ Δ) (hV : V ⊆ xKeep Γ) (hΘ : Θ ∈ preSteps fuel Δ) :
     ∃ Θ' ∈ preSteps fuel Γ, XSubsumesV V Θ' Θ := by
   obtain ⟨ρ, σ, hinv, hfix, hsub⟩ := h
-  obtain ⟨Θ'', hcov, hsub'⟩ := preSteps_subN hsub hΘ
+  obtain ⟨Θ'', hcov, hsub', -⟩ := preSteps_subN hsub hΘ
   obtain ⟨Θ', hmem, hren⟩ := hcov V
     (subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) hfix) Γ
     (xRenEq_xRen_of_fix hinv hfix Γ).symm

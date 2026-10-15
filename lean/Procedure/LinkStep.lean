@@ -634,4 +634,154 @@ theorem xSoDom_mono_of_xMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h :
 
 end SoDomMono
 
+/-! ## The records an assignment absorbs
+
+Definition 4.3 reads `σ` as equations the assignment satisfies: `XItemOk` asks `rc X = M rc` of a
+record `X ↦ M`. Along a derivation the records are substituted by the later ones, and an assignment
+satisfying the later system's records satisfies the earlier one's as they stood — the record
+`X ↦ M` becomes `X ↦ Mσ` and `rc X = (Mσ) rc = M rc` once `rc` absorbs `σ`. This is what lets an
+equation an earlier system recorded be read, under the leaf's assignment, with its later images:
+the two substitute to the same item (`XItem.substSo_substSo` with `compSo_oneSubst_eq`). -/
+
+section Absorbs
+
+theorem solSo_mem_of_forall₂_narrows {ρ : ElemRepl S α} :
+    ∀ {Γ Γ' : XSystem S α ι}, List.Forall₂ (XItem.Narrows ρ) Γ Γ' →
+      ∀ {τ : S.Srt} {X : α τ} {M : Term S α τ},
+        (XItem.solSo X M : XItem S α ι) ∈ Γ → (XItem.solSo X M : XItem S α ι) ∈ Γ'
+  | _, _, .nil, _, _, _, h => absurd h List.not_mem_nil
+  | _, _, .cons hhd htl, _, _, _, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · cases hhd
+      exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (solSo_mem_of_forall₂_narrows htl h)
+
+variable {rc : Subst S α α}
+
+/-- **`rc` absorbs the records of `Γ`**: each `X ↦ M` of `σ` reads `rc X = M rc`. -/
+def XAbsorbs (rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
+  ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), XItem.solSo X M ∈ Γ → rc τ X = M.subst rc
+
+theorem XAbsorbs.mono {Γ Δ : XSystem S α ι}
+    (h : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), XItem.solSo X M ∈ Γ → XItem.solSo X M ∈ Δ)
+    (hΔ : XAbsorbs rc Δ) : XAbsorbs rc Γ := fun τ X M hit => hΔ τ X M (h τ X M hit)
+
+theorem XAbsorbs.append_left {Γ Δ : XSystem S α ι} (h : XAbsorbs rc (Γ ++ Δ)) : XAbsorbs rc Γ :=
+  h.mono fun _ _ _ hit => List.mem_append_left _ hit
+
+/-- A first-order substitution leaves the records alone. -/
+theorem XAbsorbs.of_substFo {μ : Subst S α α} {Γ : XSystem S α ι}
+    (h : XAbsorbs rc (xSubstFo μ Γ)) : XAbsorbs rc Γ :=
+  fun _ X M hit => h _ X M (List.mem_map.mpr ⟨XItem.solSo X M, hit, rfl⟩)
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Through a record the assignment absorbs**: the records of `Γ{X ↦ M}` read as those of `Γ`. -/
+theorem XAbsorbs.of_substSo {τ : S.Srt} {X : α τ} {M : Term S α τ} {Γ : XSystem S α ι}
+    (hX : rc τ X = M.subst rc) (h : XAbsorbs rc (xSubstSo (oneSubst X M) Γ)) : XAbsorbs rc Γ := by
+  intro υ Y N hit
+  have h' := h υ Y (N.subst (oneSubst X M)) (List.mem_map.mpr ⟨XItem.solSo Y N, hit, rfl⟩)
+  rwa [Term.subst_subst, show (fun υ x => (oneSubst X M υ x).subst rc) = rc from
+    compSo_oneSubst_eq hX] at h'
+
+/-- **A record substituted by itself is itself**, the resolved variable being absent from its
+recipe. -/
+theorem subst_oneSubst_self {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset) : M.subst (oneSubst X M) = M :=
+  Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne X M p.2 fun hc => hX (hc ▸ hp)
+
+variable [Kinds S]
+
+/-- **Backwards along a pre-resolution step.** -/
+theorem xAbsorbs_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) (hΔ : XAbsorbs rc Δ) :
+    XAbsorbs rc Γ := by
+  cases h with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hX : rc τ X₂ = (Term.var X₁).subst rc := by
+      have h' := hΔ τ X₂ ((Term.var X₁).subst (oneSubst X₂ (Term.var X₁)))
+        (List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁),
+          by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩)
+      rwa [Term.subst_var, oneSubst_of_ne _ _ _ hne] at h'
+    refine (XAbsorbs.of_substSo hX hΔ).mono fun υ Y N hit => ?_
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hit ⊢
+    tauto
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    have hX : rc τ X = (Term.app f hf fun i => Term.var (Xs i)).subst rc := by
+      have hself : (Term.app f hf fun i => Term.var (Xs i)).subst
+          (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+          = Term.app f hf fun i => Term.var (Xs i) := by
+        refine subst_oneSubst_self fun hc => ?_
+        rw [Term.varFinset_app, Finset.mem_biUnion] at hc
+        obtain ⟨i, -, hi⟩ := hc
+        rw [Term.varFinset_var, Finset.mem_singleton] at hi
+        refine hXs i ?_
+        rw [← hi]
+        exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _
+          (by simp only [xDed_append, mem_xDed_cons, Set.mem_union, XItem.dedVar]; tauto)))
+      have h' := hΔ τ X _ (List.mem_map.mpr ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)),
+        by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩)
+      rwa [hself] at h'
+    refine (XAbsorbs.of_substSo hX hΔ).mono fun υ Y N hit => ?_
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hit ⊢
+    tauto
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
+      hμimg hμvars hmgu =>
+    have hXM : rc τ X = M.subst rc := by
+      have h' := hΔ.append_left.of_substFo τ X _ (List.mem_map.mpr ⟨XItem.solSo X M,
+        by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩)
+      rwa [subst_oneSubst_self hX] at h'
+    refine (XAbsorbs.of_substSo hXM hΔ.append_left.of_substFo).mono fun υ Y N hit => ?_
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hit ⊢
+    tauto
+
+/-- **And along a run of them.** -/
+theorem xAbsorbs_of_xPreStar {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) (hΔ : XAbsorbs rc Δ) :
+    XAbsorbs rc Γ := by
+  induction h with
+  | refl => exact hΔ
+  | tail _ hstep ih => exact ih (xAbsorbs_of_xStep hstep hΔ)
+
+/-- **Backwards along a `Discard` step**, which touches no record. -/
+theorem xAbsorbs_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ)
+    (hΔ : XAbsorbs rc Δ) : XAbsorbs rc Γ := by
+  cases h with
+  | mk =>
+    refine hΔ.mono fun τ X M hit => ?_
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hit ⊢
+    exact hit
+
+theorem xAbsorbs_of_xDiscardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ)
+    (hΔ : XAbsorbs rc Δ) : XAbsorbs rc Γ := by
+  induction h with
+  | refl => exact hΔ
+  | tail _ hstep ih => exact ih (xAbsorbs_of_xDiscardStep hstep hΔ)
+
+/-- **Backwards along a main step**: the rules that substitute recipes are the pre-resolution ones;
+a main rule moves the records only by a first-order substitution, which leaves them alone. -/
+theorem xAbsorbs_of_xMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XMainStep R Γ Δ)
+    (hΔ : XAbsorbs rc Δ) : XAbsorbs rc Γ := by
+  cases h with
+  | narrowing _ _ _ _ hnar =>
+    exact hΔ.append_left.of_substFo.mono fun τ X M hit =>
+      List.mem_append_left _ (solSo_mem_of_forall₂_narrows hnar hit)
+  | constrain =>
+    refine hΔ.append_left.of_substFo.mono fun τ X M hit => ?_
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hit ⊢
+    tauto
+  | context₁ =>
+    refine hΔ.append_left.of_substFo.mono fun τ X M hit => ?_
+    simp only [List.mem_append] at hit ⊢
+    tauto
+  | context₂ =>
+    refine hΔ.append_left.of_substFo.mono fun τ X M hit => ?_
+    simp only [List.mem_append] at hit ⊢
+    tauto
+  | relate => exact hΔ.mono fun _ _ _ hit => List.mem_append_left _ hit
+  | discard =>
+    refine hΔ.mono fun τ X M hit => ?_
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hit ⊢
+    exact hit
+
+end Absorbs
+
 end Procedure
