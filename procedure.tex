@@ -4874,7 +4874,8 @@ contrainte initial $\Sigma_0$ tel que $\Sigma_0 \Longrightarrow^*
 %   \not\in\st(\var(X_2))\lambda$
   .
 
-  \case{2.} Si $\maxpar(X_1 \lambda) \leq \maxpar(X_2 \lambda)$, alors
+  \case{2.} Si $\maxpar(X_1 \lambda) \leq \maxpar(X_2 \lambda)$ et que
+  $X_2\lambda$ n'est pas un sous-terme de $X_1\lambda$, alors
   comme $X_2\lambda = D_2[M_1,\ldots,M_m]\lambda$ n'est pas un
   sous-terme de $X_1\lambda = D_1[M_1,\ldots,M_m]\lambda$, que
   $\lambda$ est solution du système ${\cal U}_2$:
@@ -5049,11 +5050,18 @@ implique l'existence d'un $\lambda^1$ solution du système ${\cal
   \]
   
   \medskip
-  \case{3.} Si $\maxpar(X_1\lambda) > \maxpar(X_2\lambda)$ ou que
-  $X_2\lambda$ est un sous-terme strict de $X_1\lambda$, alors en
-  particulier on a: $\maxpar(X_2 \lambda) \leq \maxpar(X_1 \lambda)
-  \leq \ar(X_1)$ et $X_1\lambda$ n'est pas un sous-terme strict
-  de $X_2\lambda$. On procède alors comme dans le cas 2. en inversant
+  \case{3.} Sinon, c'est-à-dire si $\maxpar(X_1\lambda) >
+  \maxpar(X_2\lambda)$ ou que $X_2\lambda$ est un sous-terme strict de
+  $X_1\lambda$ (les deux cas précédents étant exclus): dans le premier
+  cas, $X_1\lambda$ n'est pas un sous-terme de $X_2\lambda$ car
+  $\maxpar$ est croissant pour l'ordre sous-terme; dans le second,
+  $\maxpar(X_2\lambda) \leq \maxpar(X_1\lambda)$ pour la même raison,
+  et $X_1\lambda$ n'est pas un sous-terme de $X_2\lambda$ par un
+  argument de taille. Dans les deux cas on a donc $\maxpar(X_2
+  \lambda) \leq \maxpar(X_1 \lambda) \leq \ar(X_1)$ et $X_1\lambda$
+  n'est pas un sous-terme de $X_2\lambda$: ce sont les hypothèses du
+  cas~2. avec les rôles de $X_1$ et $X_2$ échangés. On procède alors
+  comme dans le cas 2. en inversant
   les rôles de $X_1$ et $X_2$: $\lambda^1$ est solution de
   \[\left\{\begin{array}{rcl}
     Y_1  &=^?& C_1[M_1,\ldots,M_m]\{ X_1 \mapsto D_2[M_1,\ldots,M_m] \}\\
@@ -5219,7 +5227,7 @@ implique l'existence d'un $\lambda^1$ solution du système ${\cal
   conséquent $x\lambda'=x\lambda$.  On en déduit que la condition:
   pour tout $V \in \var(\Sigma')$, $V\sigma'\lambda'=V\lambda'$ est
   satisfaite; d'où $\theta,\lambda'\models
-  \Sigma'$. % ** <= à détailler
+  \Sigma'$.
 
   De plus, % on a $\cfun(\Sigma) = \cfun(\Sigma')$, et
   comme $t_0$ est
@@ -5668,9 +5676,20 @@ implique l'existence d'un $\lambda^1$ solution du système ${\cal
     $\Phi_1 \lambda' = \Phi_1 \lambda'''$ par définition de
     $\Phi_1=\Phi_1^{\Sfun}$. De même pour toute équation $\forall
     \beta. N \qded N'$ dans $\Psi$ (par hypothèse totalement
-    stratifiée) telle que $(\maxpar(\forall \beta. N \qded
-    N')\lambda') < \ar(X_0)$, on a $(\forall \beta. N \qded N')\lambda'
-    = \forall \beta. N \qded N')\lambda''$.  Ainsi, pour tout $t$
+    stratifiée) telle que $\maxpar((\forall \beta. N \qded
+    N')\lambda') \leq \ar(X_0)$, on a $(\forall \beta. N \qded N')\lambda'
+    = (\forall \beta. N \qded N')\lambda''$: toute variable $X$ d'une
+    telle équation vérifie en effet $\ar(X) < \maxpar(N,N') \leq
+    \ar(X_0)$ par stratification totale, alors que les variables $X$
+    déplacées entre $\lambda''$ et $\lambda'$ vérifient $X = X_0$ ou
+    $\ar(X_0) < \ar(X)$ d'après ce qui précède. L'inégalité large
+    $\leq \ar(X_0)$ est celle dont on a besoin: les recettes des
+    quadruplets de $\Rfun^*(\lambda', \Phi_1, \Psi, t)$ vérifient
+    $\maxpar(M_i\lambda') \leq \ar(X_0)$ par définition de $\Phi_1$,
+    et les familles d'équations $\Psi_0$ que $\Rfun^*$ prend en
+    compte vérifient $\maxpar(\Psi_0\lambda') \leq
+    \maxpar(M_1\lambda',M_2\lambda') \leq \ar(X_0)$, la borne pouvant
+    être atteinte. Ainsi, pour tout $t$
     $\calR$-réduit clos, $\Rfun^*(\lambda'', \Phi_1, \Psi, t) =
     \emptyset$ implique
     $\Rfun^*(\lambda', \Phi_1, \Psi, t) = \emptyset$.
@@ -6001,7 +6020,13 @@ conclure la preuve de complétude proprement dite.
   Ainsi, les conditions sémantique du lemme de complétude de
   \Coalesce{} (\emph{i.e.} portant sur la solution courante
   $\lambda_2$) sont toujours vérifiées lorsque cette règle s'applique
-  syntaxiquement à un tel $\Sigma_2$. De plus, par le
+  syntaxiquement à un tel $\Sigma_2$. (Au système $\Sigma_1$ lui-même,
+  \Coalesce{} ne s'applique pas: $t_1$ n'étant pas une variable, $X_1
+  \cded t_1$ est la seule contrainte de $\Sigma_1$ dont le membre
+  droit n'est pas une variable, et \Coalesce{} requiert deux
+  contraintes de même membre droit; le premier pas de la phase est
+  donc une règle \Project{} ou \Imitate{}, dont les lemmes de
+  complétude ne demandent rien de plus.) De plus, par le
   lemme% de complétude de
 %   \Fail{}
   ~\ref{lem:comp_fail}, la règle \Fail{} ne s'applique jamais. Par
@@ -6087,7 +6112,8 @@ conclure la preuve de complétude proprement dite.
 
   \item Finalement, si $t_0$ est un terme non variable apparaissant
     dans une règle d'environnement de $\Phi$ ou dans une contrainte
-    d'égalité de $\calC$, alors comme $t_0 \lambda$ est minimal et non
+    d'égalité ou de différence de $\calC$ (ce sont les termes comptés
+    par $\tfun(\lambda,\Sigma)$), alors comme $t_0 \lambda$ est minimal et non
     variable, le lemme~\ref{lem:comp_narrowing} s'applique pour donner
     $\lambda_1$ et $\Sigma_1$ tels que
     \begin{itemize}
