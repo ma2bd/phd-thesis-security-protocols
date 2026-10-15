@@ -533,4 +533,105 @@ theorem XNarrowStep.linkStep [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
 end RulesPlain
 
+/-! ## The domain grows along a derivation
+
+`dom(λ)` is read off the constraints and the records, and no rule loses either: a constraint
+resolved becomes a record, and everything else is kept or substituted. So the set is monotone along
+every step, which is what lets a fixed set of the input's second-order variables be carried through
+a derivation's coverings (`Compute/Complete.lean`). -/
+
+section SoDomMono
+
+/-- A record resolves a variable the item binds. -/
+theorem XItem.bound_of_solvedSo {it : XItem S α ι} {p : Sigma α} (h : it.solvedSo = some p) :
+    it.bound = some p := by
+  cases it <;> simp_all [XItem.solvedSo, XItem.bound]
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The domain is made of the system's variables.** -/
+theorem xSoDom_subset_xVars (Γ : XSystem S α ι) : xSoDom Γ ⊆ xVars Γ := by
+  rintro p (hp | hp)
+  · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp))
+  · obtain ⟨it, hit, he⟩ := List.mem_map.mp hp
+    exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (List.mem_map.mpr ⟨it, hit, XItem.bound_of_solvedSo he⟩))
+
+variable [Kinds S]
+
+/-- **A pre-resolution step keeps it.** -/
+theorem xSoDom_mono_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) :
+    xSoDom Γ ⊆ xSoDom Δ := by
+  intro p hp
+  cases h with
+  | coalesce =>
+    simp only [xSoDom, Set.mem_union, xDed_append, mem_xDed_cons, xDed_substSo,
+      mem_xSolvedSo_append, mem_xSolvedSo_cons, xSolvedSo_xSubstSo, XItem.dedVar,
+      XItem.solvedSo] at hp ⊢
+    tauto
+  | imitate =>
+    simp only [xSoDom, Set.mem_union, xDed_append, mem_xDed_cons, xDed_substSo,
+      mem_xSolvedSo_append, mem_xSolvedSo_cons, xSolvedSo_xSubstSo, XItem.dedVar,
+      XItem.solvedSo] at hp ⊢
+    tauto
+  | project =>
+    simp only [xSoDom, Set.mem_union, xDed_append, mem_xDed_cons, xDed_substFo, xDed_substSo,
+      mem_xSolvedSo_append, mem_xSolvedSo_cons, xSolvedSo_xSubstSo, xSolvedSo_xSubstFo,
+      XItem.dedVar, XItem.solvedSo] at hp ⊢
+    tauto
+
+/-- **So does a run of them.** -/
+theorem xSoDom_mono_of_xPreStar {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
+    xSoDom Γ ⊆ xSoDom Δ := by
+  induction h with
+  | refl => exact fun _ hp => hp
+  | tail _ hstep ih => exact ih.trans (xSoDom_mono_of_xStep hstep)
+
+/-- **A `Discard` step keeps it**, the rule it removes binding nothing. -/
+theorem xSoDom_mono_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+    xSoDom Γ ⊆ xSoDom Δ := by
+  intro p hp
+  cases h with
+  | mk =>
+    simp only [xSoDom, Set.mem_union, xDed_append, mem_xDed_cons, mem_xSolvedSo_append,
+      mem_xSolvedSo_cons, XItem.dedVar, XItem.solvedSo] at hp ⊢
+    tauto
+
+/-- **And a run of them.** -/
+theorem xSoDom_mono_of_xDiscardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+    xSoDom Γ ⊆ xSoDom Δ := by
+  induction h with
+  | refl => exact fun _ hp => hp
+  | tail _ hstep ih => exact ih.trans (xSoDom_mono_of_xDiscardStep hstep)
+
+/-- **A main step keeps it.** -/
+theorem xSoDom_mono_of_xMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XMainStep R Γ Δ) :
+    xSoDom Γ ⊆ xSoDom Δ := by
+  intro p hp
+  cases h with
+  | narrowing _ _ _ _ hnar =>
+    simp only [xSoDom, Set.mem_union, xDed_append, xDed_substFo, mem_xSolvedSo_append,
+      xSolvedSo_xSubstFo, xDed_forall₂ hnar, xSolvedSo_forall₂ hnar] at hp ⊢
+    tauto
+  | constrain =>
+    simp only [xSoDom, Set.mem_union, xDed_append, mem_xDed_cons, xDed_substFo,
+      mem_xSolvedSo_append, mem_xSolvedSo_cons, xSolvedSo_xSubstFo, XItem.dedVar,
+      XItem.solvedSo] at hp ⊢
+    tauto
+  | context₁ =>
+    simp only [xSoDom, Set.mem_union, xDed_append, xDed_substFo, mem_xSolvedSo_append,
+      xSolvedSo_xSubstFo] at hp ⊢
+    tauto
+  | context₂ =>
+    simp only [xSoDom, Set.mem_union, xDed_append, xDed_substFo, mem_xSolvedSo_append,
+      xSolvedSo_xSubstFo] at hp ⊢
+    tauto
+  | relate => exact xSoDom_mono (List.subset_append_left _ _) hp
+  | discard =>
+    simp only [xSoDom, Set.mem_union, xDed_append, mem_xDed_cons, mem_xSolvedSo_append,
+      mem_xSolvedSo_cons, XItem.dedVar, XItem.solvedSo] at hp ⊢
+    tauto
+
+end SoDomMono
+
 end Procedure

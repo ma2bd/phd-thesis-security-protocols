@@ -209,6 +209,21 @@ end Discarding
 theorem xRenEq_xRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
     XRenEq ∅ Γ (xRen ρ Γ) := ⟨ρ, σ, hinv, by simp, rfl⟩
 
+/-- **And one fixing a set is one fixing it.** -/
+theorem xRenEq_xRen_of_fix {ρ σ : Ren S α} (hinv : RenInv ρ σ) {V : Set (Sigma α)}
+    (hfix : ∀ p ∈ V, ρ p.1 p.2 = p.2) (Γ : XSystem S α ι) : XRenEq V Γ (xRen ρ Γ) :=
+  ⟨ρ, σ, hinv, hfix, rfl⟩
+
+/-- **A set of the system's variables a renaming fixes is a set of the renamed system's.** -/
+theorem subset_xVars_xRen_of_fix [DecidableEq (Sigma α)] {ρ : Ren S α} {V : Set (Sigma α)}
+    {Γ : XSystem S α ι} (hV : V ⊆ xVars Γ) (hfix : ∀ p ∈ V, ρ p.1 p.2 = p.2) :
+    V ⊆ xVars (xRen ρ Γ) := by
+  intro p hp
+  rw [xVars_xRen]
+  refine ⟨p, hV hp, ?_⟩
+  obtain ⟨τ, x⟩ := p
+  simp only [hfix _ hp]
+
 /-! ## The pre-resolution run
 
 Its steps are `Coalesce`, `Imitate` and `Project`, and one of the three invents names — so the run's
@@ -237,7 +252,8 @@ makes at *any* renaming of the system it starts from, up to a renaming. The quan
 renamings is what the induction spends; `unify`'s own equivariance under a renaming — the companion
 of `step?_ren` — would reduce it to the single reading at the system itself. -/
 def PreCovered (fuel : Nat) (Γ Δ : XSystem S α ι) : Prop :=
-  ∀ Γ' : XSystem S α ι, XRenEq ∅ Γ Γ' → ∃ Δ' ∈ preSteps fuel Γ', XRenEq ∅ Δ Δ'
+  ∀ V : Set (Sigma α), V ⊆ xVars Γ → ∀ Γ' : XSystem S α ι, XRenEq V Γ Γ' →
+    ∃ Δ' ∈ preSteps fuel Γ', XRenEq V Δ Δ'
 
 /-- **A pre-resolution run each of whose steps the enumerator makes.** -/
 inductive XPreEnum (fuel : Nat) : XSystem S α ι → XSystem S α ι → Prop
@@ -322,7 +338,7 @@ theorem preReach_complete {fuel : Nat} :
   | tail hrun hstep hcov ih =>
     intro Γ' hren
     obtain ⟨n, Δ', hmem, hΔ⟩ := ih hren
-    obtain ⟨Θ', hΘ', hΘ⟩ := hcov Δ' hΔ
+    obtain ⟨Θ', hΘ', hΘ⟩ := hcov ∅ (Set.empty_subset _) Δ' hΔ
     exact ⟨n + 1, Θ', mem_preReach_succ fuel n hmem hΘ', hΘ⟩
 
 end PreRun
@@ -349,30 +365,32 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 /-- **What a main step's covering says**, read at the step: the step is one the enumerator makes at
 *any* renaming of the system it starts from, up to a renaming. -/
 def MainCovered (fuel : Nat) (R₀ : RuleList S α) (Δ Θ : XSystem S α ι) : Prop :=
-  ∀ Δ' : XSystem S α ι, XRenEq ∅ Δ Δ' → ∃ Θ' ∈ mainSteps fuel R₀ Δ', XRenEq ∅ Θ Θ'
+  ∀ V : Set (Sigma α), V ⊆ xVars Δ → ∀ Δ' : XSystem S α ι, XRenEq V Δ Δ' →
+    ∃ Θ' ∈ mainSteps fuel R₀ Δ', XRenEq V Θ Θ'
 
 /-- **The same by one of the four rules that add no environment rule** (`mainSteps₄`), which is the
 form the decision's phases of those rules consume. -/
 def MainCovered₄ (fuel : Nat) (R₀ : RuleList S α) (Δ Θ : XSystem S α ι) : Prop :=
-  ∀ Δ' : XSystem S α ι, XRenEq ∅ Δ Δ' → ∃ Θ' ∈ mainSteps₄ fuel R₀ Δ', XRenEq ∅ Θ Θ'
+  ∀ V : Set (Sigma α), V ⊆ xVars Δ → ∀ Δ' : XSystem S α ι, XRenEq V Δ Δ' →
+    ∃ Θ' ∈ mainSteps₄ fuel R₀ Δ', XRenEq V Θ Θ'
 
 /-- **And by `Context-1`, with its cut**: at any renaming of the system, the data enumerator lists
 the step at a cut with `k` frame items before it — the position §4.5's case tests the stopping
 condition at, and the one clause (3) orders the `Discard` run by (`XPolicyRun`). -/
 def MainCovered₁ (fuel : Nat) (R₀ : RuleList S α) (k : ℕ) (Δ Θ : XSystem S α ι) : Prop :=
-  ∀ Δ' : XSystem S α ι, XRenEq ∅ Δ Δ' →
+  ∀ V : Set (Sigma α), V ⊆ xVars Δ → ∀ Δ' : XSystem S α ι, XRenEq V Δ Δ' →
     ∃ (c₁ : XSystem S α ι) (it : XItem S α ι) (Θ' : XSystem S α ι),
-      (c₁, it, Θ') ∈ stepContext₁Data fuel R₀ Δ' ∧ (xFrameList c₁).length = k ∧ XRenEq ∅ Θ Θ'
+      (c₁, it, Θ') ∈ stepContext₁Data fuel R₀ Δ' ∧ (xFrameList c₁).length = k ∧ XRenEq V Θ Θ'
 
 /-- Each of the two is a covering by one of the five. -/
 theorem MainCovered₄.toCovered {fuel : Nat} {R₀ : RuleList S α} {Δ Θ : XSystem S α ι}
-    (h : MainCovered₄ fuel R₀ Δ Θ) : MainCovered fuel R₀ Δ Θ := fun Δ' hren =>
-  let ⟨Θ', hΘ', h'⟩ := h Δ' hren
+    (h : MainCovered₄ fuel R₀ Δ Θ) : MainCovered fuel R₀ Δ Θ := fun V hV Δ' hren =>
+  let ⟨Θ', hΘ', h'⟩ := h V hV Δ' hren
   ⟨Θ', mem_mainSteps_of_mainSteps₄ hΘ', h'⟩
 
 theorem MainCovered₁.toCovered {fuel : Nat} {R₀ : RuleList S α} {k : ℕ} {Δ Θ : XSystem S α ι}
-    (h : MainCovered₁ fuel R₀ k Δ Θ) : MainCovered fuel R₀ Δ Θ := fun Δ' hren =>
-  let ⟨_, _, Θ', hΘ', _, h'⟩ := h Δ' hren
+    (h : MainCovered₁ fuel R₀ k Δ Θ) : MainCovered fuel R₀ Δ Θ := fun V hV Δ' hren =>
+  let ⟨_, _, Θ', hΘ', _, h'⟩ := h V hV Δ' hren
   ⟨Θ', mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ'), h'⟩
 
 /-- **A standard derivation each of whose steps the enumerators make.** The two runs of priority
@@ -515,9 +533,9 @@ theorem preCovered_coalesce {fuel : Nat} {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {
     PreCovered fuel (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
       (xSubstSo (oneSubst X₂ (Term.var X₁))
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
-  intro Γ' hren
-  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
-  refine ⟨_, ?_, xRenEq_xRen hinv _⟩
+  intro V₀ _ Γ' hren
+  obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
+  refine ⟨_, ?_, xRenEq_xRen_of_fix hinv hfix _⟩
   rw [preSteps, List.mem_append, List.mem_append]
   refine Or.inl (Or.inl ?_)
   rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
@@ -531,15 +549,16 @@ theorem mainCovered_relate {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
     (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
     MainCovered₄ fuel R₀ Γ
       (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
-  intro Γ' hren
-  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  intro V₀ hV₀ Γ' hren
+  obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
   obtain ⟨Δ₀, hmem, hΔ⟩ := stepRelate_complete (Γ := xRen ρ Γ) (X₀ := ρ _ X₀)
     (M₀ := M₀.subst ρ.toSubst) (t₀ := Val.isubst (diag ρ.toSubst) t₀)
     (List.mem_map.mpr ⟨_, hitΓ, rfl⟩) (not_mem_xVars_ren hinv hX₀)
-  refine ⟨Δ₀, mem_mainSteps₄_of_relate hmem, XRenEq.trans ?_ (hΔ.mono (Set.empty_subset _))⟩
-  · refine XRenEq.mono (Set.empty_subset _) (xRenEq_xRen hinv _) |>.trans ?_
+  refine ⟨Δ₀, mem_mainSteps₄_of_relate hmem,
+    XRenEq.trans ?_ (hΔ.mono (subset_xVars_xRen_of_fix hV₀ hfix))⟩
+  · refine (xRenEq_xRen_of_fix hinv hfix _).trans ?_
     simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren, Term.subst_var, Ren.toSubst_apply]
-    exact XRenEq.refl ∅ _
+    exact XRenEq.refl V₀ _
 
 section CoveredImitate
 
@@ -559,8 +578,8 @@ theorem preCovered_imitate {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
       (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
-  intro Γ' hren
-  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  intro V₀ hV₀ Γ' hren
+  obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
   have hfresh' : ∀ i, (⟨S.argSort f i, ρ _ (Xs i)⟩ : Sigma α) ∉
       xVars (xRen ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :=
     fun i => not_mem_xVars_ren hinv (hfresh i)
@@ -581,11 +600,11 @@ theorem preCovered_imitate {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
     rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
     simp only [xRen_append, xRen_cons, xRen_ofFn, XItem.ren, Term.subst_app, Term.subst_var,
       Ren.toSubst_apply]
-  refine ⟨Δ₀, ?_, XRenEq.trans (xRenEq_xRen hinv _) ?_⟩
+  refine ⟨Δ₀, ?_, XRenEq.trans (xRenEq_xRen_of_fix hinv hfix _) ?_⟩
   · rw [preSteps, List.mem_append, List.mem_append]
     exact Or.inl (Or.inr hmem)
   · rw [heq]
-    exact hΔ.mono (Set.empty_subset _)
+    exact hΔ.mono (subset_xVars_xRen_of_fix hV₀ hfix)
 
 /-- **`Constrain`'s covering**, at the record list the enumerator's own unifier makes. The rule
 branches on the nose there (`constrainAt_complete`), and the renamed reading is the same reading
@@ -606,8 +625,8 @@ theorem mainCovered_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ :
     (hfo : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u])) :
     MainCovered₄ fuel R₀ (Γ₁ ++ XItem.eq u v :: Γ₂)
       (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo (Assoc.dom σa) μ) := by
-  intro Γ' hren
-  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  intro V₀ _ Γ' hren
+  obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
   set u' : Val S α ι τ := Val.isubst (diag ρ.toSubst) u with hu'def
   set v' : Val S α ι τ := Val.isubst (diag ρ.toSubst) v with hv'def
   -- the renamed problem is the renaming of the problem, so the unifier answers with the
@@ -635,7 +654,7 @@ theorem mainCovered_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ :
       simpa [eq_of_heq hy, hinv.left] using hq
     · obtain ⟨τ', y⟩ := p
       simp [hinv.right]
-  refine ⟨_, ?_, xRenEq_xRen hinv _⟩
+  refine ⟨_, ?_, xRenEq_xRen_of_fix hinv hfix _⟩
   -- the enumerator makes the renamed step at the renamed split
   refine mem_mainSteps₄_of_constrain ?_
   rw [stepConstrain_eq, List.mem_flatMap]
@@ -709,8 +728,8 @@ theorem preCovered_project {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
     PreCovered fuel (Γ₁ ++ XItem.ded X tX :: Γ₂)
       (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo (Assoc.dom σa) μ) := by
-  intro Γ' hren
-  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  intro V₀ _ Γ' hren
+  obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
   set tX' : Val S α ι τ := Val.isubst (diag ρ.toSubst) tX with htX'
   set t' : Val S α ι τ := Val.isubst (diag ρ.toSubst) t with ht'
   set M' : Term S α τ := M.subst ρ.toSubst with hM'
@@ -744,7 +763,7 @@ theorem preCovered_project {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
   have hsplit : xRen ρ (Γ₁ ++ XItem.ded X tX :: Γ₂)
       = xRen ρ Γ₁ ++ XItem.ded (ρ τ X) tX' :: xRen ρ Γ₂ := by
     simp [xRen_append, xRen_cons, XItem.ren, htX']
-  refine ⟨_, ?_, xRenEq_xRen hinv _⟩
+  refine ⟨_, ?_, xRenEq_xRen_of_fix hinv hfix _⟩
   rw [preSteps, List.mem_append, List.mem_append]
   refine Or.inr ?_
   rw [stepProject, List.mem_flatMap]
@@ -848,8 +867,8 @@ theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
     (ht₀st : (⟨S.resSort e.head, redex e⟩ : STerm S α) ∈ xSt Γ (default : ι)) :
     MainCovered₄ fuel R₀ Γ
       (xSubstFo μ (narrowSys e Γ ++ xNorms e) ++ xRecordsFo (Assoc.dom σa) μ) := by
-  intro Δ' hren
-  obtain ⟨ρ₀, σ₀, hinv₀, -, rfl⟩ := hren
+  intro V₀ hV₀ Δ' hren
+  obtain ⟨ρ₀, σ₀, hinv₀, hfix₀, rfl⟩ := hren
   -- the rule the step reads is an injective copy of one of `R₀`'s
   obtain ⟨l₀, r₀, κ, hq, hκ, hκinj, hleq, hreq⟩ := mem_renClosureInj_iff.mp hR
   have hrv : r₀.varFinset ⊆ l₀.varFinset := hvars _ hq
@@ -884,6 +903,11 @@ theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
       fun τ x => by change ω τ (ρ₀ τ (σ₀ τ (ω' τ x))) = x; rw [hinv₀.right, hinvω.right]⟩
   have hΓχ : xRen χ Γ = xRen ρ₀ Γ := by
     rw [hχ, ← xRen_comp, xRen_eq_self_of_fix hfixω]
+  have hfixχ : ∀ p ∈ V₀, χ p.1 p.2 = p.2 := fun p hp => by
+    rw [hχ]
+    change ω p.1 (ρ₀ p.1 p.2) = p.2
+    rw [hfix₀ p hp]
+    exact hfixω p (subset_xVars_xRen_of_fix hV₀ hfix₀ hp)
   -- the copy the composite produces is the enumerator's
   have hcopy : ∀ {τ : S.Srt} (t : Term S α τ), t.varFinset ⊆ l₀.varFinset →
       (t.subst κ).subst χ.toSubst = t.subst (ruleRen (xRen ρ₀ Γ) l₀) := by
@@ -899,7 +923,7 @@ theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
   have hrχ : e.target.subst χ.toSubst = r₀.subst (ruleRen (xRen ρ₀ Γ) l₀) := by
     rw [hreq]; exact hcopy r₀ hrv
   rw [← hΓχ] at hmatch hlχ hrχ
-  refine ⟨_, ?_, xRenEq_xRen hinvχ _⟩
+  refine ⟨_, ?_, xRenEq_xRen_of_fix hinvχ hfixχ _⟩
   rw [← hΓχ]
   -- the shape the enumerator produces
   have hshape : xRen χ (xSubstFo μ (narrowSys e Γ ++ xNorms e) ++ xRecordsFo (Assoc.dom σa) μ)
@@ -1046,8 +1070,8 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx) :
     MainCovered₄ fuel R₀ (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo (Assoc.dom σa) μ) := by
-  intro Δ' hren
-  obtain ⟨ρ₀, σ₀, hinv₀, -, rfl⟩ := hren
+  intro V₀ hV₀ Δ' hren
+  obtain ⟨ρ₀, σ₀, hinv₀, hfix₀, rfl⟩ := hren
   obtain ⟨l₀, r₀, κ, hq, hκ, hκinj, hleq, hreq⟩ := mem_renClosureInj_iff.mp hR
   have hrv : r₀.varFinset ⊆ l₀.varFinset := hvars _ hq
   -- the rule's own variables are fresh for the system, read at its left-hand side
@@ -1080,6 +1104,11 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
       fun τ x => by change ω τ (ρ₀ τ (σ₀ τ (ω' τ x))) = x; rw [hinv₀.right, hinvω.right]⟩
   have hΓχ : xRen χ (Γ₁ ++ Γ₂) = xRen ρ₀ (Γ₁ ++ Γ₂) := by
     rw [hχ, ← xRen_comp, xRen_eq_self_of_fix hfixω]
+  have hfixχ : ∀ p ∈ V₀, χ p.1 p.2 = p.2 := fun p hp => by
+    rw [hχ]
+    change ω p.1 (ρ₀ p.1 p.2) = p.2
+    rw [hfix₀ p hp]
+    exact hfixω p (subset_xVars_xRen_of_fix hV₀ hfix₀ hp)
   -- the hole renaming the composite induces, and the two readings it preserves
   have hhinj : ∀ (τ : S.Srt) (m m' : Hole S α τ), holeRen χ τ m = holeRen χ τ m' → m = m' :=
     fun _ m m' h => Preliminaires.Term.subst_ren_injective hinvχ.left h
@@ -1395,7 +1424,8 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
       exact (rcpOf_var hcs _ (fun hc =>
         not_mem_ls (d.ren hinvχ) (List.mem_append_right _ hq') hc)).symm
   -- so the two renamings take the step's conclusion to the enumerator's
-  refine XRenEq.trans (xRenEq_xRen hinvχ _) ⟨ω₂, ω₂', hinvω₂, by simp, ?_⟩
+  refine XRenEq.trans (xRenEq_xRen_of_fix hinvχ hfixχ _) ⟨ω₂, ω₂', hinvω₂, fun p hp =>
+    hfixω₂ p (Or.inl (subset_xVars_xRen_of_fix hV₀ hfix₀ hp)), ?_⟩
   conv_rhs =>
     rw [xRen_append, ← xSubstFo_ren (ρ := χ) (σ := χ') hinvχ.left,
       xRecordsFo_ren (ρ := χ) (σ := χ') hinvχ]
@@ -1456,8 +1486,8 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx) :
     MainCovered₁ fuel R₀ (xFrameList Γ₁).length (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo (Assoc.dom σa) μ) := by
-  intro Δ' hren
-  obtain ⟨ρ₀, σ₀, hinv₀, -, rfl⟩ := hren
+  intro V₀ hV₀ Δ' hren
+  obtain ⟨ρ₀, σ₀, hinv₀, hfix₀, rfl⟩ := hren
   obtain ⟨l₀, r₀, κ, hq, hκ, hκinj, hleq, hreq⟩ := mem_renClosureInj_iff.mp hR
   have hrv : r₀.varFinset ⊆ l₀.varFinset := hvars _ hq
   -- the rule's own variables are fresh for the system, read at its left-hand side
@@ -1490,6 +1520,11 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
       fun τ x => by change ω τ (ρ₀ τ (σ₀ τ (ω' τ x))) = x; rw [hinv₀.right, hinvω.right]⟩
   have hΓχ : xRen χ (Γ₁ ++ Γ₂) = xRen ρ₀ (Γ₁ ++ Γ₂) := by
     rw [hχ, ← xRen_comp, xRen_eq_self_of_fix hfixω]
+  have hfixχ : ∀ p ∈ V₀, χ p.1 p.2 = p.2 := fun p hp => by
+    rw [hχ]
+    change ω p.1 (ρ₀ p.1 p.2) = p.2
+    rw [hfix₀ p hp]
+    exact hfixω p (subset_xVars_xRen_of_fix hV₀ hfix₀ hp)
   -- the hole renaming the composite induces, and the two readings it preserves
   have hhinj : ∀ (τ : S.Srt) (m m' : Hole S α τ), holeRen χ τ m = holeRen χ τ m' → m = m' :=
     fun _ m m' h => Preliminaires.Term.subst_ren_injective hinvχ.left h
@@ -1850,7 +1885,8 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
       hholes₂ hrvars₂ hrcp₁ hrcp₂
   -- so the two renamings take the step's conclusion to the enumerator's
   rw [hYedef] at hblock₁
-  refine XRenEq.trans (xRenEq_xRen hinvχ _) ⟨ω₂, ω₂', hinvω₂, by simp, ?_⟩
+  refine XRenEq.trans (xRenEq_xRen_of_fix hinvχ hfixχ _) ⟨ω₂, ω₂', hinvω₂, fun p hp =>
+    hfixω₂ p (Or.inl (subset_xVars_xRen_of_fix hV₀ hfix₀ hp)), ?_⟩
   conv_rhs =>
     rw [xRen_append, ← xSubstFo_ren (ρ := χ) (σ := χ') hinvχ.left,
       xRecordsFo_ren (ρ := χ) (σ := χ') hinvχ]
@@ -1884,7 +1920,7 @@ theorem phaseReach_complete {fuel : Nat} {R₀ : RuleList S α}
     (hΔ : XRenEq ∅ Δ Δ') :
     ∃ depth, ∃ Λ' ∈ phaseReach fuel depth R₀ Δ', XRenEq ∅ Λ Λ' := by
   -- the enumerator covers the main step at the renamed system
-  obtain ⟨Θ', hΘ', hΘren⟩ := hcov Δ' hΔ
+  obtain ⟨Θ', hΘ', hΘren⟩ := hcov ∅ (Set.empty_subset _) Δ' hΔ
   -- then the pre-resolution run, and the system it ends at is pre-resolved there too
   obtain ⟨n, Λ₁', hmem₁, hΛ₁⟩ := preReach_complete hrun hΘren
   obtain ⟨ρ₁, σ₁, hinv₁, -, rfl⟩ := hΛ₁

@@ -1081,6 +1081,60 @@ replay back along the inverse renaming.
 theorem xSubsumes_iff_subN {Γ Γ' : XSystem S α ι} :
     XSubsumes Γ Γ' ↔ ∃ ρ σ : Ren S α, RenInv ρ σ ∧ XSubN (xRen ρ Γ) Γ' := Iff.rfl
 
+/-- **`Σ ≥ Σ'` with the renaming fixing a set of variables** — the input's own second-order
+variables, which a solution of Definition 4.3 is read at and which a replay must therefore not
+move. At `V = ∅` it is `XSubsumes`. -/
+def XSubsumesV (V : Set (Sigma α)) (Γ Γ' : XSystem S α ι) : Prop :=
+  ∃ ρ σ : Ren S α, RenInv ρ σ ∧ (∀ p ∈ V, ρ p.1 p.2 = p.2) ∧ XSubN (xRen ρ Γ) Γ'
+
+theorem XSubsumesV.toSubsumes {V : Set (Sigma α)} {Γ Γ' : XSystem S α ι}
+    (h : XSubsumesV V Γ Γ') : XSubsumes Γ Γ' :=
+  let ⟨ρ, σ, hinv, _, hsub⟩ := h
+  xSubsumes_iff_subN.mpr ⟨ρ, σ, hinv, hsub⟩
+
+theorem xSubsumesV_empty_of_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
+    XSubsumesV ∅ Γ Γ' :=
+  let ⟨ρ, σ, hinv, hsub⟩ := xSubsumes_iff_subN.mp h
+  ⟨ρ, σ, hinv, fun _ hp => absurd hp (Set.notMem_empty _), hsub⟩
+
+theorem xSubsumesV_of_subN {V : Set (Sigma α)} {Γ Γ' : XSystem S α ι} (h : XSubN Γ Γ') :
+    XSubsumesV V Γ Γ' :=
+  ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, fun _ _ => rfl,
+    by rw [xRen_id]; exact h⟩
+
+theorem XSubsumesV.mono {V V' : Set (Sigma α)} (hV : V' ⊆ V) {Γ Γ' : XSystem S α ι}
+    (h : XSubsumesV V Γ Γ') : XSubsumesV V' Γ Γ' :=
+  let ⟨ρ, σ, hinv, hfix, hsub⟩ := h
+  ⟨ρ, σ, hinv, fun p hp => hfix p (hV hp), hsub⟩
+
+/-- **The inverse of a renaming fixing a set fixes it.** -/
+theorem RenInv.fix_symm {ρ σ : Ren S α} (hinv : RenInv ρ σ) {V : Set (Sigma α)}
+    (hfix : ∀ p ∈ V, ρ p.1 p.2 = p.2) : ∀ p ∈ V, σ p.1 p.2 = p.2 := fun p hp => by
+  conv_lhs => rw [← hfix p hp]
+  exact hinv.left _ _
+
+/-- **Subsumption, from a renaming of a system with fewer normality conditions**: the renaming is
+undone and what is left is `XSubN`; the fixed set is kept. -/
+theorem xSubsumesV_of_renEq_subN {V : Set (Sigma α)} {A B C : XSystem S α ι}
+    (hren : XRenEq V A B) (hsub : XSubN A C) : XSubsumesV V B C := by
+  obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
+  exact ⟨σ, ρ, hinv.symm, hinv.fix_symm hfix, by rw [xRen_xRen hinv.left]; exact hsub⟩
+
+/-- **Subsumption survives a renaming of the subsuming side**, the fixed set kept. -/
+theorem xSubsumesV_of_renEq {V : Set (Sigma α)} {A B C : XSystem S α ι} (hren : XRenEq V A B)
+    (h : XSubsumesV V A C) : XSubsumesV V B C := by
+  obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
+  obtain ⟨ρ', σ', hinv', hfix', hsub⟩ := h
+  refine ⟨fun τ x => ρ' τ (σ τ x), fun τ x => ρ τ (σ' τ x),
+    ⟨fun τ x => ?_, fun τ x => ?_⟩, fun p hp => ?_, ?_⟩
+  · simp only [hinv'.left, hinv.right]
+  · simp only [hinv.left, hinv'.right]
+  · change ρ' p.1 (σ p.1 p.2) = p.2
+    rw [hinv.fix_symm hfix p hp, hfix' p hp]
+  · have hcomp := xRen_comp σ ρ' (xRen ρ A)
+    rw [← hcomp, xRen_xRen hinv.left]
+    exact hsub
+
 section Replays
 
 variable [Kinds S] [DecidableEq (Sigma α)]
