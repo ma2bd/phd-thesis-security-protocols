@@ -534,8 +534,8 @@ theorem lt_leafBase_of_mem_other {p : Sigma var} (hp : p ∈ xVars (ofCSystem Γ
 
 /-- **The equations the verdict reads**: the leaf's own and the pending ones, α-renamed — the
 leaf's own into the blocks at the base, the pending ones into the blocks after them, so that the
-two parts can be told apart: a failure at one of the leaf's own equations is a refutation
-(`Tool/Refute.lean`), a failure at a pending one is not yet. -/
+two parts can be told apart: a failure at either is a refutation (`Tool/Refute.lean`), read at the
+leaf for one of its own equations and at the pruned twin for a pending one. -/
 def leafEqns (Λ P : XSystem sig var Unit) (Γ' : CSystem sig var Unit) : XSystem sig var Unit :=
   alphaListFrom (leafBase Λ P Γ') (xEqns Λ) ++
     alphaListFrom (leafBase Λ P Γ' + widthSum (xEqns Λ)) P
@@ -757,10 +757,9 @@ end Encoding
 /-- **The leaf test**: §4.1's kinds separated at the tested system, its canonical solution — with
 constants new in the other system too — read as a solution of the other system solving it, and every
 equation holding under it in that system's frame, the leaf's own equations and the pending ones
-tested apart. `some false` records a failure of the solution test or at one of the leaf's own
-equations — a refutation (`Tool/Refute.lean`); `none` an oracle out of fuel, or a failure at a
-pending equation, which the development does not yet turn into one. The kinds test never fails at a
-leaf of the search (`kindsTest_leaf`). -/
+tested apart. `some false` records a failure of the solution test or at one of the equations, the
+leaf's own or a pending one — a refutation either way (`Tool/Refute.lean`); `none` an oracle out of
+fuel. The kinds test never fails at a leaf of the search (`kindsTest_leaf`). -/
 def leafIncl? (fuel : ℕ) (E : List (Rule sig var)) (Γ' : CSystem sig var Unit)
     (W : ∀ τ : sig.Srt, var τ → var τ) (Λ P : XSystem sig var Unit) : Option Bool :=
   if hk : kindsTest (leafSys Λ P Γ') = true then
@@ -773,6 +772,7 @@ def leafIncl? (fuel : ℕ) (E : List (Rule sig var)) (Γ' : CSystem sig var Unit
     | some true, some true, some true => some true
     | some false, _, _ => some false
     | _, some false, _ => some false
+    | _, _, some false => some false
     | _, _, _ => none
   else none
 
@@ -796,8 +796,8 @@ theorem leafIncl?_eq_some_true {fuel : ℕ} {E : List (Rule sig var)} {Γ' : CSy
     all_goals simp at h
   case isFalse => exact absurd h (by simp)
 
-/-- **A negative answer is a failure of the solution test or at one of the leaf's own
-equations.** -/
+/-- **A negative answer is a failure of the solution test, at one of the leaf's own equations or
+at a pending one.** -/
 theorem leafIncl?_eq_some_false {fuel : ℕ} {E : List (Rule sig var)} {Γ' : CSystem sig var Unit}
     {W : ∀ τ : sig.Srt, var τ → var τ} {Λ P : XSystem sig var Unit}
     (h : leafIncl? fuel E Γ' W Λ P = some false) :
@@ -806,16 +806,19 @@ theorem leafIncl?_eq_some_false {fuel : ℕ} {E : List (Rule sig var)} {Γ' : CS
         (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' =
           some false ∨
       holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafOwn Λ P Γ') = some false := by
+        (leafOwn Λ P Γ') = some false ∨
+      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafPend Λ P Γ') = some false := by
   rw [leafIncl?] at h
   split at h
   case isTrue hk =>
     refine ⟨hk, ?_⟩
     split at h
-    · simp at h
-    · exact Or.inl (by assumption)
-    · exact Or.inr (by assumption)
-    · simp at h
+    all_goals first
+      | exact Or.inl (by assumption)
+      | exact Or.inr (Or.inl (by assumption))
+      | exact Or.inr (Or.inr (by assumption))
+      | simp at h
   case isFalse => exact absurd h (by simp)
 
 /-! ## The search, and the verdict -/
@@ -848,12 +851,12 @@ theorem inclInv (hwf : sysWFTest Γ₀ = true) :
 /-- **The leaves of the pruned search from the first system with the test appended**, each with its
 pending equations, under the supply above the reserved block. -/
 def inclLeaves (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
-    Option (Leaves R₀ R₀ fuel (encodedTest (inclN Γ₀ Γ₂) Γ₀)) :=
+    letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+    Option (Leaves R₀ R₀ fuel (encodedTest (inclN Γ₀ Γ₂) Γ₀) []) :=
   letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
   leavesSys (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)) R₀ fuel
     (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
     (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf) (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _)
-    (pendOk_pendingOf_root (inclInv R₀ Γ₀ Γ₂ hwf))
 
 /-- **The inclusion test**: every leaf of the search passes the leaf test. -/
 def includeTest? (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
@@ -966,9 +969,9 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
   obtain ⟨x, hx, hcarry⟩ := exists_leaf_carry
     (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub))
     hvars hconf (inclOk Γ₀ Γ₂ hwf) (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf)
-    (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _) (pendOk_pendingOf_root (inclInv R₀ Γ₀ Γ₂ hwf))
-    hstd hres' hθ hsat' hrc' hpok.avoids hlink hls
-  obtain ⟨⟨hder, htest⟩, hPok⟩ := x.2
+    (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _) hstd hres' hθ hsat' hrc' hpok.avoids hlink hls
+  obtain ⟨⟨hder, htest⟩, hPc⟩ := x.2
+  have hPok : ∀ e ∈ x.1.2, PendOk x.1.1 e := fun e he => (hPc e he).1
   have hokΛ : XSysOk x.1.1 := (inclOk Γ₀ Γ₂ hwf).stdStar hder
   have hwfΛ : XSysWF x.1.1 := hokΛ.wf
   have hsepΛ := hokΛ.sep

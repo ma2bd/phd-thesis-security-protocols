@@ -359,36 +359,85 @@ theorem Lit.xKeep_mono : ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Lit E fuel R�
       ((xKeep_mono_of_xPreStar (preSat_sound hΔ).1).trans
         ((xKeep_mono_of_xDiscardStar (policyAll_sound hΔ').toStar).trans (Lit.xKeep_mono hrest)))
 
+/-- **What the walk asks of a tree of nodes** — a `Discard` run's systems with their pending
+equations (`discardTree`, `policyTree`): below a node, every system its `Discard` runs reach is a
+node whose list extends the node's; every node carries the search invariant, its pending equations
+legal at it; and every node's list holds what the phases pruned at it would have added. -/
+def TreeOk (R₀ : RuleList S α) (fuel : Nat) (F : Set (Sigma α))
+    (T : List (XSystem S α ι × XSystem S α ι)) : Prop :=
+  (∀ x ∈ T, ∀ {z'' : XSystem S α ι}, z'' ∈ discardAll x.1 →
+    ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ T) ∧
+  (∀ x ∈ T, SearchInv R₀ F x.1) ∧ (∀ x ∈ T, ∀ e ∈ x.2, PendOk x.1 e) ∧
+  ∀ x ∈ T, ∀ e ∈ prunedExtras fuel R₀ x.1, e ∈ x.2
+
+/-- **A phase's `Discard` tree is one**, the phase starting at a system carrying the invariant with
+pending equations legal there. -/
+theorem treeOk_discardTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
+    (hΘ : Θ ∈ mainSteps fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ) {P : XSystem S α ι}
+    (hP : ∀ e ∈ P, PendOk Δ e) : TreeOk R₀ fuel F (discardTree fuel R₀ P Δ) :=
+  have hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z' := fun _ hz' => hΓ.phase D hΘ hΔ hz'
+  ⟨fun _ hx _ hz'' => exists_mem_discardTree_below hx hz'',
+    fun _ hx => hall _ (mem_discardAll_of_mem_discardTree hx),
+    fun _ hx => pendOk_of_mem_discardTree hall hP hx,
+    fun _ hx => (mem_of_mem_discardTree hx).2.1⟩
+
+theorem treeOk_policyTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} {k : Nat}
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ)
+    {P : XSystem S α ι} (hP : ∀ e ∈ P, PendOk Δ e) :
+    TreeOk R₀ fuel F (policyTree fuel R₀ k P Δ) :=
+  have hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z' := fun _ hz' => hΓ.phase D hΘ hΔ hz'
+  ⟨fun _ hx _ hz'' => exists_mem_policyTree_below hx hz'',
+    fun _ hx => hall _ (mem_discardAll_of_policyAll (mem_policyAll_of_mem_policyTree hx)),
+    fun _ hx => pendOk_of_mem_policyTree hall hP hx,
+    fun _ hx => (mem_of_mem_policyTree hx).2.1⟩
+
+/-- **And the opening run's.** -/
+theorem treeOk_root {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z') :
+    TreeOk R₀ fuel F (discardTree fuel R₀ [] Γ₀) :=
+  ⟨fun _ hx _ hz'' => exists_mem_discardTree_below hx hz'',
+    fun _ hx => hall _ (mem_discardAll_of_mem_discardTree hx),
+    fun _ hx => pendOk_of_mem_discardTree hall (fun _ h => absurd h List.not_mem_nil) hx,
+    fun _ hx => (mem_of_mem_discardTree hx).2.1⟩
+
 variable [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **The walk**: a literal chain from a member of a `Discard`-run list `L` to a resolved system
-the carried solution solves — with the pending equations `P` legal at every member and containing
-what the phases pruned at any of them would have added — ends, in the search from some member of
-`L` with `P`, at a leaf the solution solves with that leaf's pending equations. A pruned phase is
-replayed from an end of the source's `Discard` run (`discardAll_repl`, `Lit.repl`) and the solution
-carried across (`CarryAt.repl`); a phase the search explores descends into the run's ends, the
-solution extended by their pending equations (`CarryAt.extend`); and a node of the chain the
-search would stop at is not a phase's start (`XOpen.notRes`). -/
+/-- **The solution carried to a node below**: the pending equations a node's list extends another's
+by are legal at the node, hence free over the variables a system below keeps. -/
+theorem CarryAt.extendBelow {T : List (XSystem S α ι × XSystem S α ι)} (hT : TreeOk R₀ fuel F T)
+    {z : XSystem S α ι} {Q R : XSystem S α ι} (hz : (z, Q ++ R) ∈ T) {V : Set (Sigma α)}
+    {θ : Subst S α α} {Λ : XSystem S α ι} (hkeep : xKeep z ⊆ xKeep Λ) (hV : V ⊆ xKeep Λ)
+    (h : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ Q) :
+    CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ (Q ++ R) :=
+  h.extend (hV.trans (xKeep_subset_xVars Λ)) fun e he =>
+    ⟨(hT.2.2.1 _ hz e (List.mem_append_right _ he)).isEqn, fun _ hp =>
+      xKeep_subset_xVars Λ (hkeep ((hT.2.2.1 _ hz e (List.mem_append_right _ he)).eqnFreeOf_subset
+        hp))⟩
+
+/-- **The walk**: a literal chain from a node of a tree to a resolved system the carried solution
+solves — with the node's pending equations — ends, in the search from some node of the tree with
+that node's pending equations, at a leaf the solution solves with the leaf's pending equations. A
+pruned phase is replayed from an end of the source's `Discard` run (`discardAll_repl`, `Lit.repl`),
+which is a node below the source carrying the equations the pruning dropped, and the solution
+carried across (`CarryAt.repl`) and down (`CarryAt.extendBelow`); a phase the search explores
+descends into its own tree, the solution extended likewise; and a node of the chain the search
+would stop at is not a phase's start (`XOpen.notRes`). -/
 theorem exists_leaf_of_lit (D : TermData R₀ F)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules)
     {V : Set (Sigma α)} {θ : Subst S α α}
     (hθ : ∀ p ∈ V, ∀ q ∈ (θ p.1 p.2).varFinset, q ∈ V) :
-    ∀ (n : Nat) (L : List (XSystem S α ι)) (P : XSystem S α ι),
-      (∀ {Γ' Γ'' : XSystem S α ι}, Γ' ∈ L → Γ'' ∈ discardAll Γ' → Γ'' ∈ L) →
-      (∀ Γ' ∈ L, SearchInv R₀ F Γ') → (∀ Γ' ∈ L, ∀ e ∈ P, PendOk Γ' e) →
-      (∀ e ∈ pendingOf fuel R₀ L, e ∈ P) →
-      ∀ {Γ' Λ : XSystem S α ι}, Γ' ∈ L → Lit E fuel R₀ n Γ' Λ →
+    ∀ (n : Nat) (T : List (XSystem S α ι × XSystem S α ι)), TreeOk R₀ fuel F T →
+      ∀ {Γ' Q Λ : XSystem S α ι}, (Γ', Q) ∈ T → Lit E fuel R₀ n Γ' Λ →
         XResolved E.toRules (renClosureInj R₀.toRules) Λ → V ⊆ xKeep Γ' →
-        CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ P →
-        ∃ Γ'' ∈ L, ∀ (hinv : SearchInv R₀ F Γ'') (hP' : ∀ e ∈ P, PendOk Γ'' e)
-          (ls : Leaves E R₀ fuel Γ''), leavesFrom D E fuel Γ'' hinv P hP' = some ls →
-          ∃ x ∈ ls, CarryAt E.toRules (renClosureInj R₀.toRules) V θ x.1.1 x.1.2 := by
+        CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ Q →
+        ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e)
+          (ls : Leaves E R₀ fuel x.1 x.2), leavesFrom D E fuel x.1 hinv x.2 hP' = some ls →
+          ∃ y ∈ ls, CarryAt E.toRules (renClosureInj R₀.toRules) V θ y.1.1 y.1.2 := by
   intro n
   induction n with
   | zero =>
-    intro L P _ _ _ _ Γ' Λ hΓ'L hlit hres _ hcarry
+    intro T _ Γ' Q Λ hT hlit hres _ hcarry
     cases hlit
-    refine ⟨Γ', hΓ'L, fun hinv hP' ls hls => ?_⟩
+    refine ⟨(Γ', Q), hT, fun hinv hP' ls hls => ?_⟩
     rw [leavesFrom] at hls
     split at hls
     case h_1 =>
@@ -398,50 +447,59 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
     case h_2 => exact absurd hls (by simp)
     case h_3 hres' => exact absurd hres' (resolvedTest?_ne_some_false hconf hres)
   | succ n ih =>
-    intro L P hLc hL hP hPL Γ' Λ hΓ'L hlit hres hV hcarry
-    have hfree : ∀ e ∈ P, XItem.IsEqn e ∧ ∀ p ∈ e.eqnFreeOf, p ∈ xKeep Γ' := fun e he =>
-      ⟨(hP Γ' hΓ'L e he).isEqn, fun p hp => (hP Γ' hΓ'L e he).eqnFreeOf_subset hp⟩
+    intro T hT Γ' Q Λ hΓ'T hlit hres hV hcarry
+    have hinvΓ' : SearchInv R₀ F Γ' := hT.2.1 _ hΓ'T
+    have hfree : ∀ e ∈ Q, XItem.IsEqn e ∧ ∀ p ∈ e.eqnFreeOf, p ∈ xKeep Γ' := fun e he =>
+      ⟨(hT.2.2.1 _ hΓ'T e he).isEqn, fun p hp => (hT.2.2.1 _ hΓ'T e he).eqnFreeOf_subset hp⟩
     have hθ' : ∀ p ∈ V, ∀ q ∈ (θ p.1 p.2).varFinset, q ∈ xKeep Γ' := fun p hp q hq =>
       hV (hθ p hp q hq)
+    -- a pruned phase: the rest of the chain replays from an end of the source's `Discard` run,
+    -- a node below the source, and the solution follows
+    have pruned : ∀ {Δ₁ Δ₁' Λ' : XSystem S α ι} {ρ' σ' : Ren S α} {m : Nat},
+        Δ₁' ∈ discardAll Δ₁ → XSubN Γ' Δ₁ → Lit E fuel R₀ m Δ₁' Λ →
+        (∀ e ∈ Δ₁, XItem.IsEqn e → e ∉ Γ' → e ∈ Q) →
+        (∀ {Γ'' : XSystem S α ι}, Γ'' ∈ discardAll Γ' → ∀ {Λ'' : XSystem S α ι} {ρ'' σ'' : Ren S α},
+          Lit E fuel R₀ m Γ'' Λ'' → XRepl (xKeep Γ') ρ'' σ'' Λ'' Λ →
+          XEqnTrack Γ' Δ₁ (xRen ρ'' Λ'') Λ →
+          ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e)
+            (ls : Leaves E R₀ fuel x.1 x.2), leavesFrom D E fuel x.1 hinv x.2 hP' = some ls →
+            ∃ y ∈ ls, CarryAt E.toRules (renClosureInj R₀.toRules) V θ y.1.1 y.1.2) → True :=
+      fun _ _ _ _ _ => trivial
+    clear pruned
     cases hlit with
     | @phase _ _ Θ Δ₁ Δ₁' _ hopen hΘ hΔ₁ hΔ₁' hrest =>
       by_cases hsub : subNTest Γ' Δ₁ = true
-      · -- pruned: the rest of the chain replays from an end of the source's `Discard` run
-        obtain ⟨Γ'', hΓ'', hrepl'', htrackD⟩ :=
+      · obtain ⟨Γ'', hΓ'', hrepl'', htrackD⟩ :=
           discardAll_repl hΔ₁' (xRepl_of_subN (V := xKeep Γ') (subNTest_iff.mp hsub))
         have hkeep : xKeep Γ' ⊆ xKeep Γ'' := xKeep_mono_of_xDiscardStar (discardAll_sound hΓ'')
         obtain ⟨Λ', ρ', σ', hlit', hreplΛ, htrackL⟩ := Lit.repl hvarsR hrest hrepl'' hkeep
         have htrack : XEqnTrack Γ' Δ₁ (xRen ρ' Λ') Λ := by
           have h := htrackD.trans htrackL fun _ hrc => hrest.absorbs hrc
           simpa only [xRen_id] using h
-        have hcarry' : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ' P :=
-          hcarry.repl hreplΛ hV hθ' htrack (fun e he heqn hnot => hPL e
-            (mem_pendingOf_of_pruned₄ hΓ'L hΘ hΔ₁ hsub (mem_eqnsNotIn_iff.mpr ⟨he, heqn, hnot⟩)))
+        have hcarry' : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ' Q :=
+          hcarry.repl hreplΛ hV hθ' htrack (fun e he heqn hnot => hT.2.2.2 _ hΓ'T e
+            (mem_prunedExtras_of_pruned₄ hΘ hΔ₁ hsub (mem_eqnsNotIn_iff.mpr ⟨he, heqn, hnot⟩)))
             hfree
-        exact ih L P hLc hL hP hPL (hLc hΓ'L hΓ'') hlit'
-          (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep) hcarry'
-      · -- explored: the leaf is below an end of the phase's `Discard` run
+        obtain ⟨R, hR⟩ := hT.1 _ hΓ'T hΓ''
+        have hkeepΛ' : xKeep Γ'' ⊆ xKeep Λ' := hlit'.xKeep_mono
+        exact ih T hT hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep)
+          (hcarry'.extendBelow hT hR hkeepΛ' ((hV.trans hkeep).trans hkeepΛ'))
+      · -- explored: the leaf is below a node of the phase's `Discard` tree
         have hΘm : Θ ∈ mainSteps fuel R₀ Γ' := mem_mainSteps_of_mainSteps₄ hΘ
-        have hkeep : ∀ z ∈ discardAll Δ₁, xKeep Γ' ⊆ xKeep z := fun z hz =>
-          (xKeep_mono_of_xMainStep (mainSteps_sound hΘm)).trans
-            ((xKeep_mono_of_xPreStar (preSat_sound hΔ₁).1).trans
-              (xKeep_mono_of_xDiscardStar (discardAll_sound hz)))
-        have hP'' : ∀ z ∈ discardAll Δ₁, ∀ e ∈ P ++ pendingOf fuel R₀ (discardAll Δ₁),
-            PendOk z e := fun z hz e he =>
-          (List.mem_append.mp he).elim (fun he => (hP Γ' hΓ'L e he).mono (hkeep z hz))
-            (fun he => pendOk_pendingOf_discardAll D (hL Γ' hΓ'L) hΘm hΔ₁ hz e he)
+        have hstep : XMainStep (renClosureInj R₀.toRules) Γ' Θ := mainSteps_sound hΘm
+        have hrun : XPreStar Θ Δ₁ ∧ XPreResolved Δ₁ := preSat_sound hΔ₁
+        have hkeepΔ₁ : xKeep Γ' ⊆ xKeep Δ₁ :=
+          (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
+        have hT' : TreeOk R₀ fuel F (discardTree fuel R₀ Q Δ₁) :=
+          treeOk_discardTree D hinvΓ' hΘm hΔ₁ fun e he => (hT.2.2.1 _ hΓ'T e he).mono hkeepΔ₁
+        obtain ⟨R, hR⟩ := exists_mem_discardTree_of_mem_discardAll (fuel := fuel) (R₀ := R₀) hΔ₁' Q
+        rw [List.append_assoc] at hR
+        have hkeepΔ₁' : xKeep Γ' ⊆ xKeep Δ₁' :=
+          hkeepΔ₁.trans (xKeep_mono_of_xDiscardStar (discardAll_sound hΔ₁'))
         have hkeepΛ : xKeep Δ₁' ⊆ xKeep Λ := hrest.xKeep_mono
-        have hcarry' : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ
-            (P ++ pendingOf fuel R₀ (discardAll Δ₁)) :=
-          hcarry.extend (hV.trans ((hkeep _ hΔ₁').trans (hkeepΛ.trans (xKeep_subset_xVars Λ))))
-            fun e he => ⟨(hP'' _ hΔ₁' e (List.mem_append_right _ he)).isEqn, fun p hp =>
-              xKeep_subset_xVars Λ (hkeepΛ
-                ((hP'' _ hΔ₁' e (List.mem_append_right _ he)).eqnFreeOf_subset hp))⟩
-        obtain ⟨Γ₂, hΓ₂, hleaf⟩ := ih (discardAll Δ₁) (P ++ pendingOf fuel R₀ (discardAll Δ₁))
-          (fun h h' => discardAll_trans h h') (fun z hz => (hL Γ' hΓ'L).phase D hΘm hΔ₁ hz) hP''
-          (fun e he => List.mem_append_right _ he) hΔ₁' hrest hres (hV.trans (hkeep _ hΔ₁'))
-          hcarry'
-        refine ⟨Γ', hΓ'L, fun hinv hP' ls hls => ?_⟩
+        obtain ⟨x₂, hx₂, hleaf⟩ := ih _ hT' hR hrest hres (hV.trans hkeepΔ₁')
+          (hcarry.extendBelow hT' hR hkeepΛ ((hV.trans hkeepΔ₁').trans hkeepΛ))
+        refine ⟨(Γ', Q), hΓ'T, fun hinv hP' ls hls => ?_⟩
         rw [leavesFrom] at hls
         split at hls
         case h_1 hres' =>
@@ -458,13 +516,13 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
             dsimp only at hlx
             obtain ⟨ly, hly, hsuby⟩ := optFlatMap_eq_some hlx hΔ₁
             simp only [hsub] at hly
-            obtain ⟨lz, hlz, hsubz⟩ := optFlatMap_eq_some hly hΓ₂
+            obtain ⟨lz, hlz, hsubz⟩ := optFlatMap_eq_some hly hx₂
             dsimp only at hlz
             rw [Option.map_eq_some_iff] at hlz
             obtain ⟨l, hl, rfl⟩ := hlz
-            obtain ⟨x, hx, hcx⟩ := hleaf _ _ l hl
-            obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨x.2, hx⟩
-            exact ⟨⟨x.1, hgood⟩, List.mem_append_left _ (hsubx _ (hsuby _ (hsubz _ hmem))), hcx⟩
+            obtain ⟨y, hy, hcy⟩ := hleaf _ _ l hl
+            obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
+            exact ⟨⟨y.1, hgood⟩, List.mem_append_left _ (hsubx _ (hsuby _ (hsubz _ hmem))), hcy⟩
     | @phase₁ _ _ c₁ Θ Δ₁ Δ₁' _ it hopen hΘ hΔ₁ hΔ₁' hrest =>
       have hΘm : Θ ∈ mainSteps fuel R₀ Γ' :=
         mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)
@@ -477,12 +535,14 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
         have htrack : XEqnTrack Γ' Δ₁ (xRen ρ' Λ') Λ := by
           have h := htrackD.trans htrackL fun _ hrc => hrest.absorbs hrc
           simpa only [xRen_id] using h
-        have hcarry' : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ' P :=
-          hcarry.repl hreplΛ hV hθ' htrack (fun e he heqn hnot => hPL e
-            (mem_pendingOf_of_pruned₁ hΓ'L hΘ hΔ₁ hsub (mem_eqnsNotIn_iff.mpr ⟨he, heqn, hnot⟩)))
+        have hcarry' : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ' Q :=
+          hcarry.repl hreplΛ hV hθ' htrack (fun e he heqn hnot => hT.2.2.2 _ hΓ'T e
+            (mem_prunedExtras_of_pruned₁ hΘ hΔ₁ hsub (mem_eqnsNotIn_iff.mpr ⟨he, heqn, hnot⟩)))
             hfree
-        exact ih L P hLc hL hP hPL (hLc hΓ'L hΓ'') hlit'
-          (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep) hcarry'
+        obtain ⟨R, hR⟩ := hT.1 _ hΓ'T hΓ''
+        have hkeepΛ' : xKeep Γ'' ⊆ xKeep Λ' := hlit'.xKeep_mono
+        exact ih T hT hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep)
+          (hcarry'.extendBelow hT hR hkeepΛ' ((hV.trans hkeep).trans hkeepΛ'))
       · by_cases hpol : policyPruneN Γ' (xFrameList c₁).length Δ₁ = true
         · -- pruned at the cut: the clause's first `Discard` leaves a system the source subsumes
           obtain ⟨Λ₁, Λ₂, jt, hpc, hcut⟩ := policyPruneN_eq_true hpol
@@ -501,36 +561,28 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
           have htrack : XEqnTrack Γ' (Λ₁ ++ XItem.eqn [] N M :: Λ₂) (xRen ρ' Λ') Λ := by
             have h := htrackD.trans htrackL fun _ hrc => hrest.absorbs hrc
             simpa only [xRen_id] using h
-          have hcarry' : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ' P :=
-            hcarry.repl hreplΛ hV hθ' htrack (fun e he heqn hnot => hPL e
-              (mem_pendingOf_of_cut hΓ'L hΘ hΔ₁ hpc hcut hΔ₂
+          have hcarry' : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ' Q :=
+            hcarry.repl hreplΛ hV hθ' htrack (fun e he heqn hnot => hT.2.2.2 _ hΓ'T e
+              (mem_prunedExtras_of_cut hΘ hΔ₁ hpc hcut hΔ₂
                 (mem_eqnsNotIn_iff.mpr ⟨he, heqn, hnot⟩))) hfree
-          exact ih L P hLc hL hP hPL (hLc hΓ'L hΓ'') hlit'
-            (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep) hcarry'
+          obtain ⟨R, hR⟩ := hT.1 _ hΓ'T hΓ''
+          have hkeepΛ' : xKeep Γ'' ⊆ xKeep Λ' := hlit'.xKeep_mono
+          exact ih T hT hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep)
+            (hcarry'.extendBelow hT hR hkeepΛ' ((hV.trans hkeep).trans hkeepΛ'))
         · -- explored
-          have hkeep : ∀ z ∈ policyAll (xFrameList c₁).length Δ₁, xKeep Γ' ⊆ xKeep z :=
-            fun z hz => (xKeep_mono_of_xMainStep (mainSteps_sound hΘm)).trans
-              ((xKeep_mono_of_xPreStar (preSat_sound hΔ₁).1).trans
-                (xKeep_mono_of_xDiscardStar (policyAll_sound hz).toStar))
-          have hP'' : ∀ z ∈ policyAll (xFrameList c₁).length Δ₁,
-              ∀ e ∈ P ++ pendingOf fuel R₀ (policyAll (xFrameList c₁).length Δ₁), PendOk z e :=
-            fun z hz e he => (List.mem_append.mp he).elim
-              (fun he => (hP Γ' hΓ'L e he).mono (hkeep z hz))
-              (fun he => pendOk_pendingOf_policyAll D (hL Γ' hΓ'L) hΘm hΔ₁ hz e he)
+          have hstep : XMainStep (renClosureInj R₀.toRules) Γ' Θ := mainSteps_sound hΘm
+          have hrun : XPreStar Θ Δ₁ ∧ XPreResolved Δ₁ := preSat_sound hΔ₁
+          have hkeepΔ₁ : xKeep Γ' ⊆ xKeep Δ₁ :=
+            (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
+          have hT' : TreeOk R₀ fuel F (policyTree fuel R₀ (xFrameList c₁).length Q Δ₁) :=
+            treeOk_policyTree D hinvΓ' hΘm hΔ₁ fun e he => (hT.2.2.1 _ hΓ'T e he).mono hkeepΔ₁
+          obtain ⟨R, hR⟩ := exists_mem_policyTree_of_mem_policyAll (fuel := fuel) (R₀ := R₀) hΔ₁' Q
+          have hkeepΔ₁' : xKeep Γ' ⊆ xKeep Δ₁' :=
+            hkeepΔ₁.trans (xKeep_mono_of_xDiscardStar (policyAll_sound hΔ₁').toStar)
           have hkeepΛ : xKeep Δ₁' ⊆ xKeep Λ := hrest.xKeep_mono
-          have hcarry' : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ
-              (P ++ pendingOf fuel R₀ (policyAll (xFrameList c₁).length Δ₁)) :=
-            hcarry.extend (hV.trans ((hkeep _ hΔ₁').trans (hkeepΛ.trans (xKeep_subset_xVars Λ))))
-              fun e he => ⟨(hP'' _ hΔ₁' e (List.mem_append_right _ he)).isEqn, fun p hp =>
-                xKeep_subset_xVars Λ (hkeepΛ
-                  ((hP'' _ hΔ₁' e (List.mem_append_right _ he)).eqnFreeOf_subset hp))⟩
-          obtain ⟨Γ₂, hΓ₂, hleaf⟩ := ih (policyAll (xFrameList c₁).length Δ₁)
-            (P ++ pendingOf fuel R₀ (policyAll (xFrameList c₁).length Δ₁))
-            (fun h h' => mem_policyAll_trans h h')
-            (fun z hz => (hL Γ' hΓ'L).phase D hΘm hΔ₁ (mem_discardAll_of_policyAll hz)) hP''
-            (fun e he => List.mem_append_right _ he) hΔ₁' hrest hres (hV.trans (hkeep _ hΔ₁'))
-            hcarry'
-          refine ⟨Γ', hΓ'L, fun hinv hP' ls hls => ?_⟩
+          obtain ⟨x₂, hx₂, hleaf⟩ := ih _ hT' hR hrest hres (hV.trans hkeepΔ₁')
+            (hcarry.extendBelow hT' hR hkeepΛ ((hV.trans hkeepΔ₁').trans hkeepΛ))
+          refine ⟨(Γ', Q), hΓ'T, fun hinv hP' ls hls => ?_⟩
           rw [leavesFrom] at hls
           split at hls
           case h_1 hres' =>
@@ -547,27 +599,26 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
               dsimp only at hlx
               obtain ⟨ly, hly, hsuby⟩ := optFlatMap_eq_some hlx hΔ₁
               simp only [hsub, hpol] at hly
-              obtain ⟨lz, hlz, hsubz⟩ := optFlatMap_eq_some hly hΓ₂
+              obtain ⟨lz, hlz, hsubz⟩ := optFlatMap_eq_some hly hx₂
               dsimp only at hlz
               rw [Option.map_eq_some_iff] at hlz
               obtain ⟨l, hl, rfl⟩ := hlz
-              obtain ⟨x, hx, hcx⟩ := hleaf _ _ l hl
-              obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨x.2, hx⟩
-              exact ⟨⟨x.1, hgood⟩, List.mem_append_right _ (hsubx _ (hsuby _ (hsubz _ hmem))),
-                hcx⟩
+              obtain ⟨y, hy, hcy⟩ := hleaf _ _ l hl
+              obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
+              exact ⟨⟨y.1, hgood⟩, List.mem_append_right _ (hsubx _ (hsuby _ (hsubz _ hmem))),
+                hcy⟩
 
 /-- **Completeness of the leaf search, the solution carried**: a derivation the enumerators make
 from the input to a resolved system that an assignment solves, linked to `θ` on the variables the
 input keeps, ends — walked through the pruned search — at a leaf of `leavesSys` that `θ` solves
 with the leaf's pending equations. The literal chain is read off the derivation
 (`exists_lit_of_xStdEnum`) and the solution carried along the renaming of its end
-(`CarryAt.repl` at an invertible renaming), then extended by the opening run's pending equations
-(`CarryAt.extend`) before the walk. -/
+(`CarryAt.repl` at an invertible renaming), then extended by the pending equations of the node of
+the opening run the chain starts at (`CarryAt.extendBelow`) before the walk. -/
 theorem exists_leaf_carry (D : TermData R₀ F)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules)
     {Γ₀ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
-    (hpend : ∀ z ∈ discardAll Γ₀, ∀ e ∈ pendingOf fuel R₀ (discardAll Γ₀), PendOk z e)
     {Λ : XSystem S α ι} (hstd : XStdEnum E.toRules fuel R₀ Γ₀ Λ)
     (hres : XResolved E.toRules (renClosureInj R₀.toRules) Λ) {θ rc : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -575,8 +626,8 @@ theorem exists_leaf_carry (D : TermData R₀ F)
     (hsat : XSatBy E.toRules (renClosureInj R₀.toRules) false rc lv Λ) (hrc : RcOk rc Λ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
-    (hlink : XLinked (xKeep Γ₀) θ rc Λ) {ls : Leaves E R₀ fuel Γ₀}
-    (hls : leavesSys D E fuel Γ₀ hok hav hpre htot hpf hpend = some ls) :
+    (hlink : XLinked (xKeep Γ₀) θ rc Λ) {ls : Leaves E R₀ fuel Γ₀ []}
+    (hls : leavesSys D E fuel Γ₀ hok hav hpre htot hpf = some ls) :
     ∃ x ∈ ls, CarryAt E.toRules (renClosureInj R₀.toRules) (xKeep Γ₀) θ x.1.1 x.1.2 := by
   obtain ⟨Γ₁, hΓ₁, n, Λ', hlit, hren⟩ :=
     exists_lit_of_xStdEnum hstd subset_rfl (XRenEq.refl (xKeep Γ₀) Γ₀)
@@ -590,29 +641,31 @@ theorem exists_leaf_carry (D : TermData R₀ F)
     (CarryAt.of_sol hsat hrc havoid hlink).repl hrepl subset_rfl hθ (Γ' := Λ) (Δ₁ := Λ)
       (by rw [xRen_xRen hinv.left]; exact XEqnTrack.refl Λ Λ) (fun e he _ hnot => absurd he hnot)
       (fun e he => absurd he List.not_mem_nil)
-  -- then the opening run's pending equations join it
-  have hkeep₁ : xKeep Γ₀ ⊆ xKeep Γ₁ := xKeep_mono_of_xDiscardStar (discardAll_sound hΓ₁)
-  have hkeepΛ : xKeep Γ₁ ⊆ xKeep (xRen ρ Λ) := hlit.xKeep_mono
-  have hcarry₂ := hcarry₁.extend (Q := pendingOf fuel R₀ (discardAll Γ₀))
-    (hkeep₁.trans (hkeepΛ.trans (xKeep_subset_xVars _))) fun e he =>
-      ⟨(hpend Γ₁ hΓ₁ e he).isEqn, fun p hp =>
-        xKeep_subset_xVars _ (hkeepΛ ((hpend Γ₁ hΓ₁ e he).eqnFreeOf_subset hp))⟩
-  rw [List.nil_append] at hcarry₂
-  have hL : ∀ z ∈ discardAll Γ₀, SearchInv R₀ F z := fun z hz =>
+  -- then the pending equations of the node the chain starts at join it
+  have hall : ∀ z ∈ discardAll Γ₀, SearchInv R₀ F z := fun z hz =>
     ⟨hok.discardStar (discardAll_sound hz), xPreResolved_of_discardStar (discardAll_sound hz) hpre,
       discardAll_avoids hz hav, xTotStratSys_of_discardStar hok.wf (discardAll_sound hz) htot,
       hpf.discardStar (discardAll_sound hz)⟩
-  obtain ⟨Γ'', hΓ'', hleaf⟩ := exists_leaf_of_lit D hvarsR hconf hθ n (discardAll Γ₀)
-    (pendingOf fuel R₀ (discardAll Γ₀)) (fun h h' => discardAll_trans h h') hL hpend
-    (fun _ he => he) hΓ₁ hlit hres' hkeep₁ hcarry₂
-  -- and the search's answer at that end holds the leaf
+  have hT : TreeOk R₀ fuel F (discardTree fuel R₀ [] Γ₀) := treeOk_root hall
+  obtain ⟨R, hR⟩ := exists_mem_discardTree_of_mem_discardAll (fuel := fuel) (R₀ := R₀) hΓ₁ []
+  rw [List.append_assoc] at hR
+  have hkeep₁ : xKeep Γ₀ ⊆ xKeep Γ₁ := xKeep_mono_of_xDiscardStar (discardAll_sound hΓ₁)
+  have hkeepΛ : xKeep Γ₁ ⊆ xKeep (xRen ρ Λ) := hlit.xKeep_mono
+  have hcarry₂ : CarryAt E.toRules (renClosureInj R₀.toRules) (xKeep Γ₀) θ (xRen ρ Λ)
+      ([] ++ (prunedExtras fuel R₀ Γ₀ ++ R)) :=
+    hcarry₁.extendBelow hT hR hkeepΛ (hkeep₁.trans hkeepΛ)
+  rw [List.nil_append] at hcarry₂
+  obtain ⟨x₂, hx₂, hleaf⟩ :=
+    exists_leaf_of_lit D hvarsR hconf hθ n _ hT hR hlit hres' hkeep₁ hcarry₂
+  -- and the search's answer at that node holds the leaf
   unfold leavesSys at hls
-  obtain ⟨lx, hlx, hsubx⟩ := optFlatMap_eq_some hls hΓ''
+  obtain ⟨lx, hlx, hsubx⟩ := optFlatMap_eq_some hls hx₂
   dsimp only at hlx
   rw [Option.map_eq_some_iff] at hlx
   obtain ⟨l, hl, rfl⟩ := hlx
-  obtain ⟨x, hx, hcx⟩ := hleaf _ _ l hl
-  exact ⟨⟨x.1, _⟩, hsubx _ (List.mem_map.mpr ⟨x, hx, rfl⟩), hcx⟩
+  obtain ⟨y, hy, hcy⟩ := hleaf _ _ l hl
+  obtain ⟨hgood, hmem⟩ := Leaves.mem_ofRoot ⟨y.2, hy⟩
+  exact ⟨⟨y.1, hgood⟩, hsubx _ hmem, hcy⟩
 
 end Walk
 

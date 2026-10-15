@@ -1157,7 +1157,7 @@ solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
 
-### 7 · S-equivalence as a decision — **done modulo one gap** (7a–7e; 7d's pending equations)
+### 7 · S-equivalence as a decision — **done** (7a–7e)
 
 The S-equivalence mode (5b) answers with a **bounded** search and claims only its refutations. A
 decision answers `refuted` or `included`, and `included` has to be the theorem
@@ -1262,9 +1262,11 @@ forward half (5b) refutes it. Four facts this reading settled:
      after it; it is stored literally and α-renamed where it is read — at the leaf, in the proof
      (`AlphaEqn`, fresh variants, the assignment patched to the identity on their binders,
      `rcPatch`) as in the test.
-   - *Sibling-shared pending.* The replay continues from *another* end of the pruning node's
-     `Discard` run, so the pending equations are those of the whole run's list (`pendingOf`), not
-     of one end.
+   - *Pending equations are scoped to the path.* The replay continues from a system of the
+     pruning node's own `Discard` run, so the pending equations a node carries are those of the
+     nodes on the run's path to it (`discardTree`, `policyTree`), not of the whole run — which
+     keeps every pruned twin above the leaves that test its equations, and is what the
+     refutation at a pending equation needs (7d).
    - *The chain's nodes are open.* The search stops at every system passing the resolvedness
      test, and the solution is carried to the chain's end only, so no node before the end may pass
      it. Completeness has this — `exists_resolved_of_phase` stops at the first resolved system —
@@ -1320,27 +1322,30 @@ restated at `XSubN`, the decidable `subNTest`, pending equations: their transpor
 with the same `θ` (fact 3), and the completeness walk of the derivation through the pruned search
 carrying them (`exists_leaf_carry`: a leaf of `leavesSys` that `θ` solves with its pending
 equations). **7c** (done) the backward half at a leaf of the tool's run, every hypothesis
-discharged (fact 1): `Tool/Include.lean`, `sol_of_includeTest`. **7d** (done, with one gap) the
-leaf test (fact 4) and its soundness both ways — the positive half is 7c's; the negative one is
-`Tool/Refute.lean`: a leaf whose canonical solution misses the other system, or one of whose own
+discharged (fact 1): `Tool/Include.lean`, `sol_of_includeTest`. **7d** (done) the leaf test
+(fact 4) and its soundness both ways — the positive half is 7c's; the negative one is
+`Tool/Refute.lean`: a leaf whose canonical solution misses the other system, or one of whose
 equations fails there, refutes the inclusion (`exists_sol_not_sol_of_includeTest`,
 `not_sEquiv_of_includeTest`), through the soundness of the procedure read at the leaf
 (`XReach.sound`) and the `Φ₀`-correctness of the collected equations (`XReach.phiOk`) — finding
 154's worry was the *normal-form* witness the forward half spends, not validity, which Proposition
-4.12 carries. The gap: a **pending** equation failing. It is an equation of a pruned twin `Δ₁` of an
-ancestor, not of the leaf, so neither `phiOk` at the leaf nor the forward half at the leaf covers
-it; what would is the reverse replay (the search's path from the poorer twin replayed at the richer
-one, where the equation is a genuine equation of a system a standard derivation reaches), or the
-patching of the leaf's canonical solution to a weak solution of `Δ₁`. The leaf test reports such a
-failure as `none`; it is, with the oracle's fuel, the only source of one, the kinds test being a
-theorem at every leaf (`kindsTest_of_wf`, `kindsTest_leaf`). **7e** (done)
+4.12 carries. A **pending** equation is an equation of a pruned twin `Δ₁` of a node `z` above the
+leaf, not of the leaf, so `phiOk` is read at `Δ₁` — without any replay: the leaf's claim names `z`
+and `Δ₁` (`PendTwin`, `Compute/Leaves.lean`), the canonical solution is a weak solution of `z`
+(`xStdStar_sound`, the `sound` half of `XReach.trans` relative to `z`) and, once the records `Δ₁`
+has and `z` has not are given the values they record, of `Δ₁` (`exists_weak_of_subN`,
+`Procedure/Twin.lean`); those records bind variables fresh for `z` — a well-formed system
+introduces each variable once — and minted by the supply, which at the tool's supply lie above the
+input's variables (`minted_not_mem_encoded`), so the input's frame reads the leaf's values
+(`exists_sol_not_sol_of_holdsPend_false`). The leaf test reports `none` only when the oracle runs
+dry, the kinds test being a theorem at every leaf (`kindsTest_of_wf`, `kindsTest_leaf`). **7e**
+(done)
 `decideEquiv` (`Tool/Refute.lean`): the inclusion test both ways, over the total search of the tree
 7b prunes, visiting every leaf — `some true` is S-equivalence (`sEquiv_of_decideEquiv`, through
 `sEquivAt_of_cEquiv_sTest`: one fresh pair is all S-equivalence asks), `some false` its failure
-(`not_sEquiv_of_decideEquiv`), `none` the oracle out of fuel or a pending equation failing. The
-tool's second verdict runs it after the scan for a distinguishing equation (`inclusionVerdict`),
-the scan being what prints a witness. What the decision still owes, beyond fuel, is 7d's pending
-gap.
+(`not_sEquiv_of_decideEquiv`), `none` the oracle out of fuel. The tool's second verdict runs it
+after the scan for a distinguishing equation (`inclusionVerdict`), the scan being what prints a
+witness. What the decision still owes is fuel alone.
 **7f**, optional: the unconditional forward half, `XEqnsVis` at `Context-2` with the normal-value
 demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
 branch of the refutation's report; the per-run tests already close it on every example.
@@ -1358,7 +1363,7 @@ propositions below, all of them earlier in the chapter.
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
 | terminates | `prop:terminaison`(1), or fuel | §4.5 |
 | prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
-| answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half is in (`Tool/Equiv.lean`); the **including** half is layer 7's plan | §4.1 |
+| answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half (`Tool/Equiv.lean`, `Tool/Refute.lean`) and the **including** half (`Tool/Include.lean`), layer 7 | §4.1 |
 
 `sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and
 isn't: it formalises §4.6's *opening sentence*, and its proof calls completeness and

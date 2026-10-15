@@ -144,16 +144,15 @@ def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
                 "inventing a variable"
             | some false =>
               "But a leaf of the pruned search from one of the systems fails the leaf test: " ++
-                "its canonical solution does not solve the other system, or one of the " ++
-                "leaf's own equations fails there. So that system is not included in the " ++
-                "other, and the two are not S-equivalent (Tool.exists_sol_not_sol_of_" ++
-                "includeTest, Tool.not_sEquiv_of_decideEquiv) — under the chapter's own " ++
-                "hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
+                "its canonical solution does not solve the other system, or one of its " ++
+                "equations — its own or a pending one — fails there. So that system is not " ++
+                "included in the other, and the two are not S-equivalent " ++
+                "(Tool.exists_sol_not_sol_of_includeTest, Tool.not_sEquiv_of_decideEquiv) — " ++
+                "under the chapter's own hypotheses about ℛ, and its rules mentioning no " ++
+                "symbol free for the theory"
             | none =>
-              "The inclusion test could not conclude: the rewriting oracle ran dry, or a " ++
-                "pending equation — one the pruning dropped at a twin of an ancestor of the " ++
-                "leaf — failed, which the development does not yet turn into a refutation " ++
-                "(the kinds test never fails at a leaf: Tool.kindsTest_leaf)"
+              "The inclusion test could not conclude: the rewriting oracle ran dry (the " ++
+                "kinds test never fails at a leaf: Tool.kindsTest_leaf)"
           else
             "The inclusion test asks both systems to be positive — no disequality — which " ++
               "is where the backward half spends positivity, and one of them is not"
