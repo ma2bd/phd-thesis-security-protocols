@@ -1228,16 +1228,32 @@ d'unification est choisi de manière à ne jamais créer de
 variables\footnote{Bien que tous les algorithmes d'unification usuels
   vérifient cette condition, la notion d'unificateur principal
   n'exclut pas cette possibilité en général.}: $\var(\mgu(t_1,t_2))
-\subseteq \var(t_1,t_2)$. Par commodité, nous supposons également que cet
-algorithme substitue en priorité les variables de son second
-argument. Plus précisément, pour tous termes $t$ et $l$ tels que
-$\var(t)\cap \var(l)=\emptyset$ et $t=l\sigma$, on demande
-$\mgu(t,l)=\sigma$.
+\subseteq \var(t_1,t_2)$.
 %
 En outre, la notation $\mgu$ est généralisée à l'unification de $n$-uplets de
 termes de la manière attendue :
 $\mu=\mgu((t_1,\ldots,t_n),(t_1',\ldots,t_n'))$ unifie simultanément
 chaque~$t_i$ avec~$t_i'$.
+
+Par commodité, nous supposons également que cet algorithme substitue
+en priorité les variables de son second argument, au sens suivant:
+pour tous $n$-uplets $(t_1,\ldots,t_n)$ et $(l_1,\ldots,l_n)$ tels que
+$\var(t_1,\ldots,t_n) \cap \var(l_1,\ldots,l_n) = \emptyset$ et que
+chaque $t_i$ soit une instance de $l_i$, l'unificateur principal
+$\mu=\mgu((t_1,\ldots,t_n),(l_1,\ldots,l_n))$, lorsqu'il existe, a
+ses images dans les termes construits sur $\var(t_1,\ldots,t_n)$:
+pour tout $x \in \supp(\mu)$, $\var(x\mu) \subseteq
+\var(t_1,\ldots,t_n)$. Un tel unificateur principal existe toujours
+dans ce cas: il suffit, dans l'algorithme usuel, de résoudre une
+équation entre deux variables en éliminant celle qui provient du
+second argument. Dans le cas $n=1$, on obtient $\mgu(t,l) = \sigma$
+lorsque $t = l\sigma$. En revanche, lorsque $n \geq 2$, on ne peut pas
+demander $\supp(\mu) \subseteq \var(l_1,\ldots,l_n)$ en général, car
+les $l_i$ peuvent partager des variables: pour $l_1 = f(y)$, $l_2 =
+g(y)$, $t_1 = f(x)$ et $t_2 = g(x')$, tout unificateur identifie $x$
+et $x'$. Nous verrons (preuve du lemme~\ref{lem:term_princ}) que
+cette situation fait décroître une composante de la mesure de
+terminaison.
 
 Étant donnés un ensemble de règles $\Phi$ et deux termes du premier
 ordre $t_0$ et $r$, on note
@@ -1610,9 +1626,16 @@ Nous commentons maintenant le rôle de chaque règle plus précisément.
 
   Notons que l'arité des variables fraîches $Y_1$, \ldots, $Y_p$,
   $Z_1$, \ldots, $Z_q$ est une valeur $k\in\{0,\ldots,k_0\}$, laissée
-  libre bien que la valeur $k=k_0$ subsume intuitivement toutes les
-  autres. Ce choix technique vise % seulement
-  à faciliter la preuve de complétude.
+  libre. Les différentes valeurs de $k$ ne sont pas interchangeables:
+  une contrainte $Y_i \cded y_i$ d'arité $k$ exprime que $y_i$ est
+  déductible des $k$ premiers messages, de sorte que $k=k_0$ est la
+  plus faible de ces exigences; mais la règle d'environnement
+  ajoutée par \Contextb{1} ne peut être utilisée par \Project{} qu'aux
+  contraintes $X \cded t$ vérifiant $\maxar(M') \leq \ar(X)$, de sorte
+  qu'avec $k = k_0$ elle ne servirait qu'aux contraintes d'arité
+  maximale. La valeur $k = k_0$ ne subsume donc pas les autres, et
+  c'est la preuve de complétude (lemme~\ref{lem:comp_context}) qui
+  fixe $k$ en fonction de la solution considérée.
 
   Nous détaillons plus bas différents exemples d'application des
   règles~\Contextb{\{1,2\}}.
@@ -1817,7 +1840,7 @@ suivantes d'équivalence et de subsomption entre systèmes.
   \geq \Sigma'$, ss'il existe une substitution $\rho$ tel que
   $\rho|_{\var^*(\Sigma)}$ est un renommage bien formé inversible et
   \[ \Phi \rho = \Phi',\;\Psi \rho =\Psi',\; \calC \rho =\calC',\;
-  \calN \rho \subseteq \calN',\;\sigma \rho = \sigma'\]
+  \calN \rho \subseteq \calN',\;\sigma|_\calY\, \rho = \sigma'|_\calY\]
 %  et tels
 %   que si $\Sigma$ ou $\Sigma'$ est standard, on a $\{X^*,Y^*\}\cap
 %   \supp(\rho) = \emptyset$.
@@ -1825,9 +1848,15 @@ suivantes d'équivalence et de subsomption entre systèmes.
 Intuivement, un système $\Sigma'$ est donc subsumé par $\Sigma$
 lorsque, modulo renommage, $\calN'$ est plus grand que $\calN$, et
 % (toujours modulo renommage)
-$\sigma'$ est égale à $\sigma$ augmentée
-d'une substitution portant sur des variables n'apparaissant pas dans
-$\var^*(\Sigma)$.
+$\sigma'$ coïncide avec $\sigma$ sur les variables à résoudre
+$\calY$ ---~les valeurs de $\sigma'$ sur les autres variables
+résolues, qui ne jouent aucun rôle dans la définition des solutions,
+étant libres. Comme pour $\equiv$, c'est donc $\sigma|_\calY$ qui est
+comparé, et non $\sigma$ tout entier: les règles enregistrent dans
+$\sigma$ les valeurs de variables fraîches (variables du premier
+ordre des règles de réécriture, variables $Y_i$ des règles
+\Contextb{\{1,2\}}) qui n'apparaissent pas dans $\var^*(\Sigma)$, et
+qu'un renommage de $\Sigma$ ne saurait produire.
 % Dans la mesure où ces éléments ne jouent aucun rôle
 % dans la définition des solutions, ni dans les transformations
 % possibles à partir d'un système.
@@ -1857,6 +1886,14 @@ facilement des définitions des systèmes de contraintes et des règles:
     \geq \Sigma_1'$ et $\Sigma\Longrightarrow \Sigma_1$ par la
     même règle.
   \end{enumerate}
+  Dans les points~(3) et~(6), lorsque {\bf R} est l'une des règles
+  \Narrowing{} ou \Contextb{\{1,2\}}, la règle de réécriture $l
+  \rightarrow r$ utilisée par la seconde transition est l'image par le
+  renommage $\rho$ de celle utilisée par la première; ces points
+  supposent donc que l'ensemble $\calR$ est clos par renommage de ses
+  règles, ce que nous admettons implicitement en parlant de <<~règle
+  fraîche issue de $\calR$~>> dans les tables~\ref{tab:proc_rules1}
+  et~\ref{tab:proc_rules2}.
 \end{prop}
 
 Lors de la procédure, nous pouvons donc considérer modulo $\equiv$ les
@@ -1932,6 +1969,20 @@ total strict $<_\Phi$ représentant l'ordre de création des règles dans
 $\Phi$. Par souci de simplicité, nous traitons cet ordre de
 manière implicite dans la suite de la preuve.% \footnote{Cette propriété est utilisée
 % seulement dans l'argument de terminaison.}
+Nous l'utilisons sous la forme suivante (preuve du
+lemme~\ref{lem:term_princ}): lorsque la phase d'application de
+\Discard{} qui suit une règle principale \Contextb{1} retire la règle
+d'environnement ajoutée par celle-ci, elle commence par là. Cette
+condition est réalisable: une règle éliminable par \Discard{} à un
+moment de la phase l'était déjà au début de celle-ci (une étape de
+\Discard{} ne fait que retirer des règles, et le
+lemme~\ref{lem:inv_deduc_local} rejoue par une recette plus petite
+toute dérivation ainsi perdue), de sorte qu'il suffit de traiter en
+premier la règle la plus récente parmi celles qui sont éliminables au
+début de la phase. Notons que l'éliminabilité n'est pas préservée au
+cours de la phase: deux règles $M \ded t$ et $M_2 \ded t$ de même
+membre droit peuvent être chacune le témoin de l'autre, et le retrait
+de l'une rend l'autre non éliminable.
 
 % ** utile ? M-a-j ?
 % Initialement, \emph{i.e.} dans un système de contraintes initial
