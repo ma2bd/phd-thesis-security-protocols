@@ -22,4 +22,5 @@ import Compute.Names
 import Compute.TermSide
 import Compute.Decide
 import Compute.Prune
+import Compute.Leaves
 import Compute.Smoke
