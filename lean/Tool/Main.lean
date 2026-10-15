@@ -121,8 +121,9 @@ def encoded (p : Problem) : Procedure.XSystem sig var Unit :=
 /-! ## The second verdict: S-equivalence -/
 
 /-- **The positive verdict of the second mode**, asked once the scan has found no distinguishing
-equation: the inclusion test of `Tool/Include.lean`, run **both ways**. A positive answer both
-ways is S-equivalence (`Tool.sEquiv_of_includeTest`), under the chapter's hypotheses about `ℛ`;
+equation: the inclusion test of `Tool/Include.lean`, run **both ways** (`decideEquiv`). A positive
+answer is S-equivalence (`Tool.sEquiv_of_decideEquiv`), a negative one its failure
+(`Tool.not_sEquiv_of_decideEquiv`), under the chapter's hypotheses about `ℛ`;
 the four finite conditions the theorem asks of the input — both systems well formed, the rules
 with the subterm property and public closed right-hand sides, the two systems of the same shape
 and positive — are tested first. -/
@@ -133,31 +134,23 @@ def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
         if hpub : pubRhsTest p.rules = true then
           if shapeTest p.system p.other then
             if positiveTest p.system && positiveTest p.other then
-              match includeTest? p.rules p.system p.other fuel hwf hsub hpub,
-                  includeTest? p.rules p.other p.system fuel hwf₂ hsub hpub with
-              | some true, some true =>
-                "And the two systems are S-equivalent (Tool.sEquiv_of_includeTest): every leaf " ++
+              match decideEquiv fuel p.rules p.system p.other hwf hwf₂ hsub hpub with
+              | some true =>
+                "And the two systems are S-equivalent (Tool.sEquiv_of_decideEquiv): every leaf " ++
                   "of the pruned search from either system, stripped of its equations and with " ++
                   "them and the pending ones appended under its records, has its canonical " ++
                   "solution solving the other system and every equation holding there " ++
                   "(Tool.sol_of_includeTest, both ways) — under the chapter's own hypotheses " ++
                   "about ℛ: confluent, terminating, no rule whose left side is a variable, none " ++
                   "inventing a variable"
-              | some false, _ =>
-                "But a leaf of the pruned search from the first system fails the leaf test: its " ++
-                  "canonical solution does not solve the second system, or one of the leaf's " ++
-                  "own equations fails there. So the first system is not included in the " ++
-                  "second, and the two are not S-equivalent (Tool.exists_sol_not_sol_of_" ++
-                  "includeTest, Tool.not_sEquiv_of_includeTest) — under the chapter's own " ++
+              | some false =>
+                "But a leaf of the pruned search from one of the systems fails the leaf test: " ++
+                  "its canonical solution does not solve the other system, or one of the " ++
+                  "leaf's own equations fails there. So that system is not included in the " ++
+                  "other, and the two are not S-equivalent (Tool.exists_sol_not_sol_of_" ++
+                  "includeTest, Tool.not_sEquiv_of_decideEquiv) — under the chapter's own " ++
                   "hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
-              | _, some false =>
-                "But a leaf of the pruned search from the second system fails the leaf test: " ++
-                  "its canonical solution does not solve the first system, or one of the " ++
-                  "leaf's own equations fails there. So the second system is not included in " ++
-                  "the first, and the two are not S-equivalent (Tool.exists_sol_not_sol_of_" ++
-                  "includeTest, Tool.not_sEquiv_of_includeTest) — under the chapter's own " ++
-                  "hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
-              | _, _ =>
+              | none =>
                 "The inclusion test could not conclude: the rewriting oracle ran dry, or a " ++
                   "pending equation — one the pruning dropped at a twin of an ancestor of the " ++
                   "leaf — failed, which the development does not yet turn into a refutation " ++

@@ -1161,7 +1161,7 @@ solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
 
-### 7 · S-equivalence as a decision — **in progress** (7a–7d done, 7d with one gap)
+### 7 · S-equivalence as a decision — **done modulo one gap** (7a–7e; 7d's pending equations)
 
 The S-equivalence mode (5b) answers with a **bounded** search and claims only its refutations. A
 decision answers `refuted` or `included`, and `included` has to be the theorem
@@ -1337,13 +1337,14 @@ it; what would is the reverse replay (the search's path from the poorer twin rep
 one, where the equation is a genuine equation of a system a standard derivation reaches), or the
 patching of the leaf's canonical solution to a weak solution of `Δ₁`. The leaf test reports such a
 failure as `none`; it is, with the oracle's fuel, the only source of one, the kinds test being a
-theorem at every leaf (`kindsTest_of_wf`, `kindsTest_leaf`). **7e**
-`decideEquiv`: the total search over the tree 7b prunes, visiting every resolved leaf, with the
-verdict's two theorems — `refuted` is a refutation of inclusion (5b's forward half, or the canonical
-solution's failure), `included` is inclusion (7a–7c) — and S-equivalence as the two inclusions;
-the last step is done (`sEquiv_of_includeTest`, through `sEquivAt_of_cEquiv_sTest`: one fresh pair
-is all S-equivalence asks), and the tool's second verdict runs the inclusion test both ways after
-the scan (`inclusionVerdict`).
+theorem at every leaf (`kindsTest_of_wf`, `kindsTest_leaf`). **7e** (done)
+`decideEquiv` (`Tool/Refute.lean`): the inclusion test both ways, over the total search of the tree
+7b prunes, visiting every leaf — `some true` is S-equivalence (`sEquiv_of_decideEquiv`, through
+`sEquivAt_of_cEquiv_sTest`: one fresh pair is all S-equivalence asks), `some false` its failure
+(`not_sEquiv_of_decideEquiv`), `none` the oracle out of fuel or a pending equation failing. The
+tool's second verdict runs it after the scan for a distinguishing equation (`inclusionVerdict`),
+the scan being what prints a witness. What the decision still owes, beyond fuel, is 7d's pending
+gap.
 **7f**, optional: the unconditional forward half, `XEqnsVis` at `Context-2` with the normal-value
 demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
 branch of the refutation's report; the per-run tests already close it on every example.
