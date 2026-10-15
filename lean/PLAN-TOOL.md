@@ -1161,7 +1161,7 @@ solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
 
-### 7 · S-equivalence as a decision — **in progress** (7a done)
+### 7 · S-equivalence as a decision — **in progress** (7a, 7b done)
 
 The S-equivalence mode (5b) answers with a **bounded** search and claims only its refutations. A
 decision answers `refuted` or `included`, and `included` has to be the theorem
@@ -1244,16 +1244,48 @@ forward half (5b) refutes it. Four facts this reading settled:
    (`XLinkStep`'s `xLinkStep_of_eqv` is the shape of that transport). So the equivalence search
    prunes on `XSubN` — decided by item equality, no renaming to search for — and the planks are
    restated at `XSubN`, which is what they prove (`xSubsumes_of_dropSlack` at the identity).
+   **What 7b took** (done — `Procedure/Pending.lean`, `Compute/Leaves.lean`,
+   `Compute/Carry.lean`), five things the sketch above did not see:
+   - *Renaming coherence.* The replay of a chain renames its end, and `XLinked V θ rc Λ` is read at
+     the input's variables `V`, so the renaming must fix `V`. The coverings
+     (`PreCovered`, `MainCovered₄`, `MainCovered₁`) now quantify over the set the renaming fixes
+     — any `V ⊆ var(Σ)` — the old statement at `∅` being the instance; the renamed chain fixes
+     `xKeep` (parameters, constrained and resolved variables), which every rule keeps.
+   - *Tracking the equations a replay drops.* An equation of the richer end is one of the poorer
+     twin or reads, under any assignment absorbing the records (`XAbsorbs`), as an equation the
+     pruning dropped (`XEqnTrack`, one clause per replay lemma, composed along the chain and
+     read backwards through what the records absorb).
+   - *Binder hygiene.* A pending equation carried down a branch meets recipes and binders chosen
+     after it; it is stored literally and α-renamed where it is read — at the leaf, in the proof
+     (`AlphaEqn`, fresh variants, the assignment patched to the identity on their binders,
+     `rcPatch`) as in the test.
+   - *Sibling-shared pending.* The replay continues from *another* end of the pruning node's
+     `Discard` run, so the pending equations are those of the whole run's list (`pendingOf`), not
+     of one end.
+   - *The chain's nodes are open.* The search stops at every system passing the resolvedness
+     test, and the solution is carried to the chain's end only, so no node before the end may pass
+     it. Completeness has this — `exists_resolved_of_phase` stops at the first resolved system —
+     but nothing recorded it, and it does not travel to a pruned twin for free: the twin has fewer
+     normality conditions, so it may be resolved while the richer node is not, *unless* the richer
+     node's conditions hold — which they do at its solution. So the derivations now record at each
+     phase that it starts at an **open** system (`XOpen`: pre-resolved, normality conditions met,
+     not resolved; `XStdSpec.stdPhase`, `XStdEnum`, `Lit`), and the record travels by
+     `XOpen.of_subsumes`. The thesis has none of this: its standard derivations may continue past
+     a resolved system (Definition of standard derivations, procedure.tex:1738–1754, says nothing
+     of resolvedness) and its procedure collects every resolved system one reaches, whereas this
+     search stops at the first on each branch, as the decision does, and the record is what makes
+     that stopping complete.
 4. *The leaf test has two halves.* `refutes` tests the equations only; (1) ⇒ (2) hands back
    either a bad equation **or** the canonical solution missing `Σ'` — in which case the canonical
    solution is itself the witness. So the leaf test is `canonSol ⊨ Σ'` (decidable: legality by
    `recipeTest`, the equalities by the oracle) **and** every equation holding, and the verdict
    `refuted` carries whichever failed.
 
-**Steps, in order.** **7a** (done) `θ`-tracking completeness (fact 2). **7b** the planks restated
-at `XSubN`, the decidable `subNTest`, pending equations: their transport across `XSubN` with the
-same `θ` (fact 3), and the completeness walk of the derivation through the pruned search carrying
-them. **7c** the backward half at a leaf of the tool's run, every
+**Steps, in order.** **7a** (done) `θ`-tracking completeness (fact 2). **7b** (done) the planks
+restated at `XSubN`, the decidable `subNTest`, pending equations: their transport across `XSubN`
+with the same `θ` (fact 3), and the completeness walk of the derivation through the pruned search
+carrying them (`exists_leaf_carry`: a leaf of `leavesSys` that `θ` solves with its pending
+equations). **7c** the backward half at a leaf of the tool's run, every
 hypothesis discharged (fact 1). **7d** the leaf test (fact 4) and its soundness both ways. **7e**
 `decideEquiv`: the total search over the tree 7b prunes, visiting every resolved leaf, with the
 verdict's two theorems — `refuted` is a refutation of inclusion (5b's forward half, or the canonical
