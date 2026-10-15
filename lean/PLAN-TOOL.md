@@ -1161,6 +1161,73 @@ solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
 the decision is by exhaustion of a finite space, not by a bound on it.
 
+### 7 · S-equivalence as a decision — **planned**
+
+The S-equivalence mode (5b) answers with a **bounded** search and claims only its refutations. A
+decision answers `refuted` or `included`, and `included` has to be the theorem
+`sol(Σ₀ ∪ test) ⊆ sol(Σ' ∪ test)`, under the chapter's hypotheses on `ℛ` and nothing else — the
+S-equivalence of two systems being the two inclusions. Reading `prop:syst_resolus`(2), its proof
+(procedure.tex:628–829), `lem:comp_std` (5876–5925) and what the development has, this is what it
+takes.
+
+**What inclusion needs.** Take `θ ⊨ Σ₀ ∪ test`. Completeness gives a standard derivation to a
+resolved leaf `Λ` **that `θ` satisfies in Definition 4.3's sense** — `XSol … Y θ Λ`, clause (vi)
+`XLinked` included — and the criterion's backward half (`sol_of_canonical_sol_avoiding`, every piece
+proved) says that if the leaf's canonical solution satisfies `Σ'` and every equation of the leaf
+holds in `Σ'`'s frame, then every such `θ` is a solution of `Σ'`. So a search that reaches every
+leaf and finds the two tests passing at each has proved inclusion; and where a test fails the
+forward half (5b) refutes it. Four facts this reading settled:
+
+1. *Legality is the solution's own.* Chapter 3's `Runs.ded` carries `Recipe Γ (θ x)`, so the
+   backward half's `hrec` is not a hypothesis once the two systems' constraints have the same
+   arities at the variables `Σ'` reads — the test's two variables of maximal arity by Definition
+   4.7 (`XStdArity`), and `𝒞₀`'s at their positions. The level condition `hlevel` is the thesis'
+   regularity condition (2), which is `SysWF Γ'`. `hinvert`, `hlink`, `hfix` are the pairing lemmas
+   already proved (`invert_csRead_canonFrom`, `conv_dsubst_of_xLinked_prefix`), to be
+   instantiated at the tool's `canonSol`.
+2. *Completeness has to keep `θ`.* The thesis' lemmas keep `θ` and change `λ` (`lem:comp_coalesce`:
+   "il existe `λ'` … `θ, λ' ⊨ Σ'`"); the development's keep only `XSatBy rc' lv'`, the second-order
+   assignment `rc'` being existential and unrelated to the one it started from — enough for
+   satisfiability, not for inclusion. The invariant to add is `XLinked Y θ rc Θ` (Definition
+   4.3(vi)) with `Y` the input's second-order variables, through every per-rule completeness lemma
+   (`Procedure/PrePhase.lean`, `Procedure/Progress.lean`, `Procedure/ContextStep.lean`,
+   `Procedure/Complete.lean`, `Compute/Enum.lean`). The rules that extend `rc` on fresh variables
+   or record the equation that links keep it by monotonicity (`XEqv.mono_eqn`, `xLinked_of_substFo`);
+   `Project` keeps it because its record is what `rc` already says (`rc X = M rc`); `Coalesce`,
+   the one rule that **changes** `rc` on an old variable (`rc' X₂ := rc X₁`), keeps it because
+   two derivations of the same value are `XEqv` under `rc` once the third component's sets are
+   empty — `exists_eqns_of_rSet_empty`, which is `lem:comp_coalesce`'s hypothesis
+   `Rfun* = ∅` read in this encoding. The leaf then carries `XSol E R false Y θ Λ`.
+3. *Pruning and equations.* The subsumption the measure lemmas hand back is by the **identity**
+   renaming (`xSubsumes_of_dropSlack`), so the stopping condition they need is `XSubN` and no
+   renaming has to be searched for — but `XSubN` lets the subsumed system carry **more equations**
+   than the subsuming one (`eqn` items are slack), and `XLinked` does not travel backwards along
+   that: a `θ` linked to `rc` through an equation the pruned branch recorded is not linked at the
+   branch the search explores instead. The thesis' `≥` asks `Ψρ = Ψ'`, and its termination argument
+   affords it because the component counting missing equations (`Rfun`, here `qadd`) drops whenever a
+   phase records a new one. So the measure lemmas' subsumption branch is to say the same: every
+   equation of the subsumed system is one of the subsuming system's, or trivial (`XSubEq`), which
+   is what "`qadd` did not drop" gives (`xQaddSet` is the set of addable equations **not in** the
+   system); the S-equivalence search prunes on that relation, `lem:comp_std` is re-run for it
+   (`exists_noLoop_of_chain` is parametric in the order and in what it transports), and `XSol θ`
+   travels backwards across it with the same `θ`.
+4. *The leaf test has two halves.* `refutes` tests the equations only; (1) ⇒ (2) hands back
+   either a bad equation **or** the canonical solution missing `Σ'` — in which case the canonical
+   solution is itself the witness. So the leaf test is `canonSol ⊨ Σ'` (decidable: legality by
+   `recipeTest`, the equalities by the oracle) **and** every equation holding, and the verdict
+   `refuted` carries whichever failed.
+
+**Steps, in order.** **7a** `θ`-tracking completeness (fact 2). **7b** the measure lemmas'
+subsumption branch strengthened to `XSubEq`, the pruning relation and `lem:comp_std` for it, and
+`XSol`'s transport across it (fact 3). **7c** the backward half at a leaf of the tool's run, every
+hypothesis discharged (fact 1). **7d** the leaf test (fact 4) and its soundness both ways. **7e**
+`decideEquiv`: the total search over the tree 7b prunes, visiting every resolved leaf, with the
+verdict's two theorems — `refuted` is a refutation of inclusion (5b's forward half, or the canonical
+solution's failure), `included` is inclusion (7a–7c) — and S-equivalence as the two inclusions.
+**7f**, optional: the unconditional forward half, `XEqnsVis` at `Context-2` with the normal-value
+demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
+branch of the refutation's report; the per-run tests already close it on every example.
+
 ## What the algorithm rests on, and what it does not
 
 §4.6 is the **complexity** section (`sec:algo_NP`, procedure.tex:7406). The algorithm needs nothing
@@ -1174,7 +1241,7 @@ propositions below, all of them earlier in the chapter.
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
 | terminates | `prop:terminaison`(1), or fuel | §4.5 |
 | prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
-| answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half is in (`Tool/Equiv.lean`) | §4.1 |
+| answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half is in (`Tool/Equiv.lean`); the **including** half is layer 7's plan | §4.1 |
 
 `sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and
 isn't: it formalises §4.6's *opening sentence*, and its proof calls completeness and
