@@ -52,19 +52,27 @@ theorem lt_pcBound {F : Finset Op} {f : Op} {i : ℕ} (hf : f ∈ F) (hi : pcInd
   omega
 
 /-- And the bound the construction uses: above the system's constants and the **theory**'s — the
-two places `FreshConsts` asks a constant to be new in. -/
-def bound (Γ : XSystem sig var Unit) (E : List (Rule sig var)) : ℕ :=
+two places `FreshConsts` asks a constant to be new in — and above a further finite set `X` of
+symbols the caller may name: the second mode compares the leaf with another system and asks the
+constants to be new in that system as well (`sol_csRead_of_test`'s `hoccpub` and `hocceq`). -/
+def bound (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op := ∅) : ℕ :=
   pcBound (xOpFinset Γ ∪
-    E.foldr (fun (p : Rule sig var) acc => opFinset p.lhs ∪ opFinset p.rhs ∪ acc) ∅)
+    E.foldr (fun (p : Rule sig var) acc => opFinset p.lhs ∪ opFinset p.rhs ∪ acc) ∅ ∪ X)
 
-theorem lt_bound_of_xOccursOp {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {f : Op}
-    {i : ℕ} (h : xOccursOp f Γ) (hi : pcIndex f = some i) : i < bound Γ E :=
-  lt_pcBound (Finset.mem_union_left _ (mem_xOpFinset_of_occursOp h)) hi
+theorem lt_bound_of_xOccursOp {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
+    {X : Finset Op} {f : Op} {i : ℕ} (h : xOccursOp f Γ) (hi : pcIndex f = some i) :
+    i < bound Γ E X :=
+  lt_pcBound (Finset.mem_union_left _ (Finset.mem_union_left _ (mem_xOpFinset_of_occursOp h))) hi
 
-theorem lt_bound_of_mem_rules {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {f : Op}
-    {i : ℕ} {p : Rule sig var} (hp : p ∈ E)
-    (hf : Occurs f p.lhs ∨ Occurs f p.rhs) (hi : pcIndex f = some i) : i < bound Γ E := by
-  refine lt_pcBound (Finset.mem_union_right _ ?_) hi
+/-- A symbol of the extra set is below the bound. -/
+theorem lt_bound_of_mem_extra {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
+    {X : Finset Op} {f : Op} {i : ℕ} (h : f ∈ X) (hi : pcIndex f = some i) : i < bound Γ E X :=
+  lt_pcBound (Finset.mem_union_right _ h) hi
+
+theorem lt_bound_of_mem_rules {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
+    {X : Finset Op} {f : Op} {i : ℕ} {p : Rule sig var} (hp : p ∈ E)
+    (hf : Occurs f p.lhs ∨ Occurs f p.rhs) (hi : pcIndex f = some i) : i < bound Γ E X := by
+  refine lt_pcBound (Finset.mem_union_left _ (Finset.mem_union_right _ ?_)) hi
   clear hi
   induction E with
   | nil => simp at hp
@@ -100,18 +108,19 @@ def soOf (Γ : XSystem sig var Unit) (z : ℕ) : ℕ :=
 /-! ## The constants and the two inverses -/
 
 /-- The constant of each variable: one above everything in play, at its pairing representative. -/
-def cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) : ∀ τ : sig.Srt, var τ → sig.Op :=
-  fun _ x => .pc (bound Γ E + rep Γ x)
+def cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op := ∅) :
+    ∀ τ : sig.Srt, var τ → sig.Op :=
+  fun _ x => .pc (bound Γ E X + rep Γ x)
 
 /-- The first-order inverse: back to the variable the index names. -/
-def invFo (Γ : XSystem sig var Unit) (E : List (Rule sig var)) :
+def invFo (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op := ∅) :
     ∀ τ : sig.Srt, sig.Op → Option (var τ) := fun _ f =>
-  (pcIndex f).bind fun i => if bound Γ E ≤ i then some (i - bound Γ E) else none
+  (pcIndex f).bind fun i => if bound Γ E X ≤ i then some (i - bound Γ E X) else none
 
 /-- And the second-order one, which differs exactly at a paired constant. -/
-def invSo (Γ : XSystem sig var Unit) (E : List (Rule sig var)) :
+def invSo (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op := ∅) :
     ∀ τ : sig.Srt, sig.Op → Option (var τ) := fun _ f =>
-  (pcIndex f).bind fun i => if bound Γ E ≤ i then some (soOf Γ (i - bound Γ E)) else none
+  (pcIndex f).bind fun i => if bound Γ E X ≤ i then some (soOf Γ (i - bound Γ E X)) else none
 
 theorem pcIndex_eq_some {f : Op} {i : ℕ} (h : pcIndex f = some i) : f = Op.pc i := by
   cases f with
@@ -120,42 +129,42 @@ theorem pcIndex_eq_some {f : Op} {i : ℕ} (h : pcIndex f = some i) : f = Op.pc 
     rw [h]
   | _ => simp [pcIndex] at h
 
-theorem invFo_cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (τ : sig.Srt)
-    (x : var τ) : invFo Γ E τ (cOf Γ E τ x) = some (rep Γ x) := by
+theorem invFo_cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op)
+    (τ : sig.Srt) (x : var τ) : invFo Γ E X τ (cOf Γ E X τ x) = some (rep Γ x) := by
   simp [invFo, cOf, pcIndex]
 
-theorem invSo_cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (τ : sig.Srt)
-    (x : var τ) : invSo Γ E τ (cOf Γ E τ x) = some (soOf Γ (rep Γ x)) := by
+theorem invSo_cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op)
+    (τ : sig.Srt) (x : var τ) : invSo Γ E X τ (cOf Γ E X τ x) = some (soOf Γ (rep Γ x)) := by
   simp [invSo, cOf, pcIndex]
 
 /-- **What the inverses replace is a public constant above the bound** — which is the one
 inequality freshness, non-occurrence and freeness all come from. -/
 theorem exists_index_of_replaced {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
-    {inv : ∀ τ : sig.Srt, sig.Op → Option (var τ)}
+    {X : Finset Op} {inv : ∀ τ : sig.Srt, sig.Op → Option (var τ)}
     (hinv : ∀ (τ : sig.Srt) (f : sig.Op), (inv τ f).isSome = true →
-      ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i)
+      ∃ i, pcIndex f = some i ∧ bound Γ E X ≤ i)
     {f : sig.Op} (h : Replaced (backOf (α := var) inv) f) :
-    ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i :=
+    ∃ i, pcIndex f = some i ∧ bound Γ E X ≤ i :=
   hinv (sig.resSort f) f (replaced_backOf h)
 
-theorem invFo_isSome {Γ : XSystem sig var Unit} {E : List (Rule sig var)} (τ : sig.Srt)
-    (f : sig.Op) (h : (invFo Γ E τ f).isSome = true) :
-    ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i := by
+theorem invFo_isSome {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {X : Finset Op}
+    (τ : sig.Srt) (f : sig.Op) (h : (invFo Γ E X τ f).isSome = true) :
+    ∃ i, pcIndex f = some i ∧ bound Γ E X ≤ i := by
   cases f with
   | pc i =>
     refine ⟨i, rfl, ?_⟩
-    by_cases hle : bound Γ E ≤ i
+    by_cases hle : bound Γ E X ≤ i
     · exact hle
     · simp [invFo, pcIndex, hle] at h
   | _ => simp [invFo, pcIndex] at h
 
-theorem invSo_isSome {Γ : XSystem sig var Unit} {E : List (Rule sig var)} (τ : sig.Srt)
-    (f : sig.Op) (h : (invSo Γ E τ f).isSome = true) :
-    ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i := by
+theorem invSo_isSome {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {X : Finset Op}
+    (τ : sig.Srt) (f : sig.Op) (h : (invSo Γ E X τ f).isSome = true) :
+    ∃ i, pcIndex f = some i ∧ bound Γ E X ≤ i := by
   cases f with
   | pc i =>
     refine ⟨i, rfl, ?_⟩
-    by_cases hle : bound Γ E ≤ i
+    by_cases hle : bound Γ E X ≤ i
     · exact hle
     · simp [invSo, pcIndex, hle] at h
   | _ => simp [invSo, pcIndex] at h
@@ -170,37 +179,44 @@ the rules mention.
 
 section Shared
 
-variable {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
+variable {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {X : Finset Op}
   {inv : ∀ τ : sig.Srt, sig.Op → Option (var τ)}
 
 /-- What the two inverses have in common: they replace only constants at or above the bound. -/
-abbrev AboveBound (Γ : XSystem sig var Unit) (E : List (Rule sig var))
+abbrev AboveBound (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op)
     (inv : ∀ τ : sig.Srt, sig.Op → Option (var τ)) : Prop :=
   ∀ (τ : sig.Srt) (f : sig.Op), (inv τ f).isSome = true →
-    ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i
+    ∃ i, pcIndex f = some i ∧ bound Γ E X ≤ i
 
-theorem arity_of_replaced (hinv : AboveBound Γ E inv) {f : sig.Op}
+theorem arity_of_replaced (hinv : AboveBound Γ E X inv) {f : sig.Op}
     (h : Replaced (backOf (α := var) inv) f) :
     sig.arity f = 0 := by
   obtain ⟨i, hi, -⟩ := exists_index_of_replaced hinv h
   rw [pcIndex_eq_some hi]
 
-theorem notIn_of_replaced (hinv : AboveBound Γ E inv) {f : sig.Op}
+theorem notIn_of_replaced (hinv : AboveBound Γ E X inv) {f : sig.Op}
     (h : Replaced (backOf (α := var) inv) f) :
     ¬ xOccursOp f Γ := by
   obtain ⟨i, hi, hle⟩ := exists_index_of_replaced hinv h
   intro hocc
-  exact absurd (lt_bound_of_xOccursOp (E := E) hocc hi) (by omega)
+  exact absurd (lt_bound_of_xOccursOp (E := E) (X := X) hocc hi) (by omega)
 
-theorem free_of_replaced (hinv : AboveBound Γ E inv) {f : sig.Op}
+/-- **And none of them is in the extra set.** -/
+theorem not_mem_extra_of_replaced (hinv : AboveBound Γ E X inv) {f : sig.Op}
+    (h : Replaced (backOf (α := var) inv) f) : f ∉ X := by
+  obtain ⟨i, hi, hle⟩ := exists_index_of_replaced hinv h
+  intro hf
+  exact absurd (lt_bound_of_mem_extra (Γ := Γ) (E := E) hf hi) (by omega)
+
+theorem free_of_replaced (hinv : AboveBound Γ E X inv) {f : sig.Op}
     (h : Replaced (backOf (α := var) inv) f) :
     FreeSem (RuleList.toRules E) f := by
   obtain ⟨i, hi, hle⟩ := exists_index_of_replaced hinv h
   refine freeSem_of_freeSyn (freeSyn_of_not_occurs fun p hp => ⟨fun hocc => ?_, fun hocc => ?_⟩)
-  · exact absurd (lt_bound_of_mem_rules (Γ := Γ) (RuleList.mem_toRules.mp hp) (Or.inl hocc) hi)
-      (by omega)
-  · exact absurd (lt_bound_of_mem_rules (Γ := Γ) (RuleList.mem_toRules.mp hp) (Or.inr hocc) hi)
-      (by omega)
+  · exact absurd (lt_bound_of_mem_rules (Γ := Γ) (X := X) (RuleList.mem_toRules.mp hp)
+      (Or.inl hocc) hi) (by omega)
+  · exact absurd (lt_bound_of_mem_rules (Γ := Γ) (X := X) (RuleList.mem_toRules.mp hp)
+      (Or.inr hocc) hi) (by omega)
 
 end Shared
 
@@ -227,26 +243,37 @@ def freshConsts (Γ : XSystem sig var Unit) (E : List (Rule sig var))
     (hso : ∀ (τ : sig.Srt) (X : var τ), (⟨τ, X⟩ : Sigma var) ∈ xSoVars Γ →
       soOf Γ (rep Γ X) = X)
     (hded : ∀ (τ : sig.Srt) (X x : var τ),
-      XItem.ded X (fun _ : Unit => Term.var x) ∈ Γ → rep Γ X = x) :
+      XItem.ded X (fun _ : Unit => Term.var x) ∈ Γ → rep Γ X = x) (X : Finset Op := ∅) :
     FreshConsts (RuleList.toRules E) Γ where
-  c := cOf Γ E
+  c := cOf Γ E X
   pub _ _ := trivial
   arity _ _ := rfl
   sort _ _ := rfl
-  paired {τ} X x hmem := by
-    rw [cOf, cOf, hded τ X x hmem, hval τ x (mem_xValVars_of_ded hmem)]
-  back := backOf (invFo Γ E)
+  paired {τ} X' x hmem := by
+    rw [cOf, cOf, hded τ X' x hmem, hval τ x (mem_xValVars_of_ded hmem)]
+  back := backOf (invFo Γ E X)
   back_free f hf := free_of_replaced invFo_isSome hf
   back_arity f hf := arity_of_replaced invFo_isSome hf
   back_notIn f hf := notIn_of_replaced invFo_isSome hf
   back_inv τ x hx :=
     replaceConsts_backOf' rfl rfl (by rw [invFo_cOf, hval τ x hx])
-  backSo := backOf (invSo Γ E)
+  backSo := backOf (invSo Γ E X)
   backSo_free f hf := free_of_replaced invSo_isSome hf
   backSo_arity f hf := arity_of_replaced invSo_isSome hf
   backSo_notIn f hf := notIn_of_replaced invSo_isSome hf
-  backSo_inv τ X hX :=
-    replaceConsts_backOf' rfl rfl (by rw [invSo_cOf, hso τ X hX])
+  backSo_inv τ X' hX :=
+    replaceConsts_backOf' rfl rfl (by rw [invSo_cOf, hso τ X' hX])
+
+/-- **The replaced constants are new in the extra set too**, on both sides. -/
+theorem freshConsts_back_not_mem_extra {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
+    {hval} {hso} {hded} {X : Finset Op} {f : Op}
+    (h : Replaced (freshConsts Γ E hval hso hded X).back f) : f ∉ X :=
+  not_mem_extra_of_replaced invFo_isSome h
+
+theorem freshConsts_backSo_not_mem_extra {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
+    {hval} {hso} {hded} {X : Finset Op} {f : Op}
+    (h : Replaced (freshConsts Γ E hval hso hded X).backSo f) : f ∉ X :=
+  not_mem_extra_of_replaced invSo_isSome h
 
 /-! ## The conditions, as one test
 
@@ -286,8 +313,8 @@ theorem kindsTest_ded {Γ : XSystem sig var Unit} (h : kindsTest Γ = true) (τ 
 /-- **The construction, from the test alone** — which is what the tool has: a system in hand and a
 decision about it, not the thesis' standing assumptions. -/
 def freshConstsOf (Γ : XSystem sig var Unit) (E : List (Rule sig var))
-    (h : kindsTest Γ = true) : FreshConsts (RuleList.toRules E) Γ :=
-  freshConsts Γ E (kindsTest_val h) (kindsTest_so h) (kindsTest_ded h)
+    (h : kindsTest Γ = true) (X : Finset Op := ∅) : FreshConsts (RuleList.toRules E) Γ :=
+  freshConsts Γ E (kindsTest_val h) (kindsTest_so h) (kindsTest_ded h) X
 
 /-! ## The canonical solution
 
@@ -297,9 +324,9 @@ tool can print a solution and not merely assert one.
 -/
 
 /-- **The canonical solution of a resolved system, as data.** -/
-def canonSol (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (h : kindsTest Γ = true) :
-    Subst sig var var × (∀ τ : sig.Srt, var τ → Val sig var Unit τ) :=
-  canonFrom (freshConstsOf Γ E h).rc₀ (freshConstsOf Γ E h).lv₀ Γ
+def canonSol (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (h : kindsTest Γ = true)
+    (X : Finset Op := ∅) : Subst sig var var × (∀ τ : sig.Srt, var τ → Val sig var Unit τ) :=
+  canonFrom (freshConstsOf Γ E h X).rc₀ (freshConstsOf Γ E h X).lv₀ Γ
 
 /-- **And it is a solution** — `prop:syst_resolus`(1) at the tool's signature, with the data the
 test provides. What the resolved system itself must satisfy is named: well-formedness, the records
@@ -308,10 +335,10 @@ theorem canonSol_spec {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {R :
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hwf : XSysWF Γ) (hσ : XSigmaOk Γ) (hres : XResolved (RuleList.toRules E) R Γ)
-    (h : kindsTest Γ = true) :
-    RcOk (canonSol Γ E h).1 Γ ∧
-      XSatBy (RuleList.toRules E) R false (canonSol Γ E h).1 (canonSol Γ E h).2 Γ :=
-  xSatBy_canonFrom hRfree hwf hσ hres (freshConstsOf Γ E h)
+    (h : kindsTest Γ = true) (X : Finset Op := ∅) :
+    RcOk (canonSol Γ E h X).1 Γ ∧
+      XSatBy (RuleList.toRules E) R false (canonSol Γ E h X).1 (canonSol Γ E h X).2 Γ :=
+  xSatBy_canonFrom hRfree hwf hσ hres (freshConstsOf Γ E h X)
 
 /-! ## The variables to print it at
 

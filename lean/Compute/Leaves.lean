@@ -456,6 +456,21 @@ theorem Leaves.mem_ofPhase {Γ Θ Δ Δ' : XSystem S α ι} {hpre : XPreResolved
 
 end LeafTypes
 
+section RootInv
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  {R₀ : RuleList S α} {F : Set (Sigma α)}
+
+/-- **The invariant at each end of the opening `Discard` run.** -/
+theorem SearchInv.discardAll {Γ z : XSystem S α ι} (h : SearchInv R₀ F Γ)
+    (hz : z ∈ discardAll Γ) : SearchInv R₀ F z :=
+  ⟨h.ok.discardStar (discardAll_sound hz), xPreResolved_of_discardStar (discardAll_sound hz) h.pre,
+    discardAll_avoids hz h.avoid, xTotStratSys_of_discardStar h.ok.wf (discardAll_sound hz) h.tot,
+    h.pf.discardStar (discardAll_sound hz)⟩
+
+end RootInv
+
 section PendingLegal
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
@@ -471,13 +486,13 @@ abbrev RecL (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ : XSystem
 
 /-- **The pending equations of the ends of a `Discard` run are legal at each of them**, all the
 ends keeping the same variables, and each pruned system being well formed. -/
-theorem pendOk_pendingOf_discardAll (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ : XSystem S α ι}
-    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ)
+theorem pendOk_pendingOf_of_inv {fuel : Nat} {Δ : XSystem S α ι}
+    (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z')
     {z : XSystem S α ι} (hz : z ∈ discardAll Δ) :
     ∀ e ∈ pendingOf fuel R₀ (discardAll Δ), PendOk z e := by
   intro e he
   obtain ⟨z', hz', he⟩ := List.mem_flatMap.mp he
-  have hinv : SearchInv R₀ F z' := hΓ.phase D hΘ hΔ hz'
+  have hinv : SearchInv R₀ F z' := hall z' hz'
   have hkeep : xKeep z' ⊆ xKeep z :=
     (xKeep_of_xDiscardStar (discardAll_sound hz')).trans
       (xKeep_mono_of_xDiscardStar (discardAll_sound hz))
@@ -520,6 +535,19 @@ theorem pendOk_pendingOf_discardAll (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ
           exact pendOk_of_cut hwf (subNTest_iff.mp hsub) hΔ₂ he₂
         · simp only [hsub] at he
           exact absurd he List.not_mem_nil
+
+/-- **At each end of the `Discard` run closing a phase**, the invariant being the phase's. -/
+theorem pendOk_pendingOf_discardAll (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ : XSystem S α ι}
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps fuel R₀ Γ) (hΔ : Δ ∈ preSat fuel Θ)
+    {z : XSystem S α ι} (hz : z ∈ discardAll Δ) :
+    ∀ e ∈ pendingOf fuel R₀ (discardAll Δ), PendOk z e :=
+  pendOk_pendingOf_of_inv (fun _ hz' => hΓ.phase D hΘ hΔ hz') hz
+
+/-- **And at each end of the opening run**, which is where `leavesSys` reads the root's pending
+equations: the invariant is the input's, carried along the run. -/
+theorem pendOk_pendingOf_root {fuel : Nat} {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ) :
+    ∀ z ∈ discardAll Γ, ∀ e ∈ pendingOf fuel R₀ (discardAll Γ), PendOk z e :=
+  fun _ hz => pendOk_pendingOf_of_inv (fun _ hz' => hΓ.discardAll hz') hz
 
 /-- **And at each end of a `Discard` run respecting clause (3)**, those being ends of the run. -/
 theorem pendOk_pendingOf_policyAll (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ : XSystem S α ι}
