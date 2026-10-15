@@ -62,5 +62,6 @@ import Procedure.TermSize
 import Procedure.Symbols
 import Procedure.Criterion
 import Procedure.Inclusion
+import Procedure.Backward
 import Procedure.Travel
 import Procedure.Contract
