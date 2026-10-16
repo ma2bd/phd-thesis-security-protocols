@@ -7864,17 +7864,42 @@ accessibles par les dérivations standard.
   la question à une seule quantité: la borne polynomiale
   $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$ équivaut à une borne
   polynomiale sur le nombre $u$ de phases raffinantes d'une dérivation
-  standard. Celle-ci reste à établir, et la voie que suggèrent les
-  lemmes de cette section est la suivante. Une phase raffinante
-  consomme un couple $(t_i, l_i)$ de $\Nmatch(\Sigma)$ --- si $t_i$
-  n'était pas une instance de $l_i$, son image $t_i\sigma'$ en est une
-  --- et, tant que $\narr$ ne décroît pas, les seuls nouveaux couples
-  proviennent d'une règle $M' \ded r\mu$ ajoutée par \Contextb{1} et
-  conservée par la phase de \Discard{}; la preuve du
-  lemme~\ref{lem:term_princ} montre qu'une telle règle n'est conservée
-  que si elle rend son membre droit visible à un niveau strictement
-  inférieur. Il suffirait donc de borner, en fonction de $\Sigma_0$ et
-  de $\calR$, le nombre de nœuds dont le niveau peut ainsi décroître.
+  standard. Celle-ci reste à établir; les lemmes de cette section en
+  donnent l'étape suivante.
+
+  Appelons \emph{segment} une suite de phases le long de laquelle les
+  trois premières composantes $\narr$, $\cfun$ et $\ell$ ne bougent
+  pas. Une phase raffinante d'un segment fait décroître la
+  \emph{quatrième ou la cinquième} composante. En effet, si la
+  quatrième ne bougeait pas non plus, chaque $t_i$ serait une instance
+  de $l_i$ ---~c'est ce que donnent ensemble la première et la
+  quatrième composantes, comme dans la preuve du
+  lemme~\ref{lem:term_princ}~--- et la discussion sur l'unificateur
+  laisserait alors deux cas: ou bien $\supp(\mu) \subseteq
+  \var(l_1,\ldots,l_n)$, et $\mu$ fixe toute variable du système, les
+  variables de la règle de réécriture étant fraîches, de sorte que la
+  phase ne raffine rien; ou bien $\nres$ décroît strictement. Ce second
+  cas est celui qu'une lecture rapide passe sous silence: le problème
+  d'unification du pas peut identifier deux variables du système, ce
+  qu'aucun couple de $\Nmatch$ ne paie.
+
+  La quatrième composante, elle, ne croît à aucune phase d'un segment.
+  Le nombre de phases raffinantes d'un segment est donc au plus
+  $\nmatch(\Sigma)$, lu au début du segment, augmenté du nombre de
+  phases qui font décroître la cinquième. Par ailleurs $\narr$ et
+  $\cfun$ ne croissent à aucune phase, de sorte qu'une dérivation ne
+  présente qu'au plus $\narr(\Sigma_0)$ et $\cfun(\Sigma_0)$ frontières
+  de segment de ces deux sortes; la seule autre frontière est une
+  décroissance de $\ell$.
+
+  Restent donc deux quantités à borner en fonction de $\Sigma_0$ et de
+  $\calR$: le nombre de décroissances de $\ell$ et, à l'intérieur d'un
+  segment, le nombre de phases qui font décroître $\nres$. Pour la
+  première, la preuve du lemme~\ref{lem:term_princ} montre qu'une règle
+  $M' \ded r\mu$ ajoutée par \Contextb{1} n'est conservée par la phase
+  de \Discard{} que si elle rend son membre droit visible à un niveau
+  strictement inférieur; il suffirait donc de borner le nombre de nœuds
+  dont le niveau peut ainsi décroître.
   Les nœuds créés par un raffinement --- les sous-termes stricts du
   motif $x\mu$ substitué à une variable $x$ du système --- ne sont pas
   de ceux-là: par stratification (proposition~\ref{prop:inv_strat}),
@@ -7888,8 +7913,12 @@ accessibles par les dérivations standard.
   $\narr(\Sigma_0)$ phases de \Narrowing{}, en nombre au plus
   $|\Sigma_0|^1_{\st} + \narr(\Sigma_0)\,|\calR|_{\st}$, chacun
   disposant d'au plus $k_0+1$ niveaux à perdre; d'où une borne
-  polynomiale sur les règles conservées, puis sur $u$. Le point à
-  démontrer est l'invariant souligné: les sous-termes d'un motif de
+  polynomiale sur les règles conservées, et donc sur le nombre de
+  décroissances de $\ell$. La seconde quantité se traiterait de même:
+  $\nres$ ne croît qu'aux pas qui importent les variables d'une règle de
+  réécriture, dont le nombre se ramène à celui des phases de
+  \Narrowing{} et des décroissances de la quatrième composante. Le point
+  à démontrer est l'invariant souligné: les sous-termes d'un motif de
   raffinement restent, au cours de la dérivation, déductibles par des
   recettes $\preceq M$ pour toute règle $M \ded t$ qui les mentionne.
   La section~\ref{sec:algo_NP}, qui dépend de la borne, l'énonce
