@@ -59,6 +59,7 @@ import Procedure.DiscardPhase
 import Procedure.TermPrinc
 import Procedure.ClosureCover
 import Procedure.TermSize
+import Procedure.TermRefine
 import Procedure.Symbols
 import Procedure.Criterion
 import Procedure.Inclusion

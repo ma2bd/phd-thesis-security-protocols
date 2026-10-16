@@ -6685,6 +6685,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    attacker built); whether it closes the cycle is the open step. `Tool/Stats.lean` measures
    refining phases and dag sizes on the bounded search (`decide-constraints --stats`).
 
+   **Sharpened (16 October 2026).** Call a *segment* a run of phases along which `narr`, `c` and `ℓ`
+   all stand still. Three planks of that route are proved (`Procedure/TermRefine.lean`): a refining
+   phase of a segment drops the **fourth or the fifth** component
+   (`xNmatch_lt_or_xNres_lt_of_phaseAt`), the fourth never rises inside a segment
+   (`xNmatch_le_of_phaseAt`), and `narr` and `c` never rise at any phase (`xNarr_le_of_phaseAt`,
+   `cCount_le_of_phaseAt`), so a derivation has at most `narr(Σ₀) + c(Σ₀)` boundaries of those two
+   kinds. Hence the refining phases of a segment are at most `nmatch(Σ)` at its start plus the
+   phases that drop the fifth (`XTermSeg`, `refining_le_of_termSeg`, `XTermSeg.cons`). The first
+   plank is the thesis' own sentence with the escape its remark omitted: it is the contrapositive of
+   the branch data (`exists_matcher_context₂`/`₁`, the latter through `exists_pull_context₁`), and
+   finding 130's dichotomy then gives either "the unifier fixes every variable of the system", so
+   the step records none of them (`exists_mem_xs_of_xRefines`, off §4.1's separation at the source
+   and at the target), or a strict drop of `nres` — the case where the step's problem forces two of
+   the system's own variables together, which no `Nmatch` pair pays for. What is left of (P) is two
+   quantities, both still to be bounded in terms of `Σ₀`: the `ℓ`-drops, which a kept `Context-1`
+   rule forces and which the invariant below would bound, and the fifth component's drops inside a
+   segment.
+
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
    règles est fini, on obtient par le lemme de König que le nombre de systèmes accessibles par de
@@ -8697,6 +8715,7 @@ and without erratum marks, in five commits (`2bde185`, `dfdda67`, `e6b015f`, `1e
 | `1e08c89` | 49, 56, 70, 78, 94 | `Coalesce`'s cases are a trichotomy (case 2 asks `X₂λ ∉ st(X₁λ)`, case 3 derives the exchanged hypotheses). `lem:comp_context`'s second chaining step holds equations fixed up to `≤ ar(X₀)`, with the reason. `lem:comp_prio` 3(c) lists disequalities and notes `Coalesce` cannot fire right after `Relate`. The `% à détailler` mark at the `Narrowing` lemma is removed. |
 | `947503d` | 89, 92, 93, 94, 104(3), 106, 107, 108, 115, 118, 120, 121, 122, 126, 133, 134, 162, 163, 164 | §4.5 opens with hypothesis **(H)** (closed right-hand sides public) and the `g(z) → f(c₁,k)` counterexample. `lem:secrets` concludes `Secr(Σ)σ'` and names the well-formedness of `σ'` it uses. Size bounds at `Project`/`Narrowing`/`Constrain` are justified by "every subterm of an mgu image is an instance of a subterm of the problem" (with the `f(x,y)` example) and, for `Narrowing`, by `prop:inv_calN` (with the `g(a) → b` counterexample). `Relate` splits on `t ∈ st(𝒩) ∪ ℱ[∅]↓`. `Context-1`: `Secr(Σ₁) ⊆ Secr(Σ)μ`; discardability is proved at `Σ₂⁻` (the system without the added rule, reached by the replayed phase), using the exactness of levels and (H) for closed `r`; the rule is removed first by clause (3), so `Σ₂'` is exact; the common matcher is derived from the first and fourth components; the support convention is replaced by the case split "`μ` fixes `var(Σ)` or `nres` drops"; the `sar` step states `var*(Σ₂') ⊆ var*(Σ)ρ`. `prop:terminaison` keeps finiteness (counted modulo renaming, fresh names outside the reservations, no König) and states the size bound as `|Σ₀|¹_st + n|ℛ|_st`; a remark explains why the polynomial bound did not follow. §4.6 states that bound as hypothesis **(P)**, the theorem's preamble says the complexity bounds rest on (H) and (P), `prop:resume`'s size chain is `≤` with `+ card(var¹(Σ))`, and its symbol condition is justified for values and noted false for recipes. `preliminaires.tex` and the closing footnote point to (H). |
 | `3a34524` | 120 | `lem:term_raffine` names the **refining** phases (a `Context` rule whose unifier instantiates a variable of the system) and proves that `Relate`, `Constrain` and a non-refining `Context` phase add no first-order node (`lᵢμ = tᵢ`, the block's values and the records being subterms of the `tᵢ`); `prop:terminaison`'s second clause reads `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st` with `u` the refining phases, the narrowings being at most `narr(Σ₀)` since `narr` never rises; the remark after it keeps the diagnosis of the old argument and reduces (P) to a polynomial bound on `u`, naming the invariant that would give it — the pieces of a refinement pattern stay deducible by recipes `⪯ M` for every rule mentioning them, by stratification and clause (ii) of `Secr` — and §4.6 reads (P) through that reduction. Lean: `ncard_xStSys_le_context₂_of_fix`, `ncard_xStSys_le_context₁_of_fix`, `XTermRunP`, `ncard_xStSys_le_of_termRunP_narr` (`Procedure/TermSize.lean`). |
+| `473fc52` | 120 | The remark after `prop:terminaison` now carries the next step of the route: it defines a *segment* — a run of phases along which `narr`, `c` and `ℓ` stand still — shows that a refining phase of a segment makes the **fourth or the fifth** component decrease, names the second branch (the step's unification problem identifies two variables of the system, which no `Nmatch` pair pays for), observes that the fourth never rises inside a segment and that `narr` and `c` never rise at all, so that the refining phases of a segment are at most `nmatch(Σ)` plus the phases that lower the fifth and a derivation has at most `narr(Σ₀) + c(Σ₀)` boundaries of the other two kinds; (P) is left as two quantities, the `ℓ`-drops and the fifth component's drops. Lean: `xNmatch_lt_or_xNres_lt_of_phaseAt`, `xNmatch_le_of_phaseAt`, `cCount_le_of_phaseAt`, `exists_mem_xs_of_xRefines`, `XTermSeg`, `refining_le_of_termSeg` (`Procedure/TermRefine.lean`). |
 
 Not touched, because the finding is about the encoding and the thesis' text is right as it stands: 46
 (parameters are not variables in the thesis), 55 (`var(𝒞)` excludes `𝒩` and `σ` there), 61

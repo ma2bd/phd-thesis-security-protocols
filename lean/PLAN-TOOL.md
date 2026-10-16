@@ -1434,22 +1434,50 @@ completeness and of the pruning's replay through saturated runs — is the one c
 the handshake examples answer in seconds rather than minutes. The slow examples (`guessing`, the two
 handshakes) and the longer synthesized chains were still running when this was written.
 
-**Step 3, open: bound `u`.** The route the thesis' own lemmas suggest, and the one lemma it turns
-on. Write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of nodes that are not refinement pieces —
-the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create, instantiation and rewriting never
-splitting a node in two.
+**Step 3, begun (16 October 2026): bound `u`.** Call a **segment** a run of phases along which the
+first three components `narr`, `c` and `ℓ` all stand still. Three planks of the route are now
+proved, in `Procedure/TermRefine.lean`.
 
-* A refining phase consumes a non-instance pair `(tᵢ, lᵢ)` of `Nmatch`, images of instance pairs
-  stay instances, and within a segment of fixed `narr` the only new pairs come from a `Context-1`
-  rule the phase's `Discard` run keeps (`lem:subst_phiN`, `lem:term_preres`, `lem:term_discard`).
-  At a segment boundary `Nmatch` is at most `|ℛ|_st` times the number of rules. So
-  `u ≤ (narr(Σ₀) + 1)·|ℛ|_st·(|Φ₀| + K) + |ℛ|_st·K` with `K` the kept rules over the whole run.
+* **A refining phase of a segment drops the fourth or the fifth component**
+  (`xNmatch_lt_or_xNres_lt_of_phaseAt`). This is the thesis' "une phase raffinante consomme un
+  couple `(tᵢ, lᵢ)` de `Nmatch(Σ)`", with the escape its own proof needs and its remark omitted. It
+  is the contrapositive of the branch data §4.5 already proves: were the fourth component equal too,
+  every `tᵢ` would be an instance of `lᵢ` (`exists_matcher_context₂`, and at `Context-1`
+  `exists_matcher_context₁` read at the phase's end through the pullback clause (3) of a standard
+  derivation supplies, `exists_pull_context₁`), and finding 130's dichotomy — the one that replaced
+  §4.5's convention on the unifier — then leaves two branches: either the support lies in the rewrite
+  rule's own variables, which are fresh, so the unifier fixes every variable of the system and the
+  step records none of them; or the fifth component drops, which is the branch where the step's
+  problem forces two of the system's **own** variables together and no `Nmatch` pair pays. Reading
+  `XRefines` off the records is `exists_mem_xs_of_xRefines`: a record at a value variable of the
+  source cannot be one the source carried (§4.1's separation, `XSysOk.sep`) nor one the inserted
+  block binds (the block binds only its own fresh `Ys`), so it is one the unifier wrote — and §4.1's
+  separation at the **target** then says the unifier moves it (`ne_var_of_mem_xs_of_sep`).
+  `Narrowing` and `Constrain` cannot refine inside a segment, each dropping a component the segment
+  holds fixed, and `Relate` applies no unifier at all.
+* **The fourth component never rises inside a segment** (`xNmatch_le_of_phaseAt`), so the refining
+  phases of a segment are at most `nmatch(Σ)` read at its start plus the phases that drop the fifth:
+  `XTermSeg` is a run inside a segment with those two counts, `refining_le_of_termSeg` is the bound,
+  and `XTermSeg.cons` is the exhaustiveness of the three-way classification.
+* **And boundaries of two of the three kinds are few**: `narr` and `c` never rise at any phase
+  (`xNarr_le_of_phaseAt`, `cCount_le_of_phaseAt`), so a derivation has at most `narr(Σ₀)` boundaries
+  of the first kind and `c(Σ₀)` of the second. The only other boundary is a drop of `ℓ`.
+
+So (P) is down to two quantities, both to be bounded in terms of `Σ₀` and `ℛ`: the `ℓ`-drops, and
+the phases that drop the fifth component inside a segment. The route to the first is unchanged and
+is the one lemma everything turns on; write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
+nodes that are not refinement pieces — the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create,
+instantiation and rewriting never splitting a node in two.
 * A kept `Context-1` rule `M' ▷ rσ₂` lowers the **level of its own value**: were `rσ₂` visible at
   level `maxpar(M'σ₂)` in the system without the rule, the recipe showing it would be `⪯ M'σ₂` by
   Definition 4.6, and `Discard` would apply — clause (3) then removes the rule first. Levels of nodes
   never rise along a derivation (`lem:inv_deduc_local` replays every deduction with a smaller
   recipe), so each kept rule spends one unit of a budget of `(k₀ + 1)` levels per node whose level
   can move.
+* The second quantity should go the same way: `nres` grows only at the steps that import a rewrite
+  rule's variables, whose number comes back to the `Narrowing` phases and the drops of the fourth
+  component. Not proved, and the per-rule bound `nres(Σ') ≤ nres(Σ) + |ℛ|_st` it needs is not in
+  the development.
 * **The lemma**: a node a refinement creates — a strict subterm of the pattern `xμ` substituted for a
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
@@ -1473,8 +1501,11 @@ solution's values, together with an independent small-solution theorem.
 
 **The thesis now says this** (16 October 2026): `lem:term_raffine` states the no-rise cases and
 names the refining phases, `prop:terminaison`'s second clause reads `|Σ|¹_st ≤ |Σ₀|¹_st +
-(narr(Σ₀) + u)·|ℛ|_st`, the remark after it gives the reduction and the lemma above as what is
-left, and §4.6 reduces (P) to a polynomial bound on `u`.
+(narr(Σ₀) + u)·|ℛ|_st`, and §4.6 reduces (P) to a polynomial bound on `u`. The remark after the
+proposition now carries Step 3's three planks as well: it defines a segment, proves that a refining
+phase of one drops the fourth or the fifth component — naming the second branch, which a quick
+reading passes over — observes that the fourth never rises inside a segment and that `narr` and `c`
+never rise at all, and leaves the two quantities above, the `ℓ`-drops first.
 
 ## What the algorithm rests on, and what it does not
 
