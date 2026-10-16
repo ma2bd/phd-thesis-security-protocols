@@ -1,5 +1,6 @@
 import Compute.Match
 import Preliminaires.Unification
+import Preliminaires.SubtermConvergent
 
 /-!
 # The equality oracle
@@ -15,12 +16,16 @@ Three steps, each with the statement that ties it to `Preliminaires.Step`:
 * `rootStep?` applies the first rule of the list that matches at the root;
 * `step?` rewrites innermost-first — an argument if one can be rewritten, the root otherwise — and
   returns `none` exactly on the terms the relation calls `Normal`;
-* `normalise` iterates `step?` on a fuel, and `conv_iff_normalise_eq` reads two normal forms as a
+* `normalise` iterates `step?` to a normal form, by well-founded recursion on Proposition 2.8's
+  measure `μ` under the subterm property, and `conv_iff_normalise_eq` reads two normal forms as a
   decision of `Conv`.
 
-The fuel is unavoidable here, and is the honest form of the chapter's hypothesis: a system that
-does not terminate has no normalisation function, so what is proved is that *termination supplies
-the fuel* (`exists_normalise`), not that some fixed number does.
+The subterm property is the one hypothesis the normaliser carries, and it is exactly what the
+chapter's class gives: Definition 2.2 asks every right-hand side to be a proper subterm of its
+left-hand side, Proposition 2.8 (`terminating_of_subtermProperty`) is that such a system terminates
+— every step lowers `μ`, the number of positions carrying a reducible subterm (`mu_lt_of_step`) —
+and a tool decides the property on its input (`subtermPropertyTest`). So the oracle is **total**,
+with no fuel anywhere, and the only hypothesis left for its *correctness* is confluence.
 -/
 
 namespace Compute
@@ -179,84 +184,70 @@ theorem step?_eq_none {R : RuleList S α} : ∀ {τ : S.Srt} {t : Term S α τ},
       exists_rule_of_not_normal hargs (fun hc => hc u hstep)
     exact rootStep?_eq_none (by rw [← step?_app_of_normal hf hfs]; exact h) hR σ hlσ
 
-/-! ## Normalisation -/
+/-! ## Normalisation
 
-/-- **Normalisation with fuel**: `none` when the fuel runs out. -/
-def normalise (R : RuleList S α) : Nat → ∀ {τ : S.Srt}, Term S α τ → Option (Term S α τ)
-  | 0, _, _ => none
-  | n + 1, _, t =>
-    match step? R t with
-    | some u => normalise R n u
-    | none => some t
+Under the subterm property every step lowers Proposition 2.8's measure `μ`, so normalisation is a
+well-founded recursion on it and needs no fuel. The property is a hypothesis of the function — a
+proof, erased at run time — and `normalise.induct` is the induction every statement about the
+function uses.
+-/
 
-@[simp] theorem normalise_zero {R : RuleList S α} {τ : S.Srt} (t : Term S α τ) :
-    normalise R 0 t = none := rfl
+/-- **Normalisation**: `step?` iterated to a normal form, well-founded on `μ`. -/
+def normalise (R : RuleList S α) (hsub : SubtermProperty R.toRules) :
+    ∀ {τ : S.Srt}, Term S α τ → Term S α τ
+  | _, t =>
+    match _h : step? R t with
+    | some u => normalise R hsub u
+    | none => t
+termination_by τ t => mu R.toRules t
+decreasing_by exact mu_lt_of_step hsub (step?_sound _h)
 
-theorem normalise_of_step {R : RuleList S α} {n : Nat} {τ : S.Srt} {t v : Term S α τ}
-    (h : step? R t = some v) : normalise R (n + 1) t = normalise R n v := by
-  rw [normalise, h]
+theorem normalise_of_step {R : RuleList S α} {hsub : SubtermProperty R.toRules} {τ : S.Srt}
+    {t u : Term S α τ} (h : step? R t = some u) : normalise R hsub t = normalise R hsub u := by
+  rw [normalise]
+  split
+  · rename_i u' h'
+    rw [h] at h'
+    cases h'
+    rfl
+  · rename_i h'
+    rw [h] at h'
+    cases h'
 
-theorem normalise_of_normal {R : RuleList S α} {n : Nat} {τ : S.Srt} {t : Term S α τ}
-    (h : step? R t = none) : normalise R (n + 1) t = some t := by
-  rw [normalise, h]
+theorem normalise_of_normal {R : RuleList S α} {hsub : SubtermProperty R.toRules} {τ : S.Srt}
+    {t : Term S α τ} (h : step? R t = none) : normalise R hsub t = t := by
+  rw [normalise]
+  split
+  · rename_i h'
+    rw [h] at h'
+    cases h'
+  · rfl
 
 /-- **What it returns is a normal form of the term it was given.** -/
-theorem normalise_normalFormOf {R : RuleList S α} : ∀ (n : Nat) {τ : S.Srt}
-    {t u : Term S α τ}, normalise R n t = some u → NormalFormOf R.toRules t u
-  | 0, _, _, _, h => by simp at h
-  | n + 1, τ, t, u, h => by
-    cases hs : step? R t with
-    | some v =>
-      rw [normalise_of_step hs] at h
-      obtain ⟨hred, hnorm⟩ := normalise_normalFormOf n h
-      exact ⟨.head (step?_sound hs) hred, hnorm⟩
-    | none =>
-      rw [normalise_of_normal hs, Option.some.injEq] at h
-      subst h
-      exact ⟨.refl, step?_eq_none hs⟩
-
-/-- **More fuel gives the same answer.** -/
-theorem normalise_mono {R : RuleList S α} : ∀ (n m : Nat) {τ : S.Srt} {t u : Term S α τ},
-    normalise R n t = some u → n ≤ m → normalise R m t = some u
-  | 0, _, _, _, _, h, _ => by simp at h
-  | _ + 1, 0, _, _, _, _, hnm => by omega
-  | n + 1, m + 1, τ, t, u, h, hnm => by
-    cases hs : step? R t with
-    | some v =>
-      rw [normalise_of_step (n := n) hs] at h
-      rw [normalise_of_step (n := m) hs]
-      exact normalise_mono n m h (by omega)
-    | none =>
-      rw [normalise_of_normal (n := n) hs] at h
-      rw [normalise_of_normal (n := m) hs]
-      exact h
-
-/-- **Termination supplies the fuel.** This is the exact content of the chapter's hypothesis: the
-tool's fuel is not a fudge but the number of steps the system's termination guarantees exists. -/
-theorem exists_normalise {R : RuleList S α} (hterm : Terminating R.toRules) {τ : S.Srt}
-    (t : Term S α τ) : ∃ (n : Nat) (u : Term S α τ), normalise R n t = some u := by
-  refine (hterm τ).induction
-    (C := fun t => ∃ (n : Nat) (u : Term S α τ), normalise R n t = some u) t ?_
-  clear t
-  intro a ih
-  cases hs : step? R a with
-  | some v =>
-    obtain ⟨n, u, hu⟩ := ih v (step?_sound hs)
-    exact ⟨n + 1, u, by rw [normalise_of_step hs]; exact hu⟩
-  | none => exact ⟨1, a, normalise_of_normal hs⟩
+theorem normalise_normalFormOf {R : RuleList S α} (hsub : SubtermProperty R.toRules) {τ : S.Srt}
+    (t : Term S α τ) : NormalFormOf R.toRules t (normalise R hsub t) := by
+  refine normalise.induct R hsub (fun τ t => NormalFormOf R.toRules t (normalise R hsub t))
+    ?_ ?_ τ t
+  · intro τ t u hs ih
+    rw [normalise_of_step hs]
+    exact ⟨.head (step?_sound hs) ih.1, ih.2⟩
+  · intro τ t hs
+    rw [normalise_of_normal hs]
+    exact ⟨.refl, step?_eq_none hs⟩
 
 /-! ## The oracle
 
 Two normal forms decide the word problem. The statement is the one the procedure uses: under
-confluence — half of the chapter's `Convergent ℛ` — `=_ℛ` is equality of normal forms.
+confluence — the half of the chapter's `Convergent ℛ` the subterm property does not give — `=_ℛ`
+is equality of normal forms.
 -/
 
 /-- **Normalisation decides conversion.** -/
-theorem conv_iff_normalise_eq {R : RuleList S α} (hconf : Confluent R.toRules) {n m : Nat}
-    {τ : S.Srt} {u v u' v' : Term S α τ} (hu : normalise R n u = some u')
-    (hv : normalise R m v = some v') : Conv R.toRules u v ↔ u' = v' := by
-  obtain ⟨hur, hun⟩ := normalise_normalFormOf n hu
-  obtain ⟨hvr, hvn⟩ := normalise_normalFormOf m hv
+theorem conv_iff_normalise_eq {R : RuleList S α} (hsub : SubtermProperty R.toRules)
+    (hconf : Confluent R.toRules) {τ : S.Srt} (u v : Term S α τ) :
+    Conv R.toRules u v ↔ normalise R hsub u = normalise R hsub v := by
+  obtain ⟨hur, hun⟩ := normalise_normalFormOf hsub u
+  obtain ⟨hvr, hvn⟩ := normalise_normalFormOf hsub v
   constructor
   · intro h
     refine ARS.eq_of_eqvGen_of_normal (hconf τ) hun hvn ?_
@@ -264,66 +255,34 @@ theorem conv_iff_normalise_eq {R : RuleList S α} (hconf : Confluent R.toRules) 
       (Relation.EqvGen.symm _ _ (ARS.eqvGen_of_reflTransGen hur))
       (Relation.EqvGen.trans _ _ _ h (ARS.eqvGen_of_reflTransGen hvr))
   · intro he
-    subst he
+    rw [he] at hur
     exact Relation.EqvGen.trans _ _ _ (ARS.eqvGen_of_reflTransGen hur)
       (Relation.EqvGen.symm _ _ (ARS.eqvGen_of_reflTransGen hvr))
 
-/-- **The decision, as a function**: `none` when the fuel runs out. -/
-def convDec? (R : RuleList S α) (n : Nat) {τ : S.Srt} (u v : Term S α τ) : Option Bool :=
-  match normalise R n u, normalise R n v with
-  | some u', some v' => some (decide (u' = v'))
-  | _, _ => none
-
-theorem convDec?_eq {R : RuleList S α} {n : Nat} {τ : S.Srt} {u v u' v' : Term S α τ}
-    (hu : normalise R n u = some u') (hv : normalise R n v = some v') :
-    convDec? R n u v = some (decide (u' = v')) := by
-  rw [convDec?, hu, hv]
+/-- **The decision, as a function**: a comparison of the two normal forms. -/
+def convDec (R : RuleList S α) (hsub : SubtermProperty R.toRules) {τ : S.Srt}
+    (u v : Term S α τ) : Bool :=
+  decide (normalise R hsub u = normalise R hsub v)
 
 /-- **And its answer is the right one.** -/
-theorem convDec?_sound {R : RuleList S α} (hconf : Confluent R.toRules) {n : Nat} {τ : S.Srt}
-    {u v : Term S α τ} {b : Bool} (h : convDec? R n u v = some b) :
-    b = true ↔ Conv R.toRules u v := by
-  cases hu : normalise R n u with
-  | none => rw [convDec?, hu] at h; exact absurd h (by simp)
-  | some u' =>
-    cases hv : normalise R n v with
-    | none => rw [convDec?, hu, hv] at h; exact absurd h (by simp)
-    | some v' =>
-      rw [convDec?_eq hu hv, Option.some.injEq] at h
-      subst h
-      rw [decide_eq_true_iff]
-      exact (conv_iff_normalise_eq hconf hu hv).symm
+theorem convDec_eq_true {R : RuleList S α} {hsub : SubtermProperty R.toRules}
+    (hconf : Confluent R.toRules) {τ : S.Srt} {u v : Term S α τ} :
+    convDec R hsub u v = true ↔ Conv R.toRules u v := by
+  rw [convDec, decide_eq_true_iff]
+  exact (conv_iff_normalise_eq hsub hconf u v).symm
 
-
-/-- **And so does the decision it makes**: more fuel does not change an answer, only supply one. -/
-theorem convDec?_mono {R : RuleList S α} {n m : Nat} {τ : S.Srt} {u v : Term S α τ} {b : Bool}
-    (hnm : n ≤ m) (h : convDec? R n u v = some b) : convDec? R m u v = some b := by
-  cases hu : normalise R n u with
-  | none => rw [convDec?, hu] at h; exact absurd h (by simp)
-  | some u' =>
-    cases hv : normalise R n v with
-    | none => rw [convDec?, hu, hv] at h; exact absurd h (by simp)
-    | some v' =>
-      rw [convDec?_eq hu hv] at h
-      rw [convDec?_eq (normalise_mono n m hu hnm) (normalise_mono n m hv hnm)]
-      exact h
-
-/-- **A terminating system makes it total.** -/
-theorem exists_convDec {R : RuleList S α} (hterm : Terminating R.toRules) {τ : S.Srt}
-    (u v : Term S α τ) : ∃ (n : Nat) (b : Bool), convDec? R n u v = some b := by
-  obtain ⟨n, u', hu⟩ := exists_normalise hterm u
-  obtain ⟨m, v', hv⟩ := exists_normalise hterm v
-  exact ⟨n + m, _, convDec?_eq (normalise_mono n (n + m) hu (by omega))
-    (normalise_mono m (n + m) hv (by omega))⟩
-
+theorem convDec_eq_false {R : RuleList S α} {hsub : SubtermProperty R.toRules}
+    (hconf : Confluent R.toRules) {τ : S.Srt} {u v : Term S α τ} :
+    convDec R hsub u v = false ↔ ¬ Conv R.toRules u v := by
+  rw [Bool.eq_false_iff]
+  exact not_congr (convDec_eq_true hconf)
 
 /-! ## The oracle under a renaming of the variables
 
 The search enumerates a derivation **up to a renaming** — a rule's fresh copy is minted from the
 deterministic supply, not from the one the derivation chose — so the verdict's test is read at a
-*renamed* resolved system, and at the fuel the enumerators run on. That costs nothing: the oracle
-commutes with an invertible renaming of the variables, step for step, so it gives the same answer at
-the renamed term and needs no more fuel there than at the term.
+*renamed* resolved system. That costs nothing: the oracle commutes with an invertible renaming of
+the variables, step for step, so it gives the same answer at the renamed term.
 
 The one condition is on the rules, and it is the usual one: a rule's right side may mention no
 variable its left side does not. The thesis never states it, and the reason is that a rule breaking
@@ -450,52 +409,36 @@ theorem step?_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R 
       rw [step?_app_of_normal hf hinner', step?_app_of_normal hf hfs, ← Term.subst_app,
         rootStep?_ren hinv hvars]
 
-/-- **Normalisation commutes with a renaming**, at the same fuel: the two runs take the same steps.
-This is what lets the verdict's test be read at a renamed system without more fuel than at the
-system — the search enumerating a derivation only up to a renaming. -/
+/-- **Normalisation commutes with a renaming**: the two runs take the same steps. This is what lets
+the verdict's test be read at a renamed system — the search enumerating a derivation only up to a
+renaming. -/
 theorem normalise_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R : RuleList S α}
-    (hvars : ∀ p ∈ R, p.rhs.varFinset ⊆ p.lhs.varFinset) :
-    ∀ (n : Nat) {τ : S.Srt} (t : Term S α τ),
-      normalise R n (t.subst fun υ y => Term.var (ρ υ y))
-        = (normalise R n t).map fun u => u.subst fun υ y => Term.var (ρ υ y)
-  | 0, _, _ => by simp
-  | n + 1, _, t => by
-    cases hs : step? R t with
-    | some v =>
-      have hs' : step? R (t.subst fun υ y => Term.var (ρ υ y))
-          = some (v.subst fun υ y => Term.var (ρ υ y)) := by
-        rw [step?_ren hinv hvars t, hs, Option.map_some]
-      rw [normalise_of_step hs', normalise_of_step hs, normalise_ren hinv hvars n v]
-    | none =>
-      have hs' : step? R (t.subst fun υ y => Term.var (ρ υ y)) = none := by
-        rw [step?_ren hinv hvars t, hs, Option.map_none]
-      rw [normalise_of_normal hs', normalise_of_normal hs, Option.map_some]
+    (hvars : ∀ p ∈ R, p.rhs.varFinset ⊆ p.lhs.varFinset) (hsub : SubtermProperty R.toRules)
+    {τ : S.Srt} (t : Term S α τ) :
+    normalise R hsub (t.subst fun υ y => Term.var (ρ υ y))
+      = (normalise R hsub t).subst fun υ y => Term.var (ρ υ y) := by
+  refine normalise.induct R hsub (fun τ t =>
+    normalise R hsub (t.subst fun υ y => Term.var (ρ υ y))
+      = (normalise R hsub t).subst fun υ y => Term.var (ρ υ y)) ?_ ?_ τ t
+  · intro τ t v hs ih
+    have hs' : step? R (t.subst fun υ y => Term.var (ρ υ y))
+        = some (v.subst fun υ y => Term.var (ρ υ y)) := by
+      rw [step?_ren hinv hvars t, hs, Option.map_some]
+    rw [normalise_of_step hs', normalise_of_step hs, ih]
+  · intro τ t hs
+    have hs' : step? R (t.subst fun υ y => Term.var (ρ υ y)) = none := by
+      rw [step?_ren hinv hvars t, hs, Option.map_none]
+    rw [normalise_of_normal hs', normalise_of_normal hs]
 
 /-- **And so does the decision**, the comparison of normal forms being a comparison of terms a
 renaming is injective on. -/
-theorem convDec?_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R : RuleList S α}
-    (hvars : ∀ p ∈ R, p.rhs.varFinset ⊆ p.lhs.varFinset) {n : Nat} {τ : S.Srt}
-    (u v : Term S α τ) :
-    convDec? R n (u.subst fun υ y => Term.var (ρ υ y)) (v.subst fun υ y => Term.var (ρ υ y))
-      = convDec? R n u v := by
-  cases hu : normalise R n u with
-  | none => rw [convDec?, convDec?, hu, normalise_ren hinv hvars n u, hu]; simp
-  | some u' =>
-    cases hv : normalise R n v with
-    | none =>
-      rw [convDec?, convDec?, hu, hv, normalise_ren hinv hvars n u, normalise_ren hinv hvars n v,
-        hu, hv]
-      simp
-    | some v' =>
-      have hu' : normalise R n (u.subst fun υ y => Term.var (ρ υ y))
-          = some (u'.subst fun υ y => Term.var (ρ υ y)) := by
-        rw [normalise_ren hinv hvars n u, hu, Option.map_some]
-      have hv' : normalise R n (v.subst fun υ y => Term.var (ρ υ y))
-          = some (v'.subst fun υ y => Term.var (ρ υ y)) := by
-        rw [normalise_ren hinv hvars n v, hv, Option.map_some]
-      rw [convDec?_eq hu' hv', convDec?_eq hu hv]
-      exact congrArg some (decide_eq_decide.mpr
-        ⟨fun h => Term.subst_ren_injective hinv h, fun h => by rw [h]⟩)
+theorem convDec_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R : RuleList S α}
+    (hvars : ∀ p ∈ R, p.rhs.varFinset ⊆ p.lhs.varFinset) {hsub : SubtermProperty R.toRules}
+    {τ : S.Srt} (u v : Term S α τ) :
+    convDec R hsub (u.subst fun υ y => Term.var (ρ υ y)) (v.subst fun υ y => Term.var (ρ υ y))
+      = convDec R hsub u v := by
+  rw [convDec, convDec, normalise_ren hinv hvars hsub u, normalise_ren hinv hvars hsub v]
+  exact decide_eq_decide.mpr ⟨fun h => Term.subst_ren_injective hinv h, fun h => by rw [h]⟩
 
 end Renaming
 

@@ -135,24 +135,24 @@ obligation on the witness `prop:syst_resolus`(2) builds, but it is an obligation
 witness puts at `X*`, which may be either side of the equation or any recipe `⋈`-related to them —
 and in `examples/handshake.txt` the side the tool reports first is precisely the reducible one, so
 testing that side rejects the right answer. -/
-def equivTest? (fuel : Nat) (E : List (Rule sig var)) (Λ : XSystem sig var Unit)
-    (h : kindsTest Λ = true) (Γ₂ : CSystem sig var Unit)
+def equivTest? (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Λ : XSystem sig var Unit) (h : kindsTest Λ = true) (Γ₂ : CSystem sig var Unit)
     (W : ∀ τ : sig.Srt, var τ → var τ) :
     Option (List (Sigma var) × Term sig var () × Term sig var ()) :=
   let σ := canonSol Λ E h
   (eqnPairs Λ).find? fun q =>
-    convDec? E fuel (evalIn Γ₂ W σ.1 q.1 q.2.1) (evalIn Γ₂ W σ.1 q.1 q.2.2) == some false
+    !convDec E hsub (evalIn Γ₂ W σ.1 q.1 q.2.1) (evalIn Γ₂ W σ.1 q.1 q.2.2)
 
 /-- **And what a positive answer means**: the two recipes the tool prints are an equation the
 system has collected, and the instance of it the closing picks computes **inconvertible** values in
 the other frame. With Proposition 4.5(2)'s forward half that is a refutation of inclusion; here it
-is the oracle's business, and the oracle answers `some false` only when the two normal forms
-differ. -/
-theorem equivTest?_sound {fuel : Nat} {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
+is the oracle's business, and the oracle answers `false` only when the two normal forms differ. -/
+theorem equivTest?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
+    {Λ : XSystem sig var Unit}
     {h : kindsTest Λ = true} {Γ₂ : CSystem sig var Unit}
     {W : ∀ τ : sig.Srt, var τ → var τ} {Zs : List (Sigma var)} {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E))
-    (hw : equivTest? fuel E Λ h Γ₂ W = some (Zs, M, N)) :
+    (hw : equivTest? E hsub Λ h Γ₂ W = some (Zs, M, N)) :
     XItem.eqn Zs M N ∈ Λ ∧
       ¬ Conv (RuleList.toRules E) (evalIn Γ₂ W (canonSol Λ E h).1 Zs M)
         (evalIn Γ₂ W (canonSol Λ E h).1 Zs N) := by
@@ -160,9 +160,8 @@ theorem equivTest?_sound {fuel : Nat} {E : List (Rule sig var)} {Λ : XSystem si
   have hmem := List.mem_of_find?_eq_some hw
   have hprop := List.find?_eq_some_iff_append.mp hw
   obtain ⟨htest, -⟩ := hprop
-  rw [beq_iff_eq] at htest
-  refine ⟨mem_eqnPairs hmem, fun hc => ?_⟩
-  exact absurd ((convDec?_sound hconf htest).mpr hc) (by simp)
+  simp only [Bool.not_eq_true'] at htest
+  exact ⟨mem_eqnPairs hmem, (convDec_eq_false hconf).mp htest⟩
 
 /-! ## Definition 4.7's test pair
 
@@ -345,25 +344,26 @@ one: a derivation that has gone further has collected more equations, and any of
 
 /-- **The test the scan threads through the search**: a system is what the question is looking for
 when it is resolved and one of its equations fails in the other frame. -/
-def refutes (fuel : Nat) (E : List (Rule sig var)) (Γ₂ : CSystem sig var Unit)
-    (W : ∀ τ : sig.Srt, var τ → var τ) (Λ : XSystem sig var Unit) : Bool :=
-  if resolvedTest? fuel E E Λ = some true then
-    if h : kindsTest Λ = true then (equivTest? fuel E Λ h Γ₂ W).isSome else false
+def refutes (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Γ₂ : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (Λ : XSystem sig var Unit) :
+    Bool :=
+  if resolvedTest E E hsub Λ = true then
+    if h : kindsTest Λ = true then (equivTest? E hsub Λ h Γ₂ W).isSome else false
   else false
 
 /-- **The scan**: the first system the search reaches that refutes, with the equation that does it.
 Threading the test through the search is what makes it stop there (`stdFind?`) rather than build
 every system a standard derivation reaches and look afterwards. -/
-def equivFind? (fuel depth phases : Nat) (E : List (Rule sig var))
-    (Γ₀ Γ₂ : CSystem sig var Unit) :
+def equivFind? (depth phases : Nat) (E : List (Rule sig var))
+    (hsub : SubtermProperty (RuleList.toRules E)) (Γ₀ Γ₂ : CSystem sig var Unit) :
     Option (XSystem sig var Unit × List (Sigma var) ×
       Term sig var () × Term sig var ()) :=
   let n := max (maxVar Γ₀) (maxVar Γ₂)
-  match stdFind? depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀) with
+  match stdFind? depth E (refutes E hsub Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀) with
   | none => none
   | some Λ =>
     if h : kindsTest Λ = true then
-      (equivTest? fuel E Λ h Γ₂ (testW n Γ₀)).map fun q => (Λ, q)
+      (equivTest? E hsub Λ h Γ₂ (testW n Γ₀)).map fun q => (Λ, q)
     else none
 
 /-- **And the system it stops at is standard, in form (c).** The search's own soundness gives the
@@ -371,11 +371,12 @@ derivation (`stdFind?_mem`, `stdReach_sound`), the test it passed gives Definiti
 resolvedness (`resolved_of_test`), and the two together are the hypotheses
 `prop:syst_resolus`(2) makes about `Σ`. So the criterion's reading of the system the tool prints is
 not an assumption: it is what the search produces, from the question as chapter 3 poses it. -/
-theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
+theorem xStdC_of_equivFind {depth phases : Nat} {E : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules E)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit} {Zs : List (Sigma var)}
     {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E)) (hwf : SysWF Γ₀)
-    (h : equivFind? fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N)) :
+    (h : equivFind? depth phases E hsub Γ₀ Γ₂ = some (Λ, Zs, M, N)) :
     letI n := max (maxVar Γ₀) (maxVar Γ₂)
     XStdC (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2)
           (testFo n).1 (testFo n).2 Λ ∨
@@ -434,8 +435,9 @@ than assumed.
 
 section Forward
 
-variable {fuel depth phases n : ℕ} {E : List (Rule sig var)}
-  {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit}
+variable {depth phases n : ℕ} {E : List (Rule sig var)}
+  {hsub : SubtermProperty (RuleList.toRules E)} {Γ₀ Γ₂ : CSystem sig var Unit}
+  {Λ : XSystem sig var Unit}
 
 /-- **The names the encoding mints are not parameters of the question**, the shift putting them
 above every index the system with the test appended mentions. -/
@@ -474,7 +476,7 @@ theorem canonSol_spec_encodedTest {R : Rules sig var}
 The one condition on the recipe the witness puts on the `λ` side is three statements about a term
 the tool has in hand, and all three are **decidable** at the system it has in hand. So the tool
 decides them rather than assuming them, as it does for well-formedness (`sysWFTest`), for §4.1's
-kinds (`kindsTest`) and for Definition 4.4 (`resolvedTest?`).
+kinds (`kindsTest`) and for Definition 4.4 (`resolvedTest`).
 
 Taking the recipe to be the equation's own first side, closed, makes `hAeq` reflexivity. What is
 left is that the frame **derives** it to a value in normal form — `values` enumerates the values a
@@ -542,11 +544,11 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hwf : SysWF Γ₀) (hn₀ : maxVar Γ₀ ≤ n) (hn₂ : maxVar Γ₂ ≤ n)
-    (hfind : stdFind? depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀)
+    (hfind : stdFind? depth E (refutes E hsub Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀)
       = some Λ)
     (hk : kindsTest Λ = true)
     {Zs : List (Sigma var)} {M N : Term sig var ()}
-    (hw : equivTest? fuel E Λ hk Γ₂ (testW n Γ₀) = some (Zs, M, N))
+    (hw : equivTest? E hsub Λ hk Γ₂ (testW n Γ₀) = some (Zs, M, N))
     {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
@@ -606,7 +608,7 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
-    (hwf : SysWF Γ₀) (h : equivFind? fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
+    (hwf : SysWF Γ₀) (h : equivFind? depth phases E hsub Γ₀ Γ₂ = some (Λ, Zs, M, N))
     (hk : kindsTest Λ = true) {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
@@ -645,7 +647,7 @@ theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : Li
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
-    (hwf : SysWF Γ₀) (h : equivFind? fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
+    (hwf : SysWF Γ₀) (h : equivFind? depth phases E hsub Γ₀ Γ₂ = some (Λ, Zs, M, N))
     (hk : kindsTest Λ = true)
     (hded : (dedNormTest? E Λ (canonSol Λ E hk).1 (canonSol Λ E hk).2
       ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs))).isSome = true)

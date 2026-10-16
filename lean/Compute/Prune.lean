@@ -1868,70 +1868,20 @@ The induction is on the number of phases of a literal chain to a resolved system
 `Discard`-run start: if the chain's first phase is pruned, the source subsumes the pre-resolved
 system, the rest of the chain replays from the source with one phase fewer, and the induction
 hypothesis applies at the same start; if it is not pruned, the search descends into it and the
-hypothesis applies at the phase's end. At a resolved system the test cannot answer `false`. -/
+hypothesis applies at the phase's end. At a resolved system the test answers `true`
+(`test_of_resolved`). -/
 
 section Complete
-
-/-- **A resolved system does not fail the resolvedness test.** Its three finite clauses hold of a
-resolved system, and a disequality the oracle settles negatively would be a convertible pair. -/
-theorem neqTest?_eq_some_false [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
-    [Inhabited ι] {fuel : Nat} {E : RuleList S α} :
-    ∀ {Γ : XSystem S α ι}, neqTest? fuel E Γ = some false →
-      ∃ (τ : S.Srt) (u v : Val S α ι τ), XItem.neq u v ∈ Γ ∧
-        convDec? E fuel (u default) (v default) = some true
-  | [], h => by simp [neqTest?] at h
-  | it :: rest, h => by
-    cases it with
-    | neq u v =>
-      have h' : (match convDec? E fuel (u default) (v default) with
-          | some true => some false
-          | some false => neqTest? fuel E rest
-          | none => none) = some false := h
-      cases hc : convDec? E fuel (u default) (v default) with
-      | none => rw [hc] at h'; exact absurd h' (by simp)
-      | some b =>
-        cases b with
-        | true => exact ⟨_, u, v, List.mem_cons_self .., hc⟩
-        | false =>
-          rw [hc] at h'
-          obtain ⟨τ, u', v', hit, hc'⟩ := neqTest?_eq_some_false h'
-          exact ⟨τ, u', v', List.mem_cons_of_mem _ hit, hc'⟩
-    | _ =>
-      obtain ⟨τ, u', v', hit, hc'⟩ := neqTest?_eq_some_false (Γ := rest) h
-      exact ⟨τ, u', v', List.mem_cons_of_mem _ hit, hc'⟩
-
-theorem isEq_of_isEqTest {it : XItem S α ι} (h : isEqTest it = true) : XItem.IsEq it := by
-  cases it <;> simp [isEqTest, XItem.IsEq] at h ⊢
-
-theorem resolvedTest?_ne_some_false [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
-    [Inhabited ι] [Fintype ι] [Subsingleton ι] {E R₀ : RuleList S α} {fuel : Nat}
-    (hconf : Confluent E.toRules) {Λ : XSystem S α ι}
-    (hres : XResolved E.toRules (renClosureInj R₀.toRules) Λ) :
-    resolvedTest? fuel E R₀ Λ ≠ some false := by
-  intro h
-  rw [resolvedTest?] at h
-  split at h
-  case isTrue =>
-    obtain ⟨τ, u, v, hit, hconv⟩ := neqTest?_eq_some_false h
-    exact hres.neq hit default ((convDec?_sound hconf hconv).mp rfl)
-  case isFalse hc =>
-    refine hc ?_
-    rw [Bool.and_eq_true, Bool.and_eq_true]
-    refine ⟨⟨test_of_preResolved hres.pre, ?_⟩,
-      normTest_of_norm fun τ t ht i => hres.of_renClosureInj.norm ht i⟩
-    refine List.all_eq_true.mpr fun it hit => ?_
-    rw [Bool.not_eq_true']
-    exact Bool.eq_false_iff.mpr fun hc' => hres.noEq it hit (isEq_of_isEqTest hc')
 
 section VerJoin
 
 variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
-  [Fintype ι] {E R₀ : RuleList S α} {fuel : Nat}
+  [Fintype ι] {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
 
 /-- **A lazy join is `unsat` only when both sides are**: a first side exhibiting a system is kept
 as it stands, and is not `unsat`. -/
-theorem Ver.joinThen_eq_unsat {Γ : XSystem S α ι} {a : Ver E R₀ fuel Γ}
-    {b : Unit → Ver E R₀ fuel Γ} (h : (Ver.joinThen a b).1 = .unsat) :
+theorem Ver.joinThen_eq_unsat {Γ : XSystem S α ι} {a : Ver E R₀ hsubE Γ}
+    {b : Unit → Ver E R₀ hsubE Γ} (h : (Ver.joinThen a b).1 = .unsat) :
     a.1 = .unsat ∧ (b ()).1 = .unsat := by
   unfold Ver.joinThen at h
   split at h
@@ -1944,7 +1894,7 @@ theorem Ver.joinThen_eq_unsat {Γ : XSystem S α ι} {a : Ver E R₀ fuel Γ}
 stopped: before the member, at a system exhibited; or at the end, with the member's verdict
 joined in. -/
 theorem Ver.joinOver_ne_unsat_of_mem {Γ : XSystem S α ι} {β : Type} :
-    ∀ {L : List β} {f : {x // x ∈ L} → Ver E R₀ fuel Γ} {x : β} (hx : x ∈ L),
+    ∀ {L : List β} {f : {x // x ∈ L} → Ver E R₀ hsubE Γ} {x : β} (hx : x ∈ L),
       (f ⟨x, hx⟩).1 ≠ .unsat → (Ver.joinOver L f).1 ≠ .unsat
   | [], _, _, hx, _ => absurd hx List.not_mem_nil
   | y :: ys, f, x, hx, hne => by
@@ -1961,12 +1911,13 @@ section Search
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-  [∀ τ : S.Srt, Infinite (α τ)] {E R₀ : RuleList S α} {fuel : Nat} {F : Set (Sigma α)}
+  [∀ τ : S.Srt, Infinite (α τ)] {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
+  {F : Set (Sigma α)}
 
 /-- **A phase of the four rules the search does not prune is not `unsat`** once its recursion at
 some `Discard`-run end is not. -/
 theorem phaseFour_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
-    (rec : Rec D E fuel Γ) {Θ Δ₁ Γ₂ : XSystem S α ι} (hΘ : Θ ∈ mainSteps₄ R₀ Γ)
+    (rec : Rec D E hsubE Γ) {Θ Δ₁ Γ₂ : XSystem S α ι} (hΘ : Θ ∈ mainSteps₄ R₀ Γ)
     (hΔ₁ : Δ₁ ∈ preSat Θ) (hsub : subsumesTest Γ Δ₁ = false) (hΓ₂ : Γ₂ ∈ discardAll Δ₁)
     (hrec : ∀ (hinv : SearchInv R₀ F Γ₂)
       (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
@@ -1987,7 +1938,7 @@ theorem phaseFour_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : S
 pre-resolved system nor at the cut — once its recursion at some end of a run respecting clause (3)
 is not. -/
 theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
-    (rec : Rec D E fuel Γ) {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ Δ₁ Γ₂ : XSystem S α ι}
+    (rec : Rec D E hsubE Γ) {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ Δ₁ Γ₂ : XSystem S α ι}
     (hx : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ₁ : Δ₁ ∈ preSat Θ)
     (hsub : subsumesTest Γ Δ₁ = false) (hpol : policyPrune Γ (xFrameList c₁).length Δ₁ = false)
     (hΓ₂ : Γ₂ ∈ policyAll (xFrameList c₁).length Δ₁)
@@ -2023,7 +1974,7 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
       ∀ {Γ' Λ : XSystem S α ι}, P Γ' → Lit E R₀ n Γ' Λ →
         XResolved E.toRules (renClosureInj R₀.toRules) Λ →
         ∃ Γ'' : XSystem S α ι, P Γ'' ∧ ∀ hinv : SearchInv R₀ F Γ'',
-          (decideFrom D E fuel Γ'' hinv).1 ≠ .unsat := by
+          (decideFrom D E hsubE Γ'' hinv).1 ≠ .unsat := by
   intro n
   induction n with
   | zero =>
@@ -2032,9 +1983,8 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
     refine ⟨Γ', hΓ', fun hinv => ?_⟩
     rw [decideFrom]
     split
-    case h_1 => simp
-    case h_2 => simp [Ver.silent]
-    case h_3 hres' => exact absurd hres' (resolvedTest?_ne_some_false hconf hres)
+    case isTrue => simp
+    case isFalse hres' => exact absurd (test_of_resolved hconf hres.of_renClosureInj) hres'
   | succ n ih =>
     intro P hP Γ' Λ hΓ' hlit hres
     cases hlit with
@@ -2048,9 +1998,8 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
           (fun h h' => discardAll_trans h h') hΔ₁' hrest hres
         rw [decideFrom]
         split
-        case h_1 => simp
-        case h_2 => simp [Ver.silent]
-        case h_3 =>
+        case isTrue => simp
+        case isFalse =>
           intro hu
           obtain ⟨h4, -⟩ := Ver.joinThen_eq_unsat hu
           exact phaseFour_ne_unsat D hinv _ hΘ hΔ₁ (Bool.eq_false_iff.mpr hsub) hΓ₂
@@ -2079,9 +2028,8 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
             (fun h h' => mem_policyAll_trans h h') hΔ₁' hrest hres
           rw [decideFrom]
           split
-          case h_1 => simp
-          case h_2 => simp [Ver.silent]
-          case h_3 =>
+          case isTrue => simp
+          case isFalse =>
             intro hu
             obtain ⟨-, h1⟩ := Ver.joinThen_eq_unsat hu
             exact phaseCtx₁_ne_unsat D hinv _ hΘ hΔ₁ (Bool.eq_false_iff.mpr hsub)
@@ -2093,7 +2041,7 @@ theorem decideSys_unsat (D : TermData R₀ F)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules)
     {Γ₀ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
-    (h : decideSys D E fuel Γ₀ hok hav hpre htot hpf = .unsat) {Λ : XSystem S α ι}
+    (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .unsat) {Λ : XSystem S α ι}
     (hstd : XStdEnum E.toRules R₀ Γ₀ Λ)
     (hres : XResolved E.toRules (renClosureInj R₀.toRules) Λ) : False := by
   rw [decideSys] at h

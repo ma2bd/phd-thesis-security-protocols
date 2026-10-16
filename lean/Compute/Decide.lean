@@ -45,8 +45,9 @@ where the derivation is built. The verdicts of a list are joined **in order and 
 (`Ver.joinOver`, `Ver.joinThen`): a system found ends the search, so a satisfiable input costs the
 derivations up to the first resolved system and only an unsatisfiable one the whole space. `unsat`
 says every phase was explored or pruned — the claim that the system has no solution rests on layer
-6b. `outOfFuel` is the rewriting oracle's third value: the unifier always answers, so only
-`resolvedTest?` can run dry. There is no fourth verdict: §4.5's `Context-1` case asks, when the
+6b. There is no third verdict — the oracles are total, the unifier by well-founded recursion on
+§2.2's measure and the normaliser on Proposition 2.8's under the subterm property the search carries
+as a hypothesis — and no `stuck` one either: §4.5's `Context-1` case asks, when the
 **first three components** of the measure have not moved across the phase — which the search
 computes (`narrFinset`, `cCount`, `levelSumTest`: `Compute/NarrTest.lean`,
 `Compute/LevelTest.lean`) — that the rule standing at the block's cut be one the thesis' clause (3)
@@ -74,18 +75,13 @@ section Verdict
 inductive Verdict (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
   | /-- A resolved system a standard derivation reaches. -/
     found (Λ : XSystem S α ι) : Verdict S α ι
-  | /-- Every phase explored or pruned, no oracle out of fuel. -/
+  | /-- Every phase explored or pruned. -/
     unsat : Verdict S α ι
-  | /-- The rewriting oracle ran dry somewhere. -/
-    outOfFuel : Verdict S α ι
 
-/-- **Two verdicts combined**: a resolved system wins, `unsat` is neutral, and `outOfFuel` says the
-search cannot claim unsatisfiability. -/
+/-- **Two verdicts combined**: a resolved system wins, `unsat` is neutral. -/
 def Verdict.join : Verdict S α ι → Verdict S α ι → Verdict S α ι
   | .found Λ, _ => .found Λ
   | .unsat, v => v
-  | .outOfFuel, .found Λ => .found Λ
-  | .outOfFuel, _ => .outOfFuel
 
 /-- A combined verdict exhibits a system only if one of the two did. -/
 theorem Verdict.join_eq_found {a b : Verdict S α ι} {Λ : XSystem S α ι}
@@ -872,23 +868,24 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 /-- **What a positive verdict at `Γ` claims**: a standard derivation from `Γ` to the system, which
 passes the resolvedness test — and so is resolved, once the theory the test normalises under is
 confluent (`resolved_of_test`), a hypothesis the search has no use for and leaves to its caller. -/
-def Good (E R₀ : RuleList S α) (fuel : Nat) (Γ Λ : XSystem S α ι) : Prop :=
-  XStdStar (renClosureInj R₀.toRules) Γ Λ ∧ resolvedTest? fuel E R₀ Λ = some true
+def Good (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ Λ : XSystem S α ι) : Prop :=
+  XStdStar (renClosureInj R₀.toRules) Γ Λ ∧ resolvedTest E R₀ hsubE Λ = true
 
 /-- **A verdict with its claim**, so that soundness is built where the derivation is. -/
-abbrev Ver (E R₀ : RuleList S α) (fuel : Nat) (Γ : XSystem S α ι) : Type :=
-  {v : Verdict S α ι // ∀ Λ : XSystem S α ι, v = .found Λ → Good E R₀ fuel Γ Λ}
+abbrev Ver (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ : XSystem S α ι) :
+    Type :=
+  {v : Verdict S α ι // ∀ Λ : XSystem S α ι, v = .found Λ → Good E R₀ hsubE Γ Λ}
 
-variable {E R₀ : RuleList S α} {fuel : Nat}
+variable {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
 
 /-- Two claimed verdicts combined. -/
-def Ver.join {Γ : XSystem S α ι} (a b : Ver E R₀ fuel Γ) : Ver E R₀ fuel Γ :=
+def Ver.join {Γ : XSystem S α ι} (a b : Ver E R₀ hsubE Γ) : Ver E R₀ hsubE Γ :=
   ⟨a.1.join b.1, fun Λ h => (Verdict.join_eq_found h).elim (a.2 Λ) (b.2 Λ)⟩
 
 /-- **Two claimed verdicts combined, the second computed only if the first exhibits no system**:
 a resolved system ends the search, so what follows it is never explored. -/
-def Ver.joinThen {Γ : XSystem S α ι} (a : Ver E R₀ fuel Γ) (b : Unit → Ver E R₀ fuel Γ) :
-    Ver E R₀ fuel Γ :=
+def Ver.joinThen {Γ : XSystem S α ι} (a : Ver E R₀ hsubE Γ) (b : Unit → Ver E R₀ hsubE Γ) :
+    Ver E R₀ hsubE Γ :=
   if a.1.isFound then a else a.join (b ())
 
 /-- **The verdicts of a list, joined in order and stopping at the first that exhibits a system**:
@@ -896,7 +893,7 @@ each is computed from the element and its membership, and only an exhausted list
 search folds this over every list it explores, so a satisfiable system costs the derivations up to
 the first found and an unsatisfiable one the whole space. -/
 def Ver.joinOver {Γ : XSystem S α ι} {β : Type} :
-    (L : List β) → ({x // x ∈ L} → Ver E R₀ fuel Γ) → Ver E R₀ fuel Γ
+    (L : List β) → ({x // x ∈ L} → Ver E R₀ hsubE Γ) → Ver E R₀ hsubE Γ
   | [], _ => ⟨.unsat, fun _ h => nomatch h⟩
   | x :: xs, f =>
     Ver.joinThen (f ⟨x, List.mem_cons_self ..⟩)
@@ -904,15 +901,15 @@ def Ver.joinOver {Γ : XSystem S α ι} {β : Type} :
 
 /-- A verdict claiming nothing. -/
 def Ver.silent {Γ : XSystem S α ι} (v : Verdict S α ι) (h : ∀ Λ, v ≠ .found Λ) :
-    Ver E R₀ fuel Γ :=
+    Ver E R₀ hsubE Γ :=
   ⟨v, fun Λ hv => absurd hv (h Λ)⟩
 
 /-- **A verdict at the phase's end, read at the phase's start**: the derivation it claims is
 extended by the phase in front. -/
 def Ver.ofPhase {Γ Θ Δ Δ' : XSystem S α ι} (hpre : XPreResolved Γ)
     (hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ) (hrun : XPreStar Θ Δ)
-    (hres : XPreResolved Δ) (hdis : XDiscardStar Δ Δ') (v : Ver E R₀ fuel Δ') :
-    Ver E R₀ fuel Γ :=
+    (hres : XPreResolved Δ) (hdis : XDiscardStar Δ Δ') (v : Ver E R₀ hsubE Δ') :
+    Ver E R₀ hsubE Γ :=
   ⟨v.1, fun Λ h => ⟨(XStdStar.phase (.refl Γ) hpre hstep hrun hres hdis).trans (v.2 Λ h).1,
     (v.2 Λ h).2⟩⟩
 
@@ -920,16 +917,17 @@ variable {F : Set (Sigma α)}
 
 /-- **The recursion a phase continues with**: the search at a system the measure is smaller at,
 with the invariants. -/
-abbrev Rec (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ : XSystem S α ι) : Type :=
+abbrev Rec (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (Γ : XSystem S α ι) : Type :=
   ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default → Ver E R₀ fuel Δ'
+    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default → Ver E R₀ hsubE Δ'
 
 /-- **One phase of each of the four main rules that add no environment rule**: the pre-resolution
 rules to saturation, the stopping condition tested at the pre-resolved system, `Discard` to
 a `Discard` run of any length, and the recursion at every system reached. That the four add no rule
 (`xKnowSize_le_of_mem_mainSteps₄`) is what reads the stopping condition there alone. -/
 def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (rec : Rec D E fuel Γ) : Ver E R₀ fuel Γ :=
+    (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
   Ver.joinOver (mainSteps₄ R₀ Γ) fun x =>
     Ver.joinOver (preSat x.1) fun y =>
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
@@ -950,10 +948,10 @@ first three components dropped, or because none did and the clause's rule at the
 discarded first, left a system the source does not subsume, the phase having passed `policyPrune`.
 That the clause then names a rule at the cut is `policyCut_eq_some_of_context₁Data`; the search no
 longer has a case to answer `stuck` at. -/
-def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (rec : Rec D E fuel Γ)
+def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (rec : Rec D E hsubE Γ)
     (x : {x // x ∈ stepContext₁Data R₀ Γ}) (y : {y // y ∈ preSat x.1.2.2})
     (hsub : subsumesTest Γ y.1 = false) (hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = false)
-    (z : {z // z ∈ policyAll (xFrameList x.1.1).length y.1}) : Ver E R₀ fuel Γ :=
+    (z : {z // z ∈ policyAll (xFrameList x.1.1).length y.1}) : Ver E R₀ hsubE Γ :=
   Ver.ofPhase hΓ.pre
     (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
     (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound (mem_discardAll_of_policyAll z.2))
@@ -965,7 +963,7 @@ def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀
 tested at the pre-resolved system, clause (3)'s pruning at the cut (`policyPrune`), and every end
 of a `Discard` run respecting the clause from there (`policyAll`, `ctx₁End`). -/
 def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (rec : Rec D E fuel Γ) : Ver E R₀ fuel Γ :=
+    (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
   Ver.joinOver (stepContext₁Data R₀ Γ) fun x =>
     Ver.joinOver (preSat x.1.2.2) fun y =>
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
@@ -978,16 +976,15 @@ def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
 the data `D`: the resolvedness test, and if it fails one phase of each enumerated main step — the
 four rules that add no environment rule, then `Context-1` — the recursion continuing at every
 system a phase ends at, where the measure is smaller. -/
-def decideFrom (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ : XSystem S α ι)
-    (hΓ : SearchInv R₀ F Γ) : Ver E R₀ fuel Γ :=
-  match hres : resolvedTest? fuel E R₀ Γ with
-  | some true => ⟨.found Γ, fun Λ h => by
+def decideFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) : Ver E R₀ hsubE Γ :=
+  if hres : resolvedTest E R₀ hsubE Γ = true then
+    ⟨.found Γ, fun Λ h => by
       cases h
       exact ⟨.refl Γ, hres⟩⟩
-  | none => Ver.silent .outOfFuel fun _ h => nomatch h
-  | some false =>
-    Ver.joinThen (phaseFour D Γ hΓ fun Δ' hΔ' _ => decideFrom D E fuel Δ' hΔ')
-      fun _ => phaseCtx₁ D Γ hΓ fun Δ' hΔ' _ => decideFrom D E fuel Δ' hΔ'
+  else
+    Ver.joinThen (phaseFour D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ')
+      fun _ => phaseCtx₁ D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ'
 termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
@@ -995,7 +992,8 @@ decreasing_by all_goals assumption
 end at is searched from. The start is pre-resolved, totally stratified and satisfies the
 parameter-free invariant — as every encoded input is (`xPreResolved_ofCSystemW`,
 `xTotStratSys_ofCSystemW`, `xParFreePub_ofCSystemW`). -/
-def decideSys (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ₀ : XSystem S α ι)
+def decideSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (Γ₀ : XSystem S α ι)
     (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) : Verdict S α ι :=
   (Ver.joinOver (discardAll Γ₀) fun x =>
@@ -1003,16 +1001,16 @@ def decideSys (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ₀ : XS
       xPreResolved_of_discardStar (discardAll_sound x.2) hpre, discardAll_avoids x.2 hav,
       xTotStratSys_of_discardStar hok.wf (discardAll_sound x.2) htot,
       hpf.discardStar (discardAll_sound x.2)⟩
-    have v : Ver E R₀ fuel x.1 := decideFrom D E fuel x.1 hinv
+    have v : Ver E R₀ hsubE x.1 := decideFrom D E hsubE x.1 hinv
     (⟨v.1, fun Λ h => ⟨(XStdStar.start (discardAll_sound x.2)).trans (v.2 Λ h).1,
-      (v.2 Λ h).2⟩⟩ : Ver E R₀ fuel Γ₀) : Ver E R₀ fuel Γ₀).1
+      (v.2 Λ h).2⟩⟩ : Ver E R₀ hsubE Γ₀) : Ver E R₀ hsubE Γ₀).1
 
 /-- **Soundness**: a system the decision exhibits is reached from the start by a standard
 derivation and passes the resolvedness test — the claim the verdict carries. -/
-theorem decideSys_found (D : TermData R₀ F) (E : RuleList S α) {fuel : Nat}
+theorem decideSys_found (D : TermData R₀ F) (E : RuleList S α) {hsubE : SubtermProperty E.toRules}
     {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
-    (h : decideSys D E fuel Γ₀ hok hav hpre htot hpf = .found Λ) : Good E R₀ fuel Γ₀ Λ :=
+    (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .found Λ) : Good E R₀ hsubE Γ₀ Λ :=
   (Ver.joinOver _ _).2 Λ h
 
 end Search

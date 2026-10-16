@@ -28,7 +28,7 @@ namespace Tool
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\nded x1\neq x1 n1" with
   | .error e => e
-  | .ok p => verdict 200 6 3 p
+  | .ok p => verdict p
 
 -- **Two constraints and an equality whose values unify**: one `Constrain` step, and the two
 -- constraints it leaves are met out of the frame.
@@ -36,7 +36,7 @@ namespace Tool
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\npub w1 n2\nded x0\nded x1\neq enc(x0,n1) enc(n2,x1)" with
   | .error e => e
-  | .ok p => verdict 200 6 3 p
+  | .ok p => verdict p
 
 -- **The encryption of two published names**: `Imitate` applies the public symbol and `Project`
 -- meets the two constraints it leaves. The names `Imitate` mints come from the supply above the
@@ -45,7 +45,7 @@ namespace Tool
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\npub w1 n2\nded x1\neq x1 enc(n1,n2)" with
   | .error e => e
-  | .ok p => verdict 200 6 3 p
+  | .ok p => verdict p
 
 -- **A free public constant**, which the attacker can always build: `Imitate` alone, with no rule
 -- of the frame — and this is what §4.1.1's construction spends.
@@ -53,7 +53,7 @@ namespace Tool
 #guard_msgs in
 #eval match parseProblem "ded x1\neq x1 p7" with
   | .error e => e
-  | .ok p => verdict 200 6 3 p
+  | .ok p => verdict p
 
 -- **A name the frame never publishes**: the decision follows every standard derivation to its end
 -- and answers that there is none — the one verdict the bounded search could never give.
@@ -61,7 +61,7 @@ namespace Tool
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\nded x1\neq x1 n2" with
   | .error e => e
-  | .ok p => verdict 200 6 3 p
+  | .ok p => verdict p
 
 -- **A third name, with a ciphertext and its key published**: `Context-1` learns to decrypt, a
 -- second `Context-1` would add the decryption rule again, and clause (3) of the thesis' standard
@@ -72,7 +72,7 @@ namespace Tool
 #eval match parseProblem
     "rule dec(enc(x0,x1),x1) x0\npub w0 enc(n1,n2)\npub w1 n2\nded x2\neq x2 n3" with
   | .error e => e
-  | .ok p => verdict 200 6 3 p
+  | .ok p => verdict p
 
 /-! ## And the two directions, pinned
 
@@ -80,26 +80,24 @@ The verdict's two claims are what the tool is for, and what must not quietly gro
 `sol_of_searchFirst` says a positive answer means the system the user wrote has a solution, and
 `exists_searchFirst_of_sol` says a system with a solution gets a positive answer. The second is the
 one worth guarding here — it asks for **nothing beyond the chapter's own conditions on `ℛ`** (the
-subterm property, convergence, termination, no rule whose left side is a variable, and no rule
-inventing a variable), the input's well-formedness, and the solution. Any assumption added back to
+subterm property, confluence, no rule whose left side is a variable, and no rule inventing a
+variable; termination follows from the first), the input's well-formedness, and the solution. Any assumption added back to
 it breaks this pin.
 -/
 
 /--
 info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Unit}
-  {R₀ : List (Preliminaires.Rule sig var)},
-  Preliminaires.SubtermProperty (Compute.RuleList.toRules R₀) →
-    Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
-      Preliminaires.Terminating (Compute.RuleList.toRules R₀) →
-        (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
-            ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠
-            Preliminaires.Term.var y) →
-          (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
-            Specification.SysWF Γ₀ →
-              (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
-                ∃ fuel depth phases Λ,
-                  Compute.searchFirst? fuel depth phases R₀ R₀ (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
-                  = some Λ
+  {R₀ : List (Preliminaires.Rule sig var)}
+  (hsub : Preliminaires.SubtermProperty (Compute.RuleList.toRules R₀)),
+  Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
+    (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
+        ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) →
+      (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
+        Specification.SysWF Γ₀ →
+          (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
+            ∃ depth phases Λ,
+              Compute.searchFirst? depth phases R₀ R₀ hsub (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
+              = some Λ
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_searchFirst_of_sol
@@ -108,21 +106,20 @@ info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Un
 
 `not_sol_of_decideTool_unsat` is the claim the bounded search could never make: `unsat` means the
 system the user wrote has **no** solution. It asks the same of `ℛ` as `exists_searchFirst_of_sol`
-does — convergence, termination, no rule whose left side is a variable, no rule inventing a
-variable — and nothing else, the subterm property and well-formedness being the two tests the
+does — confluence, no rule whose left side is a variable, no rule inventing a variable — and
+nothing else, the subterm property and well-formedness being the two tests the
 verdict comes after. Any assumption added back to it breaks this pin. -/
 
 /--
-info: @not_sol_of_decideTool_unsat : ∀ {fuel : ℕ} {R₀ : List (Preliminaires.Rule sig var)}
+info: @not_sol_of_decideTool_unsat : ∀ {R₀ : List (Preliminaires.Rule sig var)}
   {Γ₀ : Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
   {hsub : Compute.subtermPropertyTest R₀ = true},
   Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
-    Preliminaires.Terminating (Compute.RuleList.toRules R₀) →
-      (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
-          ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) →
-        (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
-          decideTool fuel R₀ Γ₀ hwf hsub = Compute.Verdict.unsat →
-            ¬∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ
+    (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
+        ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) →
+      (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
+        decideTool R₀ Γ₀ hwf hsub = Compute.Verdict.unsat →
+          ¬∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ
 -/
 #guard_msgs (whitespace := lax) in
 #check @not_sol_of_decideTool_unsat
@@ -139,12 +136,13 @@ any hypothesis added back to the statement breaks it.
 -/
 
 /--
-info: @exists_xSol_not_sol_of_equivFind : ∀ {fuel depth phases : ℕ} {E : List (Preliminaires.Rule sig
-var)} {Γ₀ Γ₂ : Specification.CSystem sig var Unit} {Λ : Procedure.XSystem sig var Unit} {V : Set
-(Sigma var)} {Zs : List (Sigma var)} {M N : Preliminaires.Term sig var ()} {n : ℕ}, n = max
-(maxVar Γ₀) (maxVar Γ₂) → Preliminaires.Confluent (Compute.RuleList.toRules E) → (∀ p ∈ E, ∀ (f
-: sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
-(Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind? fuel depth phases E Γ₀ Γ₂
+info: @exists_xSol_not_sol_of_equivFind : ∀ {depth phases : ℕ} {E : List (Preliminaires.Rule sig
+var)} {hsub : Preliminaires.SubtermProperty (Compute.RuleList.toRules E)} {Γ₀ Γ₂ :
+Specification.CSystem sig var Unit} {Λ : Procedure.XSystem sig var Unit} {V : Set (Sigma var)}
+{Zs : List (Sigma var)} {M N : Preliminaires.Term sig var ()} {n : ℕ}, n = max (maxVar Γ₀)
+(maxVar Γ₂) → Preliminaires.Confluent (Compute.RuleList.toRules E) → (∀ p ∈ E, ∀ (f : sig.Op),
+Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
+(Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind? depth phases E hsub Γ₀ Γ₂
 = some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true) {A : Preliminaires.Term sig var ()} {v :
 Specification.Val sig var Unit ()}, Procedure.XDed (Procedure.xFacts (canonSol Λ E hk).1
 (canonSol Λ E hk).2 Λ) A v → (∀ (i : Unit), Preliminaires.Normal (Preliminaires.renClosureInj
@@ -173,16 +171,16 @@ well-formedness. Any hypothesis added back breaks this pin.
 -/
 
 /--
-info: @exists_xSol_not_sol_of_equivFind_of_tests : ∀ {fuel depth phases : ℕ} {E : List
-(Preliminaires.Rule sig var)} {Γ₀ Γ₂ : Specification.CSystem sig var Unit} {Λ :
-Procedure.XSystem sig var Unit} {V : Set (Sigma var)} {Zs : List (Sigma var)} {M N :
-Preliminaires.Term sig var ()} {n : ℕ}, n = max (maxVar Γ₀) (maxVar Γ₂) →
-Preliminaires.Confluent (Compute.RuleList.toRules E) → (∀ p ∈ E, ∀ (f : sig.Op),
+info: @exists_xSol_not_sol_of_equivFind_of_tests : ∀ {depth phases : ℕ} {E : List (Preliminaires.Rule
+sig var)} {hsub : Preliminaires.SubtermProperty (Compute.RuleList.toRules E)} {Γ₀ Γ₂ :
+Specification.CSystem sig var Unit} {Λ : Procedure.XSystem sig var Unit} {V : Set (Sigma var)}
+{Zs : List (Sigma var)} {M N : Preliminaires.Term sig var ()} {n : ℕ}, n = max (maxVar Γ₀)
+(maxVar Γ₂) → Preliminaires.Confluent (Compute.RuleList.toRules E) → (∀ p ∈ E, ∀ (f : sig.Op),
 Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
-(Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind? fuel depth phases E Γ₀ Γ₂
+(Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind? depth phases E hsub Γ₀ Γ₂
 = some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true), (dedNormTest? E Λ (canonSol Λ E hk).1
-(canonSol Λ E hk).2 (Preliminaires.Term.subst (closeOf Zs) (Preliminaires.Term.subst (canonSol Λ
-E hk).1 M))).isSome = true → recipeTest Λ (Preliminaires.Term.subst (closeOf Zs)
+(canonSol Λ E hk).2 (Preliminaires.Term.subst (closeOf Zs) (Preliminaires.Term.subst (canonSol
+Λ E hk).1 M))).isSome = true → recipeTest Λ (Preliminaires.Term.subst (closeOf Zs)
 (Preliminaires.Term.subst (canonSol Λ E hk).1 M)) = true → ∃ θ, Procedure.XSol
 (Compute.RuleList.toRules E) (Preliminaires.renClosureInj (Compute.RuleList.toRules E)) false V
 θ Λ ∧ ¬Specification.Sol (Compute.RuleList.toRules E) (Γ₂ ++ Specification.sTest (testFo n).1

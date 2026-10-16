@@ -34,60 +34,28 @@ open Preliminaires Specification Procedure
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-! ## Joining the optional lists a fold produces -/
+/-! ## Joining the lists a fold produces -/
 
-section OptFlatMap
+section DepFlatMap
 
 variable {β γ : Type}
 
-/-- **The lists a function gives on the members of a list, concatenated — or nothing if it gives
-nothing somewhere.** The members come with their membership, as `Ver.joinOver`'s do. -/
-def optFlatMap : (L : List β) → ({x // x ∈ L} → Option (List γ)) → Option (List γ)
-  | [], _ => some []
-  | x :: xs, f =>
-    match f ⟨x, List.mem_cons_self ..⟩,
-        optFlatMap xs fun y => f ⟨y.1, List.mem_cons_of_mem x y.2⟩ with
-    | some l, some l' => some (l ++ l')
-    | _, _ => none
+/-- **The lists a function gives on the members of a list, concatenated.** The members come with
+their membership, as `Ver.joinOver`'s do. -/
+def depFlatMap (L : List β) (f : {x // x ∈ L} → List γ) : List γ := L.attach.flatMap f
 
-/-- **A join that answers is an answer at every member**, each answer inside the join. -/
-theorem optFlatMap_eq_some : ∀ {L : List β} {f : {x // x ∈ L} → Option (List γ)} {ls : List γ},
-    optFlatMap L f = some ls → ∀ {x : β} (hx : x ∈ L),
-      ∃ lx : List γ, f ⟨x, hx⟩ = some lx ∧ ∀ z ∈ lx, z ∈ ls
-  | [], _, _, _, _, hx => absurd hx List.not_mem_nil
-  | y :: ys, f, ls, h, x, hx => by
-    rw [optFlatMap] at h
-    split at h
-    case h_1 l l' hl hl' =>
-      rw [Option.some.injEq] at h
-      subst h
-      rcases List.mem_cons.mp hx with rfl | hx'
-      · exact ⟨l, hl, fun z hz => List.mem_append_left _ hz⟩
-      · obtain ⟨lx, hlx, hsub⟩ := optFlatMap_eq_some hl' hx'
-        exact ⟨lx, hlx, fun z hz => List.mem_append_right _ (hsub z hz)⟩
-    case h_2 => exact absurd h (by simp)
+/-- **Every member's answer is inside the join.** -/
+theorem mem_depFlatMap_of_mem {L : List β} {f : {x // x ∈ L} → List γ} {x : β} (hx : x ∈ L)
+    {z : γ} (hz : z ∈ f ⟨x, hx⟩) : z ∈ depFlatMap L f :=
+  List.mem_flatMap.mpr ⟨⟨x, hx⟩, List.mem_attach _ _, hz⟩
 
 /-- **And everything in the join comes from some member's answer.** -/
-theorem mem_of_optFlatMap : ∀ {L : List β} {f : {x // x ∈ L} → Option (List γ)} {ls : List γ},
-    optFlatMap L f = some ls → ∀ z ∈ ls,
-      ∃ (x : β) (hx : x ∈ L) (lx : List γ), f ⟨x, hx⟩ = some lx ∧ z ∈ lx
-  | [], _, _, h, z, hz => by
-    rw [optFlatMap, Option.some.injEq] at h
-    subst h
-    exact absurd hz List.not_mem_nil
-  | y :: ys, f, ls, h, z, hz => by
-    rw [optFlatMap] at h
-    split at h
-    case h_1 l l' hl hl' =>
-      rw [Option.some.injEq] at h
-      subst h
-      rcases List.mem_append.mp hz with hz | hz
-      · exact ⟨y, List.mem_cons_self .., l, hl, hz⟩
-      · obtain ⟨x, hx, lx, hlx, hzx⟩ := mem_of_optFlatMap hl' z hz
-        exact ⟨x, List.mem_cons_of_mem y hx, lx, hlx, hzx⟩
-    case h_2 => exact absurd h (by simp)
+theorem mem_of_depFlatMap {L : List β} {f : {x // x ∈ L} → List γ} {z : γ}
+    (h : z ∈ depFlatMap L f) : ∃ (x : β) (hx : x ∈ L), z ∈ f ⟨x, hx⟩ := by
+  obtain ⟨⟨x, hx⟩, -, hz⟩ := List.mem_flatMap.mp h
+  exact ⟨x, hx, hz⟩
 
-end OptFlatMap
+end DepFlatMap
 
 /-! ## What a pending equation is -/
 
@@ -808,15 +776,16 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 /-- **What a leaf claims**, below `Γ` searched with the pending equations `P`: a standard derivation
 from `Γ` to its system, which passes the resolvedness test, and for each of its pending equations
 its legality at the leaf and — unless it is one of `P` — where it comes from. -/
-def LeafGood (E R₀ : RuleList S α) (fuel : Nat) (Γ P : XSystem S α ι)
+def LeafGood (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α ι)
     (x : XSystem S α ι × XSystem S α ι) : Prop :=
-  Good E R₀ fuel Γ x.1 ∧ ∀ e ∈ x.2, PendOk x.1 e ∧ (e ∈ P ∨ PendTwin R₀ Γ x.1 e)
+  Good E R₀ hsubE Γ x.1 ∧ ∀ e ∈ x.2, PendOk x.1 e ∧ (e ∈ P ∨ PendTwin R₀ Γ x.1 e)
 
 /-- **The leaves below `Γ`, each with its claim.** -/
-abbrev Leaves (E R₀ : RuleList S α) (fuel : Nat) (Γ P : XSystem S α ι) : Type :=
-  List {x : XSystem S α ι × XSystem S α ι // LeafGood E R₀ fuel Γ P x}
+abbrev Leaves (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α ι) :
+    Type :=
+  List {x : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE Γ P x}
 
-variable {E R₀ : RuleList S α} {fuel : Nat} {F : Set (Sigma α)}
+variable {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules} {F : Set (Sigma α)}
 
 /-- **The leaves below an end of a phase's `Discard` run, read at the phase's start**: the
 derivation is prefixed by the phase and the run, and a pending equation the run's path contributed
@@ -827,7 +796,7 @@ def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hpre : XPreResolved Γ)
     {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Δ)
     (hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
       e ∈ prunedExtras R₀ z')
-    (l : Leaves E R₀ fuel x.1 x.2) : Leaves E R₀ fuel Γ P :=
+    (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ P :=
   l.map fun y => ⟨y.1, ⟨⟨(XStdStar.phase (.refl Γ) hpre hstep hrun hres
       (discardAll_sound hx)).trans y.2.1.1, y.2.1.2⟩, fun e he => ⟨(y.2.2 e he).1, by
     rcases (y.2.2 e he).2 with hmem | htwin
@@ -846,9 +815,9 @@ theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hpre : XPreResolved Γ}
     {x : XSystem S α ι × XSystem S α ι} {hx : x.1 ∈ discardAll Δ}
     {hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
       e ∈ prunedExtras R₀ z'}
-    {l : Leaves E R₀ fuel x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
-    (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ fuel x.1 x.2 w}) ∈ l) :
-    ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ fuel Γ P w}) ∈
+    {l : Leaves E R₀ hsubE x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
+    (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE x.1 x.2 w}) ∈ l) :
+    ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE Γ P w}) ∈
       Leaves.ofPhase hpre hstep hrun hres hall hx hcases l := by
   obtain ⟨h, hmem⟩ := hy
   exact ⟨_, List.mem_map.mpr ⟨⟨y, h⟩, hmem, rfl⟩⟩
@@ -857,7 +826,7 @@ theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hpre : XPreResolved Γ}
 def Leaves.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
     {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Γ₀)
     (hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z')
-    (l : Leaves E R₀ fuel x.1 x.2) : Leaves E R₀ fuel Γ₀ [] :=
+    (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ₀ [] :=
   l.map fun y => ⟨y.1, ⟨⟨(XStdStar.start (discardAll_sound hx)).trans y.2.1.1, y.2.1.2⟩,
     fun e he => ⟨(y.2.2 e he).1, by
       rcases (y.2.2 e he).2 with hmem | htwin
@@ -871,9 +840,9 @@ def Leaves.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀,
 theorem Leaves.mem_ofRoot {Γ₀ : XSystem S α ι} {hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z'}
     {x : XSystem S α ι × XSystem S α ι} {hx : x.1 ∈ discardAll Γ₀}
     {hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z'}
-    {l : Leaves E R₀ fuel x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
-    (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ fuel x.1 x.2 w}) ∈ l) :
-    ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ fuel Γ₀ [] w}) ∈ Leaves.ofRoot hall hx hcases l := by
+    {l : Leaves E R₀ hsubE x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
+    (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE x.1 x.2 w}) ∈ l) :
+    ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE Γ₀ [] w}) ∈ Leaves.ofRoot hall hx hcases l := by
   obtain ⟨h, hmem⟩ := hy
   exact ⟨_, List.mem_map.mpr ⟨⟨y, h⟩, hmem, rfl⟩⟩
 
@@ -883,26 +852,28 @@ section Search
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-  [∀ τ : S.Srt, Infinite (α τ)] {E R₀ : RuleList S α} {fuel : Nat} {F : Set (Sigma α)}
+  [∀ τ : S.Srt, Infinite (α τ)] {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
+  {F : Set (Sigma α)}
 
 /-- **The recursion a phase continues with**: the leaves below a system the measure is smaller at,
 with the invariants and the pending equations, legal there. -/
-abbrev RecL (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ : XSystem S α ι) : Type :=
+abbrev RecL (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (Γ : XSystem S α ι) : Type :=
   ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default →
-    ∀ P : XSystem S α ι, (∀ e ∈ P, PendOk Δ' e) → Option (Leaves E R₀ fuel Δ' P)
+    ∀ P : XSystem S α ι, (∀ e ∈ P, PendOk Δ' e) → Leaves E R₀ hsubE Δ' P
 
 /-- **One phase of each of the four main rules that add no environment rule**: the pre-resolution
 rules to saturation, the pruning tested at the pre-resolved system, and — unless pruned — the
 `Discard` run's ends explored, each with the pending equations its path accumulated. -/
 def leavesFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E fuel Γ) :
-    Option (Leaves E R₀ fuel Γ P) :=
-  optFlatMap (mainSteps₄ R₀ Γ) fun x =>
-    optFlatMap (preSat x.1) fun y =>
-      if hsub : subNTest Γ y.1 = true then some []
+    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E hsubE Γ) :
+    Leaves E R₀ hsubE Γ P :=
+  depFlatMap (mainSteps₄ R₀ Γ) fun x =>
+    depFlatMap (preSat x.1) fun y =>
+      if hsub : subNTest Γ y.1 = true then []
       else
-        optFlatMap (discardTree R₀ P y.1) fun z =>
+        depFlatMap (discardTree R₀ P y.1) fun z =>
           have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1 := mainSteps_sound hΘ
           have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
@@ -917,20 +888,20 @@ def leavesFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
             (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
           have hQ : ∀ e ∈ z.1.2, PendOk z.1.1 e :=
             pendOk_of_mem_discardTree hall (fun e he => (hP e he).mono hkeep) z.2
-          (rec z.1.1 hinv hlt z.1.2 hQ).map
-            (Leaves.ofPhase hΓ.pre hstep hrun.1 hrun.2 hall hz (mem_of_mem_discardTree z.2).2.2)
+          Leaves.ofPhase hΓ.pre hstep hrun.1 hrun.2 hall hz (mem_of_mem_discardTree z.2).2.2
+            (rec z.1.1 hinv hlt z.1.2 hQ)
 
 /-- **One `Context-1` phase**: the pruning tested at the pre-resolved system and at the cut, and —
 unless pruned — the ends of the `Discard` runs respecting clause (3) explored likewise. -/
 def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E fuel Γ) :
-    Option (Leaves E R₀ fuel Γ P) :=
-  optFlatMap (stepContext₁Data R₀ Γ) fun x =>
-    optFlatMap (preSat x.1.2.2) fun y =>
-      if hsub : subNTest Γ y.1 = true then some []
-      else if hpol : policyPruneN Γ (xFrameList x.1.1).length y.1 = true then some []
+    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E hsubE Γ) :
+    Leaves E R₀ hsubE Γ P :=
+  depFlatMap (stepContext₁Data R₀ Γ) fun x =>
+    depFlatMap (preSat x.1.2.2) fun y =>
+      if hsub : subNTest Γ y.1 = true then []
+      else if hpol : policyPruneN Γ (xFrameList x.1.1).length y.1 = true then []
       else
-        optFlatMap (policyTree R₀ (xFrameList x.1.1).length P y.1) fun z =>
+        depFlatMap (policyTree R₀ (xFrameList x.1.1).length P y.1) fun z =>
           have hΘ : x.1.2.2 ∈ mainSteps R₀ Γ :=
             mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1.2.2 := mainSteps_sound hΘ
@@ -952,48 +923,43 @@ def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R
               e ∈ prunedExtras R₀ z' := fun e he =>
             ((mem_of_mem_policyTree z.2).2.2 e he).imp id fun ⟨z', hz', hxz', he'⟩ =>
               ⟨z', mem_discardAll_of_policyAll hz', hxz', he'⟩
-          (rec z.1.1 hinv hlt z.1.2 hQ).map
-            (Leaves.ofPhase hΓ.pre hstep hrun.1 hrun.2 hall hz hcases)
+          Leaves.ofPhase hΓ.pre hstep hrun.1 hrun.2 hall hz hcases (rec z.1.1 hinv hlt z.1.2 hQ)
 
 /-- **The leaves below a pre-resolved system, with their pending equations**, by well-founded
 recursion on §4.5's measure: a system passing the resolvedness test is a leaf, carrying the pending
 equations it was reached with; otherwise the phases of the five main rules are explored, pruned
-where the source subsumes their pre-resolved end, and their leaves joined — nothing if some
-oracle ran dry. -/
-def leavesFrom (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ : XSystem S α ι)
-    (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) :
-    Option (Leaves E R₀ fuel Γ P) :=
-  match hres : resolvedTest? fuel E R₀ Γ with
-  | some true => some [⟨(Γ, P), ⟨⟨.refl Γ, hres⟩, fun e he => ⟨hP e he, Or.inl he⟩⟩⟩]
-  | none => none
-  | some false =>
-    match leavesFour D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E fuel Δ' hΔ' Q hQ),
-        leavesCtx₁ D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E fuel Δ' hΔ' Q hQ) with
-    | some l₁, some l₂ => some (l₁ ++ l₂)
-    | _, _ => none
+where the source subsumes their pre-resolved end, and their leaves joined. -/
+def leavesFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) :
+    Leaves E R₀ hsubE Γ P :=
+  if hres : resolvedTest E R₀ hsubE Γ = true then
+    [⟨(Γ, P), ⟨⟨.refl Γ, hres⟩, fun e he => ⟨hP e he, Or.inl he⟩⟩⟩]
+  else
+    leavesFour D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE Δ' hΔ' Q hQ) ++
+      leavesCtx₁ D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE Δ' hΔ' Q hQ)
 termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
 /-- **The leaves of the whole search**, from a system the opening `Discard` run starts at, every
 end of that run being searched from with the pending equations the phases pruned at the systems on
 its path would have added. -/
-def leavesSys (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ₀ : XSystem S α ι)
-    (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
-    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) :
-    Option (Leaves E R₀ fuel Γ₀ []) :=
+def leavesSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (Γ₀ : XSystem S α ι) (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) :
+    Leaves E R₀ hsubE Γ₀ [] :=
   have hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z' := fun _ hz' =>
     ⟨hok.discardStar (discardAll_sound hz'),
       xPreResolved_of_discardStar (discardAll_sound hz') hpre, discardAll_avoids hz' hav,
       xTotStratSys_of_discardStar hok.wf (discardAll_sound hz') htot,
       hpf.discardStar (discardAll_sound hz')⟩
-  optFlatMap (discardTree R₀ [] Γ₀) fun x =>
+  depFlatMap (discardTree R₀ [] Γ₀) fun x =>
     have hx : x.1.1 ∈ discardAll Γ₀ := mem_discardAll_of_mem_discardTree x.2
     have hQ : ∀ e ∈ x.1.2, PendOk x.1.1 e :=
       pendOk_of_mem_discardTree hall (fun _ h => absurd h List.not_mem_nil) x.2
     have hcases : ∀ e ∈ x.1.2, ∃ z' ∈ discardAll Γ₀, x.1.1 ∈ discardAll z' ∧
         e ∈ prunedExtras R₀ z' := fun e he =>
       ((mem_of_mem_discardTree x.2).2.2 e he).resolve_left fun h => absurd h List.not_mem_nil
-    (leavesFrom D E fuel x.1.1 (hall _ hx) x.1.2 hQ).map (Leaves.ofRoot hall hx hcases)
+    Leaves.ofRoot hall hx hcases (leavesFrom D E hsubE x.1.1 (hall _ hx) x.1.2 hQ)
 
 end Search
 

@@ -128,18 +128,26 @@ its generated equations are a `Term.casesOn`; the four the proofs want are deriv
 
 **`Compute/Rewrite.lean`** — `ruleStep?` (one rule at the root, the sorts' agreement being the one
 `dif`), `rootStep?` (the first rule of the list that applies), `step?` (innermost-first: an argument
-if one can be rewritten, the root otherwise), `normalise` (fuel), `convDec?`. Two statements per
-layer, soundness and *nothing is missed*: `step?_sound` and `step?_eq_none : step? R t = none →
+if one can be rewritten, the root otherwise), `normalise`, `convDec`. Two statements per layer,
+soundness and *nothing is missed*: `step?_sound` and `step?_eq_none : step? R t = none →
 Normal R.toRules t`. The second is why innermost-first is the right order — it leaves the recursion
 in exactly the situation `exists_rule_of_not_normal` inverts, the lemma the two `Context` rules are
-read from. Then `normalise_normalFormOf`, `normalise_mono`, and the oracle itself:
-`conv_iff_normalise_eq (hconf) : Conv R.toRules u v ↔ u' = v'`.
+read from. Then `normalise_normalFormOf` and the oracle itself:
+`conv_iff_normalise_eq (hsub) (hconf) : Conv R.toRules u v ↔ normalise R hsub u = normalise R hsub v`.
 
-**The fuel is the honest form of the chapter's hypothesis.** A system that does not terminate has no
-normalisation function, so what is proved is that *termination supplies the fuel* —
-`exists_normalise` and `exists_convDec` — not that some fixed number does. Confluence is what makes
-two normal forms a decision, and termination is what makes them exist: `Convergent ℛ`, both halves,
-used exactly where the chapter uses them.
+**The normaliser is total, by well-founded recursion on Proposition 2.8's measure.** Under the
+subterm property every step lowers `μ`, the number of positions carrying a reducible subterm
+(`mu_lt_of_step`), so `normalise R hsub t` recurses on `mu R.toRules t` and needs no fuel; the
+property is a hypothesis of the function, a proof erased at run time, and `normalise.induct` is the
+induction every statement about the function uses (`normalise_normalFormOf`, `normalise_ren`). The
+hypothesis is exactly the chapter's: Definition 2.2's class, decided on the input by
+`subtermPropertyTest`, with `Terminating ℛ` following from it (`terminating_of_subtermProperty`).
+Confluence is then what makes two normal forms a decision — `convDec` is a `Bool`, exact under
+confluence (`convDec_eq_true`, `convDec_eq_false`). The normaliser was fuelled first (`normalise R
+n t : Option`, with `exists_normalise` saying termination supplies the fuel and `normalise_mono`
+that more does not change the answer), and on 16 October 2026 the fuel left it and, with it, the
+resolvedness test, the search, the decision, the leaf search and the tool's two verdicts: nothing
+in the development carries a fuel any more, and `Verdict` has two values.
 
 `Preliminaires/ARS.lean` gained the one general fact these need, `eqvGen_of_reflTransGen`
 (reduction is conversion), which `Interreduction.lean` had been carrying in a term-level copy.
@@ -275,8 +283,8 @@ a constraint on a variable being pre-resolved; the enumerator needs that only as
 tests it with a `Bool` (`isApp`) and the proof recovers the decomposition.
 
 **`Fail` is done** (soundness), and it is the one rule whose premise is a claim about *all*
-substitutions. What makes it decidable is layer 2's three-valued answer: `fail` is a proof that
-there is no unifier, where `outOfFuel` would prove nothing. The other half of the argument is that a
+substitutions. What makes it decidable is layer 2's two-valued answer: `fail` is a proof that
+there is no unifier. The other half of the argument is that a
 rule imposes no obligation when a condition `Project` would need of it already fails, so the test at
 one rule is a disjunction — it does not apply, or its term does not unify — and the test at a
 constraint is that *every* rule of the system passes it. `Fail` answers `none`, so what it
@@ -412,8 +420,8 @@ Two pieces, and both are in.
 rule's premises do: two are finite checks on the list — the constraints' right-hand sides are
 variables, pairwise disjoint in what they cover, and no equality constraint is left — and two are
 the **oracles** of layer 1, the normality conditions being `step? = none` and the disequalities a
-comparison of normal forms. So the verdict is three-valued again: a disequality the fuel cannot
-settle leaves it open, and `resolvedTest?` returns `none` there rather than lie about `Conv`.
+comparison of normal forms. Both oracles are total, so the verdict is a `Bool` (`resolvedTest`),
+exact under confluence: `resolved_of_test` and `test_of_resolved`.
 
 **The search.** §4.4.3's standard derivation is a sequence of phases and `XStdStar` says what one
 is: the priority rules run before the first main rule — from an initial system that is `Discard`
@@ -508,7 +516,7 @@ What is **not** done, and why.
 
   **And the assembly is proved** (`Compute/Complete.lean`): a standard derivation is enumerated at
   its own number of phases and a depth its runs fit in (`stdReach_complete`), and with the verdict's
-  test complete at a resolved system (`exists_resolvedTest`) the search answers
+  test complete at a resolved system (`test_of_resolved`) the search answers
   (`search_complete`) — so the search's completeness **is** that the derivation be one the
   enumerators make (`XStdEnum`), and one named thing besides. The induction carries a renaming, which composes because the rules replay under
   one (`xStep_ren`, `xMainStep_ren`), pre-resolvedness survives one (`xPreResolved_ren`) and the
@@ -518,12 +526,11 @@ What is **not** done, and why.
   termination at a computable measure.
 
   Two others stood here and are gone, one deleted and one proved. The pruning's `Fail` condition was
-  **dead code** where the search made it (finding 138). And the **fuel** the test and the
-  enumerators run on no longer has to be reconciled by hand: the oracle commutes with an invertible
-  renaming of the variables step for step (`step?_ren`, `normalise_ren`, `convDec?_ren`), so the test
-  passes at the renamed copy the search reaches exactly when it passes at the derivation's endpoint,
-  at the same fuel (`resolvedTest?_ren`), and `resolvedTest?_mono` makes the fuel a bound like `depth`
-  and `phases`. That costs one condition on `ℛ` the thesis never states, a right side mentioning no
+  **dead code** where the search made it (finding 138). And the **fuel** is gone altogether: the
+  oracle commutes with an invertible renaming of the variables step for step (`step?_ren`,
+  `normalise_ren`, `convDec_ren`), so the test passes at the renamed copy the search reaches exactly
+  when it passes at the derivation's endpoint (`resolvedTest_ren`), and `depth` and `phases` are the
+  only bounds left. That costs one condition on `ℛ` the thesis never states, a right side mentioning no
   variable its left side does not — which `Terminating ℛ` already gives and a tool can check
   (finding 139).
 
@@ -643,15 +650,14 @@ which `sysWFTest` decides.
 
 **And the claim the other way round is proved too**, at the same signature and about the same
 function: `exists_searchFirst_of_sol` says that if the system the user wrote has a solution then
-`searchFirst?` *finds* a resolved system, at some fuel, depth and number of phases — and it now
+`searchFirst?` *finds* a resolved system, at some depth and number of phases — and it now
 rests on **nothing beyond the chapter's own hypotheses about `ℛ`**. The derivation Proposition 4.30
 builds is one the enumerators make (`exists_resolved_enum`), so every choice the ten rules leave
 free is settled the enumeration's way: the record list each of the six rules that unify keeps is
 §2.2's own answer (finding 140), the decomposition the two `Context` rules read is the one
-`decompList` lists, and the cut their block goes at is one of `cuts` (finding 141). The fuel is the
-oracle's alone: `exists_resolvedTest` settles the test at the resolved endpoint and
-`resolvedTest?_mono` carries that verdict up; the enumerators read none. Getting there needed the bridge soundness
-already crosses, read the other way — `stdReach` is what the statements are about and `stdFind?` is
+`decompList` lists, and the cut their block goes at is one of `cuts` (finding 141). There is no
+fuel: the resolved endpoint passes the test outright (`test_of_resolved`). Getting there needed the
+bridge soundness already crosses, read the other way — `stdReach` is what the statements are about and `stdFind?` is
 what runs, so each `Find` function returning `none` has to say that nothing it reached passes the
 test (`discardFind?_eq_none`, `phaseFind?_eq_none`, `stdFind?_eq_none`, composing into
 `searchFirst?_isSome`).
@@ -841,13 +847,13 @@ whose recursion is justified by §4.5's measure — which now drops along a phas
 is a piece of work, listed here in the order they are to be built, with what each costs and what
 it is for.
 
-**The verdict is three-valued**, and that is forced rather than chosen. The oracle runs on fuel
-that no tool can bound — a normalisation under a terminating `ℛ` has a length, not a computable
-one — so the resolvedness test can run dry, and the search has to say so: `found Λ | unsat |
-outOfFuel`. (The enumerators themselves read no fuel: the unifier is a well-founded recursion, so
-no step is ever dropped — layer 2.) The three theorems are then `found → Sol` (soundness, in
-hand), `unsat → ¬ Sol` (the new one), and `Sol → ≠ unsat` together with `∃ fuel, ≠ outOfFuel`
-(completeness, from `exists_resolved_enum`).
+**The verdict is two-valued**: `found Λ | unsat`. It was three-valued first — the oracle ran on a
+fuel no tool can bound, a normalisation under a terminating `ℛ` having a length but not a computable
+one, so the test could run dry and the search had to say so (`outOfFuel`) — until the normaliser
+became a well-founded recursion on Proposition 2.8's measure under the subterm property (layer 1),
+the unifier already being one on §2.2's (layer 2). The two theorems are then `found → Sol`
+(soundness, in hand) and `unsat → ¬ Sol` (the new one), and completeness is `Sol → ≠ unsat`
+(from `exists_resolved_enum`).
 
 **6a · The stopping condition, decided (`Compute/SubsumeTest.lean`) — done.** `hstop` is spent at exactly
 two systems per phase, read off the per-rule lemmas: the pre-resolved system `Δ` the pre-run ends at
@@ -913,12 +919,11 @@ after sizing the alternatives:
   run ending at a `Γ'' ∈ discardAll Δ` (`mem_discardAll_of_step`), and the resolved end transfers
   back along `XSubsumes` (`XSubsumes.good`); so the induction hypothesis at the same `Δ`, with
   `Γ''` for `Γ'` and `n − 1` phases, closes the case. The resolvedness test at the end answers
-  `some true` or `none` for a resolved system (`exists_resolvedTest`, `resolvedTest?_mono`), and
-  both verdicts differ from `unsat`.
+  `true` for a resolved system (`test_of_resolved`), which is not `unsat`.
 
 That is how it was built, with three adjustments the building found. (i) The literal chain `Lit`
-is read off `XStdEnum` at *any* renaming of its start (`exists_lit_of_xStdEnum`); the enumerators
-read no fuel, so nothing reconciles the search's with the derivation's. (ii) The per-rule replay is stated with
+is read off `XStdEnum` at *any* renaming of its start (`exists_lit_of_xStdEnum`). (ii) The per-rule
+replay is stated with
 `XSubN` — subsumption with the renaming taken out — and concludes a *covering* rather than a
 literal step: `XSubN Γ Δ → Θ ∈ stepX Δ → ∃ Θ', MainCovered R₀ Γ Θ' ∧ XSubN Θ' Θ`, the
 covering theorems of `Compute/Complete.lean` read at the enumerator's own data transported along
@@ -931,10 +936,9 @@ replay through their premise bundles (`XContext₂Prem.subN`, `XContext₁Prem.s
 `contextCov₁_of_prem`, whose `ContextQ` the unifier's answer supplies
 (`contextQ_of_unify`) and whose zone condition reads levels the slack does not
 change (`nPars_xDropSlack`, `zone_of_dropSlack`); `Discard` is enumerated on the nose and needs no
-covering (`xDiscardStep_subN`, `xDiscardStep_ren`). (iii) The resolved end's test is excluded from
-answering `false` directly (`resolvedTest?_ne_some_false`: a disequality the oracle settles
-negatively would be a convertible pair, against `XResolved.neq`), so no fuel bound is needed at the
-end. The induction is `exists_ne_unsat_of_lit`, `decideSys_unsat` its reading at the start, and the
+covering (`xDiscardStep_subN`, `xDiscardStep_ren`). (iii) The resolved end passes the test
+(`test_of_resolved`: a disequality the oracle settles negatively would be a convertible pair,
+against `XResolved.neq`). The induction is `exists_ne_unsat_of_lit`, `decideSys_unsat` its reading at the start, and the
 tool's `not_sol_of_decideTool_unsat` is the negative verdict's claim under the same hypotheses on
 `ℛ` as `exists_searchFirst_of_sol`. The verdict `unsat` now prints **unsatisfiable**, and
 `examples/unsat.txt` is pinned.
@@ -1148,7 +1152,7 @@ the enumerators' lists are **lazy** (`Ver.joinOver`, `Ver.joinThen`): the first 
 found ends the search, so a satisfiable input costs the derivations up to it — the Dolev–Yao
 decryption with two ciphertexts published, which took minutes when every list was computed in full,
 answers in seconds — and only an unsatisfiable one costs the whole space. The verdict is
-`found Λ | unsat | outOfFuel`, and soundness travels with it (`Ver`, `Good`): `found Λ`
+`found Λ | unsat`, and soundness travels with it (`Ver`, `Good`): `found Λ`
 carries the standard derivation and the resolvedness test's answer, so `Tool.sol_of_decideTool` is
 `sol_of_searchFirst`'s claim for the decision and `Tool.canonSol_spec_decideTool` the printed
 witness's. At the tool's signature the data is chosen from the input (`Tool/Decide.lean`): the rules
@@ -1345,11 +1349,11 @@ input's variables (`minted_not_mem_encoded`), so the input's frame reads the lea
 dry, the kinds test being a theorem at every leaf (`kindsTest_of_wf`, `kindsTest_leaf`). **7e**
 (done)
 `decideEquiv` (`Tool/Refute.lean`): the inclusion test both ways, over the total search of the tree
-7b prunes, visiting every leaf — `some true` is S-equivalence (`sEquiv_of_decideEquiv`, through
-`sEquivAt_of_cEquiv_sTest`: one fresh pair is all S-equivalence asks), `some false` its failure
-(`not_sEquiv_of_decideEquiv`), `none` the oracle out of fuel. The tool's second verdict runs it
-after the scan for a distinguishing equation (`inclusionVerdict`), the scan being what prints a
-witness. What the decision still owes is fuel alone.
+7b prunes, visiting every leaf — a `Bool`: `true` is S-equivalence (`sEquiv_of_decideEquiv`,
+through `sEquivAt_of_cEquiv_sTest`: one fresh pair is all S-equivalence asks), `false` its failure
+(`not_sEquiv_of_decideEquiv`). The tool's second verdict runs it after the scan for a distinguishing
+equation (`inclusionVerdict`), the scan being what prints a witness. The decision owes nothing: the
+oracle is total and the kinds test is a theorem at every leaf.
 **7f**, optional: the unconditional forward half, `XEqnsVis` at `Context-2` with the normal-value
 demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
 branch of the refutation's report; the per-run tests already close it on every example.
@@ -1365,7 +1369,7 @@ propositions below, all of them earlier in the chapter.
 |---|---|---|
 | answers `satisfiable` | Prop 4.5(1), a resolved system is satisfiable · Prop 4.12, correctness | §4.1 (`sec:proc_decision`) · §4.2 |
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
-| terminates | `prop:terminaison`(1), or fuel | §4.5 |
+| terminates | `prop:terminaison`(1) at a computable measure (`measT`), the oracle by Prop 2.8 (`mu`) and the unifier by §2.2's measure — **done** | §4.5 · §2.2 |
 | prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
 | answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half (`Tool/Equiv.lean`, `Tool/Refute.lean`) and the **including** half (`Tool/Include.lean`), layer 7 | §4.1 |
 

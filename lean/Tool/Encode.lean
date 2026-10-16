@@ -137,14 +137,14 @@ here: the rewrite rules are convergent-and-agreeing in the two ways the criterio
 (`hpc`, which the parser can see), and the system is well formed (`hwf`, which `sysWFTest`
 decides). -/
 theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule sig var)}
-    {fuel depth phases : ℕ} {Λ : XSystem sig var Unit}
+    {depth phases : ℕ} {hsub : SubtermProperty (RuleList.toRules E)} {Λ : XSystem sig var Unit}
     (hconf : Confluent (RuleList.toRules E))
     (hpc : ∀ p ∈ E, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hRE : ∀ p ∈ R₀, Conv (RuleList.toRules E) p.lhs p.rhs)
     (hwf : SysWF Γ₀)
-    (h : searchFirst? fuel depth phases E R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ) :
+    (h : searchFirst? depth phases E R₀ hsub (ofCSystemW (Wof Γ₀) Γ₀) = some Λ) :
     ∃ θ, Sol (RuleList.toRules E) Γ₀ θ := by
   obtain ⟨hder, hres⟩ := searchFirst?_sound hconf h
   refine sol_of_resolved_stdStarW (freeConstsInfinite_sig hpc) ?_ ?_ hwf (wfresh_Wof Γ₀) hder hres
@@ -161,12 +161,12 @@ travel along a derivation from an encoded system (`xSysWF_of_derivation'`,
 `xSigmaOk_of_derivation'`). So the second half of the positive verdict — the assignment it displays
 — is a claim about the printed system and not a pointer to a theorem about some other one. -/
 theorem canonSol_spec_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule sig var)}
-    {fuel depth phases : ℕ} {Λ : XSystem sig var Unit}
+    {depth phases : ℕ} {hsub : SubtermProperty (RuleList.toRules E)} {Λ : XSystem sig var Unit}
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hwf : SysWF Γ₀)
-    (h : searchFirst? fuel depth phases E R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ)
+    (h : searchFirst? depth phases E R₀ hsub (ofCSystemW (Wof Γ₀) Γ₀) = some Λ)
     (hk : kindsTest Λ = true) :
     RcOk (canonSol Λ E hk).1 Λ ∧
       XSatBy (RuleList.toRules E) (renClosureInj (RuleList.toRules R₀)) false
@@ -182,7 +182,7 @@ theorem canonSol_spec_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List 
   exact hRfree q (RuleList.mem_toRules.mp hq) f hfq
 
 /-- **And the claim the other way round.** If the system the user wrote has a solution, then the
-search *finds* a resolved system — at some fuel, depth and number of phases.
+search *finds* a resolved system — at some depth and number of phases.
 
 Nothing is assumed here beyond the chapter's own hypotheses about `ℛ`. The standard derivation
 Proposition 4.30 builds is **one the enumerators make** (`exists_resolved_enum`): every choice the
@@ -191,31 +191,30 @@ unify keeps is §2.2's own answer, the decomposition the two `Context` rules rea
 `decompList` lists, and the cut their block goes at is one of `cuts` — so no renaming and no
 re-derivation stands between the chapter's derivation and the search's.
 
-The fuel is the oracle's alone: `exists_resolvedTest` settles the test at the resolved endpoint and
-`resolvedTest?_mono` carries that verdict to any larger fuel; the enumerators read no fuel.
+There is no fuel anywhere: the unifier and the normaliser are well-founded recursions, and the
+resolved endpoint passes the test outright (`test_of_resolved`).
 
-The rest is the chapter's: `ℛ` convergent and terminating, with the subterm property and no rule
-whose left side is a variable, which no tool can check; the input well formed, which `sysWFTest`
-decides; and, as everywhere here, `ℛ` read as both the theory and the rewrite system, so the two
-agreement conditions hold of themselves. -/
+The rest is the chapter's: `ℛ` confluent — termination following from the subterm property,
+Proposition 2.8 — and no rule whose left side is a variable, which no tool can check; the input well
+formed, which `sysWFTest` decides; and, as everywhere here, `ℛ` read as both the theory and the
+rewrite system, so the two agreement conditions hold of themselves. -/
 theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (Rule sig var)}
     (hsub : SubtermProperty (RuleList.toRules R₀)) (hconf : Confluent (RuleList.toRules R₀))
-    (hterm : Terminating (RuleList.toRules R₀))
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hwf : SysWF Γ₀) (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
-    ∃ (fuel depth phases : ℕ) (Λ : XSystem sig var Unit),
-      searchFirst? fuel depth phases R₀ R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
+    ∃ (depth phases : ℕ) (Λ : XSystem sig var Unit),
+      searchFirst? depth phases R₀ R₀ hsub (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
   obtain ⟨θ, hsol⟩ := hsol
   obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
     exists_resolved_enum (i₀ := ()) hvars hsub
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
-      (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar
+      (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) hwf hsol
-  obtain ⟨fuel₀, htest⟩ := exists_resolvedTest hterm hconf hres.of_renClosureInj
-  obtain ⟨depth, phases, hsearch⟩ := search_complete hvars hvars hstd htest
+  obtain ⟨depth, phases, hsearch⟩ := search_complete hvars hvars hstd
+    (test_of_resolved (hsub := hsub) hconf hres.of_renClosureInj)
   obtain ⟨Λ', hfind⟩ := searchFirst?_isSome hsearch
-  exact ⟨fuel₀, depth, phases, Λ', hfind⟩
+  exact ⟨depth, phases, Λ', hfind⟩
 
 end Tool

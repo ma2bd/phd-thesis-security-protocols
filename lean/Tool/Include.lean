@@ -184,108 +184,67 @@ theorem recipe_of_recipeTestCS {Γ : CSystem sig var Unit} {M : Term sig var ()}
   exact ⟨of_decide_eq_true h.1, fun p hp => of_decide_eq_true h.2 p (Finset.mem_coe.mp hp)⟩
 
 /-- **One item's clause, decided**, at the frame built from the prefix. -/
-def itemTest? (fuel : ℕ) (E : List (Rule sig var)) (θ : Subst sig var var)
-    (pre : CSystem sig var Unit) : Item sig var Unit → Option Bool
-  | .pub _ _ => some true
-  | .ded x => some (recipeTestCS pre (θ () x))
-  | .eq u v => convDec? E fuel (Val.isubst (fo θ pre) u ()) (Val.isubst (fo θ pre) v ())
-  | .neq u v => (convDec? E fuel (Val.isubst (fo θ pre) u ()) (Val.isubst (fo θ pre) v ())).map not
+def itemTest (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (θ : Subst sig var var) (pre : CSystem sig var Unit) : Item sig var Unit → Bool
+  | .pub _ _ => true
+  | .ded x => recipeTestCS pre (θ () x)
+  | .eq u v => convDec E hsub (Val.isubst (fo θ pre) u ()) (Val.isubst (fo θ pre) v ())
+  | .neq u v => !convDec E hsub (Val.isubst (fo θ pre) u ()) (Val.isubst (fo θ pre) v ())
 
-theorem itemOk_of_itemTest? {fuel : ℕ} {E : List (Rule sig var)}
+theorem itemOk_of_itemTest {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
     (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} {pre : CSystem sig var Unit}
-    {it : Item sig var Unit}
-    (h : itemTest? fuel E θ pre it = some true) : ItemOk (RuleList.toRules E) θ pre it := by
+    {it : Item sig var Unit} (h : itemTest E hsub θ pre it = true) :
+    ItemOk (RuleList.toRules E) θ pre it := by
   cases it with
   | pub w t => trivial
-  | ded x =>
-    simp only [itemTest?, Option.some.injEq] at h
-    exact recipe_of_recipeTestCS h
+  | ded x => exact recipe_of_recipeTestCS h
   | eq u v =>
     intro i
     cases i
-    exact (convDec?_sound hconf h).mp rfl
+    exact (convDec_eq_true hconf).mp h
   | neq u v =>
     intro i hc
     cases i
-    simp only [itemTest?, Option.map_eq_some_iff, Bool.not_eq_true'] at h
-    obtain ⟨b, hb, hbf⟩ := h
-    subst hbf
-    exact absurd ((convDec?_sound hconf hb).mpr hc) (by simp)
+    simp only [itemTest, Bool.not_eq_true'] at h
+    exact (convDec_eq_false hconf).mp h hc
 
 /-- **The clauses along the system**, the prefix growing. -/
-def solTestFrom (fuel : ℕ) (E : List (Rule sig var)) (θ : Subst sig var var) :
-    CSystem sig var Unit → CSystem sig var Unit → Option Bool
-  | _, [] => some true
-  | pre, it :: rest =>
-    match itemTest? fuel E θ pre it with
-    | some true => solTestFrom fuel E θ (pre ++ [it]) rest
-    | some false => some false
-    | none => none
+def solTestFrom (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (θ : Subst sig var var) : CSystem sig var Unit → CSystem sig var Unit → Bool
+  | _, [] => true
+  | pre, it :: rest => itemTest E hsub θ pre it && solTestFrom E hsub θ (pre ++ [it]) rest
 
-theorem sol_of_solTestFrom {fuel : ℕ} {E : List (Rule sig var)}
+theorem sol_of_solTestFrom {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
     (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} :
     ∀ (pre rest : CSystem sig var Unit),
-      solTestFrom fuel E θ pre rest = some true → Sol (RuleList.toRules E) pre θ →
+      solTestFrom E hsub θ pre rest = true → Sol (RuleList.toRules E) pre θ →
         Sol (RuleList.toRules E) (pre ++ rest) θ
   | pre, [], _, hsol => by simpa using hsol
   | pre, it :: rest, h, hsol => by
-    rw [solTestFrom] at h
-    split at h
-    case h_1 hit =>
-      rw [← List.singleton_append, ← List.append_assoc]
-      exact sol_of_solTestFrom hconf (pre ++ [it]) rest h
-        (Sol_snoc.mpr ⟨hsol, itemOk_of_itemTest? hconf hit⟩)
-    case h_2 => exact absurd h (by simp)
-    case h_3 => exact absurd h (by simp)
+    rw [solTestFrom, Bool.and_eq_true] at h
+    rw [← List.singleton_append, ← List.append_assoc]
+    exact sol_of_solTestFrom hconf (pre ++ [it]) rest h.2
+      (Sol_snoc.mpr ⟨hsol, itemOk_of_itemTest hconf h.1⟩)
 
 /-- **`θ ⊨ Σ`, decided.** -/
-def solTest? (fuel : ℕ) (E : List (Rule sig var)) (θ : Subst sig var var)
-    (Γ : CSystem sig var Unit) : Option Bool :=
-  solTestFrom fuel E θ [] Γ
+def solTest (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (θ : Subst sig var var) (Γ : CSystem sig var Unit) : Bool :=
+  solTestFrom E hsub θ [] Γ
 
-theorem sol_of_solTest? {fuel : ℕ} {E : List (Rule sig var)}
+theorem sol_of_solTest {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
     (hconf : Confluent (RuleList.toRules E))
-    {θ : Subst sig var var} {Γ : CSystem sig var Unit} (h : solTest? fuel E θ Γ = some true) :
+    {θ : Subst sig var var} {Γ : CSystem sig var Unit} (h : solTest E hsub θ Γ = true) :
     Sol (RuleList.toRules E) Γ θ := by
   have := sol_of_solTestFrom hconf [] Γ h ⟨_, Runs.nil⟩
   simpa using this
 
 /-! ## Every equation, decided -/
 
-/-- **A conjunction of three-valued answers**: `some true` when every answer is, `some false` as
-soon as one is, `none` otherwise. -/
-def optAll {β : Type} : List β → (β → Option Bool) → Option Bool
-  | [], _ => some true
-  | x :: xs, f =>
-    match f x with
-    | some true => optAll xs f
-    | some false => some false
-    | none => none
-
-theorem optAll_eq_some_true {β : Type} : ∀ {L : List β} {f : β → Option Bool},
-    optAll L f = some true → ∀ x ∈ L, f x = some true
-  | [], _, _, _, hx => absurd hx List.not_mem_nil
-  | y :: ys, f, h, x, hx => by
-    rw [optAll] at h
-    split at h
-    case h_1 hy =>
-      rcases List.mem_cons.mp hx with rfl | hx
-      · exact hy
-      · exact optAll_eq_some_true h x hx
-    case h_2 => exact absurd h (by simp)
-    case h_3 => exact absurd h (by simp)
-
-theorem optAll_eq_some_false {β : Type} : ∀ {L : List β} {f : β → Option Bool},
-    optAll L f = some false → ∃ x ∈ L, f x = some false
-  | [], _, h => by simp [optAll] at h
-  | y :: ys, f, h => by
-    rw [optAll] at h
-    split at h
-    case h_1 =>
-      obtain ⟨x, hx, hf⟩ := optAll_eq_some_false h
-      exact ⟨x, List.mem_cons_of_mem _ hx, hf⟩
-    case h_2 hy => exact ⟨y, List.mem_cons_self .., hy⟩
-    case h_3 => exact absurd h (by simp)
+/-- **A conjunction that fails names a failing member.** -/
+theorem exists_eq_false_of_all_eq_false {β : Type} {L : List β} {f : β → Bool}
+    (h : L.all f = false) : ∃ x ∈ L, f x = false := by
+  obtain ⟨x, hx, hfx⟩ := List.all_eq_false.mp h
+  exact ⟨x, hx, Bool.eq_false_iff.mpr hfx⟩
 
 /-- **Every equation of a system is among its pairs.** -/
 theorem mem_eqnPairs_of_mem : ∀ {Λ : XSystem sig var Unit} {Zs : List (Sigma var)}
@@ -303,25 +262,24 @@ theorem mem_eqnPairs_of_mem : ∀ {Λ : XSystem sig var Unit} {Zs : List (Sigma 
 /-- **The equations of the leaf, instantiated by an assignment, in the frame of that assignment read
 as a solution of the other system**: the backward half's `hvalid₀`, decided. The binders are left as
 they are, the frame not mentioning them. -/
-def holdsTest? (fuel : ℕ) (E : List (Rule sig var)) (Γ' : CSystem sig var Unit)
-    (W : ∀ τ : sig.Srt, var τ → var τ) (σ : Subst sig var var) (Λ : XSystem sig var Unit) :
-    Option Bool :=
-  optAll (eqnPairs Λ) fun q =>
-    convDec? E fuel (dsubst (fo (csRead W Γ' σ) Γ') (q.2.1.subst σ) ())
+def holdsTest (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (σ : Subst sig var var)
+    (Λ : XSystem sig var Unit) : Bool :=
+  (eqnPairs Λ).all fun q =>
+    convDec E hsub (dsubst (fo (csRead W Γ' σ) Γ') (q.2.1.subst σ) ())
       (dsubst (fo (csRead W Γ' σ) Γ') (q.2.2.subst σ) ())
 
-theorem valid_of_holdsTest? {fuel : ℕ} {E : List (Rule sig var)}
+theorem valid_of_holdsTest {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
     (hconf : Confluent (RuleList.toRules E))
     {Γ' : CSystem sig var Unit} {W : ∀ τ : sig.Srt, var τ → var τ} {σ : Subst sig var var}
-    {Λ : XSystem sig var Unit} (h : holdsTest? fuel E Γ' W σ Λ = some true) :
+    {Λ : XSystem sig var Unit} (h : holdsTest E hsub Γ' W σ Λ = true) :
     ∀ (Zs : List (Sigma var)) (τ : sig.Srt) (M N : Term sig var τ), XItem.eqn Zs M N ∈ Λ →
       Val.Eqv (RuleList.toRules E) (dsubst (fo (csRead W Γ' σ) Γ') (M.subst σ))
         (dsubst (fo (csRead W Γ' σ) Γ') (N.subst σ)) := by
   intro Zs τ M N hmem i
   cases i
   cases τ
-  have := optAll_eq_some_true h _ (mem_eqnPairs_of_mem hmem)
-  exact (convDec?_sound hconf this).mp rfl
+  exact (convDec_eq_true hconf).mp (List.all_eq_true.mp h _ (mem_eqnPairs_of_mem hmem))
 
 /-! ## The variables of a frame
 
@@ -757,69 +715,58 @@ end Encoding
 /-- **The leaf test**: §4.1's kinds separated at the tested system, its canonical solution — with
 constants new in the other system too — read as a solution of the other system solving it, and every
 equation holding under it in that system's frame, the leaf's own equations and the pending ones
-tested apart. `some false` records a failure of the solution test or at one of the equations, the
-leaf's own or a pending one — a refutation either way (`Tool/Refute.lean`); `none` an oracle out of
-fuel. The kinds test never fails at a leaf of the search (`kindsTest_leaf`). -/
-def leafIncl? (fuel : ℕ) (E : List (Rule sig var)) (Γ' : CSystem sig var Unit)
-    (W : ∀ τ : sig.Srt, var τ → var τ) (Λ P : XSystem sig var Unit) : Option Bool :=
+tested apart. `false` records a failure of the solution test or at one of the equations, the leaf's
+own or a pending one — a refutation either way (`Tool/Refute.lean`). The kinds test never fails at
+a leaf of the search (`kindsTest_leaf`). -/
+def leafIncl (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (Λ P : XSystem sig var Unit) :
+    Bool :=
   if hk : kindsTest (leafSys Λ P Γ') = true then
-    match solTest? fuel E
-        (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ',
-      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafOwn Λ P Γ'),
-      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafPend Λ P Γ') with
-    | some true, some true, some true => some true
-    | some false, _, _ => some false
-    | _, some false, _ => some false
-    | _, _, some false => some false
-    | _, _, _ => none
-  else none
+    solTest E hsub
+        (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' &&
+      holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafOwn Λ P Γ') &&
+      holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafPend Λ P Γ')
+  else false
 
-theorem leafIncl?_eq_some_true {fuel : ℕ} {E : List (Rule sig var)} {Γ' : CSystem sig var Unit}
-    {W : ∀ τ : sig.Srt, var τ → var τ} {Λ P : XSystem sig var Unit}
-    (h : leafIncl? fuel E Γ' W Λ P = some true) :
+theorem leafIncl_eq_true {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
+    {Γ' : CSystem sig var Unit} {W : ∀ τ : sig.Srt, var τ → var τ} {Λ P : XSystem sig var Unit}
+    (h : leafIncl E hsub Γ' W Λ P = true) :
     ∃ hk : kindsTest (leafSys Λ P Γ') = true,
-      solTest? fuel E
-        (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' =
-          some true ∧
-      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafOwn Λ P Γ') = some true ∧
-      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafPend Λ P Γ') = some true := by
-  rw [leafIncl?] at h
+      solTest E hsub
+        (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' = true ∧
+      holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafOwn Λ P Γ') = true ∧
+      holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafPend Λ P Γ') = true := by
+  rw [leafIncl] at h
   split at h
   case isTrue hk =>
-    refine ⟨hk, ?_⟩
-    split at h
-    · exact ⟨by assumption, by assumption, by assumption⟩
-    all_goals simp at h
+    rw [Bool.and_eq_true, Bool.and_eq_true] at h
+    exact ⟨hk, h.1.1, h.1.2, h.2⟩
   case isFalse => exact absurd h (by simp)
 
-/-- **A negative answer is a failure of the solution test, at one of the leaf's own equations or
-at a pending one.** -/
-theorem leafIncl?_eq_some_false {fuel : ℕ} {E : List (Rule sig var)} {Γ' : CSystem sig var Unit}
-    {W : ∀ τ : sig.Srt, var τ → var τ} {Λ P : XSystem sig var Unit}
-    (h : leafIncl? fuel E Γ' W Λ P = some false) :
-    ∃ hk : kindsTest (leafSys Λ P Γ') = true,
-      solTest? fuel E
-        (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' =
-          some false ∨
-      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafOwn Λ P Γ') = some false ∨
-      holdsTest? fuel E Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafPend Λ P Γ') = some false := by
-  rw [leafIncl?] at h
+/-- **A negative answer at a leaf whose kinds test passes is a failure of the solution test, at
+one of the leaf's own equations or at a pending one.** -/
+theorem leafIncl_eq_false {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
+    {Γ' : CSystem sig var Unit} {W : ∀ τ : sig.Srt, var τ → var τ} {Λ P : XSystem sig var Unit}
+    (hk : kindsTest (leafSys Λ P Γ') = true) (h : leafIncl E hsub Γ' W Λ P = false) :
+    solTest E hsub
+        (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' = false ∨
+      holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafOwn Λ P Γ') = false ∨
+      holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+        (leafPend Λ P Γ') = false := by
+  rw [leafIncl] at h
   split at h
-  case isTrue hk =>
-    refine ⟨hk, ?_⟩
-    split at h
-    all_goals first
-      | exact Or.inl (by assumption)
-      | exact Or.inr (Or.inl (by assumption))
-      | exact Or.inr (Or.inr (by assumption))
-      | simp at h
-  case isFalse => exact absurd h (by simp)
+  case isTrue =>
+    rw [Bool.and_eq_false_iff, Bool.and_eq_false_iff] at h
+    rcases h with (h | h) | h
+    · exact Or.inl h
+    · exact Or.inr (Or.inl h)
+    · exact Or.inr (Or.inr h)
+  case isFalse hk' => exact absurd hk hk'
 
 /-! ## The search, and the verdict -/
 
@@ -850,28 +797,26 @@ theorem inclInv (hwf : sysWFTest Γ₀ = true) :
 
 /-- **The leaves of the pruned search from the first system with the test appended**, each with its
 pending equations, under the supply above the reserved block. -/
-def inclLeaves (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
+def inclLeaves (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
     letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
-    Option (Leaves R₀ R₀ fuel (encodedTest (inclN Γ₀ Γ₂) Γ₀) []) :=
+    Leaves R₀ R₀ (subtermProperty_of_test hsub) (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] :=
   letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
-  leavesSys (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)) R₀ fuel
-    (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
+  leavesSys (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)) R₀
+    (subtermProperty_of_test hsub) (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
     (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf) (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _)
 
 /-- **The inclusion test**: every leaf of the search passes the leaf test. -/
-def includeTest? (fuel : ℕ) (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
-    Option Bool :=
-  match inclLeaves R₀ Γ₀ Γ₂ fuel hwf hsub with
-  | none => none
-  | some ls => optAll ls fun x =>
-      leafIncl? fuel R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀) x.1.1 x.1.2
+def includeTest (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) : Bool :=
+  List.all (inclLeaves R₀ Γ₀ Γ₂ hwf hsub) fun x =>
+    leafIncl R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+      (testW (inclN Γ₀ Γ₂) Γ₀) x.1.1 x.1.2
 
 /-- **At every leaf of the search the kinds test passes**, the leaf being reached by a standard
 derivation from a well-formed encoding. -/
 theorem kindsTest_leaf (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (RuleList.toRules R₀))
-    {fuel : ℕ} {Λ P : XSystem sig var Unit}
+    {hsubR : SubtermProperty (RuleList.toRules R₀)} {Λ P : XSystem sig var Unit}
     (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
-    (htest : resolvedTest? fuel R₀ R₀ Λ = some true) (hPok : ∀ e ∈ P, PendOk Λ e) :
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e) :
     kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true :=
   have hokΛ : XSysOk Λ := (inclOk Γ₀ Γ₂ hwf).stdStar hder
   kindsTest_leafSys (fun e he => (hPok e he).isEqn) hokΛ.wf hPok
@@ -889,15 +834,15 @@ theorem not_lt_of_eq_shift {a x M : ℕ} (hx : a = x + (3 * M + 1)) (hlt : a < M
 the search passes, every solution of the first system with the test appended solves the second with
 the test appended — under the chapter's hypotheses on `ℛ`, the two systems being well formed, of
 the same shape, the second positive, and the input's two tests passed. -/
-theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
+theorem sol_of_includeTest {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
+    (hconf : Confluent (RuleList.toRules R₀))
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hwf₂ : sysWFTest Γ₂ = true) (hshape : shapeTest Γ₀ Γ₂ = true)
     (hpos : positiveTest Γ₂ = true)
-    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub = some true) {θ : Subst sig var var}
+    (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = true) {θ : Subst sig var var}
     (hsol : Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ) :
     Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
   have hn₂ : maxVar Γ₂ ≤ inclN Γ₀ Γ₂ := le_max_right _ _
@@ -911,16 +856,13 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
   have hpars' := csPars_eq_of_csShape hshape'
   have hded' := csDed_eq_of_csShape hshape'
   let _ : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
-  rw [includeTest?] at h
-  split at h
-  case h_1 => exact absurd h (by simp)
-  case h_2 ls hls =>
+  rw [includeTest, List.all_eq_true] at h
   -- completeness carries the solution to a resolved system the enumerators reach
   have hRE : ∀ p ∈ RuleList.toRules R₀, Conv (RuleList.toRules R₀) p.lhs p.rhs :=
     fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)
   obtain ⟨Λ, rc', lv', hstd, hres', hrc', hsat', hlk, hpok⟩ :=
     exists_resolved_enum (E := RuleList.toRules R₀) (i₀ := ()) hvars
-      (subtermProperty_of_test hsub) hRE hRE hconf hterm hRvar
+      (subtermProperty_of_test hsub) hRE hRE hconf hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof _) hwfS hsol
   have hparsΛ' : xPars Λ = csPars (withTestCS (inclN Γ₀ Γ₂) Γ₀) := by
     rw [xPars_eq_of_derivation' hstd.toStdStar.toTransStar, xPars_ofCSystemW]
@@ -967,14 +909,14 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
   obtain ⟨x, hx, hcarry⟩ := exists_leaf_carry
     (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub))
     hvars hconf (inclOk Γ₀ Γ₂ hwf) (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf)
-    (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _) hstd hres' hθ hsat' hrc' hpok.avoids hlink hls
+    (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _) hstd hres' hθ hsat' hrc' hpok.avoids hlink
   obtain ⟨⟨hder, htest⟩, hPc⟩ := x.2
   have hPok : ∀ e ∈ x.1.2, PendOk x.1.1 e := fun e he => (hPc e he).1
   have hokΛ : XSysOk x.1.1 := (inclOk Γ₀ Γ₂ hwf).stdStar hder
   have hwfΛ : XSysWF x.1.1 := hokΛ.wf
   have hsepΛ := hokΛ.sep
   have hPeqn : ∀ e ∈ x.1.2, XItem.IsEqn e := fun e he => (hPok e he).isEqn
-  obtain ⟨hk, hsolT, hown, hpend⟩ := leafIncl?_eq_some_true (optAll_eq_some_true h x hx)
+  obtain ⟨hk, hsolT, hown, hpend⟩ := leafIncl_eq_true (h x hx)
   have hkeeps : XKeepsSo (encodedTest (inclN Γ₀ Γ₂) Γ₀) x.1.1 :=
     xKeepsSo_of_derivation hder.toTransStar
   have hparsΛ : xPars x.1.1 = csPars (withTestCS (inclN Γ₀ Γ₂) Γ₀) := by
@@ -1028,7 +970,7 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
     (freshConstsOf (leafSys x.1.1 x.1.2 (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
       (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂))))
     () hwfΛf hsepΛf hsat hrcOk ?_ havoid hlinked hwfΓ' hΓ'pos (hparsΛf ▸ subset_rfl) ?_ ?_
-    (sol_of_solTest? hconf hsolT) (fun Zs τ M N hmem => ?_) ?_ ?_ ?_ ?_ ?_
+    (sol_of_solTest hconf hsolT) (fun Zs τ M N hmem => ?_) ?_ ?_ ?_ ?_ ?_
   · refine (Sol_congr fun τ z hz => ?_).mp hmain
     rw [csRead_of_not_mem (hwfΓ'.csDed_not_csPars _ hz), rcW_apply hWinj,
       rcOfSol_of_mem_csDed hwfS (by rwa [hded'])]
@@ -1088,8 +1030,8 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
     rcases List.mem_append.mp hmem with h' | h'
     · exact absurd (mem_xCore.mp h').2 fun hc => hc trivial
     · rcases List.mem_append.mp h' with h' | h'
-      · exact valid_of_holdsTest? hconf hown Zs τ M N h'
-      · exact valid_of_holdsTest? hconf hpend Zs τ M N h'
+      · exact valid_of_holdsTest hconf hown Zs τ M N h'
+      · exact valid_of_holdsTest hconf hpend Zs τ M N h'
   · -- the constants are new in the other system's values
     rintro υ w t hmem i ⟨f, hf, hocc⟩
     exact freshConsts_backSo_not_mem_extra hf (mem_xOpFinset_of_occursOp
@@ -1146,16 +1088,16 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
 test pair, which is fresh for both systems, and one fresh pair is all S-equivalence asks
 (`sEquivAt_of_cEquiv_sTest`). The two systems are then S-equivalent in chapter 3's sense, at every
 sort — the tool's signature has one. -/
-theorem sEquiv_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
+theorem sEquiv_of_includeTest {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true} {hsub : subtermPropertyTest R₀ = true}
-    (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
+    (hconf : Confluent (RuleList.toRules R₀))
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hshape : shapeTest Γ₀ Γ₂ = true) (hpos₀ : positiveTest Γ₀ = true)
     (hpos₂ : positiveTest Γ₂ = true)
-    (h₁ : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub = some true)
-    (h₂ : includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub = some true) :
+    (h₁ : includeTest R₀ Γ₀ Γ₂ hwf hsub = true)
+    (h₂ : includeTest R₀ Γ₂ Γ₀ hwf₂ hsub = true) :
     SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   intro τ
   cases τ
@@ -1176,8 +1118,8 @@ theorem sEquiv_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ �
       (by simpa using not_lt_testFo_fst hn₂)
   · exact fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
       (by simpa using not_lt_testFo_snd hn₂)
-  · exact sol_of_includeTest hconf hterm hRvar hvars hwf₂ hshape hpos₂ h₁ hs
-  · have h := sol_of_includeTest hconf hterm hRvar hvars hwf hshape' hpos₀ h₂ (θ := θ)
+  · exact sol_of_includeTest hconf hRvar hvars hwf₂ hshape hpos₂ h₁ hs
+  · have h := sol_of_includeTest hconf hRvar hvars hwf hshape' hpos₀ h₂ (θ := θ)
     rw [hn] at h
     exact h hs
 

@@ -6,8 +6,8 @@ import Procedure.Twin
 
 `Tool/Include.lean` reads a positive answer of the leaf test as inclusion. This file reads a
 **negative** one: the canonical solution of the tested system, read as a solution of the other
-system, does not solve it (`solTest?` answers `false`), or one of the equations fails under it in
-the other system's frame (`holdsTest?` answers `false`, at one of the leaf's own equations or at a
+system, does not solve it (`solTest` answers `false`), or one of the equations fails under it in
+the other system's frame (`holdsTest` answers `false`, at one of the leaf's own equations or at a
 pending one). Either is a refutation of the inclusion — a solution of the first system with the
 test appended that does not solve the second with the test appended
 (`Tool.exists_sol_not_sol_of_leafIncl_false`).
@@ -39,14 +39,14 @@ open Preliminaires Specification Procedure Compute
 
 /-! ## The solution test, complete -/
 
-theorem not_itemOk_of_itemTest?_false {fuel : ℕ} {E : List (Rule sig var)}
-    (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} {pre : CSystem sig var Unit}
-    {it : Item sig var Unit} (h : itemTest? fuel E θ pre it = some false) :
-    ¬ ItemOk (RuleList.toRules E) θ pre it := by
+theorem not_itemOk_of_itemTest_false {E : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules E)} (hconf : Confluent (RuleList.toRules E))
+    {θ : Subst sig var var} {pre : CSystem sig var Unit} {it : Item sig var Unit}
+    (h : itemTest E hsub θ pre it = false) : ¬ ItemOk (RuleList.toRules E) θ pre it := by
   cases it with
-  | pub w t => simp [itemTest?] at h
+  | pub w t => simp [itemTest] at h
   | ded x =>
-    simp only [itemTest?, Option.some.injEq] at h
+    simp only [itemTest] at h
     intro hok
     have : recipeTestCS pre (θ () x) = true := by
       rw [recipeTestCS, Bool.and_eq_true]
@@ -55,50 +55,46 @@ theorem not_itemOk_of_itemTest?_false {fuel : ℕ} {E : List (Rule sig var)}
     exact Bool.false_ne_true this
   | eq u v =>
     intro hok
-    exact absurd ((convDec?_sound hconf h).mpr (hok ())) (by simp)
+    exact (convDec_eq_false hconf).mp h (hok ())
   | neq u v =>
     intro hok
-    simp only [itemTest?, Option.map_eq_some_iff, Bool.not_eq_false'] at h
-    obtain ⟨b, hb, hbt⟩ := h
-    subst hbt
-    exact hok () ((convDec?_sound hconf hb).mp rfl)
+    simp only [itemTest, Bool.not_eq_false'] at h
+    exact hok () ((convDec_eq_true hconf).mp h)
 
-theorem not_sol_of_solTestFrom_false {fuel : ℕ} {E : List (Rule sig var)}
-    (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} :
-    ∀ (pre rest : CSystem sig var Unit), solTestFrom fuel E θ pre rest = some false →
+theorem not_sol_of_solTestFrom_false {E : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules E)} (hconf : Confluent (RuleList.toRules E))
+    {θ : Subst sig var var} :
+    ∀ (pre rest : CSystem sig var Unit), solTestFrom E hsub θ pre rest = false →
       ¬ Sol (RuleList.toRules E) (pre ++ rest) θ
   | _, [], h, _ => by simp [solTestFrom] at h
   | pre, it :: rest, h, hsol => by
-    rw [solTestFrom] at h
-    split at h
-    case h_1 =>
-      rw [← List.singleton_append, ← List.append_assoc] at hsol
-      exact not_sol_of_solTestFrom_false hconf (pre ++ [it]) rest h hsol
-    case h_2 hit =>
-      have hsol' : Sol (RuleList.toRules E) (pre ++ [it]) θ :=
+    rw [solTestFrom, Bool.and_eq_false_iff] at h
+    rcases h with hit | h
+    · have hsol' : Sol (RuleList.toRules E) (pre ++ [it]) θ :=
         Sol_of_append (by rwa [List.append_assoc, List.singleton_append])
-      exact not_itemOk_of_itemTest?_false hconf hit (Sol_snoc.mp hsol').2
-    case h_3 => exact absurd h (by simp)
+      exact not_itemOk_of_itemTest_false hconf hit (Sol_snoc.mp hsol').2
+    · rw [← List.singleton_append, ← List.append_assoc] at hsol
+      exact not_sol_of_solTestFrom_false hconf (pre ++ [it]) rest h hsol
 
 /-- **`θ ⊭ Σ`, decided.** -/
-theorem not_sol_of_solTest?_false {fuel : ℕ} {E : List (Rule sig var)}
-    (hconf : Confluent (RuleList.toRules E)) {θ : Subst sig var var} {Γ : CSystem sig var Unit}
-    (h : solTest? fuel E θ Γ = some false) : ¬ Sol (RuleList.toRules E) Γ θ := by
+theorem not_sol_of_solTest_false {E : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules E)} (hconf : Confluent (RuleList.toRules E))
+    {θ : Subst sig var var} {Γ : CSystem sig var Unit} (h : solTest E hsub θ Γ = false) :
+    ¬ Sol (RuleList.toRules E) Γ θ := by
   have := not_sol_of_solTestFrom_false hconf [] Γ h
   simpa using this
 
 /-- **And an equation test that fails names a failing equation.** -/
-theorem exists_fail_of_holdsTest?_false {fuel : ℕ} {E : List (Rule sig var)}
-    (hconf : Confluent (RuleList.toRules E)) {Γ' : CSystem sig var Unit}
-    {W : ∀ τ : sig.Srt, var τ → var τ} {σ : Subst sig var var} {Λ : XSystem sig var Unit}
-    (h : holdsTest? fuel E Γ' W σ Λ = some false) :
+theorem exists_fail_of_holdsTest_false {E : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules E)} (hconf : Confluent (RuleList.toRules E))
+    {Γ' : CSystem sig var Unit} {W : ∀ τ : sig.Srt, var τ → var τ} {σ : Subst sig var var}
+    {Λ : XSystem sig var Unit} (h : holdsTest E hsub Γ' W σ Λ = false) :
     ∃ (Zs : List (Sigma var)) (M N : Term sig var ()), XItem.eqn Zs M N ∈ Λ ∧
       ¬ Val.Eqv (RuleList.toRules E) (dsubst (fo (csRead W Γ' σ) Γ') (M.subst σ))
         (dsubst (fo (csRead W Γ' σ) Γ') (N.subst σ)) := by
-  obtain ⟨q, hq, hf⟩ := optAll_eq_some_false h
+  obtain ⟨q, hq, hf⟩ := exists_eq_false_of_all_eq_false h
   obtain ⟨Zs, M, N⟩ := q
-  refine ⟨Zs, M, N, mem_eqnPairs hq, fun hc => ?_⟩
-  exact absurd ((convDec?_sound hconf hf).mpr (hc ())) (by simp)
+  exact ⟨Zs, M, N, mem_eqnPairs hq, fun hc => (convDec_eq_false hconf).mp hf (hc ())⟩
 
 /-! ## Satisfaction and the strip, back
 
@@ -303,8 +299,8 @@ end Patch
 
 section Canonical
 
-variable {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
-  {Λ P : XSystem sig var Unit}
+variable {R₀ : List (Rule sig var)} {hsubR : SubtermProperty (RuleList.toRules R₀)}
+  {Γ₀ Γ₂ : CSystem sig var Unit} {Λ P : XSystem sig var Unit}
 
 /-- The chapter's hypothesis on the rules, read at the closure. -/
 theorem hRfree_renClosureInj
@@ -320,7 +316,7 @@ there. -/
 theorem canonSol_leaf_spec (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
-    (htest : resolvedTest? fuel R₀ R₀ Λ = some true) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e)
     (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true) :
     RcOk (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
         (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1 Λ ∧
@@ -356,7 +352,7 @@ carried back along the derivation (`XReach.sound`), then chapter 3's reading (`s
 theorem sol_csRead_canonSol (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
-    (htest : resolvedTest? fuel R₀ R₀ Λ = some true) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e)
     (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true) :
     Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
       (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
@@ -405,8 +401,8 @@ theorem csPars_sTest {S : Signature} {α : S.Srt → Type} {ι : Type} {τ : S.S
   ext p
   simp [sTest, csPars, Item.par]
 
-variable {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
-  {Λ P : XSystem sig var Unit}
+variable {R₀ : List (Rule sig var)} {hsubR : SubtermProperty (RuleList.toRules R₀)}
+  {Γ₀ Γ₂ : CSystem sig var Unit} {Λ P : XSystem sig var Unit}
 
 /-- **The solution test failing refutes the inclusion**: the canonical solution, read at the first
 system, solves it and not the second. -/
@@ -415,13 +411,13 @@ theorem exists_sol_not_sol_of_solTest_false (hwf : sysWFTest Γ₀ = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
     (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
-    (htest : resolvedTest? fuel R₀ R₀ Λ = some true) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e)
     (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true)
-    (hfalse : solTest? fuel R₀
+    (hfalse : solTest R₀ hsubR
       (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
         (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-      (withTestCS (inclN Γ₀ Γ₂) Γ₂) = some false) :
+      (withTestCS (inclN Γ₀ Γ₂) Γ₂) = false) :
     ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
       ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
   have hwfS : SysWF (withTestCS (inclN Γ₀ Γ₂) Γ₀) := inclWF Γ₀ Γ₂ hwf
@@ -431,7 +427,7 @@ theorem exists_sol_not_sol_of_solTest_false (hwf : sysWFTest Γ₀ = true)
     rw [withTestCS, withTestCS, csShape_append, csShape_append, csShape_eq_of_shapeTest hshape]
   have hded' := csDed_eq_of_csShape hshape'
   refine ⟨_, (sol_csRead_canonSol hwf hconf hRfree hder htest hPok hk).1, fun hs => ?_⟩
-  refine not_sol_of_solTest?_false hconf hfalse ((Sol_congr fun τ z hz => ?_).mp hs)
+  refine not_sol_of_solTest_false hconf hfalse ((Sol_congr fun τ z hz => ?_).mp hs)
   rw [csRead_of_not_mem (hwfS.csDed_not_csPars _ (by rwa [hded'])),
     csRead_of_not_mem (hwfΓ'.csDed_not_csPars _ hz)]
 
@@ -444,12 +440,12 @@ theorem exists_sol_not_sol_of_holdsOwn_false (hwf : sysWFTest Γ₀ = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
     (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
-    (htest : resolvedTest? fuel R₀ R₀ Λ = some true) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e)
     (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true)
-    (hfalse : holdsTest? fuel R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀)
+    (hfalse : holdsTest R₀ hsubR (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀)
       (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
         (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1
-      (leafOwn Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = some false) :
+      (leafOwn Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = false) :
     ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
       ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
   -- the frames and the shape
@@ -503,7 +499,7 @@ theorem exists_sol_not_sol_of_holdsOwn_false (hwf : sysWFTest Γ₀ = true)
   generalize (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
     (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 = lv₀ at hsatΛ hsatc heqvS
   -- the failing equation, a variant of one of the leaf's own
-  obtain ⟨Zs', M', N', hmem', hne⟩ := exists_fail_of_holdsTest?_false hconf hfalse
+  obtain ⟨Zs', M', N', hmem', hne⟩ := exists_fail_of_holdsTest_false hconf hfalse
   obtain ⟨M₁, N₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem'
   obtain ⟨e₀, he₀, hα⟩ := forall₂_mem_right
     (forall₂_alphaListFrom _ (fun _ he => isEqn_of_mem_xEqns he)
@@ -721,13 +717,13 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
     (hshape : shapeTest Γ₀ Γ₂ = true)
     (hmint : ∀ p : Sigma var, Minted p → p ∉ xVars (encodedTest (inclN Γ₀ Γ₂) Γ₀))
     (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
-    (htest : resolvedTest? fuel R₀ R₀ Λ = some true) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e)
     (hPtw : ∀ e ∈ P, PendTwin R₀ (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ e)
     (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true)
-    (hfalse : holdsTest? fuel R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀)
+    (hfalse : holdsTest R₀ hsubR (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀)
       (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
         (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1
-      (leafPend Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = some false) :
+      (leafPend Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = false) :
     ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
       ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
   -- the frames and the shape
@@ -780,7 +776,7 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
   generalize (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
     (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 = lv₀ at hsatΛ hsatc heqvS
   -- the failing equation, a variant of a pending one
-  obtain ⟨Zs', M', N', hmem', hne⟩ := exists_fail_of_holdsTest?_false hconf hfalse
+  obtain ⟨Zs', M', N', hmem', hne⟩ := exists_fail_of_holdsTest_false hconf hfalse
   obtain ⟨M₁, N₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem'
   obtain ⟨e₀, he₀, hα⟩ := forall₂_mem_right
     (forall₂_alphaListFrom _ hPeqn (belowBase_pend (Λ := Λ) (Γ' := withTestCS (inclN Γ₀ Γ₂) Γ₂)))
@@ -1032,13 +1028,13 @@ theorem exists_sol_not_sol_of_leafIncl_false [Fresh sig var] (hwf : sysWFTest Γ
     (hshape : shapeTest Γ₀ Γ₂ = true)
     (hmint : ∀ p : Sigma var, Minted p → p ∉ xVars (encodedTest (inclN Γ₀ Γ₂) Γ₀))
     (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
-    (htest : resolvedTest? fuel R₀ R₀ Λ = some true) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e)
     (hPtw : ∀ e ∈ P, PendTwin R₀ (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ e)
-    (h : leafIncl? fuel R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀) Λ P =
-      some false) :
+    (h : leafIncl R₀ hsubR (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀) Λ P = false) :
     ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
       ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
-  obtain ⟨hk, hfalse | hfalse | hfalse⟩ := leafIncl?_eq_some_false h
+  have hk := kindsTest_leaf R₀ Γ₀ Γ₂ hwf hconf hder htest hPok
+  rcases leafIncl_eq_false hk h with hfalse | hfalse | hfalse
   · exact exists_sol_not_sol_of_solTest_false hwf hwf₂ hconf hRfree hshape hder htest hPok hk
       hfalse
   · exact exists_sol_not_sol_of_holdsOwn_false hwf hwf₂ hconf hRfree hshape hder htest hPok hk
@@ -1055,37 +1051,34 @@ search fails the leaf test — at its solution test, at one of its own equations
 one — some solution of the first system with the test appended does not solve the second with the
 test appended — under the chapter's hypotheses on `ℛ`, the two systems being well formed and of the
 same shape, and the input's two tests passed. -/
-theorem exists_sol_not_sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)}
+theorem exists_sol_not_sol_of_includeTest {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
     {hsub : subtermPropertyTest R₀ = true}
     (hwf₂ : sysWFTest Γ₂ = true) (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
-    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub = some false) :
+    (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = false) :
     ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
       ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
   let _ : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
-  rw [includeTest?] at h
-  split at h
-  case h_1 => exact absurd h (by simp)
-  case h_2 ls _ =>
-    obtain ⟨x, -, hx⟩ := optAll_eq_some_false h
-    obtain ⟨⟨hder, htest⟩, hPc⟩ := x.2
-    have hPok : ∀ e ∈ x.1.2, PendOk x.1.1 e := fun e he => (hPc e he).1
-    have hPtw : ∀ e ∈ x.1.2, PendTwin R₀ (encodedTest (inclN Γ₀ Γ₂) Γ₀) x.1.1 e := fun e he =>
-      ((hPc e he).2).resolve_left fun hc => absurd hc List.not_mem_nil
-    exact exists_sol_not_sol_of_leafIncl_false hwf hwf₂ hconf hRfree hshape
-      (minted_not_mem_encoded R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀)) hder htest hPok hPtw hx
+  rw [includeTest] at h
+  obtain ⟨x, -, hx⟩ := exists_eq_false_of_all_eq_false h
+  obtain ⟨⟨hder, htest⟩, hPc⟩ := x.2
+  have hPok : ∀ e ∈ x.1.2, PendOk x.1.1 e := fun e he => (hPc e he).1
+  have hPtw : ∀ e ∈ x.1.2, PendTwin R₀ (encodedTest (inclN Γ₀ Γ₂) Γ₀) x.1.1 e := fun e he =>
+    ((hPc e he).2).resolve_left fun hc => absurd hc List.not_mem_nil
+  exact exists_sol_not_sol_of_leafIncl_false hwf hwf₂ hconf hRfree hshape
+    (minted_not_mem_encoded R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀)) hder htest hPok hPtw hx
 
 /-- **And S-equivalence fails** when the inclusion test fails either way. -/
-theorem not_sEquiv_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)}
+theorem not_sEquiv_of_includeTest {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
     {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
-    (h : includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub = some false ∨
-      includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub = some false) :
+    (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = false ∨
+      includeTest R₀ Γ₂ Γ₀ hwf₂ hsub = false) :
     ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   intro hequiv
   have hn₀ : maxVar Γ₀ ≤ inclN Γ₀ Γ₂ := le_max_left _ _
@@ -1111,52 +1104,41 @@ theorem not_sEquiv_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)}
 
 /-! ## The decision -/
 
-/-- **S-equivalence, decided**: the inclusion test both ways. `some true` is S-equivalence,
-`some false` its failure, `none` an oracle out of fuel. -/
-def decideEquiv (fuel : ℕ) (R₀ : List (Rule sig var)) (Γ₀ Γ₂ : CSystem sig var Unit)
+/-- **S-equivalence, decided**: the inclusion test both ways. `true` is S-equivalence, `false` its
+failure. -/
+def decideEquiv (R₀ : List (Rule sig var)) (Γ₀ Γ₂ : CSystem sig var Unit)
     (hwf : sysWFTest Γ₀ = true) (hwf₂ : sysWFTest Γ₂ = true)
-    (hsub : subtermPropertyTest R₀ = true) : Option Bool :=
-  match includeTest? R₀ Γ₀ Γ₂ fuel hwf hsub, includeTest? R₀ Γ₂ Γ₀ fuel hwf₂ hsub with
-  | some true, some true => some true
-  | some false, _ => some false
-  | _, some false => some false
-  | _, _ => none
+    (hsub : subtermPropertyTest R₀ = true) : Bool :=
+  includeTest R₀ Γ₀ Γ₂ hwf hsub && includeTest R₀ Γ₂ Γ₀ hwf₂ hsub
 
 /-- **A positive decision is S-equivalence**, under the chapter's hypotheses on `ℛ` and the two
 systems being of the same shape and positive. -/
-theorem sEquiv_of_decideEquiv {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
+theorem sEquiv_of_decideEquiv {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true} {hsub : subtermPropertyTest R₀ = true}
-    (hconf : Confluent (RuleList.toRules R₀)) (hterm : Terminating (RuleList.toRules R₀))
+    (hconf : Confluent (RuleList.toRules R₀))
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hshape : shapeTest Γ₀ Γ₂ = true) (hpos₀ : positiveTest Γ₀ = true)
     (hpos₂ : positiveTest Γ₂ = true)
-    (h : decideEquiv fuel R₀ Γ₀ Γ₂ hwf hwf₂ hsub = some true) :
+    (h : decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = true) :
     SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
-  rw [decideEquiv] at h
-  split at h
-  · exact sEquiv_of_includeTest hconf hterm hRvar hvars hshape hpos₀ hpos₂ (by assumption)
-      (by assumption)
-  all_goals simp at h
+  rw [decideEquiv, Bool.and_eq_true] at h
+  exact sEquiv_of_includeTest hconf hRvar hvars hshape hpos₀ hpos₂ h.1 h.2
 
 /-- **A negative decision is the failure of S-equivalence**, under the chapter's hypotheses on `ℛ`,
 its rules mentioning no symbol free for the theory, and the two systems being of the same shape. -/
-theorem not_sEquiv_of_decideEquiv {fuel : ℕ} {R₀ : List (Rule sig var)}
+theorem not_sEquiv_of_decideEquiv {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
     {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
-    (h : decideEquiv fuel R₀ Γ₀ Γ₂ hwf hwf₂ hsub = some false) :
+    (h : decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = false) :
     ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
-  rw [decideEquiv] at h
-  split at h
-  · simp at h
-  · exact not_sEquiv_of_includeTest (hwf₂ := hwf₂) (hsub := hsub) hconf hRfree
-      hshape (Or.inl (by assumption))
-  · exact not_sEquiv_of_includeTest (hwf := hwf) (hsub := hsub) hconf hRfree
-      hshape (Or.inr (by assumption))
-  · simp at h
+  rw [decideEquiv, Bool.and_eq_false_iff] at h
+  rcases h with h | h
+  · exact not_sEquiv_of_includeTest (hwf₂ := hwf₂) (hsub := hsub) hconf hRfree hshape (Or.inl h)
+  · exact not_sEquiv_of_includeTest (hwf := hwf) (hsub := hsub) hconf hRfree hshape (Or.inr h)
 
 end Tool

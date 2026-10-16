@@ -13,9 +13,10 @@ on the list — the right-hand sides of the constraints are variables, pairwise 
 cover, and no equality constraint is left — and two are the **oracles** of layer 1, the normality
 conditions being `step? = none` and the disequalities being a comparison of normal forms.
 
-So this is where the fuel of layer 1 shows up in the procedure, and where the answer has to be
-three-valued again: a disequality the fuel cannot settle leaves the verdict open, and saying
-otherwise would be a lie about `Conv`.
+Both oracles are total — normalisation is a well-founded recursion under the subterm property,
+which the test carries as a hypothesis — so the verdict is a `Bool`, and under confluence it is
+exact: `resolvedTest` answers `true` at a system if and only if the system is resolved
+(`resolved_of_test`, `test_of_resolved`).
 -/
 
 namespace Compute
@@ -153,56 +154,34 @@ theorem norm_of_normTest [Subsingleton ι] {R : RuleList S α} {Γ : XSystem S �
   rw [val_apply_eq t i default]
   exact step?_eq_none (Option.isNone_iff_eq_none.mp hnone)
 
-/-- Whether the disequalities hold: the second oracle, and the one that can run out of fuel. -/
-def neqTest? (fuel : Nat) (E : RuleList S α) : XSystem S α ι → Option Bool
-  | [] => some true
+/-- Whether the disequalities hold: the second oracle, a comparison of normal forms under the
+subterm property. -/
+def neqTest (E : RuleList S α) (hsub : SubtermProperty E.toRules) : XSystem S α ι → Bool
+  | [] => true
   | it :: rest =>
     match it with
-    | .neq u v =>
-      match convDec? E fuel (u default) (v default) with
-      | some true => some false
-      | some false => neqTest? fuel E rest
-      | none => none
-    | _ => neqTest? fuel E rest
+    | .neq u v => !convDec E hsub (u default) (v default) && neqTest E hsub rest
+    | _ => neqTest E hsub rest
 
-theorem neqv_of_neqTest [Subsingleton ι] {fuel : Nat} {E : RuleList S α}
+theorem neqv_of_neqTest [Subsingleton ι] {E : RuleList S α} {hsub : SubtermProperty E.toRules}
     (hconf : Confluent E.toRules) :
-    ∀ {Γ : XSystem S α ι}, neqTest? fuel E Γ = some true →
+    ∀ {Γ : XSystem S α ι}, neqTest E hsub Γ = true →
       ∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.neq u v ∈ Γ → Val.Neqv E.toRules u v
   | [], _, _, _, _, hit => by simp at hit
   | it :: rest, h, τ, u, v, hit => by
-    rcases List.mem_cons.mp hit with rfl | hit'  -- a fresh name: `cases it` below reinstates the
-    -- original hypothesis, which would otherwise shadow the narrowed one
-    · have h' : (match convDec? E fuel (u default) (v default) with
-          | some true => some false
-          | some false => neqTest? fuel E rest
-          | none => none) = some true := h
-      cases hc : convDec? E fuel (u default) (v default) with
-      | none => rw [hc] at h'; exact absurd h' (by simp)
-      | some b =>
-        cases b with
-        | true => rw [hc] at h'; exact absurd h' (by simp)
-        | false =>
-          intro i
-          rw [val_apply_eq u i default, val_apply_eq v i default]
-          intro hconv
-          exact absurd ((convDec?_sound hconf hc).mpr hconv) (by simp)
+    rcases List.mem_cons.mp hit with rfl | hit'
+    · have h' : (!convDec E hsub (u default) (v default) && neqTest E hsub rest) = true := h
+      rw [Bool.and_eq_true, Bool.not_eq_true'] at h'
+      intro i
+      rw [val_apply_eq u i default, val_apply_eq v i default]
+      exact (convDec_eq_false hconf).mp h'.1
     · cases it with
       | neq u' v' =>
-        have h' : (match convDec? E fuel (u' default) (v' default) with
-            | some true => some false
-            | some false => neqTest? fuel E rest
-            | none => none) = some true := h
-        cases hc : convDec? E fuel (u' default) (v' default) with
-        | none => rw [hc] at h'; exact absurd h' (by simp)
-        | some b =>
-          cases b with
-          | true => rw [hc] at h'; exact absurd h' (by simp)
-          | false =>
-            rw [hc] at h'
-            exact neqv_of_neqTest hconf h' hit'
+        have h' : (!convDec E hsub (u' default) (v' default) && neqTest E hsub rest) = true := h
+        rw [Bool.and_eq_true] at h'
+        exact neqv_of_neqTest hconf h'.2 hit'
       | _ =>
-        have h₂ : neqTest? fuel E rest = some true := h
+        have h₂ : neqTest E hsub rest = true := h
         exact neqv_of_neqTest hconf h₂ hit'
 
 end Oracles
@@ -213,35 +192,28 @@ section Verdict
 
 variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
 
-/-- **Whether the system is resolved**, with the fuel the oracles need: `none` when a disequality
-is left unsettled. -/
-def resolvedTest? (fuel : Nat) (E R : RuleList S α) (Γ : XSystem S α ι) : Option Bool :=
-  if preResolvedTest Γ && Γ.all (fun it => !isEqTest it) && normTest R Γ then
-    neqTest? fuel E Γ
-  else some false
+/-- **Whether the system is resolved.** -/
+def resolvedTest (E R : RuleList S α) (hsub : SubtermProperty E.toRules) (Γ : XSystem S α ι) :
+    Bool :=
+  preResolvedTest Γ && Γ.all (fun it => !isEqTest it) && normTest R Γ && neqTest E hsub Γ
 
-theorem resolved_of_test [Subsingleton ι] {fuel : Nat} {E R : RuleList S α}
-    (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
-    (h : resolvedTest? fuel E R Γ = some true) : XResolved E.toRules R.toRules Γ := by
-  rw [resolvedTest?] at h
-  split at h
-  case isFalse => exact absurd h (by simp)
-  case isTrue htests =>
-    rw [Bool.and_eq_true, Bool.and_eq_true] at htests
-    obtain ⟨⟨hpre, hnoeq⟩, hnorm⟩ := htests
-    refine ⟨preResolved_of_test hpre, fun it hit hc => ?_, fun hit => neqv_of_neqTest hconf h hit,
-      fun hit i => norm_of_normTest hnorm hit i⟩
-    have hb := List.all_eq_true.mp hnoeq it hit
-    rw [Bool.not_eq_true'] at hb
-    exact not_isEq_of_isEqTest hb hc
+theorem resolved_of_test [Subsingleton ι] {E R : RuleList S α} {hsub : SubtermProperty E.toRules}
+    (hconf : Confluent E.toRules) {Γ : XSystem S α ι} (h : resolvedTest E R hsub Γ = true) :
+    XResolved E.toRules R.toRules Γ := by
+  rw [resolvedTest, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨hpre, hnoeq⟩, hnorm⟩, hneq⟩ := h
+  refine ⟨preResolved_of_test hpre, fun it hit hc => ?_, fun hit => neqv_of_neqTest hconf hneq hit,
+    fun hit i => norm_of_normTest hnorm hit i⟩
+  have hb := List.all_eq_true.mp hnoeq it hit
+  rw [Bool.not_eq_true'] at hb
+  exact not_isEq_of_isEqTest hb hc
 
 
 /-! ### And the verdict's completeness
 
-A resolved system passes the test, *given enough fuel* — which is where the chapter's hypotheses on
-`ℛ` are spent: the disequalities are decided by normal forms, so the oracle has to terminate, and
-`exists_convDec` is the statement that termination supplies the fuel. The other three clauses are
-finite readings and need none.
+A resolved system passes the test, and this is where the chapter's hypothesis on `ℛ` is spent: the
+disequalities are decided by normal forms, which is a decision of `Conv` under confluence. The other
+three clauses are finite readings and need nothing.
 -/
 
 end Verdict
@@ -263,100 +235,35 @@ theorem normTest_of_norm [Subsingleton ι] {R : RuleList S α} {Γ : XSystem S �
     | some u => exact absurd (step?_sound hs) (h _ t hit default u)
   | _ => rfl
 
-/-- The oracle's answer does not change with more fuel. -/
-theorem neqTest?_mono {E : RuleList S α} {n m : Nat} (hnm : n ≤ m) :
-    ∀ (Γ : XSystem S α ι), neqTest? n E Γ = some true → neqTest? m E Γ = some true
-  | [], _ => rfl
-  | it :: rest, h => by
-    cases it with
-    | @neq τ u v =>
-      have h' : (match convDec? E n (u (default : ι)) (v (default : ι)) with
-          | some true => some false
-          | some false => neqTest? n E rest
-          | none => none) = some true := h
-      cases hc : convDec? E n (u (default : ι)) (v (default : ι)) with
-      | none => rw [hc] at h'; exact absurd h' (by simp)
-      | some b =>
-        cases b with
-        | true => rw [hc] at h'; exact absurd h' (by simp)
-        | false =>
-          rw [hc] at h'
-          change (match convDec? E m (u (default : ι)) (v (default : ι)) with
-            | some true => some false
-            | some false => neqTest? m E rest
-            | none => none) = some true
-          rw [convDec?_mono hnm hc]
-          exact neqTest?_mono hnm rest h'
-    | _ =>
-      have h₂ : neqTest? n E rest = some true := h
-      exact neqTest?_mono hnm rest h₂
-
-/-- **And the disequality oracle answers `true` at a system whose disequalities hold**, at a fuel
-each of them terminates under. -/
-theorem exists_neqTest [Subsingleton ι] {E : RuleList S α} (hterm : Terminating E.toRules)
+/-- **And the disequality oracle answers `true` at a system whose disequalities hold.** -/
+theorem neqTest_of_neqv [Subsingleton ι] {E : RuleList S α} {hsub : SubtermProperty E.toRules}
     (hconf : Confluent E.toRules) :
     ∀ {Γ : XSystem S α ι}, (∀ (τ : S.Srt) (u v : Val S α ι τ), XItem.neq u v ∈ Γ →
-      Val.Neqv E.toRules u v) → ∃ fuel, neqTest? fuel E Γ = some true
-  | [], _ => ⟨0, rfl⟩
+      Val.Neqv E.toRules u v) → neqTest E hsub Γ = true
+  | [], _ => rfl
   | it :: rest, h => by
-    obtain ⟨fuel₀, hrest⟩ := exists_neqTest hterm hconf (Γ := rest)
-      fun τ u v hit => h τ u v (List.mem_cons_of_mem _ hit)
+    have hrest : neqTest E hsub rest = true :=
+      neqTest_of_neqv hconf fun τ u v hit => h τ u v (List.mem_cons_of_mem _ hit)
     cases it with
     | @neq τ u v =>
-      obtain ⟨n, b, hb⟩ := exists_convDec hterm (u (default : ι)) (v (default : ι))
-      obtain rfl : b = false := by
-        cases b with
-        | false => rfl
-        | true =>
-          exact absurd ((convDec?_sound hconf hb).mp rfl)
-            (h τ u v (List.mem_cons_self ..) (default : ι))
-      refine ⟨max n fuel₀, ?_⟩
-      have hb' : convDec? E (max n fuel₀) (u (default : ι)) (v (default : ι)) = some false :=
-        convDec?_mono (Nat.le_max_left n fuel₀) hb
-      change (match convDec? E (max n fuel₀) (u (default : ι)) (v (default : ι)) with
-        | some true => some false
-        | some false => neqTest? (max n fuel₀) E rest
-        | none => none) = some true
-      rw [hb']
-      exact neqTest?_mono (Nat.le_max_right n fuel₀) rest hrest
-    | _ => exact ⟨fuel₀, hrest⟩
+      change (!convDec E hsub (u default) (v default) && neqTest E hsub rest) = true
+      rw [Bool.and_eq_true, Bool.not_eq_true', hrest]
+      exact ⟨(convDec_eq_false hconf).mpr (h τ u v (List.mem_cons_self ..) default), rfl⟩
+    | _ => exact hrest
 
-
-/-- **More fuel does not lose the verdict.** The three finite clauses do not read the fuel and the
-disequalities' oracle does not change its answer with more of it, so a fuel that settles the test
-settles it for good — which is what reconciles the fuel the test needs with the one the enumerators
-run on: take the larger. -/
-theorem resolvedTest?_mono [Subsingleton ι] [Fintype ι] {n m : Nat} {E R : RuleList S α}
-    (hnm : n ≤ m) {Γ : XSystem S α ι} (h : resolvedTest? n E R Γ = some true) :
-    resolvedTest? m E R Γ = some true := by
-  rw [resolvedTest?] at h ⊢
-  split at h
-  case isFalse => exact absurd h (by simp)
-  case isTrue hc =>
-    split
-    case isFalse hc' => exact absurd hc hc'
-    case isTrue => exact neqTest?_mono hnm Γ h
-
-/-- **A resolved system passes the test**, at a fuel its disequalities terminate under. The three
-finite clauses need none; the disequalities are where the chapter's hypotheses on `ℛ` are spent. -/
-theorem exists_resolvedTest [Subsingleton ι] [Fintype ι] {E R : RuleList S α}
-    (hterm : Terminating E.toRules) (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
-    (h : XResolved E.toRules R.toRules Γ) :
-    ∃ fuel, resolvedTest? fuel E R Γ = some true := by
-  obtain ⟨fuel, hneq⟩ := exists_neqTest hterm hconf (Γ := Γ) fun τ u v hit => h.neq hit
-  refine ⟨fuel, ?_⟩
-  rw [resolvedTest?]
-  split
-  · exact hneq
-  · next hc =>
-    refine absurd ?_ hc
-    rw [Bool.and_eq_true, Bool.and_eq_true]
-    refine ⟨⟨test_of_preResolved h.pre, List.all_eq_true.mpr fun it hit => ?_⟩,
-      normTest_of_norm fun τ t ht i => h.norm ht i⟩
-    rw [Bool.not_eq_true']
-    cases it with
-    | eq u v => exact absurd (by trivial : XItem.IsEq (XItem.eq u v)) (h.noEq _ hit)
-    | _ => rfl
+/-- **A resolved system passes the test.** The three finite clauses hold of it as they stand; the
+disequalities are where confluence is spent. -/
+theorem test_of_resolved [Subsingleton ι] [Fintype ι] {E R : RuleList S α}
+    {hsub : SubtermProperty E.toRules} (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
+    (h : XResolved E.toRules R.toRules Γ) : resolvedTest E R hsub Γ = true := by
+  rw [resolvedTest, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true]
+  refine ⟨⟨⟨test_of_preResolved h.pre, List.all_eq_true.mpr fun it hit => ?_⟩,
+    normTest_of_norm fun τ t ht i => h.norm ht i⟩,
+    neqTest_of_neqv hconf fun τ u v hit => h.neq hit⟩
+  rw [Bool.not_eq_true']
+  cases it with
+  | eq u v => exact absurd (by trivial : XItem.IsEq (XItem.eq u v)) (h.noEq _ hit)
+  | _ => rfl
 
 end VerdictComplete
 
@@ -591,36 +498,34 @@ theorem stdReach_sound {depth : Nat} {R₀ : RuleList S α} : ∀ (n : Nat)
 
 /-- **The search**: does some standard derivation of at most `phases` phases reach a resolved
 system? -/
-def search (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) : Bool :=
-  (stdReach depth R₀ phases Γ).any fun Λ => resolvedTest? fuel E R₀ Λ == some true
+def search (depth phases : Nat) (E R₀ : RuleList S α) (hsub : SubtermProperty E.toRules)
+    (Γ : XSystem S α ι) : Bool :=
+  (stdReach depth R₀ phases Γ).any fun Λ => resolvedTest E R₀ hsub Λ
 
 /-- **The resolved system the search finds**, which is what a tool prints: the solved form. -/
-def searchFind? (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) :
-    Option (XSystem S α ι) :=
-  (stdReach depth R₀ phases Γ).find? fun Λ => resolvedTest? fuel E R₀ Λ == some true
+def searchFind? (depth phases : Nat) (E R₀ : RuleList S α) (hsub : SubtermProperty E.toRules)
+    (Γ : XSystem S α ι) : Option (XSystem S α ι) :=
+  (stdReach depth R₀ phases Γ).find? fun Λ => resolvedTest E R₀ hsub Λ
 
-theorem searchFind?_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
-    (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
-    (h : searchFind? fuel depth phases E R₀ Γ = some Λ) :
+theorem searchFind?_sound {depth phases : Nat} {E R₀ : RuleList S α}
+    {hsub : SubtermProperty E.toRules} (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
+    (h : searchFind? depth phases E R₀ hsub Γ = some Λ) :
     XStdStar (renClosureInj R₀.toRules) Γ Λ ∧
       XResolved E.toRules (renClosureInj R₀.toRules) Λ := by
   rw [searchFind?] at h
   refine ⟨stdReach_sound phases _ _ (List.mem_of_find?_eq_some h), ?_⟩
-  have hres := List.find?_some h
-  rw [beq_iff_eq] at hres
-  exact xResolved_renClosureInj (resolved_of_test hconf hres)
+  exact xResolved_renClosureInj (resolved_of_test hconf (List.find?_some h))
 
 /-- **Soundness**: a positive answer exhibits a standard derivation to a resolved system, which is
 the right-hand side of `sol_iff_exists_resolved` — so by that biconditional the system it was
 started from is satisfiable. -/
-theorem search_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
-    (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
-    (h : search fuel depth phases E R₀ Γ = true) :
+theorem search_sound {depth phases : Nat} {E R₀ : RuleList S α}
+    {hsub : SubtermProperty E.toRules} (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
+    (h : search depth phases E R₀ hsub Γ = true) :
     ∃ Λ : XSystem S α ι, XStdStar (renClosureInj R₀.toRules) Γ Λ ∧
       XResolved E.toRules (renClosureInj R₀.toRules) Λ := by
   rw [search, List.any_eq_true] at h
   obtain ⟨Λ, hΛ, hres⟩ := h
-  rw [beq_iff_eq] at hres
   exact ⟨Λ, stdReach_sound phases _ _ hΛ, xResolved_renClosureInj (resolved_of_test hconf hres)⟩
 
 
@@ -755,9 +660,9 @@ theorem stdFind?_mem {depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι �
         exact ⟨List.mem_flatMap.mpr ⟨Δ, hΔ, List.mem_cons_of_mem _ hmem⟩, hp⟩
 
 /-- **The first resolved system the search reaches**, which is what the tool asks for. -/
-def searchFirst? (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) :
-    Option (XSystem S α ι) :=
-  stdFind? depth R₀ (fun Λ => resolvedTest? fuel E R₀ Λ == some true) phases Γ
+def searchFirst? (depth phases : Nat) (E R₀ : RuleList S α) (hsub : SubtermProperty E.toRules)
+    (Γ : XSystem S α ι) : Option (XSystem S α ι) :=
+  stdFind? depth R₀ (fun Λ => resolvedTest E R₀ hsub Λ) phases Γ
 
 end FindPhase
 
@@ -768,13 +673,12 @@ variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintyp
 
 /-- **And it is sound in the same way** `searchFind?` is: what it returns is a system the search
 reaches, and the test it passed is Definition 4.4's. -/
-theorem searchFirst?_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
-    (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
-    (h : searchFirst? fuel depth phases E R₀ Γ = some Λ) :
+theorem searchFirst?_sound {depth phases : Nat} {E R₀ : RuleList S α}
+    {hsub : SubtermProperty E.toRules} (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
+    (h : searchFirst? depth phases E R₀ hsub Γ = some Λ) :
     XStdStar (renClosureInj R₀.toRules) Γ Λ ∧
       XResolved E.toRules (renClosureInj R₀.toRules) Λ := by
   obtain ⟨hmem, hres⟩ := stdFind?_mem phases Γ Λ h
-  rw [beq_iff_eq] at hres
   exact ⟨stdReach_sound phases _ _ hmem, xResolved_renClosureInj (resolved_of_test hconf hres)⟩
 
 end FindSound
@@ -877,12 +781,13 @@ theorem stdFind?_eq_none {depth : Nat} {R₀ : RuleList S α} {p : XSystem S α 
 /-- **So where the search answers `true`, the one that runs returns a system.** The two are the
 same recursion and the same test, so this is the bridge the soundness statement crosses, read the
 other way. -/
-theorem searchFirst?_isSome {fuel depth phases : Nat} {E R₀ : RuleList S α} {Γ : XSystem S α ι}
-    (h : search fuel depth phases E R₀ Γ = true) :
-    ∃ Λ : XSystem S α ι, searchFirst? fuel depth phases E R₀ Γ = some Λ := by
+theorem searchFirst?_isSome {depth phases : Nat} {E R₀ : RuleList S α}
+    {hsub : SubtermProperty E.toRules} {Γ : XSystem S α ι}
+    (h : search depth phases E R₀ hsub Γ = true) :
+    ∃ Λ : XSystem S α ι, searchFirst? depth phases E R₀ hsub Γ = some Λ := by
   rw [search, List.any_eq_true] at h
   obtain ⟨Λ, hmem, hres⟩ := h
-  cases hf : searchFirst? fuel depth phases E R₀ Γ with
+  cases hf : searchFirst? depth phases E R₀ hsub Γ with
   | some Λ' => exact ⟨Λ', rfl⟩
   | none =>
     rw [searchFirst?] at hf

@@ -17,7 +17,7 @@ Satisfiability is answered by the **decision** (`Tool/Decide.lean`, `Compute/Dec
 search whose recursion is justified by §4.5's termination measure rather than by bounds, so that it
 runs to the end of the space. Two tests the input must pass come first — the system's
 well-formedness and the rules' subterm property —
-and then the verdict is one of three:
+and then the verdict is one of two:
 
 * **satisfiable**, with the resolved system printed: the search exhibited a standard derivation to
   it (`Tool.good_of_decideTool`), which is the right-hand side of `sol_iff_exists_resolved` — so
@@ -31,14 +31,10 @@ and then the verdict is one of three:
   to a resolved system (Proposition 4.30 at the enumerators' data, `Compute.exists_resolved_enum`),
   and the pruning loses none — `lem:comp_std` at the search (`Compute.decideSys_unsat`,
   `Compute/Prune.lean`) — *conditionally on the chapter's hypotheses about `ℛ`* that no tool
-  checks: convergence, termination, no rule whose left side is a variable and none inventing a
-  variable;
-* **out of fuel**: the rewriting oracle, the one three-valued component left, ran dry. Nothing is
-  claimed about the problem by the decision, so the **bounded search** of `Compute/Search.lean` is
-  asked next, within the depth and phases given, and its positive answer is sound on its own
-  (`Tool.sol_of_searchFirst`).
+  checks: confluence, no rule whose left side is a variable and none inventing a variable
+  (termination follows from the subterm property, which is tested).
 
-There is no fourth verdict. The `Context-1` phases used to leave one (`stuck`) where §4.5's
+There is no third verdict. The `Context-1` phases used to leave one (`stuck`) where §4.5's
 termination argument asked, with the measure's first three components unmoved, that the rule the
 step added be discardable at the block's cut — a claim the thesis makes under a convention on the
 unifier (`PLAN-CH4.md`, finding 163) — and which would be false if a closed right-hand side could
@@ -112,7 +108,7 @@ def showSolution (Γ : Procedure.XSystem sig var Unit) (E : List (Rule sig var))
 What the file describes is the thesis' `Σ = Φ; 𝒞`; what the procedure runs on is its **encoding**,
 with a fresh second-order name at each constraint. The tool chooses those names, §4.1 asking only
 that they be fresh and distinct (`wfresh_Wof`), and that choice is what makes the verdict a
-statement about `Σ` (`sol_of_searchFirst`).
+statement about `Σ` (`sol_of_decideTool`).
 -/
 
 /-- The encoding of the system the file describes. -/
@@ -127,22 +123,21 @@ answer is S-equivalence (`Tool.sEquiv_of_decideEquiv`), a negative one its failu
 (`Tool.not_sEquiv_of_decideEquiv`), under the chapter's hypotheses about `ℛ`;
 the four finite conditions the theorem asks of the input — both systems well formed, the rules
 with the subterm property, the two systems of the same shape and positive — are tested first. -/
-def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
+def inclusionVerdict (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hwf₂ : sysWFTest p.other = true then
       if hsub : subtermPropertyTest p.rules = true then
         if shapeTest p.system p.other then
           if positiveTest p.system && positiveTest p.other then
-            match decideEquiv fuel p.rules p.system p.other hwf hwf₂ hsub with
-            | some true =>
+            if decideEquiv p.rules p.system p.other hwf hwf₂ hsub then
               "And the two systems are S-equivalent (Tool.sEquiv_of_decideEquiv): every leaf " ++
                 "of the pruned search from either system, stripped of its equations and with " ++
                 "them and the pending ones appended under its records, has its canonical " ++
                 "solution solving the other system and every equation holding there " ++
                 "(Tool.sol_of_includeTest, both ways) — under the chapter's own hypotheses " ++
-                "about ℛ: confluent, terminating, no rule whose left side is a variable, none " ++
-                "inventing a variable"
-            | some false =>
+                "about ℛ: confluent, no rule whose left side is a variable, none inventing a " ++
+                "variable"
+            else
               "But a leaf of the pruned search from one of the systems fails the leaf test: " ++
                 "its canonical solution does not solve the other system, or one of its " ++
                 "equations — its own or a pending one — fails there. So that system is not " ++
@@ -150,9 +145,6 @@ def inclusionVerdict (fuel : Nat) (p : Problem) : String :=
                 "(Tool.exists_sol_not_sol_of_includeTest, Tool.not_sEquiv_of_decideEquiv) — " ++
                 "under the chapter's own hypotheses about ℛ, and its rules mentioning no " ++
                 "symbol free for the theory"
-            | none =>
-              "The inclusion test could not conclude: the rewriting oracle ran dry (the " ++
-                "kinds test never fails at a leaf: Tool.kindsTest_leaf)"
           else
             "The inclusion test asks both systems to be positive — no disequality — which " ++
               "is where the backward half spends positivity, and one of them is not"
@@ -182,13 +174,13 @@ and that is proved too (`xStdC_of_equivFind`): the test travels along the deriva
 (`XStandard.stdStar`) and only form (c) survives resolution, so the criterion's hypothesis on `Σ`
 is discharged rather than assumed. A negative answer is weaker than inclusion, and says so: the
 backward half still rests on three of the thesis' own assumptions. -/
-def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
+def equivVerdict (depth phases : Nat) (p : Problem) : String :=
   if sysWFTest p.system = false || sysWFTest p.other = false then
     "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
-  else
-  match equivFind? fuel depth phases p.rules p.system p.other with
+  else if hsub : subtermPropertyTest p.rules = true then
+  match equivFind? depth phases p.rules (subtermProperty_of_test hsub) p.system p.other with
   | some (Λ, Zs, M, N) =>
     "a distinguishing equation — a standard derivation from the first system, with " ++
       "Definition 4.7's test appended, reaches\n" ++ showSystem Λ ++
@@ -214,7 +206,11 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
       "equations could be read has them holding in the second system's frame too. " ++
-      inclusionVerdict fuel p
+      inclusionVerdict p
+  else
+    "the rewrite rules lack the subterm property (Definition 2.2): some right-hand side is " ++
+      "not a proper subterm of its left-hand side. The procedure assumes it, and " ++
+      "`subtermPropertyTest` decides it"
 
 /-! ## The verdict -/
 
@@ -230,10 +226,10 @@ Nor is it a **pruning** rule, which is where this development first put it: the 
 to prune is where a phase starts, and a system there is pre-resolved, which already rules `Fail`
 out (`Compute.stepFail_eq_false_of_preResolved`). The rule is enumerated and sound
 (`Compute.stepFail_sound`) and the search never has occasion to consult it. -/
-def verdict (fuel depth phases : Nat) (p : Problem) : String :=
+def verdict (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hsub : subtermPropertyTest p.rules = true then
-      match decideTool fuel p.rules p.system hwf hsub with
+      match decideTool p.rules p.system hwf hsub with
       | .found Λ =>
         "satisfiable — the system is well formed and has a solution " ++
           "(Tool.sol_of_decideTool), and a standard derivation from its encoding reaches " ++
@@ -249,22 +245,6 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
           "was followed to its end or pruned by the stopping condition, whose completeness " ++
           "is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a " ++
           "resolved system"
-      | .outOfFuel =>
-        -- the decision claims nothing: the bounded search is asked, whose positive answer is
-        -- sound on its own (`Tool.sol_of_searchFirst`)
-        "the decision ran out of fuel — the rewriting oracle ran dry. " ++
-        match searchFirst? fuel depth phases p.rules p.rules (encoded p) with
-        | some Λ =>
-          "The bounded search answers instead: satisfiable — the system has a solution " ++
-            "(Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches " ++
-            "this resolved system:\n" ++ showSystem Λ ++
-            (if h : kindsTest Λ = true then
-              "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_searchFirst):\n" ++
-                showSolution Λ p.rules h
-            else "")
-        | none =>
-          "The bounded search found no resolved system within its bounds (depth and phases) " ++
-            "either, which says nothing about the problem"
     else
       "the rewrite rules lack the subterm property (Definition 2.2): some right-hand side is " ++
         "not a proper subterm of its left-hand side. The procedure assumes it, and " ++
@@ -274,12 +254,13 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
 
-/-- The bounds, which the command line may override: the oracles' fuel, the length of a run of
-pre-resolution steps, and the number of phases. None of the three is a parameter of the *procedure*
-— §4.5 proves it terminates — but each is what an executable needs in place of that proof. -/
+/-- The bounds, which the command line may override: the length of a run of pre-resolution steps
+and the number of phases, within which the S-equivalence mode's scan for a distinguishing equation
+runs. Neither is a parameter of the *procedure* — §4.5 proves it terminates, and the decision and
+the inclusion test run to the end of the space — but each is what the bounded scan needs in place
+of that proof. There is no fuel anywhere: the unifier and the normaliser are well-founded
+recursions. -/
 structure Bounds where
-  /-- The fuel the matcher, the normaliser and the unifier run on. -/
-  fuel : Nat := 200
   /-- The length of a run of pre-resolution or `Discard` steps. -/
   depth : Nat := 6
   /-- The number of phases of a standard derivation. -/
@@ -288,14 +269,12 @@ structure Bounds where
 /-- Reading them off the command line, where they come after the file. -/
 def readBounds : List String → Bounds
   | [] => {}
-  | [f] => { fuel := f.toNat?.getD 200 }
-  | [f, d] => { fuel := f.toNat?.getD 200, depth := d.toNat?.getD 6 }
-  | f :: d :: p :: _ =>
-    { fuel := f.toNat?.getD 200, depth := d.toNat?.getD 6, phases := p.toNat?.getD 3 }
+  | [d] => { depth := d.toNat?.getD 6 }
+  | d :: p :: _ => { depth := d.toNat?.getD 6, phases := p.toNat?.getD 3 }
 
 /-- The entry point. **Two questions**, and the file says which: one system asks satisfiability,
 two separated by a line of dashes ask S-equivalence. The bounds may follow the file:
-`decide-constraints <file> [fuel] [depth] [phases]`. -/
+`decide-constraints <file> [depth] [phases]`. -/
 def main (args : List String) : IO UInt32 := do
   let text ← match args with
     | [] => (← IO.getStdin).readToEnd
@@ -306,8 +285,7 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"input: {e}"
     return 1
   | .ok p =>
-    IO.println (if p.other.isEmpty then verdict b.fuel b.depth b.phases p
-      else equivVerdict b.fuel b.depth b.phases p)
+    IO.println (if p.other.isEmpty then verdict p else equivVerdict b.depth b.phases p)
     return 0
 
 end Tool

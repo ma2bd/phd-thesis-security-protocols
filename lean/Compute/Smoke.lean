@@ -8,6 +8,7 @@ import Compute.Narrow
 import Compute.Search
 import Compute.SubsumeTest
 import Compute.Decomp
+import Compute.LevelTest
 import Procedure.Equations
 import Specification.Handshake
 
@@ -95,12 +96,13 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 #guard_msgs in
 #eval
   let R : RuleList sig var := [eqn₁, eqn₂]
+  let hR : SubtermProperty R.toRules := subtermProperty_of_test rfl
   let a := nmT 1
   let b := nmT 2
-  (decide (normalise R 10 (decT (encT a b) b) = some a),
-   decide (normalise R 10 (encT (decT (encT (decT a b) b) b) b) = some a),
-   decide (convDec? R 10 (decT (encT a b) b) a = some true),
-   decide (convDec? R 10 a b = some false))
+  (decide (normalise R hR (decT (encT a b) b) = a),
+   decide (normalise R hR (encT (decT (encT (decT a b) b) b) b) = a),
+   convDec R hR (decT (encT a b) b) a,
+   !convDec R hR a b)
 
 /-! ## The unifier -/
 
@@ -245,9 +247,10 @@ oracle of layer 1.
   let u : Val sig var Unit () := fun _ => encT x (nmT 1)
   let v : Val sig var Unit () := fun _ => encT (nmT 2) y
   let w : Val sig var Unit () := fun _ => decT (nmT 2) y
-  (search 20 3 1 [] [] ([] : Procedure.XSystem sig var Unit),
-   search 20 3 1 [] [] [Procedure.XItem.eq u v],
-   search 20 3 1 [] [] [Procedure.XItem.eq u w])
+  let hE : SubtermProperty (RuleList.toRules ([] : RuleList sig var)) := subtermProperty_of_test rfl
+  (search 3 1 [] [] hE ([] : Procedure.XSystem sig var Unit),
+   search 3 1 [] [] hE [Procedure.XItem.eq u v],
+   search 3 1 [] [] hE [Procedure.XItem.eq u w])
 
 -- **And the decompositions of a rule's left-hand side enumerate**: `dec(enc(x0,x1),x1)` has three
 -- public cuts — the whole term as one hole, one that descends through `dec`, and one that descends

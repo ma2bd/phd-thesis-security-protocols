@@ -521,7 +521,7 @@ choices those rules leave free — so the step is one the enumerator makes. -/
 theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i₀ : ι)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hRR₀ : R = renClosureInj R₀.toRules)
-    (hsubp : SubtermProperty R) (hterm : Terminating R)
+    (hsubp : SubtermProperty R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
@@ -584,7 +584,8 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
     hdls, hdys, hdzs⟩ :=
     exists_context_data_canon i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
   obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt, hlink⟩ :=
-    exists_context_step_of_data i₀ hsubp hterm hcst hwf hstrat hres htot hsig hrc hlevel hoff
+    exists_context_step_of_data i₀ hsubp (terminating_of_subtermProperty hsubp) hcst hwf hstrat hres
+      htot hsig hrc hlevel hoff
       hsat hRE hsep hsolnorm htoteqn hempty hit hnn hf d hC hCfresh hCrec hCval hrules hmemC
       hCspub hCsred hCsargs hR hproper hmatch hlfresh hrvars hls hnormpars hholes
       (Q := ContextQ d) (fun h₁ h₂ h₃ h₄ => exists_unify_context_fix d h₁ h₂ h₃ h₄)
@@ -916,7 +917,7 @@ and the covering is read at the system itself, the trimming touching only the re
 theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i₀ : ι)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hRR₀ : R = renClosureInj R₀.toRules)
-    (hsub : SubtermProperty R) (hterm : Terminating R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hsub : SubtermProperty R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hfresh : XRulesFresh R Γ) (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
@@ -942,7 +943,7 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
   have hlink₀ : XLinkStep rc Γ rc₀ Γ :=
     xLinkStep_of_agree hagree (fun _ _ _ _ h => List.mem_map.mpr ⟨_, h, rfl⟩) fun _ hp => hp
   obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt, hlink⟩ :=
-    exists_context_step_covered i₀ hvarsR hRR₀ hsub hterm hRvar hfresh hcst hinv.wf hinv.strat
+    exists_context_step_covered i₀ hvarsR hRR₀ hsub hRvar hfresh hcst hinv.wf hinv.strat
       hpre.pre hinv.tot hinv.sigma hrc₀ hinv₀.levels hoff hsat₀ hRE hinv.sep
       (fun υ y t hit' i => normal_of_mem_solFo hsat₀ hinv.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i)
@@ -996,7 +997,7 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
     (hsub : SubtermProperty R₀.toRules)
     (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs)
     (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
-    (hconf : Confluent R₀.toRules) (hterm : Terminating R₀.toRules)
+    (hconf : Confluent R₀.toRules)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
@@ -1006,11 +1007,12 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
       RcOk rc' Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc' lv' Λ ∧
       XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' := by
   obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat', hlink, hinvΛ⟩ :=
-    exists_resolved_of_initial_renClosureInj_cov i₀ hsub hRE hER hconf hterm hRvar hW hwf hsol
+    exists_resolved_of_initial_renClosureInj_cov i₀ hsub hRE hER hconf
+      (terminating_of_subtermProperty hsub) hRvar hW hwf hsol
       (xStdSpec_enum hvarsR)
       (fun _ _ Θ _ hinvΘ hpreΘ hrcΘ hsatΘ hemptyΘ =>
         xContextPhase_covered i₀ hvarsR rfl (subtermProperty_renClosureInj hsub)
-          (terminating_renClosureInj_iff.mpr hterm) (conv_of_mem_renClosureInj hRE)
+          (conv_of_mem_renClosureInj hRE)
           (lhs_ne_var_renClosureInj hRvar)
           (xRulesFresh_renClosureInj_of_subtermProperty hsub Θ) hcst hinvΘ hpreΘ hrcΘ hsatΘ
           hemptyΘ)
@@ -1026,7 +1028,7 @@ theorem exists_resolved_enum_sol {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSy
     (hsub : SubtermProperty R₀.toRules)
     (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs)
     (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
-    (hconf : Confluent R₀.toRules) (hterm : Terminating R₀.toRules)
+    (hconf : Confluent R₀.toRules)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
@@ -1036,7 +1038,7 @@ theorem exists_resolved_enum_sol {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSy
       XSol E (renClosureInj R₀.toRules) false (xSoDom (ofCSystemW W Γ₀))
         (rcW W (rcOfSol Γ₀ θ)) Λ := by
   obtain ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink, -⟩ :=
-    exists_resolved_enum i₀ hvarsR hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+    exists_resolved_enum i₀ hvarsR hsub hRE hER hconf hRvar hcst hW hwf hsol
   exact ⟨Λ, hstd, hres, hlink.xSol (fun _ hp => hp) (xLinked_self _ _ _) hrc' hsat'⟩
 
 end Enumerable

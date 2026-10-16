@@ -343,7 +343,7 @@ section Walk
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-  {E R₀ : RuleList S α} {fuel : Nat} {F : Set (Sigma α)}
+  {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules} {F : Set (Sigma α)}
 
 /-- **A literal chain keeps the parameters and the resolved variables.** -/
 theorem Lit.xKeep_mono : ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Lit E R₀ n Γ Λ →
@@ -429,23 +429,19 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
       ∀ {Γ' Q Λ : XSystem S α ι}, (Γ', Q) ∈ T → Lit E R₀ n Γ' Λ →
         XResolved E.toRules (renClosureInj R₀.toRules) Λ → V ⊆ xKeep Γ' →
         CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ Q →
-        ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e)
-          (ls : Leaves E R₀ fuel x.1 x.2), leavesFrom D E fuel x.1 hinv x.2 hP' = some ls →
-          ∃ y ∈ ls, CarryAt E.toRules (renClosureInj R₀.toRules) V θ y.1.1 y.1.2 := by
+        ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e),
+          ∃ y ∈ leavesFrom D E hsubE x.1 hinv x.2 hP',
+            CarryAt E.toRules (renClosureInj R₀.toRules) V θ y.1.1 y.1.2 := by
   intro n
   induction n with
   | zero =>
     intro T _ Γ' Q Λ hT hlit hres _ hcarry
     cases hlit
-    refine ⟨(Γ', Q), hT, fun hinv hP' ls hls => ?_⟩
-    rw [leavesFrom] at hls
-    split at hls
-    case h_1 =>
-      rw [Option.some.injEq] at hls
-      subst hls
-      exact ⟨_, List.mem_singleton_self _, hcarry⟩
-    case h_2 => exact absurd hls (by simp)
-    case h_3 hres' => exact absurd hres' (resolvedTest?_ne_some_false hconf hres)
+    refine ⟨(Γ', Q), hT, fun hinv hP' => ?_⟩
+    rw [leavesFrom]
+    split
+    case isTrue => exact ⟨_, List.mem_singleton_self _, hcarry⟩
+    case isFalse hres' => exact absurd (test_of_resolved hconf hres.of_renClosureInj) hres'
   | succ n ih =>
     intro T hT Γ' Q Λ hΓ'T hlit hres hV hcarry
     have hinvΓ' : SearchInv R₀ F Γ' := hT.2.1 _ hΓ'T
@@ -461,9 +457,9 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
         (∀ {Γ'' : XSystem S α ι}, Γ'' ∈ discardAll Γ' → ∀ {Λ'' : XSystem S α ι} {ρ'' σ'' : Ren S α},
           Lit E R₀ m Γ'' Λ'' → XRepl (xKeep Γ') ρ'' σ'' Λ'' Λ →
           XEqnTrack Γ' Δ₁ (xRen ρ'' Λ'') Λ →
-          ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e)
-            (ls : Leaves E R₀ fuel x.1 x.2), leavesFrom D E fuel x.1 hinv x.2 hP' = some ls →
-            ∃ y ∈ ls, CarryAt E.toRules (renClosureInj R₀.toRules) V θ y.1.1 y.1.2) → True :=
+          ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e),
+            ∃ y ∈ leavesFrom D E hsubE x.1 hinv x.2 hP',
+              CarryAt E.toRules (renClosureInj R₀.toRules) V θ y.1.1 y.1.2) → True :=
       fun _ _ _ _ _ => trivial
     clear pruned
     cases hlit with
@@ -499,30 +495,21 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
         have hkeepΛ : xKeep Δ₁' ⊆ xKeep Λ := hrest.xKeep_mono
         obtain ⟨x₂, hx₂, hleaf⟩ := ih _ hT' hR hrest hres (hV.trans hkeepΔ₁')
           (hcarry.extendBelow hT' hR hkeepΛ ((hV.trans hkeepΔ₁').trans hkeepΛ))
-        refine ⟨(Γ', Q), hΓ'T, fun hinv hP' ls hls => ?_⟩
-        rw [leavesFrom] at hls
-        split at hls
-        case h_1 hres' =>
+        refine ⟨(Γ', Q), hΓ'T, fun hinv hP' => ?_⟩
+        rw [leavesFrom]
+        split
+        case isTrue hres' =>
           exact absurd (xResolved_renClosureInj (resolved_of_test hconf hres')) hopen.notRes
-        case h_2 => exact absurd hls (by simp)
-        case h_3 =>
-          split at hls
-          case h_2 => exact absurd hls (by simp)
-          case h_1 l₁ l₂ hl₁ _ =>
-            rw [Option.some.injEq] at hls
-            subst hls
-            unfold leavesFour at hl₁
-            obtain ⟨lx, hlx, hsubx⟩ := optFlatMap_eq_some hl₁ hΘ
-            dsimp only at hlx
-            obtain ⟨ly, hly, hsuby⟩ := optFlatMap_eq_some hlx hΔ₁
-            simp only [hsub] at hly
-            obtain ⟨lz, hlz, hsubz⟩ := optFlatMap_eq_some hly hx₂
-            dsimp only at hlz
-            rw [Option.map_eq_some_iff] at hlz
-            obtain ⟨l, hl, rfl⟩ := hlz
-            obtain ⟨y, hy, hcy⟩ := hleaf _ _ l hl
-            obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
-            exact ⟨⟨y.1, hgood⟩, List.mem_append_left _ (hsubx _ (hsuby _ (hsubz _ hmem))), hcy⟩
+        case isFalse =>
+          obtain ⟨y, hy, hcy⟩ := hleaf _ _
+          obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
+          refine ⟨⟨y.1, hgood⟩, List.mem_append_left _ ?_, hcy⟩
+          unfold leavesFour
+          refine mem_depFlatMap_of_mem hΘ ?_
+          dsimp only
+          refine mem_depFlatMap_of_mem hΔ₁ ?_
+          simp only [hsub]
+          exact mem_depFlatMap_of_mem hx₂ hmem
     | @phase₁ _ _ c₁ Θ Δ₁ Δ₁' _ it hopen hΘ hΔ₁ hΔ₁' hrest =>
       have hΘm : Θ ∈ mainSteps R₀ Γ' :=
         mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)
@@ -582,31 +569,21 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
           have hkeepΛ : xKeep Δ₁' ⊆ xKeep Λ := hrest.xKeep_mono
           obtain ⟨x₂, hx₂, hleaf⟩ := ih _ hT' hR hrest hres (hV.trans hkeepΔ₁')
             (hcarry.extendBelow hT' hR hkeepΛ ((hV.trans hkeepΔ₁').trans hkeepΛ))
-          refine ⟨(Γ', Q), hΓ'T, fun hinv hP' ls hls => ?_⟩
-          rw [leavesFrom] at hls
-          split at hls
-          case h_1 hres' =>
+          refine ⟨(Γ', Q), hΓ'T, fun hinv hP' => ?_⟩
+          rw [leavesFrom]
+          split
+          case isTrue hres' =>
             exact absurd (xResolved_renClosureInj (resolved_of_test hconf hres')) hopen.notRes
-          case h_2 => exact absurd hls (by simp)
-          case h_3 =>
-            split at hls
-            case h_2 => exact absurd hls (by simp)
-            case h_1 l₁ l₂ _ hl₂ =>
-              rw [Option.some.injEq] at hls
-              subst hls
-              unfold leavesCtx₁ at hl₂
-              obtain ⟨lx, hlx, hsubx⟩ := optFlatMap_eq_some hl₂ hΘ
-              dsimp only at hlx
-              obtain ⟨ly, hly, hsuby⟩ := optFlatMap_eq_some hlx hΔ₁
-              simp only [hsub, hpol] at hly
-              obtain ⟨lz, hlz, hsubz⟩ := optFlatMap_eq_some hly hx₂
-              dsimp only at hlz
-              rw [Option.map_eq_some_iff] at hlz
-              obtain ⟨l, hl, rfl⟩ := hlz
-              obtain ⟨y, hy, hcy⟩ := hleaf _ _ l hl
-              obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
-              exact ⟨⟨y.1, hgood⟩, List.mem_append_right _ (hsubx _ (hsuby _ (hsubz _ hmem))),
-                hcy⟩
+          case isFalse =>
+            obtain ⟨y, hy, hcy⟩ := hleaf _ _
+            obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
+            refine ⟨⟨y.1, hgood⟩, List.mem_append_right _ ?_, hcy⟩
+            unfold leavesCtx₁
+            refine mem_depFlatMap_of_mem hΘ ?_
+            dsimp only
+            refine mem_depFlatMap_of_mem hΔ₁ ?_
+            simp only [hsub, hpol]
+            exact mem_depFlatMap_of_mem hx₂ hmem
 
 /-- **Completeness of the leaf search, the solution carried**: a derivation the enumerators make
 from the input to a resolved system that an assignment solves, linked to `θ` on the variables the
@@ -626,9 +603,9 @@ theorem exists_leaf_carry (D : TermData R₀ F)
     (hsat : XSatBy E.toRules (renClosureInj R₀.toRules) false rc lv Λ) (hrc : RcOk rc Λ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
-    (hlink : XLinked (xKeep Γ₀) θ rc Λ) {ls : Leaves E R₀ fuel Γ₀ []}
-    (hls : leavesSys D E fuel Γ₀ hok hav hpre htot hpf = some ls) :
-    ∃ x ∈ ls, CarryAt E.toRules (renClosureInj R₀.toRules) (xKeep Γ₀) θ x.1.1 x.1.2 := by
+    (hlink : XLinked (xKeep Γ₀) θ rc Λ) :
+    ∃ x ∈ leavesSys D E hsubE Γ₀ hok hav hpre htot hpf,
+      CarryAt E.toRules (renClosureInj R₀.toRules) (xKeep Γ₀) θ x.1.1 x.1.2 := by
   obtain ⟨Γ₁, hΓ₁, n, Λ', hlit, hren⟩ :=
     exists_lit_of_xStdEnum hstd subset_rfl (XRenEq.refl (xKeep Γ₀) Γ₀)
   have hres' : XResolved E.toRules (renClosureInj R₀.toRules) Λ' :=
@@ -658,14 +635,11 @@ theorem exists_leaf_carry (D : TermData R₀ F)
   obtain ⟨x₂, hx₂, hleaf⟩ :=
     exists_leaf_of_lit D hvarsR hconf hθ n _ hT hR hlit hres' hkeep₁ hcarry₂
   -- and the search's answer at that node holds the leaf
-  unfold leavesSys at hls
-  obtain ⟨lx, hlx, hsubx⟩ := optFlatMap_eq_some hls hx₂
-  dsimp only at hlx
-  rw [Option.map_eq_some_iff] at hlx
-  obtain ⟨l, hl, rfl⟩ := hlx
-  obtain ⟨y, hy, hcy⟩ := hleaf _ _ l hl
+  obtain ⟨y, hy, hcy⟩ := hleaf _ _
   obtain ⟨hgood, hmem⟩ := Leaves.mem_ofRoot ⟨y.2, hy⟩
-  exact ⟨⟨y.1, hgood⟩, hsubx _ hmem, hcy⟩
+  refine ⟨⟨y.1, hgood⟩, ?_, hcy⟩
+  unfold leavesSys
+  exact mem_depFlatMap_of_mem hx₂ hmem
 
 end Walk
 
