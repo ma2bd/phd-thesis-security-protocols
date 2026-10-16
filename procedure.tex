@@ -7883,23 +7883,34 @@ accessibles par les dérivations standard.
   d'unification du pas peut identifier deux variables du système, ce
   qu'aucun couple de $\Nmatch$ ne paie.
 
-  La quatrième composante, elle, ne croît à aucune phase d'un segment.
-  Le nombre de phases raffinantes d'un segment est donc au plus
-  $\nmatch(\Sigma)$, lu au début du segment, augmenté du nombre de
-  phases qui font décroître la cinquième. Par ailleurs $\narr$ et
-  $\cfun$ ne croissent à aucune phase, de sorte qu'une dérivation ne
-  présente qu'au plus $\narr(\Sigma_0)$ et $\cfun(\Sigma_0)$ frontières
-  de segment de ces deux sortes; la seule autre frontière est une
-  décroissance de $\ell$.
+  La quatrième composante, elle, ne croît à aucune phase d'un segment;
+  et la cinquième ne croît pas aux phases qui ne raffinent rien, une
+  telle phase ayant son unificateur qui fixe les variables du système,
+  donc chaque $t_i$ instance de $l_i$ et $\supp(\mu) \subseteq
+  \var(l_1,\ldots,l_n)$. Aux autres phases d'un segment, la cinquième
+  croît d'au plus $|\calR|_{\st}$: les variables des images de
+  l'unificateur sont parmi celles de son problème, et celles du problème
+  sont celles des $t_i$ ---~déjà dans le système~--- et celles des
+  $l_i$, variables du membre gauche d'une règle de $\calR$.
 
-  Restent donc deux quantités à borner en fonction de $\Sigma_0$ et de
-  $\calR$: le nombre de décroissances de $\ell$ et, à l'intérieur d'un
-  segment, le nombre de phases qui font décroître $\nres$. Pour la
-  première, la preuve du lemme~\ref{lem:term_princ} montre qu'une règle
-  $M' \ded r\mu$ ajoutée par \Contextb{1} n'est conservée par la phase
-  de \Discard{} que si elle rend son membre droit visible à un niveau
-  strictement inférieur; il suffirait donc de borner le nombre de nœuds
-  dont le niveau peut ainsi décroître.
+  Un segment présente donc au plus $\nmatch(\Sigma)$ phases qui font
+  décroître la quatrième composante, et au plus $\nres(\Sigma) +
+  \nmatch(\Sigma)\,|\calR|_{\st}$ qui font décroître la cinquième, les
+  deux quantités étant lues au début du segment. Le nombre de ses
+  phases raffinantes est ainsi au plus
+  \[\nmatch(\Sigma) + \nres(\Sigma) +
+  \nmatch(\Sigma)\,|\calR|_{\st}\]
+  sans aucun reste conditionnel. Par ailleurs $\narr$ et $\cfun$ ne
+  croissent à aucune phase, de sorte que les frontières de segment de
+  ces deux sortes sont au plus $\narr(\Sigma_0)$ et $\cfun(\Sigma_0)$.
+
+  Il ne reste donc qu'une quantité à borner en fonction de $\Sigma_0$ et
+  de $\calR$: le nombre de décroissances de $\ell$, c'est-à-dire le
+  nombre de segments. La preuve du lemme~\ref{lem:term_princ} montre
+  qu'une règle $M' \ded r\mu$ ajoutée par \Contextb{1} n'est conservée
+  par la phase de \Discard{} que si elle rend son membre droit visible à
+  un niveau strictement inférieur; il suffirait donc de borner le nombre
+  de nœuds dont le niveau peut ainsi décroître.
   Les nœuds créés par un raffinement --- les sous-termes stricts du
   motif $x\mu$ substitué à une variable $x$ du système --- ne sont pas
   de ceux-là: par stratification (proposition~\ref{prop:inv_strat}),
@@ -7913,12 +7924,9 @@ accessibles par les dérivations standard.
   $\narr(\Sigma_0)$ phases de \Narrowing{}, en nombre au plus
   $|\Sigma_0|^1_{\st} + \narr(\Sigma_0)\,|\calR|_{\st}$, chacun
   disposant d'au plus $k_0+1$ niveaux à perdre; d'où une borne
-  polynomiale sur les règles conservées, et donc sur le nombre de
-  décroissances de $\ell$. La seconde quantité se traiterait de même:
-  $\nres$ ne croît qu'aux pas qui importent les variables d'une règle de
-  réécriture, dont le nombre se ramène à celui des phases de
-  \Narrowing{} et des décroissances de la quatrième composante. Le point
-  à démontrer est l'invariant souligné: les sous-termes d'un motif de
+  polynomiale sur les règles conservées, donc sur le nombre de
+  décroissances de $\ell$, donc sur le nombre de segments, et
+  finalement sur $u$. Le point à démontrer est l'invariant souligné: les sous-termes d'un motif de
   raffinement restent, au cours de la dérivation, déductibles par des
   recettes $\preceq M$ pour toute règle $M \ded t$ qui les mentionne.
   La section~\ref{sec:algo_NP}, qui dépend de la borne, l'énonce
