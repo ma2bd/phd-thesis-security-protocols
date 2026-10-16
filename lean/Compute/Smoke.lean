@@ -116,12 +116,12 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
   let b := nmT 2
   let one : Eqns sig var := [⟨(), encT x y, encT a (fT b)⟩]
   let chain : Eqns sig var := [⟨(), x, y⟩, ⟨(), y, a⟩]
-  (((unify 20 one []).toOption.map fun σ => decide (x.subst σ.toSubst = a)).getD false,
-   ((unify 20 one []).toOption.map fun σ => decide (y.subst σ.toSubst = fT b)).getD false,
-   ((unify 20 chain []).toOption.map fun σ => decide (x.subst σ.toSubst = a)).getD false,
-   (unify 20 [(⟨(), x, fT x⟩ : Rule sig var)] []).toOption.isSome,
-   (unify 20 [(⟨(), encT x x, encT a b⟩ : Rule sig var)] []).toOption.isSome,
-   (unify 20 [(⟨(), decT x b, decT a y⟩ : Rule sig var)] []).toOption.isSome)
+  (((unify one []).toOption.map fun σ => decide (x.subst σ.toSubst = a)).getD false,
+   ((unify one []).toOption.map fun σ => decide (y.subst σ.toSubst = fT b)).getD false,
+   ((unify chain []).toOption.map fun σ => decide (x.subst σ.toSubst = a)).getD false,
+   (unify [(⟨(), x, fT x⟩ : Rule sig var)] []).toOption.isSome,
+   (unify [(⟨(), encT x x, encT a b⟩ : Rule sig var)] []).toOption.isSome,
+   (unify [(⟨(), decT x b, decT a y⟩ : Rule sig var)] []).toOption.isSome)
 
 /-! ## The enumerators -/
 
@@ -150,9 +150,9 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
   let u : Val sig var Unit () := fun _ => encT x (nmT 1)
   let v : Val sig var Unit () := fun _ => encT (nmT 2) y
   let w : Val sig var Unit () := fun _ => decT (nmT 2) y
-  ((stepConstrain 20 [Procedure.XItem.eq u v]).length,
-   ((stepConstrain 20 [Procedure.XItem.eq u v]).head?.map List.length).getD 0,
-   (stepConstrain 20 [Procedure.XItem.eq u w]).length)
+  ((stepConstrain [Procedure.XItem.eq u v]).length,
+   ((stepConstrain [Procedure.XItem.eq u v]).head?.map List.length).getD 0,
+   (stepConstrain [Procedure.XItem.eq u w]).length)
 
 -- **And the third rule's**, which invents variables: a constraint on a public application gives one
 -- step, whose system is the two new constraints and the record; a constraint on a name gives none,
@@ -180,10 +180,10 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
     [.pub w, .know (Term.var w) tG, Procedure.XItem.ded (0 : var ()) tX]
   let nm : Val sig var Unit () := fun _ => nmT 1
   let pub : Val sig var Unit () := fun _ => encT (nmT 1) (nmT 2)
-  ((stepProject 20 Γ).length,
-   ((stepProject 20 Γ).head?.map List.length).getD 0,
-   stepFail 20 [Procedure.XItem.ded (0 : var ()) nm],
-   stepFail 20 [Procedure.XItem.ded (0 : var ()) pub])
+  ((stepProject Γ).length,
+   ((stepProject Γ).head?.map List.length).getD 0,
+   stepFail [Procedure.XItem.ded (0 : var ()) nm],
+   stepFail [Procedure.XItem.ded (0 : var ()) pub])
 
 -- **And the sixth rule's**, the only one that searches the deduction relation rather than testing
 -- it: the second environment rule's value is `f` of the first's, and `f` is public, so the recipe
@@ -225,8 +225,8 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 #eval
   let t : Val sig var Unit () := fun _ => decT (encT (nmT 1) (nmT 2)) (nmT 2)
   let Γ : Procedure.XSystem sig var Unit := [.know (Term.var (2 : var ())) t]
-  ((stepNarrow 20 [eqn₁] Γ).length,
-   ((stepNarrow 20 [eqn₁] Γ).head?.map List.length).getD 0)
+  ((stepNarrow [eqn₁] Γ).length,
+   ((stepNarrow [eqn₁] Γ).head?.map List.length).getD 0)
 
 /-! ## The search
 

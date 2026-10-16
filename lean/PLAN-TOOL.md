@@ -148,8 +148,9 @@ used exactly where the chapter uses them.
 Martelli–Montanari on a list of equations with an accumulator, and the whole of `exists_mgu`'s
 conclusion proved of it (`unify_spec`): a most general — hence idempotent — unifier, §4.1's two
 conventions on its support and its images, finding 89's reading of its images' nodes, and the
-symbols it may use. Plus the two statements `exists_mgu` has no room for: **`fail` is a proof that
-there is no unifier** (`unify_fail`), and **the fuel exists** (`exists_unify`).
+symbols it may use. Plus the one statement `exists_mgu` has no room for: **`fail` is a proof that
+there is no unifier** (`unify_fail`). The recursion is well-founded on §2.2's measure
+(`unifyMeas`), so the unifier always answers and carries no fuel.
 
 Four things worth not rediscovering.
 
@@ -159,9 +160,8 @@ Four things worth not rediscovering.
   The invariant is `Reduced`, with two halves that feed each other: a recorded variable occurs in no
   image, which is what idempotence needs, and in no remaining equation, which is what keeps the next
   elimination from picking a variable already recorded.
-* **The outcome is three-valued.** A `none` meaning both *no unifier* and *out of fuel* makes the
-  failure statement unprovable, since the second says nothing about unifiers. `Answer` has
-  `success`, `fail` and `outOfFuel`, and each gets its own theorem.
+* **The outcome is two-valued.** `Answer` has `success` and `fail`, and `fail` is a proof that
+  there is no unifier (`unify_fail`); there is no *out of fuel*, the recursion being well-founded.
 * **Two of the four conventions are free.** `MguClosed` and the symbol clause are theorems about
   *every* most general unifier (`MguClosed.of_mgu`, `Mgu.eqnOccursOp_of_occurs`), already in the
   development; only `SuppIn` and `ImgIn` are properties of this algorithm, and both come from one
@@ -169,16 +169,25 @@ Four things worth not rediscovering.
 * **The dependent types are confined to two dispatches.** `varSide` finds a variable on one side of
   an equation and forgets which side (the solutions do not mind); `decomp` decomposes an equation
   between two applications, where identifying the head symbols is the file's one cast. With those
-  split off, `unify` is a plain structural recursion on its fuel with usable equations.
+  split off, `unify` is a well-founded recursion on `unifyMeas` — the dependent `match _hv :
+  varSide …` and `if _hmem : …` hand the decreasing proofs their hypotheses — with its equations
+  (`unify_varSide`, `unify_decomp`, `unify_drop`, `unify_occurs`, `unify_elim`, `unify_clash`) and
+  its induction principle (`unify_rec`) proved once and used by every lemma after.
 
-The measure is §2.2's own — the number of distinct variables, then the total size — so the
-development's three measure lemmas (`card_eqnVars_lt_of_elim`, `eqnVars_decompose_subset`,
-`eqnSize_decompose_lt`) are reused verbatim; only the bridge from `varSide` and `decomp` to the
-shapes they are stated at is new. **A concrete fuel bound would have to be exponential**: this is
-the textbook algorithm, whose output can be exponentially larger than its input without sharing
-(`x₁ ≐ f(x₀,x₀), x₂ ≐ f(x₁,x₁), …`), so the fuel stays a parameter and `exists_unify` is the honest
-statement. Anything polynomial — §4.6's bounds, finding 120 — needs the dag representation, not
-this.
+The measure is §2.2's own — the number of distinct variables, then the total size, under
+`Prod.Lex` (`unifyMeas`) — so the development's three measure lemmas (`card_eqnVars_lt_of_elim`,
+`eqnVars_decompose_subset`, `eqnSize_decompose_lt`) are the decreasing proofs verbatim
+(`unifyMeas_elim`, `unifyMeas_decomp`, `unifyMeas_drop`); only the bridge from `varSide` and
+`decomp` to the shapes they are stated at is new. The unifier was fuelled first (`unifyT`,
+`fuelOf`, `unify_mono`, with `exists_unify` saying some fuel answers), and on 15 October 2026 the
+fuel left it and with it the whole enumeration layer — `constrainAt`, `projectOne`, `narrowOne`,
+the two `Context` enumerators, `preSteps`, `mainSteps`, `preSat`, `discardTree`, `policyTree`,
+`Lit`, `XStdEnum` and their coverings carry none, and the fuel-monotonicity block of
+`Compute/Prune.lean` and the `∃ N, ∀ fuel ≥ N` bookkeeping of `Compute/Enum.lean` are gone. A
+concrete bound would have been exponential — this is the textbook algorithm, whose output can be
+exponentially larger than its input without sharing (`x₁ ≐ f(x₀,x₀), x₂ ≐ f(x₁,x₁), …`) — and
+well-founded recursion needs none. Anything polynomial — §4.6's bounds, finding 120 — needs the dag
+representation, not this.
 
 ### 3 · `Compute/Steps.lean` — ten enumerators — **eight done**
 `stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
@@ -556,8 +565,7 @@ What is **not** done, and why.
   **And the construction is being re-run at those two choices**, which is what `Compute/Enum.lean`
   is. §4.4's cases read their unifier at an abstract `exists_mgu`; the computable twin is
   `exists_unify_of_isubst_eq`, which answers with §2.2's algorithm's own records — the same support,
-  the same order, the same orientation — at every fuel above the one termination gives
-  (`unify_mono` making the fuel a bound). `Constrain`'s case and `Narrowing`'s are split at their
+  the same order, the same orientation. `Constrain`'s case and `Narrowing`'s are split at their
   choices (`exists_constrain_of_unifier`, `exists_narrowing_of_unifier`) and re-run
   (`exists_constrain_covered_of_not_resolved`, `exists_narrowing_covered_of_redex`); `Relate`'s
   needs nothing, inventing no list.
@@ -593,7 +601,7 @@ What is **not** done, and why.
   `exists_resolved_of_cases_cov`, discharged by `xContextPhase_covered` over
   `exists_context_step_covered`. The conclusion is `exists_resolved_enum`: **an initial system with
   a solution admits a resolved system reachable from it by a standard derivation the enumerators
-  make**, at every fuel from some point on. `henum` is gone.
+  make** (`XStdEnum`). `henum` is gone.
 
   What is left of completeness is the bound on a standard derivation's *length*, which is
   finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the
@@ -640,9 +648,9 @@ rests on **nothing beyond the chapter's own hypotheses about `ℛ`**. The deriva
 builds is one the enumerators make (`exists_resolved_enum`), so every choice the ten rules leave
 free is settled the enumeration's way: the record list each of the six rules that unify keeps is
 §2.2's own answer (finding 140), the decomposition the two `Context` rules read is the one
-`decompList` lists, and the cut their block goes at is one of `cuts` (finding 141). The two fuels
-are reconciled by taking the larger: `exists_resolvedTest` settles the test at the resolved
-endpoint and `resolvedTest?_mono` carries that verdict up. Getting there needed the bridge soundness
+`decompList` lists, and the cut their block goes at is one of `cuts` (finding 141). The fuel is the
+oracle's alone: `exists_resolvedTest` settles the test at the resolved endpoint and
+`resolvedTest?_mono` carries that verdict up; the enumerators read none. Getting there needed the bridge soundness
 already crosses, read the other way — `stdReach` is what the statements are about and `stdFind?` is
 what runs, so each `Find` function returning `none` has to say that nothing it reached passes the
 test (`discardFind?_eq_none`, `phaseFind?_eq_none`, `stdFind?_eq_none`, composing into
@@ -835,13 +843,11 @@ it is for.
 
 **The verdict is three-valued**, and that is forced rather than chosen. The oracle runs on fuel
 that no tool can bound — a normalisation under a terminating `ℛ` has a length, not a computable
-one — and today an enumerator that runs out of fuel **silently drops** the step
-(`narrowOne_outOfFuel`, `constrainAt_outOfFuel`, `projectOne_outOfFuel` are all read as `[]`). So
-`notFound` can mean *unsatisfiable* only when no enumerator ran dry anywhere in the tree, and the
-search has to say which: `found Λ | unsat | outOfFuel`. The three theorems are then `found → Sol`
-(soundness, in hand), `unsat → ¬ Sol` (the new one), and `Sol → ∀ fuel ≥ N, ≠ unsat` together
-with `∃ fuel, ≠ outOfFuel` (completeness, from `exists_resolved_enum` at the fuel `StdEnumN`
-gives).
+one — so the resolvedness test can run dry, and the search has to say so: `found Λ | unsat |
+outOfFuel`. (The enumerators themselves read no fuel: the unifier is a well-founded recursion, so
+no step is ever dropped — layer 2.) The three theorems are then `found → Sol` (soundness, in
+hand), `unsat → ¬ Sol` (the new one), and `Sol → ≠ unsat` together with `∃ fuel, ≠ outOfFuel`
+(completeness, from `exists_resolved_enum`).
 
 **6a · The stopping condition, decided (`Compute/SubsumeTest.lean`) — done.** `hstop` is spent at exactly
 two systems per phase, read off the per-rule lemmas: the pre-resolved system `Δ` the pre-run ends at
@@ -868,7 +874,7 @@ record matches only a record with the same value).
 **6b · Completeness survives the pruning, by `lem:comp_std` — done** (`Compute/Prune.lean`,
 `Tool.not_sol_of_decideTool_unsat`). What the decision owes is `unsat → ¬ Sol`, and what was in
 hand was `exists_resolved_enum`: a solution yields an
-enumerated standard derivation `XStdEnum fuel R₀ Γ₀ Λ` to a resolved `Λ` — each main step and
+enumerated standard derivation `XStdEnum E R₀ Γ₀ Λ` to a resolved `Λ` — each main step and
 each pre-resolution step covered by the enumerators *up to a renaming* (`MainCovered`,
 `PreCovered`), the `Discard` runs literal. The search explores exactly those derivations, except
 that it **prunes** a phase whose pre-resolved system `Δ` the phase's source `Γ` subsumes (and a
@@ -885,17 +891,17 @@ after sizing the alternatives:
 * The **replay route**, the thesis' own (`prop:syst_equiv_sub` (6), `xReplays_xSubsumes`), at the
   level of the enumerators. Three pieces. (i) **Literal chains**: an `XStdEnum` derivation is
   carried along the renamings its coverings allow into one whose steps are *the enumerators'
-  own* — `Θ ∈ mainSteps fuel R₀ Γ`, `Δ ∈ preSteps fuel Θ`, `Δ' ∈ stepDiscard Δ` — which is what
+  own* — `Θ ∈ mainSteps R₀ Γ`, `Δ ∈ preSteps Θ`, `Δ' ∈ stepDiscard Δ` — which is what
   `stdReach_complete` already does phase by phase; the chain is read front to back, as the search
   recurses, with the `Discard` run of a phase folded into the start of the next
   (`decideFrom` searches every end of `discardAll`). (ii) **Replay of a literal step under
-  subsumption**, one lemma per enumerator: `XSubsumes Γ Δ → Θ ∈ stepX fuel Δ → ∃ Θ⁺ ∈ stepX fuel Γ,
+  subsumption**, one lemma per enumerator: `XSubsumes Γ Δ → Θ ∈ stepX Δ → ∃ Θ⁺ ∈ stepX Γ,
   XSubsumes Θ⁺ Θ`. The content is that each enumerator reads the non-slack items — the split it
   fires at (`exists_split_cons_of_dropSlack`), the rules a `Context` step chooses
   (`choiceList`), the cuts (`zoneCuts`, levels being non-slack) — and that its guards are
   **monotone** in the slack items: a name is fresh for `Γ` if fresh for `Δ` (`xVars Γ ⊆ xVars Δ`
   up to the renaming), the records' variables to avoid are fewer, the unification problem is the
-  same so `unifyT` answers the same (`unify_ren` for the renamed copy). `Narrowing` reads the
+  same so `unify` answers the same (`unify_ren` for the renamed copy). `Narrowing` reads the
   normality conditions too (`xStList` runs over `measVals`, norms included), so its redex may sit in
   a slack item the subsumed side lacks; `xMainStep_narrowing_subN` shows the step still replays,
   and the enumerator lemma has to say the same. (iii) **The induction**: on the number of phases
@@ -911,12 +917,10 @@ after sizing the alternatives:
   both verdicts differ from `unsat`.
 
 That is how it was built, with three adjustments the building found. (i) The literal chain `Lit`
-is read off `XStdEnum` at *any* renaming of its start (`exists_lit_of_xStdEnum`), the enumerators
-not reading the fuel (`mainSteps_fuel`, `preSteps_fuel`: `unifyT` always answers, so a step
-listed at one fuel is listed at every fuel — which is also what lets the search run at its own fuel
-on a derivation `StdEnumN` gives from some fuel on). (ii) The per-rule replay is stated with
+is read off `XStdEnum` at *any* renaming of its start (`exists_lit_of_xStdEnum`); the enumerators
+read no fuel, so nothing reconciles the search's with the derivation's. (ii) The per-rule replay is stated with
 `XSubN` — subsumption with the renaming taken out — and concludes a *covering* rather than a
-literal step: `XSubN Γ Δ → Θ ∈ stepX fuel Δ → ∃ Θ', MainCovered fuel R₀ Γ Θ' ∧ XSubN Θ' Θ`, the
+literal step: `XSubN Γ Δ → Θ ∈ stepX Δ → ∃ Θ', MainCovered R₀ Γ Θ' ∧ XSubN Θ' Θ`, the
 covering theorems of `Compute/Complete.lean` read at the enumerator's own data transported along
 the split (`XSubN.split_cons`, `XSubN.split_append`), its tests being freshness conditions that
 only get easier at the poorer system; the renaming is then taken out by the covering's quantifier
@@ -924,8 +928,8 @@ only get easier at the poorer system; the renaming is then taken out by the cove
 `preSteps_subsumes`). The two `Context` rules
 replay through their premise bundles (`XContext₂Prem.subN`, `XContext₁Prem.subN`, mirroring
 `xMainStep_context₁_subN` field by field) and the coverings `contextCov₂_of_prem`,
-`contextCov₁_of_prem`, whose `ContextQ` the unifier's answer supplies from the fuel it spent on
-(`contextQ_of_unifyT`, `unify_mono`) and whose zone condition reads levels the slack does not
+`contextCov₁_of_prem`, whose `ContextQ` the unifier's answer supplies
+(`contextQ_of_unify`) and whose zone condition reads levels the slack does not
 change (`nPars_xDropSlack`, `zone_of_dropSlack`); `Discard` is enumerated on the nose and needs no
 covering (`xDiscardStep_subN`, `xDiscardStep_ren`). (iii) The resolved end's test is excluded from
 answering `false` directly (`resolvedTest?_ne_some_false`: a disequality the oracle settles

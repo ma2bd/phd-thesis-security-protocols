@@ -246,11 +246,11 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 `Context-1` phase pruned at its pre-resolved end, that end's equations `z` has not; for a
 `Context-1` phase pruned at the cut, the equations of every system the clause's first `Discard` can
 leave that `z` has not — the recorded equation among them. -/
-def prunedExtras (fuel : Nat) (R₀ : RuleList S α) (z : XSystem S α ι) : XSystem S α ι :=
-  ((mainSteps₄ fuel R₀ z).flatMap fun Θ =>
-    (preSat fuel Θ).flatMap fun Δ₁ => if subNTest z Δ₁ then eqnsNotIn Δ₁ z else []) ++
-  (stepContext₁Data fuel R₀ z).flatMap fun x =>
-    (preSat fuel x.2.2).flatMap fun Δ₁ =>
+def prunedExtras (R₀ : RuleList S α) (z : XSystem S α ι) : XSystem S α ι :=
+  ((mainSteps₄ R₀ z).flatMap fun Θ =>
+    (preSat Θ).flatMap fun Δ₁ => if subNTest z Δ₁ then eqnsNotIn Δ₁ z else []) ++
+  (stepContext₁Data R₀ z).flatMap fun x =>
+    (preSat x.2.2).flatMap fun Δ₁ =>
       (if subNTest z Δ₁ then eqnsNotIn Δ₁ z else []) ++
       match policyCut (xFrameList x.1).length Δ₁ with
       | some (Λ₁, jt, Λ₂) =>
@@ -258,28 +258,28 @@ def prunedExtras (fuel : Nat) (R₀ : RuleList S α) (z : XSystem S α ι) : XSy
         else []
       | none => []
 
-theorem mem_prunedExtras_of_pruned₄ {fuel : Nat} {R₀ : RuleList S α} {z Θ Δ₁ : XSystem S α ι}
-    (hΘ : Θ ∈ mainSteps₄ fuel R₀ z) (hΔ : Δ₁ ∈ preSat fuel Θ) (hsub : subNTest z Δ₁ = true)
-    {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₁ z) : e ∈ prunedExtras fuel R₀ z := by
+theorem mem_prunedExtras_of_pruned₄ {R₀ : RuleList S α} {z Θ Δ₁ : XSystem S α ι}
+    (hΘ : Θ ∈ mainSteps₄ R₀ z) (hΔ : Δ₁ ∈ preSat Θ) (hsub : subNTest z Δ₁ = true)
+    {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₁ z) : e ∈ prunedExtras R₀ z := by
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨Θ, hΘ, List.mem_flatMap.mpr ⟨Δ₁, hΔ, ?_⟩⟩)
   simp only [hsub, ↓reduceIte]
   exact he
 
-theorem mem_prunedExtras_of_pruned₁ {fuel : Nat} {R₀ : RuleList S α} {z c₁ Θ Δ₁ : XSystem S α ι}
-    {it : XItem S α ι} (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ z) (hΔ : Δ₁ ∈ preSat fuel Θ)
+theorem mem_prunedExtras_of_pruned₁ {R₀ : RuleList S α} {z c₁ Θ Δ₁ : XSystem S α ι}
+    {it : XItem S α ι} (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ preSat Θ)
     (hsub : subNTest z Δ₁ = true) {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₁ z) :
-    e ∈ prunedExtras fuel R₀ z := by
+    e ∈ prunedExtras R₀ z := by
   refine List.mem_append_right _ (List.mem_flatMap.mpr
     ⟨(c₁, it, Θ), hΘ, List.mem_flatMap.mpr ⟨Δ₁, hΔ, List.mem_append_left _ ?_⟩⟩)
   simp only [hsub, ↓reduceIte]
   exact he
 
-theorem mem_prunedExtras_of_cut {fuel : Nat} {R₀ : RuleList S α}
+theorem mem_prunedExtras_of_cut {R₀ : RuleList S α}
     {z c₁ Θ Δ₁ Λ₁ Λ₂ Δ₂ : XSystem S α ι} {it jt : XItem S α ι}
-    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ z) (hΔ : Δ₁ ∈ preSat fuel Θ)
+    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ preSat Θ)
     (hpc : policyCut (xFrameList c₁).length Δ₁ = some (Λ₁, jt, Λ₂))
     (hsub : subNTest z (Λ₁ ++ Λ₂) = true) (hΔ₂ : Δ₂ ∈ discardAt Λ₁ jt Λ₂) {e : XItem S α ι}
-    (he : e ∈ eqnsNotIn Δ₂ z) : e ∈ prunedExtras fuel R₀ z := by
+    (he : e ∈ eqnsNotIn Δ₂ z) : e ∈ prunedExtras R₀ z := by
   refine List.mem_append_right _ (List.mem_flatMap.mpr
     ⟨(c₁, it, Θ), hΘ, List.mem_flatMap.mpr ⟨Δ₁, hΔ, List.mem_append_right _ ?_⟩⟩)
   simp only
@@ -352,9 +352,9 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
   [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
 
-theorem measT_lt_of_mainSteps₄N (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ Δ' : XSystem S α ι}
-    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ fuel R₀ Γ) (hknow : xKnowSize Θ ≤ xKnowSize Γ)
-    (hΔ : Δ ∈ preSat fuel Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subNTest Γ Δ = false) :
+theorem measT_lt_of_mainSteps₄N (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hknow : xKnowSize Θ ≤ xKnowSize Γ)
+    (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subNTest Γ Δ = false) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
@@ -366,9 +366,9 @@ theorem measT_lt_of_mainSteps₄N (D : TermData R₀ F) {fuel : Nat} {Γ Θ Δ �
   rw [← subNTest_iff, hstop] at hsub
   exact Bool.false_ne_true hsub
 
-theorem measT_lt_of_context₁DataN (D : TermData R₀ F) {fuel : Nat} {Γ c₁ Θ Δ Δ' : XSystem S α ι}
-    {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data fuel R₀ Γ)
-    (hΔ : Δ ∈ preSat fuel Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
+theorem measT_lt_of_context₁DataN (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι}
+    {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ)
+    (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
     (hstop : subNTest Γ Δ = false)
     (hpol : policyPruneN Γ (xFrameList c₁).length Δ = false) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
@@ -432,10 +432,10 @@ theorem oldOrMinted_trans {Γ Θ Δ : XSystem S α ι} (h₁ : ∀ p ∈ xVars �
     (h₂ : ∀ p ∈ xVars Δ, OldOrMinted Θ p) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := fun p hp =>
   (h₂ p hp).elim (fun h => h₁ p h) fun h => Or.inr h
 
-theorem preSat_names {fuel : Nat} : ∀ {Θ Δ : XSystem S α ι}, Δ ∈ preSat fuel Θ →
+theorem preSat_names : ∀ {Θ Δ : XSystem S α ι}, Δ ∈ preSat Θ →
     ∀ p ∈ xVars Δ, OldOrMinted Θ p := by
   intro Θ
-  refine preSat.induct fuel (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat fuel Θ →
+  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat Θ →
     ∀ p ∈ xVars Δ, OldOrMinted Θ p) ?_ Θ
   intro Θ ih Δ h
   rw [preSat, List.mem_append, List.mem_flatMap] at h
@@ -486,8 +486,8 @@ theorem PendTwin.prefix {Γ₀ Γ Λ : XSystem S α ι} (h : XStdStar (renClosur
 /-- **The twin of an equation a pruning at `z` contributed**: the pre-resolved end of the pruned
 phase, or — for a `Context-1` phase pruned at the cut — the system the clause's first `Discard`
 leaves, which `z` subsumes too, the rule it removes being replaced by an equation. -/
-theorem exists_twin_of_mem_prunedExtras {fuel : Nat} {z : XSystem S α ι} (hinv : SearchInv R₀ F z)
-    {e : XItem S α ι} (he : e ∈ prunedExtras fuel R₀ z) :
+theorem exists_twin_of_mem_prunedExtras {z : XSystem S α ι} (hinv : SearchInv R₀ F z)
+    {e : XItem S α ι} (he : e ∈ prunedExtras R₀ z) :
     ∃ Δ₁ : XSystem S α ι, XStdStar (renClosureInj R₀.toRules) z Δ₁ ∧ XSubN z Δ₁ ∧ e ∈ Δ₁ ∧
       ∀ p ∈ xVars Δ₁, OldOrMinted z p := by
   rw [prunedExtras, List.mem_append] at he
@@ -538,8 +538,8 @@ theorem exists_twin_of_mem_prunedExtras {fuel : Nat} {z : XSystem S α ι} (hinv
 
 /-- **The equations a pruning at a node contributes are legal there**, each pruned system being
 well formed. -/
-theorem pendOk_prunedExtras_of_inv {fuel : Nat} {z : XSystem S α ι} (hinv : SearchInv R₀ F z) :
-    ∀ e ∈ prunedExtras fuel R₀ z, PendOk z e := by
+theorem pendOk_prunedExtras_of_inv {z : XSystem S α ι} (hinv : SearchInv R₀ F z) :
+    ∀ e ∈ prunedExtras R₀ z, PendOk z e := by
   intro e he
   rw [prunedExtras, List.mem_append] at he
   rcases he with he | he
@@ -593,21 +593,21 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 the inherited ones, then what the phases pruned at every system on the path to it would have
 added, the system itself included. The systems are `discardAll`'s; a system reached by two paths
 is listed twice, with two lists. -/
-def discardTree (fuel : Nat) (R₀ : RuleList S α) (P : XSystem S α ι) (Δ : XSystem S α ι) :
+def discardTree (R₀ : RuleList S α) (P : XSystem S α ι) (Δ : XSystem S α ι) :
     List (XSystem S α ι × XSystem S α ι) :=
-  (Δ, P ++ prunedExtras fuel R₀ Δ) ::
-    (stepDiscard Δ).attach.flatMap fun x => discardTree fuel R₀ (P ++ prunedExtras fuel R₀ Δ) x.1
+  (Δ, P ++ prunedExtras R₀ Δ) ::
+    (stepDiscard Δ).attach.flatMap fun x => discardTree R₀ (P ++ prunedExtras R₀ Δ) x.1
 termination_by prioMeas Δ
 decreasing_by exact prioMeas_lt_of_xPrioStep (stepDiscard_sound x.2)
 
-variable {fuel : Nat} {R₀ : RuleList S α}
+variable {R₀ : RuleList S α}
 
 theorem mem_discardAll_of_mem_discardTree :
     ∀ {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι},
-      x ∈ discardTree fuel R₀ P Δ → x.1 ∈ discardAll Δ := by
+      x ∈ discardTree R₀ P Δ → x.1 ∈ discardAll Δ := by
   intro P Δ
-  refine discardTree.induct fuel R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
-    x ∈ discardTree fuel R₀ P Δ → x.1 ∈ discardAll Δ) ?_ P Δ
+  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
+    x ∈ discardTree R₀ P Δ → x.1 ∈ discardAll Δ) ?_ P Δ
   intro P Δ ih x h
   rw [discardTree, List.mem_cons, List.mem_flatMap] at h
   rcases h with rfl | ⟨y, -, h⟩
@@ -617,14 +617,14 @@ theorem mem_discardAll_of_mem_discardTree :
 /-- **What a node's list holds**: the inherited equations, and what the phases pruned at the node
 or at a system above it on its run would have added. -/
 theorem mem_of_mem_discardTree : ∀ {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι},
-    x ∈ discardTree fuel R₀ P Δ → (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras fuel R₀ x.1, e ∈ x.2) ∧
+    x ∈ discardTree R₀ P Δ → (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras R₀ x.1, e ∈ x.2) ∧
       ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
-        e ∈ prunedExtras fuel R₀ z' := by
+        e ∈ prunedExtras R₀ z' := by
   intro P Δ
-  refine discardTree.induct fuel R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
-    x ∈ discardTree fuel R₀ P Δ → (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras fuel R₀ x.1, e ∈ x.2) ∧
+  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
+    x ∈ discardTree R₀ P Δ → (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras R₀ x.1, e ∈ x.2) ∧
       ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
-        e ∈ prunedExtras fuel R₀ z') ?_ P Δ
+        e ∈ prunedExtras R₀ z') ?_ P Δ
   intro P Δ ih x h
   rw [discardTree, List.mem_cons, List.mem_flatMap] at h
   rcases h with rfl | ⟨y, -, h⟩
@@ -647,19 +647,19 @@ theorem mem_of_mem_discardTree : ∀ {P Δ : XSystem S α ι} {x : XSystem S α 
 path to it adds. -/
 theorem exists_mem_discardTree_of_mem_discardAll : ∀ {Δ z : XSystem S α ι}, z ∈ discardAll Δ →
     ∀ P : XSystem S α ι, ∃ R : XSystem S α ι,
-      (z, (P ++ prunedExtras fuel R₀ Δ) ++ R) ∈ discardTree fuel R₀ P Δ := by
+      (z, (P ++ prunedExtras R₀ Δ) ++ R) ∈ discardTree R₀ P Δ := by
   intro Δ
   refine discardAll.induct (fun Δ => ∀ {z : XSystem S α ι}, z ∈ discardAll Δ →
     ∀ P : XSystem S α ι, ∃ R : XSystem S α ι,
-      (z, (P ++ prunedExtras fuel R₀ Δ) ++ R) ∈ discardTree fuel R₀ P Δ) ?_ Δ
+      (z, (P ++ prunedExtras R₀ Δ) ++ R) ∈ discardTree R₀ P Δ) ?_ Δ
   intro Δ ih z h P
   rw [discardAll, List.mem_cons, List.mem_flatMap] at h
   rcases h with rfl | ⟨x, hx, h⟩
   · refine ⟨[], ?_⟩
     rw [List.append_nil, discardTree]
     exact List.mem_cons_self ..
-  · obtain ⟨R', hR'⟩ := ih x h (P ++ prunedExtras fuel R₀ Δ)
-    refine ⟨prunedExtras fuel R₀ x.1 ++ R', ?_⟩
+  · obtain ⟨R', hR'⟩ := ih x h (P ++ prunedExtras R₀ Δ)
+    refine ⟨prunedExtras R₀ x.1 ++ R', ?_⟩
     rw [discardTree, List.mem_cons, List.mem_flatMap]
     refine Or.inr ⟨x, hx, ?_⟩
     rwa [← List.append_assoc]
@@ -667,12 +667,12 @@ theorem exists_mem_discardTree_of_mem_discardAll : ∀ {Δ z : XSystem S α ι},
 /-- **And below a node, every system its `Discard` runs reach is a node**, with a list extending the
 node's. -/
 theorem exists_mem_discardTree_below : ∀ {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι},
-    x ∈ discardTree fuel R₀ P Δ → ∀ {z'' : XSystem S α ι}, z'' ∈ discardAll x.1 →
-      ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ discardTree fuel R₀ P Δ := by
+    x ∈ discardTree R₀ P Δ → ∀ {z'' : XSystem S α ι}, z'' ∈ discardAll x.1 →
+      ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ discardTree R₀ P Δ := by
   intro P Δ
-  refine discardTree.induct fuel R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
-    x ∈ discardTree fuel R₀ P Δ → ∀ {z'' : XSystem S α ι}, z'' ∈ discardAll x.1 →
-      ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ discardTree fuel R₀ P Δ) ?_ P Δ
+  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
+    x ∈ discardTree R₀ P Δ → ∀ {z'' : XSystem S α ι}, z'' ∈ discardAll x.1 →
+      ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ discardTree R₀ P Δ) ?_ P Δ
   intro P Δ ih x h z'' hz''
   rw [discardTree, List.mem_cons, List.mem_flatMap] at h
   rcases h with rfl | ⟨y, hy, h⟩
@@ -684,16 +684,16 @@ theorem exists_mem_discardTree_below : ∀ {P Δ : XSystem S α ι} {x : XSystem
 
 /-- **The `Discard` runs respecting clause (3) at cut `k`, with their pending equations**: through a
 first step at the rule the clause names when there is one, any run otherwise. -/
-def policyTree (fuel : Nat) (R₀ : RuleList S α) (k : Nat) (P : XSystem S α ι)
+def policyTree (R₀ : RuleList S α) (k : Nat) (P : XSystem S α ι)
     (Δ : XSystem S α ι) : List (XSystem S α ι × XSystem S α ι) :=
   match policyCut k Δ with
-  | some (Λ₁, jt, Λ₂) => (discardAt Λ₁ jt Λ₂).flatMap (discardTree fuel R₀ P)
-  | none => discardTree fuel R₀ P Δ
+  | some (Λ₁, jt, Λ₂) => (discardAt Λ₁ jt Λ₂).flatMap (discardTree R₀ P)
+  | none => discardTree R₀ P Δ
 
 variable {k : Nat}
 
 theorem mem_policyAll_of_mem_policyTree {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι}
-    (h : x ∈ policyTree fuel R₀ k P Δ) : x.1 ∈ policyAll k Δ := by
+    (h : x ∈ policyTree R₀ k P Δ) : x.1 ∈ policyAll k Δ := by
   unfold policyTree at h
   unfold policyAll
   split at h
@@ -706,10 +706,10 @@ theorem mem_policyAll_of_mem_policyTree {P Δ : XSystem S α ι} {x : XSystem S 
     exact mem_discardAll_of_mem_discardTree h
 
 theorem mem_of_mem_policyTree {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι}
-    (h : x ∈ policyTree fuel R₀ k P Δ) :
-    (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras fuel R₀ x.1, e ∈ x.2) ∧
+    (h : x ∈ policyTree R₀ k P Δ) :
+    (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras R₀ x.1, e ∈ x.2) ∧
       ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ policyAll k Δ, x.1 ∈ discardAll z' ∧
-        e ∈ prunedExtras fuel R₀ z' := by
+        e ∈ prunedExtras R₀ z' := by
   unfold policyTree at h
   unfold policyAll
   split at h
@@ -726,7 +726,7 @@ theorem mem_of_mem_policyTree {P Δ : XSystem S α ι} {x : XSystem S α ι × X
     exact mem_of_mem_discardTree h
 
 theorem exists_mem_policyTree_of_mem_policyAll {Δ z : XSystem S α ι} (hz : z ∈ policyAll k Δ)
-    (P : XSystem S α ι) : ∃ R : XSystem S α ι, (z, P ++ R) ∈ policyTree fuel R₀ k P Δ := by
+    (P : XSystem S α ι) : ∃ R : XSystem S α ι, (z, P ++ R) ∈ policyTree R₀ k P Δ := by
   unfold policyAll at hz
   unfold policyTree
   split at hz
@@ -743,8 +743,8 @@ theorem exists_mem_policyTree_of_mem_policyAll {Δ z : XSystem S α ι} (hz : z 
     exact ⟨_, hR⟩
 
 theorem exists_mem_policyTree_below {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι}
-    (h : x ∈ policyTree fuel R₀ k P Δ) {z'' : XSystem S α ι} (hz'' : z'' ∈ discardAll x.1) :
-    ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ policyTree fuel R₀ k P Δ := by
+    (h : x ∈ policyTree R₀ k P Δ) {z'' : XSystem S α ι} (hz'' : z'' ∈ discardAll x.1) :
+    ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ policyTree R₀ k P Δ := by
   unfold policyTree at h ⊢
   split at h
   case h_1 Λ₁ jt Λ₂ hpc =>
@@ -761,7 +761,7 @@ section TreeOk
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-  {fuel : Nat} {R₀ : RuleList S α} {F : Set (Sigma α)}
+  {R₀ : RuleList S α} {F : Set (Sigma α)}
 
 omit [Fresh S α] in
 /-- **The invariant at each end of a `Discard` run.** -/
@@ -776,7 +776,7 @@ start and the run keeps the variables, the others are legal at the node they wer
 is above. -/
 theorem pendOk_of_mem_discardTree {P Δ : XSystem S α ι}
     (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') (hP : ∀ e ∈ P, PendOk Δ e)
-    {x : XSystem S α ι × XSystem S α ι} (hx : x ∈ discardTree fuel R₀ P Δ) :
+    {x : XSystem S α ι × XSystem S α ι} (hx : x ∈ discardTree R₀ P Δ) :
     ∀ e ∈ x.2, PendOk x.1 e := by
   intro e he
   rcases (mem_of_mem_discardTree hx).2.2 e he with he | ⟨z', hz', hxz', he⟩
@@ -787,7 +787,7 @@ theorem pendOk_of_mem_discardTree {P Δ : XSystem S α ι}
 
 theorem pendOk_of_mem_policyTree {k : Nat} {P Δ : XSystem S α ι}
     (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') (hP : ∀ e ∈ P, PendOk Δ e)
-    {x : XSystem S α ι × XSystem S α ι} (hx : x ∈ policyTree fuel R₀ k P Δ) :
+    {x : XSystem S α ι × XSystem S α ι} (hx : x ∈ policyTree R₀ k P Δ) :
     ∀ e ∈ x.2, PendOk x.1 e := by
   intro e he
   rcases (mem_of_mem_policyTree hx).2.2 e he with he | ⟨z', hz', hxz', he⟩
@@ -826,7 +826,7 @@ def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hpre : XPreResolved Γ)
     (hres : XPreResolved Δ) (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') {P : XSystem S α ι}
     {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Δ)
     (hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
-      e ∈ prunedExtras fuel R₀ z')
+      e ∈ prunedExtras R₀ z')
     (l : Leaves E R₀ fuel x.1 x.2) : Leaves E R₀ fuel Γ P :=
   l.map fun y => ⟨y.1, ⟨⟨(XStdStar.phase (.refl Γ) hpre hstep hrun hres
       (discardAll_sound hx)).trans y.2.1.1, y.2.1.2⟩, fun e he => ⟨(y.2.2 e he).1, by
@@ -834,7 +834,7 @@ def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hpre : XPreResolved Γ)
     · rcases hcases e hmem with hP | ⟨z', hz', hxz', he'⟩
       · exact Or.inl hP
       · obtain ⟨Δ₁, hzΔ, hsub, heΔ, hnames⟩ :=
-          exists_twin_of_mem_prunedExtras (fuel := fuel) (hall z' hz') he'
+          exists_twin_of_mem_prunedExtras (hall z' hz') he'
         exact Or.inr ⟨z', Δ₁, XStdStar.phase (.refl Γ) hpre hstep hrun hres (discardAll_sound hz'),
           (XStdStar.start (discardAll_sound hxz')).trans y.2.1.1, hzΔ, hsub, heΔ, hnames⟩
     · exact Or.inr (htwin.prefix (XStdStar.phase (.refl Γ) hpre hstep hrun hres
@@ -845,7 +845,7 @@ theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hpre : XPreResolved Γ}
     {hres : XPreResolved Δ} {hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z'} {P : XSystem S α ι}
     {x : XSystem S α ι × XSystem S α ι} {hx : x.1 ∈ discardAll Δ}
     {hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
-      e ∈ prunedExtras fuel R₀ z'}
+      e ∈ prunedExtras R₀ z'}
     {l : Leaves E R₀ fuel x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
     (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ fuel x.1 x.2 w}) ∈ l) :
     ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ fuel Γ P w}) ∈
@@ -856,21 +856,21 @@ theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hpre : XPreResolved Γ}
 /-- **The leaves below an end of the opening run, read at the input.** -/
 def Leaves.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
     {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Γ₀)
-    (hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras fuel R₀ z')
+    (hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z')
     (l : Leaves E R₀ fuel x.1 x.2) : Leaves E R₀ fuel Γ₀ [] :=
   l.map fun y => ⟨y.1, ⟨⟨(XStdStar.start (discardAll_sound hx)).trans y.2.1.1, y.2.1.2⟩,
     fun e he => ⟨(y.2.2 e he).1, by
       rcases (y.2.2 e he).2 with hmem | htwin
       · obtain ⟨z', hz', hxz', he'⟩ := hcases e hmem
         obtain ⟨Δ₁, hzΔ, hsub, heΔ, hnames⟩ :=
-          exists_twin_of_mem_prunedExtras (fuel := fuel) (hall z' hz') he'
+          exists_twin_of_mem_prunedExtras (hall z' hz') he'
         exact Or.inr ⟨z', Δ₁, XStdStar.start (discardAll_sound hz'),
           (XStdStar.start (discardAll_sound hxz')).trans y.2.1.1, hzΔ, hsub, heΔ, hnames⟩
       · exact Or.inr (htwin.prefix (XStdStar.start (discardAll_sound hx)))⟩⟩⟩
 
 theorem Leaves.mem_ofRoot {Γ₀ : XSystem S α ι} {hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z'}
     {x : XSystem S α ι × XSystem S α ι} {hx : x.1 ∈ discardAll Γ₀}
-    {hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras fuel R₀ z'}
+    {hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z'}
     {l : Leaves E R₀ fuel x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
     (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ fuel x.1 x.2 w}) ∈ l) :
     ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ fuel Γ₀ [] w}) ∈ Leaves.ofRoot hall hx hcases l := by
@@ -898,12 +898,12 @@ rules to saturation, the pruning tested at the pre-resolved system, and — unle
 def leavesFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
     (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E fuel Γ) :
     Option (Leaves E R₀ fuel Γ P) :=
-  optFlatMap (mainSteps₄ fuel R₀ Γ) fun x =>
-    optFlatMap (preSat fuel x.1) fun y =>
+  optFlatMap (mainSteps₄ R₀ Γ) fun x =>
+    optFlatMap (preSat x.1) fun y =>
       if hsub : subNTest Γ y.1 = true then some []
       else
-        optFlatMap (discardTree fuel R₀ P y.1) fun z =>
-          have hΘ : x.1 ∈ mainSteps fuel R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
+        optFlatMap (discardTree R₀ P y.1) fun z =>
+          have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1 := mainSteps_sound hΘ
           have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
           have hz : z.1.1 ∈ discardAll y.1 := mem_discardAll_of_mem_discardTree z.2
@@ -925,13 +925,13 @@ unless pruned — the ends of the `Discard` runs respecting clause (3) explored 
 def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
     (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E fuel Γ) :
     Option (Leaves E R₀ fuel Γ P) :=
-  optFlatMap (stepContext₁Data fuel R₀ Γ) fun x =>
-    optFlatMap (preSat fuel x.1.2.2) fun y =>
+  optFlatMap (stepContext₁Data R₀ Γ) fun x =>
+    optFlatMap (preSat x.1.2.2) fun y =>
       if hsub : subNTest Γ y.1 = true then some []
       else if hpol : policyPruneN Γ (xFrameList x.1.1).length y.1 = true then some []
       else
-        optFlatMap (policyTree fuel R₀ (xFrameList x.1.1).length P y.1) fun z =>
-          have hΘ : x.1.2.2 ∈ mainSteps fuel R₀ Γ :=
+        optFlatMap (policyTree R₀ (xFrameList x.1.1).length P y.1) fun z =>
+          have hΘ : x.1.2.2 ∈ mainSteps R₀ Γ :=
             mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1.2.2 := mainSteps_sound hΘ
           have hrun : XPreStar x.1.2.2 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
@@ -949,7 +949,7 @@ def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R
           have hQ : ∀ e ∈ z.1.2, PendOk z.1.1 e :=
             pendOk_of_mem_policyTree hall (fun e he => (hP e he).mono hkeep) z.2
           have hcases : ∀ e ∈ z.1.2, e ∈ P ∨ ∃ z' ∈ discardAll y.1, z.1.1 ∈ discardAll z' ∧
-              e ∈ prunedExtras fuel R₀ z' := fun e he =>
+              e ∈ prunedExtras R₀ z' := fun e he =>
             ((mem_of_mem_policyTree z.2).2.2 e he).imp id fun ⟨z', hz', hxz', he'⟩ =>
               ⟨z', mem_discardAll_of_policyAll hz', hxz', he'⟩
           (rec z.1.1 hinv hlt z.1.2 hQ).map
@@ -986,12 +986,12 @@ def leavesSys (D : TermData R₀ F) (E : RuleList S α) (fuel : Nat) (Γ₀ : XS
       xPreResolved_of_discardStar (discardAll_sound hz') hpre, discardAll_avoids hz' hav,
       xTotStratSys_of_discardStar hok.wf (discardAll_sound hz') htot,
       hpf.discardStar (discardAll_sound hz')⟩
-  optFlatMap (discardTree fuel R₀ [] Γ₀) fun x =>
+  optFlatMap (discardTree R₀ [] Γ₀) fun x =>
     have hx : x.1.1 ∈ discardAll Γ₀ := mem_discardAll_of_mem_discardTree x.2
     have hQ : ∀ e ∈ x.1.2, PendOk x.1.1 e :=
       pendOk_of_mem_discardTree hall (fun _ h => absurd h List.not_mem_nil) x.2
     have hcases : ∀ e ∈ x.1.2, ∃ z' ∈ discardAll Γ₀, x.1.1 ∈ discardAll z' ∧
-        e ∈ prunedExtras fuel R₀ z' := fun e he =>
+        e ∈ prunedExtras R₀ z' := fun e he =>
       ((mem_of_mem_discardTree x.2).2.2 e he).resolve_left fun h => absurd h List.not_mem_nil
     (leavesFrom D E fuel x.1.1 (hall _ hx) x.1.2 hQ).map (Leaves.ofRoot hall hx hcases)
 

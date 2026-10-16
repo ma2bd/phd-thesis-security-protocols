@@ -359,7 +359,7 @@ def equivFind? (fuel depth phases : Nat) (E : List (Rule sig var))
     Option (XSystem sig var Unit × List (Sigma var) ×
       Term sig var () × Term sig var ()) :=
   let n := max (maxVar Γ₀) (maxVar Γ₂)
-  match stdFind? fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀) with
+  match stdFind? depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀) with
   | none => none
   | some Λ =>
     if h : kindsTest Λ = true then
@@ -542,7 +542,7 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hwf : SysWF Γ₀) (hn₀ : maxVar Γ₀ ≤ n) (hn₂ : maxVar Γ₂ ≤ n)
-    (hfind : stdFind? fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀)
+    (hfind : stdFind? depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀)
       = some Λ)
     (hk : kindsTest Λ = true)
     {Zs : List (Sigma var)} {M N : Term sig var ()}

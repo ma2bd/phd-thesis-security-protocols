@@ -918,12 +918,10 @@ theorem sol_of_includeTest {fuel : ℕ} {R₀ : List (Rule sig var)} {Γ₀ Γ�
   -- completeness carries the solution to a resolved system the enumerators reach
   have hRE : ∀ p ∈ RuleList.toRules R₀, Conv (RuleList.toRules R₀) p.lhs p.rhs :=
     fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)
-  obtain ⟨Λ, rc', lv', hstdN, hres', hrc', hsat', hlk, hpok⟩ :=
+  obtain ⟨Λ, rc', lv', hstd, hres', hrc', hsat', hlk, hpok⟩ :=
     exists_resolved_enum (E := RuleList.toRules R₀) (i₀ := ()) hvars
       (subtermProperty_of_test hsub) hRE hRE hconf hterm hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof _) hwfS hsol
-  obtain ⟨N, hN⟩ := hstdN
-  have hstd := xStdEnum_fuel (m := fuel) (hN N le_rfl)
   have hparsΛ' : xPars Λ = csPars (withTestCS (inclN Γ₀ Γ₂) Γ₀) := by
     rw [xPars_eq_of_derivation' hstd.toStdStar.toTransStar, xPars_ofCSystemW]
   -- the input's solution, read at the second-order names, mentions the kept variables only

@@ -191,9 +191,8 @@ unify keeps is §2.2's own answer, the decomposition the two `Context` rules rea
 `decompList` lists, and the cut their block goes at is one of `cuts` — so no renaming and no
 re-derivation stands between the chapter's derivation and the search's.
 
-The two fuels are reconciled by taking the larger of them: `exists_resolvedTest` settles the test at
-the resolved endpoint, `resolvedTest?_mono` carries that verdict to any larger fuel, and `StdEnumN`
-gives the derivation at every fuel above its own bound.
+The fuel is the oracle's alone: `exists_resolvedTest` settles the test at the resolved endpoint and
+`resolvedTest?_mono` carries that verdict to any larger fuel; the enumerators read no fuel.
 
 The rest is the chapter's: `ℛ` convergent and terminating, with the subterm property and no rule
 whose left side is a variable, which no tool can check; the input well formed, which `sysWFTest`
@@ -214,12 +213,9 @@ theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (R
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) hwf hsol
-  obtain ⟨N, hN⟩ := hstd
   obtain ⟨fuel₀, htest⟩ := exists_resolvedTest hterm hconf hres.of_renClosureInj
-  obtain ⟨depth, phases, hsearch⟩ :=
-    search_complete hvars hvars (hN (max N fuel₀) (le_max_left _ _))
-      (resolvedTest?_mono (le_max_right _ _) htest)
+  obtain ⟨depth, phases, hsearch⟩ := search_complete hvars hvars hstd htest
   obtain ⟨Λ', hfind⟩ := searchFirst?_isSome hsearch
-  exact ⟨max N fuel₀, depth, phases, Λ', hfind⟩
+  exact ⟨fuel₀, depth, phases, Λ', hfind⟩
 
 end Tool

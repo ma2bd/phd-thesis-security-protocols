@@ -45,8 +45,8 @@ unify records §2.2's own answer**, and `Discard` is enumerated on the nose.
 
 **And the assembly is done.** §4.4's phase recursion is parametrised over what it reports exactly as
 the pre-resolution lemmas are, the eight parameters its five cases share travelling as one bundle
-(`XStdSpec`); `xStdSpec_enum` is that bundle at the enumerators' data, over `PreEnumN`, `StdEnumN`
-and `MainCov₄N` and their closure facts, each joining two fuel bounds by taking their maximum. The
+(`XStdSpec`); `xStdSpec_enum` is that bundle at the enumerators' data, over `XPreEnum`, `XStdEnum`
+and `MainCovered₄` and their closure facts. The
 one case a bundle cannot carry is the two `Context` rules, whose choices are made at a decomposition
 the caller lists: that branch is a hypothesis of `exists_phase_of_cases_cov` and
 `exists_resolved_of_cases_cov`, and `xContextPhase_covered` discharges it. The conclusion is
@@ -62,8 +62,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 /-! ## Relate
 
 Nothing to re-run: the rule invents one name for the constraint it adds and records no list, so the
-construction's step is already one the enumerator makes, up to the transposition of the two names
-and at every fuel. `XRule` is by definition the membership the covering reads.
+construction's step is already one the enumerator makes, up to the transposition of the two names.
+`XRule` is by definition the membership the covering reads.
 -/
 
 section Relate
@@ -72,10 +72,10 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
 
 /-- **`Relate`'s case is covered as it stands.** -/
-theorem mainCovered_relate_of_xRule {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
+theorem mainCovered_relate_of_xRule {R₀ : RuleList S α} {Γ : XSystem S α ι}
     {υ : S.Srt} {X₀ : α υ} {M₀ : Term S α υ} {t₀ : Val S α ι υ} (hrule : XRule Γ M₀ t₀)
     (hX₀ : (⟨υ, X₀⟩ : Sigma α) ∉ xVars Γ) :
-    MainCovered₄ fuel R₀ Γ
+    MainCovered₄ R₀ Γ
       (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) :=
   mainCovered_relate hrule hX₀
 
@@ -87,9 +87,6 @@ The first case, and the easiest, the rule's only free choice being the record li
 answers with a unifier of its own (`exists_unify_of_isubst_eq`), the case reads at it
 (`exists_constrain_of_unifier`), and the covering is then an equality rather than a renaming
 (`mainCovered_constrain`).
-
-The fuel is a bound: `unify_mono` makes the answer the same from any larger supply, so the covering
-holds at every fuel above the one §2.2's termination gives.
 -/
 
 section Constrain
@@ -100,14 +97,14 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 
 /-- **The second case of the progression lemma, at the record list the enumerator makes.** Exactly
 `exists_constrain_of_not_resolved`'s conclusion, with the unifier §2.2's algorithm computes in place
-of the abstract one — and so with the step's covering, from some fuel on. -/
+of the abstract one — and so with the step's covering. -/
 theorem exists_constrain_covered_of_not_resolved {R₀ : RuleList S α} {Γ : XSystem S α ι}
     (hER : ∀ p ∈ E, Conv R p.lhs p.rhs) (hconf : Confluent R) (hwf : XSysWF Γ)
     (hrc : RcOk rc Γ) (hstrat : XTotStratSys Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (i₀ : ι)
     (hsat : XSatBy E R false rc lv Γ) (hpre : XPreResolved Γ) (hres : ¬ XResolved E R Γ)
     (hnorm : tMulti R lv Γ = 0) :
     ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ) (μ : Subst S α α)
-      (xs : List (Sigma α)) (N : Nat), Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧
+      (xs : List (Sigma α)), Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧
       Val.isubst (diag μ) u = Val.isubst (diag μ) v ∧
       FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ∧
       (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
@@ -122,21 +119,19 @@ theorem exists_constrain_covered_of_not_resolved {R₀ : RuleList S α} {Γ : XS
       MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
         (measOf R rc lv Γ) ∧
       rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv ≤ rFun Γ rc lv ∧
-      ∀ fuel, N ≤ fuel → MainCovered₄ fuel R₀ Γ
-        (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+      MainCovered₄ R₀ Γ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   classical
   obtain ⟨Γ₁, Γ₂, τ, u, v, rfl, hnu, heq⟩ :=
     exists_eq_isubst_of_not_resolved hER hconf hsat hpre hres hnorm
-  -- the unifier the enumerator computes, and the fuel from which it computes it
-  obtain ⟨N, σ, hans, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
+  -- the unifier the enumerator computes
+  obtain ⟨σ, hans, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
     exists_unify_of_isubst_eq heq
   obtain ⟨hfo, hfresh, hμimg, hstep, hrc', hsat', hlt, hle⟩ :=
     exists_constrain_of_unifier hwf hrc hstrat hsep i₀ hsat hnu hunif hsupp hxs hnd himg hvars
       hlv hmgu
-  refine ⟨Γ₁, Γ₂, τ, u, v, Assoc.toSubst σ, Assoc.dom σ, N, rfl, hunif, hfo, hsupp, hxs, hnd,
-    hfresh, hμimg, hvars, hmgu, hstep, hrc', hsat', hlt, hle, fun fuel hfuel => ?_⟩
-  exact mainCovered_constrain
-    (unifyT_eq_of_success (hans fuel hfuel) fuel) (unify_spec (hans fuel hfuel)).1 hsupp himg
+  refine ⟨Γ₁, Γ₂, τ, u, v, Assoc.toSubst σ, Assoc.dom σ, rfl, hunif, hfo, hsupp, hxs, hnd,
+    hfresh, hμimg, hvars, hmgu, hstep, hrc', hsat', hlt, hle, ?_⟩
+  exact mainCovered_constrain hans (unify_spec hans).1 hsupp himg
     hfresh (fun p hp q hq => (hμimg p hp q hq).2) hfo
 
 end Constrain
@@ -161,7 +156,7 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 
 /-- **The third case of the progression lemma, at the record list the enumerator makes.** Exactly
 `exists_narrowing_of_redex`'s conclusion, with the unifier §2.2's algorithm computes in place of the
-abstract one — and so with the step's covering, from some fuel on. -/
+abstract one — and so with the step's covering. -/
 theorem exists_narrowing_covered_of_redex {R₀ : RuleList S α} {Γ : XSystem S α ι}
     {it : XItem S α ι} (i₀ : ι) {f : S.Op}
     {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {υ₀ : S.Srt} {w : Val S α ι υ₀}
@@ -179,7 +174,7 @@ theorem exists_narrowing_covered_of_redex {R₀ : RuleList S α} {Γ : XSystem S
     (hoccur : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ (w i₀).subterms)
     (hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀))
     (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)) :
-    ∃ (N : Nat) (Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XNarrowStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv' Γ' ∧
         MultiLt R (tMulti R lv' Γ') (tMulti R lv Γ) ∧
         (∀ Ψ : XSystem S α ι,
@@ -190,16 +185,16 @@ theorem exists_narrowing_covered_of_redex {R₀ : RuleList S α} {Γ : XSystem S
           ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
             rStar Γ' rc lv' (xFactsBelow Γ' ((xVnps Γ').sup (dedLevel Γ')))
               (Γ'.filter XItem.isEqn) u = ∅) ∧
-        ∀ fuel, N ≤ fuel → MainCovered₄ fuel R₀ Γ Γ' := by
+        MainCovered₄ R₀ Γ Γ' := by
   classical
   have hst : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ i₀ :=
     Set.mem_biUnion (List.mem_flatMap.mpr ⟨it, hit, hq⟩) hoccur
   obtain ⟨l, r, lv₀, hR, hlfresh, hrvarsS, hoff, hmatch⟩ :=
     exists_fresh_match i₀ hfresh hst hargs hred
-  -- the unifier the enumerator computes, and the fuel from which it computes it
+  -- the unifier the enumerator computes
   have heqv : Val.isubst lv₀ (fun _ => Term.app f rfl ws : Val S α ι (S.resSort f))
       = Val.isubst lv₀ (fun _ => l) := funext fun i => hmatch i
-  obtain ⟨N, σ, hans, -, hsupp, hxsv, hnd, himg, hvarsv, -, hmguv⟩ :=
+  obtain ⟨σ, hans, -, hsupp, hxsv, hnd, himg, hvarsv, -, hmguv⟩ :=
     exists_unify_of_isubst_eq heqv
   have hV : ∀ p : Sigma α,
       p ∈ Val.vars (fun _ => Term.app f rfl ws : Val S α ι (S.resSort f))
@@ -215,11 +210,10 @@ theorem exists_narrowing_covered_of_redex {R₀ : RuleList S α} {Γ : XSystem S
       (hmguv i₀)
   -- the replacement is the computed one, so the covering reads at the step itself
   obtain rfl : Γ'' = narrowSys (⟨f, ws, r⟩ : ElemRepl S α) Γ := eq_narrowSys_of_forall₂ hnar
-  refine ⟨N, Γ', lv', hstep, hrc', hsat', hlt, htr, fun fuel hfuel => ?_⟩
+  refine ⟨Γ', lv', hstep, hrc', hsat', hlt, htr, ?_⟩
   subst hΓ'
-  exact mainCovered_narrow hvarsR (hRsub _ hR) (hRvar _ l r hR)
-    (unifyT_eq_of_success (hans fuel hfuel) fuel)
-    (unify_spec (hans fuel hfuel)).1 hsupp himg hprem.hnorm hprem.hvfo
+  exact mainCovered_narrow hvarsR (hRsub _ hR) (hRvar _ l r hR) hans
+    (unify_spec hans).1 hsupp himg hprem.hnorm hprem.hvfo
     (fun p hp => mem_xPhiVars_of_mem_varFinset_xSt hst hp) hprem.hxsfresh
     (fun p hp q hq => (hprem.hμimg p hp q hq).2) hlfresh hprem.hμ
     (by rw [Subsingleton.elim (default : ι) i₀]; exact hst)
@@ -241,14 +235,13 @@ section ContextUnifier
 variable [Kinds S] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Subsingleton ι]
 
 /-- **What a `Context` step has to report of its unifier**: that it is the answer §2.2's algorithm
-gives on the matching problem, at every fuel from some point on. -/
+gives on the matching problem. -/
 def ContextQ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (μ : Subst S α α)
     (xs : List (Sigma α)) : Prop :=
-  ∃ (N : Nat) (σ : Assoc S α),
-    (∀ n, N ≤ n → unify n
-        (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
-      = .success σ) ∧ μ = Assoc.toSubst σ ∧ xs = Assoc.dom σ
+  ∃ σ : Assoc S α,
+    unify (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
+      = .success σ ∧ μ = Assoc.toSubst σ ∧ xs = Assoc.dom σ
 
 /-- **The unifier the two `Context` rules record is one layer 2 computes.** `exists_unify_eqs`'s
 reading of `exists_unifier_context_fix`: the same list of side conditions, at the substitution and
@@ -310,7 +303,7 @@ theorem exists_unify_context_fix {Γ : XSystem S α ι} {τ₀ : S.Srt} {l : Ter
     rcases hp with hp | hp
     · exact Or.inr (by rw [vars_eq_varFinset (fun _ => q.2) (default : ι)] at hp; exact hp)
     · exact Or.inl hp
-  obtain ⟨N, σ, hansE, hunif, hsupp, hxs, hnd, himg, himgvars, habs, hmgu⟩ :=
+  obtain ⟨σ, hansE, hunif, hsupp, hxs, hnd, himg, himgvars, habs, hmgu⟩ :=
     exists_unify_of_isubst_eqs es (fun e he => by
       obtain ⟨q, hq, rfl⟩ := hmemes e he
       exact (heq q hq).symm)
@@ -335,7 +328,7 @@ theorem exists_unify_context_fix {Γ : XSystem S α ι} {τ₀ : S.Srt} {l : Ter
     rw [h1]
     exact (hmgu i).swap
   refine ⟨Assoc.toSubst σ, Assoc.dom σ,
-    ⟨N, σ, fun n hn => by rw [← hprob]; exact hansE n hn, rfl, rfl⟩,
+    ⟨σ, by rw [← hprob]; exact hansE, rfl, rfl⟩,
     fun q hq => (hunif _ (hesmem q hq)).symm, hsupp, hxs', hnd,
     fun p hp => ?_, fun p hp w hw => ⟨himg p hp w hw, ?_⟩, himgvars',
     fun lv₂ h₂ => habs lv₂ (fun e he => by
@@ -345,7 +338,7 @@ theorem exists_unify_context_fix {Γ : XSystem S α ι} {τ₀ : S.Srt} {l : Ter
     exact hintro q hq p hpq
   · obtain ⟨q, hq, hwq⟩ := himgvars' p hp w hw
     exact fun hc => hintro q hq w hwq (xSolved_subset_xIntro _ hc)
-  · refine toSubst_eq_var_of_match es (hansE N le_rfl) (fun e he r hr => ?_)
+  · refine toSubst_eq_var_of_match es hansE (fun e he r hr => ?_)
       (fun e he r hr => ?_) ?_ p hp
     · obtain ⟨q, hq, rfl⟩ := hmemes e he
       rw [vars_eq_varFinset (fun _ => q.2) (default : ι)] at hr
@@ -433,7 +426,7 @@ end ContextDecomp
 /-! ## The two Context rules' case, covered
 
 Three pieces instantiate the `Context` case's three parameters. `ContextQ` is what the construction
-has to report of the unifier it recorded — that it is §2.2's answer at every large enough fuel — and
+has to report of the unifier it recorded — that it is §2.2's answer — and
 `exists_unify_context_fix` establishes it. `ContextCov₂` and `ContextCov₁` are what the caller gets
 back, and the two `contextCov` lemmas turn the rule's premises, now named (`XContext₂Prem`,
 `XContext₁Prem`), into the step's covering through `mainCovered_context₂` and
@@ -449,23 +442,15 @@ section ContextCovered
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
 
-/-- **A covering by one of the four rules that add no environment rule, from some fuel on.** -/
-def MainCov₄N (R₀ : RuleList S α) (Δ Θ : XSystem S α ι) : Prop :=
-  ∃ N : Nat, ∀ fuel, N ≤ fuel → MainCovered₄ fuel R₀ Δ Θ
-
-/-- **And by `Context-1` at the cut `k`, from some fuel on.** -/
-def MainCov₁N (R₀ : RuleList S α) (k : ℕ) (Δ Θ : XSystem S α ι) : Prop :=
-  ∃ N : Nat, ∀ fuel, N ≤ fuel → MainCovered₁ fuel R₀ k Δ Θ
-
-/-- **And what that buys**: the step's covering, at every fuel from some point on — for
-`Context-2` among the four rules the search runs with no condition on the `Discard` run. -/
+/-- **What a `Context` step's premises buy**: the step's covering — for `Context-2` among the four
+rules the search runs with no condition on the `Discard` run. -/
 def ContextCov₂ (R₀ : RuleList S α) (Γ₁ Γ₂ Δ : XSystem S α ι) : Prop :=
-  MainCov₄N R₀ (Γ₁ ++ Γ₂) Δ
+  MainCovered₄ R₀ (Γ₁ ++ Γ₂) Δ
 
 /-- For `Context-1`, the covering carries the cut the block went at, counted among the frame
 items: the position clause (3) orders the phase's `Discard` run by. -/
 def ContextCov₁ (R₀ : RuleList S α) (Γ₁ Γ₂ Δ : XSystem S α ι) : Prop :=
-  MainCov₁N R₀ (xFrameList Γ₁).length (Γ₁ ++ Γ₂) Δ
+  MainCovered₁ R₀ (xFrameList Γ₁).length (Γ₁ ++ Γ₂) Δ
 
 /-- **`Context-2`'s premises, at the enumerators' data, cover the step.** -/
 theorem contextCov₂_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
@@ -479,11 +464,9 @@ theorem contextCov₂_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
     ContextCov₂ R₀ Γ₁ Γ₂
       (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
-  obtain ⟨N, σ, hans, rfl, rfl⟩ := hQ
-  refine ⟨N, fun fuel hfuel => ?_⟩
+  obtain ⟨σ, hans, rfl, rfl⟩ := hQ
   refine mainCovered_context₂ hvarsR hzone hprem.hR hprem.hproper hprem.hpub' hprem.hinst'
-    hprem.hvars' hprem.hrules hprem.hfresh
-    (unifyT_eq_of_success (hans fuel hfuel) fuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs
+    hprem.hvars' hprem.hrules hprem.hfresh hans hprem.hmgu hprem.hsupp ?_ hprem.hxs
     hprem.hleg
     hprem.hcovls hprem.hYnew hprem.hYinj hprem.hxsfresh hprem.hμimg hprem.hqfo hprem.hqfresh
     hprem.hμvars hprem.hμfix hdls hdys hdzs
@@ -504,11 +487,9 @@ theorem contextCov₁_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
     ContextCov₁ R₀ Γ₁ Γ₂
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
-  obtain ⟨N, σ, hans, rfl, rfl⟩ := hQ
-  refine ⟨N, fun fuel hfuel => ?_⟩
+  obtain ⟨σ, hans, rfl, rfl⟩ := hQ
   refine mainCovered_context₁ hvarsR hzone hprem.hR hprem.hproper hprem.hr hprem.hsame hprem.hzpub
-    hprem.hrules hprem.hfresh
-    (unifyT_eq_of_success (hans fuel hfuel) fuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs hprem.hleg
+    hprem.hrules hprem.hfresh hans hprem.hmgu hprem.hsupp ?_ hprem.hxs hprem.hleg
     hprem.hcovls hprem.hYnew hprem.hYinj hprem.hxsfresh hprem.hμimg hprem.hqfo hprem.hqfresh
     hprem.hμvars hprem.hμfix hdls hdys hdzs
   intro p hp
@@ -536,7 +517,7 @@ the enumeration lists it (`exists_context_data_canon`), the unifier §2.2's algo
 enumerator takes its cuts: the construction's step, which puts the block immediately before the
 constraint it works at, is moved there with everything it proves of its target
 (`XContext₂Prem.move` and the readings that move with the block). Together these are the three
-choices those rules leave free — so the step is one the enumerator makes, from some fuel on. -/
+choices those rules leave free — so the step is one the enumerator makes. -/
 theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i₀ : ι)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hRR₀ : R = renClosureInj R₀.toRules)
@@ -579,7 +560,7 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
                 (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
               ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
                 rStar Δ rc' lv' (xFactsBelow Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅) ∧
-            MainCov₄N R₀ Γ Δ) ∨
+            MainCovered₄ R₀ Γ Δ) ∨
           (XContext₁Step R Γ Δ ∧
             (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
             (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
@@ -594,7 +575,7 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
                 ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
                   rStar Δ rc' lv' (xFactsAway Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))
                     (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) Ψ u = ∅) ∧
-              ∃ k : ℕ, MainCov₁N R₀ k Γ Δ)) ∧
+              ∃ k : ℕ, MainCovered₁ R₀ k Γ Δ)) ∧
         RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
         MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Δ := by
   subst hRR₀
@@ -682,9 +663,8 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
       rw [hold] at h
       rw [hnew, rStar_move_block hbpar hzpar, xFactsBelow_move_block hbpar hzpar]
       exact h
-    · obtain ⟨N, hN⟩ := contextCov₂_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
-      refine ⟨N, fun fuel hfuel => ?_⟩
-      have h := hN fuel hfuel
+    · have h := contextCov₂_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
+      unfold ContextCov₂ at h
       rwa [List.append_assoc] at h
     · intro p hp
       rw [← xPars_perm hperm] at hp
@@ -757,9 +737,9 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
       rw [hold] at h
       rw [hnew, rStar_move_block hbpar hzpar, xFactsAway_move_block hbpar hzpar]
       exact h
-    · obtain ⟨N, hN⟩ := contextCov₁_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
-      refine ⟨(xFrameList (Γ₁ ++ Cz)).length, N, fun fuel hfuel => ?_⟩
-      have h := hN fuel hfuel
+    · have h := contextCov₁_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
+      unfold ContextCov₁ at h
+      refine ⟨(xFrameList (Γ₁ ++ Cz)).length, ?_⟩
       rwa [List.append_assoc] at h
     · intro p hp
       rw [← xPars_perm hperm] at hp
@@ -776,7 +756,7 @@ end ContextCase
 
 The pre-resolution side's one rule that unifies, and the same move as `Constrain`'s: §4.4's data
 lemma is split at its unifier (`project_data_of_unifier`) and re-run at the one §2.2's algorithm
-computes, so the step is one the enumerator makes from some fuel on.
+computes, so the step is one the enumerator makes.
 -/
 
 section Project
@@ -786,8 +766,7 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **`Project`'s data at the record list the enumerator makes.** Exactly `exists_project_data`'s
-conclusion, with the unifier §2.2's algorithm computes — and so with the step's covering, from some
-fuel on. -/
+conclusion, with the unifier §2.2's algorithm computes — and so with the step's covering. -/
 theorem exists_project_covered {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
     {M : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hstrat : XStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
@@ -798,7 +777,7 @@ theorem exists_project_covered {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
     (htotM : XTotStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M) (hXrc : rc τ X = M.subst rc)
     (heq : Val.isubst lv t = Val.isubst lv t₀)
     (happ : isApp (t₀ (default : ι)) = true) :
-    ∃ (N : Nat) (μ : Subst S α α) (xs : List (Sigma α)),
+    ∃ (μ : Subst S α α) (xs : List (Sigma α)),
       XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧ Val.vars t ⊆ xCovered Γ₁ ∧
       Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
       FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ∧
@@ -809,17 +788,16 @@ theorem exists_project_covered {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
         q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
       compFo μ lv = lv ∧ (∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)]) ∧
-      ∀ fuel, N ≤ fuel → PreCovered fuel (Γ₁ ++ XItem.ded X t₀ :: Γ₂)
+      PreCovered (Γ₁ ++ XItem.ded X t₀ :: Γ₂)
         (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
           ++ xRecordsFo xs μ) := by
-  obtain ⟨N, σ, hans, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
+  obtain ⟨σ, hans, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
     exists_unify_of_isubst_eq heq
   obtain ⟨hleg, hXM, hcovt, hfo, hfresh, himgsol⟩ :=
     project_data_of_unifier hwf hstrat hrc hsat hsep hrule htotM hXrc hsupp hxs himg hvars
-  refine ⟨N, Assoc.toSubst σ, Assoc.dom σ, hleg, hXM, hcovt, hunif, hfo, hsupp, hxs, hnd,
-    hfresh, himgsol, hvars, hlv, hmgu, fun fuel hfuel => ?_⟩
-  exact preCovered_project
-    (unifyT_eq_of_success (hans fuel hfuel) fuel)
+  refine ⟨Assoc.toSubst σ, Assoc.dom σ, hleg, hXM, hcovt, hunif, hfo, hsupp, hxs, hnd,
+    hfresh, himgsol, hvars, hlv, hmgu, ?_⟩
+  exact preCovered_project hans
     (hmgu (default : ι)) hsupp himg hrule happ hleg hXM
     hcovt hfresh (fun p hp q hq => (himgsol p hp q hq).2) hfo
 
@@ -828,9 +806,7 @@ end Project
 /-! ## The pre-resolution run, covered
 
 The dispatch carries a bundle of what each step reports (`PreCovSpec`); this is that bundle at the
-enumerators' data, and the two closure facts the run is built from. The fuel is existential at each
-step — `Project`'s unifier answers only from some supply on — so what a step and a run report is
-"covered at every fuel from some point on", and the head step takes the maximum of two bounds.
+enumerators' data, and the two closure facts the run is built from.
 -/
 
 section PreRun
@@ -838,26 +814,9 @@ section PreRun
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
 
-/-- **What the enumerator asks of `Project`'s record list**: that it is §2.2's answer from some
-fuel on. -/
+/-- **What the enumerator asks of `Project`'s record list**: that it is §2.2's answer. -/
 def PreQ {τ : S.Srt} (t t₀ : Val S α ι τ) (μ : Subst S α α) (xs : List (Sigma α)) : Prop :=
-  ∃ (N : Nat) (σ : Assoc S α),
-    (∀ n, N ≤ n → unify n (eqnOf t t₀) [] = .success σ) ∧ μ = Assoc.toSubst σ ∧ xs = Assoc.dom σ
-
-/-- **A step the enumerator makes from some fuel on.** -/
-def PreCovN (Γ Δ : XSystem S α ι) : Prop := ∃ N : Nat, ∀ fuel, N ≤ fuel → PreCovered fuel Γ Δ
-
-/-- **And a run of them.** -/
-def PreEnumN (Γ Λ : XSystem S α ι) : Prop := ∃ N : Nat, ∀ fuel, N ≤ fuel → XPreEnum fuel Γ Λ
-
-theorem preEnumN_refl (Θ : XSystem S α ι) : PreEnumN Θ Θ := ⟨0, fun _ _ => .refl Θ⟩
-
-theorem preEnumN_head {Θ Δ Λ : XSystem S α ι} (hstep : XStep Θ (some Δ)) (hcov : PreCovN Θ Δ)
-    (hrun : PreEnumN Δ Λ) : PreEnumN Θ Λ := by
-  obtain ⟨N₁, h₁⟩ := hcov
-  obtain ⟨N₂, h₂⟩ := hrun
-  exact ⟨max N₁ N₂, fun fuel hf => XPreEnum.head hstep
-    (h₁ fuel (le_trans (le_max_left _ _) hf)) (h₂ fuel (le_trans (le_max_right _ _) hf))⟩
+  ∃ σ : Assoc S α, unify (eqnOf t t₀) [] = .success σ ∧ μ = Assoc.toSubst σ ∧ xs = Assoc.dom σ
 
 section Spec
 
@@ -867,21 +826,21 @@ variable [Subsingleton ι]
 construction has: `Coalesce`'s needs only the two names being distinct, `Imitate`'s the family it
 mints being fresh and injective, and `Project`'s the unifier §2.2's algorithm computes. -/
 theorem preCovSpec_enum (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
-    PreCovSpec Γ lv PreQ PreCovN where
+    PreCovSpec Γ lv PreQ PreCovered where
   unifier heq := by
-    obtain ⟨N, σ, hans, h⟩ := exists_unify_of_isubst_eq heq
-    exact ⟨Assoc.toSubst σ, Assoc.dom σ, ⟨N, σ, hans, rfl, rfl⟩, h⟩
+    obtain ⟨σ, hans, h⟩ := exists_unify_of_isubst_eq heq
+    exact ⟨Assoc.toSubst σ, Assoc.dom σ, ⟨σ, hans, rfl, rfl⟩, h⟩
   project := by
-    rintro τ X Γ₁ Γ₂ t₀ t M μ xs rfl ⟨f, hf, ts, rfl⟩ ⟨N, σ, hans, rfl, rfl⟩ hrule hleg hX
+    rintro τ X Γ₁ Γ₂ t₀ t M μ xs rfl ⟨f, hf, ts, rfl⟩ ⟨σ, hans, rfl, rfl⟩ hrule hleg hX
       hcovt hsupp himg hintro himgsol hμ
-    exact ⟨N, fun fuel hfuel => preCovered_project (unifyT_eq_of_success (hans fuel hfuel) fuel)
-      (unify_spec (hans fuel hfuel)).1 hsupp himg hrule rfl hleg hX hcovt hintro himgsol hμ⟩
+    exact preCovered_project hans
+      (unify_spec hans).1 hsupp himg hrule rfl hleg hX hcovt hintro himgsol hμ
   imitate := by
     rintro τ X Γ₁ Γ₂ f hf ts Xs rfl hpub hXs hXsnd
-    exact ⟨0, fun _ _ => preCovered_imitate hpub hXs hXsnd⟩
+    exact preCovered_imitate hpub hXs hXsnd
   coalesce := by
     rintro τ X₁ X₂ Γ₁ Γ₂ Γ₃ t rfl hne
-    exact ⟨0, fun _ _ => preCovered_coalesce hne⟩
+    exact preCovered_coalesce hne
 
 end Spec
 
@@ -890,9 +849,8 @@ end PreRun
 /-! ## The derivation, covered
 
 A phase is a main step and then a pre-resolution run, and a standard derivation a run of `Discard`
-and then phases. Both sides are now covered at every fuel from some point on, so the vocabulary the
-assembly needs is one predicate and three closure facts: the empty derivation, a phase appended, and
-two derivations composed — each taking the maximum of the bounds it joins.
+and then phases. Both sides are now covered, so the vocabulary the assembly needs is one predicate
+and three closure facts: the empty derivation, a phase appended, and two derivations composed.
 -/
 
 section StdRun
@@ -900,83 +858,37 @@ section StdRun
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
 
-/-- **A standard derivation the enumerators make from some fuel on.** -/
-def StdEnumN (E : Rules S α) (R₀ : RuleList S α) (Γ Λ : XSystem S α ι) : Prop :=
-  ∃ N : Nat, ∀ fuel, N ≤ fuel → XStdEnum E fuel R₀ Γ Λ
-
 variable {E : Rules S α}
 
-theorem stdEnumN_start {R₀ : RuleList S α} {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) :
-    StdEnumN E R₀ Γ Λ := ⟨0, fun _ _ => .start hdisc⟩
-
-theorem stdEnumN_trans {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι} (h : StdEnumN E R₀ Γ Δ)
-    (h' : StdEnumN E R₀ Δ Λ) : StdEnumN E R₀ Γ Λ := by
-  obtain ⟨N₁, h₁⟩ := h
-  obtain ⟨N₂, h₂⟩ := h'
-  exact ⟨max N₁ N₂, fun fuel hf => (h₁ fuel (le_trans (le_max_left _ _) hf)).trans
-    (h₂ fuel (le_trans (le_max_right _ _) hf))⟩
-
-/-- **One phase appended**, which is the shape §4.4's recursion hands over: a main step the
-enumerator makes, the pre-resolution run after it, and the `Discard` run that closes it. -/
-theorem stdEnumN_phase {R₀ : RuleList S α} {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : StdEnumN E R₀ Γ Δ)
-    (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
-    (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCov₄N R₀ Δ Θ)
-    (hrun : PreEnumN Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) :
-    StdEnumN E R₀ Γ Λ := by
-  obtain ⟨N₁, h₁⟩ := h
-  obtain ⟨N₂, h₂⟩ := hcov
-  obtain ⟨N₃, h₃⟩ := hrun
-  refine ⟨max N₁ (max N₂ N₃), fun fuel hf => ?_⟩
-  exact .phase (h₁ fuel (le_trans (le_max_left _ _) hf)) hopen hstep
-    (h₂ fuel (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hf))
-    (h₃ fuel (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hf)) hres hdisc
-
-/-- **And a `Context-1` phase**, its `Discard` run respecting clause (3) at the step's cut. -/
-theorem stdEnumN_phase₁ {R₀ : RuleList S α} {Γ Δ Θ Λ₁ Λ : XSystem S α ι} {k : ℕ}
-    (h : StdEnumN E R₀ Γ Δ) (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
-    (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ)
-    (hcov : MainCov₁N R₀ k Δ Θ) (hrun : PreEnumN Θ Λ₁) (hres : XPreResolved Λ₁)
-    (hdisc : XPolicyRun k Λ₁ Λ) : StdEnumN E R₀ Γ Λ := by
-  obtain ⟨N₁, h₁⟩ := h
-  obtain ⟨N₂, h₂⟩ := hcov
-  obtain ⟨N₃, h₃⟩ := hrun
-  refine ⟨max N₁ (max N₂ N₃), fun fuel hf => ?_⟩
-  exact .phaseCtx₁ (h₁ fuel (le_trans (le_max_left _ _) hf)) hopen hstep
-    (h₂ fuel (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hf))
-    (h₃ fuel (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hf)) hres hdisc
-
 /-- **The bundle at the enumerators' data.** The five main rules' clauses read at what the
-construction has, and the four closure facts of `PreEnumN` and `StdEnumN` — so a phase built from
-this bundle is one the enumerators make, from some fuel on. The two `Context` rules are *not* here:
+construction has, and the four closure facts of `XPreEnum` and `XStdEnum` — so a phase built from
+this bundle is one the enumerators make. The two `Context` rules are *not* here:
 their choices are made at a decomposition the caller lists, which no clause of a bundle can carry,
 so that branch is `exists_context_step_covered`'s business and the lemma below's hypothesis. -/
 theorem xStdSpec_enum [Subsingleton ι] {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) :
-    XStdSpec (ι := ι) E (renClosureInj R₀.toRules) PreQ PreCovN (MainCov₄N R₀) PreEnumN
-      (StdEnumN E R₀) where
-  preRefl := preEnumN_refl
-  preHead := preEnumN_head
+    XStdSpec (ι := ι) E (renClosureInj R₀.toRules) PreQ PreCovered (MainCovered₄ R₀) XPreEnum
+      (XStdEnum E R₀) where
+  preRefl := XPreEnum.refl
+  preHead hs hc hr := XPreEnum.head hs hc hr
   preSpec lv₂ Θ := preCovSpec_enum Θ lv₂
-  stdRefl Θ := stdEnumN_start (.refl Θ)
-  stdTrans := stdEnumN_trans
-  stdStart := stdEnumN_start
+  stdRefl Θ := XStdEnum.start (.refl Θ)
+  stdTrans h h' := h.trans h'
+  stdStart := XStdEnum.start
   stdPhase hopen hstep _ hcov hrun hres hdisc :=
-    stdEnumN_phase (stdEnumN_start (.refl _)) hopen hstep hcov hrun hres hdisc
-  covRelate hrule hX := ⟨0, fun _ _ => mainCovered_relate hrule hX⟩
+    XStdEnum.phase (XStdEnum.start (.refl _)) hopen hstep hcov hrun hres hdisc
+  covRelate hrule hX := mainCovered_relate hrule hX
   covConstrain := by
-    rintro Γ₁ Γ₂ υ w₁ w₂ μ zs ⟨N, σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
-    exact ⟨N, fun fuel hfuel => mainCovered_constrain
-      (unifyT_eq_of_success (hans fuel hfuel) fuel) (hmgu default) hsupp
-      himg hintro himgsol hfo⟩
+    rintro Γ₁ Γ₂ υ w₁ w₂ μ zs ⟨σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
+    exact mainCovered_constrain hans (hmgu default) hsupp himg hintro himgsol hfo
   covNarrow := by
-    rintro Θ ρ l μ xs Δ ⟨N, σ, hans, rfl, rfl⟩ hprem
+    rintro Θ ρ l μ xs Δ ⟨σ, hans, rfl, rfl⟩ hprem
     obtain ⟨i, hst⟩ := hprem.ht₀st
     obtain rfl : Δ = narrowSys ρ Θ := eq_narrowSys_of_forall₂ hprem.hnar
-    exact ⟨N, fun fuel hfuel => mainCovered_narrow hvarsR hprem.hR hprem.hl
-      (unifyT_eq_of_success (hans fuel hfuel) fuel)
+    exact mainCovered_narrow hvarsR hprem.hR hprem.hl hans
       hprem.hmgu hprem.hsupp (fun p hp q hq => (hprem.hμimg p hp q hq).1) hprem.hnorm hprem.hvfo
       hprem.ht₀vars hprem.hxsfresh (fun p hp q hq => (hprem.hμimg p hp q hq).2) hprem.hlfresh
-      hprem.hμ (by rw [Subsingleton.elim (default : ι) i]; exact hst)⟩
+      hprem.hμ (by rw [Subsingleton.elim (default : ι) i]; exact hst)
 
 end StdRun
 
@@ -1011,7 +923,7 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
-    XContextPhase E R i₀ Γ rc lv (StdEnumN E R₀) := by
+    XContextPhase E R i₀ Γ rc lv (XStdEnum E R₀) := by
   intro hopen τ₀ X₀ x₀ hit hnn hmin hsame
   -- the assignment trimmed to where the system reads it, which the `Context` rules need
   obtain ⟨rc₀, hagree, hrc₀, hsat₀, hoff⟩ :=
@@ -1041,17 +953,19 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
     ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr, k, hcov⟩
   · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
       exists_phase_of_context₂ i₀ hinv₀ hpre hopen hstep₂ hlevels havoids harity htr hrc' hsat'
-        hlink hlt hempty₀ (MCov := MainCov₄N R₀) hcov preEnumN_refl preEnumN_head
+        hlink hlt hempty₀ (MCov := MainCovered₄ R₀) hcov XPreEnum.refl
+        (fun hs hc hr => XPreEnum.head hs hc hr)
         (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
         (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
-          stdEnumN_phase (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
+          XStdEnum.phase (XStdEnum.start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
     exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
   · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
       exists_phase_of_context₁ i₀ hinv₀ hpre hopen hstep₁ hlevels havoids harity hbut haway htr
-        hrc' hsat' hlink hlt hempty₀ (MCov₁ := MainCov₁N R₀) hcov preEnumN_refl preEnumN_head
+        hrc' hsat' hlink hlt hempty₀ (MCov₁ := MainCovered₁ R₀) hcov XPreEnum.refl
+        (fun hs hc hr => XPreEnum.head hs hc hr)
         (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
         (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
-          stdEnumN_phase₁ (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
+          XStdEnum.phaseCtx₁ (XStdEnum.start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
     exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
 
 end ContextPhase
@@ -1059,7 +973,7 @@ end ContextPhase
 /-! ## Proposition 4.30 at the enumerators' data
 
 The re-run's conclusion: an initial system with a solution admits a **resolved** system reachable
-from it by a standard derivation **the enumerators make**, at every fuel from some point on. Every
+from it by a standard derivation **the enumerators make**. Every
 choice the ten rules leave free is settled the enumeration's way — the record list each of the six
 rules that unify keeps is §2.2's own answer, the decomposition the two `Context` rules read is the
 one `decompList` lists, and the cut their block goes at is one of `cuts` — so no renaming and no
@@ -1073,8 +987,8 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [∀ τ : S.Srt, Infinite (α τ)] [Fresh S α] {E : Rules S α} {θ : Subst S α α}
 
 /-- **Proposition 4.30 with the derivation enumerable**: the same statement as
-`exists_resolved_of_initial_renClosureInj`, with `StdEnumN` beside `XStdStar` — the derivation is
-one the enumerators produce from some fuel on. The `Context` branch is `xContextPhase_covered` and
+`exists_resolved_of_initial_renClosureInj`, with `XStdEnum` beside `XStdStar` — the derivation is
+one the enumerators produce. The `Context` branch is `xContextPhase_covered` and
 everything else `xStdSpec_enum`. -/
 theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem S α ι}
     {W : ∀ τ : S.Srt, α τ → α τ}
@@ -1088,7 +1002,7 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      StdEnumN E R₀ (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ ∧
+      XStdEnum E R₀ (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ ∧
       RcOk rc' Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc' lv' Λ ∧
       XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' := by
   obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat', hlink, hinvΛ⟩ :=
@@ -1117,7 +1031,7 @@ theorem exists_resolved_enum_sol {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSy
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
-    ∃ Λ : XSystem S α ι, StdEnumN E R₀ (ofCSystemW W Γ₀) Λ ∧
+    ∃ Λ : XSystem S α ι, XStdEnum E R₀ (ofCSystemW W Γ₀) Λ ∧
       XResolved E (renClosureInj R₀.toRules) Λ ∧
       XSol E (renClosureInj R₀.toRules) false (xSoDom (ofCSystemW W Γ₀))
         (rcW W (rcOfSol Γ₀ θ)) Λ := by

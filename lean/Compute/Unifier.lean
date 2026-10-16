@@ -11,9 +11,7 @@ than an order, a variable-variable equation having two unifiers, one per orienta
 two `Context` rules is the difference between meeting their premise `hμfix` and not.
 
 So the construction has to name the algorithm, and this file is the bridge: `exists_unifier_of_…`'s
-list of side conditions, read at the substitution and the record list `unify` computes. The fuel is
-a bound rather than a parameter (`unify_mono`), which is what lets one supply serve every step of a
-derivation.
+list of side conditions, read at the substitution and the record list `unify` computes.
 
 It sits between the two sides of the development for that reason — §2.2's algorithm is a
 preliminary, and `Procedure`'s own construction needs it — so both the enumerators of
@@ -54,17 +52,16 @@ per orientation.
 
 So the construction has to take layer 2's own answer, and this is that reading of
 `exists_unifier_of_isubst_eq`: the same list of side conditions, at the substitution and the record
-list `unify` computes. The fuel is a bound rather than a parameter (`unify_mono`), which is what
-lets one supply serve every step of a derivation.
+list `unify` computes.
 -/
 
 /-- **The unifier the rules ask for is one layer 2 computes**, as soon as the assignment identifies
-the two values: at every large enough fuel the algorithm answers with a most general unifier, whose
-support and images lie inside the two values' variables (§4.1's convention in both halves), whose
-records are listed without repetition, and which the assignment absorbs. -/
+the two values: the algorithm answers with a most general unifier, whose support and images lie
+inside the two values' variables (§4.1's convention in both halves), whose records are listed
+without repetition, and which the assignment absorbs. -/
 theorem exists_unify_of_isubst_eq [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
     {τ : S.Srt} {u v : Val S α ι τ} (heq : Val.isubst lv u = Val.isubst lv v) :
-    ∃ (N : Nat) (σ : Assoc S α), (∀ n, N ≤ n → unify n (eqnOf u v) [] = .success σ) ∧
+    ∃ σ : Assoc S α, unify (eqnOf u v) [] = .success σ ∧
       Val.isubst (diag (Assoc.toSubst σ)) u = Val.isubst (diag (Assoc.toSubst σ)) v ∧
       (∀ p : Sigma α, p ∉ Assoc.dom σ → Assoc.toSubst σ p.1 p.2 = Term.var p.2) ∧
       (∀ p ∈ Assoc.dom σ, p ∈ Val.vars u ∪ Val.vars v) ∧ (Assoc.dom σ).Nodup ∧
@@ -81,16 +78,14 @@ theorem exists_unify_of_isubst_eq [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ 
     rw [show (fun (υ : S.Srt) (z : α υ) => lv υ z i) = fun υ z => lv υ z (default : ι) from
       funext fun υ => funext fun z => by rw [Subsingleton.elim i (default : ι)]]
     exact (isubst_eq_iff (default : ι)).mp heq
-  -- so some fuel answers, and what it answers is not a failure
-  obtain ⟨N, hN⟩ := exists_unify (eqnVars (eqnOf u v)).card (eqnOf u v) [] le_rfl
-  cases hans : unify N (eqnOf u v) [] with
-  | outOfFuel => exact absurd hans hN
+  -- so what the algorithm answers is not a failure
+  cases hans : unify (eqnOf u v) [] with
   | fail =>
     exact absurd ⟨hunif (default : ι), solves_nil _⟩
-      (unify_fail N (eqnOf u v) [] hans fun υ y => lv υ y (default : ι))
+      (unify_fail (eqnOf u v) [] hans fun υ y => lv υ y (default : ι))
   | success σ =>
     obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hans
-    refine ⟨N, σ, fun n hn => unify_success_mono hn hans, ?_,
+    refine ⟨σ, rfl, ?_,
       fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp,
       fun p hp => mem_vars_of_mem_eqnVars_single u v default (unify_dom_subset hans hp),
       unify_dom_nodup hans, fun p hp q hq => unify_img_not_mem_dom hans hp hq,
@@ -108,10 +103,9 @@ those rules keep. -/
 theorem exists_unify_of_isubst_eqs [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
     (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ))
     (heq : ∀ e ∈ es, Val.isubst lv e.2.1 = Val.isubst lv e.2.2) :
-    ∃ (N : Nat) (σ : Assoc S α),
-      (∀ n, N ≤ n → unify n
-          (es.map fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α)) []
-        = .success σ) ∧
+    ∃ σ : Assoc S α,
+      unify (es.map fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α)) []
+        = .success σ ∧
       (∀ e ∈ es, Val.isubst (diag (Assoc.toSubst σ)) e.2.1
         = Val.isubst (diag (Assoc.toSubst σ)) e.2.2) ∧
       (∀ p : Sigma α, p ∉ Assoc.dom σ → Assoc.toSubst σ p.1 p.2 = Term.var p.2) ∧
@@ -141,15 +135,13 @@ theorem exists_unify_of_isubst_eqs [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ
     rw [show (fun (υ : S.Srt) (z : α υ) => lv₂ υ z i) = fun υ z => lv₂ υ z (default : ι) from
       funext fun υ => funext fun z => by rw [Subsingleton.elim i (default : ι)]]
     exact (isubst_eq_iff (default : ι)).mp (heq₂ e' he')
-  obtain ⟨N, hN⟩ := exists_unify (eqnVars eqs).card eqs [] le_rfl
-  cases hans : unify N eqs [] with
-  | outOfFuel => exact absurd hans hN
+  cases hans : unify eqs [] with
   | fail =>
     exact absurd ⟨hunif lv heq (default : ι), solves_nil _⟩
-      (unify_fail N eqs [] hans fun υ y => lv υ y (default : ι))
+      (unify_fail eqs [] hans fun υ y => lv υ y (default : ι))
   | success σ =>
     obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hans
-    refine ⟨N, σ, fun n hn => unify_success_mono hn hans, fun e he => ?_,
+    refine ⟨σ, rfl, fun e he => ?_,
       fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp,
       fun p hp => (hmemvars p).mp (unify_dom_subset hans hp),
       unify_dom_nodup hans, fun p hp q hq => unify_img_not_mem_dom hans hp hq,
@@ -168,9 +160,9 @@ theorem exists_unify_of_isubst_eqs [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ
 only the two `Context` rules carry, read at the computed unifier: when the pairs have a common
 matcher — each left side's instance being the right side — §2.2's algorithm records only variables
 of the left sides (`unify_dom_notMem_of_match`), and those are the rule's, fresh for the system. -/
-theorem toSubst_eq_var_of_match [Subsingleton ι] {V : Set (Sigma α)} {σ : Assoc S α} {n : Nat}
+theorem toSubst_eq_var_of_match [Subsingleton ι] {V : Set (Sigma α)} {σ : Assoc S α}
     (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ))
-    (hans : unify n
+    (hans : unify
         (es.map fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α)) []
       = .success σ)
     (hlhs : ∀ e ∈ es, ∀ p ∈ Val.vars e.2.1, p ∉ V)
@@ -213,7 +205,7 @@ theorem toSubst_eq_var_of_match [Subsingleton ι] {V : Set (Sigma α)} {σ : Ass
     intro e he p hp
     obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
     exact hrhs e' he' p (by rw [vars_eq_varFinset e'.2.2 (default : ι)]; exact hp)
-  have hdom := unify_dom_notMem_of_match hν'fix n _ [] σ hans hunif hrhs' (by simp)
+  have hdom := unify_dom_notMem_of_match hν'fix _ [] σ hans hunif hrhs' (by simp)
   exact fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom fun hc => hdom p hc hp
 
 end Problem

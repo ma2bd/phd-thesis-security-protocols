@@ -200,10 +200,10 @@ theorem neqv_of_neqTest [Subsingleton ι] {fuel : Nat} {E : RuleList S α}
           | true => rw [hc] at h'; exact absurd h' (by simp)
           | false =>
             rw [hc] at h'
-            exact neqv_of_neqTest hconf h' hit' 
+            exact neqv_of_neqTest hconf h' hit'
       | _ =>
         have h₂ : neqTest? fuel E rest = some true := h
-        exact neqv_of_neqTest hconf h₂ hit' 
+        exact neqv_of_neqTest hconf h₂ hit'
 
 end Oracles
 
@@ -382,33 +382,33 @@ variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintyp
 
 /-- **The main steps the search takes: all six.** `Discard` is the one with a priority of its own,
 so it is taken by `discardReach` rather than here. -/
-def mainSteps (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ ++
-    stepContext₁ fuel R₀ Γ ++ stepContext₂ fuel R₀ Γ
+def mainSteps (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  stepConstrain Γ ++ stepNarrow R₀ Γ ++ stepRelate Γ ++
+    stepContext₁ R₀ Γ ++ stepContext₂ R₀ Γ
 
 /-- **And each of the five is one of its rules.** -/
-theorem mem_mainSteps_of_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepConstrain fuel Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+theorem mem_mainSteps_of_constrain {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepConstrain Γ) : Δ ∈ mainSteps R₀ Γ := by
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inl (Or.inl (Or.inl (Or.inl h)))
 
-theorem mem_mainSteps_of_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepNarrow fuel R₀ Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+theorem mem_mainSteps_of_narrow {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepNarrow R₀ Γ) : Δ ∈ mainSteps R₀ Γ := by
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inl (Or.inl (Or.inl (Or.inr h)))
 
-theorem mem_mainSteps_of_relate {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepRelate Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+theorem mem_mainSteps_of_relate {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepRelate Γ) : Δ ∈ mainSteps R₀ Γ := by
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inl (Or.inl (Or.inr h))
 
-theorem mem_mainSteps_of_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₁ fuel R₀ Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+theorem mem_mainSteps_of_context₁ {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₁ R₀ Γ) : Δ ∈ mainSteps R₀ Γ := by
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inl (Or.inr h)
 
-theorem mem_mainSteps_of_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₂ fuel R₀ Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+theorem mem_mainSteps_of_context₂ {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ R₀ Γ) : Δ ∈ mainSteps R₀ Γ := by
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inr h
 
@@ -416,32 +416,32 @@ theorem mem_mainSteps_of_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ Δ :
 the data its reading needs (`stepContext₁Data`): the decision (`Compute/Decide.lean`) tests the
 stopping condition at the pre-resolved system alone for these, and at the cut as well for
 `Context-1`, whose `Discard` run it also orders. -/
-def mainSteps₄ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ ++ stepContext₂ fuel R₀ Γ
+def mainSteps₄ (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  stepConstrain Γ ++ stepNarrow R₀ Γ ++ stepRelate Γ ++ stepContext₂ R₀ Γ
 
-theorem mem_mainSteps₄_of_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepConstrain fuel Γ) : Δ ∈ mainSteps₄ fuel R₀ Γ := by
+theorem mem_mainSteps₄_of_constrain {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepConstrain Γ) : Δ ∈ mainSteps₄ R₀ Γ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inl (Or.inl (Or.inl h))
 
-theorem mem_mainSteps₄_of_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepNarrow fuel R₀ Γ) : Δ ∈ mainSteps₄ fuel R₀ Γ := by
+theorem mem_mainSteps₄_of_narrow {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepNarrow R₀ Γ) : Δ ∈ mainSteps₄ R₀ Γ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inl (Or.inl (Or.inr h))
 
-theorem mem_mainSteps₄_of_relate {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepRelate Γ) : Δ ∈ mainSteps₄ fuel R₀ Γ := by
+theorem mem_mainSteps₄_of_relate {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepRelate Γ) : Δ ∈ mainSteps₄ R₀ Γ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inl (Or.inr h)
 
-theorem mem_mainSteps₄_of_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₂ fuel R₀ Γ) : Δ ∈ mainSteps₄ fuel R₀ Γ := by
+theorem mem_mainSteps₄_of_context₂ {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ R₀ Γ) : Δ ∈ mainSteps₄ R₀ Γ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append]
   exact Or.inr h
 
 /-- **And each of the four is one of the five.** -/
-theorem mem_mainSteps_of_mainSteps₄ {fuel : Nat} {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
-    (h : Θ ∈ mainSteps₄ fuel R₀ Γ) : Θ ∈ mainSteps fuel R₀ Γ := by
+theorem mem_mainSteps_of_mainSteps₄ {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
+    (h : Θ ∈ mainSteps₄ R₀ Γ) : Θ ∈ mainSteps R₀ Γ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append] at h
   rcases h with ((h | h) | h) | h
   · exact mem_mainSteps_of_constrain h
@@ -460,8 +460,8 @@ section Main
 
 variable [Fresh S α] [DecidablePred (Kinds.Pub (S := S))]
 
-theorem mainSteps_sound {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ mainSteps fuel R₀ Γ) : XMainStep (renClosureInj R₀.toRules) Γ Δ := by
+theorem mainSteps_sound {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ mainSteps R₀ Γ) : XMainStep (renClosureInj R₀.toRules) Γ Δ := by
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append] at h
   rcases h with (((h | h) | h) | h) | h
   · exact stepConstrain_sound h
@@ -501,10 +501,10 @@ section Reach
 variable [DecidablePred (Kinds.Pub (S := S))] [Fresh S α]
 
 /-- The systems one pre-resolution step reaches. -/
-def preSteps (fuel : Nat) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  stepCoalesce Γ ++ stepImitate Γ ++ stepProject fuel Γ
+def preSteps (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  stepCoalesce Γ ++ stepImitate Γ ++ stepProject Γ
 
-theorem preSteps_sound {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ preSteps fuel Γ) :
+theorem preSteps_sound {Γ Δ : XSystem S α ι} (h : Δ ∈ preSteps Γ) :
     XStep Γ (some Δ) := by
   rw [preSteps, List.mem_append, List.mem_append] at h
   rcases h with (h | h) | h
@@ -513,12 +513,12 @@ theorem preSteps_sound {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ preSte
   · exact stepProject_sound h
 
 /-- The systems a run of at most `n` pre-resolution steps reaches. -/
-def preReach (fuel : Nat) : Nat → XSystem S α ι → List (XSystem S α ι)
+def preReach : Nat → XSystem S α ι → List (XSystem S α ι)
   | 0, Γ => [Γ]
-  | n + 1, Γ => Γ :: (preSteps fuel Γ).flatMap (preReach fuel n)
+  | n + 1, Γ => Γ :: (preSteps Γ).flatMap (preReach n)
 
-theorem preReach_sound {fuel : Nat} : ∀ (n : Nat) (Γ Λ : XSystem S α ι),
-    Λ ∈ preReach fuel n Γ → XPreStar Γ Λ
+theorem preReach_sound : ∀ (n : Nat) (Γ Λ : XSystem S α ι),
+    Λ ∈ preReach n Γ → XPreStar Γ Λ
   | 0, Γ, Λ, h => by
     rw [preReach, List.mem_singleton] at h
     exact h ▸ XPreStar.refl Γ
@@ -545,16 +545,16 @@ There the price is the other way round: the prune is **sound** — a system `Fai
 solution (`comp_fail` contrapositive, through `stepFail_sound`), and the rules take a solution of a
 conclusion to one of a premise — but its **completeness** needs a strong solution at every system
 of the run, which `XPreStar` does not carry and only §4.5's own dispatch supplies. -/
-def phaseReach (fuel depth : Nat) (R₀ : RuleList S α) (Δ : XSystem S α ι) :
+def phaseReach (depth : Nat) (R₀ : RuleList S α) (Δ : XSystem S α ι) :
     List (XSystem S α ι) :=
   if preResolvedTest Δ then
-    (mainSteps fuel R₀ Δ).flatMap fun Θ =>
-      (preReach fuel depth Θ).flatMap fun Λ₁ =>
+    (mainSteps R₀ Δ).flatMap fun Θ =>
+      (preReach depth Θ).flatMap fun Λ₁ =>
         if preResolvedTest Λ₁ then discardReach depth Λ₁ else []
   else []
 
-theorem phaseReach_sound {fuel depth : Nat} {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι}
-    (hstd : XStdStar (renClosureInj R₀.toRules) Γ Δ) (h : Λ ∈ phaseReach fuel depth R₀ Δ) :
+theorem phaseReach_sound {depth : Nat} {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι}
+    (hstd : XStdStar (renClosureInj R₀.toRules) Γ Δ) (h : Λ ∈ phaseReach depth R₀ Δ) :
     XStdStar (renClosureInj R₀.toRules) Γ Λ := by
   rw [phaseReach] at h
   split at h
@@ -572,14 +572,14 @@ theorem phaseReach_sound {fuel depth : Nat} {R₀ : RuleList S α} {Γ Δ Λ : X
         (discardReach_sound depth _ _ h)
 
 /-- **The systems a standard derivation of at most `n` phases reaches.** -/
-def stdReach (fuel depth : Nat) (R₀ : RuleList S α) :
+def stdReach (depth : Nat) (R₀ : RuleList S α) :
     Nat → XSystem S α ι → List (XSystem S α ι)
   | 0, Γ => discardReach depth Γ
   | n + 1, Γ =>
-    (stdReach fuel depth R₀ n Γ).flatMap fun Δ => Δ :: phaseReach fuel depth R₀ Δ
+    (stdReach depth R₀ n Γ).flatMap fun Δ => Δ :: phaseReach depth R₀ Δ
 
-theorem stdReach_sound {fuel depth : Nat} {R₀ : RuleList S α} : ∀ (n : Nat)
-    (Γ Λ : XSystem S α ι), Λ ∈ stdReach fuel depth R₀ n Γ →
+theorem stdReach_sound {depth : Nat} {R₀ : RuleList S α} : ∀ (n : Nat)
+    (Γ Λ : XSystem S α ι), Λ ∈ stdReach depth R₀ n Γ →
       XStdStar (renClosureInj R₀.toRules) Γ Λ
   | 0, Γ, Λ, h => XStdStar.start (discardReach_sound depth _ _ h)
   | n + 1, Γ, Λ, h => by
@@ -592,12 +592,12 @@ theorem stdReach_sound {fuel depth : Nat} {R₀ : RuleList S α} : ∀ (n : Nat)
 /-- **The search**: does some standard derivation of at most `phases` phases reach a resolved
 system? -/
 def search (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) : Bool :=
-  (stdReach fuel depth R₀ phases Γ).any fun Λ => resolvedTest? fuel E R₀ Λ == some true
+  (stdReach depth R₀ phases Γ).any fun Λ => resolvedTest? fuel E R₀ Λ == some true
 
 /-- **The resolved system the search finds**, which is what a tool prints: the solved form. -/
 def searchFind? (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) :
     Option (XSystem S α ι) :=
-  (stdReach fuel depth R₀ phases Γ).find? fun Λ => resolvedTest? fuel E R₀ Λ == some true
+  (stdReach depth R₀ phases Γ).find? fun Λ => resolvedTest? fuel E R₀ Λ == some true
 
 theorem searchFind?_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
     (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
@@ -680,17 +680,17 @@ variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintyp
   [DecidablePred (Kinds.Pub (S := S))] [Fresh S α]
 
 /-- **One phase**, stopping at the first system the test passes. -/
-def phaseFind? (fuel depth : Nat) (R₀ : RuleList S α) (p : XSystem S α ι → Bool)
+def phaseFind? (depth : Nat) (R₀ : RuleList S α) (p : XSystem S α ι → Bool)
     (Δ : XSystem S α ι) : Option (XSystem S α ι) :=
   if preResolvedTest Δ then
-    (mainSteps fuel R₀ Δ).findSome? fun Θ =>
-      (preReach fuel depth Θ).findSome? fun Λ₁ =>
+    (mainSteps R₀ Δ).findSome? fun Θ =>
+      (preReach depth Θ).findSome? fun Λ₁ =>
         if preResolvedTest Λ₁ then discardFind? p depth Λ₁ else none
   else none
 
-theorem phaseFind?_mem {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool}
-    {Δ Λ : XSystem S α ι} (h : phaseFind? fuel depth R₀ p Δ = some Λ) :
-    Λ ∈ phaseReach fuel depth R₀ Δ ∧ p Λ = true := by
+theorem phaseFind?_mem {depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool}
+    {Δ Λ : XSystem S α ι} (h : phaseFind? depth R₀ p Δ = some Λ) :
+    Λ ∈ phaseReach depth R₀ Δ ∧ p Λ = true := by
   rw [phaseFind?] at h
   split at h
   case isFalse => exact absurd h (by simp)
@@ -714,29 +714,29 @@ theorem phaseFind?_mem {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S 
 
 /-- **A level of the search is contained in the next**, each system it reaches heading its own
 group in the level above. -/
-theorem stdReach_mono {fuel depth : Nat} {R₀ : RuleList S α} (n : Nat) (Γ : XSystem S α ι)
-    {Λ : XSystem S α ι} (h : Λ ∈ stdReach fuel depth R₀ n Γ) :
-    Λ ∈ stdReach fuel depth R₀ (n + 1) Γ := by
+theorem stdReach_mono {depth : Nat} {R₀ : RuleList S α} (n : Nat) (Γ : XSystem S α ι)
+    {Λ : XSystem S α ι} (h : Λ ∈ stdReach depth R₀ n Γ) :
+    Λ ∈ stdReach depth R₀ (n + 1) Γ := by
   rw [stdReach, List.mem_flatMap]
   exact ⟨Λ, h, List.mem_cons_self ..⟩
 
 /-- **The search, stopping at the first answer.** -/
-def stdFind? (fuel depth : Nat) (R₀ : RuleList S α) (p : XSystem S α ι → Bool) :
+def stdFind? (depth : Nat) (R₀ : RuleList S α) (p : XSystem S α ι → Bool) :
     Nat → XSystem S α ι → Option (XSystem S α ι)
   | 0, Γ => discardFind? p depth Γ
   | n + 1, Γ =>
-    match stdFind? fuel depth R₀ p n Γ with
+    match stdFind? depth R₀ p n Γ with
     | some Λ => some Λ
-    | none => (stdReach fuel depth R₀ n Γ).findSome? fun Δ =>
-        if p Δ then some Δ else phaseFind? fuel depth R₀ p Δ
+    | none => (stdReach depth R₀ n Γ).findSome? fun Δ =>
+        if p Δ then some Δ else phaseFind? depth R₀ p Δ
 
-theorem stdFind?_mem {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool} :
-    ∀ (n : Nat) (Γ Λ : XSystem S α ι), stdFind? fuel depth R₀ p n Γ = some Λ →
-      Λ ∈ stdReach fuel depth R₀ n Γ ∧ p Λ = true
+theorem stdFind?_mem {depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool} :
+    ∀ (n : Nat) (Γ Λ : XSystem S α ι), stdFind? depth R₀ p n Γ = some Λ →
+      Λ ∈ stdReach depth R₀ n Γ ∧ p Λ = true
   | 0, Γ, Λ, h => discardFind?_mem depth Γ Λ h
   | n + 1, Γ, Λ, h => by
     rw [stdFind?] at h
-    cases hrec : stdFind? fuel depth R₀ p n Γ with
+    cases hrec : stdFind? depth R₀ p n Γ with
     | some Λ' =>
       rw [hrec, Option.some_inj] at h
       subst h
@@ -757,7 +757,7 @@ theorem stdFind?_mem {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α
 /-- **The first resolved system the search reaches**, which is what the tool asks for. -/
 def searchFirst? (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) :
     Option (XSystem S α ι) :=
-  stdFind? fuel depth R₀ (fun Λ => resolvedTest? fuel E R₀ Λ == some true) phases Γ
+  stdFind? depth R₀ (fun Λ => resolvedTest? fuel E R₀ Λ == some true) phases Γ
 
 end FindPhase
 
@@ -821,9 +821,9 @@ section FindCompletePhase
 variable [Fresh S α]
 
 /-- And the same of a phase. -/
-theorem phaseFind?_eq_none {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool}
-    {Δ : XSystem S α ι} (h : phaseFind? fuel depth R₀ p Δ = none) :
-    ∀ Λ ∈ phaseReach fuel depth R₀ Δ, p Λ = false := by
+theorem phaseFind?_eq_none {depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool}
+    {Δ : XSystem S α ι} (h : phaseFind? depth R₀ p Δ = none) :
+    ∀ Λ ∈ phaseReach depth R₀ Δ, p Λ = false := by
   intro Λ hmem
   rw [phaseFind?] at h
   rw [phaseReach] at hmem
@@ -851,16 +851,16 @@ theorem phaseFind?_eq_none {fuel depth : Nat} {R₀ : RuleList S α} {p : XSyste
         case isTrue => exact discardFind?_eq_none depth Λ₁ hfind Λ hmem
 
 /-- And of the search as a whole. -/
-theorem stdFind?_eq_none {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool} :
-    ∀ (n : Nat) (Γ : XSystem S α ι), stdFind? fuel depth R₀ p n Γ = none →
-      ∀ Λ ∈ stdReach fuel depth R₀ n Γ, p Λ = false
+theorem stdFind?_eq_none {depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool} :
+    ∀ (n : Nat) (Γ : XSystem S α ι), stdFind? depth R₀ p n Γ = none →
+      ∀ Λ ∈ stdReach depth R₀ n Γ, p Λ = false
   | 0, Γ, h, Λ, hmem => by
     rw [stdFind?] at h
     rw [stdReach] at hmem
     exact discardFind?_eq_none depth Γ h Λ hmem
   | n + 1, Γ, h, Λ, hmem => by
     rw [stdFind?] at h
-    cases hrec : stdFind? fuel depth R₀ p n Γ with
+    cases hrec : stdFind? depth R₀ p n Γ with
     | some Λ' => rw [hrec] at h; exact absurd h (by simp)
     | none =>
       rw [hrec] at h

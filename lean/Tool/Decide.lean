@@ -237,8 +237,7 @@ theorem canonSol_spec_decideTool {fuel : ℕ} {R₀ : List (Rule sig var)}
 
 `unsat` says the system has **no** solution. A solution would give, by Proposition 4.30 at the
 enumerators' data (`exists_resolved_enum`), a standard derivation the enumerators make from the
-encoding to a resolved system, at every fuel from some point on — hence at the search's own fuel,
-the enumerators not reading it (`xStdEnum_fuel`) — and the completeness of the pruning
+encoding to a resolved system — and the completeness of the pruning
 (`decideSys_unsat`, `lem:comp_std` at the search) says the search then does not answer `unsat`. The
 hypotheses are the chapter's own conditions on `ℛ`, those `exists_searchFirst_of_sol` asks. -/
 
@@ -261,8 +260,7 @@ theorem not_sol_of_decideTool_unsat {fuel : ℕ} {R₀ : List (Rule sig var)}
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) (sysWF_of_test hwf) hsol
-  obtain ⟨N, hN⟩ := hstd
   rw [decideTool] at h
-  exact decideSys_unsat _ hvars hconf _ _ _ _ _ h (xStdEnum_fuel (hN N le_rfl)) hres
+  exact decideSys_unsat _ hvars hconf _ _ _ _ _ h hstd hres
 
 end Tool

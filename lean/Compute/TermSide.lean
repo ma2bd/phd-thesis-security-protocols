@@ -28,8 +28,8 @@ section Constrain
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι] [Subsingleton ι]
 
 /-- **`Constrain`'s reading**, at any pair of systems the phase goes on to. -/
-theorem stepConstrain_termSide {R : Rules S α} (i : ι) {fuel : Nat} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepConstrain fuel Γ) (Λ₁ Λ : XSystem S α ι) : XTermSide R i Γ Δ Λ₁ Λ := by
+theorem stepConstrain_termSide {R : Rules S α} (i : ι) {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepConstrain Γ) (Λ₁ Λ : XSystem S α ι) : XTermSide R i Γ Δ Λ₁ Λ := by
   rw [stepConstrain_eq, List.mem_flatMap] at h
   obtain ⟨s, hs, h⟩ := h
   have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
@@ -38,10 +38,9 @@ theorem stepConstrain_termSide {R : Rules S α} (i : ι) {fuel : Nat} {Γ Δ : X
   dsimp only at h ⊢
   cases it with
   | eq u v =>
-    change Δ ∈ constrainAt fuel Γ₁ u v Γ₂ at h
-    cases hu : unifyT fuel (eqnOf u v) [] with
+    change Δ ∈ constrainAt Γ₁ u v Γ₂ at h
+    cases hu : unify (eqnOf u v) [] with
     | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
-    | outOfFuel => rw [constrainAt_outOfFuel hu] at h; exact absurd h (by simp)
     | success σ =>
       rw [constrainAt_success hu] at h
       split at h
@@ -85,16 +84,15 @@ variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α
 
 /-- **`Narrowing`'s reading at a redex and a copy of a rule**, from the step's own premises and the
 subterm property. -/
-theorem narrowOne_termSide {R : Rules S α} (i : ι) (hsubt : SubtermProperty R) {fuel : Nat}
+theorem narrowOne_termSide {R : Rules S α} (i : ι) (hsubt : SubtermProperty R)
     {Γ : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
     {Δ : XSystem S α ι}
     (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
     (hl : ∀ y : α (S.resSort ρ.head), l ≠ Term.var y)
     (hst : ⟨S.resSort ρ.head, redex ρ⟩ ∈ xSt Γ (default : ι))
-    (h : Δ ∈ narrowOne fuel Γ ρ l) (Λ₁ Λ : XSystem S α ι) : XTermSide R i Γ Δ Λ₁ Λ := by
-  cases hu : unifyT fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
+    (h : Δ ∈ narrowOne Γ ρ l) (Λ₁ Λ : XSystem S α ι) : XTermSide R i Γ Δ Λ₁ Λ := by
+  cases hu : unify [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
   | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
-  | outOfFuel => rw [narrowOne_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
     rw [narrowOne_success hu] at h
     split at h
@@ -122,7 +120,7 @@ variable [Fresh S α]
 
 /-- **And the enumerator's steps have it.** -/
 theorem stepNarrow_termSide {R₀ : RuleList S α} (i : ι) (hsubt : SubtermProperty R₀.toRules)
-    {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow fuel R₀ Γ) (Λ₁ Λ : XSystem S α ι) :
+    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) (Λ₁ Λ : XSystem S α ι) :
     XTermSide (renClosureInj R₀.toRules) i Γ Δ Λ₁ Λ := by
   rw [stepNarrow, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
@@ -145,7 +143,7 @@ theorem stepNarrow_termSide {R₀ : RuleList S α} (i : ι) (hsubt : SubtermProp
           (mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ l₀)
             (injOnVars_ruleRen Γ l₀))
           (fun y => ne_var_of_isApp htests.1 _ y) hst h Λ₁ Λ
-    · rw [narrowAt_of_ne fuel Γ rfl args hsort] at h
+    · rw [narrowAt_of_ne Γ rfl args hsort] at h
       exact absurd h (by simp)
 
 end Narrowing
@@ -164,8 +162,8 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 
 /-- **A `Context-2` step the enumerator makes**, as its data: the cut — a zone end — and the
 premise bundle at it. -/
-theorem stepContext₂_prem {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₂ fuel R₀ Γ) :
+theorem stepContext₂_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ R₀ Γ) :
     ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
       (ctx' : Term S (Hole S α) τ₀) (rcp : Subst S (Hole S α) α)
       (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
@@ -192,8 +190,8 @@ theorem stepContext₂_prem {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem
   exact ⟨c.1, c.2, p.1, _, _, d, ctx', _, _, _, _, _, hΓ, hzone, rfl, hprem⟩
 
 /-- **And its reading**, which is the bundle's with the cut. -/
-theorem stepContext₂_termSide {R₀ : RuleList S α} (i : ι) {fuel : Nat} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₂ fuel R₀ Γ) (Λ₁ Λ : XSystem S α ι) :
+theorem stepContext₂_termSide {R₀ : RuleList S α} (i : ι) {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ R₀ Γ) (Λ₁ Λ : XSystem S α ι) :
     XTermSide (renClosureInj R₀.toRules) i Γ Δ Λ₁ Λ := by
   obtain ⟨Γ₁, Γ₂, τ₀, l, r, d, ctx', rcp, tv, Ys, μ, xs, rfl, hzone, rfl, hprem⟩ :=
     stepContext₂_prem h
@@ -202,8 +200,8 @@ theorem stepContext₂_termSide {R₀ : RuleList S α} (i : ι) {fuel : Nat} {Γ
     (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))) hprem.hmgu hprem.hμfix hzone
 
 /-- **A `Context-1` step the enumerator makes**, as its data. -/
-theorem stepContext₁_prem {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₁ fuel R₀ Γ) :
+theorem stepContext₁_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₁ R₀ Γ) :
     ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
       (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
       (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
@@ -229,8 +227,8 @@ theorem stepContext₁_prem {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem
 
 /-- **The same with the search's data**: the cut's first half is the first half of the cut, and the
 rule carried is the block's, as the target holds it. -/
-theorem stepContext₁Data_prem {R₀ : RuleList S α} {fuel : Nat} {Γ c₁ Δ : XSystem S α ι}
-    {it : XItem S α ι} (h : (c₁, it, Δ) ∈ stepContext₁Data fuel R₀ Γ) :
+theorem stepContext₁Data_prem {R₀ : RuleList S α} {Γ c₁ Δ : XSystem S α ι}
+    {it : XItem S α ι} (h : (c₁, it, Δ) ∈ stepContext₁Data R₀ Γ) :
     ∃ (Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
       (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
       (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
@@ -319,7 +317,7 @@ theorem xKnowSize_le_of_mem_stepRelate [Fresh S α] [DecidableEq (Sigma α)] [Fi
   | _ => exact absurd h (by simp [relateAt])
 
 theorem xKnowSize_le_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq S.Op]
-    [Inhabited ι] {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain fuel Γ) :
+    [Inhabited ι] {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain Γ) :
     xKnowSize Δ ≤ xKnowSize Γ := by
   rw [stepConstrain_eq, List.mem_flatMap] at h
   obtain ⟨s, hs, h⟩ := h
@@ -329,9 +327,8 @@ theorem xKnowSize_le_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq 
   cases it with
   | eq u v =>
     dsimp only at h
-    cases hu : unifyT fuel (eqnOf u v) [] with
+    cases hu : unify (eqnOf u v) [] with
     | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
-    | outOfFuel => rw [constrainAt_outOfFuel hu] at h; exact absurd h (by simp)
     | success σ =>
       rw [constrainAt_success hu] at h
       split at h
@@ -347,12 +344,11 @@ theorem xKnowSize_le_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq 
   | _ => exact absurd h (by simp)
 
 theorem xKnowSize_le_of_mem_narrowOne [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] {fuel : Nat} {Γ Δ : XSystem S α ι}
-    {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)} (h : Δ ∈ narrowOne fuel Γ ρ l) :
+    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] {Γ Δ : XSystem S α ι}
+    {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)} (h : Δ ∈ narrowOne Γ ρ l) :
     xKnowSize Δ ≤ xKnowSize Γ := by
-  cases hu : unifyT fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
+  cases hu : unify [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
   | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
-  | outOfFuel => rw [narrowOne_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
     rw [narrowOne_success hu] at h
     split at h
@@ -366,7 +362,7 @@ theorem xKnowSize_le_of_mem_narrowOne [DecidableEq S.Srt] [DecidableEq S.Op]
 
 theorem xKnowSize_le_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op]
     [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Fresh S α] {R₀ : RuleList S α}
-    {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow fuel R₀ Γ) :
+    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) :
     xKnowSize Δ ≤ xKnowSize Γ := by
   rw [stepNarrow, List.mem_flatMap] at h
   obtain ⟨p, -, h⟩ := h
@@ -384,13 +380,13 @@ theorem xKnowSize_le_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op]
       split at h
       case isFalse => exact absurd h (by simp)
       case isTrue => exact xKnowSize_le_of_mem_narrowOne h
-    · rw [narrowAt_of_ne fuel Γ rfl args hsort] at h
+    · rw [narrowAt_of_ne Γ rfl args hsort] at h
       exact absurd h (by simp)
 
 theorem xKnowSize_le_of_mem_stepContext₂ [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
     [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
-    [Fintype ι] [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₂ fuel R₀ Γ) : xKnowSize Δ ≤ xKnowSize Γ := by
+    [Fintype ι] [Subsingleton ι] {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ R₀ Γ) : xKnowSize Δ ≤ xKnowSize Γ := by
   obtain ⟨Γ₁, Γ₂, τ₀, l, r, d, ctx', rcp, tv, Ys, μ, xs, rfl, -, rfl, -⟩ := stepContext₂_prem h
   rw [xKnowSize_append (Γ := xSubstFo _ _), xKnowSize_records, xKnowSize_substFo,
     xKnowSize_append, xKnowSize_append, xKnowSize_append, Decomp.block₂, xKnowSize_append,
@@ -401,8 +397,8 @@ theorem xKnowSize_le_of_mem_stepContext₂ [Kinds S] [DecidablePred (Kinds.Pub (
 /-- **The four enumerators add no rule.** -/
 theorem xKnowSize_le_of_mem_mainSteps₄ [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
     [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
-    [Fintype ι] [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat} {Γ Θ : XSystem S α ι}
-    (h : Θ ∈ mainSteps₄ fuel R₀ Γ) : xKnowSize Θ ≤ xKnowSize Γ := by
+    [Fintype ι] [Subsingleton ι] {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
+    (h : Θ ∈ mainSteps₄ R₀ Γ) : xKnowSize Θ ≤ xKnowSize Γ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append] at h
   rcases h with ((h | h) | h) | h
   · exact xKnowSize_le_of_mem_stepConstrain h

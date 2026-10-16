@@ -214,8 +214,8 @@ section Unif
 variable [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- **A variable of a unifier's image** is the variable itself or one of the problem's. -/
-theorem mem_varFinset_toSubst_of_unify {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
-    (h : unify n eqs [] = .success σ) {q p : Sigma α}
+theorem mem_varFinset_toSubst_of_unify {eqs : Eqns S α} {σ : Assoc S α}
+    (h : unify eqs [] = .success σ) {q p : Sigma α}
     (hp : p ∈ (Assoc.toSubst σ q.1 q.2).varFinset) : p = q ∨ p ∈ eqnVars eqs := by
   obtain ⟨τ, x⟩ := q
   cases hf : Assoc.find? σ τ x with
@@ -225,15 +225,15 @@ theorem mem_varFinset_toSubst_of_unify {n : Nat} {eqs : Eqns S α} {σ : Assoc S
     exact Or.inl hp
   | some u =>
     rw [Assoc.toSubst_of_find?_eq_some hf] at hp
-    rcases (unify_vars n eqs [] σ h).2 _ (Assoc.mem_of_find?_eq_some hf) p hp with
+    rcases (unify_vars eqs [] σ h).2 _ (Assoc.mem_of_find?_eq_some hf) p hp with
       ⟨p₀, hp₀, -⟩ | hc
     · exact absurd hp₀ (by simp)
     · exact Or.inr hc
 
 /-- **So a variable of what a unifying rule builds** is a variable of what it substituted into, or
 one of the problem's. -/
-theorem mem_xVars_unifResult {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
-    (h : unify n eqs [] = .success σ) {Γ : XSystem S α ι} {p : Sigma α}
+theorem mem_xVars_unifResult {eqs : Eqns S α} {σ : Assoc S α}
+    (h : unify eqs [] = .success σ) {Γ : XSystem S α ι} {p : Sigma α}
     (hp : p ∈ xVars (xSubstFo (Assoc.toSubst σ) Γ ++
       xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ))) :
     p ∈ xVars Γ ∨ p ∈ eqnVars eqs := by
@@ -351,7 +351,7 @@ variable [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι]
 
 /-- **`Constrain` mints nothing either**: its unifier's domain and images are variables of the two
 values unified, and the normalisation condition it appends is on one of them. -/
-theorem stepConstrain_names {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain fuel Γ) :
+theorem stepConstrain_names {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain Γ) :
     ∀ p ∈ xVars Δ, p ∈ xVars Γ := by
   rw [stepConstrain_eq, List.mem_flatMap] at h
   obtain ⟨s, hs, h⟩ := h
@@ -361,10 +361,9 @@ theorem stepConstrain_names {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ s
   dsimp only at h ⊢
   cases it with
   | eq u v =>
-    change Δ ∈ constrainAt fuel Γ₁ u v Γ₂ at h
-    cases hu : unifyT fuel (eqnOf u v) [] with
+    change Δ ∈ constrainAt Γ₁ u v Γ₂ at h
+    cases hu : unify (eqnOf u v) [] with
     | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
-    | outOfFuel => rw [constrainAt_outOfFuel hu] at h; exact absurd h (by simp)
     | success σ =>
       rw [constrainAt_success hu] at h
       split at h
@@ -511,7 +510,7 @@ variable [DecidableEq (Sigma α)] [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
 
 /-- **`Project` mints nothing**: the recipe it resolves the constraint to is an environment rule's,
 and the unifier's variables are the two values'. -/
-theorem stepProject_names {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ stepProject fuel Γ) :
+theorem stepProject_names {Γ Δ : XSystem S α ι} (h : Δ ∈ stepProject Γ) :
     ∀ p ∈ xVars Δ, p ∈ xVars Γ := by
   rw [stepProject, List.mem_flatMap] at h
   obtain ⟨s, hs, h⟩ := h
@@ -525,16 +524,15 @@ theorem stepProject_names {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ ste
     cases itR with
     | @know τR M t =>
       by_cases hτ : τR = τX
-      case neg => rw [projectAt_ded_know_of_ne _ _ _ _ _ _ _ _ hτ] at h; exact absurd h (by simp)
+      case neg => rw [projectAt_ded_know_of_ne _ _ _ _ _ _ _ hτ] at h; exact absurd h (by simp)
       case pos =>
         subst hτ
         rw [projectAt_ded_know] at h
         split at h
         case isFalse => exact absurd h (by simp)
         case isTrue =>
-          cases hu : unifyT fuel [(⟨_, t default, tX default⟩ : Rule S α)] [] with
+          cases hu : unify [(⟨_, t default, tX default⟩ : Rule S α)] [] with
           | fail => rw [projectOne_fail hu] at h; exact absurd h (by simp)
-          | outOfFuel => rw [projectOne_outOfFuel hu] at h; exact absurd h (by simp)
           | success σ =>
             rw [projectOne_success hu] at h
             split at h
@@ -640,14 +638,13 @@ variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabi
 /-- **`Narrowing` mints the copy of the rule it matches**: the redex is a node of the system, the
 replacement puts the copy's right-hand side in its place, the normalisation conditions are on the
 redex's arguments, and the unifier's variables are the redex's and the copy's left-hand side's. -/
-theorem narrowOne_names {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
+theorem narrowOne_names {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)} {Δ : XSystem S α ι}
     (hrvars : ρ.target.varFinset ⊆ l.varFinset) (hl : ∀ p ∈ l.varFinset, Minted p)
     (hst : ⟨S.resSort ρ.head, redex ρ⟩ ∈ xSt Γ (default : ι))
-    (h : Δ ∈ narrowOne fuel Γ ρ l) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
-  cases hu : unifyT fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
+    (h : Δ ∈ narrowOne Γ ρ l) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
+  cases hu : unify [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
   | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
-  | outOfFuel => rw [narrowOne_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
     rw [narrowOne_success hu] at h
     split at h
@@ -679,8 +676,8 @@ theorem narrowOne_names {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
         rcases hp with hp | hp
         exacts [.of_mem (hredex p hp), .of_minted (hl p hp)]
 
-theorem stepNarrow_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepNarrow fuel R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
+theorem stepNarrow_names {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepNarrow R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
   rw [stepNarrow, List.mem_flatMap] at h
   obtain ⟨p, -, h⟩ := h
   rw [List.mem_flatMap] at h
@@ -700,7 +697,7 @@ theorem stepNarrow_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S 
       case isTrue htests =>
         exact narrowOne_names (varFinset_subst_mono htests.2 _)
           (fun _ hr => ruleRen_minted Γ l₀ hr) hst h
-    · rw [narrowAt_of_ne fuel Γ rfl args hsort] at h
+    · rw [narrowAt_of_ne Γ rfl args hsort] at h
       exact absurd h (by simp)
 
 end Narrowing
@@ -879,8 +876,8 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Subsingleton ι]
 
 /-- **`Context-2` mints the copy of the rule and the `Ys`.** -/
-theorem stepContext₂_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₂ fuel R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
+theorem stepContext₂_names {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
   rw [stepContext₂, List.mem_flatMap] at h
   obtain ⟨c, hc, h⟩ := h
   have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
@@ -894,9 +891,8 @@ theorem stepContext₂_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSyste
   obtain ⟨cs, hcs, h⟩ := h
   have hknow : ∀ c' ∈ cs, XItem.know c'.2.1 c'.2.2 ∈ c.1 ++ c.2 := hΓ ▸ mem_choiceList_know hcs
   rw [hΓ]
-  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
+  cases hu : unify (ctxMatch cs d.ls) [] with
   | fail => rw [context₂At_fail hu] at h; exact absurd h (by simp)
-  | outOfFuel => rw [context₂At_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
     rw [context₂At_success hu] at h
     split at h
@@ -920,8 +916,8 @@ theorem stepContext₂_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSyste
 
 /-- **And so does `Context-1`**, the right-hand side it publishes being a subterm of a hole's term
 or closed. -/
-theorem stepContext₁_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₁ fuel R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
+theorem stepContext₁_names {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₁ R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
   rw [stepContext₁, List.mem_flatMap] at h
   obtain ⟨c, hc, h⟩ := h
   have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
@@ -933,9 +929,8 @@ theorem stepContext₁_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSyste
   obtain ⟨cs, hcs, h⟩ := h
   have hknow : ∀ c' ∈ cs, XItem.know c'.2.1 c'.2.2 ∈ c.1 ++ c.2 := hΓ ▸ mem_choiceList_know hcs
   rw [hΓ]
-  cases hu : unifyT fuel (ctxMatch cs d.ls) [] with
+  cases hu : unify (ctxMatch cs d.ls) [] with
   | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
-  | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
     rw [context₁At_success hu] at h
     split at h
@@ -1004,7 +999,7 @@ section PreRun
 
 variable [Fresh S α]
 
-theorem preSteps_names {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ preSteps fuel Γ) :
+theorem preSteps_names {Γ Δ : XSystem S α ι} (h : Δ ∈ preSteps Γ) :
     ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
   rw [preSteps, List.mem_append, List.mem_append] at h
   rcases h with (h | h) | h
@@ -1012,8 +1007,8 @@ theorem preSteps_names {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ preSte
   · exact stepImitate_names h
   · exact fun p hp => .of_mem (stepProject_names h p hp)
 
-theorem preReach_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {fuel : Nat} :
-    ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Λ ∈ preReach fuel n Γ → XAvoids F Γ → XAvoids F Λ
+theorem preReach_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) :
+    ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Λ ∈ preReach n Γ → XAvoids F Γ → XAvoids F Λ
   | 0, Γ, Λ, h, hΓ => by
     rw [preReach, List.mem_singleton] at h
     exact h ▸ hΓ
@@ -1062,8 +1057,8 @@ end DiscardRun
 
 variable [Fresh S α] [Subsingleton ι]
 
-theorem mainSteps_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ mainSteps fuel R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
+theorem mainSteps_names {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ mainSteps R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append] at h
   rcases h with (((h | h) | h) | h) | h
   · exact fun p hp => .of_mem (stepConstrain_names h p hp)
@@ -1072,8 +1067,8 @@ theorem mainSteps_names {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S �
   · exact stepContext₁_names h
   · exact stepContext₂_names h
 
-theorem phaseReach_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {fuel depth : Nat}
-    {R₀ : RuleList S α} {Δ Λ : XSystem S α ι} (h : Λ ∈ phaseReach fuel depth R₀ Δ)
+theorem phaseReach_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {depth : Nat}
+    {R₀ : RuleList S α} {Δ Λ : XSystem S α ι} (h : Λ ∈ phaseReach depth R₀ Δ)
     (hΔ : XAvoids F Δ) : XAvoids F Λ := by
   rw [phaseReach] at h
   split at h
@@ -1089,9 +1084,9 @@ theorem phaseReach_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {fuel depth 
 
 /-- **So every system the search reaches is clear of a set the supply avoids**, as soon as the
 system it starts from is. -/
-theorem stdReach_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {fuel depth : Nat}
+theorem stdReach_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {depth : Nat}
     {R₀ : RuleList S α} : ∀ {n : Nat} {Γ Λ : XSystem S α ι},
-    Λ ∈ stdReach fuel depth R₀ n Γ → XAvoids F Γ → XAvoids F Λ
+    Λ ∈ stdReach depth R₀ n Γ → XAvoids F Γ → XAvoids F Λ
   | 0, _, _, h, hΓ => discardReach_avoids h hΓ
   | n + 1, Γ, Λ, h, hΓ => by
     rw [stdReach, List.mem_flatMap] at h
@@ -1105,8 +1100,8 @@ theorem stdReach_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {fuel depth : 
 /-- **A pre-resolution run the search enumerates is reserved at every system**, in the form
 `XPhaseResvd` carries it. -/
 theorem preReach_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {F : Set (Sigma α)} (hF : FreshAvoids F) (hsub : xResvdSet R Z ⊆ F) {fuel : Nat} :
-    ∀ {n : Nat} {Θ Λ : XSystem S α ι}, Λ ∈ preReach fuel n Θ → XAvoids F Θ →
+    {F : Set (Sigma α)} (hF : FreshAvoids F) (hsub : xResvdSet R Z ⊆ F) :
+    ∀ {n : Nat} {Θ Λ : XSystem S α ι}, Λ ∈ preReach n Θ → XAvoids F Θ →
       Relation.ReflTransGen
         (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Λ
   | 0, Θ, Λ, h, _ => by
@@ -1124,9 +1119,9 @@ theorem preReach_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q
 runs, which is the convention every measure lemma of §4.5 spends: the reserved names are in a set
 the supply avoids, and the system the phase starts from is clear of it. -/
 theorem xPhaseResvd_of_enum {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {F : Set (Sigma α)} (hF : FreshAvoids F) (hsub : xResvdSet R Z ⊆ F) {fuel n m : Nat}
+    {F : Set (Sigma α)} (hF : FreshAvoids F) (hsub : xResvdSet R Z ⊆ F) {n m : Nat}
     {R₀ : RuleList S α} {Γ Θ Λ₁ Λ : XSystem S α ι} (hΓ : XAvoids F Γ)
-    (hΘ : Θ ∈ mainSteps fuel R₀ Γ) (hΛ₁ : Λ₁ ∈ preReach fuel n Θ)
+    (hΘ : Θ ∈ mainSteps R₀ Γ) (hΛ₁ : Λ₁ ∈ preReach n Θ)
     (hΛ : Λ ∈ discardReach m Λ₁) : XPhaseResvd R Z Θ Λ₁ Λ where
   start := xResvd_of_xAvoids hsub (xAvoids_of_names hF hΓ (mainSteps_names hΘ))
   pre := preReach_resvdRun hF hsub hΛ₁ (xAvoids_of_names hF hΓ (mainSteps_names hΘ))
