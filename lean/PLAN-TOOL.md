@@ -1163,7 +1163,8 @@ subterm property (`subtermPropertyTest`) — and the verdict names the failing o
 solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 
 **What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
-the decision is by exhaustion of a finite space, not by a bound on it.
+the decision is by exhaustion of a finite space, not by a bound on it. Layer 8 below is the plan
+for it.
 
 ### 7 · S-equivalence as a decision — **done** (7a–7e)
 
@@ -1357,6 +1358,93 @@ oracle is total and the kinds test is a theorem at every leaf.
 **7f**, optional: the unconditional forward half, `XEqnsVis` at `Context-2` with the normal-value
 demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
 branch of the refutation's report; the per-run tests already close it on every example.
+
+### 8 · Hypothesis (P) — the polynomial size bound — **reduced to one count**
+
+§4.6 rests on (P): a polynomial `f` depending on `ℛ` alone with `|Σ|¹_st ≤ f(|Σ₀|¹_st)` for every
+system a standard derivation reaches. Finding 120 says why §4.5's lexicographic measure cannot give
+it: only `narr` and `c` are bounded by their values at `Σ₀`, the other components reset after every
+drop of an earlier one to a value proportional to the *current* size, and the per-segment phase
+counts then compound multiplicatively over the `narr(Σ₀)` segments. Read at the thesis' own cases
+the cycle is explicit: a refining `Context` phase consumes a non-instance pair of `Nmatch`; the rule
+it adds survives `Discard` only if `ℓ` drops and then contributes up to `|ℛ|_st` new pairs; each
+refinement creates up to `|ℛ|_st` nodes, each a potential secret with `k₀ + 1` levels to lose. The
+gain per round exceeds one, so no bound by the current size closes it. The components measure the
+wrong objects — the current system's nodes rather than things fixed by `Σ₀` and `ℛ`.
+
+**Step 1, done (16 October 2026): say where the dag can rise.** It rises only at a `Narrowing` and
+at a `Context` step whose unifier binds a variable the system already had — a **refining** step,
+`XRefines`: the step recorded a value variable of its source. A `Context` step whose unifier moves
+only the rewrite rule's own variables adds no node, because then `lᵢμ = tᵢ` and the block's values
+and the records are subterms of the `tᵢ` (`ncard_xStSys_le_context₂_of_fix`,
+`ncard_xStSys_le_context₁_of_fix`, `Procedure/TermSize.lean`); `Relate`, `Constrain`, the
+pre-resolution rules and `Discard` never raise it. A run read with its narrowing and its refining
+phases counted (`XTermRunP`) gives `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`
+(`ncard_xStSys_le_of_termRunP_narr`), the narrowings being paid from `narr(Σ₀)`
+(`narrowings_le_of_termRunP`). **(P) is a polynomial bound on `u`, the refining phases, and nothing
+else.** The earlier idea of an invariant `st¹(Σ) ⊆ st(Σ₀σ)` is false as stated — `Narrowing`
+rewrites inside a context, and `C'[rμ]` is no subterm of an instance of `C'[t₀]` — and this count
+is what replaces it.
+
+**Step 2, done: measure it.** `decide-constraints --stats <file> [depth] [phases]`
+(`Tool/Stats.lean`) walks the bounded search level by level and reports, per number of phases, the
+systems reached, the largest first-order dag, the largest numbers of environment rules and of
+first-order variables, and the main steps the level's systems admit by rule, the refining ones
+counted apart (`Tool.refines`, the computable twin of `XRefines`).
+
+**What it showed (16 October 2026).** Two readings, and the difference between them is a finding of
+its own. Read at the bounded search `stdReach` of `Compute/Search.lean` — which lets a `Discard` run
+stop anywhere, so a main rule may fire with a redundant rule still in the frame — the family built
+on `f(enc(enc(x,y),z)) → enc(x,y)` with the attacker's `x0` inside the frame value `enc(x0,n2)`
+grows: dag `5, 7, 9` over three levels, one more first-order variable and one more environment rule
+per level, with refining `Context-1` steps at every level (`2`, `56`, `113` among the sampled
+systems). That is the refinement chain of Step 3's cycle: the kept rule `f(w1) ▷ enc(x,y)` exposes
+the refined pattern, and the same `lᵢ` refines it again. Read at the thesis' own derivations — the
+decision's phases with `Discard` run to **saturation**, which is what priority (1) demands since
+`Discard` outranks every main rule (procedure.tex:1921–1933) — the chain is cut: the kept rule is
+discardable (`X0 ▷? enc(x,y)` deduces its value with `X0 ⪯ f(w1)`) and goes, the dag reaches `7` and
+the tree ends at depth two. The ground decryption chains `D1`–`D4` keep the input's dag at every
+level under either reading, adding one environment rule per level and refining nothing; on the
+thirteen examples the saturated trees are tiny (at most `8` systems a level, dag never above the
+input's), where the bounded search has hundreds (`164` at two phases for `decrypt`).
+
+Two consequences. For (P): on everything measured, under the thesis' priority order the dag never
+rises above the input's plus a constant, and every refining step is followed by the `Discard` of the
+rule that would expose its pattern — consistent with Step 3's lemma. For the tool: the decision
+(`decideFrom`) explores every end of a `Discard` run (`discardAll`), as `XStdStar` allows, where the
+thesis starts a phase only at a `Discard`-saturated system; the decision is sound and complete as
+it stands, since the thesis' derivations are among those it explores, but it explores a far larger
+space than the thesis' procedure does, and restricting it to saturated ends — a re-proof of
+completeness and of the pruning's replay through saturated runs — is the one change that would make
+the handshake examples answer in seconds rather than minutes. The slow examples (`guessing`, the two
+handshakes) and the longer synthesized chains were still running when this was written.
+
+**Step 3, open: bound `u`.** The route the thesis' own text suggests, with the lemma it turns on:
+
+* a refining phase consumes a non-instance pair `(tᵢ, lᵢ)` of `Nmatch`, and images of instance
+  pairs stay instances, so within a segment of fixed `narr` new pairs come only from a kept
+  `Context-1` rule;
+* a kept `Context-1` rule needs an `ℓ` drop (`lem:term_princ`'s `Context-1` case: with `narr` and
+  `ℓ` unchanged the rule is discardable and clause (3) discards it first), so kept rules are at most
+  `narr(Σ₀)` plus the total number of `ℓ` drops;
+* an `ℓ` drop lowers the level of an existing secret, and within a segment no secret appears
+  (`lem:secrets`: `Secr(Σ') ⊆ Secr(Σ)σ'`), so the total of `ℓ` drops is at most `(k₀ + 1)` times
+  the number of node lineages that are ever secrets;
+* **the lemma**: a node a refinement creates is never a secret. It sits under `xμ` for a value
+  variable `x` of the source, which a constraint `X ▷? …` of the system asks for with `X ⪯ M₀` for
+  every rule `M₀` whose value mentions `x` (stratification, `prop:inv_strat`), and that is clause
+  (ii) of the definition of `Secr`; while the constraint is resolved by `Project` the node merges
+  into an existing one, and by `Imitate` its parts stay under the new constraints. If it holds, the
+  secret lineages are among the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create, the cycle
+  breaks, and `u` is polynomial: of degree about three in `|Σ₀|`, `|ℛ|_st` and `k₀`.
+
+Clause (ii) is the chapter's built-in version of the replacement argument of Rusinowitch and Turuani
+(a normal attack never decomposes a term the attacker built himself); their argument is semantic, a
+minimal attack with a non-protocol subterm replaced by a constant, and bounds the attack
+substitution directly by the protocol's dag, where the thesis bounds the procedure's systems and
+derives the witness from them (`prop:resume`). If the lemma fails, the fallback is theirs: §4.6 needs
+only the solution-guided derivation of completeness, along which every node is a pattern of the
+solution's values, together with an independent small-solution theorem.
 
 ## What the algorithm rests on, and what it does not
 

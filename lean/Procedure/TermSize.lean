@@ -892,4 +892,465 @@ theorem ncard_xStSys_le_of_phaseStar [Nonempty ι] (i : ι) (hR : R.Finite) {k :
 
 end Phase
 
+/-! ## The phases that refine no variable of the system
+
+The reduction of 16 October 2026 for §4.6's hypothesis (P): the first-order dag rises only at
+`Narrowing` and at the `Context` phases whose unifier binds a variable the system already had — the
+**refining** ones. A `Context` step whose unifier moves only the rewrite rule's own variables adds
+no node: each `tᵢ` is then an instance of `lᵢ`, so `lᵢμ = tᵢ`, and the block's values — the `lᵢ`,
+the `yⱼ` and `Context-1`'s right-hand side — are, once substituted, subterms of the `tᵢ`, nodes the
+system already has; so are the records, the images of `μ` at the rule's variables. This is the
+sharpening of `lem:term_princ`'s second conclusion that (P) needs in place of "the five first
+components coincide": the condition is read at the step's unifier alone.
+-/
+
+section NonRefining
+
+variable [DecidableEq (Sigma α)] [Subsingleton ι] {μ : Subst S α α} {xs : List (Sigma α)}
+
+omit [Subsingleton ι] in
+/-- The variables a value of the system mentions are variables of the system. -/
+theorem varFinset_subset_xVars_of_mem_sysVals {Γ : XSystem S α ι} {q : XVal S α ι}
+    (hq : q ∈ Γ.flatMap XItem.sysVals) (i : ι) :
+    (↑(q.2 i).varFinset : Set (Sigma α)) ⊆ xVars Γ := by
+  intro p hp
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+  refine mem_xVars_of_mem_xValVars (Set.mem_biUnion hit ?_)
+  have hp' : p ∈ Val.vars q.2 := Set.mem_iUnion.mpr ⟨i, hp⟩
+  cases it with
+  | ded X t =>
+    obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.sysVals] using hqit
+    exact hp'
+  | know M t =>
+    obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.sysVals] using hqit
+    exact hp'
+  | norm t =>
+    obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.sysVals] using hqit
+    exact hp'
+  | solFo x t =>
+    obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.sysVals] using hqit
+    exact hp'
+  | eq u v =>
+    simp only [XItem.sysVals, List.mem_cons, List.not_mem_nil, or_false] at hqit
+    change p ∈ Val.vars u ∪ Val.vars v
+    rcases hqit with rfl | rfl
+    · exact Or.inl hp'
+    · exact Or.inr hp'
+  | neq u v =>
+    simp only [XItem.sysVals, List.mem_cons, List.not_mem_nil, or_false] at hqit
+    change p ∈ Val.vars u ∪ Val.vars v
+    rcases hqit with rfl | rfl
+    · exact Or.inl hp'
+    · exact Or.inr hp'
+  | _ => simp [XItem.sysVals] at hqit
+
+omit [Subsingleton ι] in
+/-- A term all of whose variables the substitution fixes is left alone. -/
+theorem Term.subst_eq_self_of_fix {τ : S.Srt} {t : Term S α τ}
+    (h : ∀ p ∈ t.varFinset, μ p.1 p.2 = Term.var p.2) : t.subst μ = t := by
+  have heq : t.subst μ = t.subst Term.idSubst := Term.subst_congr fun p hp => h p hp
+  rw [heq, Term.subst_id]
+
+/-- **A substituted list whose values are, once substituted, nodes of the system adds no node**:
+with the unifier fixing the system's variables, the dag of the list substituted, records included,
+lies inside the dag of the system. -/
+theorem xStSys_substFo_subset_of_fix {Γ L : XSystem S α ι} {i : ι}
+    (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
+    (hL : ∀ q ∈ L.flatMap XItem.sysVals, q ∈ Γ.flatMap XItem.sysVals ∨
+      ∃ w ∈ xStSys Γ i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms)
+    (hxs : ∀ p ∈ xs, ∃ w ∈ xStSys Γ i, (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ w.2.subterms) :
+    xStSys (xSubstFo μ L ++ xRecordsFo (ι := ι) xs μ) i ⊆ xStSys Γ i := by
+  intro q hq
+  rw [xStSys_append] at hq
+  rcases hq with hq | hq
+  · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+    rw [flatMap_sysVals_xSubstFo] at hw
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
+    have hqw' : q ∈ ((v.2 i).subst μ).subterms := by
+      rw [← isubst_diag_eq μ v.2 i i]
+      exact hqw
+    rcases hL v hv with hvΓ | ⟨w', hw', hsub⟩
+    · have hsame : (v.2 i).subst μ = v.2 i :=
+        Term.subst_eq_self_of_fix fun p hp =>
+          hfix p (varFinset_subset_xVars_of_mem_sysVals hvΓ i hp)
+      rw [hsame] at hqw'
+      exact Set.mem_biUnion hvΓ hqw'
+    · exact mem_xStSys_of_mem_subterms hw' (Term.subterms_subset hsub hqw')
+  · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+    obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hit
+    obtain rfl : w = ⟨p.1, fun _ => μ p.1 p.2⟩ := by simpa [XItem.sysVals] using hwit
+    obtain ⟨w', hw', hsub⟩ := hxs p hp
+    exact mem_xStSys_of_mem_subterms hw' (Term.subterms_subset hsub hqw)
+
+variable [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀}
+
+/-- **At a `Context` step whose unifier fixes the system's variables, `lᵢμ = tᵢ`**, a node of the
+system. -/
+theorem ls_subst_eq_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
+    (⟨q.1, tv q.1 q.2 i⟩ : STerm S α) ∈ xStSys Γ i ∧ (q.2).subst μ = tv q.1 q.2 i := by
+  have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+    List.mem_flatMap.mpr ⟨_, hrules q hq, by simp [XItem.sysVals]⟩
+  refine ⟨mem_xStSys_of_mem_flatMap hmem i, ?_⟩
+  have h1 := congrFun (hunif q hq) i
+  rw [isubst_diag_eq μ _ i i, isubst_diag_eq μ _ i i] at h1
+  rw [Term.subst_eq_self_of_fix fun p hp =>
+    hfix p (varFinset_subset_xVars_of_mem_sysVals hmem i hp)] at h1
+  exact h1.symm
+
+/-- **The records of such a step are subterms of the `tᵢ`**: a record binds a variable of some
+`lᵢ`, whose image sits inside `lᵢμ = tᵢ`. -/
+theorem records_subterms_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hnoref : ∀ p ∈ xs, p ∉ xVars Γ) :
+    ∀ p ∈ xs, ∃ w ∈ xStSys Γ i, (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ w.2.subterms := by
+  intro p hp
+  obtain ⟨q, hq, hpq⟩ := hxs p hp
+  obtain ⟨hw, heq⟩ := ls_subst_eq_of_fix d hfix hrules hunif hq
+  rcases hpq with hpv | hpl
+  · exfalso
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hpv
+    have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+      List.mem_flatMap.mpr ⟨_, hrules q hq, by simp [XItem.sysVals]⟩
+    exact hnoref p hp (varFinset_subset_xVars_of_mem_sysVals hmem j hj)
+  · refine ⟨_, hw, ?_⟩
+    have h := Term.mem_subterms_subst μ (Term.var_mem_subterms (Finset.mem_coe.mp hpl))
+    rw [heq] at h
+    exact h
+
+/-- **The values of a `Context-2` block are, once substituted, subterms of the `tᵢ`.** -/
+theorem block₂_subterms_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)) :
+    ∀ q ∈ (d.block₂ (ι := ι) Ys rcp ctx').flatMap XItem.sysVals,
+      ∃ w ∈ xStSys Γ i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms := by
+  intro q hq
+  obtain ⟨p, hp, rfl⟩ := mem_flatMap_sysVals_block₂ d Ys rcp ctx' q hq
+  rcases List.mem_append.mp hp with hy | hl
+  · obtain ⟨p', hp', y, hpy, hy'⟩ := d.ysVar p hy
+    obtain ⟨hw, heq⟩ := ls_subst_eq_of_fix d hfix hrules hunif hp'
+    refine ⟨_, hw, ?_⟩
+    have h := Term.mem_subterms_subst μ (Term.var_mem_subterms hy')
+    rw [heq] at h
+    change (⟨p.1, (p.2).subst μ⟩ : STerm S α) ∈ _
+    rw [hpy]
+    exact h
+  · obtain ⟨hw, heq⟩ := ls_subst_eq_of_fix d hfix hrules hunif hl
+    refine ⟨_, hw, ?_⟩
+    change (⟨p.1, (p.2).subst μ⟩ : STerm S α) ∈ _
+    rw [heq]
+    exact Term.self_mem_subterms _
+
+/-- **And those of a `Context-1` block**, its right-hand side included. -/
+theorem block₁_subterms_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
+    (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms) :
+    ∀ q ∈ (d.block₁ (ι := ι) Ys rcp rcp' r).flatMap XItem.sysVals,
+      ∃ w ∈ xStSys Γ i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms := by
+  intro q hq
+  rcases mem_flatMap_sysVals_block₁ d Ys rcp rcp' r q hq with ⟨p, hp, rfl⟩ | rfl
+  · rcases List.mem_append.mp hp with hy | hl
+    · obtain ⟨p', hp', y, hpy, hy'⟩ := d.ysVar p hy
+      obtain ⟨hw, heq⟩ := ls_subst_eq_of_fix d hfix hrules hunif hp'
+      refine ⟨_, hw, ?_⟩
+      have h := Term.mem_subterms_subst μ (Term.var_mem_subterms hy')
+      rw [heq] at h
+      change (⟨p.1, (p.2).subst μ⟩ : STerm S α) ∈ _
+      rw [hpy]
+      exact h
+    · obtain ⟨hw, heq⟩ := ls_subst_eq_of_fix d hfix hrules hunif hl
+      refine ⟨_, hw, ?_⟩
+      change (⟨p.1, (p.2).subst μ⟩ : STerm S α) ∈ _
+      rw [heq]
+      exact Term.self_mem_subterms _
+  · obtain ⟨q', hq', hrq'⟩ := hr
+    obtain ⟨hw, heq⟩ := ls_subst_eq_of_fix d hfix hrules hunif hq'
+    refine ⟨_, hw, ?_⟩
+    have h := Term.mem_subterms_subst μ hrq'
+    rw [heq] at h
+    exact h
+
+omit [DecidableEq (Sigma α)] [Subsingleton ι] [Kinds S] in
+/-- The values of a list the block is inserted into, read against the system without the block. -/
+theorem mem_sysVals_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α ι} {i : ι}
+    (hB : ∀ q ∈ B.flatMap XItem.sysVals,
+      ∃ w ∈ xStSys (Γ₁ ++ Γ₂) i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms) :
+    ∀ q ∈ (Γ₁ ++ B ++ Γ₂).flatMap XItem.sysVals, q ∈ (Γ₁ ++ Γ₂).flatMap XItem.sysVals ∨
+      ∃ w ∈ xStSys (Γ₁ ++ Γ₂) i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms := by
+  intro q hq
+  rw [List.flatMap_append, List.flatMap_append, List.mem_append, List.mem_append] at hq
+  rw [List.flatMap_append, List.mem_append]
+  rcases hq with (hq | hq) | hq
+  · exact Or.inl (Or.inl hq)
+  · exact Or.inr (hB q hq)
+  · exact Or.inl (Or.inr hq)
+
+/-- **A `Context-2` step whose unifier binds no variable of the system adds no node to the
+first-order dag.** -/
+theorem ncard_xStSys_le_context₂_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {i : ι} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hnoref : ∀ p ∈ xs, p ∉ xVars (Γ₁ ++ Γ₂)) :
+    (xStSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
+      ≤ (xStSys (Γ₁ ++ Γ₂) i).ncard := by
+  have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
+    fun p hp => hsupp p fun hx => hnoref p hx hp
+  refine Set.ncard_le_ncard (xStSys_substFo_subset_of_fix hfix ?_ ?_) (xStSys_finite _ i)
+  · exact mem_sysVals_of_mem_block_insert (block₂_subterms_of_fix d hfix hrules hunif)
+  · exact records_subterms_of_fix d hfix hrules hunif hxs hnoref
+
+/-- **And so does a `Context-1` step.** -/
+theorem ncard_xStSys_le_context₁_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {i : ι} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hnoref : ∀ p ∈ xs, p ∉ xVars (Γ₁ ++ Γ₂)) :
+    (xStSys (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
+      ≤ (xStSys (Γ₁ ++ Γ₂) i).ncard := by
+  have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
+    fun p hp => hsupp p fun hx => hnoref p hx hp
+  refine Set.ncard_le_ncard (xStSys_substFo_subset_of_fix hfix ?_ ?_) (xStSys_finite _ i)
+  · exact mem_sysVals_of_mem_block_insert (block₁_subterms_of_fix d hfix hrules hunif hr)
+  · exact records_subterms_of_fix d hfix hrules hunif hxs hnoref
+
+end NonRefining
+
+/-! ## The phases that raise the first-order dag: narrowings and refinements
+
+The reduction of §4.6's hypothesis (P) (16 October 2026). `ncard_xStSys_le_of_phase` pays
+`|ℛ|_st` at every phase; what (P) needs is to pay it only where the dag can rise, and the section
+above says where that is: at a `Narrowing`, and at a `Context` step whose unifier binds a variable
+the system already had — a **refining** step (`XRefines`), the unifier recording a value variable of
+its source. `Relate`, `Constrain` and a `Context` step whose unifier moves only the rewrite rule's
+own
+variables add no node.
+
+So a run is read with two counts: the phases that drop the first component `narr`, which are at
+most `narr(Σ₀)` since it never rises — `Narrowing` always drops it, and a phase that drops it is
+counted here whatever its step — and the refining phases `u`. The dag of the end is then at most
+`|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st` (`ncard_xStSys_le_of_termRunP_narr`), and (P) is exactly a
+polynomial bound on `u`.
+-/
+
+section Refining
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+
+/-- **A step refines a variable of its source** when it records a value variable of the source: the
+unifier bound a first-order variable the system's values already had, rather than a variable of the
+rewrite rule it imported. This is the computable `Tool.refines` as a predicate. -/
+def XRefines (Γ Θ : XSystem S α ι) : Prop :=
+  ∃ p : Sigma α, p ∈ xValVars Γ ∧ ∃ t : Val S α ι p.1, XItem.solFo p.2 t ∈ Θ
+
+/-- **One phase of a standard derivation respecting the stopping condition, with its step named**:
+`XTermPhase`'s bundle with the step's target and the pre-resolved system exposed, which is what
+reading the step needs. -/
+structure XTermPhaseAt (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
+    (Γ Θ Δ Δ' : XSystem S α ι) : Prop where
+  side : XTermSide R i Γ Θ Δ Δ'
+  ok : XSysOk Γ
+  pre : XPreResolved Γ
+  oktgt : XSysOk Θ
+  conv : XPhaseResvd R Z Θ Δ Δ'
+  phase : XPreStar Θ Δ
+  res : XPreResolved Δ
+  dis : XDiscardStar Δ Δ'
+  stop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ
+
+theorem XTermPhaseAt.toPhase {i : ι} {Γ Θ Δ Δ' : XSystem S α ι}
+    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') : XTermPhase R R Z i Γ Δ' :=
+  ⟨Θ, Δ, h.side, h.ok, h.pre, h.oktgt, h.conv, h.phase, h.res, h.dis, h.stop⟩
+
+/-- **The first component never rises along a phase**, whatever the step: `le_of_termRun`'s
+monotonicity on its own. -/
+theorem xNarr_le_of_phaseAt [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finite)
+    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermPhaseAt R Z i Γ Θ Δ Δ') :
+    xNarr R Δ' i ≤ xNarr R Γ i := by
+  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  have htail : XTermPreStep R i Θ Δ' :=
+    xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+      (hphase.toPrioStar.trans hdis.toPrioStar)
+  cases side with
+  | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnar ht₀ hsupp hrm =>
+    have h1 := xNarr_lt_of_narrowing (R := R) hnar ht₀ hsupp hrm
+    have := htail.pre.narr
+    omega
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
+    have h1 := xNarr_le_of_constrain (R := R) (v := v) hsupp
+    have := htail.pre.narr
+    omega
+  | relate X₀ hrule hX₀ =>
+    have hstep := (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf
+      (hok.relate hrule hX₀).wf hok.strat hX₀).pre
+    exact le_trans htail.pre.narr hstep.narr
+  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hzone =>
+    have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+      (B := d.block₂ Ys rcp ctx') (xs := xs)
+      (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+    exact le_trans htail.pre.narr (xNarr_le_of_context₂ d Ys rcp ctx' hnorm)
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
+    have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+      (B := d.block₁ Ys rcp rcp' r) (xs := xs)
+      (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+    exact le_trans htail.pre.narr (xNarr_le_of_context₁ d Ys rcp rcp' hr hnorm)
+
+/-- **A phase that keeps the first component and refines no variable raises no size**: it is not a
+`Narrowing`, which drops the component; `Constrain` and `Relate` never raise the size; and a
+`Context` step whose unifier binds no value variable of the system adds no node
+(`ncard_xStSys_le_context₂_of_fix`, `ncard_xStSys_le_context₁_of_fix`); the pre-resolution rules
+and `Discard` never raise it. -/
+theorem ncard_xStSys_le_of_phaseAt_keep [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
+    (hR : R.Finite)
+    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermPhaseAt R Z i Γ Θ Δ Δ')
+    (hnar : xNarr R Δ' i = xNarr R Γ i) (hnr : ¬ XRefines Γ Θ) :
+    (xStSys Δ' i).ncard ≤ (xStSys Γ i).ncard := by
+  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  have htail : XTermPreStep R i Θ Δ' :=
+    xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+      (hphase.toPrioStar.trans hdis.toPrioStar)
+  refine le_trans (ncard_xStSys_le_of_prioStar (hphase.toPrioStar.trans hdis.toPrioStar)) ?_
+  cases side with
+  | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnar' ht₀ hsupp hrm =>
+    have h1 := xNarr_lt_of_narrowing (R := R) hnar' ht₀ hsupp hrm
+    have := htail.pre.narr
+    omega
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
+    refine ncard_xStSys_le_constrain (xMguClosed_of_mgu ?_ ?_ hmgu)
+      (ne_var_of_mem_xs_of_sep hoktgt.sep)
+    · exact mem_xSt_of_mem_measVals (q := ⟨τ, u⟩)
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+    · exact mem_xSt_of_mem_measVals (q := ⟨τ, v⟩)
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+  | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
+    refine Set.ncard_le_ncard ?_ (xStSys_finite Γ i)
+    refine xStSys_mono_of_mem fun q hq => ?_
+    obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hit
+    rcases hit with hc | rfl | rfl | rfl
+    · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩) i
+    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+      exact mem_xStSys_of_mem_flatMap
+        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩) i
+    · exact absurd hqit (by simp [XItem.sysVals])
+    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+      exact mem_xStSys_of_mem_flatMap
+        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩) i
+  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hzone =>
+    refine ncard_xStSys_le_context₂_of_fix d hrules hunif hsupp hxs fun p hp hx => hnr ?_
+    obtain ⟨q, hq, hpq⟩ := hxs p hp
+    refine ⟨p, ?_, fun _ => μ p.1 p.2, List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)⟩
+    rcases hpq with hpv | hpl
+    · exact Set.mem_biUnion (hrules q hq) hpv
+    · exact absurd hx (hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
+        (Finset.mem_coe.mp hpl))
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
+    refine ncard_xStSys_le_context₁_of_fix d hrules hunif ?_ hsupp hxs fun p hp hx => hnr ?_
+    · obtain ⟨q, hq, h1, -⟩ := hr
+      exact ⟨q, hq, h1⟩
+    · obtain ⟨q, hq, hpq⟩ := hxs p hp
+      refine ⟨p, ?_, fun _ => μ p.1 p.2, List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)⟩
+      rcases hpq with hpv | hpl
+      · exact Set.mem_biUnion (hrules q hq) hpv
+      · exact absurd hx (hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
+          (Finset.mem_coe.mp hpl))
+
+/-- **A run of phases of a standard derivation, with its narrowing and its refining phases
+counted** — the two kinds that can raise the first-order dag. A phase that drops the first
+component is a narrowing one whatever its step; the others leave it where it was, and are refining
+or not. -/
+inductive XTermRunP (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
+    ℕ → ℕ → XSystem S α ι → XSystem S α ι → Prop
+  | refl (Γ : XSystem S α ι) : XTermRunP R Z i 0 0 Γ Γ
+  | /-- A phase that drops the first component — every `Narrowing` does. -/
+    narrowing {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermRunP R Z i n u Γ Δ)
+      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hdrop : xNarr R Λ i < xNarr R Δ i) :
+      XTermRunP R Z i (n + 1) u Γ Λ
+  | /-- A phase whose step refines a variable of its source. -/
+    refining {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermRunP R Z i n u Γ Δ)
+      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (href : XRefines Δ Θ) :
+      XTermRunP R Z i n (u + 1) Γ Λ
+  | /-- Any other phase. -/
+    keep {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermRunP R Z i n u Γ Δ)
+      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
+      (href : ¬ XRefines Δ Θ) : XTermRunP R Z i n u Γ Λ
+
+/-- **The dag rises by at most `|ℛ|_st` per narrowing or refining phase, and not at all at the
+others.** -/
+theorem ncard_xStSys_le_of_termRunP [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
+    (hR : R.Finite) {n u : ℕ} {Γ Λ : XSystem S α ι} (h : XTermRunP R Z i n u Γ Λ) :
+    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard + (n + u) * (xStRules R).ncard := by
+  induction h with
+  | refl Γ => simp
+  | @narrowing n u Γ Δ Θ Δ₀ Λ h hph hdrop ih =>
+    have h1 := ncard_xStSys_le_of_phase i hR hph.side hph.ok hph.oktgt hph.phase hph.dis
+    have e : (n + 1 + u) * (xStRules R).ncard
+        = (n + u) * (xStRules R).ncard + (xStRules R).ncard := by ring
+    omega
+  | @refining n u Γ Δ Θ Δ₀ Λ h hph href ih =>
+    have h1 := ncard_xStSys_le_of_phase i hR hph.side hph.ok hph.oktgt hph.phase hph.dis
+    have e : (n + (u + 1)) * (xStRules R).ncard
+        = (n + u) * (xStRules R).ncard + (xStRules R).ncard := by ring
+    omega
+  | keep h hph hnar href ih =>
+    have h1 := ncard_xStSys_le_of_phaseAt_keep i hR hph hnar href
+    omega
+
+/-- **The narrowing phases of a run are at most `narr(Σ₀)`**: the first component never rises and
+each of them drops it. -/
+theorem narrowings_le_of_termRunP [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finite)
+    {n u : ℕ} {Γ Λ : XSystem S α ι} (h : XTermRunP R Z i n u Γ Λ) :
+    n + xNarr R Λ i ≤ xNarr R Γ i := by
+  induction h with
+  | refl Γ => simp
+  | narrowing h hph hdrop ih => omega
+  | refining h hph href ih =>
+    have := xNarr_le_of_phaseAt i hR hph
+    omega
+  | keep h hph hnar href ih => omega
+
+/-- **Hypothesis (P), reduced to the refining phases**: along a run from `Σ₀`, the first-order dag
+is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose step bound a
+value variable of its source. A polynomial bound on `u` is exactly what §4.6 needs. -/
+theorem ncard_xStSys_le_of_termRunP_narr [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
+    (hR : R.Finite) {n u : ℕ} {Γ Λ : XSystem S α ι} (h : XTermRunP R Z i n u Γ Λ) :
+    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard + (xNarr R Γ i + u) * (xStRules R).ncard := by
+  have h1 := ncard_xStSys_le_of_termRunP i hR h
+  have h2 := narrowings_le_of_termRunP i hR h
+  have h3 : (n + u) * (xStRules R).ncard ≤ (xNarr R Γ i + u) * (xStRules R).ncard :=
+    Nat.mul_le_mul_right _ (by omega)
+  omega
+
+end Refining
+
 end Procedure

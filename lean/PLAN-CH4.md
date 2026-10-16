@@ -6666,6 +6666,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that closing it needs a bound the chapter does not provide. §4.6 reads this clause, so the debt
    is §4.6's.
 
+   **Reduced (16 October 2026).** The development now says exactly which phases can raise the dag,
+   and the count the circular argument needs is not the lexicographic measure's. Size rises only at
+   a `Narrowing` and at a `Context` step whose unifier binds a variable the system already had — a
+   **refining** step; a `Context` step whose unifier moves only the rewrite rule's own variables
+   adds no node, since `lᵢμ = tᵢ` and the block's values and the records are then subterms of the
+   `tᵢ` (`ncard_xStSys_le_context₂_of_fix`, `ncard_xStSys_le_context₁_of_fix`,
+   `Procedure/TermSize.lean`). Along a run read with those two counts (`XTermRunP`),
+   `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st` with `u` the refining phases
+   (`ncard_xStSys_le_of_termRunP_narr`), so (P) is a polynomial bound on `u` alone. The route to
+   that bound the thesis' own text suggests: a refining phase consumes a non-instance pair of
+   `Nmatch`, new pairs come only from a kept `Context-1` rule, a kept rule needs an `ℓ` drop
+   (`lem:term_princ`'s `Context-1` case), and the nodes a refinement creates sit under a
+   constraint `X ▷? xμ` with `X ⪯ M₀` for every rule `M₀` mentioning them (stratification), which is
+   clause (ii) of the definition of `Secr` — they are never secrets, so the `ℓ` budget is spent on
+   nodes of `Σ₀` and on narrowings only. That clause is the chapter's built-in version of
+   Rusinowitch and Turuani's replacement argument (a normal attack never decomposes a term the
+   attacker built); whether it closes the cycle is the open step. `Tool/Stats.lean` measures
+   refining phases and dag sizes on the bounded search (`decide-constraints --stats`).
+
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
    règles est fini, on obtient par le lemme de König que le nombre de systèmes accessibles par de
