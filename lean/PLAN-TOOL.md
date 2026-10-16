@@ -1455,17 +1455,31 @@ proved, in `Procedure/TermRefine.lean`.
   separation at the **target** then says the unifier moves it (`ne_var_of_mem_xs_of_sep`).
   `Narrowing` and `Constrain` cannot refine inside a segment, each dropping a component the segment
   holds fixed, and `Relate` applies no unifier at all.
-* **The fourth component never rises inside a segment** (`xNmatch_le_of_phaseAt`), so the refining
-  phases of a segment are at most `nmatch(Σ)` read at its start plus the phases that drop the fifth:
-  `XTermSeg` is a run inside a segment with those two counts, `refining_le_of_termSeg` is the bound,
-  and `XTermSeg.cons` is the exhaustiveness of the three-way classification.
+* **The fourth component never rises inside a segment** (`xNmatch_le_of_phaseAt`), so the phases of
+  a segment that drop it are at most `nmatch(Σ)` read at its start.
+* **And the fifth is paid for too.** It never rises at a phase that refines nothing
+  (`xNres_le_of_phaseAt_keep`: such a phase has its unifier fixing the system, so every `tᵢ` is an
+  instance of `lᵢ` by `ls_subst_eq_of_fix` and the support branch of finding 130's dichotomy gives
+  `lem:subst_phiN`'s own bound), and it rises by at most `|ℛ|_st` at any phase of a segment
+  (`xNres_le_add_of_phaseAt`). The rise is where §2.2's unifier earns its keep: the step's unifier
+  is only *some* most general unifier of its problem, `exists_mgu` builds one whose support and
+  images lie inside the problem's variables, and `ncard_varImg_le_of_mgu_oriented` counts the step's
+  against it (`xNres_le_union_of_block_mgu`, `xNres_le_add_of_block_mgu`); the problem's variables
+  are the `tᵢ`'s — already the system's — and the `lᵢ`'s, at most `|ℛ|_st` of them since a variable
+  of `l` is a node of it (`ncard_varFinset_le_xStRules`). The thesis assumes
+  `var(mgu(t₁,t₂)) ⊆ var(t₁,t₂)` of its algorithm (procedure.tex:1225–1232, with a footnote that the
+  notion of mgu does not force it); the count here needs no such convention.
+* **So a segment's refining phases are bounded by its starting system alone**: at most
+  `nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st`, with nothing left conditional. `XTermSeg` is a run
+  inside a segment with the two counts, `nmatch_le_of_termSeg` and `nres_le_of_termSeg` pay for
+  them, `refining_le_of_termSeg` is the bound and `XTermSeg.cons` the exhaustiveness of the
+  three-way classification.
 * **And boundaries of two of the three kinds are few**: `narr` and `c` never rise at any phase
   (`xNarr_le_of_phaseAt`, `cCount_le_of_phaseAt`), so a derivation has at most `narr(Σ₀)` boundaries
   of the first kind and `c(Σ₀)` of the second. The only other boundary is a drop of `ℓ`.
 
-So (P) is down to two quantities, both to be bounded in terms of `Σ₀` and `ℛ`: the `ℓ`-drops, and
-the phases that drop the fifth component inside a segment. The route to the first is unchanged and
-is the one lemma everything turns on; write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
+So (P) is down to **one** quantity, to be bounded in terms of `Σ₀` and `ℛ`: the `ℓ`-drops, which is
+the number of segments. The route to it is unchanged and is the one lemma everything turns on; write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
 nodes that are not refinement pieces — the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create,
 instantiation and rewriting never splitting a node in two.
 * A kept `Context-1` rule `M' ▷ rσ₂` lowers the **level of its own value**: were `rσ₂` visible at
@@ -1474,10 +1488,6 @@ instantiation and rewriting never splitting a node in two.
   never rise along a derivation (`lem:inv_deduc_local` replays every deduction with a smaller
   recipe), so each kept rule spends one unit of a budget of `(k₀ + 1)` levels per node whose level
   can move.
-* The second quantity should go the same way: `nres` grows only at the steps that import a rewrite
-  rule's variables, whose number comes back to the `Narrowing` phases and the drops of the fourth
-  component. Not proved, and the per-rule bound `nres(Σ') ≤ nres(Σ) + |ℛ|_st` it needs is not in
-  the development.
 * **The lemma**: a node a refinement creates — a strict subterm of the pattern `xμ` substituted for a
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
@@ -1502,10 +1512,12 @@ solution's values, together with an independent small-solution theorem.
 **The thesis now says this** (16 October 2026): `lem:term_raffine` states the no-rise cases and
 names the refining phases, `prop:terminaison`'s second clause reads `|Σ|¹_st ≤ |Σ₀|¹_st +
 (narr(Σ₀) + u)·|ℛ|_st`, and §4.6 reduces (P) to a polynomial bound on `u`. The remark after the
-proposition now carries Step 3's three planks as well: it defines a segment, proves that a refining
-phase of one drops the fourth or the fifth component — naming the second branch, which a quick
-reading passes over — observes that the fourth never rises inside a segment and that `narr` and `c`
-never rise at all, and leaves the two quantities above, the `ℓ`-drops first.
+proposition now carries Step 3 as well: it defines a segment, proves that a refining phase of one
+drops the fourth or the fifth component — naming the second branch, which a quick reading passes
+over — shows that the fourth never rises inside a segment and that the fifth rises by at most
+`|ℛ|_st` and not at all at a phase that refines nothing, concludes that a segment has at most
+`nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st` refining phases with no conditional remainder, and leaves
+the one quantity above: the `ℓ`-drops, which is the number of segments.
 
 ## What the algorithm rests on, and what it does not
 

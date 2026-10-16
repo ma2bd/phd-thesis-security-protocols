@@ -26,6 +26,12 @@ together, which no `Nmatch` pair pays for.
 
 The other three main rules never refine while their own component stands still: `Narrowing` drops
 the first, `Constrain` the second, and `Relate` has no unifier at all and so writes no record.
+
+The count that follows is unconditional: a segment's refining phases are at most
+`nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st`, read at the system it starts from
+(`refining_le_of_termSeg`). What (P) is left waiting on is the number of segments — the phases that
+drop `ℓ`, since `narr` and `c` never rise and so bound their own boundaries by `narr(Σ₀)` and
+`c(Σ₀)`.
 -/
 
 namespace Procedure
@@ -128,6 +134,27 @@ theorem xIntro_block₁_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → 
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hpit
       exact ⟨q, List.mem_append_right _ hq, rfl⟩
 
+/-- **A phase that refines nothing records no variable of the system.** By the rule's own premise a
+recorded variable is a variable of one of the `tᵢ` — the system's own values — or of one of the
+`lᵢ`, and the `lᵢ`'s are fresh; so a recorded variable the system already had would make the step's
+target hold a record at a value variable of the source, which is what `XRefines` says. -/
+theorem not_mem_xVars_of_not_xRefines {Γ₁ Γ₂ B : XSystem S α ι} (d : Decomp l)
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (href : ¬ XRefines (Γ₁ ++ Γ₂) (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ)) :
+    ∀ p ∈ xs, p ∉ xVars (Γ₁ ++ Γ₂) := by
+  intro p hp hx
+  obtain ⟨q, hq, hpq⟩ := hxs p hp
+  refine href ⟨p, ?_, fun _ => μ p.1 p.2,
+    List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)⟩
+  rcases hpq with hpv | hpl
+  · exact Set.mem_biUnion (hrules q hq) hpv
+  · exact absurd hx (hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
+      (Finset.mem_coe.mp hpl))
+
 end Blocks
 
 section Refines
@@ -160,6 +187,93 @@ theorem exists_mem_xs_of_xRefines {Γ₁ Γ₂ B : XSystem S α ι}
   · exact ⟨p, mem_of_solFo_mem_xRecordsFo hc, hp⟩
 
 end Refines
+
+/-! ## The fifth component: how far it can rise
+
+The count above leaves the phases that drop the **fifth** component unbounded. They are bounded by
+the same two facts the fourth component's count rests on, read for `Nres`: a phase that refines
+nothing does not raise it (`xNres_le_of_phaseAt_keep`), and any phase of a segment raises it by at
+most `|ℛ|_st` (`xNres_le_add_of_phaseAt`), the rise being the variables of the rewrite rule's
+left-hand side that the step imports.
+
+The second is where §2.2's unifier earns its keep. The step's unifier is only known to be *some*
+most general unifier of its problem; `exists_mgu` builds one whose support and whose images lie
+inside the problem's own variables, and `ncard_varImg_le_of_mgu_oriented` counts the step's against
+it. So the first-order variables the step leaves are at most those the system had together with the
+problem's, and the problem's are the system's values' together with the `lᵢ`'s — at most `|ℛ|_st` of
+the latter, a variable of `l` being a node of it.
+-/
+
+section Nres
+
+variable [DecidableEq (Sigma α)] [Finite ι] {R : Rules S α}
+  {μ : Subst S α α} {xs : List (Sigma α)}
+
+omit [Finite ι] in
+/-- **The variables of a simultaneous `Context` problem are the values' and the `lᵢ`'s.** -/
+theorem mem_eqnVars_map {L : List (Sigma (Hole S α))}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {i : ι} {p : Sigma α}
+    (hp : p ∈ eqnVars (L.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
+    ∃ q ∈ L, p ∈ (tv q.1 q.2 i).varFinset ∪ (q.2).varFinset := by
+  induction L with
+  | nil => simp at hp
+  | cons a L ih =>
+    rw [List.map_cons, eqnVars_cons] at hp
+    simp only [Finset.mem_union] at hp
+    rcases hp with (h | h) | h
+    · exact ⟨a, List.mem_cons_self .., Finset.mem_union_left _ h⟩
+    · exact ⟨a, List.mem_cons_self .., Finset.mem_union_right _ h⟩
+    · obtain ⟨q, hq, hqp⟩ := ih h
+      exact ⟨q, List.mem_cons_of_mem _ hq, hqp⟩
+
+omit [Finite ι] in
+/-- **A variable of a rewrite rule's left-hand side is a node of `ℛ`**, so a left-hand side has at
+most `|ℛ|_st` variables — which is the rise the fifth component can take at a step that imports
+them. -/
+theorem ncard_varFinset_le_xStRules {τ₀ : S.Srt} {l r : Term S α τ₀} (hR : R.Finite)
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) :
+    ((↑l.varFinset : Set (Sigma α))).ncard ≤ (xStRules R).ncard := by
+  refine Set.ncard_le_ncard_of_injOn (fun p => (⟨p.1, Term.var p.2⟩ : STerm S α))
+    (fun p hp => Set.mem_biUnion hRmem
+      (Or.inl (Term.var_mem_subterms (Finset.mem_coe.mp hp)))) (fun p hp p' hp' hpp => ?_)
+    (xStRules_finite hR)
+  have hv := congrArg (fun w : STerm S α => w.2.varFinset) hpp
+  simp only [Term.varFinset_var] at hv
+  exact Finset.singleton_injective hv
+
+/-- **The fifth component at a block step, read against the problem's variables.** -/
+theorem xNres_le_union_of_block_mgu {eqs : List (Rule S α)} {Γ₁ Γ₂ B : XSystem S α ι}
+    (hμ : Mgu μ eqs)
+    (hB : ∀ p ∈ xNresSet B, p ∈ xNresSet (Γ₁ ++ Γ₂) ∪ (↑(eqnVars eqs) : Set (Sigma α))) :
+    xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ)
+      ≤ (xNresSet (Γ₁ ++ Γ₂) ∪ (↑(eqnVars eqs) : Set (Sigma α))).ncard := by
+  classical
+  obtain ⟨σ, hσ, hsupp, himg, -, -⟩ := exists_mgu ⟨μ, hμ.unifies⟩
+  have hN : (xNresSet (Γ₁ ++ Γ₂) ∪ (↑(eqnVars eqs) : Set (Sigma α))).Finite :=
+    (xNresSet_finite _).union (eqnVars eqs).finite_toSet
+  refine le_trans (Set.ncard_le_ncard xNresSet_subset_imgVars
+    (imgVars_finite ((xNresSet_finite _).union (xNresSet_finite _)))) ?_
+  unfold imgVars
+  refine ncard_varImg_le_of_mgu_oriented hμ hσ (fun p hp q hq => ?_) (fun p hp => ?_) hN
+  · refine Or.inr (Finset.mem_coe.mpr (himg p ?_ q hq))
+    by_contra hc
+    exact hp (hsupp p hc)
+  · rcases hp with h | h
+    · exact Or.inl (Or.inl h)
+    · exact Or.inl (hB p h)
+
+/-- **And so it rises by at most the problem's own new variables.** -/
+theorem xNres_le_add_of_block_mgu {eqs : List (Rule S α)} {Γ₁ Γ₂ B : XSystem S α ι}
+    {W : Set (Sigma α)} (hW : W.Finite) (hμ : Mgu μ eqs)
+    (hB : ∀ p ∈ xNresSet B, p ∈ xNresSet (Γ₁ ++ Γ₂) ∪ (↑(eqnVars eqs) : Set (Sigma α)))
+    (hsub : (↑(eqnVars eqs) : Set (Sigma α)) ⊆ xNresSet (Γ₁ ++ Γ₂) ∪ W) :
+    xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ)
+      ≤ xNres (Γ₁ ++ Γ₂) + W.ncard := by
+  refine le_trans (xNres_le_union_of_block_mgu hμ hB) (le_trans (Set.ncard_le_ncard
+    (Set.union_subset Set.subset_union_left hsub) ((xNresSet_finite _).union hW)) ?_)
+  exact Set.ncard_union_le _ _
+
+end Nres
 
 /-! ## A refining phase moves the fourth or the fifth component -/
 
@@ -383,18 +497,135 @@ theorem cCount_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S 
       hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
     rw [hc, cCount_context₁ d Ys rcp rcp' r μ xs]
 
+omit [Nonempty ι] in
+/-- **The fifth component does not rise at a phase that refines nothing.** With the first two
+components standing still the step is a `Relate` or a `Context` rule, and a `Context` step that
+records no variable of the system has its unifier fixing the system's values, so each `tᵢ` is an
+instance of `lᵢ` (`ls_subst_eq_of_fix`); finding 130's dichotomy then gives either the
+support inside the `lᵢ`, and with it `lem:subst_phiN`'s own bound
+(`xNres_le_context₂`/`₁`), or a strict drop. -/
+theorem xNres_le_of_phaseAt_keep (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
+    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
+    (hc : cCount Δ' = cCount Γ) (href : ¬ XRefines Γ Θ) : xNres Δ' ≤ xNres Γ := by
+  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  have htail : XTermPreStep R i Θ Δ' :=
+    xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+      (hphase.toPrioStar.trans hdis.toPrioStar)
+  cases side with
+  | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
+    exfalso
+    have h1 := xNarr_lt_of_narrowing (R := R) hnarr ht₀ hsupp hrm
+    have := htail.pre.narr
+    omega
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
+    exfalso
+    have h1 := cCount_constrain (Γ₁ := Γ₁) (Γ₂ := Γ₂) (u := u) (v := v) μ xs
+    have := htail.pre.c
+    omega
+  | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
+    exact le_trans htail.pre.nres (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf
+      (hok.relate hrule hX₀).wf hok.strat hX₀).pre.nres
+  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hzone =>
+    have hnoref := not_mem_xVars_of_not_xRefines d hrules hxs hqfresh href
+    have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
+      fun p hp => hsupp p fun hx => hnoref p hx hp
+    have hinst : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i :=
+      fun q hq => ⟨μ, (ls_subst_eq_of_fix d hfix hrules hunif hq).2⟩
+    rcases hsuppl hinst with hs | hlt
+    · exact le_trans htail.pre.nres (xNres_le_context₂ d
+        (himg_of_supp_lsVars d i hs hqfresh hrules hunif) hrules hunif)
+    · exact le_trans htail.pre.nres (le_of_lt hlt)
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+    have hnoref := not_mem_xVars_of_not_xRefines d hrules hxs hqfresh href
+    have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
+      fun p hp => hsupp p fun hx => hnoref p hx hp
+    have hinst : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i :=
+      fun q hq => ⟨μ, (ls_subst_eq_of_fix d hfix hrules hunif hq).2⟩
+    rcases hsuppl hinst with hs | hlt
+    · exact le_trans htail.pre.nres (xNres_le_context₁ d
+        (himg_of_supp_lsVars d i hs hqfresh hrules hunif) hrules hunif hr)
+    · exact le_trans htail.pre.nres (le_of_lt hlt)
+
+omit [Nonempty ι] in
+/-- **And at any phase of a segment the fifth component rises by at most `|ℛ|_st`.** `Relate` leaves
+it alone; a `Context` step's first-order variables are the system's together with its problem's
+(`xNres_le_add_of_block_mgu`, off §2.2's own unifier), and its problem's are the values' — already
+the system's — and the `lᵢ`'s, which are variables of the rewrite rule's left-hand side and so at
+most `|ℛ|_st` in number (`ncard_varFinset_le_xStRules`). -/
+theorem xNres_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
+    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
+    (hc : cCount Δ' = cCount Γ) : xNres Δ' ≤ xNres Γ + (xStRules R).ncard := by
+  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  have htail : XTermPreStep R i Θ Δ' :=
+    xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+      (hphase.toPrioStar.trans hdis.toPrioStar)
+  cases side with
+  | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
+    exfalso
+    have h1 := xNarr_lt_of_narrowing (R := R) hnarr ht₀ hsupp hrm
+    have := htail.pre.narr
+    omega
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
+    exfalso
+    have h1 := cCount_constrain (Γ₁ := Γ₁) (Γ₂ := Γ₂) (u := u) (v := v) μ xs
+    have := htail.pre.c
+    omega
+  | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
+    exact le_trans (le_trans htail.pre.nres (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf
+      (hok.relate hrule hX₀).wf hok.strat hX₀).pre.nres) (Nat.le_add_right _ _)
+  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hzone =>
+    refine le_trans htail.pre.nres (le_trans (xNres_le_add_of_block_mgu
+      (W := (↑l.varFinset : Set (Sigma α))) l.varFinset.finite_toSet hmgu (fun p hp => ?_)
+      (fun p hp => ?_)) (Nat.add_le_add_left (ncard_varFinset_le_xStRules hR hRmem) _))
+    · refine Or.inr (Finset.mem_coe.mpr ?_)
+      obtain ⟨q, hq, hpq⟩ :=
+        Set.mem_iUnion₂.mp (mem_lsVars_of_mem_xNresSet_block₂ d Ys rcp ctx' hp)
+      exact (varFinset_subset_eqnVars (List.mem_map_of_mem hq)).2 (Finset.mem_coe.mp hpq)
+    · obtain ⟨q, hq, hpq⟩ := mem_eqnVars_map (i := i) (Finset.mem_coe.mp hp)
+      rcases Finset.mem_union.mp hpq with hcase | hcase
+      · exact Or.inl (vals_subset_xNresSet d hrules hq
+          (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hcase⟩))
+      · exact Or.inr (Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms
+          (d.mem_subterms_of_mem_pars
+            (List.mem_append_left _ (List.mem_append_left _ hq))) hcase))
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+    refine le_trans htail.pre.nres (le_trans (xNres_le_add_of_block_mgu
+      (W := (↑l.varFinset : Set (Sigma α))) l.varFinset.finite_toSet hmgu (fun p hp => ?_)
+      (fun p hp => ?_)) (Nat.add_le_add_left (ncard_varFinset_le_xStRules hR hRmem) _))
+    · refine Or.inr (Finset.mem_coe.mpr ?_)
+      obtain ⟨q, hq, hpq⟩ :=
+        Set.mem_iUnion₂.mp (mem_lsVars_of_mem_xNresSet_block₁ d Ys rcp rcp' hr hp)
+      exact (varFinset_subset_eqnVars (List.mem_map_of_mem hq)).2 (Finset.mem_coe.mp hpq)
+    · obtain ⟨q, hq, hpq⟩ := mem_eqnVars_map (i := i) (Finset.mem_coe.mp hp)
+      rcases Finset.mem_union.mp hpq with hcase | hcase
+      · exact Or.inl (vals_subset_xNresSet d hrules hq
+          (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hcase⟩))
+      · exact Or.inr (Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms
+          (d.mem_subterms_of_mem_pars
+            (List.mem_append_left _ (List.mem_append_left _ hq))) hcase))
+
 end Dichotomy
 
-/-! ## Inside one segment: the refining phases counted against the fourth component
+/-! ## Inside one segment: the refining phases counted
 
 The dichotomy turns into a count as soon as a run stays inside one **segment** — the first three
-components standing still at every phase of it. The fourth component then never rises
-(`xNmatch_le_of_phaseAt`) and every refining phase drops it or drops the fifth, so the refining
-phases are at most `nmatch(Σ₀)` plus the phases that drop the fifth
-(`refining_le_of_termSeg`). What is left of §4.6's (P), after this, is the fifth component's drops
-and the segments themselves: `narr` and `c` never rise at all, so a derivation has at most
-`narr(Σ₀)` and `c(Σ₀)` of those two boundaries, and the remaining boundary is a drop of `ℓ` — which
-is where the thesis' remark leaves the question, a kept `Context-1` rule being what forces one.
+components standing still at every phase of it. Two counts carry it: the phases that drop the
+fourth component and those that drop the fifth. The fourth never rises inside a segment
+(`xNmatch_le_of_phaseAt`), so the first count is paid by `nmatch(Σ)` at the segment's start; the
+fifth never rises at a phase that refines nothing (`xNres_le_of_phaseAt_keep`) and rises by at most
+`|ℛ|_st` at any phase (`xNres_le_add_of_phaseAt`), so the second is paid by `nres(Σ)` together with
+`|ℛ|_st` per phase of the first. The refining phases of a segment are therefore at most
+`nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st`, read at its starting system and nothing else
+(`refining_le_of_termSeg`).
+
+What is left of §4.6's (P) is the **number of segments**. `narr` and `c` never rise at any phase
+(`xNarr_le_of_phaseAt`, `cCount_le_of_phaseAt`), so boundaries of those two kinds are at most
+`narr(Σ₀)` and `c(Σ₀)`; the only other boundary is a drop of `ℓ`, and that is the count the thesis'
+remark leaves open, a kept `Context-1` rule being what forces one.
 -/
 
 section Segment
@@ -402,35 +633,35 @@ section Segment
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] [Nonempty ι]
   {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
 
-/-- **A run of phases inside one segment**, with two counts: `u` bounds the refining phases and `b`
-counts those that drop the **fifth** component. The three constructors are the dichotomy's three
-cases — a phase that refines nothing, one that drops the fourth component, and one that drops the
-fifth — and `XTermSeg.cons` is the fact that they are exhaustive. -/
+/-- **A run of phases inside one segment**, with two counts: `a` the phases that drop the **fourth**
+component and `b` those that drop the **fifth**. Their sum bounds the refining phases, which is what
+`XTermSeg.cons` says: by the dichotomy a refining phase of a segment drops one of the two, so it is
+counted here, and a phase that refines nothing is the third constructor and counts for neither. -/
 inductive XTermSeg (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
     ℕ → ℕ → XSystem S α ι → XSystem S α ι → Prop
   | /-- The empty run. -/
     refl (Γ : XSystem S α ι) : XTermSeg R Z i 0 0 Γ Γ
   | /-- A phase that refines no variable of its source. -/
-    keep {u b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i u b Γ Δ)
+    keep {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i a b Γ Δ)
       (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) (hl : xLevelSum R Λ = xLevelSum R Δ)
-      (href : ¬ XRefines Δ Θ) : XTermSeg R Z i u b Γ Λ
+      (href : ¬ XRefines Δ Θ) : XTermSeg R Z i a b Γ Λ
   | /-- One that consumes a match the fourth component counts. -/
-    nmatch {u b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i u b Γ Δ)
+    nmatch {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i a b Γ Δ)
       (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) (hl : xLevelSum R Λ = xLevelSum R Δ)
-      (hlt : xNmatch R Λ i < xNmatch R Δ i) : XTermSeg R Z i (u + 1) b Γ Λ
+      (hlt : xNmatch R Λ i < xNmatch R Δ i) : XTermSeg R Z i (a + 1) b Γ Λ
   | /-- And one that drops the fifth, which no match pays for. -/
-    nres {u b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i u b Γ Δ)
+    nres {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i a b Γ Δ)
       (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) (hl : xLevelSum R Λ = xLevelSum R Δ)
-      (hlt : xNres Λ < xNres Δ) : XTermSeg R Z i (u + 1) (b + 1) Γ Λ
+      (hlt : xNres Λ < xNres Δ) : XTermSeg R Z i a (b + 1) Γ Λ
 
 omit [Nonempty ι] in
-/-- **The fourth component pays for the run**, one unit per counted phase that is not one of the
-`b` drops of the fifth. -/
-theorem nmatch_le_of_termSeg (i : ι) (hR : R.Finite) {u b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i u b Γ Λ) : u + xNmatch R Λ i ≤ xNmatch R Γ i + b := by
+/-- **The fourth component pays for the first count**: it never rises inside a segment
+(`xNmatch_le_of_phaseAt`) and each of the `a` phases drops it. -/
+theorem nmatch_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermSeg R Z i a b Γ Λ) : a + xNmatch R Λ i ≤ xNmatch R Γ i := by
   induction h with
   | refl Γ => simp
   | keep h hph hnar hc hl href ih =>
@@ -442,28 +673,57 @@ theorem nmatch_le_of_termSeg (i : ι) (hR : R.Finite) {u b : ℕ} {Γ Λ : XSyst
     omega
 
 omit [Nonempty ι] in
-/-- **So inside a segment the refining phases are at most `nmatch(Σ₀) + b`.** -/
-theorem refining_le_of_termSeg (i : ι) (hR : R.Finite) {u b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i u b Γ Λ) : u ≤ xNmatch R Γ i + b := by
-  have := nmatch_le_of_termSeg i hR h
+/-- **And the fifth pays for the second, up to what the first count imports.** The fifth never rises
+at a phase that refines nothing (`xNres_le_of_phaseAt_keep`) and rises by at most `|ℛ|_st` at any
+phase of a segment (`xNres_le_add_of_phaseAt`), so the `b` drops are paid by its value at the
+segment's start together with `|ℛ|_st` per phase of the first count. -/
+theorem nres_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermSeg R Z i a b Γ Λ) :
+    b + xNres Λ ≤ xNres Γ + a * (xStRules R).ncard := by
+  induction h with
+  | refl Γ => simp
+  | keep h hph hnar hc hl href ih =>
+    have := xNres_le_of_phaseAt_keep i hR hph hnar hc href
+    omega
+  | @nmatch a b Γ Δ Θ Δ₀ Λ h hph hnar hc hl hlt ih =>
+    have h1 := xNres_le_add_of_phaseAt i hR hph hnar hc
+    have e : (a + 1) * (xStRules R).ncard = a * (xStRules R).ncard + (xStRules R).ncard := by
+      ring
+    omega
+  | nres h hph hnar hc hl hlt ih => omega
+
+omit [Nonempty ι] in
+/-- **So a segment's refining phases are bounded by its starting system alone**: at most
+`nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st`, with nothing left conditional. This is as far as §4.5's
+own lemmas carry §4.6's hypothesis (P): what is left is the **number of segments**, which is the
+number of phases that drop `ℓ` — `narr` and `c` never rise, so the other two kinds of boundary are
+at most `narr(Σ₀)` and `c(Σ₀)` — and that is the count the thesis' remark leaves open, a kept
+`Context-1` rule being what forces an `ℓ` drop. -/
+theorem refining_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermSeg R Z i a b Γ Λ) :
+    a + b ≤ xNmatch R Γ i + xNres Γ + xNmatch R Γ i * (xStRules R).ncard := by
+  have h1 := nmatch_le_of_termSeg i hR h
+  have h2 := nres_le_of_termSeg i hR h
+  have h3 : a * (xStRules R).ncard ≤ xNmatch R Γ i * (xStRules R).ncard :=
+    Nat.mul_le_mul_right _ (by omega)
   omega
 
 /-- **And every phase inside the segment extends such a run**, which is the dichotomy read as a
-classification: a refining phase increments the first count, by dropping the fourth component or
-the fifth, and a phase that refines nothing leaves both counts alone. -/
-theorem XTermSeg.cons (i : ι) (hR : R.Finite) {u b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i u b Γ Δ) (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ)
+classification: a refining phase drops the fourth component or the fifth, so it increments one of
+the two counts, and a phase that refines nothing leaves both alone. -/
+theorem XTermSeg.cons (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι}
+    (h : XTermSeg R Z i a b Γ Δ) (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ)
     (hnar : xNarr R Λ i = xNarr R Δ i) (hc : cCount Λ = cCount Δ)
     (hl : xLevelSum R Λ = xLevelSum R Δ) :
-    ∃ u' b' : ℕ, XTermSeg R Z i u' b' Γ Λ ∧ u ≤ u' ∧ b ≤ b' ∧ b' ≤ b + 1 ∧
-      (XRefines Δ Θ → u < u') := by
+    ∃ a' b' : ℕ, XTermSeg R Z i a' b' Γ Λ ∧ a ≤ a' ∧ b ≤ b' ∧ a' + b' ≤ a + b + 1 ∧
+      (XRefines Δ Θ → a + b < a' + b') := by
   classical
   by_cases href : XRefines Δ Θ
   · rcases xNmatch_lt_or_xNres_lt_of_phaseAt i hR hph hnar hc hl href with hlt | hlt
-    · exact ⟨u + 1, b, h.nmatch hph hnar hc hl hlt, by omega, le_rfl, by omega, fun _ => by omega⟩
-    · exact ⟨u + 1, b + 1, h.nres hph hnar hc hl hlt, by omega, by omega, le_rfl,
-        fun _ => by omega⟩
-  · exact ⟨u, b, h.keep hph hnar hc hl href, le_rfl, le_rfl, by omega, fun hcc => absurd hcc href⟩
+    · exact ⟨a + 1, b, h.nmatch hph hnar hc hl hlt, by omega, le_rfl, by omega, fun _ => by omega⟩
+    · exact ⟨a, b + 1, h.nres hph hnar hc hl hlt, le_rfl, by omega, by omega, fun _ => by omega⟩
+  · exact ⟨a, b, h.keep hph hnar hc hl href, le_rfl, le_rfl, by omega,
+      fun hcc => absurd hcc href⟩
 
 end Segment
 
