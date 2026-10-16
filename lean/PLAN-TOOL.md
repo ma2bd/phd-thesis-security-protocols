@@ -1386,6 +1386,21 @@ else.** The earlier idea of an invariant `st¹(Σ) ⊆ st(Σ₀σ)` is false as 
 rewrites inside a context, and `C'[rμ]` is no subterm of an instance of `C'[t₀]` — and this count
 is what replaces it.
 
+**And the counted run is one the procedure makes** (16 October 2026). `XTermRunP`'s phases are
+`XTermPhaseAt`, §4.5's premise bundle, which no derivation was known to satisfy; what the reduction
+has to speak of is a standard derivation respecting the stopping condition, which is
+`XStdTermPhase` — a main rule of the procedure on a pre-resolved system, then the priority rules,
+with §4.5's readings of the step and the two conventions §4.1 and §4.5 assume of the derivation.
+`XStdTermStar` is a run of those: it extends an `XStdStar`, the relation soundness and completeness
+are proved of (`XStdTermStar.toStdStar`), and the invariants travel along it
+(`XSysOk.stdTermStar`). Every such run is a counted one (`exists_termRunP_of_stdTermStar`), the
+classification being excluded middle on two readings of the phase — whether it drops `narr`, which
+is all it can do (`xNarr_le_of_phaseAt`), and whether its step refines a variable of its source —
+and `XTermRunP`'s three constructors cover the three cases. So the bound reads at the derivations
+themselves (`ncard_xStSys_le_of_stdTermStar`): along a standard derivation respecting the stopping
+condition, from a system the invariants hold of, `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st` with
+`u` the refining phases.
+
 **Step 2, done: measure it.** `decide-constraints --stats <file> [depth] [phases]`
 (`Tool/Stats.lean`) walks the bounded search level by level and reports, per number of phases, the
 systems reached, the largest first-order dag, the largest numbers of environment rules and of

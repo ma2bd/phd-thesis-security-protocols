@@ -1351,6 +1351,84 @@ theorem ncard_xStSys_le_of_termRunP_narr [Subsingleton ι] [Finite ι] [Nonempty
     Nat.mul_le_mul_right _ (by omega)
   omega
 
+/-! ### And the run is one a standard derivation makes
+
+`XTermRunP` is still a relation of §4.5's own invention: its phases are `XTermPhaseAt`, the premise
+bundle `lem:term_princ` reads. What the reduction has to speak of is a **standard derivation
+respecting the stopping condition**, which is `XStdTermPhase` — a main rule of the procedure on a
+pre-resolved system, then the priority rules, with §4.5's readings of the step and the two
+conventions §4.1 and §4.5 assume of the derivation. The bridge is the classification below: each
+such phase drops the first component or leaves it where it was, and in the second case refines a
+variable of the system or does not, which are exactly `XTermRunP`'s three constructors.
+-/
+
+/-- **A phase of a standard derivation is one of the counted ones**, with its step's target and its
+pre-resolved system named — which is what reading the step for `XRefines` needs. -/
+theorem exists_phaseAt_of_stdTermPhase {i : ι} {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
+    (hph : XStdTermPhase R R Z i Γ Λ) : ∃ Θ Δ : XSystem S α ι, XTermPhaseAt R Z i Γ Θ Δ Λ := by
+  obtain ⟨Θ, Δ, hpre, hstep, hrun, hres, hdis, hside, hconv, hstop⟩ := hph
+  exact ⟨Θ, Δ, hside, hok, hpre, hok.mainStep hstep, hconv, hrun, hres, hdis, hstop⟩
+
+/-- **A run of phases of a standard derivation**, each satisfying §4.5's readings and the two
+conventions. This is the relation `prop:terminaison` speaks of: `XStdTermPhase`'s own reflexive
+transitive closure. -/
+inductive XStdTermStar (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
+    XSystem S α ι → XSystem S α ι → Prop
+  | /-- The empty run. -/
+    refl (Γ : XSystem S α ι) : XStdTermStar R Z i Γ Γ
+  | /-- One phase more, at the run's end. -/
+    tail {Γ Δ Λ : XSystem S α ι} (h : XStdTermStar R Z i Γ Δ)
+      (hph : XStdTermPhase R R Z i Δ Λ) : XStdTermStar R Z i Γ Λ
+
+/-- **Such a run extends a standard derivation**, which is the half soundness and completeness
+speak of. -/
+theorem XStdTermStar.toStdStar {i : ι} {Γ Δ Λ : XSystem S α ι} (h : XStdStar R Γ Δ)
+    (hrun : XStdTermStar R Z i Δ Λ) : XStdStar R Γ Λ := by
+  induction hrun with
+  | refl => exact h
+  | tail _ hph ih => exact hph.toStdStar ih
+
+/-- **And the invariants travel along it**, so a run from a system they hold of stays inside them
+and every one of its phases is read. -/
+theorem XSysOk.stdTermStar {i : ι} {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
+    (h : XStdTermStar R Z i Γ Λ) : XSysOk Λ := by
+  induction h with
+  | refl => exact hok
+  | tail _ hph ih => exact ih.stdTermPhase hph
+
+/-- **The bridge**: a run of phases of a standard derivation is a counted run, for some number `n`
+of phases that drop the first component and some number `u` of refining phases. The classification
+is by excluded middle on two readings of the phase — whether the first component drops, which it
+can only do (`xNarr_le_of_phaseAt`), and whether the step refines a variable of its source — and
+nothing else is needed: `XTermRunP`'s three constructors cover the three cases. -/
+theorem exists_termRunP_of_stdTermStar [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finite)
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ) :
+    ∃ n u : ℕ, XTermRunP R Z i n u Γ Λ := by
+  classical
+  induction h with
+  | refl => exact ⟨0, 0, .refl Γ⟩
+  | @tail Δ Λ h hph ih =>
+    obtain ⟨n, u, hrun⟩ := ih
+    obtain ⟨Θ, Δ₀, hat⟩ := exists_phaseAt_of_stdTermPhase (hok.stdTermStar h) hph
+    rcases lt_or_eq_of_le (xNarr_le_of_phaseAt i hR hat) with hlt | heq
+    · exact ⟨n + 1, u, hrun.narrowing hat hlt⟩
+    · by_cases href : XRefines Δ Θ
+      · exact ⟨n, u + 1, hrun.refining hat href⟩
+      · exact ⟨n, u, hrun.keep hat heq href⟩
+
+/-- **Hypothesis (P), reduced to the refining phases of a standard derivation.** Along a standard
+derivation respecting the stopping condition, from a system the invariants hold of, the first-order
+dag is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose step bound a
+value variable of its source. This is `prop:terminaison`'s second clause at the relation the
+procedure's derivations satisfy, rather than at §4.5's premise bundle; §4.6's (P) is exactly a
+polynomial bound on `u`. -/
+theorem ncard_xStSys_le_of_stdTermStar [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
+    (hR : R.Finite) {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ) :
+    ∃ u : ℕ, (xStSys Λ i).ncard
+      ≤ (xStSys Γ i).ncard + (xNarr R Γ i + u) * (xStRules R).ncard := by
+  obtain ⟨n, u, hrun⟩ := exists_termRunP_of_stdTermStar i hR hok h
+  exact ⟨u, ncard_xStSys_le_of_termRunP_narr i hR hrun⟩
+
 end Refining
 
 end Procedure
