@@ -7733,6 +7733,59 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
 %   ** détailler ?
 \end{dem}
 
+\begin{lem}[Phases raffinantes]\label{lem:term_raffine}
+  Soit $\Sigma$ un système accessible et saturé par les règles
+  prioritaires, et $\Sigma \Longrightarrow_\bfR \Sigma_1
+  \Longrightarrow^* \Sigma'$ une phase respectant les priorités entre
+  règles: une règle principale $\bfR$ puis les règles prioritaires
+  jusqu'à saturation. On dit que la phase est \emph{raffinante} si
+  $\bfR$ est \Contextb{1} ou \Contextb{2} et si son unificateur $\mu$
+  instancie une variable de $\Sigma$, c'est-à-dire $\supp(\mu) \cap
+  \var(\Sigma) \neq \emptyset$.
+  \begin{enumerate}[(1)]
+  \item Si $\bfR$ est \Relate{} ou \Constrain{}, alors
+    $|\Sigma'|^1_{\st} \leq |\Sigma|^1_{\st}$.
+  \item Si $\bfR$ est \Contextb{1} ou \Contextb{2} et que la phase
+    n'est pas raffinante, alors $|\Sigma'|^1_{\st} \leq
+    |\Sigma|^1_{\st}$.
+  \item Dans tous les autres cas (\Narrowing{}, ou une phase
+    raffinante), $|\Sigma'|^1_{\st} \leq |\Sigma|^1_{\st} +
+    |\calR|_{\st}$.
+  \end{enumerate}
+\end{lem}
+\begin{dem}
+  Les règles prioritaires n'augmentent pas $|\Sigma|^1_{\st}$
+  (lemmes~\ref{lem:term_preres} et~\ref{lem:term_discard}), et le
+  point~(3) est la troisième conclusion du
+  lemme~\ref{lem:term_princ}. Le point~(1) est établi dans la preuve de
+  ce lemme: les nœuds de $\Sigma_1$ sont, pour \Constrain{}, des
+  instances par $\mu = \mgu(t,t')$ de nœuds de $\Sigma$, et, pour
+  \Relate{}, des nœuds de $\Sigma$.
+
+  Pour le point~(2), reprenons les notations de la règle: $\mu =
+  \mgu((t_1,\ldots,t_n),(l_1,\ldots,l_n))$, les variables de la règle
+  $l \rightarrow r$ étant fraîches. Par hypothèse $\supp(\mu) \cap
+  \var(\Sigma) = \emptyset$, donc $\supp(\mu) \subseteq
+  \var(l_1,\ldots,l_n)$ et $t_i\mu = t_i$ pour tout $i$, d'où $l_i\mu
+  = t_i\mu = t_i$: chaque $t_i$ est une instance de $l_i$ et chaque
+  $l_i\mu$ est un nœud de $\Sigma$. Les autres termes du premier ordre
+  que la règle écrit sont des sous-termes des $l_i\mu$: les $y_j\mu$,
+  car $y_j \in \var(l_1,\ldots,l_n)$; le membre droit $r\mu$ de la
+  règle ajoutée par \Contextb{1}, car $r \in \sst(l_1,\ldots,l_n)$;
+  et les images $x\mu$ des variables $x \in \supp(\mu) \subseteq
+  \var(l_1,\ldots,l_n)$, qui forment les nouvelles entrées de
+  $\sigma$. Comme $\mu$ fixe $\var(\Sigma)$, les nœuds de $\Sigma\mu$
+  sont ceux de $\Sigma$. Tout nœud de $\Sigma_1$ est donc un nœud de
+  $\Sigma$, soit $|\Sigma_1|^1_{\st} \leq |\Sigma|^1_{\st}$, et l'on
+  conclut par les lemmes~\ref{lem:term_preres}
+  et~\ref{lem:term_discard}.
+\end{dem}
+
+Autrement dit, une phase ne peut faire croître la taille au premier
+ordre que de deux manières: par \Narrowing{}, ou par une règle
+\Contextb{$\{1,2\}$} qui raffine une variable du système en
+l'instanciant par un motif de $\calR$.
+
 \subsection{Conclusion de la preuve de terminaison}
 
 Nous pouvons désormais établir la terminaison de la procédure de
@@ -7747,10 +7800,12 @@ accessibles par les dérivations standard.
   est fini.
 
   De plus, pour tout $\Sigma$ obtenu de cette manière,
-  $|\Sigma|_{\st}^1 \leq |\Sigma_0|_{\st}^1 + n\,|\calR|_{\st}$, où
-  $n$ est le nombre de phases de la dérivation (une règle principale
-  suivie des règles prioritaires jusqu'à saturation) faisant
-  décroître l'une des cinq premières composantes de la mesure $m_t$.
+  \[|\Sigma|_{\st}^1 \leq |\Sigma_0|_{\st}^1 + (\narr(\Sigma_0) +
+  u)\,|\calR|_{\st}\] où $u$ est le nombre de phases
+  \emph{raffinantes} de la dérivation au sens du
+  lemme~\ref{lem:term_raffine}: les phases dont la règle principale
+  est \Contextb{1} ou \Contextb{2} et dont l'unificateur instancie une
+  variable du système.
 \end{prop}
 \begin{dem}
   À partir du lemme~\ref{lem:term_princ}, sachant que les règles
@@ -7776,19 +7831,16 @@ accessibles par les dérivations standard.
   depuis ses successeurs, en nombre fini~--- d'où la finitude du
   nombre de systèmes accessibles, sans recours au lemme de König.
 
-  Par ailleurs, le lemme~\ref{lem:term_princ} montre que seules les
-  instances de règles principales faisant décroître les cinq premières
-  composantes:
-  \begin{equation*}
-    (\narr(\Sigma),\,\cfun(\Sigma),\,
-    \ell(\Sigma),\,\nmatch(\Sigma),
-    \nres(\Sigma))
-  \end{equation*}
-  sont susceptibles d'augmenter la taille au premier ordre $|\Sigma|^1_{\st}$ des
-  systèmes $\Sigma$, ce d'au plus $|\calR|_{\st}$, et que les règles
-  prioritaires n'augmentent pas $|\Sigma|^1_{\st}$
-  (lemmes~\ref{lem:term_preres} et~\ref{lem:term_discard}); d'où la
-  seconde partie de l'énoncé.
+  Par ailleurs, d'après le lemme~\ref{lem:term_raffine}, seules les
+  phases de \Narrowing{} et les phases raffinantes sont susceptibles
+  d'augmenter la taille au premier ordre $|\Sigma|^1_{\st}$, ce d'au
+  plus $|\calR|_{\st}$ chacune. Or la première composante
+  $\narr(\Sigma)$ de la mesure ne croît à aucune phase --- la preuve du
+  lemme~\ref{lem:term_princ} l'établit pour chaque règle principale,
+  et les lemmes~\ref{lem:term_preres} et~\ref{lem:term_discard} pour
+  les règles prioritaires --- et décroît strictement à chaque phase de
+  \Narrowing{}. Le nombre de ces dernières est donc au plus
+  $\narr(\Sigma_0)$, d'où la seconde partie de l'énoncé.
 \end{dem}
 
 \begin{rem}
@@ -7798,20 +7850,49 @@ accessibles par les dérivations standard.
   pour tout système $\Sigma$ accessible par une dérivation standard,
   au motif que chacune des cinq premières composantes de la mesure est
   bornée polynomialement par $|\Sigma|^1_{\st}$. Cet argument ne
-  conclut pas: il borne le nombre $n$ de phases par un polynôme en la
-  taille du système \emph{courant}, laquelle croît avec $n$, et une
-  inéquation de la forme $|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} +
-  P(|\Sigma|^1_{\st})\,|\calR|_{\st}$ ne borne pas $|\Sigma|^1_{\st}$.
-  Seules les deux premières composantes sont bornées en fonction de
-  $\Sigma_0$, car elles ne croissent jamais au cours d'une dérivation
-  standard: le nombre de phases les faisant décroître est au plus
-  $\narr(\Sigma_0) + \cfun(\Sigma_0)$. La cinquième composante croît
-  au contraire à chaque règle principale important les variables
-  d'une règle de réécriture (\Narrowing{}, \Constrain{},
-  \Contextb{\{1,2\}}), et les troisième et quatrième ne sont bornées
-  qu'à première composante fixée. La borne polynomiale
-  $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$ reste donc à
-  établir; la section~\ref{sec:algo_NP}, qui en dépend, l'énonce
+  conclut pas: il borne le nombre de phases par un polynôme en la
+  taille du système \emph{courant}, laquelle croît avec ce nombre, et
+  une inéquation de la forme $|\Sigma|^1_{\st} \leq
+  |\Sigma_0|^1_{\st} + P(|\Sigma|^1_{\st})\,|\calR|_{\st}$ ne borne
+  pas $|\Sigma|^1_{\st}$. Seules les deux premières composantes sont
+  bornées en fonction de $\Sigma_0$, car elles ne croissent jamais;
+  les autres sont remises à une valeur proportionnelle à la taille
+  courante à chaque décroissance d'une composante antérieure, et
+  l'ordre lexicographique ne dit rien de leur somme.
+
+  La seconde partie de la proposition, dans la forme ci-dessus, ramène
+  la question à une seule quantité: la borne polynomiale
+  $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$ équivaut à une borne
+  polynomiale sur le nombre $u$ de phases raffinantes d'une dérivation
+  standard. Celle-ci reste à établir, et la voie que suggèrent les
+  lemmes de cette section est la suivante. Une phase raffinante
+  consomme un couple $(t_i, l_i)$ de $\Nmatch(\Sigma)$ --- si $t_i$
+  n'était pas une instance de $l_i$, son image $t_i\sigma'$ en est une
+  --- et, tant que $\narr$ ne décroît pas, les seuls nouveaux couples
+  proviennent d'une règle $M' \ded r\mu$ ajoutée par \Contextb{1} et
+  conservée par la phase de \Discard{}; la preuve du
+  lemme~\ref{lem:term_princ} montre qu'une telle règle n'est conservée
+  que si elle rend son membre droit visible à un niveau strictement
+  inférieur. Il suffirait donc de borner, en fonction de $\Sigma_0$ et
+  de $\calR$, le nombre de nœuds dont le niveau peut ainsi décroître.
+  Les nœuds créés par un raffinement --- les sous-termes stricts du
+  motif $x\mu$ substitué à une variable $x$ du système --- ne sont pas
+  de ceux-là: par stratification (proposition~\ref{prop:inv_strat}),
+  $x$ est le membre droit d'une contrainte $X \cded x$ avec $X \preceq
+  M$ pour toute règle $M \ded t$ dont la valeur mentionne $x$, et les
+  recettes publiques construites sur $X$ et sur les contraintes que
+  les règles de pré-résolution en dérivent déduisent ces sous-termes
+  par des recettes $\preceq M$, ce qui rend toute règle qui les
+  exposerait éliminable par \Discard{} et exclut qu'ils soient des
+  secrets. Les nœuds restants proviennent de $\Sigma_0$ ou des
+  $\narr(\Sigma_0)$ phases de \Narrowing{}, en nombre au plus
+  $|\Sigma_0|^1_{\st} + \narr(\Sigma_0)\,|\calR|_{\st}$, chacun
+  disposant d'au plus $k_0+1$ niveaux à perdre; d'où une borne
+  polynomiale sur les règles conservées, puis sur $u$. Le point à
+  démontrer est l'invariant souligné: les sous-termes d'un motif de
+  raffinement restent, au cours de la dérivation, déductibles par des
+  recettes $\preceq M$ pour toute règle $M \ded t$ qui les mentionne.
+  La section~\ref{sec:algo_NP}, qui dépend de la borne, l'énonce
   explicitement comme hypothèse.
 \end{rem}
 
@@ -7835,9 +7916,11 @@ suivant la proposition~\ref{prop:terminaison}):
   accessible depuis $\Sigma_0$ par une dérivation standard.
 \end{quote}
 La proposition~\ref{prop:terminaison} ramène~(P) à une borne
-polynomiale sur le nombre de phases d'une dérivation standard qui font
-décroître l'une des cinq premières composantes de la mesure de
-terminaison.
+polynomiale sur le nombre de phases raffinantes d'une dérivation
+standard (lemme~\ref{lem:term_raffine}): si ce nombre est au plus
+$g(|\Sigma_0|^1_{\st})$ pour un polynôme $g$, alors (P) vaut avec
+$f(m) = m + (m + g(m))\,|\calR|_{\st}$, puisque $\narr(\Sigma_0) \leq
+|\Sigma_0|^1_{\st}$.
 
 Toutefois, la procédure décrite ne permet pas de conclure directement
 que le problème de la S-équivalence est dans co-NP\@. En effet, on remarque

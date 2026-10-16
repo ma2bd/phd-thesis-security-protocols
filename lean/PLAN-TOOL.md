@@ -1419,32 +1419,47 @@ completeness and of the pruning's replay through saturated runs — is the one c
 the handshake examples answer in seconds rather than minutes. The slow examples (`guessing`, the two
 handshakes) and the longer synthesized chains were still running when this was written.
 
-**Step 3, open: bound `u`.** The route the thesis' own text suggests, with the lemma it turns on:
+**Step 3, open: bound `u`.** The route the thesis' own lemmas suggest, and the one lemma it turns
+on. Write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of nodes that are not refinement pieces —
+the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create, instantiation and rewriting never
+splitting a node in two.
 
-* a refining phase consumes a non-instance pair `(tᵢ, lᵢ)` of `Nmatch`, and images of instance
-  pairs stay instances, so within a segment of fixed `narr` new pairs come only from a kept
-  `Context-1` rule;
-* a kept `Context-1` rule needs an `ℓ` drop (`lem:term_princ`'s `Context-1` case: with `narr` and
-  `ℓ` unchanged the rule is discardable and clause (3) discards it first), so kept rules are at most
-  `narr(Σ₀)` plus the total number of `ℓ` drops;
-* an `ℓ` drop lowers the level of an existing secret, and within a segment no secret appears
-  (`lem:secrets`: `Secr(Σ') ⊆ Secr(Σ)σ'`), so the total of `ℓ` drops is at most `(k₀ + 1)` times
-  the number of node lineages that are ever secrets;
-* **the lemma**: a node a refinement creates is never a secret. It sits under `xμ` for a value
-  variable `x` of the source, which a constraint `X ▷? …` of the system asks for with `X ⪯ M₀` for
-  every rule `M₀` whose value mentions `x` (stratification, `prop:inv_strat`), and that is clause
-  (ii) of the definition of `Secr`; while the constraint is resolved by `Project` the node merges
-  into an existing one, and by `Imitate` its parts stay under the new constraints. If it holds, the
-  secret lineages are among the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create, the cycle
-  breaks, and `u` is polynomial: of degree about three in `|Σ₀|`, `|ℛ|_st` and `k₀`.
+* A refining phase consumes a non-instance pair `(tᵢ, lᵢ)` of `Nmatch`, images of instance pairs
+  stay instances, and within a segment of fixed `narr` the only new pairs come from a `Context-1`
+  rule the phase's `Discard` run keeps (`lem:subst_phiN`, `lem:term_preres`, `lem:term_discard`).
+  At a segment boundary `Nmatch` is at most `|ℛ|_st` times the number of rules. So
+  `u ≤ (narr(Σ₀) + 1)·|ℛ|_st·(|Φ₀| + K) + |ℛ|_st·K` with `K` the kept rules over the whole run.
+* A kept `Context-1` rule `M' ▷ rσ₂` lowers the **level of its own value**: were `rσ₂` visible at
+  level `maxpar(M'σ₂)` in the system without the rule, the recipe showing it would be `⪯ M'σ₂` by
+  Definition 4.6, and `Discard` would apply — clause (3) then removes the rule first. Levels of nodes
+  never rise along a derivation (`lem:inv_deduc_local` replays every deduction with a smaller
+  recipe), so each kept rule spends one unit of a budget of `(k₀ + 1)` levels per node whose level
+  can move.
+* **The lemma**: a node a refinement creates — a strict subterm of the pattern `xμ` substituted for a
+  variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
+  every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
+  constraint `X ▷? x` with `X ⪯ M` for every such rule (`prop:inv_strat`), and the recipes over `X`
+  and over the constraints `Imitate` derives from it deduce the pieces; `Project` merges the pattern
+  into an existing node, `Coalesce` keeps a constraint on it, the pattern lies in `st(𝒩)` so
+  `Narrowing` never rewrites it, `Discard` replays deductions with smaller recipes, and a
+  `Context-1` rule `M'` has `Mᵢ ⪯ M'` by transitivity. If this holds, a kept rule's value is never a
+  refinement piece — such a piece being visible at the rule's own level — so the kept rules spend
+  the budget of the `B` other nodes: `K ≤ narr(Σ₀) + (k₀ + 1)·B`, and `u` is polynomial, of degree
+  about three in `|Σ₀|¹_st`, `|ℛ|_st` and `k₀`. The same lemma says those pieces are never secrets
+  (clause (ii) of `Secr`), which is how the thesis' own `ℓ` would be bounded instead.
 
-Clause (ii) is the chapter's built-in version of the replacement argument of Rusinowitch and Turuani
-(a normal attack never decomposes a term the attacker built himself); their argument is semantic, a
-minimal attack with a non-protocol subterm replaced by a constant, and bounds the attack
-substitution directly by the protocol's dag, where the thesis bounds the procedure's systems and
-derives the witness from them (`prop:resume`). If the lemma fails, the fallback is theirs: §4.6 needs
-only the solution-guided derivation of completeness, along which every node is a pattern of the
+Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
+Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs
+is semantic, a minimal attack with a non-protocol subterm replaced by a constant, and bounds the
+attack substitution directly by the protocol's dag, where the thesis bounds the procedure's systems
+and derives the witness from them (`prop:resume`). If the lemma fails, the fallback is theirs: §4.6
+needs only the solution-guided derivation of completeness, along which every node is a pattern of the
 solution's values, together with an independent small-solution theorem.
+
+**The thesis now says this** (16 October 2026): `lem:term_raffine` states the no-rise cases and
+names the refining phases, `prop:terminaison`'s second clause reads `|Σ|¹_st ≤ |Σ₀|¹_st +
+(narr(Σ₀) + u)·|ℛ|_st`, the remark after it gives the reduction and the lemma above as what is
+left, and §4.6 reduces (P) to a polynomial bound on `u`.
 
 ## What the algorithm rests on, and what it does not
 
