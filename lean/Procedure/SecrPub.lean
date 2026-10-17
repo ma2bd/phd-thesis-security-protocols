@@ -1,0 +1,187 @@
+import Procedure.TermRefine
+
+/-!
+# Which nodes can be secrets (§4.6's invariant, the local half)
+
+§4.6's hypothesis (P) is down to one count: the phases of a standard derivation that lower §4.5's
+third component `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`. The thesis' remark says what would bound it — the
+nodes a refinement creates are never secrets, because stratification covers the refined variable by
+a constraint `X ▷? x` with `X ⪯ M` for every rule `M ▷ t` whose value mentions `x`, and the public
+recipes built on `X` and on the constraints the pre-resolution rules derive from it deduce the
+pieces by recipes `⪯ M`.
+
+This file is the **local** half of that: what one pre-resolved stratified system already says about
+`Secr`. `XDedPrec` names the attacker's reach below a recipe — the values some `N ⪯ M₀` derives
+from `Φ^𝒩, 𝒞` — and the two facts about it are that it is closed under public application and that
+it contains every variable a constraint asks for. Clause (iii) of `Secr` is exactly its negation, so
+
+* **no first-order variable of the system is a secret** (`not_mem_xSecrSet_var`), and
+* **nor is any node built from public symbols alone** (`not_mem_xSecrSet_of_pubTerm`).
+
+A secret therefore carries a symbol the attacker has no access to — a name — at a position it
+cannot reach below the rule that exposes it. What the **derivation**-level half has to add is that
+the non-public-headed pieces of a refinement are reachable: the constraint on the refined variable
+travels down through `Imitate`, and a piece whose head is not public is either met by an environment
+rule (`Project`) or kills the branch (`XStep.fail`, whose premise is exactly a constraint on a
+non-public head that no rule meets).
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+section DedPrec
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ : XSystem S α ι}
+
+/-- **The attacker's reach below a recipe**: the values some recipe `N ⪯ M₀` derives from
+`Φ^𝒩, 𝒞`. Clause (iii) of `Secr(Σ)` says of a candidate secret that it is *not* in the reach below
+the rule that exposes it, so this is the predicate the whole invariant is about. -/
+def XDedPrec (R : Rules S α) (Γ : XSystem S α ι) {τ₀ : S.Srt} (M₀ : Term S α τ₀)
+    {τ : S.Srt} (s : Term S α τ) : Prop :=
+  ∃ N : Term S α τ, XPrec Γ N M₀ ∧ XDed (xFactsNorm R Γ) N (fun _ => s)
+
+/-- **The reach is closed under public application**: `maxpar` of an application is the greatest of
+its arguments' and its variables are their variables, so the recipes compose without leaving
+`⪯ M₀`. -/
+theorem xDedPrec_app {τ₀ : S.Srt} {M₀ : Term S α τ₀} {τ : S.Srt} {f : S.Op}
+    (hf : S.resSort f = τ) (hpub : Kinds.Pub f)
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : ∀ i, XDedPrec R Γ M₀ (ts i)) : XDedPrec R Γ M₀ (Term.app f hf ts) := by
+  choose Ns hprec hded using h
+  refine ⟨Term.app f hf Ns, ⟨?_, ?_⟩, XDed.app hf hpub Ns (fun i _ => ts i) hded⟩
+  · rw [maxpar, Term.varFinset_app]
+    refine Finset.sup_le fun p hp => ?_
+    obtain ⟨i, -, hpi⟩ := Finset.mem_biUnion.mp hp
+    exact le_trans (Finset.le_sup (f := parLevel Γ) hpi) (hprec i).1
+  · intro p hp
+    rw [Term.varFinset_app] at hp
+    obtain ⟨i, -, hpi⟩ := Finset.mem_biUnion.mp hp
+    exact (hprec i).2 p hpi
+
+/-- **And it contains every variable a constraint asks for.** At a pre-resolved system a
+constraint's value *is* a variable, so a constraint covering `x` asks for `x` itself and its own
+variable is a recipe for it. -/
+theorem xDedPrec_var_of_covers [Nonempty ι] (hpre : XPreResolved Γ) {τ₀ : S.Srt}
+    {M₀ : Term S α τ₀} {τ : S.Srt} {x : α τ} {p : Sigma α}
+    (hcov : XCovers Γ p (⟨τ, x⟩ : Sigma α)) (hprec : XPrec Γ (Term.var p.2) M₀) :
+    XDedPrec R Γ M₀ (Term.var x) := by
+  obtain ⟨it, hit, hd, hcx⟩ := hcov
+  cases it with
+  | ded Y s =>
+    obtain rfl := Option.some.inj hd
+    obtain ⟨y, rfl⟩ := hpre.varRhs _ hit
+    simp only [XItem.covered] at hcx
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hcx
+    have heq : (⟨τ, x⟩ : Sigma α) = ⟨_, y⟩ := by simpa using hj
+    injection heq with h₁ h₂
+    subst h₁
+    cases eq_of_heq h₂
+    exact ⟨Term.var Y, hprec, XDed.fact (Or.inl ⟨Y, rfl, hit⟩)⟩
+  | _ => exact absurd hd (by simp [XItem.dedVar])
+
+/-- **A public term over covered variables is in the reach**, by induction on it: its variables are
+asked for and the symbols above them are ones the attacker can apply. -/
+theorem xDedPrec_of_pubTerm [Nonempty ι] (hpre : XPreResolved Γ) {τ₀ : S.Srt}
+    {M₀ : Term S α τ₀} :
+    ∀ {τ : S.Srt} {s : Term S α τ}, PubTerm s →
+      (∀ p ∈ s.varFinset, ∃ q : Sigma α, XCovers Γ q p ∧ XPrec Γ (Term.var q.2) M₀) →
+      XDedPrec R Γ M₀ s := by
+  intro τ s
+  induction s with
+  | var x =>
+    intro _ hvars
+    obtain ⟨q, hcov, hprec⟩ := hvars ⟨_, x⟩ (by simp)
+    exact xDedPrec_var_of_covers hpre hcov hprec
+  | app f hf ts ih =>
+    intro hs hvars
+    refine xDedPrec_app hf (hs f (Occurs.head hf ts)) fun i => ih i ?_ ?_
+    · exact fun g hg => hs g (Occurs.arg ts i hg)
+    · intro p hp
+      refine hvars p ?_
+      rw [Term.varFinset_app]
+      exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
+
+end DedPrec
+
+/-! ## What that rules out of `Secr(Σ)` -/
+
+section Secrets
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ : XSystem S α ι}
+
+/-- **A node the attacker reaches below every rule that exposes it is no secret**, which is clause
+(iii) of the definition read as it stands. -/
+theorem not_mem_xSecrSet_of_dedPrec {q : STerm S α}
+    (h : ∀ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀), XRule Γ M₀ t₀ →
+      XNormBased R Γ t₀ → (∃ i : ι, IsProperSubterm q.2 (t₀ i)) → XDedPrec R Γ M₀ q.2) :
+    q ∉ xSecrSet R Γ := by
+  rintro ⟨τ₀, M₀, t₀, hrule, hnb, hsub, -, hiii⟩
+  obtain ⟨N, hprec, hded⟩ := h τ₀ M₀ t₀ hrule hnb hsub
+  exact hiii N hprec hded
+
+/-- **No first-order variable of the system is a secret.** A secret is a strict subterm of the value
+of a rule `M₀ ▷ t₀`; were it a variable, Proposition 4.19 would cover it by a constraint `X ▷? x`
+with `X ⪯ M₀` (`xPrec_of_xRuleOk`), and `X` is then a recipe for it below `M₀`. -/
+theorem not_mem_xSecrSet_var [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+    (hstrat : XStrat Γ) {τ : S.Srt} (x : α τ) :
+    (⟨τ, Term.var x⟩ : STerm S α) ∉ xSecrSet R Γ := by
+  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule _ h => ?_
+  obtain ⟨i, hsub⟩ := h
+  have hx : (⟨τ, x⟩ : Sigma α) ∈ Val.vars t₀ := by
+    refine Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr ?_⟩
+    exact varFinset_subset_of_isProperSubterm hsub (by simp)
+  obtain ⟨p, hcov, hprec⟩ := xPrec_of_xRuleOk hwf (hstrat _ hrule) hx
+  exact xDedPrec_var_of_covers hpre hcov hprec
+
+/-- **And no node built from public symbols alone is**: its variables are variables of the rule's
+value, hence covered below the rule, and the symbols above them are the attacker's own. So a secret
+carries a symbol the attacker has no access to — a name. -/
+theorem not_mem_xSecrSet_of_pubTerm [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+    (hstrat : XStrat Γ) {τ : S.Srt} {s : Term S α τ} (hs : PubTerm s) :
+    (⟨τ, s⟩ : STerm S α) ∉ xSecrSet R Γ := by
+  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule _ h => ?_
+  obtain ⟨i, hsub⟩ := h
+  refine xDedPrec_of_pubTerm hpre hs fun p hp => ?_
+  refine xPrec_of_xRuleOk hwf (hstrat _ hrule) ?_
+  exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (varFinset_subset_of_isProperSubterm hsub hp)⟩
+
+end Secrets
+
+/-! ## What that leaves of the third component
+
+`ℓ(Σ)` sums the levels of the secrets, and each level is at most `k₀ + 1` with `k₀` the number of
+parameters the frame publishes. So the third component is bounded by the **number of secrets**,
+and §4.6's last open count comes back to that number: inside a stretch of phases along which the
+first two components stand still, `ℓ` never rises (`xLevelSum_le_of_phaseAt`), so the phases that
+lower it are at most `ℓ` at the stretch's start, and there are at most `narr(Σ₀) + c(Σ₀) + 1`
+stretches.
+
+What the local half above does *not* give is a bound on that number in terms of `Σ₀`: a phase that
+drops the first component changes which rules are norm-based, and the thesis itself notes that
+`Nmatch` and `Secr` may grow there ("c'est la première composante qui absorbe ce cas",
+procedure.tex:7291–7293). Bounding the secrets along a whole derivation is what the invariant is
+for, and that is the derivation-level half.
+-/
+
+section LevelCount
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Finite ι] {R : Rules S α} {Γ : XSystem S α ι}
+
+/-- **The third component is at most `(k₀ + 1)` per secret.** Every level is at most `k₀ + 1`
+(`xLevel_le`), `k₀` being the parameters the frame publishes, and `ℓ` sums the levels of the
+secrets — so §4.6's last count comes back to the **number of secrets**. -/
+theorem xLevelSum_le_ncard_xSecrSet :
+    xLevelSum R Γ ≤ (xSecrSet R Γ).ncard * (nPars Γ + 1) := by
+  classical
+  have hfin := xSecrSet_finite (R := R) Γ
+  rw [xLevelSum, finsum_mem_eq_finite_toFinset_sum _ hfin,
+    Set.ncard_eq_toFinset_card _ hfin]
+  refine le_trans (Finset.sum_le_card_nsmul _ _ (nPars Γ + 1) fun q _ => xLevel_le Γ q) ?_
+  rw [smul_eq_mul]
+
+end LevelCount
+
+end Procedure

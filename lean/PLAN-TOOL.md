@@ -1535,6 +1535,23 @@ instantiation and rewriting never splitting a node in two.
   never rise along a derivation (`lem:inv_deduc_local` replays every deduction with a smaller
   recipe), so each kept rule spends one unit of a budget of `(k₀ + 1)` levels per node whose level
   can move.
+* **The local half of the lemma is proved** (17 October 2026, `Procedure/SecrPub.lean`). `XDedPrec`
+  names the attacker's reach below a recipe — the values some `N ⪯ M₀` derives from `Φ^𝒩, 𝒞`, which
+  is what clause (iii) of `Secr` denies — and it is closed under public application
+  (`xDedPrec_app`) and contains every variable a constraint asks for (`xDedPrec_var_of_covers`, off
+  pre-resolvedness: a constraint's value *is* a variable there). With `xPrec_of_xRuleOk` that gives
+  two cases of the invariant outright: **no first-order variable is a secret**
+  (`not_mem_xSecrSet_var`) and **no node built from public symbols alone is**
+  (`not_mem_xSecrSet_of_pubTerm`, by induction on the term). So a secret carries a symbol outside
+  `ℱpub` — a name — at a position the attacker cannot reach below the rule that exposes it. And the
+  count comes back to the secrets themselves: `ℓ(Σ) ≤ card(Secr(Σ))·(k₀+1)`
+  (`xLevelSum_le_ncard_xSecrSet`).
+* **What is left is the derivation-level half**: a pattern piece whose head is *not* public. The
+  constraint `X ▷? xμ` the refinement leaves is processed by the pre-resolution phase — `Imitate`
+  splits it while the head is public, and on a non-public head either `Project` meets it with an
+  environment rule, whose recipe is `⪯ X ⪯ M`, or the branch dies (`XStep.fail`, whose premise is
+  exactly a constraint on a non-public head that no rule meets). That step is about the phase, not
+  about one system, and it is the one thing the bound still waits on.
 * **The lemma**: a node a refinement creates — a strict subterm of the pattern `xμ` substituted for a
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a

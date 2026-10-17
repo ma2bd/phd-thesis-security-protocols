@@ -6738,6 +6738,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the phases that drop `ℓ`. That one number is what (P) now rests on, and the invariant below is
    what would bound it.
 
+   **The local half of the invariant is proved (17 October 2026).** `Procedure/SecrPub.lean`:
+   `XDedPrec R Γ M₀ s` is the attacker's reach below a recipe — some `N ⪯ M₀` deriving `s` from
+   `Φ^𝒩, 𝒞`, which is what clause (iii) of `Secr` denies — closed under public application
+   (`xDedPrec_app`) and containing every variable a constraint asks for (`xDedPrec_var_of_covers`,
+   off pre-resolvedness: a constraint's value *is* a variable there). With `xPrec_of_xRuleOk` that
+   settles two cases: no first-order variable is a secret (`not_mem_xSecrSet_var`), and no node
+   built from public symbols alone is (`not_mem_xSecrSet_of_pubTerm`). So a secret carries a name at
+   a position unreachable below the rule exposing it. And `xLevelSum_le_ncard_xSecrSet` brings the
+   count back to the number of secrets: `ℓ(Σ) ≤ card(Secr(Σ))·(k₀+1)`. What is left is the
+   derivation-level half — a pattern piece with a non-public head, where the constraint the
+   refinement leaves is met by `Project` (recipe `⪯ X ⪯ M`) or kills the branch (`XStep.fail`).
+   Note also why a stretch-local reading would not suffice: at a phase that drops the first
+   component the thesis itself allows `Secr` to grow (procedure.tex:7291–7293), so the secrets have
+   to be bounded along the **whole** derivation, not segment by segment.
+
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
    règles est fini, on obtient par le lemme de König que le nombre de systèmes accessibles par de
@@ -8755,6 +8770,7 @@ and without erratum marks, in five commits (`2bde185`, `dfdda67`, `e6b015f`, `1e
 | `1e885f4` | 120 | The remark reads at a whole derivation: the third component too never grows at a phase that keeps the first two, so every phase is a *frontier* — one of the first three decreases — or stands inside a segment, and with `s` the frontiers and `P`, `Q` bounding `nmatch` and `nres` at the segment starts, `u ≤ (s+1)(P + Q + P·|ℛ|_st) + s` and the proposition's size bound follows; the three quantities come back to the first, since `nmatch(Σ) ≤ card(Φ^𝒩)·|ℛ|_st` and the environment rules grow only at a `Context-1` phase whose rule survives, in number at most the `ℓ` decreases, so the one quantity left is the number of segments. Lean: `xLevelSum_le_of_phaseAt`, `XTermRunS`, `XTermRunS.snoc`, `refining_le_of_termRunS`, `ncard_xStSys_le_of_termRunS`, `exists_termRunS_ncard_le_of_stdTermStar` (`Procedure/TermRefine.lean`). |
 | `fd52569` | 120 | The remark's reduction of `P` is sharpened to what the frame gives: a couple of `Nmatch` is the value of an environment rule together with a strict subterm of a left-hand side, so `nmatch(Σ) ≤ card(Φ)·|ℛ|_st`, and the environment rules grow at no phase interior to a segment — only `Context-1` adds one, and with the first three components unchanged the added rule is eliminable by `Discard`, as the `Context-1` case of `lem:term_princ` establishes, so clause (3) has the `Discard` phase remove it — whence `card(Φ) ≤ card(Φ₀) + s` and `P` is bounded in terms of `Σ₀` and `s`. Lean: `xNmatch_le_knowSize`, `ncard_xRuleVals_le`, `xKnowSize_le_of_phaseAt`, `xKnowSize_le_succ_of_phaseAt`, `xKnowSize_le_of_termRunS`, `xNmatch_le_of_termRunS` (`Procedure/TermRefine.lean`). |
 | `4710dd8` | 120 | Polynomial termination is closed down to one quantity: the frontiers are of three kinds according to which of the first three components decreases, and since `narr` and `c` never grow the first two number at most `narr(Σ₀)` and `c(Σ₀)`, so `s = narr(Σ₀) + c(Σ₀) + s_ℓ`; `P` comes back to `card(Φ) ≤ card(Φ₀) + s` and `Q` to `nres(Σ₀) + ((s+1)P + s)|ℛ|_st`, the fifth component not growing at a phase that refines nothing and growing by at most `|ℛ|_st` at the others; the remark leaves `s_ℓ` as the only quantity to bound and states the explicit polynomial, which §4.6 now cites. Lean: `xNres_le_add_of_phaseAt` (all five rules), `xNresSet_narrows`, `varFinset_subset_xNresSet_of_mem_xSt`, `ncard_varFinset_union_le_xStRules`, `XTermRunS` with `sn`/`sc`/`sl`, `narr_le_of_termRunS`, `cCount_le_of_termRunS`, `xNres_le_of_termRunS`, `ncard_xStSys_le_of_stdTermStar_of_resources` (`Procedure/TermRefine.lean`). |
+| `528a01e` | 120 | The remark brings its last count back to the number of secrets, `ℓ(Σ) ≤ card(Secr(Σ))(k₀+1)`, and settles two cases of the invariant on a single pre-resolved stratified system: no first-order variable is a secret, since `prop:inv_strat` covers it by a constraint `X ▷? x` with `X ⪯ M₀` which deduces it below `M₀`; and no node built on public symbols alone is, its variables being those of `t₀` and the symbols above them the attacker's own — so a secret carries a symbol outside `𝓕pub`. What remains is a pattern piece with a non-public head, met by `Project` or killing the branch. Lean: `XDedPrec`, `xDedPrec_app`, `xDedPrec_var_of_covers`, `xDedPrec_of_pubTerm`, `not_mem_xSecrSet_var`, `not_mem_xSecrSet_of_pubTerm`, `xLevelSum_le_ncard_xSecrSet` (`Procedure/SecrPub.lean`). |
 
 Not touched, because the finding is about the encoding and the thesis' text is right as it stands: 46
 (parameters are not variables in the thesis), 55 (`var(𝒞)` excludes `𝒩` and `σ` there), 61

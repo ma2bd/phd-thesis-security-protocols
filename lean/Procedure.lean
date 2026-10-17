@@ -60,6 +60,7 @@ import Procedure.TermPrinc
 import Procedure.ClosureCover
 import Procedure.TermSize
 import Procedure.TermRefine
+import Procedure.SecrPub
 import Procedure.Symbols
 import Procedure.Criterion
 import Procedure.Inclusion
