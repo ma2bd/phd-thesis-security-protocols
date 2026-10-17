@@ -1503,11 +1503,30 @@ proved, in `Procedure/TermRefine.lean`.
   (`xKnowSize_le_of_termSeg`, `xKnowSize_le_of_termRunS`) and
   `nmatch ≤ (card(Φ₀) + s)·|ℛ|_st` at every system it reaches (`xNmatch_le_of_termRunS`).
 
-So (P) is down to **one** quantity, to be bounded in terms of `Σ₀` and `ℛ`: the `ℓ`-drops, which is
-the number of segments. `Q` would go the same way — the fifth component rises only at the separators
-and at the phases that drop the fourth, of which there are at most `(s+1)·P` — and that last step is
-not formalised. The route to the `ℓ`-drops is unchanged and is the one lemma everything turns on;
-write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
+* **And `Q` the same way.** The fifth component does not rise at a phase that refines nothing
+  (`xNres_le_of_phaseAt_keep`) and rises by at most `|ℛ|_st` at **any** phase
+  (`xNres_le_add_of_phaseAt`), `Narrowing` and `Constrain` included — the two cases §4.5 never needed,
+  which go through `xNresSet_narrows` (the replacement's values mention only the old variables and
+  the reduct's), `varFinset_subset_xNresSet_of_mem_xSt` (the redex is paid for by the system it fires
+  in) and `ncard_varFinset_union_le_xStRules`. So along a run
+  `nres ≤ nres(Σ₀) + ((σ+1)·P + σ)·|ℛ|_st` (`xNres_le_of_termRunS`).
+* **And the separators are classified.** `XTermRunS` now carries `sn`, `sc`, `sl` — the separators
+  that drop the first, the second, the third component — with `sn ≤ narr(Σ₀)`
+  (`narr_le_of_termRunS`) and `sc ≤ c(Σ₀)` (`cCount_le_of_termRunS`), the two components never
+  rising. The classification is exhaustive by `XTermRunS.snoc`.
+
+**So the polynomial is exhibited and every link but one is proved**
+(`ncard_xStSys_le_of_stdTermStar_of_resources`): along a standard derivation respecting the stopping
+condition, with `σ = narr(Σ₀) + c(Σ₀) + sl`, `P = (card(Φ₀) + σ)·|ℛ|_st` and
+`Q = nres(Σ₀) + ((σ+1)·P + σ)·|ℛ|_st`,
+
+```
+|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)·(P + Q + P·|ℛ|_st) + σ)·|ℛ|_st
+```
+
+with every quantity read at the input except `sl`. (P) is down to **one** number, and it is not a
+size: `sl`, the phases that drop `ℓ`. The route to it is unchanged and is the one lemma everything
+turns on; write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
 nodes that are not refinement pieces — the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create,
 instantiation and rewriting never splitting a node in two.
 * A kept `Context-1` rule `M' ▷ rσ₂` lowers the **level of its own value**: were `rσ₂` visible at
@@ -1537,7 +1556,7 @@ and derives the witness from them (`prop:resume`). If the lemma fails, the fallb
 needs only the solution-guided derivation of completeness, along which every node is a pattern of the
 solution's values, together with an independent small-solution theorem.
 
-**The thesis now says this** (16 October 2026): `lem:term_raffine` states the no-rise cases and
+**The thesis says all of this** (16 October 2026): `lem:term_raffine` states the no-rise cases and
 names the refining phases, `prop:terminaison`'s second clause reads `|Σ|¹_st ≤ |Σ₀|¹_st +
 (narr(Σ₀) + u)·|ℛ|_st`, and §4.6 reduces (P) to a polynomial bound on `u`. The remark after the
 proposition now carries Step 3 as well: it defines a segment, proves that a refining phase of one
@@ -1545,9 +1564,10 @@ drops the fourth or the fifth component — naming the second branch, which a qu
 over — shows that the fourth never rises inside a segment and that the fifth rises by at most
 `|ℛ|_st` and not at all at a phase that refines nothing, concludes that a segment has at most
 `nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st` refining phases with no conditional remainder, reads the
-whole derivation as `u ≤ (s+1)·(P + Q + P·|ℛ|_st) + s`, and shows that `P` and `Q` come back to `s`
-— `P` through `nmatch(Σ) ≤ card(Φ)·|ℛ|_st` and the frame growing only at the separators, both
-proved — leaving the one quantity above: the `ℓ`-drops, which is the number of segments.
+whole derivation as `u ≤ (σ+1)·(P + Q + P·|ℛ|_st) + σ`, splits the frontiers into their three kinds
+with the first two at most `narr(Σ₀)` and `c(Σ₀)`, brings `P` and `Q` back to the input and to `σ`,
+and states the explicit polynomial with `s_ℓ` as its only free quantity — which §4.6 now cites in
+place of its old bound on the refining phases.
 
 ## What the algorithm rests on, and what it does not
 
