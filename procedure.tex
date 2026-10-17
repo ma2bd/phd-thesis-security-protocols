@@ -7922,14 +7922,20 @@ accessibles par les dérivations standard.
   |\Sigma|^1_{\st}\,|\calR|_{\st}$ et $\nres(\Sigma) \leq
   |\Sigma|^1_{\st}$ n'y suffiraient pas ---~elles bornent $P$ et $Q$
   par la taille \emph{courante}, qui est ce que (P) borne~--- mais
-  $\nmatch(\Sigma) \leq \card(\Phi^\calN)\,|\calR|_{\st}$, et le
-  nombre de règles d'environnement ne croît qu'aux phases de
-  \Contextb{1} dont la règle est conservée, en nombre au plus celui des
-  décroissances de $\ell$; $P$ se borne donc en fonction de $\Sigma_0$
-  et de $s$. Il en va de même de $Q$: la cinquième composante ne croît
-  qu'aux frontières et aux phases qui font décroître la quatrième,
-  d'au plus $|\calR|_{\st}$ chacune, et celles-ci sont au plus
-  $(s+1)P$.
+  $\nmatch(\Sigma) \leq \card(\Phi)\,|\calR|_{\st}$ ---~un couple de
+  $\Nmatch$ est la valeur d'une règle d'environnement et un sous-terme
+  strict de membre gauche~--- et le nombre de règles d'environnement ne
+  croît à aucune phase intérieure à un segment: seule \Contextb{1} en
+  ajoute une, et lorsque les trois premières composantes sont
+  inchangées la règle ajoutée est éliminable par \Discard{}, comme
+  l'établit le cas \Contextb{1} du lemme~\ref{lem:term_princ}, de
+  sorte que le point~(3) des dérivations standard la fait retirer par
+  la phase de \Discard{}. Chaque frontière coûte donc au plus une
+  règle, $\card(\Phi) \leq \card(\Phi_0) + s$, et $P$ se borne en
+  fonction de $\Sigma_0$ et de $s$. Il en va de même de $Q$: la
+  cinquième composante ne croît qu'aux frontières et aux phases qui
+  font décroître la quatrième, d'au plus $|\calR|_{\st}$ chacune, et
+  celles-ci sont au plus $(s+1)P$.
 
   Il ne reste donc qu'une quantité à borner en fonction de $\Sigma_0$ et
   de $\calR$: le nombre de décroissances de $\ell$, c'est-à-dire le
