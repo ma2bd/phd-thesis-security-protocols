@@ -6714,10 +6714,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    and at the target), or a strict drop of `nres` — the case where the step's problem forces two of
    the system's own variables together, which no `Nmatch` pair pays for. What is left of (P) is one
    quantity: the `ℓ`-drops, which is the number of segments, which a kept `Context-1` rule forces
-   and which the invariant below would bound. `P` and `Q` come back to it rather than to the current
-   size, through `nmatch(Σ) ≤ card(Φ^𝒩)·|ℛ|_st` and the frame growing only at a surviving
-   `Context-1` rule; that chain is not formalised, and its middle step — a kept rule forces an
-   `ℓ`-drop — sits inside `measT_lt_or_subsumes_context₁` rather than being exposed.
+   and which the invariant below would bound. `P` comes back to it rather than to the current size, and
+   that chain is now proved: `nmatch(Σ) ≤ card(Φ)·|ℛ|_st` (`xNmatch_le_knowSize`, where the
+   thesis' own `xNmatchSet_subset` reads the *size*), the frame does not grow inside a segment
+   (`xKnowSize_le_of_phaseAt` — only `Context-1` adds a rule, and with the first three components
+   fixed `XTermSide.context₁`'s `hdisc` makes it discardable, so clause (3) removes it, by
+   `exists_cut_frame_context₁` and `XPolicyRun.2`), a phase adds at most one
+   (`xKnowSize_le_succ_of_phaseAt`), and so `nmatch ≤ (card(Φ₀) + s)·|ℛ|_st` along a run
+   (`xKnowSize_le_of_termRunS`, `xNmatch_le_of_termRunS`). `Q` would go the same way, through the
+   phases that drop the fourth component; that last step is not formalised.
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
@@ -8734,6 +8739,7 @@ and without erratum marks, in five commits (`2bde185`, `dfdda67`, `e6b015f`, `1e
 | `473fc52` | 120 | The remark after `prop:terminaison` now carries the next step of the route: it defines a *segment* — a run of phases along which `narr`, `c` and `ℓ` stand still — shows that a refining phase of a segment makes the **fourth or the fifth** component decrease, names the second branch (the step's unification problem identifies two variables of the system, which no `Nmatch` pair pays for), observes that the fourth never rises inside a segment and that `narr` and `c` never rise at all, so that the refining phases of a segment are at most `nmatch(Σ)` plus the phases that lower the fifth and a derivation has at most `narr(Σ₀) + c(Σ₀)` boundaries of the other two kinds; (P) is left as two quantities, the `ℓ`-drops and the fifth component's drops. Lean: `xNmatch_lt_or_xNres_lt_of_phaseAt`, `xNmatch_le_of_phaseAt`, `cCount_le_of_phaseAt`, `exists_mem_xs_of_xRefines`, `XTermSeg`, `refining_le_of_termSeg` (`Procedure/TermRefine.lean`). |
 | `4a7badc` | 120 | The remark's segment count is closed: the fifth component does not grow at a phase that refines nothing — the unifier fixes the system's variables, so every `tᵢ` is an instance of `lᵢ` and the support stays inside `var(l₁,…,lₙ)` — and grows by at most `|ℛ|_st` at any other phase of a segment, the images' variables being among the problem's and the problem's being the `tᵢ`'s, already in the system, and the `lᵢ`'s; so a segment has at most `nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st` refining phases with no conditional remainder, and the one quantity left to bound in terms of `Σ₀` is the number of `ℓ` decreases, that is the number of segments. Lean: `xNres_le_of_phaseAt_keep`, `xNres_le_add_of_phaseAt`, `xNres_le_add_of_block_mgu`, `ncard_varFinset_le_xStRules`, `nres_le_of_termSeg`, `refining_le_of_termSeg` (`Procedure/TermRefine.lean`). |
 | `1e885f4` | 120 | The remark reads at a whole derivation: the third component too never grows at a phase that keeps the first two, so every phase is a *frontier* — one of the first three decreases — or stands inside a segment, and with `s` the frontiers and `P`, `Q` bounding `nmatch` and `nres` at the segment starts, `u ≤ (s+1)(P + Q + P·|ℛ|_st) + s` and the proposition's size bound follows; the three quantities come back to the first, since `nmatch(Σ) ≤ card(Φ^𝒩)·|ℛ|_st` and the environment rules grow only at a `Context-1` phase whose rule survives, in number at most the `ℓ` decreases, so the one quantity left is the number of segments. Lean: `xLevelSum_le_of_phaseAt`, `XTermRunS`, `XTermRunS.snoc`, `refining_le_of_termRunS`, `ncard_xStSys_le_of_termRunS`, `exists_termRunS_ncard_le_of_stdTermStar` (`Procedure/TermRefine.lean`). |
+| `fd52569` | 120 | The remark's reduction of `P` is sharpened to what the frame gives: a couple of `Nmatch` is the value of an environment rule together with a strict subterm of a left-hand side, so `nmatch(Σ) ≤ card(Φ)·|ℛ|_st`, and the environment rules grow at no phase interior to a segment — only `Context-1` adds one, and with the first three components unchanged the added rule is eliminable by `Discard`, as the `Context-1` case of `lem:term_princ` establishes, so clause (3) has the `Discard` phase remove it — whence `card(Φ) ≤ card(Φ₀) + s` and `P` is bounded in terms of `Σ₀` and `s`. Lean: `xNmatch_le_knowSize`, `ncard_xRuleVals_le`, `xKnowSize_le_of_phaseAt`, `xKnowSize_le_succ_of_phaseAt`, `xKnowSize_le_of_termRunS`, `xNmatch_le_of_termRunS` (`Procedure/TermRefine.lean`). |
 
 Not touched, because the finding is about the encoding and the thesis' text is right as it stands: 46
 (parameters are not variables in the thesis), 55 (`var(𝒞)` excludes `𝒩` and `σ` there), 61

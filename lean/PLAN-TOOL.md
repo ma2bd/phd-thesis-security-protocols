@@ -1490,15 +1490,24 @@ proved, in `Procedure/TermRefine.lean`.
   stopping condition is such a run (`exists_termRunS_of_stdTermStar`), so the whole thing reads at
   the procedure's own derivations: `exists_termRunS_ncard_le_of_stdTermStar`.
 
+* **And `P` is a function of `Σ₀` and `s`, not of the current size.** A pair of `Nmatch` is the
+  value of an environment rule together with a strict subterm of a left-hand side, so
+  `nmatch(Σ) ≤ card(Φ)·|ℛ|_st` (`xNmatch_le_knowSize`, through `xRuleVals` and
+  `ncard_xRuleVals_le`) — where the thesis' own reading, `xNmatchSet_subset`, lands in
+  `xSt Γ i ×ˢ xStRules R` and so reads `P` off the *size*. And the frame does not grow inside a
+  segment (`xKnowSize_le_of_phaseAt`): only `Context-1` adds a rule, and with the first three
+  components standing still the rule it adds is discardable — `XTermSide.context₁`'s `hdisc`, which
+  is §4.5's own `Context-1` case — so clause (3) has the phase's `Discard` run remove it first
+  (`exists_cut_frame_context₁`, `XPolicyRun.2`). A phase adds at most one rule
+  (`xKnowSize_le_succ_of_phaseAt`), so `card(Φ)` grows by at most one per separator along a run
+  (`xKnowSize_le_of_termSeg`, `xKnowSize_le_of_termRunS`) and
+  `nmatch ≤ (card(Φ₀) + s)·|ℛ|_st` at every system it reaches (`xNmatch_le_of_termRunS`).
+
 So (P) is down to **one** quantity, to be bounded in terms of `Σ₀` and `ℛ`: the `ℓ`-drops, which is
-the number of segments. The other two of the formula come back to it, which is *not* formalised and
-is the next concrete piece: `nmatch(Σ) ≤ card(Φ^𝒩)·|ℛ|_st` — a sharpening of `xNmatchSet_subset`,
-which lands in `xSt Γ i ×ˢ xStRules R` and so reads `P` off the current *size* — together with the
-frame growing only at a `Context-1` phase whose rule survives, in number at most the `ℓ`-drops; and
-then `Q` through `P`, the fifth component rising only at the separators and at the phases that drop
-the fourth. The step that is out of reach is the middle one: "a kept rule forces an `ℓ`-drop" is
-inside `measT_lt_or_subsumes_context₁`'s monolith rather than exposed. The route to the `ℓ`-drops is
-unchanged and is the one lemma everything turns on; write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
+the number of segments. `Q` would go the same way — the fifth component rises only at the separators
+and at the phases that drop the fourth, of which there are at most `(s+1)·P` — and that last step is
+not formalised. The route to the `ℓ`-drops is unchanged and is the one lemma everything turns on;
+write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
 nodes that are not refinement pieces — the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create,
 instantiation and rewriting never splitting a node in two.
 * A kept `Context-1` rule `M' ▷ rσ₂` lowers the **level of its own value**: were `rσ₂` visible at
@@ -1536,8 +1545,9 @@ drops the fourth or the fifth component — naming the second branch, which a qu
 over — shows that the fourth never rises inside a segment and that the fifth rises by at most
 `|ℛ|_st` and not at all at a phase that refines nothing, concludes that a segment has at most
 `nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st` refining phases with no conditional remainder, reads the
-whole derivation as `u ≤ (s+1)·(P + Q + P·|ℛ|_st) + s`, and shows that `P` and `Q` come back to `s`,
-leaving the one quantity above: the `ℓ`-drops, which is the number of segments.
+whole derivation as `u ≤ (s+1)·(P + Q + P·|ℛ|_st) + s`, and shows that `P` and `Q` come back to `s`
+— `P` through `nmatch(Σ) ≤ card(Φ)·|ℛ|_st` and the frame growing only at the separators, both
+proved — leaving the one quantity above: the `ℓ`-drops, which is the number of segments.
 
 ## What the algorithm rests on, and what it does not
 

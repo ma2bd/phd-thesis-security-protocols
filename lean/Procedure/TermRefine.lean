@@ -673,6 +673,229 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
 
 end Dichotomy
 
+/-! ## The frame, and the fourth component read off it
+
+The bound above reads `P` and `Q` at the systems the segments start from, and the immediate readings
+`nmatch(Σ) ≤ |Σ|¹_st·|ℛ|_st` and `nres(Σ) ≤ |Σ|¹_st` would make them depend on the **current size**,
+which is what (P) is about. This section replaces the first by a reading off the **frame**:
+`nmatch(Σ) ≤ card(Φ)·|ℛ|_st` (`xNmatch_le_knowSize`), a pair of `Nmatch` being a value of an
+environment rule together with a strict subterm of a left-hand side — and the frame does not grow
+inside a segment (`xKnowSize_le_of_phaseAt`). Only `Context-1` adds a rule, and when the first three
+components stand still the rule it adds is discardable — which is what `XTermSide.context₁` carries
+from §4.5's own case — so clause (3) of a standard derivation has the phase's `Discard` run remove
+it first (`exists_cut_frame_context₁`, `XPolicyRun`). So `card(Φ)` grows by at most one per
+separator, and `P` is a function of `Σ₀` and `s`.
+-/
+
+section Frame
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι]
+  {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+
+omit [Subsingleton ι] [Finite ι] in
+/-- **A pre-resolution run keeps the number of environment rules**: none of its three rules reads or
+writes `Φ`. -/
+theorem xKnowSize_of_preStar {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
+    xKnowSize Δ = xKnowSize Γ := by
+  induction h with
+  | refl => rfl
+  | tail h hstep ih => rw [xKnowSize_of_xStep hstep, ih]
+
+omit [Subsingleton ι] [Finite ι] in
+/-- **And a `Discard` run only lowers it.** -/
+theorem xKnowSize_le_of_discardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+    xKnowSize Δ ≤ xKnowSize Γ := by
+  induction h with
+  | refl => exact le_rfl
+  | tail h hstep ih => exact le_trans (le_of_lt (xKnowSize_of_xDiscardStep hstep)) ih
+
+/-- The value an environment rule carries, at the index everything is read at. -/
+def knowVal (i : ι) : XItem S α ι → Option (STerm S α)
+  | .know (τ := τ) _ t => some ⟨τ, t i⟩
+  | _ => none
+
+/-- **The values of the frame's rules**, which is the set `Nmatch(Σ)`'s first components run
+over. -/
+def xRuleVals (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
+  {q | ∃ (M : Term S α q.1) (t : Val S α ι q.1), XItem.know M t ∈ Γ ∧ t i = q.2}
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] in
+/-- **There are at most as many as there are rules.** -/
+theorem ncard_xRuleVals_le (Γ : XSystem S α ι) (i : ι) :
+    (xRuleVals Γ i).ncard ≤ xKnowSize Γ := by
+  classical
+  have hsub : ∀ q ∈ xRuleVals Γ i, (some q : Option (STerm S α)) ∈
+      {o : Option (STerm S α) | o ∈ (Γ.filter XItem.isKnow).map (knowVal i)} := by
+    intro q hq
+    obtain ⟨M, t, hmem, ht⟩ := hq
+    refine List.mem_map.mpr ⟨XItem.know M t, List.mem_filter.mpr ⟨hmem, rfl⟩, ?_⟩
+    change some (⟨q.1, t i⟩ : STerm S α) = some q
+    rw [ht]
+  refine le_trans (Set.ncard_le_ncard_of_injOn (fun q => (some q : Option (STerm S α)))
+    hsub (fun _ _ _ _ h => Option.some_injective _ h) (List.finite_toSet _)) ?_
+  have hset : {o : Option (STerm S α) | o ∈ (Γ.filter XItem.isKnow).map (knowVal i)}
+      = ↑((Γ.filter XItem.isKnow).map (knowVal i)).toFinset := by ext o; simp
+  rw [hset, Set.ncard_coe_finset]
+  refine le_trans (List.toFinset_card_le _) ?_
+  rw [List.length_map, xKnowSize, List.countP_eq_length_filter]
+
+omit [Kinds S] [Subsingleton ι] [Finite ι] in
+/-- **`lem:term_princ`'s fourth component, read off the frame**: a pair of `Nmatch(Σ)` is the value
+of an environment rule together with a strict subterm of a left-hand side of `ℛ`, so there are at
+most `card(Φ)·|ℛ|_st` of them. The thesis' own reading is `nmatch(Σ) ≤ |Σ|¹_st·|ℛ|_st`
+(`xNmatchSet_subset`); this one does not mention the size. -/
+theorem xNmatch_le_knowSize (hR : R.Finite) (Γ : XSystem S α ι) (i : ι) :
+    xNmatch R Γ i ≤ xKnowSize Γ * (xStRules R).ncard := by
+  have hfin : (xRuleVals Γ i).Finite := by
+    refine Set.Finite.subset (xSt_finite Γ i) ?_
+    intro q hq
+    obtain ⟨M, t, hrule, ht⟩ := hq
+    have hm : (⟨q.1, t i⟩ : STerm S α) ∈ xSt Γ i :=
+      mem_xSt_of_mem_measVals (Γ := Γ) hrule
+        (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+    rwa [ht] at hm
+  have hsub : xNmatchSet R Γ i ⊆ xRuleVals Γ i ×ˢ xStRules R := by
+    rintro ⟨⟨τ₁, u₁⟩, ⟨τ₂, u₂⟩⟩ ⟨⟨M, t, hrule, -, ht⟩, ⟨p, hp, hsubt⟩, -⟩
+    exact ⟨⟨M, t, hrule, ht⟩, mem_xStRules_of_isProperSubterm_lhs hp hsubt⟩
+  refine le_trans (Set.ncard_le_ncard hsub (hfin.prod (xStRules_finite hR))) ?_
+  rw [Set.ncard_prod]
+  exact Nat.mul_le_mul_right _ (ncard_xRuleVals_le Γ i)
+
+/-- **The frame does not grow at a phase inside a segment.** `Narrowing` and `Constrain` drop a
+component the hypotheses fix; `Relate` and `Context-2` add no rule at all; and the rule `Context-1`
+adds is discardable once the first three components stand still — that is what §4.5's own case
+records on the step (`XTermSide.context₁`'s `hdisc`) — so clause (3) of a standard derivation has
+the phase's `Discard` run remove it first and the count comes back down. -/
+theorem xKnowSize_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
+    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
+    (hc : cCount Δ' = cCount Γ) (hl : xLevelSum R Δ' = xLevelSum R Γ) :
+    xKnowSize Δ' ≤ xKnowSize Γ := by
+  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  have htail : XTermPreStep R i Θ Δ' :=
+    xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+      (hphase.toPrioStar.trans hdis.toPrioStar)
+  have hrun : xKnowSize Δ' ≤ xKnowSize Θ := by
+    rw [← xKnowSize_of_preStar hphase]
+    exact xKnowSize_le_of_discardStar hdis
+  cases side with
+  | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
+    exfalso
+    have h1 := xNarr_lt_of_narrowing (R := R) hnarr ht₀ hsupp hrm
+    have := htail.pre.narr
+    omega
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
+    exfalso
+    have h1 := cCount_constrain (Γ₁ := Γ₁) (Γ₂ := Γ₂) (u := u) (v := v) μ xs
+    have := htail.pre.c
+    omega
+  | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
+    have h0 : xKnowSize ([XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+        XItem.norm t₀] : XSystem S α ι) = 0 := by
+      refine List.countP_eq_zero.mpr fun it hit => ?_
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+      rcases hit with rfl | rfl | rfl <;> simp [XItem.isKnow]
+    rw [xKnowSize_append, h0] at hrun
+    omega
+  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hzone =>
+    have hb : xKnowSize (d.block₂ (ι := ι) Ys rcp ctx') = 0 := by
+      unfold Decomp.block₂
+      rw [xKnowSize_append, xKnowSize_append, xKnowSize_constraints, xKnowSize_norms, xKnowSize,
+        List.countP_cons_of_neg (p := XItem.isKnow) (by simp [XItem.isKnow]), List.countP_nil]
+    rw [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_append,
+      xKnowSize_append, hb] at hrun
+    rw [xKnowSize_append]
+    omega
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+    have hr' : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hr
+    have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+      (B := d.block₁ Ys rcp rcp' r) (xs := xs)
+      (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+    have hstepnarr := xNarr_le_of_context₁ (R := R) d Ys rcp rcp' hr' hnorm
+    have htn := htail.pre.narr
+    have hmidnarr := xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+      hphase.toPrioStar
+    have hokΔ : XSysOk Δ := hoktgt.preStar hphase
+    have hcutn : XTermPreStep R i Δ Δ' :=
+      xTermPreStep_of_prioStar (R := R) i hR hokΔ.wf hokΔ.strat hokΔ.nps hdis.toPrioStar
+    have hm1 := hmidnarr.pre.narr
+    have hm2 := hcutn.pre.narr
+    obtain ⟨ρ, ν, Λ₁, Λ₂, hΔ, hlenΛ, -, -⟩ := exists_cut_frame_context₁ (R := R) i hR d
+      hoktgt.wf hoktgt.strat hoktgt.nps hphase (by omega)
+    have hnv : ∀ y : α τ₀, ((d.ctx.subst rcp').subst ρ) ≠ Term.var y :=
+      Term.subst_ne_var_of_ne_var (Term.subst_ne_var_of_ne_var hproper)
+    obtain ⟨N, hN⟩ := hdisc hnar hc hl Λ₁ Λ₂ τ₀ _ _ hΔ hlenΛ
+    obtain ⟨N', -, hrun'⟩ := hpol.2 Λ₁ Λ₂ τ₀ _ _ hΔ hlenΛ hnv ⟨N, hN⟩
+    have hcut : xKnowSize Δ' ≤ xKnowSize Λ₁ + xKnowSize Λ₂ := by
+      refine le_trans (xKnowSize_le_of_discardStar hrun') ?_
+      rw [xKnowSize_append, xKnowSize_cons_of_not_know (by simp [XItem.isKnow])]
+    have hΔsize : xKnowSize Δ = xKnowSize Λ₁ + (1 + xKnowSize Λ₂) := by
+      rw [hΔ, xKnowSize_append, xKnowSize_cons]
+      simp [XItem.isKnow]
+    have hpre := xKnowSize_of_preStar hphase
+    rw [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_append,
+      xKnowSize_append, xKnowSize_block₁ d Ys rcp rcp' r] at hpre
+    rw [xKnowSize_append]
+    omega
+
+omit [Subsingleton ι] [Finite ι] in
+/-- **A phase adds at most one environment rule**: only `Context-1` adds one at all, and the
+priority rules only remove. -/
+theorem xKnowSize_le_succ_of_phaseAt (i : ι) {Γ Θ Δ Δ' : XSystem S α ι}
+    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') : xKnowSize Δ' ≤ xKnowSize Γ + 1 := by
+  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  have hrun : xKnowSize Δ' ≤ xKnowSize Θ := by
+    rw [← xKnowSize_of_preStar hphase]
+    exact xKnowSize_le_of_discardStar hdis
+  cases side with
+  | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
+    have h0 : xKnowSize (xNorms (ι := ι) e) = 0 := by
+      refine List.countP_eq_zero.mpr fun it hit => ?_
+      obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hit
+      simp [XItem.isKnow]
+    rw [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_append, h0,
+      xKnowSize_of_narrows hnarr] at hrun
+    omega
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
+    have h0 : xKnowSize ([XItem.norm u] : XSystem S α ι) = 0 := by
+      refine List.countP_eq_zero.mpr fun it hit => ?_
+      rw [List.mem_singleton] at hit
+      subst hit
+      simp [XItem.isKnow]
+    rw [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_append,
+      xKnowSize_append, h0] at hrun
+    rw [xKnowSize_append, xKnowSize_cons]
+    simp only [XItem.isKnow]
+    omega
+  | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
+    have h0 : xKnowSize ([XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+        XItem.norm t₀] : XSystem S α ι) = 0 := by
+      refine List.countP_eq_zero.mpr fun it hit => ?_
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+      rcases hit with rfl | rfl | rfl <;> simp [XItem.isKnow]
+    rw [xKnowSize_append, h0] at hrun
+    omega
+  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
+      hqfresh hYnew hsuppl hzone =>
+    have hb : xKnowSize (d.block₂ (ι := ι) Ys rcp ctx') = 0 := by
+      unfold Decomp.block₂
+      rw [xKnowSize_append, xKnowSize_append, xKnowSize_constraints, xKnowSize_norms, xKnowSize,
+        List.countP_cons_of_neg (p := XItem.isKnow) (by simp [XItem.isKnow]), List.countP_nil]
+    rw [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_append,
+      xKnowSize_append, hb] at hrun
+    rw [xKnowSize_append]
+    omega
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+    rw [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_append,
+      xKnowSize_append, xKnowSize_block₁ d Ys rcp rcp' r] at hrun
+    rw [xKnowSize_append]
+    omega
+
+end Frame
+
 /-! ## Inside one segment: the refining phases counted
 
 The dichotomy turns into a count as soon as a run stays inside one **segment** — the first three
@@ -787,6 +1010,20 @@ theorem XTermSeg.cons (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Δ Θ Δ₀ Λ : 
     · exact ⟨a, b + 1, h.nres hph hnar hc hl hlt, le_rfl, by omega, by omega, fun _ => by omega⟩
   · exact ⟨a, b, h.keep hph hnar hc hl href, le_rfl, le_rfl, by omega,
       fun hcc => absurd hcc href⟩
+
+omit [Nonempty ι] in
+/-- **The frame does not grow along a segment**, by `xKnowSize_le_of_phaseAt` at each of its
+phases. -/
+theorem xKnowSize_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermSeg R Z i a b Γ Λ) : xKnowSize Λ ≤ xKnowSize Γ := by
+  induction h with
+  | refl Γ => exact le_rfl
+  | keep h hph hnar hc hl href ih =>
+    exact le_trans (xKnowSize_le_of_phaseAt i hR hph hnar hc hl) ih
+  | nmatch h hph hnar hc hl hlt ih =>
+    exact le_trans (xKnowSize_le_of_phaseAt i hR hph hnar hc hl) ih
+  | nres h hph hnar hc hl hlt ih =>
+    exact le_trans (xKnowSize_le_of_phaseAt i hR hph hnar hc hl) ih
 
 end Segment
 
@@ -994,6 +1231,31 @@ theorem exists_termRunS_ncard_le_of_stdTermStar (i : ι) (hR : R.Finite) {P Q : 
         * (xStRules R).ncard := by
   obtain ⟨s, u, hrun⟩ := exists_termRunS_of_stdTermStar i hR hok h hPQ
   exact ⟨s, u, hrun, ncard_xStSys_le_of_termRunS i hR hrun⟩
+
+omit [Nonempty ι] in
+/-- **The frame grows by at most one per separator along a run.** Inside a segment it does not grow
+at all, and a phase adds at most one rule. -/
+theorem xKnowSize_le_of_termRunS (i : ι) (hR : R.Finite) {P Q s u : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermRunS R Z i P Q s u Γ Λ) : xKnowSize Λ ≤ xKnowSize Γ + s := by
+  induction h with
+  | last hseg hP hQ =>
+    have := xKnowSize_le_of_termSeg i hR hseg
+    omega
+  | @cons s u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph h ih =>
+    have h1 := xKnowSize_le_of_termSeg i hR hseg
+    have h2 := xKnowSize_le_succ_of_phaseAt (R := R) (Z := Z) i hph
+    omega
+
+omit [Nonempty ι] in
+/-- **So the fourth component is bounded by the input and the separators**, and not by the current
+size: `nmatch(Σ) ≤ (card(Φ₀) + s)·|ℛ|_st` at every system the run reaches. This is the step the
+thesis' remark takes to bring its three quantities back to one — `P` is a function of `Σ₀` and
+`s`. -/
+theorem xNmatch_le_of_termRunS (i : ι) (hR : R.Finite) {P Q s u : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermRunS R Z i P Q s u Γ Λ) :
+    xNmatch R Λ i ≤ (xKnowSize Γ + s) * (xStRules R).ncard :=
+  le_trans (xNmatch_le_knowSize hR Λ i)
+    (Nat.mul_le_mul_right _ (xKnowSize_le_of_termRunS i hR h))
 
 end Run
 
