@@ -7917,7 +7917,14 @@ accessibles par les dérivations standard.
   \[|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} + \bigl(\narr(\Sigma_0) +
   (s+1)(P + Q + P\,|\calR|_{\st}) + s\bigr)\,|\calR|_{\st}.\]
 
-  Les trois quantités $s$, $P$ et $Q$ se ramènent à la première. Les
+  Les frontières sont de trois sortes, selon celle des trois
+  composantes qui décroît; comme $\narr$ et $\cfun$ ne croissent
+  jamais, les deux premières sortes sont au plus $\narr(\Sigma_0)$ et
+  $\cfun(\Sigma_0)$, de sorte que
+  \[s = \narr(\Sigma_0) + \cfun(\Sigma_0) + s_\ell\]
+  où $s_\ell$ compte les frontières qui font décroître $\ell$.
+
+  Les trois quantités $s$, $P$ et $Q$ se ramènent donc à $s_\ell$. Les
   lectures immédiates $\nmatch(\Sigma) \leq
   |\Sigma|^1_{\st}\,|\calR|_{\st}$ et $\nres(\Sigma) \leq
   |\Sigma|^1_{\st}$ n'y suffiraient pas ---~elles bornent $P$ et $Q$
@@ -7933,13 +7940,25 @@ accessibles par les dérivations standard.
   la phase de \Discard{}. Chaque frontière coûte donc au plus une
   règle, $\card(\Phi) \leq \card(\Phi_0) + s$, et $P$ se borne en
   fonction de $\Sigma_0$ et de $s$. Il en va de même de $Q$: la
-  cinquième composante ne croît qu'aux frontières et aux phases qui
-  font décroître la quatrième, d'au plus $|\calR|_{\st}$ chacune, et
-  celles-ci sont au plus $(s+1)P$.
+  cinquième composante ne croît pas aux phases qui ne raffinent rien
+  ---~une telle phase a son unificateur qui fixe les variables du
+  système~--- et croît d'au plus $|\calR|_{\st}$ aux autres, les
+  variables des images d'un unificateur principal étant parmi celles de
+  son problème; comme les phases d'un segment qui la font croître sont
+  celles qui font décroître la quatrième, en nombre au plus $P$ par
+  segment, on obtient
+  \[\nres(\Sigma) \leq \nres(\Sigma_0) + \bigl((s+1)P +
+  s\bigr)\,|\calR|_{\st}.\]
 
   Il ne reste donc qu'une quantité à borner en fonction de $\Sigma_0$ et
-  de $\calR$: le nombre de décroissances de $\ell$, c'est-à-dire le
-  nombre de segments. La preuve du lemme~\ref{lem:term_princ} montre
+  de $\calR$: le nombre $s_\ell$ de frontières qui font décroître
+  $\ell$. Toutes les autres se lisent sur le système initial, et le
+  polynôme est explicite: en posant $P = (\card(\Phi_0) +
+  s)\,|\calR|_{\st}$ et $Q = \nres(\Sigma_0) + ((s+1)P +
+  s)\,|\calR|_{\st}$ avec $s = \narr(\Sigma_0) + \cfun(\Sigma_0) +
+  s_\ell$, on a $|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} +
+  (\narr(\Sigma_0) + (s+1)(P + Q + P|\calR|_{\st}) +
+  s)\,|\calR|_{\st}$. La preuve du lemme~\ref{lem:term_princ} montre
   qu'une règle $M' \ded r\mu$ ajoutée par \Contextb{1} n'est conservée
   par la phase de \Discard{} que si elle rend son membre droit visible à
   un niveau strictement inférieur; il suffirait donc de borner le nombre
@@ -7985,12 +8004,19 @@ suivant la proposition~\ref{prop:terminaison}):
   pour tout système initial $\Sigma_0$ et tout système $\Sigma$
   accessible depuis $\Sigma_0$ par une dérivation standard.
 \end{quote}
-La proposition~\ref{prop:terminaison} ramène~(P) à une borne
-polynomiale sur le nombre de phases raffinantes d'une dérivation
-standard (lemme~\ref{lem:term_raffine}): si ce nombre est au plus
-$g(|\Sigma_0|^1_{\st})$ pour un polynôme $g$, alors (P) vaut avec
-$f(m) = m + (m + g(m))\,|\calR|_{\st}$, puisque $\narr(\Sigma_0) \leq
-|\Sigma_0|^1_{\st}$.
+La proposition~\ref{prop:terminaison} et la remarque qui la suit
+ramènent~(P) à une seule quantité: le nombre $s_\ell$ de phases d'une
+dérivation standard qui font décroître la troisième composante $\ell$
+de la mesure. Si $s_\ell \leq g(|\Sigma_0|^1_{\st})$ pour un polynôme
+$g$, alors~(P) vaut avec le polynôme explicite donné dans cette
+remarque: en posant $s = \narr(\Sigma_0) + \cfun(\Sigma_0) +
+g(|\Sigma_0|^1_{\st})$, $P = (\card(\Phi_0) + s)\,|\calR|_{\st}$ et
+$Q = \nres(\Sigma_0) + ((s+1)P + s)\,|\calR|_{\st}$, on a
+\[|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} + \bigl(\narr(\Sigma_0) +
+(s+1)(P + Q + P\,|\calR|_{\st}) + s\bigr)\,|\calR|_{\st},\]
+toutes les quantités du membre droit étant lues sur le système
+initial, puisque $\narr(\Sigma_0)$, $\cfun(\Sigma_0)$,
+$\card(\Phi_0)$ et $\nres(\Sigma_0)$ le sont.
 
 Toutefois, la procédure décrite ne permet pas de conclure directement
 que le problème de la S-équivalence est dans co-NP\@. En effet, on remarque
