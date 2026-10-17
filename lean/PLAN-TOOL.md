@@ -1546,6 +1546,12 @@ instantiation and rewriting never splitting a node in two.
   `ℱpub` — a name — at a position the attacker cannot reach below the rule that exposes it. And the
   count comes back to the secrets themselves: `ℓ(Σ) ≤ card(Secr(Σ))·(k₀+1)`
   (`xLevelSum_le_ncard_xSecrSet`).
+* **And the structural step is exact** (17 October 2026): a node is reachable below `M₀` as soon as
+  the **opaque** nodes it contains are — `Opaque` being "the head is not in `ℱpub`" —
+  (`xDedPrec_of_opaque`), so a secret contains an opaque node the attacker cannot reach
+  (`not_mem_xSecrSet_of_opaque`, `exists_opaque_of_mem_xSecrSet`). That is what makes the pieces'
+  case precise: a piece's head is a symbol of the rewrite rule, so what has to be reached are the
+  **old** nodes at its leaves, and the public case above is the one where there are none.
 * **What is left is the derivation-level half**: a pattern piece whose head is *not* public. The
   constraint `X ▷? xμ` the refinement leaves is processed by the pre-resolution phase — `Imitate`
   splits it while the head is public, and on a non-public head either `Project` meets it with an

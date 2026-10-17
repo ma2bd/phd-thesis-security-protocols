@@ -104,6 +104,41 @@ theorem xDedPrec_of_pubTerm [Nonempty ι] (hpre : XPreResolved Γ) {τ₀ : S.Sr
       rw [Term.varFinset_app]
       exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
 
+/-- **An opaque node**: one whose head is a symbol the attacker cannot apply, so that no public
+recipe rebuilds it from its arguments. A variable is never opaque — a constraint asks for it. -/
+def Opaque {τ : S.Srt} : Term S α τ → Prop
+  | .var _ => False
+  | .app f _ _ => ¬ Kinds.Pub f
+
+/-- **A node the attacker reaches as soon as it reaches the opaque nodes inside it.** The symbols
+above them are its own and the variables below are asked for by constraints, so the recipe
+assembles from theirs. This is the structural half of §4.6's invariant: the pieces a refinement
+creates have their heads among the rewrite rule's symbols, so what has to be reached are the
+**old** nodes sitting at their leaves. -/
+theorem xDedPrec_of_opaque [Nonempty ι] (hpre : XPreResolved Γ) {τ₀ : S.Srt}
+    {M₀ : Term S α τ₀} :
+    ∀ {τ : S.Srt} {s : Term S α τ},
+      (∀ p ∈ s.varFinset, ∃ q : Sigma α, XCovers Γ q p ∧ XPrec Γ (Term.var q.2) M₀) →
+      (∀ w ∈ s.subterms, Opaque w.2 → XDedPrec R Γ M₀ w.2) →
+      XDedPrec R Γ M₀ s := by
+  intro τ s
+  induction s with
+  | var x =>
+    intro hvars _
+    obtain ⟨q, hcov, hprec⟩ := hvars ⟨_, x⟩ (by simp)
+    exact xDedPrec_var_of_covers hpre hcov hprec
+  | app f hf ts ih =>
+    intro hvars hop
+    by_cases hpub : Kinds.Pub f
+    · refine xDedPrec_app hf hpub fun i => ih i (fun p hp => ?_) (fun w hw hwo => ?_)
+      · refine hvars p ?_
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
+      · refine hop w ?_ hwo
+        rw [Term.subterms_app]
+        exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hw⟩)
+    · exact hop ⟨_, Term.app f hf ts⟩ (Term.self_mem_subterms _) hpub
+
 end DedPrec
 
 /-! ## What that rules out of `Secr(Σ)` -/
@@ -147,6 +182,35 @@ theorem not_mem_xSecrSet_of_pubTerm [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPre
   refine xDedPrec_of_pubTerm hpre hs fun p hp => ?_
   refine xPrec_of_xRuleOk hwf (hstrat _ hrule) ?_
   exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (varFinset_subset_of_isProperSubterm hsub hp)⟩
+
+/-- **A node is a secret only because of the opaque nodes inside it.** Its variables are variables
+of the rule's value, hence covered below the rule (Proposition 4.19); so if the attacker reaches the
+opaque nodes it reaches the whole of it, and clause (iii) falls. `not_mem_xSecrSet_of_pubTerm` is
+the case where there are none. -/
+theorem not_mem_xSecrSet_of_opaque [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+    (hstrat : XStrat Γ) {τ : S.Srt} {s : Term S α τ}
+    (h : ∀ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀), XRule Γ M₀ t₀ →
+      (∃ i : ι, IsProperSubterm s (t₀ i)) →
+      ∀ w ∈ s.subterms, Opaque w.2 → XDedPrec R Γ M₀ w.2) :
+    (⟨τ, s⟩ : STerm S α) ∉ xSecrSet R Γ := by
+  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule _ hsub => ?_
+  refine xDedPrec_of_opaque hpre (fun p hp => ?_) (h τ₀ M₀ t₀ hrule hsub)
+  obtain ⟨i, hsub'⟩ := hsub
+  exact xPrec_of_xRuleOk hwf (hstrat _ hrule)
+    (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (varFinset_subset_of_isProperSubterm hsub' hp)⟩)
+
+/-- **Every secret contains an opaque node.** Contrapositive of the above: a node with no opaque
+subterm is built from public symbols over the rule's own variables, and the attacker reaches all of
+those. So the secrets of a pre-resolved stratified system are the nodes that carry a symbol outside
+`ℱpub` — a name, or a constructor the attacker cannot apply — and §4.6's count comes back to which
+of those it cannot reach. -/
+theorem exists_opaque_of_mem_xSecrSet [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+    (hstrat : XStrat Γ) {q : STerm S α} (hq : q ∈ xSecrSet R Γ) :
+    ∃ w ∈ q.2.subterms, Opaque w.2 := by
+  by_contra hc
+  push Not at hc
+  exact not_mem_xSecrSet_of_opaque hwf hpre hstrat (s := q.2)
+    (fun _ _ _ _ _ w hw hwo => absurd hwo (hc w hw)) hq
 
 end Secrets
 
