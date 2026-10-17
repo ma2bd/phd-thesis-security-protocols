@@ -6751,7 +6751,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    "the head is not in `ℱpub`" — so a secret contains an opaque node the attacker cannot reach
    (`xDedPrec_of_opaque`, `not_mem_xSecrSet_of_opaque`, `exists_opaque_of_mem_xSecrSet`), which is
    what makes the pieces' case precise: a piece's head is a rewrite rule's symbol, so what must be
-   reached are the **old** nodes at its leaves. What is left is the
+   reached are the **old** nodes at its leaves. The two ways an opaque node is discharged are in
+   place too — a constraint asks for it (`xDedPrec_of_ded`) or an environment rule of `Φ^𝒩` has it
+   as its value (`xDedPrec_of_rule`), which is what `Imitate` and `Project` leave behind — and
+   `xDedPrec_of_opaque_met`/`not_mem_xSecrSet_of_opaque_met` compose them with the structural step:
+   a node whose opaque parts the phase has met is no secret. That is the shape the remaining half
+   has to prove of a refinement's pieces; the `⪯` side of `Project`'s case will come from
+   `maxpar_le_dedLevel_of_recipeOpen` and `maxar_le_dedLevel_of_recipeOpen` (the thesis'
+   `maxpar(M), maxar(M) ≤ ar(X)`) together with total stratification, which is how the thesis gets
+   `maxar(M₀) < maxpar(M₀)` in the branch where the covering variable is one of `M₀`'s own. What is
+   left is the
    derivation-level half — a pattern piece with a non-public head, where the constraint the
    refinement leaves is met by `Project` (recipe `⪯ X ⪯ M`) or kills the branch (`XStep.fail`).
    Note also why a stretch-local reading would not suffice: at a phase that drops the first

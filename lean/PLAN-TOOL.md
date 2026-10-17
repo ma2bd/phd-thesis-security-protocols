@@ -1552,6 +1552,13 @@ instantiation and rewriting never splitting a node in two.
   (`not_mem_xSecrSet_of_opaque`, `exists_opaque_of_mem_xSecrSet`). That is what makes the pieces'
   case precise: a piece's head is a symbol of the rewrite rule, so what has to be reached are the
   **old** nodes at its leaves, and the public case above is the one where there are none.
+* **And the two ways an opaque node is discharged are in place**: a constraint asks for it
+  (`xDedPrec_of_ded` — the constraint is a fact of `𝒞`, so its variable is a recipe) or an
+  environment rule of `Φ^𝒩` already has it as its value (`xDedPrec_of_rule`). Those are exactly
+  what `Imitate` and `Project` leave behind, and `xDedPrec_of_opaque_met` /
+  `not_mem_xSecrSet_of_opaque_met` compose them with the structural step: **a node whose opaque
+  parts the phase has met is no secret**. That is the shape the derivation-level half has to prove
+  of a refinement's pieces.
 * **What is left is the derivation-level half**: a pattern piece whose head is *not* public. The
   constraint `X ▷? xμ` the refinement leaves is processed by the pre-resolution phase — `Imitate`
   splits it while the head is public, and on a non-public head either `Project` meets it with an

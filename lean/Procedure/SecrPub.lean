@@ -61,6 +61,25 @@ theorem xDedPrec_app {τ₀ : S.Srt} {M₀ : Term S α τ₀} {τ : S.Srt} {f : 
     obtain ⟨i, -, hpi⟩ := Finset.mem_biUnion.mp hp
     exact (hprec i).2 p hpi
 
+/-- **A term a constraint asks for is in the reach below that constraint's own variable.** The
+constraint is a fact of `𝒞`, so the variable is a recipe for it. This is one of the two ways the
+pre-resolution rules discharge an opaque node: `Imitate` splits a public head until each opaque
+piece carries its own constraint. -/
+theorem xDedPrec_of_ded {τ₀ : S.Srt} {M₀ : Term S α τ₀} {τ : S.Srt} {Y : α τ} {s : Term S α τ}
+    (hit : XItem.ded Y (fun _ : ι => s) ∈ Γ) (hprec : XPrec Γ (Term.var Y) M₀) :
+    XDedPrec R Γ M₀ s :=
+  ⟨Term.var Y, hprec, XDed.fact (Or.inl ⟨Y, rfl, hit⟩)⟩
+
+/-- **And so is the value of an environment rule of `Φ^𝒩`**, its own recipe deriving it. This is
+the other way: `Project` meets a constraint whose head is not public with a rule of the frame, and
+the thesis' `maxpar(M), maxar(M) ≤ ar(X)` is what puts that rule's recipe below the exposing
+one. -/
+theorem xDedPrec_of_rule {τ₀ : S.Srt} {M₀ : Term S α τ₀} {τ : S.Srt} {M : Term S α τ}
+    {s : Term S α τ} (hit : XRule Γ M (fun _ : ι => s))
+    (hnb : XNormBased R Γ (fun _ : ι => s)) (hprec : XPrec Γ M M₀) :
+    XDedPrec R Γ M₀ s :=
+  ⟨M, hprec, XDed.fact (Or.inr ⟨hit, hnb⟩)⟩
+
 /-- **And it contains every variable a constraint asks for.** At a pre-resolved system a
 constraint's value *is* a variable, so a constraint covering `x` asks for `x` itself and its own
 variable is a recipe for it. -/
@@ -79,7 +98,7 @@ theorem xDedPrec_var_of_covers [Nonempty ι] (hpre : XPreResolved Γ) {τ₀ : S
     injection heq with h₁ h₂
     subst h₁
     cases eq_of_heq h₂
-    exact ⟨Term.var Y, hprec, XDed.fact (Or.inl ⟨Y, rfl, hit⟩)⟩
+    exact xDedPrec_of_ded hit hprec
   | _ => exact absurd hd (by simp [XItem.dedVar])
 
 /-- **A public term over covered variables is in the reach**, by induction on it: its variables are
@@ -138,6 +157,24 @@ theorem xDedPrec_of_opaque [Nonempty ι] (hpre : XPreResolved Γ) {τ₀ : S.Srt
         rw [Term.subterms_app]
         exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hw⟩)
     · exact hop ⟨_, Term.app f hf ts⟩ (Term.self_mem_subterms _) hpub
+
+/-- **An opaque node is discharged in one of two ways**, and either puts the node that contains it
+in the reach: a constraint asks for it (`Imitate` having split the public symbols above it), or an
+environment rule of `Φ^𝒩` already has it as its value (`Project` having met it). With
+`xDedPrec_of_opaque` that is the shape §4.6's invariant needs of a refinement's piece: its head is
+one of the rewrite rule's symbols, so only its opaque leaves have to be met. -/
+theorem xDedPrec_of_opaque_met [Nonempty ι] (hpre : XPreResolved Γ) {τ₀ : S.Srt}
+    {M₀ : Term S α τ₀} {τ : S.Srt} {s : Term S α τ}
+    (hvars : ∀ p ∈ s.varFinset, ∃ q : Sigma α, XCovers Γ q p ∧ XPrec Γ (Term.var q.2) M₀)
+    (hop : ∀ w ∈ s.subterms, Opaque w.2 →
+      (∃ Y : α w.1, XItem.ded Y (fun _ : ι => w.2) ∈ Γ ∧ XPrec Γ (Term.var Y) M₀) ∨
+      (∃ M : Term S α w.1, XRule Γ M (fun _ : ι => w.2) ∧
+        XNormBased R Γ (fun _ : ι => w.2) ∧ XPrec Γ M M₀)) :
+    XDedPrec R Γ M₀ s := by
+  refine xDedPrec_of_opaque hpre hvars fun w hw hwo => ?_
+  rcases hop w hw hwo with ⟨Y, hit, hprec⟩ | ⟨M, hit, hnb, hprec⟩
+  · exact xDedPrec_of_ded hit hprec
+  · exact xDedPrec_of_rule hit hnb hprec
 
 end DedPrec
 
@@ -211,6 +248,27 @@ theorem exists_opaque_of_mem_xSecrSet [Nonempty ι] (hwf : XSysWF Γ) (hpre : XP
   push Not at hc
   exact not_mem_xSecrSet_of_opaque hwf hpre hstrat (s := q.2)
     (fun _ _ _ _ _ w hw hwo => absurd hwo (hc w hw)) hq
+
+/-- **A node whose opaque parts the pre-resolution phase has met is no secret.** This is the form
+§4.6's invariant has to be proved in: for every rule that exposes the node, each opaque node inside
+it is asked for by a constraint below that rule, or is the value of an environment rule below it.
+The derivation-level half is that a refinement's pieces are in that state once the phase has run —
+`Imitate` splits the public symbols above an opaque piece, and on the piece itself either `Project`
+meets it or the branch dies. -/
+theorem not_mem_xSecrSet_of_opaque_met [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+    (hstrat : XStrat Γ) {τ : S.Srt} {s : Term S α τ}
+    (h : ∀ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀), XRule Γ M₀ t₀ →
+      (∃ i : ι, IsProperSubterm s (t₀ i)) →
+      ∀ w ∈ s.subterms, Opaque w.2 →
+        (∃ Y : α w.1, XItem.ded Y (fun _ : ι => w.2) ∈ Γ ∧ XPrec Γ (Term.var Y) M₀) ∨
+        (∃ M : Term S α w.1, XRule Γ M (fun _ : ι => w.2) ∧
+          XNormBased R Γ (fun _ : ι => w.2) ∧ XPrec Γ M M₀)) :
+    (⟨τ, s⟩ : STerm S α) ∉ xSecrSet R Γ := by
+  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule _ hsub => ?_
+  refine xDedPrec_of_opaque_met hpre (fun p hp => ?_) (h τ₀ M₀ t₀ hrule hsub)
+  obtain ⟨i, hsub'⟩ := hsub
+  exact xPrec_of_xRuleOk hwf (hstrat _ hrule)
+    (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (varFinset_subset_of_isProperSubterm hsub' hp)⟩)
 
 end Secrets
 
