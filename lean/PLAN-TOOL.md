@@ -1478,8 +1478,27 @@ proved, in `Procedure/TermRefine.lean`.
   (`xNarr_le_of_phaseAt`, `cCount_le_of_phaseAt`), so a derivation has at most `narr(Σ₀)` boundaries
   of the first kind and `c(Σ₀)` of the second. The only other boundary is a drop of `ℓ`.
 
+* **And the whole derivation.** A phase that keeps the first two components keeps or drops the
+  third as well (`xLevelSum_le_of_phaseAt`, off `lem:secrets` and `lem:comp_ell` at `Relate` and the
+  two `Context` rules — `Narrowing` and `Constrain` each drop a component the hypothesis fixes), so
+  every phase either drops one of the first three — a **separator** — or stands inside a segment.
+  `XTermRunS` is a run cut that way, `XTermRunS.snoc` extends one by a phase (opening a new segment
+  only at a separator), `refining_le_of_termRunS` gives `u ≤ (s+1)·(P + Q + P·|ℛ|_st) + s` with `s`
+  the separators and `P`, `Q` bounding the fourth and fifth components at the systems the segments
+  start from, and `ncard_xStSys_le_of_termRunS` carries that to the dag through
+  `XTermSeg.toRunP`/`XTermRunS.toRunP` and `XTermRunP.trans`. A standard derivation respecting the
+  stopping condition is such a run (`exists_termRunS_of_stdTermStar`), so the whole thing reads at
+  the procedure's own derivations: `exists_termRunS_ncard_le_of_stdTermStar`.
+
 So (P) is down to **one** quantity, to be bounded in terms of `Σ₀` and `ℛ`: the `ℓ`-drops, which is
-the number of segments. The route to it is unchanged and is the one lemma everything turns on; write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
+the number of segments. The other two of the formula come back to it, which is *not* formalised and
+is the next concrete piece: `nmatch(Σ) ≤ card(Φ^𝒩)·|ℛ|_st` — a sharpening of `xNmatchSet_subset`,
+which lands in `xSt Γ i ×ˢ xStRules R` and so reads `P` off the current *size* — together with the
+frame growing only at a `Context-1` phase whose rule survives, in number at most the `ℓ`-drops; and
+then `Q` through `P`, the fifth component rising only at the separators and at the phases that drop
+the fourth. The step that is out of reach is the middle one: "a kept rule forces an `ℓ`-drop" is
+inside `measT_lt_or_subsumes_context₁`'s monolith rather than exposed. The route to the `ℓ`-drops is
+unchanged and is the one lemma everything turns on; write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
 nodes that are not refinement pieces — the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create,
 instantiation and rewriting never splitting a node in two.
 * A kept `Context-1` rule `M' ▷ rσ₂` lowers the **level of its own value**: were `rσ₂` visible at
@@ -1516,8 +1535,9 @@ proposition now carries Step 3 as well: it defines a segment, proves that a refi
 drops the fourth or the fifth component — naming the second branch, which a quick reading passes
 over — shows that the fourth never rises inside a segment and that the fifth rises by at most
 `|ℛ|_st` and not at all at a phase that refines nothing, concludes that a segment has at most
-`nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st` refining phases with no conditional remainder, and leaves
-the one quantity above: the `ℓ`-drops, which is the number of segments.
+`nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st` refining phases with no conditional remainder, reads the
+whole derivation as `u ≤ (s+1)·(P + Q + P·|ℛ|_st) + s`, and shows that `P` and `Q` come back to `s`,
+leaving the one quantity above: the `ℓ`-drops, which is the number of segments.
 
 ## What the algorithm rests on, and what it does not
 
