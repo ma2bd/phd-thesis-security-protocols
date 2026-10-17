@@ -7974,11 +7974,37 @@ accessibles par les dérivations standard.
   exposerait éliminable par \Discard{} et exclut qu'ils soient des
   secrets. Les nœuds restants proviennent de $\Sigma_0$ ou des
   $\narr(\Sigma_0)$ phases de \Narrowing{}, en nombre au plus
-  $|\Sigma_0|^1_{\st} + \narr(\Sigma_0)\,|\calR|_{\st}$, chacun
-  disposant d'au plus $k_0+1$ niveaux à perdre; d'où une borne
-  polynomiale sur les règles conservées, donc sur le nombre de
-  décroissances de $\ell$, donc sur le nombre de segments, et
-  finalement sur $u$. Le point à démontrer est l'invariant souligné: les sous-termes d'un motif de
+  $|\Sigma_0|^1_{\st} + \narr(\Sigma_0)\,|\calR|_{\st}$. Comme
+  $\ell(\Sigma) \leq \card(\Secr(\Sigma))\,(k_0+1)$, chaque secret ne
+  disposant que de $k_0+1$ niveaux à perdre, tout revient alors au
+  \emph{nombre de secrets}: d'où une borne polynomiale sur les règles
+  conservées, donc sur $s_\ell$, donc sur le nombre de segments, et
+  finalement sur $u$.
+
+  Deux cas de l'invariant sont acquis, et ils se lisent sur un seul
+  système pré-résolu et stratifié. D'abord, \emph{aucune variable du
+  premier ordre n'est un secret}: un secret est un sous-terme strict de
+  la valeur d'une règle $M_0 \ded t_0$ et, si c'est une variable, la
+  proposition~\ref{prop:inv_strat} la fait couvrir par une contrainte
+  $X \cded x$ avec $X \preceq M_0$, de sorte que $X$ la déduit par une
+  recette $\preceq M_0$ et la condition~(iii) tombe. Ensuite,
+  \emph{aucun nœud construit sur les seuls symboles publics ne l'est}:
+  ses variables sont celles de $t_0$, donc couvertes de la même
+  manière, et les symboles au-dessus d'elles sont ceux que l'attaquant
+  applique lui-même. Un secret porte donc un symbole hors de
+  $\calFpub$ ---~un nom~--- à une position que l'attaquant n'atteint
+  pas sous la règle qui l'expose.
+
+  Reste le cas d'une pièce de motif dont la tête n'est pas publique. La
+  contrainte $X \cded x\mu$ que le raffinement laisse est alors traitée
+  par la phase de pré-résolution: \Imitate{} la décompose tant que la
+  tête est publique et, sur une tête non publique, ou bien \Project{}
+  la satisfait par une règle d'environnement ---~dont la recette est
+  $\preceq X \preceq M$~--- ou bien la branche échoue. Le long d'une
+  dérivation vivante les pièces sont donc déductibles par des recettes
+  $\preceq M$; c'est ce passage, qui porte sur la phase et non sur un
+  seul système, qui reste à écrire. Le point à démontrer est donc
+  l'invariant souligné: les sous-termes d'un motif de
   raffinement restent, au cours de la dérivation, déductibles par des
   recettes $\preceq M$ pour toute règle $M \ded t$ qui les mentionne.
   La section~\ref{sec:algo_NP}, qui dépend de la borne, l'énonce
