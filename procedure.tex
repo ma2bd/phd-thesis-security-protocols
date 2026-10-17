@@ -7991,9 +7991,15 @@ accessibles par les dérivations standard.
   \emph{aucun nœud construit sur les seuls symboles publics ne l'est}:
   ses variables sont celles de $t_0$, donc couvertes de la même
   manière, et les symboles au-dessus d'elles sont ceux que l'attaquant
-  applique lui-même. Un secret porte donc un symbole hors de
-  $\calFpub$ ---~un nom~--- à une position que l'attaquant n'atteint
-  pas sous la règle qui l'expose.
+  applique lui-même. Plus précisément, un nœud est déductible par une
+  recette $\preceq M_0$ dès que les nœuds \emph{opaques} qu'il
+  contient ---~ceux dont la tête n'est pas dans $\calFpub$~--- le sont,
+  les symboles au-dessus d'eux étant publics et les variables en
+  dessous couvertes. Un secret contient donc un nœud opaque que
+  l'attaquant n'atteint pas sous la règle qui l'expose. C'est ce qui
+  rend exact le cas des pièces de motif: la tête d'une pièce est un
+  symbole de la règle de réécriture, de sorte que ce qu'il faut
+  atteindre sont les \emph{anciens} nœuds qui en forment les feuilles.
 
   Reste le cas d'une pièce de motif dont la tête n'est pas publique. La
   contrainte $X \cded x\mu$ que le raffinement laisse est alors traitée
