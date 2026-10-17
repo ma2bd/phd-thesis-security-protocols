@@ -7904,6 +7904,33 @@ accessibles par les dérivations standard.
   croissent à aucune phase, de sorte que les frontières de segment de
   ces deux sortes sont au plus $\narr(\Sigma_0)$ et $\cfun(\Sigma_0)$.
 
+  La troisième composante, elle non plus, ne croît à aucune phase qui
+  laisse les deux premières inchangées (lemmes~\ref{lem:secrets}
+  et~\ref{lem:comp_ell}): à chaque phase, ou bien l'une des trois
+  premières composantes décroît ---~on dira que la phase est une
+  \emph{frontière}~--- ou bien les trois restent fixes et la phase est
+  intérieure à un segment. En notant $s$ le nombre de frontières d'une
+  dérivation et $P$, $Q$ des bornes sur $\nmatch$ et $\nres$ aux
+  systèmes où commencent ses segments, on obtient ainsi
+  \[u \leq (s+1)\,(P + Q + P\,|\calR|_{\st}) + s\]
+  et, avec la proposition,
+  \[|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} + \bigl(\narr(\Sigma_0) +
+  (s+1)(P + Q + P\,|\calR|_{\st}) + s\bigr)\,|\calR|_{\st}.\]
+
+  Les trois quantités $s$, $P$ et $Q$ se ramènent à la première. Les
+  lectures immédiates $\nmatch(\Sigma) \leq
+  |\Sigma|^1_{\st}\,|\calR|_{\st}$ et $\nres(\Sigma) \leq
+  |\Sigma|^1_{\st}$ n'y suffiraient pas ---~elles bornent $P$ et $Q$
+  par la taille \emph{courante}, qui est ce que (P) borne~--- mais
+  $\nmatch(\Sigma) \leq \card(\Phi^\calN)\,|\calR|_{\st}$, et le
+  nombre de règles d'environnement ne croît qu'aux phases de
+  \Contextb{1} dont la règle est conservée, en nombre au plus celui des
+  décroissances de $\ell$; $P$ se borne donc en fonction de $\Sigma_0$
+  et de $s$. Il en va de même de $Q$: la cinquième composante ne croît
+  qu'aux frontières et aux phases qui font décroître la quatrième,
+  d'au plus $|\calR|_{\st}$ chacune, et celles-ci sont au plus
+  $(s+1)P$.
+
   Il ne reste donc qu'une quantité à borner en fonction de $\Sigma_0$ et
   de $\calR$: le nombre de décroissances de $\ell$, c'est-à-dire le
   nombre de segments. La preuve du lemme~\ref{lem:term_princ} montre
