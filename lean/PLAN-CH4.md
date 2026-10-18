@@ -9236,6 +9236,37 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    two conditions on a semantic derivation that `exists_small_sol_of_sol_poly` does not ask for at
    all.
 
+171. **`prop:resume`(2)'s witness is the canonical solution re-pointed at the test pair, and at an
+   *initial* system that move costs almost nothing — the three obstacles the resolved system put in
+   its way are all absent.** Clause (2) asks for a `θ` and a `λ₁` with `θ,λ₁ ⊨♯ Σ₁`, `λ₁` small, and
+   `θ ⊭ Σ₂`; the forward half (finding 169) produces the `θ`, and what was missing is that the same
+   assignment is a **weak solution of `Σ₁`** and still bounded. Both are now in, at the extended
+   reading:
+
+   * the pair is **two** constraints, and the encoding names each by its own variable
+     (`ofItem (ded x) = [ded x (var x)]`), so the move touches two names and the two sides may take
+     different values — `retestLvPair`, where form (c)'s `retestLv` had to give them one;
+   * `𝒩` is empty, so **nothing** is asked of the two values beyond the test's own equality, which
+     is hypothesis (b) (`XReach.phiOk`'s second clause, read at the two closed sides);
+   * every parameter of an initial system has a rule (`xFrameDom_ofCSystem`), so the frame
+     **derives** the two recipes by `xDed_xEval` — finding 151's obstacle, which was `Discard`
+     retiring a parameter's rule, cannot arise.
+
+   So `xSatBy_retest_sTest` is the witness: the system minus the test block does not see the move
+   (`xRunsFrom_retest_pair`, over `xItemOk_retest_pair` — the encoding's five item shapes and no
+   others), the frame does not either (`xFacts_retest_pair`, read at the `know` items alone, which
+   is what lets the block itself mention the pair), the block's two constraints are met by the two
+   recipes with the arity condition free because the block stands **last**, and the test constraint
+   is hypothesis (b). It holds for `weak` either way.
+
+   **And what the move costs the dag** is two values: `ncard_xLvSt_retestLvPair_le` adds their two
+   dags to the canonical solution's, and `ncard_subterms_xEval_le` reads a recipe in the frame at
+   the cost of its own dag plus one frame value per parameter it mentions (`ncard_subterms_subst`:
+   with sharing, substitution does not multiply). What is left for the assembly at the tool is the
+   bound on those frame values — the input's published values under the solution — which is the same
+   quantity (P) already bounds, and the two recipes' own dags, which are the leaf's.
+
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

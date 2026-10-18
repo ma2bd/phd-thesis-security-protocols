@@ -1186,6 +1186,316 @@ theorem exists_sol_not_sol_of_eqn_app [∀ υ : S.Srt, Infinite (α υ)]
   · exact conv_congr fun i => heq i j
   · exact conv_args_of_conv_app hfree hnd (hc j) i₀
 
+/-! ### The same witness at the *initial* system, in the extended reading
+
+`prop:resume`(2) asks the non-inclusion witness to be a **weak** solution of `Σ₁`, and the witness
+is the canonical solution re-pointed at the test pair. At an initial system that move is cheaper
+than at a resolved one in three ways: the pair is two separate constraints and the encoding names
+each by its own variable (`ofItem (ded x) = [ded x (var x)]`), so two names move and not four; `𝒩`
+is empty, so nothing is asked of the values the two recipes take (finding 169); and every
+parameter has a rule (`xFrameDom_ofCSystem`), so the frame derives the recipes by `xDed_xEval`
+rather than by hypothesis (finding 151).
+-/
+
+section InitialRetest
+
+variable {weak : Bool} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+
+/-- **The witness' values at the test pair**, which at an initial system are two and not one: the
+test constraint is still `x =? y`, so the two sides may take different values. -/
+noncomputable def retestLvPair (lv : ∀ υ : S.Srt, α υ → Val S α ι υ) {τ : S.Srt} (x y : α τ)
+    (u v : Val S α ι τ) : ∀ υ : S.Srt, α υ → Val S α ι υ :=
+  updSubst (updSubst lv x u) y v
+
+variable {τ : S.Srt} {x y : α τ} {u v : Val S α ι τ} {A B : Term S α τ}
+
+omit [Kinds S] in
+@[simp] theorem retestLvPair_fst (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) :
+    retestLvPair lv x y u v τ x = u := by
+  rw [retestLvPair, updSubst_of_ne _ _ _ _ hxy, updSubst_self]
+
+omit [Kinds S] in
+@[simp] theorem retestLvPair_snd : retestLvPair lv x y u v τ y = v := by
+  rw [retestLvPair, updSubst_self]
+
+omit [Kinds S] in
+theorem retestLvPair_of_ne {υ : S.Srt} {z : α υ} (hx : (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩)
+    (hy : (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩) : retestLvPair lv x y u v υ z = lv υ z := by
+  rw [retestLvPair, updSubst_of_ne _ _ _ _ hy, updSubst_of_ne _ _ _ _ hx]
+
+omit [Kinds S] in
+/-- Away from the pair the witness assigns what the solution it came from assigns. -/
+theorem isubst_retestLvPair {υ : S.Srt} {t : Val S α ι υ} (hx : (⟨τ, x⟩ : Sigma α) ∉ Val.vars t)
+    (hy : (⟨τ, y⟩ : Sigma α) ∉ Val.vars t) :
+    Val.isubst (retestLvPair lv x y u v) t = Val.isubst lv t :=
+  isubst_congr_of_vars fun _ hq =>
+    retestLvPair_of_ne (fun hc => hx (hc ▸ hq)) (fun hc => hy (hc ▸ hq))
+
+omit [Kinds S] in
+/-- And its recipes are the old ones away from the pair's two names. -/
+theorem subst_retestTh {υ : S.Srt} {M : Term S α υ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ M.varFinset) (hy : (⟨τ, y⟩ : Sigma α) ∉ M.varFinset) :
+    M.subst (retestTh rc x y A B) = M.subst rc :=
+  Term.subst_congr fun _ hq =>
+    retestTh_of_ne (fun hc => hx (hc ▸ Finset.mem_coe.mp hq))
+      (fun hc => hy (hc ▸ Finset.mem_coe.mp hq))
+
+omit [Kinds S] in
+/-- **The frame does not see the move**: its rules mention neither name of the pair. The condition
+is read at the `know` items alone, because those are the only ones a fact comes from — which is what
+lets the test block itself mention the pair. -/
+theorem xFacts_retest_pair {Γ : XSystem S α ι}
+    (hknow : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XItem.know M t ∈ Γ →
+      ((⟨τ, x⟩ : Sigma α) ∉ ↑M.varFinset ∧ (⟨τ, x⟩ : Sigma α) ∉ Val.vars t) ∧
+      ((⟨τ, y⟩ : Sigma α) ∉ ↑M.varFinset ∧ (⟨τ, y⟩ : Sigma α) ∉ Val.vars t)) :
+    xFacts (retestTh rc x y A B) (retestLvPair lv x y u v) Γ = xFacts rc lv Γ := by
+  refine xFacts_congr_know fun υ M t hmem => ?_
+  obtain ⟨⟨hxM, hxt⟩, hyM, hyt⟩ := hknow υ M t hmem
+  exact ⟨subst_retestTh hxM hyM, isubst_retestLvPair hxt hyt⟩
+
+/-- **An item of an encoded system does not see the move either**: a publication and a frame rule
+ask nothing of the assignment, a constraint asks for a variable the move does not touch, and an
+equality or disequality is read at values neither name occurs in. -/
+theorem xItemOk_retest_pair [Nonempty ι] {Γ pre : XSystem S α ι} {jt : Item S α ι}
+    {it : XItem S α ι} (hit : it ∈ ofItem jt)
+    (hfacts : xFacts (retestTh rc x y A B) (retestLvPair lv x y u v) Γ = xFacts rc lv Γ)
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ XItem.valVars it) (hy : (⟨τ, y⟩ : Sigma α) ∉ XItem.valVars it)
+    (h : XItemOk E R weak rc lv Γ pre it) :
+    XItemOk E R weak (retestTh rc x y A B) (retestLvPair lv x y u v) Γ pre it := by
+  have hval : ∀ (υ : S.Srt) (t : Val S α ι υ), Val.vars t ⊆ XItem.valVars it →
+      Val.isubst (retestLvPair lv x y u v) t = Val.isubst lv t :=
+    fun υ t hsub => isubst_retestLvPair (fun hc => hx (hsub hc)) (fun hc => hy (hsub hc))
+  cases jt with
+  | pub w t =>
+    rw [ofItem] at hit
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+    rcases hit with rfl | rfl <;> exact h
+  | ded z =>
+    rw [ofItem, List.mem_singleton] at hit
+    subst hit
+    have hmem : (⟨_, z⟩ : Sigma α) ∈ XItem.valVars
+        (XItem.ded z (fun _ : ι => (Term.var z : Term S α _))) :=
+      Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩
+    have hrcz : retestTh rc x y A B _ z = rc _ z :=
+      retestTh_of_ne (fun hc => hx (hc ▸ hmem)) (fun hc => hy (hc ▸ hmem))
+    have hlvz : Val.isubst (retestLvPair lv x y u v) (fun _ : ι => (Term.var z : Term S α _))
+        = Val.isubst lv (fun _ : ι => Term.var z) := hval _ _ subset_rfl
+    refine ⟨by rw [hrcz]; exact h.1, ?_⟩
+    cases weak with
+    | true =>
+      obtain ⟨t', hded, heqv⟩ := h.2
+      exact ⟨t', by rw [hrcz, hfacts]; exact hded, by rw [hlvz]; exact heqv⟩
+    | false =>
+      have h2 := h.2
+      rw [hrcz, hfacts, hlvz]
+      exact h2
+  | eq u₀ v₀ =>
+    rw [ofItem, List.mem_singleton] at hit
+    subst hit
+    change Val.Eqv E (Val.isubst (retestLvPair lv x y u v) u₀)
+      (Val.isubst (retestLvPair lv x y u v) v₀)
+    rw [hval _ _ Set.subset_union_left, hval _ _ Set.subset_union_right]
+    exact h
+  | neq u₀ v₀ =>
+    rw [ofItem, List.mem_singleton] at hit
+    subst hit
+    change Val.Neqv E (Val.isubst (retestLvPair lv x y u v) u₀)
+      (Val.isubst (retestLvPair lv x y u v) v₀)
+    rw [hval _ _ Set.subset_union_left, hval _ _ Set.subset_union_right]
+    exact h
+
+/-- **So the whole encoded system survives the move.** -/
+theorem xRunsFrom_retest_pair [Nonempty ι] {Γ : XSystem S α ι}
+    (hfacts : xFacts (retestTh rc x y A B) (retestLvPair lv x y u v) Γ = xFacts rc lv Γ) :
+    ∀ (Δ : CSystem S α ι) (pre : XSystem S α ι),
+      (∀ it ∈ ofCSystem Δ, (⟨τ, x⟩ : Sigma α) ∉ XItem.valVars it) →
+      (∀ it ∈ ofCSystem Δ, (⟨τ, y⟩ : Sigma α) ∉ XItem.valVars it) →
+      XRunsFrom E R weak rc lv Γ pre (ofCSystem Δ) →
+      XRunsFrom E R weak (retestTh rc x y A B) (retestLvPair lv x y u v) Γ pre (ofCSystem Δ) := by
+  intro Δ
+  induction Δ with
+  | nil => exact fun _ _ _ _ => trivial
+  | cons jt Δ' ih =>
+    intro pre hx hy h
+    rw [ofCSystem_cons, XRunsFrom_append] at h ⊢
+    refine ⟨?_, ih (pre ++ ofItem jt)
+      (fun it hit => hx it (by rw [ofCSystem_cons]; exact List.mem_append_right _ hit))
+      (fun it hit => hy it (by rw [ofCSystem_cons]; exact List.mem_append_right _ hit)) h.2⟩
+    have hmemb : ∀ it ∈ ofItem jt, it ∈ ofCSystem (jt :: Δ') := fun it hit => by
+      rw [ofCSystem_cons]; exact List.mem_append_left _ hit
+    have h1 := h.1
+    have hone : ∀ it : XItem S α ι, it ∈ ofItem jt →
+        XItemOk E R weak rc lv Γ pre it →
+        XItemOk E R weak (retestTh rc x y A B) (retestLvPair lv x y u v) Γ pre it :=
+      fun it hit hok => xItemOk_retest_pair hit hfacts (hx it (hmemb it hit))
+        (hy it (hmemb it hit)) hok
+    cases jt with
+    | pub w t =>
+      have hofi : ofItem (Item.pub w t) = [XItem.pub w, XItem.know (Term.var w) t] := rfl
+      rw [hofi, XRunsFrom_cons, XRunsFrom_cons] at h1 ⊢
+      exact ⟨trivial, trivial, trivial⟩
+    | ded z =>
+      have hofi : ofItem (Item.ded z) = [XItem.ded z (fun _ : ι => Term.var z)] := rfl
+      rw [hofi, XRunsFrom_cons] at h1 ⊢
+      exact ⟨hone _ (by rw [hofi]; exact List.mem_singleton_self _) h1.1, trivial⟩
+    | eq u₀ v₀ =>
+      have hofi : ofItem (Item.eq u₀ v₀) = [XItem.eq u₀ v₀] := rfl
+      rw [hofi, XRunsFrom_cons] at h1 ⊢
+      exact ⟨hone _ (by rw [hofi]; exact List.mem_singleton_self _) h1.1, trivial⟩
+    | neq u₀ v₀ =>
+      have hofi : ofItem (Item.neq u₀ v₀) = [XItem.neq u₀ v₀] := rfl
+      rw [hofi, XRunsFrom_cons] at h1 ⊢
+      exact ⟨hone _ (by rw [hofi]; exact List.mem_singleton_self _) h1.1, trivial⟩
+
+omit [Kinds S] [DecidableEq (Sigma α)] in
+/-- The encoding of the appended test, as the three items it is. -/
+theorem ofCSystem_sTest : ofCSystem (sTest x y : CSystem S α ι) =
+    [XItem.ded x (fun _ : ι => Term.var x), XItem.ded y (fun _ : ι => Term.var y),
+      XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y)] := rfl
+
+omit [Kinds S] [DecidableEq (Sigma α)] in
+/-- **The appended test contributes no fact**, so the frame of the system with it is the frame
+without. -/
+theorem xFacts_ofCSystem_append_sTest {Γ₁ : CSystem S α ι} :
+    xFacts rc lv (ofCSystem (Γ₁ ++ sTest x y)) = xFacts rc lv (ofCSystem Γ₁) := by
+  ext F
+  rw [ofCSystem_append, ofCSystem_sTest]
+  simp [xFacts, XItem.fact]
+
+omit [Kinds S] [DecidableEq (Sigma α)] in
+/-- And a `know` item of the system with the test is one of the system without. -/
+theorem mem_ofCSystem_of_know_append_sTest {Γ₁ : CSystem S α ι} {υ : S.Srt} {M : Term S α υ}
+    {t : Val S α ι υ} (h : XItem.know M t ∈ ofCSystem (Γ₁ ++ sTest x y)) :
+    XItem.know M t ∈ ofCSystem Γ₁ := by
+  rw [ofCSystem_append, ofCSystem_sTest, List.mem_append] at h
+  rcases h with h | h
+  · exact h
+  · exact absurd h (by simp)
+
+/-- **`prop:resume`(2)'s witness is a weak solution of the initial system.** The system minus the
+test block does not see the move (`xRunsFrom_retest_pair`); the block's two constraints are met by
+the two recipes — legal where the block stands, and derived by the frame because every parameter of
+an initial system has a rule (`xDed_xEval`, `xFrameDom_ofCSystem`); and the test constraint itself
+is the equality the criterion's hypothesis (b) provides. Nothing else is asked of the two values:
+an initial system carries no normalisation condition. -/
+theorem xSatBy_retest_sTest [Nonempty ι] {Γ₁ : CSystem S α ι}
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hxval : ∀ it ∈ ofCSystem Γ₁, (⟨τ, x⟩ : Sigma α) ∉ XItem.valVars it)
+    (hyval : ∀ it ∈ ofCSystem Γ₁, (⟨τ, y⟩ : Sigma α) ∉ XItem.valVars it)
+    (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₁) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₁)
+    (hrc : RcOk rc (ofCSystem Γ₁))
+    (hA : XRecipe (ofCSystem Γ₁) A) (hB : XRecipe (ofCSystem Γ₁) B)
+    (heq : Val.Eqv E (xEval (ofCSystem Γ₁) lv A) (xEval (ofCSystem Γ₁) lv B))
+    (hsat : XSatBy E R weak rc lv (ofCSystem (Γ₁ ++ sTest x y))) :
+    XSatBy E R weak (retestTh rc x y A B)
+      (retestLvPair lv x y (xEval (ofCSystem Γ₁) lv A) (xEval (ofCSystem Γ₁) lv B))
+      (ofCSystem (Γ₁ ++ sTest x y)) := by
+  classical
+  set vA := xEval (ofCSystem Γ₁) lv A with hvA
+  set vB := xEval (ofCSystem Γ₁) lv B with hvB
+  -- the frame is unmoved
+  have hknow : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
+      XItem.know M t ∈ ofCSystem (Γ₁ ++ sTest x y) →
+      ((⟨τ, x⟩ : Sigma α) ∉ ↑M.varFinset ∧ (⟨τ, x⟩ : Sigma α) ∉ Val.vars t) ∧
+      ((⟨τ, y⟩ : Sigma α) ∉ ↑M.varFinset ∧ (⟨τ, y⟩ : Sigma α) ∉ Val.vars t) := by
+    intro υ M t hmem
+    have hmem₁ := mem_ofCSystem_of_know_append_sTest hmem
+    obtain ⟨w, rfl⟩ := xIsFrame_ofCSystem Γ₁ _ M t hmem₁
+    have hw : (⟨υ, w⟩ : Sigma α) ∈ csPars Γ₁ :=
+      mem_csPars_iff.mpr ⟨t, mem_ofCSystem_know hmem₁⟩
+    refine ⟨⟨fun hc => ?_, fun hc => hxval _ hmem₁ (by simpa [XItem.valVars] using hc)⟩,
+      fun hc => ?_, fun hc => hyval _ hmem₁ (by simpa [XItem.valVars] using hc)⟩
+    · have hc' : (⟨τ, x⟩ : Sigma α) = ⟨υ, w⟩ := by simpa using hc
+      exact hxpar (by rw [hc']; exact hw)
+    · have hc' : (⟨τ, y⟩ : Sigma α) = ⟨υ, w⟩ := by simpa using hc
+      exact hypar (by rw [hc']; exact hw)
+  have hfacts : xFacts (retestTh rc x y A B) (retestLvPair lv x y vA vB)
+      (ofCSystem (Γ₁ ++ sTest x y)) = xFacts rc lv (ofCSystem (Γ₁ ++ sTest x y)) :=
+    xFacts_retest_pair hknow
+  -- the frame derives the two recipes
+  have hfr : ∀ p ∈ xPars (ofCSystem Γ₁), p ∈ xFrameDom (ofCSystem Γ₁) := by
+    rw [xFrameDom_ofCSystem]; exact fun _ h => h
+  have hdedA : XDed (xFacts rc lv (ofCSystem (Γ₁ ++ sTest x y))) A vA := by
+    rw [xFacts_ofCSystem_append_sTest]
+    exact xDed_xEval hrc hfr hA
+  have hdedB : XDed (xFacts rc lv (ofCSystem (Γ₁ ++ sTest x y))) B vB := by
+    rw [xFacts_ofCSystem_append_sTest]
+    exact xDed_xEval hrc hfr hB
+  -- and the three items of the block hold
+  rw [ofCSystem_append, ofCSystem_sTest] at hfacts hdedA hdedB
+  rw [XSatBy, ofCSystem_append, XRunsFrom_append] at hsat ⊢
+  refine ⟨xRunsFrom_retest_pair hfacts Γ₁ [] hxval hyval hsat.1, ?_⟩
+  rw [ofCSystem_sTest, XRunsFrom_cons, XRunsFrom_cons, XRunsFrom_cons]
+  have hparsA : XRecipe ([] ++ ofCSystem Γ₁) A := by rwa [List.nil_append]
+  have hparsB : XRecipe (([] ++ ofCSystem Γ₁) ++ [XItem.ded x (fun _ : ι => Term.var x)]) B := by
+    refine RecipeIn.mono ?_ hB
+    rw [List.nil_append, xPars_append]
+    exact Set.subset_union_left
+  refine ⟨⟨by rw [retestTh_fst hxy]; exact hparsA, ?_⟩,
+    ⟨by rw [retestTh_snd]; exact hparsB, ?_⟩, ?_, trivial⟩
+  · rw [retestTh_fst hxy, hfacts, isubst_var, retestLvPair_fst hxy]
+    cases weak with
+    | true => exact ⟨vA, hdedA, fun i => Relation.EqvGen.refl _⟩
+    | false => exact hdedA
+  · rw [retestTh_snd, hfacts, isubst_var, retestLvPair_snd]
+    cases weak with
+    | true => exact ⟨vB, hdedB, fun i => Relation.EqvGen.refl _⟩
+    | false => exact hdedB
+  · change Val.Eqv E (Val.isubst (retestLvPair lv x y vA vB) (fun _ : ι => Term.var x))
+      (Val.isubst (retestLvPair lv x y vA vB) (fun _ : ι => Term.var y))
+    rw [isubst_var, isubst_var, retestLvPair_fst hxy, retestLvPair_snd]
+    exact heq
+
+/-! ### And what the move costs the witness' dag
+
+`prop:resume`(2) asks the witness' dag to be bounded, and the move adds two values to it. What they
+cost is read off `ncard_subterms_subst` — with sharing, substitution does not multiply — so the
+witness' dag is the canonical solution's plus the two recipes' own, each read in the frame.
+-/
+
+omit [Kinds S] in
+/-- **The move costs the dag the two values it puts at the pair.** -/
+theorem ncard_xLvSt_retestLvPair_le [Nonempty ι] (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    {V : Set (Sigma α)} (hV : V.Finite) (i : ι) :
+    (xLvSt (retestLvPair lv x y u v) V i).ncard
+      ≤ (xLvSt lv V i).ncard + (u i).subterms.ncard + (v i).subterms.ncard := by
+  classical
+  have hfin : ∀ (ρ : ∀ υ : S.Srt, α υ → Val S α ι υ), (xLvSt ρ V i).Finite :=
+    fun ρ => hV.biUnion fun _ _ => Term.subterms_finite _
+  have hsub : xLvSt (retestLvPair lv x y u v) V i
+      ⊆ (xLvSt lv V i ∪ (u i).subterms) ∪ (v i).subterms := by
+    intro q hq
+    obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
+    by_cases hpy : p = ⟨τ, y⟩
+    · subst hpy
+      rw [retestLvPair_snd] at hqp
+      exact Or.inr hqp
+    · by_cases hpx : p = ⟨τ, x⟩
+      · subst hpx
+        rw [retestLvPair_fst hxy] at hqp
+        exact Or.inl (Or.inr hqp)
+      · rw [retestLvPair_of_ne hpx hpy] at hqp
+        exact Or.inl (Or.inl (Set.mem_biUnion hp hqp))
+  refine le_trans (Set.ncard_le_ncard hsub
+    (((hfin lv).union (Term.subterms_finite _)).union (Term.subterms_finite _))) ?_
+  exact le_trans (Set.ncard_union_le _ _)
+    (Nat.add_le_add_right (Set.ncard_union_le _ _) _)
+
+omit [Kinds S] in
+/-- **And what a recipe read in the frame costs**: its own dag plus one frame value per parameter
+it mentions (`ncard_subterms_subst`). The bound on those values is the caller's — at an initial
+system they are the input's published values under the solution. -/
+theorem ncard_subterms_xEval_le {Γ : XSystem S α ι} {υ : S.Srt} (M : Term S α υ) (i : ι) {N : ℕ}
+    (hN : ∀ p ∈ M.varFinset, (xFrame Γ lv p.1 p.2 i).subterms.ncard ≤ N) :
+    (xEval Γ lv M i).subterms.ncard ≤ M.subterms.ncard + M.varFinset.card * N := by
+  classical
+  refine le_trans (Term.ncard_subterms_subst M (fun υ' y' => xFrame Γ lv υ' y' i)) ?_
+  refine Nat.add_le_add_left ?_ _
+  rw [← smul_eq_mul]
+  exact Finset.sum_le_card_nsmul _ _ _ hN
+
+end InitialRetest
+
 /-- **The witness' recipe derives its own evaluation**, which is `xDed_xEval` read at the position
 the test's surviving constraint stands: a recipe legal there is legal for the whole system, and
 `xDed_xEval` then deduces its value. It is *not* how the forward half gets its `hAded`, because
