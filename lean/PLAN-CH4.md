@@ -9328,6 +9328,31 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
 
 
 
+
+173. **(P) was still called a property, and its statement was in the wrong quantity.** Two things
+   came out of asking whether today's findings touch the text.
+
+   **It is a corollary, not a property.** §4.6 opened by stating the bound in a `quote` block as
+   *la propriété suivante*, named (P), and said the remark after `prop:terminaison` establishes it.
+   Since commit `0cfbbce` that remark *proves* it, so the register was wrong — and worse, the name
+   collided with a **different** (P), the local property of §4.5's proof that the secrets of a
+   target are images of the source's. The bound is now **corollary 4.57**, stated where it is
+   proved, with its explicit polynomial; §4.6 cites it; the clash is gone.
+
+   **And it is a polynomial in `|Σ₀|`, not in `|Σ₀|¹_st`.** The statement read
+   `|Σ|¹_st ≤ f(|Σ₀|¹_st)` — the form the original *assumption* had — while the polynomial the count
+   gives involves `cfun(Σ₀)`, `card(Φ₀)` and `k₀`. Those are counts of **items**, and the number of
+   first-order nodes does not bound them: `Φ₀ = {w₁ ▷ a, …, w_n ▷ a}` has `|Σ₀|¹_st = 1` and
+   `k₀ = n`, which is finding 168's example again. The thesis' own size does count them
+   (`|Σ| ⊇ 2card(Φ) + 2card(𝒞)`), so the honest statement is in `|Σ₀|`; and since both clauses of
+   `prop:resume` already bound their witness *en `|Σ₀|`*, nothing downstream moves. This is the
+   text-level counterpart of finding 170, which had to define the Lean size with the item counts
+   for exactly this reason — and it is the one place where that definition's shape was forced by
+   something the text had wrong rather than by the encoding.
+
+   The development's prose keeps the short tag "(P)" for the bound, which is now a nickname for
+   corollary 4.57.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
@@ -9355,6 +9380,7 @@ and without erratum marks, in five commits (`2bde185`, `dfdda67`, `e6b015f`, `1e
 | `c986066` | 120 | The witness rule of a secret is read on `Φ`, not on `Φ^𝒩`: §4.6 needs the secrets a **single phase** can add to be bounded by `ℛ` alone, and the principal lemma's own proof shows a rule can enter `Φ^𝒩` without having been in it at a `Relate` step lowering the first component. The definition, hypothesis (4) of `lem:secrets` — now `Φ' ⊆ Φσ'` — and the cases (a) of (P) and (P') change with it; the endgame gains the case of a witness rule that is not a fact (the node is the image of a strict node of the value, or it lies inside the image of a variable, which stratification makes covered by a constraint `X ⊳? s` with `X ≺ M₀`, and that one is a fact); and the `Relate` remark no longer claims `Secr` can grow. Hypothesis (4) being immediate for any step that merely substitutes, the `ℓ` clauses no longer depend on the first component and the only frontier where `ℓ` can still grow is a `Narrowing`. Lean: `xSecrSet` (`Procedure/TermMeasure.lean`), `xSecrCases_of_isProperSubterm_rule` (`Procedure/TermStep.lean`), `ruleSecrets` (`Compute/LevelTest.lean`). |
 | `ea6871f` | 120 | The remark charges the rise of `ℓ` to the narrowings alone: the only frontiers where the third component can grow are the `Narrowing` steps, every other one satisfying `lem:secrets`' hypotheses now that `Secr` is read on `Φ`, so `s_ℓ ≤ ℓ(Σ₀) + narr(Σ₀)B`. Lean: `xLevelSum_le_constrain`, `levelDrops_le_of_termRunS` (`Procedure/TermStep.lean`, `Procedure/TermRefine.lean`). |
 | `0cfbbce` | 120 | Hypothesis (P) becomes a **proved property**: the remark closes the count by its last case, a `Narrowing`, which carries the secrets by its own application — the replacement then the unifier — so every secret of the target is the image of one of the source up to the nodes of `ℛ` the unifier instantiates and the nodes the replacement moves, the latter containing `t₀` and hence narrowable; the decomposition of a node of `({t₀↦r}t₀')σ'` gives the image of a strict subterm of `t₀'` (a secret of the source, its (ii) empty on a pre-resolved system and its (iii) the replay read backwards at the same recipe), a node of the reduct, or a node inside a record, where stratification or the unifier's closure settles it. So `c = |ℛ|_st + 2narr(Σ)`, `s_ℓ ≤ ℓ(Σ₀) + narr(Σ₀)B`, and the explicit polynomial holds. §4.6 now states (P) as a property, the chapter's introduction says it is proved, and the originally sketched route is kept only for what its invariant says about secrets. Lean: `ncard_xStSys_le_closed_of_stdTermStar` (`Procedure/TermRefine.lean`), `xSecrSet_narrowing_subset` (`Procedure/TermSize.lean`). |
+| `e1f891a` | 173 | The bound becomes **corollary 4.57**, *Taille des systèmes accessibles*, stated where the remark proves it, and its statement reads `|Σ|¹_st ≤ f(|Σ₀|)` — in the **size**, not in the first-order dag: the explicit polynomial involves `cfun(Σ₀)`, `card(Φ₀)` and `k₀`, counts of items that the number of first-order nodes does not bound (two parameters may publish the same value), where the size counts them, `|Σ|` carrying `2card(Φ)` and `2card(𝒞)`; every statement that spends it already bounded its witness in `|Σ₀|`, so nothing downstream moves. §4.6 opens by citing the corollary instead of restating it, the remark concludes on it, `prop:resume`'s proof cites it twice, and the chapter's introduction points at it. Two things go with the move: the name no longer clashes with the **local** property (P) of §4.5's proof about secrets, which is now the only (P) in the chapter; and a transition sentence left from before the bound was proved — announcing it as *restant à établir* in the middle of the remark that establishes it — now says what the rest of the remark does. |
 | `8a4edc8` | 120 | Three references to (P) now call it what §4.6 calls it: the section states it as *la propriété suivante* since its proof closed, so the remark after `prop:terminaison` concludes that *la propriété~(P) est démontrée* and the two steps of `prop:resume`'s proof that read it say *par la propriété~(P)* rather than *par l'hypothèse*. The chapter's only remaining hypothesis of its own is (H). |
 
 Not touched, because the finding is about the encoding and the thesis' text is right as it stands: 46
