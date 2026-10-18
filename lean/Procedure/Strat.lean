@@ -723,21 +723,27 @@ section Constrain
 
 variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
 
+/-- **Dropping the equality a `Constrain` step reads keeps the system well formed**: an `eq` item
+binds nothing and covers nothing, so removing it is `xSysWF_replace` with an empty block. The third
+component's `Constrain` case reads the shortened system too (`xLevelSum_le_constrain`). -/
+theorem XSysWF.remove_eq {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    (h : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂)) : XSysWF (Γ₁ ++ Γ₂) := by
+  have hrep := xSysWF_replace (Δ := ([] : XSystem S α ι)) (F := ∅) h ?_ ?_
+    (fun p hp => absurd hp (Set.notMem_empty p)) ?_ ?_
+  · simpa using hrep
+  · intro Δ₁ jt Δ₂ hD
+    exact absurd hD.symm (by simp)
+  · simp
+  · simp [XItem.covered]
+  · simp [xPars, xDed, XItem.par, XItem.dedVar]
+
 /-- **Constrain keeps a system well formed**: it deletes an equality constraint — which introduced,
 covered and offered nothing — normalises one of its sides at the end, and applies the unifier. -/
 theorem XSysWF.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
     (h : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂)) (hnd : xs.Nodup)
     (hfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) :
     XSysWF (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
-  have h1 : XSysWF (Γ₁ ++ Γ₂) := by
-    have hrep := xSysWF_replace (Δ := ([] : XSystem S α ι)) (F := ∅) h ?_ ?_
-      (fun p hp => absurd hp (Set.notMem_empty p)) ?_ ?_
-    · simpa using hrep
-    · intro Δ₁ jt Δ₂ hD
-      exact absurd hD.symm (by simp)
-    · simp
-    · simp [XItem.covered]
-    · simp [xPars, xDed, XItem.par, XItem.dedVar]
+  have h1 : XSysWF (Γ₁ ++ Γ₂) := h.remove_eq
   have h2 : XSysWF ((Γ₁ ++ Γ₂) ++ [XItem.norm u]) :=
     h1.snoc (fun p hp => absurd hp (by simp)) (by simp [XItem.ruleVars]) trivial
   refine (h2.substFo μ).append_records hnd fun p hp hc => ?_

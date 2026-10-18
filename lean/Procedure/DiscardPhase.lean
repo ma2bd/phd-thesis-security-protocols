@@ -167,8 +167,8 @@ theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite)
       = xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i := by
     omega
   have hnΔ : xNarr R Δ' i = xNarr R Δ i := by omega
-  have hl1 := hdisΔ.level hnΔ
-  have hl2 := hpreΘ.level heq
+  have hl1 := hdisΔ.level
+  have hl2 := hpreΘ.level
   have hl3 := xLevelSum_le_context₁_renClosureInj (R := R) i d hr hprem.hrules hprem.hsame
     hprem.hunif hok.wf (xSysWF_block_cut hoktgt.wf) hok.strat
     (fun q hq hc => hYnew q (List.mem_append_left _ hq) (mem_xVars_of_mem_xDed hc))

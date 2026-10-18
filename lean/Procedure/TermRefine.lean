@@ -732,8 +732,8 @@ thesis' detour `Σ₁'`, the block cut at the rule the step adds), the priority 
 the phase's end. So a **segment boundary** is well defined: at every phase one of `narr`, `c`, `ℓ`
 drops, or all three stand still and the phase is inside a segment. -/
 theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
-    (hc : cCount Δ' = cCount Γ) : xLevelSum R Δ' ≤ xLevelSum R Γ := by
+    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i) :
+    xLevelSum R Δ' ≤ xLevelSum R Γ := by
   obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
@@ -745,16 +745,13 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
     have := htail.pre.narr
     omega
   | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
-    exfalso
-    have h1 := cCount_constrain (Γ₁ := Γ₁) (Γ₂ := Γ₂) (u := u) (v := v) μ xs
-    have := htail.pre.c
-    omega
+    exact le_trans htail.level (xLevelSum_le_constrain i hok.wf hoktgt.wf hok.strat)
   | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
     have hstep := (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf
       (hok.relate hrule hX₀).wf hok.strat hX₀).pre
     have h1 := htail.pre.narr
     have h2 := hstep.narr
-    exact le_trans (htail.level (by omega)) (xLevelSum_le_relate (R := R) i hok.wf
+    exact le_trans (htail.level) (xLevelSum_le_relate (R := R) i hok.wf
       (hok.relate hrule hX₀).wf hok.strat hX₀)
   | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
       hqfresh hYnew hsuppl hzone =>
@@ -763,7 +760,7 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
     have hstepnarr := xNarr_le_of_context₂ (R := R) d Ys rcp ctx' hnorm
     have htn := htail.pre.narr
-    refine le_trans (htail.level (by omega)) (xLevelSum_le_context₂ i d hok.wf hoktgt.wf
+    refine le_trans (htail.level) (xLevelSum_le_context₂ i d hok.wf hoktgt.wf
       hok.strat fun q hq hcc => ?_)
     exact hYnew q (List.mem_append_left _ hq)
       (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hcc)))
@@ -780,7 +777,7 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
     have hstepnarr := xNarr_le_of_context₁ (R := R) d Ys rcp rcp' hr' hnorm
     have htn := htail.pre.narr
-    refine le_trans (htail.level (by omega)) (xLevelSum_le_context₁ i d hr' hrules hsame hunif
+    refine le_trans (htail.level) (xLevelSum_le_context₁ i d hr' hrules hsame hunif
       hok.wf (xSysWF_block_cut hoktgt.wf) hok.strat fun q hq hcc => ?_)
     exact hYnew q (List.mem_append_left _ hq)
       (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hcc)))
@@ -1558,7 +1555,7 @@ theorem XTermRunS.snoc (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ} {Γ Δ : 
         · obtain ⟨a', b', hseg', ha, hb, hab, href⟩ := hseg.cons i hR hph hn hcc hll
           exact ⟨0, 0, 0, a' + b', .last hseg' hP₀ hQ₀, le_rfl, le_rfl, le_rfl, by omega,
             by omega, fun hc => href hc⟩
-        · have := xLevelSum_le_of_phaseAt i hR hph hn hcc
+        · have := xLevelSum_le_of_phaseAt i hR hph hn
           exact ⟨0, 0, 0 + 1, a + b + 1 + 0,
             .consL hseg hP₀ hQ₀ hph hn hcc (by omega) (.last (.refl Λ) hP hQ),
             le_rfl, le_rfl, by omega, by omega, by omega, fun _ => by omega⟩
@@ -1730,28 +1727,29 @@ refinement pattern — so that a clause of `Secr` excluding the interior of `σ`
 the narrowing's own reduct, `|ℛ|_st` nodes worth `k₀+1` levels each.
 -/
 
-omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
+omit [Nonempty ι] in
 /-- **The phases that drop `ℓ` are paid for by `ℓ` itself**, given a bound `B` on what one phase can
 add to it: the third component does not move inside a segment, each `ℓ`-separator spends one unit of
 it, and each of the other separators adds at most `B`. -/
-theorem levelDrops_le_of_termRunS (i : ι) {B P Q sn sc sl u : ℕ} {Γ Λ : XSystem S α ι}
+theorem levelDrops_le_of_termRunS (i : ι) (hR : R.Finite) {B P Q sn sc sl u : ℕ}
+    {Γ Λ : XSystem S α ι}
     (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
       xLevelSum R Λ' ≤ xLevelSum R Δ + B)
     (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
-    sl + xLevelSum R Λ ≤ xLevelSum R Γ + (sn + sc) * B := by
+    sl + xLevelSum R Λ ≤ xLevelSum R Γ + sn * B := by
   induction h with
   | last hseg hP hQ =>
     have h1 := xLevelSum_eq_of_termSeg i hseg
+    have e : 0 * B = 0 := Nat.zero_mul B
     omega
   | @consNarr sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hdrop h ih =>
     have h1 := xLevelSum_eq_of_termSeg i hseg
     have h2 := hrise hph
-    have e : (sn + 1 + sc) * B = (sn + sc) * B + B := by ring
+    have e : (sn + 1) * B = sn * B + B := by ring
     omega
   | @consC sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hnar hdrop h ih =>
     have h1 := xLevelSum_eq_of_termSeg i hseg
-    have h2 := hrise hph
-    have e : (sn + (sc + 1)) * B = (sn + sc) * B + B := by ring
+    have h2 := xLevelSum_le_of_phaseAt i hR hph hnar
     omega
   | @consL sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hnar hc hdrop h ih =>
     have h1 := xLevelSum_eq_of_termSeg i hseg
@@ -1773,7 +1771,7 @@ theorem ncard_xStSys_le_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {B F Q �
       xLevelSum R Λ' ≤ xLevelSum R Δ + B)
     (hF : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xKnowSize Ξ ≤ F)
     (hQ : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xNres Ξ ≤ Q)
-    (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + (xNarr R Γ i + cCount Γ) * B ≤ σ) :
+    (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + xNarr R Γ i * B ≤ σ) :
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
       + (xNarr R Γ i
           + ((σ + 1) * (F * (xStRules R).ncard + Q
@@ -1786,9 +1784,8 @@ theorem ncard_xStSys_le_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {B F Q �
   refine le_trans (ncard_xStSys_le_of_termRunS i hR hrun) ?_
   have h1 := narr_le_of_termRunS i hrun
   have h2 := cCount_le_of_termRunS i hR hrun
-  have h3 := levelDrops_le_of_termRunS (B := B) i hrise hrun
-  have h4 : (sn + sc) * B ≤ (xNarr R Γ i + cCount Γ) * B :=
-    Nat.mul_le_mul_right _ (by omega)
+  have h3 := levelDrops_le_of_termRunS (B := B) i hR hrise hrun
+  have h4 : sn * B ≤ xNarr R Γ i * B := Nat.mul_le_mul_right _ (by omega)
   refine Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.add_le_add_left ?_ _)) _
   exact Nat.add_le_add (Nat.mul_le_mul_right _ (by omega)) (by omega)
 
@@ -1805,34 +1802,33 @@ theorem nPars_eq_of_termRunS (i : ι) {P Q sn sc sl u : ℕ} {Γ Λ : XSystem S 
   | consL hseg hP hQ hph hnar hc hdrop h ih =>
     rw [ih, nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg]
 
-omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
+omit [Nonempty ι] in
 /-- **The same count with the rise read as `lem:comp_ell`'s remainder gives it**: `c` new secrets
 worth `k₀+1` levels each, `k₀` being read at the system the phase starts from — which is `nPars(Σ₀)`
 all along (`nPars_eq_of_termRunS`). This is the form `xLevelSum_le_add` delivers. -/
-theorem levelDrops_le_of_termRunS_pars (i : ι) {c P Q sn sc sl u : ℕ} {Γ Λ : XSystem S α ι}
+theorem levelDrops_le_of_termRunS_pars (i : ι) (hR : R.Finite) {c P Q sn sc sl u : ℕ}
+    {Γ Λ : XSystem S α ι}
     (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
       xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
     (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
-    sl + xLevelSum R Λ ≤ xLevelSum R Γ + (sn + sc) * (c * (nPars Γ + 1)) := by
+    sl + xLevelSum R Λ ≤ xLevelSum R Γ + sn * (c * (nPars Γ + 1)) := by
   induction h with
   | last hseg hP hQ =>
     have h1 := xLevelSum_eq_of_termSeg i hseg
+    have e : 0 * (c * (nPars Γ + 1)) = 0 := Nat.zero_mul _
     omega
   | @consNarr sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hdrop h ih =>
     have h1 := xLevelSum_eq_of_termSeg i hseg
     have h2 := hrise hph
     rw [nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg] at ih
     rw [nPars_eq_of_termSeg i hseg] at h2
-    have e : (sn + 1 + sc) * (c * (nPars Γ + 1))
-        = (sn + sc) * (c * (nPars Γ + 1)) + c * (nPars Γ + 1) := by ring
+    have e : (sn + 1) * (c * (nPars Γ + 1))
+        = sn * (c * (nPars Γ + 1)) + c * (nPars Γ + 1) := by ring
     omega
   | @consC sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hnar hdrop h ih =>
     have h1 := xLevelSum_eq_of_termSeg i hseg
-    have h2 := hrise hph
+    have h2 := xLevelSum_le_of_phaseAt i hR hph hnar
     rw [nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg] at ih
-    rw [nPars_eq_of_termSeg i hseg] at h2
-    have e : (sn + (sc + 1)) * (c * (nPars Γ + 1))
-        = (sn + sc) * (c * (nPars Γ + 1)) + c * (nPars Γ + 1) := by ring
     omega
   | @consL sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hnar hc' hdrop h ih =>
     have h1 := xLevelSum_eq_of_termSeg i hseg
@@ -1853,7 +1849,7 @@ theorem ncard_xStSys_le_of_stdTermStar_of_secrets (i : ι) (hR : R.Finite) {c F 
     (hF : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xKnowSize Ξ ≤ F)
     (hQ : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xNres Ξ ≤ Q)
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ
-        + (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) ≤ σ) :
+        + xNarr R Γ i * (c * (nPars Γ + 1)) ≤ σ) :
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
       + (xNarr R Γ i
           + ((σ + 1) * (F * (xStRules R).ncard + Q
@@ -1866,14 +1862,13 @@ theorem ncard_xStSys_le_of_stdTermStar_of_secrets (i : ι) (hR : R.Finite) {c F 
   refine le_trans (ncard_xStSys_le_of_termRunS i hR hrun) ?_
   have h1 := narr_le_of_termRunS i hrun
   have h2 := cCount_le_of_termRunS i hR hrun
-  have h3 := levelDrops_le_of_termRunS_pars i hrise hrun
-  have h4 : (sn + sc) * (c * (nPars Γ + 1))
-      ≤ (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) :=
+  have h3 := levelDrops_le_of_termRunS_pars i hR hrise hrun
+  have h4 : sn * (c * (nPars Γ + 1)) ≤ xNarr R Γ i * (c * (nPars Γ + 1)) :=
     Nat.mul_le_mul_right _ (by omega)
   refine Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.add_le_add_left ?_ _)) _
   exact Nat.add_le_add (Nat.mul_le_mul_right _ (by omega)) (by omega)
 
-omit [Finite ι] [Nonempty ι] in
+omit [Nonempty ι] in
 /-- **The separators of a run are read at the input**, once a phase's rise in `ℓ` is: the first two
 kinds by `narr(Σ₀)` and `c(Σ₀)`, the third by `ℓ(Σ₀)` and the rises the first two pay for. -/
 theorem separators_le_of_termRunS_pars (i : ι) (hR : R.Finite) {c σ P Q sn sc sl u : ℕ}
@@ -1882,12 +1877,12 @@ theorem separators_le_of_termRunS_pars (i : ι) (hR : R.Finite) {c σ P Q sn sc 
       xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
     (h : XTermRunS R Z i P Q sn sc sl u Γ Λ)
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ
-        + (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) ≤ σ) :
+        + xNarr R Γ i * (c * (nPars Γ + 1)) ≤ σ) :
     sn + sc + sl ≤ σ := by
   have h1 := narr_le_of_termRunS i h
   have h2 := cCount_le_of_termRunS i hR h
-  have h3 := levelDrops_le_of_termRunS_pars i hrise h
-  have h4 : (sn + sc) * (c * (nPars Γ + 1)) ≤ (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) :=
+  have h3 := levelDrops_le_of_termRunS_pars i hR hrise h
+  have h4 : sn * (c * (nPars Γ + 1)) ≤ xNarr R Γ i * (c * (nPars Γ + 1)) :=
     Nat.mul_le_mul_right _ (by omega)
   omega
 
@@ -1902,7 +1897,7 @@ theorem exists_termRunS_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {c σ P 
     (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
       xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ
-        + (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) ≤ σ)
+        + xNarr R Γ i * (c * (nPars Γ + 1)) ≤ σ)
     (hPb : (xKnowSize Γ + σ + 1) * (xStRules R).ncard ≤ P)
     (hQb : xNres Γ + ((σ + 1) * P + σ) * (xStRules R).ncard + (xStRules R).ncard ≤ Q) :
     ∃ sn sc sl u : ℕ, XTermRunS R Z i P Q sn sc sl u Γ Λ := by
@@ -1950,7 +1945,7 @@ theorem ncard_xStSys_le_closed_of_stdTermStar (i : ι) (hR : R.Finite) {c σ P Q
     (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
       xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ
-        + (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) ≤ σ)
+        + xNarr R Γ i * (c * (nPars Γ + 1)) ≤ σ)
     (hPb : (xKnowSize Γ + σ + 1) * (xStRules R).ncard ≤ P)
     (hQb : xNres Γ + ((σ + 1) * P + σ) * (xStRules R).ncard + (xStRules R).ncard ≤ Q) :
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard

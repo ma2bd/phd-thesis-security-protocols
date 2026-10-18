@@ -1630,11 +1630,17 @@ instantiation and rewriting never splitting a node in two.
   case needs no case analysis at all (`xSecrSet_subset_of_replay`), `XSecrCases` and `XSecrWit` lose
   the normality conjunct, and the computable twin drops its `normBasedTest` (`ruleSecrets`,
   `Compute/LevelTest.lean`) — the thirteen examples answer as before.
-* **What is left of the per-phase inequality.** `ℓ` can now rise only at a `Narrowing`: its target
-  **rewrites** the values it substitutes, so a rule of it is not a rule of the source substituted,
-  and the nodes the reduct creates are what the count still has to pay for — at most `|ℛ|_st` of
-  them. `Constrain` is a substituting step that also drops the `eq` item it reads, so its case needs
-  only that dropping an equality changes neither the secrets nor the levels.
+* **What is left of the per-phase inequality.** `ℓ` rises only at a `Narrowing`, and that is now
+  proved: `xLevelSum_le_of_phaseAt` asks only that the **first** component stand still
+  (`Constrain`'s case went in with `xLevelSum_le_constrain`, off `xLevelSum_le_insert_eq` — dropping
+  the equality a `Constrain` reads moves neither the secrets nor the levels, an `eq` item being no
+  rule, no constraint, no fact and no parameter — and `XTermPreStep.level` is unconditional). So the
+  rise is charged to the narrowings alone: `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B`
+  (`levelDrops_le_of_termRunS`, `levelDrops_le_of_termRunS_pars`), and the one case left is the
+  `Narrowing` itself, whose target **rewrites** the values it substitutes — a rule of it is not a
+  rule of the source substituted — so what has to be counted there are the nodes its reduct creates,
+  at most `|ℛ|_st` of them, and what has to be replayed is the visibility of the old secrets across
+  the replacement.
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
   constraint `X ▷? x` with `X ⪯ M` for every such rule (`prop:inv_strat`), and the recipes over `X`

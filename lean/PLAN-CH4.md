@@ -6843,9 +6843,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `normBasedTest` (`ruleSecrets`), the thirteen examples answering as before. So `ℓ` can now rise
    only at a **`Narrowing`**, whose target rewrites the values it substitutes — a rule of it is not
    a rule of the source substituted — and the nodes its reduct creates are all the remaining count
-   has to pay for. (`Constrain` also drops the `eq` item it reads, so its case needs only that
-   dropping an equality changes neither the secrets nor the levels.) **The thesis' Definition of
-   `Secr` has to be changed to match**: that is a text-level finding, not an encoding choice.
+   has to pay for. **The thesis' Definition of `Secr` has to be changed to match**: that is a
+   text-level finding, not an encoding choice.
+
+   **And `Constrain`'s case went in too (17 October 2026)**, so `xLevelSum_le_of_phaseAt` now asks
+   only that the **first** component stand still: dropping the equality a `Constrain` step reads
+   moves neither the secrets nor the levels — an `eq` item is no rule, no constraint, no fact and no
+   parameter (`xLevelSum_le_insert_eq`, off `XSysWF.remove_eq` and `xStrat_remove`) — so the step is
+   the shortened system substituted with one normality condition appended and the block lemma
+   applies (`xLevelSum_le_constrain`). `XTermPreStep.level` is unconditional as well. So the rise of
+   `ℓ` is charged to the narrowings alone: `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B`, and the single case left is
+   the `Narrowing`: its target rewrites the values it substitutes, so what has to be counted are the
+   nodes its reduct creates (at most `|ℛ|_st`) and what has to be replayed is the visibility of the
+   old secrets across the replacement — a public context can build the redex itself, so the replay
+   is not the plain one.
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les

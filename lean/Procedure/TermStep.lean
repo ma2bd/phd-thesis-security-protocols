@@ -6485,19 +6485,21 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 structure XTermPreStep (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
   /-- The four read off the system's own terms. -/
   pre : XTermPre R i Γ Δ
-  /-- `ℓ(Σ') ≤ ℓ(Σ)`, once the first component has not moved. -/
-  level : xNarr R Δ i = xNarr R Γ i → xLevelSum R Δ ≤ xLevelSum R Γ
+  /-- `ℓ(Σ') ≤ ℓ(Σ)`, unconditionally: with `Secr` read over `Φ`, each of the four priority rules
+  bounds the third component with no hypothesis on the first (`xLevelSum_le_coalesce`,
+  `xLevelSum_le_imitate`, `xLevelSum_le_project`, `xLevelSum_le_discard`). -/
+  level : xLevelSum R Δ ≤ xLevelSum R Γ
   /-- `nmatch(Σ') ≤ nmatch(Σ)`, under the same condition. -/
   nmatch : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i ≤ xNmatch R Γ i
 
 theorem XTermPreStep.rfl' [Finite ι] (R : Rules S α) (i : ι) (Γ : XSystem S α ι) :
     XTermPreStep R i Γ Γ :=
-  ⟨XTermPre.rfl' R i Γ, fun _ => le_rfl, fun _ => le_rfl⟩
+  ⟨XTermPre.rfl' R i Γ, le_rfl, fun _ => le_rfl⟩
 
 /-- **A priority step's bundle is one of these**, forgetting the count of terms. -/
 theorem XTermPreStep.toMain {i : ι} {Γ Δ : XSystem S α ι} (h : XTermPreStep R i Γ Δ) :
     XTermMain R i Γ Δ :=
-  ⟨h.pre.narr, h.pre.c, h.level, h.nmatch, fun _ _ => h.pre.nres⟩
+  ⟨h.pre.narr, h.pre.c, fun _ => h.level, h.nmatch, fun _ _ => h.pre.nres⟩
 
 
 /-- **And the six compose along a derivation.** The conditional pair composes because the first
@@ -6511,9 +6513,8 @@ theorem XTermPreStep.trans [Finite ι] {i : ι} {Γ Δ Θ : XSystem S α ι}
     have h1 := h₁.pre.narr
     have h2 := h₂.pre.narr
     omega
-  refine ⟨h₁.pre.trans h₂.pre, fun heq => ?_, fun heq => ?_⟩
-  · exact le_trans (h₂.level (hmid heq).2) (h₁.level (hmid heq).1)
-  · exact le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1)
+  refine ⟨h₁.pre.trans h₂.pre, le_trans h₂.level h₁.level, fun heq => ?_⟩
+  exact le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1)
 
 /-- **Proposition 4.16 along a priority step**, and along a run of them. -/
 theorem xNpsOk_of_prioStep {Γ Δ : XSystem S α ι} (hok : XNpsOk Γ) (hstep : XPrioStep Γ Δ) :
@@ -6544,12 +6545,12 @@ theorem xTermPreStep_of_xStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
   have : Finite ι := Finite.of_subsingleton
   refine ⟨xTermPre_of_xStep hstep, ?_, ?_⟩
   · cases hstep with
-    | coalesce hne => exact fun _ => xLevelSum_le_coalesce i hwf hwf' hstrat
+    | coalesce hne => exact xLevelSum_le_coalesce i hwf hwf' hstrat
     | imitate hf hpub Xs ts hXs hXsnd =>
-      exact fun _ => xLevelSum_le_imitate i hwf hwf' hstrat hpub hXs
+      exact xLevelSum_le_imitate i hwf hwf' hstrat hpub hXs
     | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
         hxsfresh hμimg hμvars hmgu =>
-      exact fun _ => xLevelSum_le_project i hf hwf hwf' hstrat hok hleg hrule hX hunif
+      exact xLevelSum_le_project i hf hwf hwf' hstrat hok hleg hrule hX hunif
   · cases hstep with
     | coalesce hne => exact fun _ => xNmatch_le_coalesce i hR
     | imitate hf hpub Xs ts hXs hXsnd => exact fun _ => xNmatch_le_imitate i hR
@@ -7041,7 +7042,7 @@ theorem xTermPreStep_of_prioStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α 
   | pre h =>
     exact xTermPreStep_of_xStep i hR hwf (xSysWF_of_step hwf h) hstrat hok h
   | discard hdedN hN hprec =>
-    exact ⟨xTermPre_discard, fun _ => xLevelSum_le_discard i hdedN hprec,
+    exact ⟨xTermPre_discard, xLevelSum_le_discard i hdedN hprec,
       fun _ => xNmatch_le_discard i hR⟩
 
 /-- **And so does a whole run of them**, which is `lem:term_princ`'s tail. -/
@@ -7067,7 +7068,7 @@ theorem xTermPreStep_relate (i : ι) (hR : R.Finite) {Γ : XSystem S α ι} {τ 
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) := by
   have : Finite ι := Finite.of_subsingleton
   exact ⟨xTermPre_relate X₀ hrule,
-    fun _ => xLevelSum_le_relate i hwf hwf' hstrat hX₀,
+    xLevelSum_le_relate i hwf hwf' hstrat hX₀,
     fun heq => xNmatch_le_relate i hR hrule heq⟩
 
 end PrioTail
@@ -7306,6 +7307,98 @@ theorem mem_xFactsSyn_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} 
     · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_right _ hit'', hfact⟩)
 
 end InsertKnowFacts
+
+section InsertEq
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- **An equality item publishes nothing.** -/
+theorem nPars_insert_eq {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} (u v : Val S α ι τ) :
+    nPars (Γ₁ ++ XItem.eq u v :: Γ₂) = nPars (Γ₁ ++ Γ₂) := by
+  rw [nPars_append, nPars_append, nPars_cons_of_par_none (it := XItem.eq (ι := ι) u v) rfl]
+
+omit [Kinds S] [Subsingleton ι] in
+/-- **It moves no level either**, binding nothing. -/
+theorem parLevel_insert_eq {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} (u v : Val S α ι τ)
+    (q : Sigma α) : parLevel (Γ₁ ++ Γ₂) q = parLevel (Γ₁ ++ XItem.eq u v :: Γ₂) q := by
+  rw [parLevel, parLevel, parLevel?_insert (it := XItem.eq (ι := ι) u v) rfl Γ₁ Γ₂ q]
+
+omit [Kinds S] [Subsingleton ι] in
+theorem dedLevel_insert_eq {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} (u v : Val S α ι τ)
+    (q : Sigma α) : dedLevel (Γ₁ ++ Γ₂) q = dedLevel (Γ₁ ++ XItem.eq u v :: Γ₂) q := by
+  have hcons : Γ₁ ++ [XItem.eq (ι := ι) u v] ++ Γ₂ = Γ₁ ++ XItem.eq u v :: Γ₂ := by simp
+  rw [hcons.symm]
+  exact (dedLevel_insert_block (fun jt hjt => by
+    rw [List.mem_singleton] at hjt
+    subst hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩) Γ₁ Γ₂).symm
+
+omit [Kinds S] [Subsingleton ι] in
+/-- **And it is no fact**, so the attacker's deductions are the same on both sides. -/
+theorem xFactsNorm_insert_eq {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} (u v : Val S α ι τ) :
+    xFactsNorm R (Γ₁ ++ XItem.eq u v :: Γ₂) ⊆ xFactsNorm R (Γ₁ ++ Γ₂) := by
+  have hnorm : xNormVals (Γ₁ ++ XItem.eq (ι := ι) u v :: Γ₂) = xNormVals (Γ₁ ++ Γ₂) := by
+    ext q
+    simp only [mem_xNormVals, List.mem_append, List.mem_cons, reduceCtorEq, false_or]
+  rintro F (⟨X, hXe, hXmem⟩ | ⟨hr, hn⟩)
+  · refine Or.inl ⟨X, hXe, ?_⟩
+    have h' : XItem.ded X F.2.2 ∈ Γ₁ ++ XItem.eq (ι := ι) u v :: Γ₂ := hXmem
+    change XItem.ded X F.2.2 ∈ Γ₁ ++ Γ₂
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at h' ⊢
+    exact h'
+  · refine Or.inr ⟨?_, hn.mono (le_of_eq hnorm)⟩
+    have hr' : XItem.know F.2.1 F.2.2 ∈ Γ₁ ++ XItem.eq (ι := ι) u v :: Γ₂ := hr
+    change XItem.know F.2.1 F.2.2 ∈ Γ₁ ++ Γ₂
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hr' ⊢
+    exact hr'
+
+/-- **So dropping it moves neither the secrets nor the third component.** With `Secr` read over
+`Φ`, the hypotheses of `lem:secrets` (3b) are all trivial here: the rules of the shortened system
+are rules of the longer one, its constraints are the same, and a derivation replays with the same
+recipe. -/
+theorem xLevelSum_le_insert_eq [Finite ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    (u v : Val S α ι τ) :
+    xLevelSum R (Γ₁ ++ Γ₂) ≤ xLevelSum R (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+  refine xLevelSum_le_of_replay i (le_of_eq (nPars_insert_eq u v).symm)
+    (fun q => parLevel_insert_eq u v q) (fun q => dedLevel_insert_eq u v q)
+    (fun M t hd => ⟨M, XPrec.refl _, hd.mono (xFactsNorm_insert_eq u v)⟩)
+    (fun υ M t hr => ?_) (fun υ X s hs => ?_)
+  · have hr' : XItem.know M t ∈ Γ₁ ++ Γ₂ := hr
+    change XItem.know M t ∈ Γ₁ ++ XItem.eq (ι := ι) u v :: Γ₂
+    simp only [List.mem_append, List.mem_cons] at hr' ⊢
+    tauto
+  · have hs' : XItem.ded X s ∈ Γ₁ ++ XItem.eq (ι := ι) u v :: Γ₂ := hs
+    change XItem.ded X s ∈ Γ₁ ++ Γ₂
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hs' ⊢
+    exact hs'
+
+/-- **`Constrain` does not raise the third component** — unconditionally, which is the second
+dividend of reading `Secr` over `Φ`: the step is the shortened system substituted, with one
+normality condition appended, so the block lemma applies to it and dropping the equality costs
+nothing. -/
+theorem xLevelSum_le_constrain [Finite ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    xLevelSum R (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+      ≤ xLevelSum R (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+  refine le_trans ?_ (xLevelSum_le_insert_eq i u v)
+  have h := xLevelSum_le_of_block (R := R) (μ := μ) (xs := xs) (Γ₁ := Γ₁ ++ Γ₂)
+    (Γ₂ := ([] : XSystem S α ι)) (B := [XItem.norm u]) i
+    (by simpa using hwf.remove_eq) (by simpa using hwf')
+    (by simpa using xStrat_remove hstrat rfl rfl)
+    (fun jt hjt => by
+      obtain rfl : jt = XItem.norm (ι := ι) u := by simpa using hjt
+      rfl)
+    (fun jt hjt p hp => by
+      obtain rfl : jt = XItem.norm (ι := ι) u := by simpa using hjt
+      exact absurd hp (by simp [XItem.dedVar]))
+    (fun υ N w => by simp)
+  simpa using h
+
+end InsertEq
 
 section InsertKnowVisible
 
