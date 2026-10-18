@@ -367,9 +367,17 @@ What §4.5 and §4.6 still owe, in dependency order:
   arithmetic hypotheses naming `B`, `σ`, `P` and `Q`, and since the same day it reads at the
   derivations the procedure makes — the chain's relations take their step in `renClosureInj ℛ` and
   their quantities at the finite `ℛ`, which is finding 144's decoupling carried from the measure
-  side to the size side. So `prop:resume`'s second condition has its bound, and its first clause
-  owes only the assembly: `exists_xSatBy_small` returns the system the derivation reaches, and
-  composing it with (P) asks for the bridge the next bullet is about. What the wide reading still
+  side to the size side. And it is **read at a standard derivation** since the same day
+  (`ncard_xStSys_le_closed_of_stdStar_renClosureInj`, `Procedure/Resume.lean`): the plank
+  `exists_stdTermPhases_of_stdStar_renClosureInj` reads a derivation as an opening run of `Discard`
+  and then phases of the chain's relation, and that run lowers every quantity the bound names while
+  leaving `k₀` alone, so the hypotheses and the conclusion both travel across it — what is assumed
+  of the derivation is the four conditions of the next bullet, exactly as for
+  `prop:terminaison`(1). So `prop:resume`'s second condition has its bound, and its first clause
+  owes only the composition: `exists_xSatBy_small` returns the system the derivation reaches, and
+  it is stated over `renClosure ℛ` where the bound is read over `renClosureInj ℛ`, so the two meet
+  once that half is restated at the injective closure — which `exists_resolved_of_initial_renClosureInj`
+  already provides for its own first step. What the wide reading still
   lacks is the *sharp* form — `lem:term_princ`'s second conclusion, which the narrow proof reads
   through `XStBut` — so it pays one `|ℛ|_st` per phase rather than per size-raising phase, which
   the polynomial absorbs.
