@@ -1774,6 +1774,7 @@ propositions below, all of them earlier in the chapter.
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
 | terminates | `prop:terminaison`(1) at a computable measure (`measT`), the oracle by Prop 2.8 (`mu`) and the unifier by §2.2's measure — **done** | §4.5 · §2.2 |
 | prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
+| and the witness is **small** | `prop:resume`(1): hypothesis (P) at the system the verdict exhibits and §4.1.1's construction there — **done** (`small_sol_of_decideTool`; with what `unsat` means, `exists_small_sol_of_sol`, and at any signature `Compute.exists_small_sol_of_sol_enum`) | §4.6 |
 | answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half (`Tool/Equiv.lean`, `Tool/Refute.lean`) and the **including** half (`Tool/Include.lean`), layer 7 | §4.1 |
 
 `sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and
@@ -1783,8 +1784,10 @@ specify the tool against, never an ingredient.
 
 So the **inclusion criterion the S-equivalence mode needs is `prop:syst_resolus`(2) = Prop 4.5(2)**,
 which sits at procedure.tex:568, in the chapter's first section — not `prop:resume`(2). Findings
-134–137 attach to Prop 4.5(2); `prop:resume`(2) and finding 120's polynomial bound are off the
-tool's critical path altogether.
+134–137 attach to Prop 4.5(2); `prop:resume`(2) is off the tool's critical path altogether, and so
+was finding 120's polynomial bound until the verdicts started carrying it: the bound is still not
+needed for a verdict to be *right*, but it is what makes the positive one say the witness is small
+(the table's new row), which is `prop:resume`(1) and the half of §4.6 the tool can state.
 
 **One test pair per sort.** Finding 136's coercions `h_τ : τ → τ*₀` exist to make a *single* test
 pair adequate in a sorted signature. A tool that appends the test itself should append one pair
