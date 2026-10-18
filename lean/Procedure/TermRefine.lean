@@ -243,6 +243,17 @@ theorem ncard_varFinset_le_xStRules {τ₀ : S.Srt} {l r : Term S α τ₀} (hR 
   simp only [Term.varFinset_var] at hv
   exact Finset.singleton_injective hv
 
+/-- **And at a fresh copy of a rule the bound stays `|ℛ|_st`**: the count is taken at the
+**singleton** rule set holding the copy, which is all the statement above asks of a rule set, and
+`ncard_subterms_le_xStRules_of_mem_renClosureInj` turns the copy's own dag back into `ℛ`'s. -/
+theorem ncard_varFinset_le_xStRules_renClosureInj {τ₀ : S.Srt} {l r : Term S α τ₀} (hR : R.Finite)
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R) :
+    ((↑l.varFinset : Set (Sigma α))).ncard ≤ (xStRules R).ncard := by
+  refine le_trans (ncard_varFinset_le_xStRules (R := ({⟨τ₀, l, r⟩} : Rules S α))
+    (Set.finite_singleton _) rfl) ?_
+  rw [xStRules_singleton]
+  exact ncard_subterms_le_xStRules_of_mem_renClosureInj hR hRmem
+
 /-- **The fifth component at a block step, read against the problem's variables.** -/
 theorem xNres_le_union_of_block_mgu {eqs : List (Rule S α)} {Γ₁ Γ₂ B : XSystem S α ι}
     (hμ : Mgu μ eqs)
@@ -297,6 +308,16 @@ theorem ncard_varFinset_union_le_xStRules {τ₀ : S.Srt} {l r : Term S α τ₀
   · have hv := congrArg (fun w : STerm S α => w.2.varFinset) hpp
     simp only [Term.varFinset_var] at hv
     exact Finset.singleton_injective hv
+
+omit [Kinds S] [Finite ι] in
+/-- **And at a fresh copy, again at the singleton rule set.** -/
+theorem ncard_varFinset_union_le_xStRules_renClosureInj {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (hR : R.Finite) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R) :
+    ((↑(l.varFinset ∪ r.varFinset) : Set (Sigma α))).ncard ≤ (xStRules R).ncard := by
+  refine le_trans (ncard_varFinset_union_le_xStRules (R := ({⟨τ₀, l, r⟩} : Rules S α))
+    (Set.finite_singleton _) rfl) ?_
+  rw [xStRules_singleton]
+  exact ncard_subterms_le_xStRules_of_mem_renClosureInj hR hRmem
 
 omit [Kinds S] [Finite ι] in
 /-- **The fifth component's set is read off the values**, so a system whose values are among
@@ -379,7 +400,8 @@ theorem xNmatch_lt_or_xNres_lt_of_phaseAt (i : ι) (hR : R.Finite)
   cases side with
   | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
     exfalso
-    have h1 := xNarr_lt_of_narrowing (R := R) hnarr ht₀ hsupp hrm
+    have h1 := xNarr_lt_of_narrowing (R := R) hnarr (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀)
+      hsupp (hrm.imp id closedRed_renClosureInj_iff.mp)
     have := htail.pre.narr
     omega
   | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
@@ -410,7 +432,7 @@ theorem xNmatch_lt_or_xNres_lt_of_phaseAt (i : ι) (hR : R.Finite)
         have h1 := htail.nmatch (show xNarr R Δ' i = xNarr R _ i by omega)
         have h2 := xNmatch_le_context₂ i hR d Ys rcp ctx' hnorm heqΘ
         omega
-      rcases hsuppl (exists_matcher_context₂ i hR d hproper hRmem hnorm hrules hunif
+      rcases hsuppl (exists_matcher_context₂_renClosureInj i hR d hproper hRmem hnorm hrules hunif
         heqΘ hnm) with hs | hlt
       · exfalso
         have hBfresh : ∀ p' ∈ xIntro (d.block₂ (ι := ι) Ys rcp ctx'),
@@ -440,11 +462,13 @@ theorem xNmatch_lt_or_xNres_lt_of_phaseAt (i : ι) (hR : R.Finite)
         = xNarr R (Γ₁ ++ Γ₂) i := by omega
     obtain ⟨ν, hν⟩ := exists_pull_context₁ i hR d hproper
       (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr' hnorm) heqΘ hoktgt.wf hoktgt.strat
-      hoktgt.nps hphase (by omega) hpol (hdisc hnar hc hl)
+      hoktgt.nps hphase (by omega) hpol
+      (hdisc (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
+        (by rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj]))
     have hnmle : xNmatch R Δ' i ≤ xNmatch R (Γ₁ ++ Γ₂) i :=
       xNmatch_le_of_rules (μ := compSo μ ν) hR hν
     by_cases hnmeq : xNmatch R Δ' i = xNmatch R (Γ₁ ++ Γ₂) i
-    · rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif
+    · rcases hsuppl (exists_matcher_context₁_renClosureInj i hR hproper hRmem hrules hunif
         (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr' hnorm) heqΘ ⟨ν, hν⟩ hnmeq) with hs | hlt
       · exfalso
         have hBfresh : ∀ p' ∈ xIntro (d.block₁ (ι := ι) Ys rcp rcp' r),
@@ -484,7 +508,8 @@ theorem xNmatch_le_of_phaseAt (i : ι) (hR : R.Finite)
   cases side with
   | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
     exfalso
-    have h1 := xNarr_lt_of_narrowing (R := R) hnarr ht₀ hsupp hrm
+    have h1 := xNarr_lt_of_narrowing (R := R) hnarr (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀)
+      hsupp (hrm.imp id closedRed_renClosureInj_iff.mp)
     have := htail.pre.narr
     omega
   | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
@@ -520,7 +545,9 @@ theorem xNmatch_le_of_phaseAt (i : ι) (hR : R.Finite)
     have hcn := hcut.pre.narr
     obtain ⟨ν, hν⟩ := exists_pull_context₁ i hR d hproper
       (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr' hnorm) (by omega) hoktgt.wf hoktgt.strat
-      hoktgt.nps hphase (by omega) hpol (hdisc hnar hc hl)
+      hoktgt.nps hphase (by omega) hpol
+      (hdisc (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
+        (by rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj]))
     exact xNmatch_le_of_rules (μ := compSo μ ν) hR hν
 
 omit [Finite ι] [Nonempty ι] in
@@ -576,7 +603,8 @@ theorem xNres_le_of_phaseAt_keep (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSyste
   cases side with
   | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
     exfalso
-    have h1 := xNarr_lt_of_narrowing (R := R) hnarr ht₀ hsupp hrm
+    have h1 := xNarr_lt_of_narrowing (R := R) hnarr (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀)
+      hsupp (hrm.imp id closedRed_renClosureInj_iff.mp)
     have := htail.pre.narr
     omega
   | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
@@ -644,7 +672,7 @@ theorem xNres_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
     refine le_trans htail.pre.nres (le_trans hstep (le_trans
       (Set.ncard_le_ncard (fun p hp => ?_) ((xNresSet_finite _).union (Finset.finite_toSet _)))
       (le_trans (Set.ncard_union_le _ _)
-        (Nat.add_le_add_left (ncard_varFinset_union_le_xStRules hR hRmem) _))))
+        (Nat.add_le_add_left (ncard_varFinset_union_le_xStRules_renClosureInj hR hRmem) _))))
     rcases hp with hp | hp
     · rcases xNresSet_narrows hnarr (hnorms hp) with hcc | hcc
       · exact Or.inl hcc
@@ -654,7 +682,8 @@ theorem xNres_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
       simp only [Finset.mem_union, Finset.notMem_empty, or_false] at hp'
       rcases hp' with hcc | hcc
       · exact Or.inl (varFinset_subset_xNresSet_of_mem_xSt
-          (xNarrSet_subset_xSt (R := R) _ i ht₀) (Finset.mem_coe.mpr hcc))
+          (xNarrSet_subset_xSt (R := R) _ i (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀))
+          (Finset.mem_coe.mpr hcc))
       · exact Or.inr (Finset.mem_coe.mpr (Finset.mem_union_left _ hcc))
   | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
     have hnil : Γ₁ ++ Γ₂ ++ [XItem.norm u] = Γ₁ ++ [] ++ (Γ₂ ++ [XItem.norm u]) := by simp
@@ -694,7 +723,8 @@ theorem xNres_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
       hqfresh hYnew hsuppl hzone =>
     refine le_trans htail.pre.nres (le_trans (xNres_le_add_of_block_mgu
       (W := (↑l.varFinset : Set (Sigma α))) l.varFinset.finite_toSet hmgu (fun p hp => ?_)
-      (fun p hp => ?_)) (Nat.add_le_add_left (ncard_varFinset_le_xStRules hR hRmem) _))
+      (fun p hp => ?_))
+      (Nat.add_le_add_left (ncard_varFinset_le_xStRules_renClosureInj hR hRmem) _))
     · refine Or.inr (Finset.mem_coe.mpr ?_)
       obtain ⟨q, hq, hpq⟩ :=
         Set.mem_iUnion₂.mp (mem_lsVars_of_mem_xNresSet_block₂ d Ys rcp ctx' hp)
@@ -710,7 +740,8 @@ theorem xNres_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
       hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
     refine le_trans htail.pre.nres (le_trans (xNres_le_add_of_block_mgu
       (W := (↑l.varFinset : Set (Sigma α))) l.varFinset.finite_toSet hmgu (fun p hp => ?_)
-      (fun p hp => ?_)) (Nat.add_le_add_left (ncard_varFinset_le_xStRules hR hRmem) _))
+      (fun p hp => ?_))
+      (Nat.add_le_add_left (ncard_varFinset_le_xStRules_renClosureInj hR hRmem) _))
     · refine Or.inr (Finset.mem_coe.mpr ?_)
       obtain ⟨q, hq, hpq⟩ :=
         Set.mem_iUnion₂.mp (mem_lsVars_of_mem_xNresSet_block₁ d Ys rcp rcp' hr hp)
@@ -741,7 +772,8 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
   cases side with
   | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
     exfalso
-    have h1 := xNarr_lt_of_narrowing (R := R) hnarr ht₀ hsupp hrm
+    have h1 := xNarr_lt_of_narrowing (R := R) hnarr (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀)
+      hsupp (hrm.imp id closedRed_renClosureInj_iff.mp)
     have := htail.pre.narr
     omega
   | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
@@ -805,8 +837,8 @@ theorem xLevelSum_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
       (hphase.toPrioStar.trans hdis.toPrioStar)
   cases side with
   | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnar ht₀ hsupp hrm =>
-    exact le_trans htail.level (xLevelSum_le_narrowing hR hok.wf hoktgt.wf hok.strat hpre
-      hRmem hnar ht₀ hmgu)
+    exact le_trans htail.level (xLevelSum_le_narrowing_renClosureInj hR hok.wf hoktgt.wf
+      hok.strat hpre hRmem hnar (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀) hmgu)
   | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
     exact le_trans (le_trans htail.level
       (xLevelSum_le_constrain i hok.wf hoktgt.wf hok.strat)) (Nat.le_add_right _ _)
@@ -937,7 +969,8 @@ theorem xKnowSize_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
   cases side with
   | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnarr ht₀ hsupp hrm =>
     exfalso
-    have h1 := xNarr_lt_of_narrowing (R := R) hnarr ht₀ hsupp hrm
+    have h1 := xNarr_lt_of_narrowing (R := R) hnarr (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀)
+      hsupp (hrm.imp id closedRed_renClosureInj_iff.mp)
     have := htail.pre.narr
     omega
   | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
@@ -983,7 +1016,8 @@ theorem xKnowSize_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
       hoktgt.wf hoktgt.strat hoktgt.nps hphase (by omega)
     have hnv : ∀ y : α τ₀, ((d.ctx.subst rcp').subst ρ) ≠ Term.var y :=
       Term.subst_ne_var_of_ne_var (Term.subst_ne_var_of_ne_var hproper)
-    obtain ⟨N, hN⟩ := hdisc hnar hc hl Λ₁ Λ₂ τ₀ _ _ hΔ hlenΛ
+    obtain ⟨N, hN⟩ := hdisc (by rwa [xNarr_renClosureInj, xNarr_renClosureInj]) hc
+      (by rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj]) Λ₁ Λ₂ τ₀ _ _ hΔ hlenΛ
     obtain ⟨N', -, hrun'⟩ := hpol.2 Λ₁ Λ₂ τ₀ _ _ hΔ hlenΛ hnv ⟨N, hN⟩
     have hcut : xKnowSize Δ' ≤ xKnowSize Λ₁ + xKnowSize Λ₂ := by
       refine le_trans (xKnowSize_le_of_discardStar hrun') ?_

@@ -335,8 +335,11 @@ And §4.6 is begun. `prop:resume`'s first clause is proved in the form the thesi
 system's and the rewrite rules' symbols together with public constants — the **alphabet** half,
 `Procedure/Symbols.lean` and finding 133, read at the values because at the recipes it is false —
 and whose **dag** is at most that of the system the derivation reaches, plus one vertex per variable
-read (`ncard_xLvSt_canonFrom_le`, over finding 134's reading of the size). What is left of the
-clause is the last link of the thesis' chain, `|Σ'|¹_st ≤ f(|Σ|¹_st)`, which finding 120 blocks. And
+read (`ncard_xLvSt_canonFrom_le`, over finding 134's reading of the size). The last link of the
+thesis' chain, `|Σ'|¹_st ≤ f(|Σ|¹_st)`, is finding 120's (P), **now proved** and read at the
+derivations the procedure makes (`ncard_xStSys_le_closed_of_stdTermStar`, finding 144's decoupling
+carried to the size side); what the clause still waits on is the assembly of the two, which is the
+bridge from `XStdStar (renClosureInj ℛ)` to the chain's phases and so the four conditions below. And
 so is §4.6's opening **criterion**, at the systems §4.1–§4.5 work with (`Procedure/Criterion.lean`): a
 standard derivation from a system the invariants hold of reaches a resolved system if the system has
 a solution (`exists_resolved_of_xSatBy`), and only if it has a weak one
@@ -359,19 +362,17 @@ renaming of a rule has the rule's symbols (`occurs_of_mem_renClosure`).
 
 What §4.5 and §4.6 still owe, in dependency order:
 
-* **the polynomial size bound** — `lem:term_princ`'s second and third conclusions are **proved**
-  (`ncard_xSt_le_of_phase_of_eq`, `ncard_xSt_le_of_phase`), and with them the run-level bound
-  `|Λ|¹_st ≤ |Γ|¹_st + n·|ℛ|_st` with the phases counted (`ncard_xSt_le_of_termRun`), of which at
-  most `narr(Γ) + c(Γ)` move a monotone component (`le_of_termRun`). Bounding the rest is where
-  finding 120 shows the thesis' argument does not close. `prop:resume`'s second condition reads
-  this bound, so §4.6 owes it too — and **only** it: `prop:resume`'s first clause is otherwise
-  proved, its size condition included, in the form the thesis' own chain has it
-  (`exists_xSatBy_small`: the witness' dag is at most that of the system the derivation reaches,
-  plus one vertex per variable read). The **records** are no longer owed either: `λ` on `var¹(Σ₀)`
-  is read off `σ`, which `xSt` does not count, and the clause is now proved at the thesis' whole dag
-  (`ncard_xStSys_le_of_phaseStar`, finding 134). What the wide reading still lacks is the *sharp*
-  form — `lem:term_princ`'s second conclusion, which the narrow proof reads through `XStBut` — so it
-  pays one `|ℛ|_st` per phase rather than per size-raising phase.
+* ~~**the polynomial size bound**~~ — **done** (finding 120, 18 October 2026):
+  `ncard_xStSys_le_closed_of_stdTermStar` is (P), every quantity read at `Σ₀` and `ℛ` and only four
+  arithmetic hypotheses naming `B`, `σ`, `P` and `Q`, and since the same day it reads at the
+  derivations the procedure makes — the chain's relations take their step in `renClosureInj ℛ` and
+  their quantities at the finite `ℛ`, which is finding 144's decoupling carried from the measure
+  side to the size side. So `prop:resume`'s second condition has its bound, and its first clause
+  owes only the assembly: `exists_xSatBy_small` returns the system the derivation reaches, and
+  composing it with (P) asks for the bridge the next bullet is about. What the wide reading still
+  lacks is the *sharp* form — `lem:term_princ`'s second conclusion, which the narrow proof reads
+  through `XStBut` — so it pays one `|ℛ|_st` per phase rather than per size-raising phase, which
+  the polynomial absorbs.
 * **the four conditions `exists_finite_cover_stdStar` and `exists_stdTermPhases_of_stdStar` assume
   of a derivation**, each of which is a piece of work of its own:
   - §4.1's **reservations** along every phase (`XPhaseResvd`, since finding 160 — stated at the
@@ -8289,6 +8290,43 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    Each takes `hR : R.Finite` because the branching **datum** names the rule: "the rule with its
    decomposition and its second context, the items the step reuses at the holes, and the list
    `xs`". Over the closure that datum ranges over infinitely many rules, so finiteness fails.
+
+   **And the size side is decoupled too** (18 October 2026). §4.6's chain had the same flaw as
+   §4.5's and for the same reason: `XTermPhaseAt`, `XTermRunP`, `XTermSeg`, `XTermRunS` and
+   `XStdTermStar` read the step's rule in the measure's `ℛ`, where `XMainStep`'s `hlfresh` asks the
+   rule's variables to be fresh for the system — so over a fixed finite `ℛ` a rule can fire only
+   while its variables are outside the system, and the relation (P) was proved of is a restricted
+   class of derivation rather than the chapter's. The five relations now read `XTermSide
+   (renClosureInj ℛ) i` and every quantity at `ℛ`, so the headline keeps its statement
+   (`ncard_xStSys_le_closed_of_stdTermStar`) and holds of a derivation of the procedure.
+
+   It cost no proof, only three bridges, and two of them were already here.
+
+   * The **measure-side reads** are the equalities of `section Closure`: `xNarrSet_renClosureInj`
+     for the first component's set, `closedRed_renClosureInj_iff` for the reduct, and
+     `xNarr_renClosureInj`/`xLevelSum_renClosureInj` for `Context-1`'s `hdisc`, whose premise is
+     read at the step's rule set.
+   * The **fourth component** goes through `exists_matcher_context₂_renClosureInj` and
+     `exists_matcher_context₁_renClosureInj`, which this finding had already built.
+   * The three bounds that count the step's **rule** — the dag a phase adds
+     (`ncard_xStSys_le_of_phase_renClosureInj`), the levels it adds
+     (`xLevelSum_le_narrowing_renClosureInj`) and the variables it imports
+     (`ncard_varFinset_le_xStRules_renClosureInj`, `ncard_varFinset_union_le_xStRules_renClosureInj`)
+     — are applied at the **singleton** rule set holding the fresh copy. That is all those
+     statements ask of a rule set: each uses `R` for the membership of the one rule it reads and for
+     the `xStRules R` of its bound, so at `{copy}` the bound is the copy's own dag, and
+     `xStRules_singleton` plus `ncard_subterms_le_xStRules_of_mem_renClosureInj` turn it back into
+     `|ℛ|_st`. The new fact behind that last step is a general one the development lacked: **a
+     renaming puts no node a term does not have** — every node of `tρ` is the image of a node of `t`,
+     the second half of `Term.subterms_subst` collapsing because a renaming's values are variables
+     and a variable of `t` is already a node of it (`subterms_subst_of_isRen`,
+     `ncard_subterms_subst_of_isRen`, `Preliminaires/RuleRenaming.lean`). Injectivity is not asked:
+     a renaming that collapses two variables only shortens the list.
+
+   Two statements were generalised rather than wrapped, both because they read the rule and the
+   measure in one breath: `xSecrSet_narrowing_subset` and `xLevelSum_le_narrowing` take the step's
+   rule set as a second parameter `R'` — `hRmem` and the `xStRules R'` of their conclusion — while
+   `xSecrSet`, `xNarrSet` and `xLevelSum` stay at `ℛ`. Their old call sites read them at `R' := ℛ`.
 
    The successors are nevertheless finite **up to renaming**, and the reason is exactly the thesis'
    "modulo renommage". The equivalence the cover is stated at is `XRenEq (xResvdSet ℛ₀ Z)`, and

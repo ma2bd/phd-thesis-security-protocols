@@ -1807,8 +1807,8 @@ def XStdTermPhase (R R₀ : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
 
 /-- **Such a phase extends a standard derivation**, which is the half of the two that soundness and
 completeness speak of. -/
-theorem XStdTermPhase.toStdStar {Γ Δ Λ : XSystem S α ι} (h : XStdStar R Γ Δ)
-    (hph : XStdTermPhase R R Z i Δ Λ) : XStdStar R Γ Λ := by
+theorem XStdTermPhase.toStdStar {R₀ : Rules S α} {Γ Δ Λ : XSystem S α ι} (h : XStdStar R Γ Δ)
+    (hph : XStdTermPhase R R₀ Z i Δ Λ) : XStdStar R Γ Λ := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, -, -, -⟩ := hph
   exact h.phase hpre hstep hrun hres hdisc
 
@@ -1819,8 +1819,8 @@ theorem xTermPhase_of_stdTermPhase {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
   exact xTermPhase_of_side i hside hok hpre hstep hrun hres hdisc hconv hstop
 
 /-- **The invariants travel across it**, so a derivation made of such phases stays inside them. -/
-theorem XSysOk.stdTermPhase {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
-    (hph : XStdTermPhase R R Z i Δ Λ) : XSysOk Λ := by
+theorem XSysOk.stdTermPhase {R₀ : Rules S α} {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
+    (hph : XStdTermPhase R R₀ Z i Δ Λ) : XSysOk Λ := by
   obtain ⟨Θ, Λ₁, -, hstep, hrun, -, hdisc, -, -, -⟩ := hph
   exact ((hok.mainStep hstep).preStar hrun).discardStar hdisc
 

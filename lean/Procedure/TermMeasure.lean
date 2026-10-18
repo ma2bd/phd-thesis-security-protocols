@@ -336,6 +336,43 @@ theorem mem_xStRules_of_isProperSubterm_lhs {p : Rule S α} (hp : p ∈ R) {q : 
     (h : IsProperSubterm q.2 p.lhs) : q ∈ xStRules R :=
   Set.mem_biUnion hp (Or.inl (mem_subterms_of_subOrSelf (SubOrSelf.proper h)))
 
+/-- **`st(ℛ)` counts a fresh copy of a rule too**: the nodes of a renamed rule are the images of
+the rule's own under the renaming (`subterms_subst_of_isRen`), so there are no more of them than
+`st(ℛ)` has — which is what lets §4.5's and §4.6's per-phase bounds stay at the finite `ℛ` while
+the step fires at a copy taken from the closure (`PLAN-CH4.md`'s finding 144). Injectivity is not
+asked: a renaming that collapses two variables only shortens the list. -/
+theorem ncard_subterms_le_xStRules_of_mem_renClosure (hR : R.Finite) {p : Rule S α}
+    (hp : p ∈ renClosure R) :
+    (Term.subterms p.lhs ∪ Term.subterms p.rhs).ncard ≤ (xStRules R).ncard := by
+  classical
+  obtain ⟨l, r, ρ, hmem, hren, hl, hr⟩ := hp
+  have hfin : (Term.subterms l ∪ Term.subterms r).Finite :=
+    (Term.subterms_finite l).union (Term.subterms_finite r)
+  have hsub : Term.subterms p.lhs ∪ Term.subterms p.rhs ⊆
+      (fun w : STerm S α => (⟨w.1, w.2.subst ρ⟩ : STerm S α)) ''
+        (Term.subterms l ∪ Term.subterms r) := by
+    rw [hl, hr]
+    exact Set.union_subset
+      ((subterms_subst_of_isRen hren l).trans (Set.image_mono Set.subset_union_left))
+      ((subterms_subst_of_isRen hren r).trans (Set.image_mono Set.subset_union_right))
+  refine le_trans (Set.ncard_le_ncard hsub (hfin.image _)) ?_
+  exact le_trans (Set.ncard_image_le hfin)
+    (Set.ncard_le_ncard (fun w hw => Set.mem_biUnion hmem hw) (xStRules_finite hR))
+
+/-- **The same at the injective closure**, which is the set the rules' membership premises are read
+in. -/
+theorem ncard_subterms_le_xStRules_of_mem_renClosureInj [DecidableEq (Sigma α)] (hR : R.Finite)
+    {p : Rule S α} (hp : p ∈ renClosureInj R) :
+    (Term.subterms p.lhs ∪ Term.subterms p.rhs).ncard ≤ (xStRules R).ncard :=
+  ncard_subterms_le_xStRules_of_mem_renClosure hR (renClosureInj_subset_renClosure hp)
+
+/-- **And `st(ℛ)` of a single rule is the rule's own nodes**, which is how the per-phase bounds are
+read at the copy the step fires at: the generic statement is applied at the singleton rule set, and
+this equation turns its bound into the copy's dag. -/
+theorem xStRules_singleton (p : Rule S α) :
+    xStRules ({p} : Rules S α) = Term.subterms p.lhs ∪ Term.subterms p.rhs := by
+  rw [xStRules, Set.biUnion_singleton]
+
 end StRules
 
 section Nmatch

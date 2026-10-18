@@ -61,6 +61,30 @@ theorem varFinset_subset_of_isProperSubterm [DecidableEq (Sigma α)] {τ τ' : S
     rw [Term.varFinset_app]
     exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, ih hp⟩
 
+/-- **A renaming puts no node a term does not have**: every node of `tρ` is the image of a node of
+`t`. Substituting in general adds the dags of the values put at the variables
+(`Term.subterms_subst`); a renaming's values are variables, and a variable of `t` is already a node
+of `t`, so the second half of that inclusion collapses into the first. -/
+theorem subterms_subst_of_isRen {ρ : Subst S α α} (hρ : IsRen ρ)
+    {τ : S.Srt} (t : Term S α τ) :
+    (t.subst ρ).subterms ⊆
+      (fun p : (υ : S.Srt) × Term S α υ => (⟨p.1, p.2.subst ρ⟩ : (υ : S.Srt) × Term S α υ)) ''
+        t.subterms := by
+  classical
+  refine (Term.subterms_subst t ρ).trans (Set.union_subset subset_rfl ?_)
+  refine Set.iUnion₂_subset fun p hp => ?_
+  obtain ⟨y, hy⟩ := hρ p.1 p.2
+  rw [hy, Term.subterms_var]
+  exact Set.singleton_subset_iff.mpr
+    ⟨⟨p.1, Term.var p.2⟩, Term.var_mem_subterms (Finset.mem_coe.mp hp),
+      by simp only [Term.subst_var, hy]⟩
+
+/-- **So a renaming does not enlarge the dag.** -/
+theorem ncard_subterms_subst_of_isRen {ρ : Subst S α α} (hρ : IsRen ρ)
+    {τ : S.Srt} (t : Term S α τ) : (t.subst ρ).subterms.ncard ≤ t.subterms.ncard :=
+  le_trans (Set.ncard_le_ncard (subterms_subst_of_isRen hρ t) ((Term.subterms_finite t).image _))
+    (Set.ncard_image_le (Term.subterms_finite t))
+
 /-! ## The renaming closure -/
 
 /-- **The fresh rules issued from `R`**: every renaming of every rule of `R`. The thesis' rules

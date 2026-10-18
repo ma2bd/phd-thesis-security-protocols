@@ -610,9 +610,15 @@ What is **not** done, and why.
   a solution admits a resolved system reachable from it by a standard derivation the enumerators
   make** (`XStdEnum`). `henum` is gone.
 
-  What is left of completeness is the bound on a standard derivation's *length*, which is
-  finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the
-  statement to aim for stays `Satisfiable → ∃ n, search n … = true`.
+  What is left of completeness is the bound on a standard derivation's *length* — what makes
+  `depth` and `phases` **functions of the input** rather than the existentials `search_complete`
+  reports. Finding 120's size bound was the half of it that was blocked and is now proved, at the
+  procedure's own derivations (layer 8); what it does not give is the count of phases, which asks
+  besides that every component of §4.5's measure be bounded along the derivation — the size bounds
+  `narr`, `c` and `ℓ`, the frame and the unresolved variables are read along the way, `qadd` and
+  `sar` are not yet — and then counts a strictly decreasing sequence of `ℕ⁷` inside a box. So
+  `false` still means *not found*, never *unsatisfiable*, and what is proved stays
+  `Satisfiable → ∃ depth phases, search depth phases … = true`.
 * **The `Fail` verdict.** `Fail` answers `none`, so it is a verdict rather than a step, and the
   search does not use it yet: a system where `stepFail` fires has no solution, which is the one
   negative answer available before completeness.
@@ -1658,6 +1664,23 @@ instantiation and rewriting never splitting a node in two.
   `P = (card(Φ₀)+σ+1)|ℛ|_st` and `Q = nres(Σ₀) + ((σ+1)P+σ)|ℛ|_st + |ℛ|_st`. Every quantity is read
   at the input system and at `ℛ`, and the only hypotheses left are the four arithmetic ones naming
   `B`, `σ`, `P` and `Q`. **Layer 8 is closed.**
+
+**Step 4, done (18 October 2026): read the whole chain at the derivations the procedure makes.**
+(P) was proved of `XStdTermStar`, whose phases took their rules in `ℛ` *itself* — and §4.1's rules
+ask the rule's variables to be fresh for the system (`XMainStep`'s `hlfresh`), so a fixed finite
+`ℛ` is a restricted class of derivation and not the chapter's. The decoupling finding 144 made for
+`prop:terminaison` is now made for the size side too: the chain's own relations — `XTermPhaseAt`,
+`XTermRunP`, `XTermSeg`, `XTermRunS`, `XStdTermStar` — read their step at `renClosureInj ℛ` and
+every quantity at the finite `ℛ`, so `ncard_xStSys_le_closed_of_stdTermStar` keeps its statement
+and applies to a derivation of the procedure. Three mechanisms carry it and no proof was redone:
+the measure-side reads are the equalities `section Closure` already proves
+(`xNarrSet_renClosureInj`, `xLevelSum_renClosureInj`, `closedRed_renClosureInj_iff`); the fourth
+component goes through the `exists_matcher_context₂/₁_renClosureInj` finding 144 left ready; and
+the three bounds that count the step's *rule* — the dag it adds, the levels it adds, the variables
+it imports — are applied at the **singleton** rule set holding the copy, which is all those
+statements ask of a rule set, with `xStRules_singleton` and
+`ncard_subterms_le_xStRules_of_mem_renClosureInj` turning the copy's own dag back into `|ℛ|_st`: a
+renaming puts no node a rule does not have (`subterms_subst_of_isRen`).
 
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs
