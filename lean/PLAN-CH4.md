@@ -194,9 +194,9 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~51,700 lines, no `sorry`, axioms `[propext, Classical.choice,
-Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
-unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
+`Procedure/` (seventy-two files, ~99,200 lines, no `sorry`, axioms `[propext, Classical.choice,
+Quot.sound]`), plus `Preliminaires/Unification.lean` (~1,900 lines) for §2.2's first-order
+unification. `Compute/` and `Tool/` are the executable's, and `PLAN-TOOL.md` is their map. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
 facts) on another, so the two sequences interleave.
 
