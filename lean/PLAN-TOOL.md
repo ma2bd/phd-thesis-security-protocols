@@ -1682,6 +1682,16 @@ statements ask of a rule set, with `xStRules_singleton` and
 `ncard_subterms_le_xStRules_of_mem_renClosureInj` turning the copy's own dag back into `|ℛ|_st`: a
 renaming puts no node a rule does not have (`subterms_subst_of_isRen`).
 
+With that, **`prop:resume`'s first clause is assembled** (`exists_xSatBy_bounded`,
+`Procedure/Resume.lean`): the bound reads along a standard derivation
+(`ncard_xStSys_le_closed_of_stdStar_renClosureInj`, the plank's opening `Discard` run lowering every
+quantity it names), the witness half reads at the injective closure
+(`exists_xSatBy_small_renClosureInj`), and the two compose into a solution whose dag is bounded by
+an explicit polynomial in the input's own. None of this is on the tool's critical path — §4.6 is
+the complexity section and the verdicts rest on §4.1–§4.5 — but it is what the chapter's own
+`prop:resume` claims, and the bound is now evaluated rather than left at the system the derivation
+reaches.
+
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs
 is semantic, a minimal attack with a non-protocol subterm replaced by a constant, and bounds the

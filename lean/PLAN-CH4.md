@@ -373,11 +373,15 @@ What §4.5 and §4.6 still owe, in dependency order:
   and then phases of the chain's relation, and that run lowers every quantity the bound names while
   leaving `k₀` alone, so the hypotheses and the conclusion both travel across it — what is assumed
   of the derivation is the four conditions of the next bullet, exactly as for
-  `prop:terminaison`(1). So `prop:resume`'s second condition has its bound, and its first clause
-  owes only the composition: `exists_xSatBy_small` returns the system the derivation reaches, and
-  it is stated over `renClosure ℛ` where the bound is read over `renClosureInj ℛ`, so the two meet
-  once that half is restated at the injective closure — which `exists_resolved_of_initial_renClosureInj`
-  already provides for its own first step. What the wide reading still
+  `prop:terminaison`(1). **And `prop:resume`'s first clause is assembled** the same day
+  (`exists_xSatBy_bounded`, `Procedure/Resume.lean`): the witness half was factored over the
+  derivation (`exists_xSatBy_small_of_derivation`, which asks of its rule set only that it sit
+  inside `renClosure ℛ`) and so reads at the injective closure too
+  (`exists_xSatBy_small_renClosureInj`, over `exists_resolved_of_initial_renClosureInj`), where the
+  bound is read — so a satisfiable initial system has a solution whose assignment uses only the
+  alphabet the clause allows and whose dag is at most the explicit polynomial in the input's own,
+  plus one vertex per variable read. `prop:resume`'s second condition has its bound too; what it
+  still owes is `prop:syst_resolus`(2)'s backward half, which is the last bullet. What the wide reading still
   lacks is the *sharp* form — `lem:term_princ`'s second conclusion, which the narrow proof reads
   through `XStBut` — so it pays one `|ℛ|_st` per phase rather than per size-raising phase, which
   the polynomial absorbs.

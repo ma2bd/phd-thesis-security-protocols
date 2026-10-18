@@ -340,36 +340,29 @@ that has a solution has one whose **assignment**
   records). The last step is `prop:terminaison`'s second clause, which is not proved
   (`PLAN-CH4.md`'s finding 120), which is why the system reached is returned rather than the bound
   evaluated. -/
-theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
-    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
-    (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
-    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
-    (hconf : Confluent R) (hterm : Terminating R)
-    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
-      ∀ y : α υ, l' ≠ Term.var y)
+theorem exists_xSatBy_small_of_derivation [Subsingleton ι] [Nonempty S.Srt] {R' : Rules S α}
+    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {Λ : XSystem S α ι}
+    (hinf : FreeConstsInfinite E) (hclo : R' ⊆ renClosure R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
-    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
-    (hsol : Sol E Γ₀ θ) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Λ : XSystem S α ι),
-      RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosure R) true rc lv (ofCSystem Γ₀) ∧
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hder : XStdStar R' (ofCSystemW W Γ₀) Λ) (hres : XResolved E R' Λ) :
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (ofCSystem Γ₀) ∧ XSatBy E R' true rc lv (ofCSystem Γ₀) ∧
       (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
         xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0)) ∧
-      XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧
       ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
         (xLvSt lv V i).ncard ≤ (xStSys Λ i).ncard + V.ncard := by
   classical
   have : Fintype ι := Fintype.ofFinite ι
-  -- the derivation the completeness theorem builds, and the system it reaches
-  obtain ⟨Λ, -, -, hder, hres, -, -⟩ :=
-    exists_resolved_of_initial_renClosure i₀ hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
-  have hRfree' : ∀ p ∈ renClosure R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f := by
+  have hRfree' : ∀ p ∈ R', ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f := by
     intro p hp f hf
-    obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure hp hf
+    obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure (hclo hp) hf
     exact hRfree q hq f hfq
   -- the invariants travel, so §4.1.1's construction applies at the system reached
-  have hd : XTransStar (renClosure R) (ofCSystemW W Γ₀) Λ := hder.toTransStar
+  have hd : XTransStar R' (ofCSystemW W Γ₀) Λ := hder.toTransStar
   have hwfΛ : XSysWF Λ := xSysWF_of_derivation' (xSysWF_ofCSystemW hW hwf)
     (xNpsOk_ofCSystemW Γ₀) hd
   have hσΛ : XSigmaOk Λ := xSigmaOk_of_derivation' (xSysWF_ofCSystemW hW hwf)
@@ -391,7 +384,7 @@ theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
       exact Or.inr (Or.inr ⟨hc.pub υ y, hc.arity υ y⟩)
     · rcases xOpsFrom_of_derivation hd h' with h'' | ⟨rule, hrule, hfr⟩
       · exact Or.inl (xValOccursOp_ofCSystemW h'')
-      · obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure hrule hfr
+      · obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure (hclo hrule) hfr
         exact Or.inr (Or.inl ⟨q, hq, hfq⟩)
   -- and the solution read back at the constraints' own names
   have hpar' : ∀ p ∈ csPars Γ₀, (canonFrom hc.rc₀ hc.lv₀ Λ).1 p.1 p.2 = Term.var p.2 := by
@@ -404,16 +397,87 @@ theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     intro p hp
     rw [hrcdef]
     simp only [hp, ite_true]
-  refine ⟨rc, (canonFrom hc.rc₀ hc.lv₀ Λ).2, Λ,
-    fun p hp => hpar p (by rwa [xPars_ofCSystem] at hp), ?_, hsym, hder,
+  refine ⟨rc, (canonFrom hc.rc₀ hc.lv₀ Λ).2,
+    fun p hp => hpar p (by rwa [xPars_ofCSystem] at hp), ?_, hsym,
     fun V hV i => le_trans (ncard_xLvSt_canonFrom_le hσΛ hc i hV)
       (Nat.add_le_add_right (Set.ncard_le_ncard (xStSol_subset_xStSys Λ i)
         (xStSys_finite Λ i)) _)⟩
   refine xSatBy_ofCSystem_of_W (W := W) (fun τ x hx => ?_) hpar hpar' ?_
   · rw [hrcdef]
     simp only [ite_eq_right (fun hc' => absurd hx (hwf.csPars_disjoint _ hc'))]
-  · exact ((xReach_of_derivation' (conv_of_mem_renClosure hRE) (xReach_ofCSystemW hwf) hd).sound
-      _ _ hrcΛ hsatΛ.weaken)
+  · exact ((xReach_of_derivation' (fun p hp => conv_of_mem_renClosure hRE p (hclo hp))
+      (xReach_ofCSystemW hwf) hd).sound _ _ hrcΛ hsatΛ.weaken)
+
+/-- **`prop:resume`'s first clause, bar `prop:terminaison`'s second clause.** An initial system
+that has a solution has one whose **assignment**
+
+* uses only symbols the system or the rewrite rules have, together with public constants — the ones
+  §4.1.1's construction invents for the variables the derivation leaves unconstrained, which are
+  moreover free in `E` (`FreshConsts.back_free`); this is the clause's third condition, read at the
+  assignment because at the recipes it is false;
+* has a **dag no larger than that of the system the derivation reaches**, plus one vertex per
+  variable read — which is the clause's second condition as far as the thesis' own chain
+  `|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st ≤ f(|Σ|¹_st)` (procedure.tex:7513–7517) carries it. The
+  first two steps are `ncard_xLvSt_canonFrom_le` and `xStSol_subset_xStSys`, read at the size §4.5
+  actually defines (and this is the one place the thesis *uses* the fact that `|Σ|¹_st` counts the
+  records). The last step is `prop:terminaison`'s second clause, which is why the system reached is
+  returned rather than the bound evaluated — `Procedure/Resume.lean` evaluates it. -/
+theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
+    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+    (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hsol : Sol E Γ₀ θ) :
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Λ : XSystem S α ι),
+      RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosure R) true rc lv (ofCSystem Γ₀) ∧
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧
+      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
+        (xLvSt lv V i).ncard ≤ (xStSys Λ i).ncard + V.ncard := by
+  have : Fintype ι := Fintype.ofFinite ι
+  obtain ⟨Λ, -, -, hder, hres, -, -⟩ :=
+    exists_resolved_of_initial_renClosure i₀ hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+  obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
+    exists_xSatBy_small_of_derivation hinf subset_rfl hRE hRfree hW hwf hder hres
+  exact ⟨rc, lv, Λ, hrc, hsat, hsym, hder, hsize⟩
+
+/-- **The same at the injective closure**, which is the rule set §4.5's statements read a step's
+rule in — so this is the half of `prop:resume`'s first clause that composes with hypothesis (P)
+(`Procedure/Resume.lean`). The construction is the one above, read at a derivation of
+`exists_resolved_of_initial_renClosureInj` instead. -/
+theorem exists_xSatBy_small_renClosureInj [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
+    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+    (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hsol : Sol E Γ₀ θ) :
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Λ : XSystem S α ι),
+      RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosureInj R) true rc lv (ofCSystem Γ₀) ∧
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧
+      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
+        (xLvSt lv V i).ncard ≤ (xStSys Λ i).ncard + V.ncard := by
+  have : Fintype ι := Fintype.ofFinite ι
+  obtain ⟨Λ, -, -, hder, hres, -, -⟩ :=
+    exists_resolved_of_initial_renClosureInj i₀ hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+  obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
+    exists_xSatBy_small_of_derivation hinf renClosureInj_subset_renClosure hRE hRfree hW hwf
+      hder hres
+  exact ⟨rc, lv, Λ, hrc, hsat, hsym, hder, hsize⟩
 
 /-- **The alphabet half on its own**, which is how `prop:resume`'s third condition reads without
 the size bookkeeping. -/

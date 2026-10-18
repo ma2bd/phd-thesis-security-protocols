@@ -60,11 +60,11 @@ import Procedure.TermPrinc
 import Procedure.ClosureCover
 import Procedure.TermSize
 import Procedure.TermRefine
-import Procedure.Resume
 import Procedure.SecrPub
 import Procedure.Symbols
 import Procedure.Criterion
 import Procedure.Inclusion
 import Procedure.Backward
 import Procedure.Travel
+import Procedure.Resume
 import Procedure.Contract

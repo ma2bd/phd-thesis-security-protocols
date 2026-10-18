@@ -1,5 +1,6 @@
 import Procedure.TermRefine
 import Procedure.ClosureCover
+import Procedure.Travel
 
 /-!
 # §4.6's size bound at a standard derivation (`prop:resume`, the first clause's last link)
@@ -106,6 +107,75 @@ theorem ncard_xStSys_le_closed_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinit
       ≤ (xNarr R Γ i + ((σ + 1) * (P + Q + P * (xStRules R).ncard) + σ))
         * (xStRules R).ncard := Nat.mul_le_mul_right _ (by omega)
   omega
+
+/-! ## `prop:resume`'s first clause, with the bound evaluated
+
+`Procedure/Criterion.lean`'s `exists_xSatBy_small_renClosureInj` is the clause with its last link
+left open: a satisfiable initial system has a solution whose assignment uses only the alphabet the
+clause allows and whose dag is at most that of **the system the derivation reaches**, plus one
+vertex per variable read. The bound above says what that system's dag is, so the two compose into
+the clause as the thesis states it — a bound read at the input alone.
+-/
+
+/-- **`prop:resume`'s first clause.** An initial constraint system that has a solution has one
+whose assignment uses only symbols the system or the rewrite rules have together with public
+constants, and whose **dag is bounded by an explicit polynomial in the input's own dag**:
+
+```
+|var¹(Σ₀)λ|_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)·(P + Q + P·|ℛ|_st) + σ)·|ℛ|_st + card(var¹(Σ₀))
+```
+
+with `σ`, `B`, `P` and `Q` as (P) has them, every quantity read at the encoding of the input system
+and at `ℛ`. The last summand is the thesis' own "plus one vertex per variable read": the
+construction gives each variable the derivation leaves unconstrained a constant of its own.
+
+What is assumed besides the chapter's hypotheses on `ℛ` is what `prop:terminaison`(1) assumes of a
+derivation — §4.1's reservations along each phase, the stopping condition, what the two `Context`
+rules owe and that no phase takes `Discard` as its main rule — quantified over the phases any
+standard derivation from the encoding may take, and the four arithmetic hypotheses that name the
+polynomial's pieces. -/
+theorem exists_xSatBy_bounded [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    {E : Rules S α} {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+    {B σ P Q : ℕ} (hR : R.Finite)
+    (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι,
+      XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Δ → XPreResolved Δ →
+      XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+        XCtxSideOwed (renClosureInj R) i₀ Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+    (hB : ((xStRules R).ncard + 2 * xNarr R (ofCSystemW W Γ₀) i₀) * (nPars (ofCSystemW W Γ₀) + 1)
+      ≤ B)
+    (hσ : xNarr R (ofCSystemW W Γ₀) i₀ + cCount (ofCSystemW W Γ₀)
+      + xLevelSum R (ofCSystemW W Γ₀) + xNarr R (ofCSystemW W Γ₀) i₀ * B ≤ σ)
+    (hPb : (xKnowSize (ofCSystemW W Γ₀) + σ + 1) * (xStRules R).ncard ≤ P)
+    (hQb : xNres (ofCSystemW W Γ₀) + ((σ + 1) * P + σ) * (xStRules R).ncard
+      + (xStRules R).ncard ≤ Q)
+    (hsol : Sol E Γ₀ θ) :
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosureInj R) true rc lv (ofCSystem Γ₀) ∧
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
+        (xLvSt lv V i).ncard ≤ (xStSys (ofCSystemW W Γ₀) i₀).ncard
+          + (xNarr R (ofCSystemW W Γ₀) i₀
+              + ((σ + 1) * (P + Q + P * (xStRules R).ncard) + σ)) * (xStRules R).ncard
+          + V.ncard := by
+  obtain ⟨rc, lv, Λ, hrc, hsat, hsym, hder, hsize⟩ :=
+    exists_xSatBy_small_renClosureInj i₀ hinf hsub hRE hER hconf hterm hRvar hRfree hcst hW hwf
+      hsol
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV i => ?_⟩
+  obtain rfl : i = i₀ := Subsingleton.elim i i₀
+  refine le_trans (hsize V hV i) (Nat.add_le_add_right ?_ _)
+  exact ncard_xStSys_le_closed_of_stdStar_renClosureInj i hR hsub
+    (xSysOk_ofCSystemW hW hwf) hph hder hB hσ hPb hQb
 
 end Resume
 
