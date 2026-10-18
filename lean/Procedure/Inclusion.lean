@@ -2034,7 +2034,15 @@ invariant's third component asks more than the rule gives (finding 158).
 
 /-- **What the travel owes at a step.** Both clauses are conditions on *this* step: the first says
 the rule a `Discard` retires carried a value `Φ^𝒩` keeps, the second asks the invariant outright at
-a `Context-2` step's target, which is where its third component fails. -/
+a `Context-2` step's target, which is where its third component fails.
+
+Neither is an invariant, and the first is outright **false** in general (`PLAN-CH4.md`'s finding
+168): an initial system carries no `norm` item, so `XNormBased` collapses there to "closed and
+reduced", and a frame publishing one non-ground value twice — `w₁ ▷ enc(x,k); w₂ ▷ enc(x,k)` —
+admits a `Discard` of the second rule at `w₁` whose retired value is neither. So the two clauses are
+one open end: what the criterion needs is not `XNormBased` of the derived value but that **some**
+value the frame derives the closed side to be normal *under the solution* (finding 159), and the
+restatement is what would discharge both. -/
 structure XEqnsVisOwed (R : Rules S α) (Γ Δ : XSystem S α ι) : Prop where
   /-- `Discard`: the retired rule's value is one `Φ^𝒩` keeps. -/
   disc : ∀ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (M N : Term S α τ) (t : Val S α ι τ),

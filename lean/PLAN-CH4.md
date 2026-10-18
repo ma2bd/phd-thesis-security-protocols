@@ -9103,6 +9103,34 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    make the first clause unconditional — the thesis' claim that a satisfiable system has a small
    solution, with nothing assumed beyond the chapter's hypotheses on `ℛ`.
 
+168. **`XEqnsVis`'s third clause is not merely unproved at `Discard` — it is false, and for the
+   reason finding 159 gives: `XNormBased` is the wrong demand.** Finding 154 left the clause as a
+   side condition ("the rule `Discard` retires is a rule of `Φ^𝒩`") and called it owed. It is not
+   owed; it fails at the first `Discard` of a perfectly ordinary input.
+
+   **Why.** `xNormVals Γ` is read off the `norm` items alone, and the encoding of an initial system
+   adds none: `ofItem (pub w t) = [pub w, know (var w) t]`. So at an initial system `𝒩 = ∅`, and
+   `XNormBased R Γ t` collapses to its second disjunct — `t` closed and `R`-reduced. A frame may
+   perfectly well publish a value that is neither: chapter 3's frames are read over the protocol's
+   variables, which is the whole point of a constraint system.
+
+   **The counterexample.** Take `Σ₀ = w₁ ▷ enc(x,k); w₂ ▷ enc(x,k)` — the same non-ground value
+   published twice. `Discard` applies to the second rule at the recipe `w₁`: the rest of the system
+   derives `enc(x,k)` by `w₁` (`hded` at the fact), `w₁` is a legal recipe of the prefix (`hN`), and
+   `w₁ ⪯ w₂` (`hprec`, `w₁` coming first). The step records `w₁ ⋈ w₂` and the clause asks
+   `XNormBased ℛ Σ enc(x,k)`, which is false: the value is not closed and `st(𝒩)` is empty. So
+   `XEqnsVis` itself fails at that target, and `XEqnsVisOwed.disc` cannot be discharged in general.
+
+   **What it means.** The two clauses of `XEqnsVisOwed` are one open end, not two: at `Discard` as
+   at `Context-2`, what fails is the *syntactic* third clause, and finding 159 already says what the
+   criterion actually needs — that **some** value the frame derives the closed side to be normal
+   **under the solution**. Under a solution the counterexample is harmless (`enc(xλ,k)` is normal
+   whenever `λ`'s own values are), and the two transfers from the syntactic clause to the semantic
+   one are already proved (`xDed_inst_of_xFactsSyn`, `normal_isubst_of_normBased`), so what the
+   restatement costs is the ten shapes re-proved at the semantic demand — with `XNormBased` kept as
+   the sufficient condition eight of them supply. That is the shape to aim for, and it is the only
+   thing between `xEqnsVis_of_transStar` and `prop:syst_resolus`(2)'s forward half.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
