@@ -1726,6 +1726,16 @@ finds** (`ncard_xStSys_le_of_decideSys_found`). For the *construction's* derivat
 waits on the covering reporting the derivation's own cut, which the construction knows because it
 moved the step to the zone end (6d).
 
+**So `prop:resume`'s first clause is proved at the tool, unconditionally** (`Tool/Decide.lean`):
+(P) bounds the dag of the system a positive verdict exhibits
+(`ncard_xStSys_le_of_decideTool`), §4.1.1's construction there is a solution of the input whose dag
+is at most that plus a vertex per variable read (`small_sol_of_decideTool`), and with what `unsat`
+means (6b) the two halves give the clause with no verdict in the statement and **nothing assumed of
+any derivation** — a satisfiable input has a solution whose assignment uses only the alphabet the
+clause allows and whose dag is bounded by an explicit polynomial
+(`exists_small_sol_of_sol`). What is left of §4.6 is the same statement for the *chapter's* own
+derivations rather than the enumerators', which is the two routes above.
+
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs
 is semantic, a minimal attack with a non-protocol subterm replaced by a constant, and bounds the

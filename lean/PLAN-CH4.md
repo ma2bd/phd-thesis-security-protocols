@@ -380,7 +380,14 @@ What §4.5 and §4.6 still owe, in dependency order:
   (`exists_xSatBy_small_renClosureInj`, over `exists_resolved_of_initial_renClosureInj`), where the
   bound is read — so a satisfiable initial system has a solution whose assignment uses only the
   alphabet the clause allows and whose dag is at most the explicit polynomial in the input's own,
-  plus one vertex per variable read. `prop:resume`'s second condition has its bound too; what it
+  plus one vertex per variable read. **And unconditionally at the tool** (`Tool/Decide.lean`,
+  finding 167): the search's own phases are phases the count reads, so the verdict carries the run
+  (`decideSys_foundT`), (P) bounds what it exhibits (`ncard_xStSys_le_of_decideTool`), the witness
+  half reads there (`small_sol_of_decideTool`) and with what `unsat` means the clause holds with no
+  verdict in the statement and nothing assumed of any derivation — a satisfiable input has a
+  solution bounded by the explicit polynomial (`exists_small_sol_of_sol`). What is left of the
+  clause is the same statement for the *chapter's* derivations rather than the enumerators', which
+  finding 167's two routes would give. `prop:resume`'s second condition has its bound too; what it
   still owes is `prop:syst_resolus`(2)'s backward half, which is the last bullet. What the wide reading still
   lacks is the *sharp* form — `lem:term_princ`'s second conclusion, which the narrow proof reads
   through `XStBut` — so it pays one `|ℛ|_st` per phase rather than per size-raising phase, which

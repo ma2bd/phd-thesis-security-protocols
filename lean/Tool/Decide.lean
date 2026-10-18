@@ -1,4 +1,5 @@
 import Compute.Decide
+import Compute.Size
 import Compute.Prune
 import Tool.Encode
 
@@ -233,6 +234,90 @@ theorem canonSol_spec_decideTool {R₀ : List (Rule sig var)}
   obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
   exact hRfree q (RuleList.mem_toRules.mp hq) f hfq
 
+/-! ## And the witness is small (`prop:resume`'s first clause, at the tool)
+
+The verdict carries its derivation as §4.6's count reads it, so hypothesis (P) bounds the dag of the
+system it exhibits by an explicit polynomial in the input's own
+(`ncard_xStSys_le_of_decideSys_found`); and §4.1.1's construction at that system is a solution of
+the input whose dag is at most that one plus a vertex per variable read
+(`exists_xSatBy_small_of_derivation`). Composed, they are `prop:resume`'s first clause at what the
+tool answers — with nothing assumed of the derivation, the search's own phases being the ones the
+count reads.
+-/
+
+/-- **(P) at the system the tool exhibits**: the four hypotheses are the arithmetic namings of
+`ncard_xStSys_le_closed_of_stdTermStar`, read at the encoding of the input and at the input's
+rules. -/
+theorem ncard_xStSys_le_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
+    {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true} {B σ P Q : ℕ}
+    {Λ : XSystem sig var Unit} (h : decideTool R₀ Γ₀ hwf hsub = .found Λ)
+    (hB : ((xStRules (RuleList.toRules R₀)).ncard
+        + 2 * xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default)
+      * (nPars (ofCSystemW (Wof Γ₀) Γ₀) + 1) ≤ B)
+    (hσ : xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
+        + cCount (ofCSystemW (Wof Γ₀) Γ₀) + xLevelSum (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀)
+        + xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default * B ≤ σ)
+    (hPb : (xKnowSize (ofCSystemW (Wof Γ₀) Γ₀) + σ + 1)
+      * (xStRules (RuleList.toRules R₀)).ncard ≤ P)
+    (hQb : xNres (ofCSystemW (Wof Γ₀) Γ₀)
+        + ((σ + 1) * P + σ) * (xStRules (RuleList.toRules R₀)).ncard
+        + (xStRules (RuleList.toRules R₀)).ncard ≤ Q) :
+    (xStSys Λ default).ncard ≤ (xStSys (ofCSystemW (Wof Γ₀) Γ₀) default).ncard
+      + (xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
+          + ((σ + 1) * (P + Q + P * (xStRules (RuleList.toRules R₀)).ncard) + σ))
+        * (xStRules (RuleList.toRules R₀)).ncard := by
+  let _ : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
+  rw [decideTool] at h
+  exact ncard_xStSys_le_of_decideSys_found _ _ _ _ _ _ _ h hB hσ hPb hQb
+
+/-- **`prop:resume`'s first clause at the tool**: a positive verdict comes with a solution of the
+input whose assignment uses only symbols the system or the rules have together with public
+constants, and whose **dag is bounded by an explicit polynomial in the encoding's own**. Nothing is
+assumed of any derivation: the search walks the enumerators' own steps, and those are the phases
+§4.6's count reads. -/
+theorem small_sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
+    {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true} {B σ P Q : ℕ}
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules R₀) f)
+    {Λ : XSystem sig var Unit} (h : decideTool R₀ Γ₀ hwf hsub = .found Λ)
+    (hB : ((xStRules (RuleList.toRules R₀)).ncard
+        + 2 * xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default)
+      * (nPars (ofCSystemW (Wof Γ₀) Γ₀) + 1) ≤ B)
+    (hσ : xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
+        + cCount (ofCSystemW (Wof Γ₀) Γ₀) + xLevelSum (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀)
+        + xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default * B ≤ σ)
+    (hPb : (xKnowSize (ofCSystemW (Wof Γ₀) Γ₀) + σ + 1)
+      * (xStRules (RuleList.toRules R₀)).ncard ≤ P)
+    (hQb : xNres (ofCSystemW (Wof Γ₀) Γ₀)
+        + ((σ + 1) * P + σ) * (xStRules (RuleList.toRules R₀)).ncard
+        + (xStRules (RuleList.toRules R₀)).ncard ≤ Q) :
+    ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+      RcOk rc (ofCSystem Γ₀) ∧
+      XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true rc lv
+        (ofCSystem Γ₀) ∧
+      (∀ f : sig.Op, (∃ (τ : sig.Srt) (x : var τ) (i : Unit), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ sig.arity f = 0)) ∧
+      ∀ V : Set (Sigma var), V.Finite →
+        (xLvSt lv V default).ncard ≤ (xStSys (ofCSystemW (Wof Γ₀) Γ₀) default).ncard
+          + (xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
+              + ((σ + 1) * (P + Q + P * (xStRules (RuleList.toRules R₀)).ncard) + σ))
+            * (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+  obtain ⟨hder, hres⟩ := good_of_decideTool hconf h
+  have hRfree' : ∀ p ∈ RuleList.toRules R₀, ∀ f,
+      Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f :=
+    fun p hp f hf => hRfree p (RuleList.mem_toRules.mp hp) f hf
+  obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
+    exists_xSatBy_small_of_derivation (E := RuleList.toRules R₀) (R := RuleList.toRules R₀)
+      (freeConstsInfinite_sig hpc) renClosureInj_subset_renClosure
+      (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem (RuleList.mem_toRules.mp hp)))
+      hRfree' (wfresh_Wof Γ₀) (sysWF_of_test hwf) hder hres
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV default) ?_⟩
+  exact Nat.add_le_add_right (ncard_xStSys_le_of_decideTool h hB hσ hPb hQb) _
+
 /-! ## And the negative verdict
 
 `unsat` says the system has **no** solution. A solution would give, by Proposition 4.30 at the
@@ -262,5 +347,57 @@ theorem not_sol_of_decideTool_unsat {R₀ : List (Rule sig var)}
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) (sysWF_of_test hwf) hsol
   rw [decideTool] at h
   exact decideSys_unsat _ hvars hconf _ _ _ _ _ h hstd hres
+
+/-! ## And the two halves together: a satisfiable system has a small solution
+
+`prop:resume`'s first clause, with no verdict in the statement and nothing assumed of any
+derivation: the decision answers one of two things, `unsat` says the system has none
+(`not_sol_of_decideTool_unsat`), so a system that has a solution is answered `found`, and there the
+witness is the bounded one above. The hypotheses are the chapter's own on `ℛ` — confluence, the
+subterm property (tested), left sides that are no variables, right sides' variables among the left
+sides', no free symbol of the theory in the rules, none of §3.1.1's public constants in them — and
+the four arithmetic namings of the polynomial.
+-/
+
+/-- **`prop:resume`'s first clause, unconditionally**: a satisfiable input has a solution whose
+assignment uses only symbols the system or the rules have together with public constants, and whose
+dag is bounded by an explicit polynomial in the encoding's own. -/
+theorem exists_small_sol_of_sol {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
+    {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true} {B σ P Q : ℕ}
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules R₀) f)
+    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
+      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
+    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ)
+    (hB : ((xStRules (RuleList.toRules R₀)).ncard
+        + 2 * xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default)
+      * (nPars (ofCSystemW (Wof Γ₀) Γ₀) + 1) ≤ B)
+    (hσ : xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
+        + cCount (ofCSystemW (Wof Γ₀) Γ₀) + xLevelSum (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀)
+        + xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default * B ≤ σ)
+    (hPb : (xKnowSize (ofCSystemW (Wof Γ₀) Γ₀) + σ + 1)
+      * (xStRules (RuleList.toRules R₀)).ncard ≤ P)
+    (hQb : xNres (ofCSystemW (Wof Γ₀) Γ₀)
+        + ((σ + 1) * P + σ) * (xStRules (RuleList.toRules R₀)).ncard
+        + (xStRules (RuleList.toRules R₀)).ncard ≤ Q) :
+    ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+      RcOk rc (ofCSystem Γ₀) ∧
+      XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true rc lv
+        (ofCSystem Γ₀) ∧
+      (∀ f : sig.Op, (∃ (τ : sig.Srt) (x : var τ) (i : Unit), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ sig.arity f = 0)) ∧
+      ∀ V : Set (Sigma var), V.Finite →
+        (xLvSt lv V default).ncard ≤ (xStSys (ofCSystemW (Wof Γ₀) Γ₀) default).ncard
+          + (xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
+              + ((σ + 1) * (P + Q + P * (xStRules (RuleList.toRules R₀)).ncard) + σ))
+            * (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+  rcases hv : decideTool R₀ Γ₀ hwf hsub with Λ | _
+  · exact small_sol_of_decideTool hconf hpc hRfree hv hB hσ hPb hQb
+  · exact absurd hsol (not_sol_of_decideTool_unsat hconf hRvar hvars hv)
 
 end Tool
