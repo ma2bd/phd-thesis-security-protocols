@@ -1774,7 +1774,7 @@ propositions below, all of them earlier in the chapter.
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
 | terminates | `prop:terminaison`(1) at a computable measure (`measT`), the oracle by Prop 2.8 (`mu`) and the unifier by §2.2's measure — **done** | §4.5 · §2.2 |
 | prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
-| and the witness is **small** | `prop:resume`(1): hypothesis (P) at the system the verdict exhibits and §4.1.1's construction there — **done** (`small_sol_of_decideTool`; with what `unsat` means, `exists_small_sol_of_sol`, and at any signature `Compute.exists_small_sol_of_sol_enum`) | §4.6 |
+| and the witness is **small** | `prop:resume`(1): hypothesis (P) at the system the verdict exhibits and §4.1.1's construction there — **done** (`small_sol_of_decideTool`; with what `unsat` means, `exists_small_sol_of_sol`, and at any signature `Compute.exists_small_sol_of_sol_enum`), and with the polynomial **given** rather than named, a polynomial in the input's size alone (`exists_small_sol_of_sol_poly`, finding 170, pinned) | §4.6 |
 | answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half (`Tool/Equiv.lean`, `Tool/Refute.lean`) and the **including** half (`Tool/Include.lean`), layer 7 | §4.1 |
 
 `sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and

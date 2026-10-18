@@ -272,4 +272,33 @@ default + ((σ + 1) * (P + Q + P * (Procedure.xStRules (Compute.RuleList.toRules
 #guard_msgs (whitespace := lax) in
 #check @exists_small_sol_of_sol
 
+/-! ### And with the polynomial given
+
+The four arithmetic hypotheses are what stood between the clause above and `prop:resume`(1) as the
+thesis states it — "la taille DAG de `λ|var¹(Σ)` est bornée par un polynôme en `|Σ|` (ne dépendant
+que de `ℛ`)". They are now discharged from the size of the input, so the statement names one
+polynomial and no quantity of the measure. This pin is what keeps it that way.
+-/
+
+/--
+info: @exists_small_sol_of_sol_poly : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ :
+Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : Compute.subtermPropertyTest
+R₀ = true}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) → (∀ p ∈ R₀, ∀ (i : ℕ),
+¬Preliminaires.Occurs (Op.pc i) p.lhs ∧ ¬Preliminaires.Occurs (Op.pc i) p.rhs) → (∀ p ∈ R₀, ∀ (f :
+sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
+(Compute.RuleList.toRules R₀) f) → (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ), ⟨υ, (l,
+r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) → (∀ p ∈ R₀,
+p.rhs.varFinset ⊆ p.lhs.varFinset) → (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
+∃ rc lv, Procedure.RcOk rc (Procedure.ofCSystem Γ₀) ∧ Procedure.XSatBy (Compute.RuleList.toRules
+R₀) (Preliminaires.renClosureInj (Compute.RuleList.toRules R₀)) true rc lv (Procedure.ofCSystem Γ₀)
+∧ (∀ (f : sig.Op), (∃ τ x i, Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f
+(Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈ Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨
+Preliminaires.Occurs f rule.rhs) ∨ Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ ∀ (V : Set (Sigma
+var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound (Procedure.xSize
+(Procedure.ofCSystemW (Wof Γ₀) Γ₀) default) (Procedure.xStRules (Compute.RuleList.toRules
+R₀)).ncard + V.ncard
+-/
+#guard_msgs (whitespace := lax) in
+#check @exists_small_sol_of_sol_poly
+
 end Tool

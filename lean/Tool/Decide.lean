@@ -400,4 +400,64 @@ theorem exists_small_sol_of_sol {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
   · exact small_sol_of_decideTool hconf hpc hRfree hv hB hσ hPb hQb
   · exact absurd hsol (not_sol_of_decideTool_unsat hconf hRvar hvars hv)
 
+/-- **And with the polynomial given**, which is `prop:resume`'s first clause as the thesis states
+it: a satisfiable input has a solution whose assignment uses only the alphabet the clause allows and
+whose dag is at most `resumeBound |Σ| |ℛ|_st` plus one vertex per variable read — a polynomial in
+the input's size whose coefficients depend on `ℛ` only through `|ℛ|_st`. The four arithmetic
+hypotheses above are each a bound of `Procedure/Resume.lean`'s own section, so nothing of the
+polynomial is left to the caller. -/
+theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
+    {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules R₀) f)
+    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
+      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
+    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
+    ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+      RcOk rc (ofCSystem Γ₀) ∧
+      XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true rc lv
+        (ofCSystem Γ₀) ∧
+      (∀ f : sig.Op, (∃ (τ : sig.Srt) (x : var τ) (i : Unit), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ sig.arity f = 0)) ∧
+      ∀ V : Set (Sigma var), V.Finite →
+        (xLvSt lv V default).ncard
+          ≤ resumeBound (xSize (ofCSystemW (Wof Γ₀) Γ₀) default)
+              (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+  set Γ := ofCSystemW (Wof Γ₀) Γ₀ with hΓ
+  set R := RuleList.toRules R₀ with hR
+  set n := xSize Γ (default : Unit) with hn
+  set r := (xStRules R).ncard with hr
+  have hnarr : xNarr R Γ default ≤ n := xNarr_le_xSize Γ default
+  have hpars : nPars Γ ≤ n := nPars_le_xSize Γ default
+  have hc : cCount Γ ≤ n := cCount_le_xSize Γ default
+  have hknow : xKnowSize Γ ≤ n := xKnowSize_le_xSize Γ default
+  have hnres : xNres Γ ≤ n := xNres_le_xSize Γ default
+  have hlev : xLevelSum R Γ ≤ (n + 1) * n := xLevelSum_le_xSize Γ default
+  have hB : (r + 2 * xNarr R Γ default) * (nPars Γ + 1) ≤ resumeB n r :=
+    Nat.mul_le_mul (by omega) (by omega)
+  have hσ : xNarr R Γ default + cCount Γ + xLevelSum R Γ + xNarr R Γ default * resumeB n r
+      ≤ resumeSigma n r := by
+    rw [resumeSigma]
+    exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hnarr hc) hlev)
+      (Nat.mul_le_mul_right _ hnarr)
+  have hPb : (xKnowSize Γ + resumeSigma n r + 1) * r ≤ resumeP n r :=
+    Nat.mul_le_mul_right _ (by omega)
+  have hQb : xNres Γ + ((resumeSigma n r + 1) * resumeP n r + resumeSigma n r) * r + r
+      ≤ resumeQ n r := by
+    rw [resumeQ]
+    omega
+  obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
+    exists_small_sol_of_sol (hwf := hwf) (hsub := hsub) hconf hpc hRfree hRvar hvars hsol
+      hB hσ hPb hQb
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV) ?_⟩
+  rw [resumeBound]
+  exact Nat.add_le_add_right
+    (Nat.add_le_add (ncard_xStSys_le_xSize Γ default) (Nat.mul_le_mul_right _
+      (Nat.add_le_add_right hnarr _))) _
+
 end Tool

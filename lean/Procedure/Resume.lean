@@ -334,4 +334,189 @@ theorem exists_xSatBy_bounded [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)
 
 end Resume
 
+/-! ## The quantities the bound names, at the size of the system
+
+`prop:resume`(1) asks the witness' dag to be bounded by **a polynomial in `|Σ|`** depending only on
+`ℛ`, and what `exists_xSatBy_bounded` delivers is a bound in six quantities of the input. The thesis
+closes the gap where it defines them (procedure.tex:6320–6440), bounding each by the system's own
+size: `narr(Σ) ≤ |Σ|¹_st`, `cfun(Σ) ≤ (|Σ|¹_st)²`, `ℓ(Σ) ≤ (k₀+1)|Σ|¹_st`, `nres(Σ) ≤ |Σ|¹_st`. In
+this encoding a system is a **list**, so the counts of items — `cfun`, `k₀`, `card(Φ^𝒩)` — are
+bounded by its length rather than by the dag, which is both easier and sharper; the dag bounds the
+two set-cardinalities.
+-/
+
+section Size
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
+
+/-- **`|Σ|`, as much of it as the bound reads.** The thesis' size (procedure.tex:6249) is
+`|Σ|¹_st + |Σ|²_st + 2card(Φ) + 2card(Ψ) + 2card(𝒞) + card(𝒩) + card(var(Σ))`: the first-order dag,
+the second-order one, two vertices for each environment rule, equation and constraint, one for each
+normalisation condition and one for each variable. Here the first-order dag is read at the index the
+count is read at, every item is charged two — which is at least what the thesis charges it — and the
+variables are the ones `nres` counts. Dropping `|Σ|²_st` makes this **at most** the thesis' `|Σ|`,
+which is the direction a bound stated in it has to go. -/
+noncomputable def xSize (Γ : XSystem S α ι) (i : ι) : ℕ :=
+  (xStSys Γ i).ncard + 2 * Γ.length + (xNresSet Γ).ncard
+
+omit [Kinds S] [Subsingleton ι] [Finite ι] in
+/-- The dag is part of the size. -/
+theorem ncard_xStSys_le_xSize (Γ : XSystem S α ι) (i : ι) :
+    (xStSys Γ i).ncard ≤ xSize Γ i := by
+  rw [xSize]; omega
+
+omit [Kinds S] [Subsingleton ι] [Finite ι] in
+/-- **`narr(Σ) ≤ |Σ|¹_st`**: a narrowable term is a node of the system. -/
+theorem xNarr_le_xSize (Γ : XSystem S α ι) (i : ι) : xNarr R Γ i ≤ xSize Γ i :=
+  le_trans (le_trans (xNarr_le_ncard_xSt Γ i)
+    (Set.ncard_le_ncard (xSt_subset_xStSys Γ i) (xStSys_finite Γ i)))
+    (ncard_xStSys_le_xSize Γ i)
+
+omit [Kinds S] [Subsingleton ι] [Finite ι] in
+/-- **`cfun(Σ) ≤ |Σ|`**: an equality constraint is an item, and the thesis' size charges two
+vertices for each. -/
+theorem cCount_le_xSize (Γ : XSystem S α ι) (i : ι) : cCount Γ ≤ xSize Γ i := by
+  have h := List.countP_le_length (l := Γ) (p := XItem.isEq)
+  rw [xSize, cCount]
+  omega
+
+omit [Kinds S] [Subsingleton ι] [Finite ι] in
+/-- **`card(Φ^𝒩) ≤ |Σ|`**, by the same count. -/
+theorem xKnowSize_le_xSize (Γ : XSystem S α ι) (i : ι) : xKnowSize Γ ≤ xSize Γ i := by
+  have h := List.countP_le_length (l := Γ) (p := XItem.isKnow)
+  rw [xSize, xKnowSize]
+  omega
+
+omit [Kinds S] [Subsingleton ι] [Finite ι] in
+/-- **`k₀ ≤ |Σ|`**: the arity of the test pair is the number of parameters, each published by an
+item of its own. -/
+theorem nPars_le_xSize (Γ : XSystem S α ι) (i : ι) : nPars Γ ≤ xSize Γ i := by
+  have h : nPars Γ ≤ Γ.length := by
+    rw [nPars]
+    exact le_trans (List.length_filter_le _ _) le_rfl
+  rw [xSize]
+  omega
+
+omit [Kinds S] [Subsingleton ι] [Finite ι] in
+/-- **`nres(Σ) ≤ |Σ|`**: the variables of `Φ` and `𝒞` are variables of the system, which the
+thesis' size counts one by one. -/
+theorem xNres_le_xSize (Γ : XSystem S α ι) (i : ι) : xNres Γ ≤ xSize Γ i := by
+  rw [xSize, xNres]
+  omega
+
+omit [Finite ι] in
+/-- **A secret is a node of the system**: it is a strict subterm of the value of one of the
+system's own environment rules, and at one index there is only the one. -/
+theorem xSecrSet_subset_xStSys (Γ : XSystem S α ι) (i : ι) : xSecrSet R Γ ⊆ xStSys Γ i := by
+  rintro ⟨τ, t⟩ ⟨τ₀, M₀, t₀, hrule, ⟨i', hsub⟩, -, -⟩
+  obtain rfl : i' = i := Subsingleton.elim i' i
+  have hmem : (⟨τ₀, t₀⟩ : (ν : S.Srt) × Val S α ι ν) ∈ Γ.flatMap XItem.sysVals :=
+    List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩
+  exact Set.mem_biUnion hmem (mem_subterms_of_isProperSubterm hsub)
+
+/-- **`ℓ(Σ) ≤ (k₀+1)|Σ|¹_st`**, which in the size is `(|Σ|+1)|Σ|`: a secret's level is at most
+`k₀+1` (`xLevel_le`) and the secrets are nodes of the system. -/
+theorem xLevelSum_le_xSize (Γ : XSystem S α ι) (i : ι) :
+    xLevelSum R Γ ≤ (xSize Γ i + 1) * xSize Γ i := by
+  classical
+  have hfin := xSecrSet_finite (R := R) Γ
+  have hsum : xLevelSum R Γ ≤ (xSecrSet R Γ).ncard * (nPars Γ + 1) := by
+    rw [xLevelSum, finsum_mem_eq_finite_toFinset_sum _ hfin,
+      Set.ncard_eq_toFinset_card _ hfin, ← smul_eq_mul]
+    exact Finset.sum_le_card_nsmul _ _ _ fun q _ => xLevel_le Γ q
+  have hcard : (xSecrSet R Γ).ncard ≤ xSize Γ i :=
+    le_trans (Set.ncard_le_ncard (xSecrSet_subset_xStSys Γ i) (xStSys_finite Γ i))
+      (ncard_xStSys_le_xSize Γ i)
+  refine le_trans hsum ?_
+  rw [Nat.mul_comm]
+  exact Nat.mul_le_mul (Nat.succ_le_succ (nPars_le_xSize Γ i)) hcard
+
+/-! ### And the bound as one polynomial in the size
+
+With every quantity bounded by the size, (P)'s four namings can be *given* rather than assumed, and
+what comes out is `prop:resume`(1) as the thesis states it: a polynomial in `|Σ|` whose coefficients
+depend on `ℛ` only through `|ℛ|_st`.
+-/
+
+/-- `B`, the rise one phase may add to the global level, at the size. -/
+def resumeB (n r : ℕ) : ℕ := (r + 2 * n) * (n + 1)
+
+/-- `σ`, the number of phases, at the size. -/
+def resumeSigma (n r : ℕ) : ℕ := n + n + (n + 1) * n + n * resumeB n r
+
+/-- `P`, the rules a phase may add, at the size. -/
+def resumeP (n r : ℕ) : ℕ := (n + resumeSigma n r + 1) * r
+
+/-- `Q`, the steps of a pre-resolution run, at the size. -/
+def resumeQ (n r : ℕ) : ℕ :=
+  n + ((resumeSigma n r + 1) * resumeP n r + resumeSigma n r) * r + r
+
+/-- **§4.6's polynomial.** `|Σ|¹_st + (narr + ((σ+1)(P + Q + P|ℛ|_st) + σ))·|ℛ|_st` with every
+quantity read at the size: a polynomial in `n = |Σ|` and `r = |ℛ|_st`, of degree six in `n`. -/
+def resumeBound (n r : ℕ) : ℕ :=
+  n + (n + ((resumeSigma n r + 1) * (resumeP n r + resumeQ n r + resumeP n r * r)
+    + resumeSigma n r)) * r
+
+/-- **`prop:resume`'s first clause with the polynomial given.** A satisfiable initial system has a
+solution whose assignment uses only the alphabet the clause allows and whose dag is at most
+`resumeBound |Σ| |ℛ|_st`, plus one vertex per variable read — a polynomial in the input's size whose
+coefficients depend on `ℛ` only through `|ℛ|_st`, which is what the thesis' "borné par un polynôme
+en `|Σ|` (ne dépendant que de `ℛ`)" asks. The four arithmetic hypotheses are gone: each is the
+corresponding bound of this section. -/
+theorem exists_xSatBy_poly [Nonempty S.Srt] [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    {E : Rules S α} {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+    (hR : R.Finite) (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι,
+      XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Δ → XPreResolved Δ →
+      XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
+      XCtxSideOwedW (renClosureInj R) i₀ Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+    (hsol : Sol E Γ₀ θ) :
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosureInj R) true rc lv (ofCSystem Γ₀) ∧
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
+        (xLvSt lv V i).ncard
+          ≤ resumeBound (xSize (ofCSystemW W Γ₀) i₀) (xStRules R).ncard + V.ncard := by
+  set Γ := ofCSystemW W Γ₀ with hΓ
+  set n := xSize Γ i₀ with hn
+  set r := (xStRules R).ncard with hr
+  have hnarr : xNarr R Γ i₀ ≤ n := xNarr_le_xSize Γ i₀
+  have hpars : nPars Γ ≤ n := nPars_le_xSize Γ i₀
+  have hc : cCount Γ ≤ n := cCount_le_xSize Γ i₀
+  have hknow : xKnowSize Γ ≤ n := xKnowSize_le_xSize Γ i₀
+  have hnres : xNres Γ ≤ n := xNres_le_xSize Γ i₀
+  have hlev : xLevelSum R Γ ≤ (n + 1) * n := xLevelSum_le_xSize Γ i₀
+  have hB : (r + 2 * xNarr R Γ i₀) * (nPars Γ + 1) ≤ resumeB n r :=
+    Nat.mul_le_mul (by omega) (by omega)
+  have hσ : xNarr R Γ i₀ + cCount Γ + xLevelSum R Γ + xNarr R Γ i₀ * resumeB n r
+      ≤ resumeSigma n r := by
+    rw [resumeSigma]
+    exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hnarr hc) hlev)
+      (Nat.mul_le_mul_right _ hnarr)
+  have hPb : (xKnowSize Γ + resumeSigma n r + 1) * r ≤ resumeP n r :=
+    Nat.mul_le_mul_right _ (by omega)
+  have hQb : xNres Γ + ((resumeSigma n r + 1) * resumeP n r + resumeSigma n r) * r + r
+      ≤ resumeQ n r := by
+    rw [resumeQ]
+    omega
+  obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
+    exists_xSatBy_bounded i₀ hR hinf hsub hRE hER hconf hterm hRvar hRfree hcst hW hwf hph
+      hB hσ hPb hQb hsol
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV i => le_trans (hsize V hV i) ?_⟩
+  rw [resumeBound]
+  exact Nat.add_le_add_right
+    (Nat.add_le_add (ncard_xStSys_le_xSize Γ i₀) (Nat.mul_le_mul_right _
+      (Nat.add_le_add_right hnarr _))) _
+
+end Size
+
 end Procedure

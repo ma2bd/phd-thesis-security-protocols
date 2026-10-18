@@ -196,6 +196,66 @@ theorem exists_small_sol_of_sol_enum [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : 
     (xSysOk_ofCSystemW hW hwf) ?_ (xParFreePub_ofCSystemW Γ₀) hstd hB hσ hPb hQb) _
   exact xTotStratSys_ofCSystemW (xSysOk_ofCSystemW hW hwf).wf
 
+omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] [Fintype ι] in
+/-- **`prop:resume`'s first clause at any signature, with the polynomial given.** The four
+arithmetic hypotheses of the statement above are discharged by the size bounds of
+`Procedure/Resume.lean`, so what is left is the clause as the thesis states it: a satisfiable
+initial system has a solution whose assignment uses only the alphabet the clause allows and whose
+dag is at most `resumeBound |Σ| |ℛ|_st` plus one vertex per variable read — **a polynomial in the
+input's size whose coefficients depend on `ℛ` only through `|ℛ|_st`**, and nothing assumed of any
+derivation. -/
+theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : S.Srt, α τ → α τ}
+    {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+    (hinf : FreeConstsInfinite E) (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsubt : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hRfree : ∀ p ∈ R₀.toRules, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hsol : Sol E Γ₀ θ) :
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (ofCSystem Γ₀) ∧
+      XSatBy E (renClosureInj R₀.toRules) true rc lv (ofCSystem Γ₀) ∧
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R₀.toRules, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      ∀ V : Set (Sigma α), V.Finite →
+        (xLvSt lv V i₀).ncard
+          ≤ resumeBound (xSize (ofCSystemW W Γ₀) i₀) (xStRules R₀.toRules).ncard + V.ncard := by
+  set Γ := ofCSystemW W Γ₀ with hΓ
+  set n := xSize Γ i₀ with hn
+  set r := (xStRules R₀.toRules).ncard with hr
+  have hnarr : xNarr R₀.toRules Γ i₀ ≤ n := xNarr_le_xSize Γ i₀
+  have hpars : nPars Γ ≤ n := nPars_le_xSize Γ i₀
+  have hc : cCount Γ ≤ n := cCount_le_xSize Γ i₀
+  have hknow : xKnowSize Γ ≤ n := xKnowSize_le_xSize Γ i₀
+  have hnres : xNres Γ ≤ n := xNres_le_xSize Γ i₀
+  have hlev : xLevelSum R₀.toRules Γ ≤ (n + 1) * n := xLevelSum_le_xSize Γ i₀
+  have hB : (r + 2 * xNarr R₀.toRules Γ i₀) * (nPars Γ + 1) ≤ resumeB n r :=
+    Nat.mul_le_mul (by omega) (by omega)
+  have hσ : xNarr R₀.toRules Γ i₀ + cCount Γ + xLevelSum R₀.toRules Γ
+      + xNarr R₀.toRules Γ i₀ * resumeB n r ≤ resumeSigma n r := by
+    rw [resumeSigma]
+    exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hnarr hc) hlev)
+      (Nat.mul_le_mul_right _ hnarr)
+  have hPb : (xKnowSize Γ + resumeSigma n r + 1) * r ≤ resumeP n r :=
+    Nat.mul_le_mul_right _ (by omega)
+  have hQb : xNres Γ + ((resumeSigma n r + 1) * resumeP n r + resumeSigma n r) * r + r
+      ≤ resumeQ n r := by
+    rw [resumeQ]
+    omega
+  obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
+    exists_small_sol_of_sol_enum i₀ hinf hvarsR hsubt hRE hER hconf hRvar hRfree hcst hW hwf hsol
+      hB hσ hPb hQb
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV) ?_⟩
+  rw [resumeBound]
+  exact Nat.add_le_add_right
+    (Nat.add_le_add (ncard_xStSys_le_xSize Γ i₀) (Nat.mul_le_mul_right _
+      (Nat.add_le_add_right hnarr _))) _
+
 end StdEnum
 
 /-! ## Hypothesis (P) at the system the decision finds

@@ -380,7 +380,10 @@ What §4.5 and §4.6 still owe, in dependency order:
   (`exists_xSatBy_small_renClosureInj`, over `exists_resolved_of_initial_renClosureInj`), where the
   bound is read — so a satisfiable initial system has a solution whose assignment uses only the
   alphabet the clause allows and whose dag is at most the explicit polynomial in the input's own,
-  plus one vertex per variable read. **And unconditionally at the tool** (`Tool/Decide.lean`,
+  plus one vertex per variable read. **And the polynomial is now one in `|Σ|`** (finding 170): the
+  six quantities the bound names are each bounded by the input's size, so the four arithmetic
+  hypotheses are discharged and what the statement names is a single polynomial in the size and
+  `|ℛ|_st` (`resumeBound`, `exists_xSatBy_poly`). **And unconditionally at the tool** (`Tool/Decide.lean`,
   finding 167): the search's own phases are phases the count reads, so the verdict carries the run
   (`decideSys_foundT`), (P) bounds what it exhibits (`ncard_xStSys_le_of_decideTool`), the witness
   half reads there (`small_sol_of_decideTool`) and with what `unsat` means the clause holds with no
@@ -456,7 +459,9 @@ What §4.5 and §4.6 still owe, in dependency order:
 standard** and `Σ'` **initial, standard and positive**, with `θ₀, λ₀` the canonical solution
 `prop:syst_resolus`(1) builds from `Σ`,
 
-* **(1)** some `θ` has `θ ⊨ Σ` and `θ ⊭ Σ'`;
+* **(1)** some `θ` has `θ ⊨ Σ₀` and `θ ⊭ Σ'` — read at the *initial* `Σ₀` in the direction that
+  exhibits it and at `Σ` in the direction that assumes it, which is the asymmetry the thesis'
+  statement has and finding 169 restored;
 * **(2)** if `θ₀ ⊨ Σ'` then some equation `∀β. M ⋈ N` of `Ψ` has `M[Φ'λ₀'] ≠_E N[Φ'λ₀']`, where
   `λ₀'` is the first-order solution `θ₀` determines at `Σ'`;
 
@@ -494,8 +499,9 @@ part a Lean development cannot state without a machine model.
    corrections to the forms were needed first and are all recorded: the disjunction has to be
    closed under the rules (finding 145, **done** — seven readings, made free by the frame), forms
    (b) and (c) have to list the normalisation condition `Constrain` leaves on the test's surviving
-   variable (finding 146, **done** — with the obligation it puts on the witness, `hAnorm`, carried
-   by `prop:syst_resolus`(2)'s forward half), and the clause has to tolerate the items `Constrain`
+   variable (finding 146, **done** — the obligation it puts on a witness at `Σ`, `hAnorm`, being
+   what finding 169 shows the chapter's half does not take on), and the clause has to tolerate the
+   items `Constrain`
    leaves that no form lists (finding 147, **done** — `XItem.IsTestSpent`, which is what makes the
    disjunction closed with nothing carried beside it).
 
@@ -9190,6 +9196,35 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    behind the stronger reading, and the statement of what that reading would cost. Neither is on the
    chapter's critical path, and finding 168's false clause is a symptom of the target, not a gap in
    §4.6.
+
+170. **`prop:resume`(1) claims a polynomial in `|Σ|`, and what the development had was a bound in
+   six quantities of the measure. The step between them is four inequalities the thesis states where
+   it defines them.** The clause asks the witness' dag to be "bornée par un polynôme en `|Σ|` (ne
+   dépendant que de `ℛ`)"; `exists_small_sol_of_sol_enum` bounds it in `narr`, `cfun`, `ℓ`,
+   `card(Φ^𝒩)`, `nres` and `k₀`, with four arithmetic hypotheses naming `B`, `σ`, `P` and `Q`. At
+   procedure.tex:6320–6440 each quantity is defined and bounded at once: `narr(Σ) ≤ |Σ|¹_st`,
+   `cfun(Σ) ≤ (|Σ|¹_st)²`, `ℓ(Σ) ≤ (k₀+1)|Σ|¹_st`, `nres(Σ) ≤ |Σ|¹_st` (and
+   `nmatch(Σ) ≤ |Σ|¹_st|ℛ|_st`, which the bound's hypotheses never name).
+
+   **In this encoding three of the six are sharper and all six are easy**, because a system is a
+   *list*: `cfun`, `card(Φ^𝒩)` and `k₀` count **items**, so `List.countP_le_length` bounds them by
+   the list's length — which the thesis' size charges two vertices for each of — rather than by the
+   square of the dag; `narr` and the secrets are sets of nodes, bounded by the dag
+   (`xNarr_le_ncard_xSt` through `xSt ⊆ xStSys`, and `xSecrSet_subset_xStSys`, a secret being a
+   strict subterm of one of the system's own rule values — at one index, which `Subsingleton ι`
+   supplies); and `nres` is in the size by definition. `xSize` is the part of the thesis' `|Σ|` these
+   read, the dag at the index plus two per item plus one per variable, and dropping `|Σ|²_st` makes
+   it **at most** `|Σ|` — the direction a bound stated in it has to go.
+
+   **Acted on.** `Procedure/Resume.lean` has `xSize`, the six bounds, and `resumeB`, `resumeSigma`,
+   `resumeP`, `resumeQ`, `resumeBound`: (P)'s four namings and the bound itself read at the size, a
+   polynomial of degree six in `n = |Σ|` in which `|ℛ|_st` appears only as a coefficient. Three
+   statements now carry it with **no arithmetic hypothesis left** — `exists_xSatBy_poly` along a
+   derivation the construction builds, `exists_small_sol_of_sol_poly` at any signature
+   (`Compute/Size.lean`, nothing assumed of any derivation) and the same at the tool
+   (`Tool/Decide.lean`), that one pinned. So the clause is the thesis' own statement, modulo the
+   two conditions on a semantic derivation that `exists_small_sol_of_sol_poly` does not ask for at
+   all.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

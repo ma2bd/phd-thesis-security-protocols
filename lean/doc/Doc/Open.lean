@@ -25,6 +25,12 @@ the statement carries are arithmetic namings of that polynomial's pieces, each d
 
 {docstring Compute.exists_small_sol_of_sol_enum}
 
+And with the polynomial given rather than named, which is the clause as the thesis states it — the
+witness' dag bounded by a polynomial in the input's *size*, whose coefficients depend on the rewrite
+system only through the size of its own dag.
+
+{docstring Compute.exists_small_sol_of_sol_poly}
+
 The statement the bound is read on top of returns the system reached rather than evaluating the
 bound, and that is now a convenience rather than a gap.
 
