@@ -1,4 +1,5 @@
 import Compute.Decide
+import Compute.Enum
 import Procedure.Resume
 
 /-!
@@ -66,6 +67,137 @@ theorem xCtxSideOwedW_of_mainCovered₄ {R₀ : RuleList S α} (i : ι)
 
 end SideOfCovered
 
+/-! ## And at the derivations the construction builds
+
+The search's phases were the easy half: there the step *is* the enumerated one. For an `XStdEnum`
+derivation — what §4.4's construction produces (`exists_resolved_enum`) — the step is a *renaming*
+of an enumerated one, and the two halves are carried by the two planks above: the four rules that
+add no environment rule by the covering (`xTermSide_of_mainCovered₄`), and `Context-1` by what the
+step now reports (`XCtxOwed₁`, which `exists_context_step_covered` hands over with the cut it made
+its block at — finding 167's first route).
+-/
+
+section StdEnum
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α} {R₀ : RuleList S α}
+
+omit [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] in
+/-- **The invariants travel along an enumerated derivation**: the bundle, total stratification
+(Proposition 4.28, restored at the pre-resolved system by every main rule) and the parameter-free
+invariant, which every rule keeps. -/
+theorem XStdEnum.inv {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
+    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ) (h : XStdEnum E R₀ Γ Λ) :
+    XSysOk Λ ∧ XTotStratSys Λ ∧ XParFreePub (renClosureInj R₀.toRules) Λ := by
+  induction h with
+  | start hdisc =>
+    exact ⟨hok.discardStar hdisc, xTotStratSys_of_discardStar hok.wf hdisc htot,
+      hpf.discardStar hdisc⟩
+  | phase _ hopen hstep _ hrun hres hdisc ih =>
+    obtain ⟨hokΔ, htotΔ, hpfΔ⟩ := ih
+    refine ⟨((hokΔ.mainStep hstep).preStar hrun.toPreStar).discardStar hdisc, ?_, ?_⟩
+    · exact xTotStratSys_of_discardStar ((hokΔ.mainStep hstep).preStar hrun.toPreStar).wf hdisc
+        (xTotStratSys_phase hokΔ htotΔ hstep hrun.toPreStar hres)
+    · exact (((hpfΔ.mainStep hstep).preStar (hokΔ.mainStep hstep).wf
+        hrun.toPreStar).discardStar hdisc)
+  | phaseCtx₁ _ hopen hstep _ _ hrun hres hdisc ih =>
+    obtain ⟨hokΔ, htotΔ, hpfΔ⟩ := ih
+    refine ⟨((hokΔ.mainStep hstep).preStar hrun.toPreStar).discardStar hdisc.toStar, ?_, ?_⟩
+    · exact xTotStratSys_of_discardStar ((hokΔ.mainStep hstep).preStar hrun.toPreStar).wf
+        hdisc.toStar (xTotStratSys_phase hokΔ htotΔ hstep hrun.toPreStar hres)
+    · exact (((hpfΔ.mainStep hstep).preStar (hokΔ.mainStep hstep).wf
+        hrun.toPreStar).discardStar hdisc.toStar)
+
+/-- **And every phase of one is a phase §4.6's count reads**, so the derivation is an opening run
+of `Discard` and then a run of the count's own phases. -/
+theorem exists_sizePhases_of_stdEnum (i : ι) (hsubt : SubtermProperty R₀.toRules)
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
+    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ) (h : XStdEnum E R₀ Γ Λ) :
+    ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧ XStdTermStar R₀.toRules i Δ₀ Λ := by
+  induction h with
+  | start hdisc => exact ⟨_, hdisc, .refl _⟩
+  | @phase Δ Θ Λ₁ Λ hstd hopen hstep hcov hrun hres hdisc ih =>
+    obtain ⟨Δ₀, hd, hrunT⟩ := ih
+    refine ⟨Δ₀, hd, hrunT.tail ⟨Θ, Λ₁, hopen.pre, hstep, hrun.toPreStar, hres, hdisc, ?_⟩⟩
+    exact (xTermSide_of_mainCovered₄ i hsubt hcov Λ₁ Λ).toW
+  | @phaseCtx₁ Δ Θ Λ₁ Λ k hstd hopen hstep _ howed hrun hres hdisc ih =>
+    obtain ⟨Δ₀, hd, hrunT⟩ := ih
+    obtain ⟨hokΔ, htotΔ, hpfΔ⟩ := XStdEnum.inv hok htot hpf hstd
+    refine ⟨Δ₀, hd, hrunT.tail ?_⟩
+    exact xSizePhase_of_ctxOwed₁ i (List.finite_toSet R₀) howed hokΔ hopen.pre htotΔ
+      (xParFreePub_renClosureInj_iff.mp hpfΔ) hstep hrun.toPreStar hres hdisc
+
+/-- **(P) along a derivation the construction builds**, every quantity read at the input and at
+the input's rules. -/
+theorem ncard_xStSys_le_of_stdEnum (i : ι) (hsubt : SubtermProperty R₀.toRules) {B σ P Q : ℕ}
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
+    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ) (h : XStdEnum E R₀ Γ Λ)
+    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ i) * (nPars Γ + 1) ≤ B)
+    (hσ : xNarr R₀.toRules Γ i + cCount Γ + xLevelSum R₀.toRules Γ
+      + xNarr R₀.toRules Γ i * B ≤ σ)
+    (hPb : (xKnowSize Γ + σ + 1) * (xStRules R₀.toRules).ncard ≤ P)
+    (hQb : xNres Γ + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
+      + (xStRules R₀.toRules).ncard ≤ Q) :
+    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
+      + (xNarr R₀.toRules Γ i + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
+        * (xStRules R₀.toRules).ncard := by
+  obtain ⟨Δ₀, hd, hrun⟩ := exists_sizePhases_of_stdEnum i hsubt hok htot hpf h
+  exact ncard_xStSys_le_closed_of_run i (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
+
+omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] [Fintype ι] in
+/-- **`prop:resume`'s first clause, at any signature.** An initial system that has a solution has
+one whose assignment uses only symbols the system or the rules have together with public constants,
+and whose dag is bounded by an explicit polynomial in the encoding's own — with **nothing assumed
+of the derivation**: Proposition 4.30 at the enumerators' data produces one
+(`exists_resolved_enum`), its phases are the phases §4.6's count reads
+(`exists_sizePhases_of_stdEnum`), so (P) bounds the system it reaches, and §4.1.1's construction
+there is the witness (`exists_xSatBy_small_of_derivation`). -/
+theorem exists_small_sol_of_sol_enum [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : S.Srt, α τ → α τ}
+    {Γ₀ : CSystem S α ι} {θ : Subst S α α} {B σ P Q : ℕ}
+    (hinf : FreeConstsInfinite E) (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsubt : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hRfree : ∀ p ∈ R₀.toRules, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hsol : Sol E Γ₀ θ)
+    (hB : ((xStRules R₀.toRules).ncard
+        + 2 * xNarr R₀.toRules (ofCSystemW W Γ₀) i₀) * (nPars (ofCSystemW W Γ₀) + 1) ≤ B)
+    (hσ : xNarr R₀.toRules (ofCSystemW W Γ₀) i₀ + cCount (ofCSystemW W Γ₀)
+      + xLevelSum R₀.toRules (ofCSystemW W Γ₀)
+      + xNarr R₀.toRules (ofCSystemW W Γ₀) i₀ * B ≤ σ)
+    (hPb : (xKnowSize (ofCSystemW W Γ₀) + σ + 1) * (xStRules R₀.toRules).ncard ≤ P)
+    (hQb : xNres (ofCSystemW W Γ₀) + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
+      + (xStRules R₀.toRules).ncard ≤ Q) :
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (ofCSystem Γ₀) ∧
+      XSatBy E (renClosureInj R₀.toRules) true rc lv (ofCSystem Γ₀) ∧
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R₀.toRules, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      ∀ V : Set (Sigma α), V.Finite →
+        (xLvSt lv V i₀).ncard ≤ (xStSys (ofCSystemW W Γ₀) i₀).ncard
+          + (xNarr R₀.toRules (ofCSystemW W Γ₀) i₀
+              + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
+            * (xStRules R₀.toRules).ncard + V.ncard := by
+  classical
+  have : Fintype ι := Fintype.ofFinite ι
+  obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
+    exists_resolved_enum i₀ hvarsR hsubt hRE hER hconf hRvar hcst hW hwf hsol
+  obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
+    exists_xSatBy_small_of_derivation (E := E) (R := R₀.toRules) hinf
+      renClosureInj_subset_renClosure hRE hRfree hW hwf hstd.toStdStar hres
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV i₀) ?_⟩
+  refine Nat.add_le_add_right (ncard_xStSys_le_of_stdEnum i₀ hsubt
+    (xSysOk_ofCSystemW hW hwf) ?_ (xParFreePub_ofCSystemW Γ₀) hstd hB hσ hPb hQb) _
+  exact xTotStratSys_ofCSystemW (xSysOk_ofCSystemW hW hwf).wf
+
+end StdEnum
+
 /-! ## Hypothesis (P) at the system the decision finds
 
 The verdict carries its derivation as §4.6's count reads it (`decideSys_foundT`), so (P) applies to
@@ -97,25 +229,7 @@ theorem ncard_xStSys_le_of_decideSys_found (D : TermData R₀ F) (E : RuleList S
           + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
         * (xStRules R₀.toRules).ncard := by
   obtain ⟨⟨Δ₀, hd, hrun⟩, -⟩ := decideSys_foundT D E hok hav hpre htot hpf h
-  obtain ⟨hst, hnarr, hc, hl, hk, hnres, hpars⟩ :=
-    le_of_discardStar default (List.finite_toSet R₀) hok hd
-  have hmulB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Δ₀ default)
-      * (nPars Δ₀ + 1) ≤ B := by
-    refine le_trans (Nat.mul_le_mul ?_ ?_) hB
-    · exact Nat.add_le_add_left (Nat.mul_le_mul_left 2 hnarr) _
-    · exact Nat.add_le_add_right (le_of_eq hpars) 1
-  have hmulσ : xNarr R₀.toRules Δ₀ default + cCount Δ₀ + xLevelSum R₀.toRules Δ₀
-      + xNarr R₀.toRules Δ₀ default * B ≤ σ :=
-    le_trans (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hnarr (le_of_eq hc)) hl)
-      (Nat.mul_le_mul_right _ hnarr)) hσ
-  have hP' : (xKnowSize Δ₀ + σ + 1) * (xStRules R₀.toRules).ncard ≤ P :=
-    le_trans (Nat.mul_le_mul_right _ (Nat.add_le_add_right (Nat.add_le_add_right hk _) _)) hPb
-  have hQ' : xNres Δ₀ + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
-      + (xStRules R₀.toRules).ncard ≤ Q :=
-    le_trans (Nat.add_le_add_right (Nat.add_le_add_right hnres _) _) hQb
-  exact le_trans (ncard_xStSys_le_closed_of_stdTermStar default (List.finite_toSet R₀)
-    (hok.discardStar hd) hrun hmulB hmulσ hP' hQ')
-    (Nat.add_le_add hst (Nat.mul_le_mul_right _ (Nat.add_le_add_right hnarr _)))
+  exact ncard_xStSys_le_closed_of_run default (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
 
 end Found
 

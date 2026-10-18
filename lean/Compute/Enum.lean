@@ -1,6 +1,7 @@
 import Compute.Complete
 import Procedure.Complete
 import Procedure.ContextMove
+import Procedure.Resume
 
 /-!
 # The construction, making the enumerators' choices
@@ -575,7 +576,7 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
                 ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
                   rStar Δ rc' lv' (xFactsAway Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))
                     (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) Ψ u = ∅) ∧
-              ∃ k : ℕ, MainCovered₁ R₀ k Γ Δ)) ∧
+              ∃ k : ℕ, MainCovered₁ R₀ k Γ Δ ∧ XCtxOwed₁ R₀.toRules k Γ Δ)) ∧
         RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
         MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Δ := by
   subst hRR₀
@@ -740,8 +741,10 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
       exact h
     · have h := contextCov₁_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
       unfold ContextCov₁ at h
-      refine ⟨(xFrameList (Γ₁ ++ Cz)).length, ?_⟩
-      rwa [List.append_assoc] at h
+      refine ⟨(xFrameList (Γ₁ ++ Cz)).length, ?_, ?_⟩
+      · rwa [List.append_assoc] at h
+      · exact ⟨Γ₁ ++ Cz, Bz, _, _, _, d, _, _, _, _, _, _, _, (List.append_assoc _ _ _).symm, rfl,
+          rfl, hzone, hprem'⟩
     · intro p hp
       rw [← xPars_perm hperm] at hp
       exact hrc' p hp
@@ -962,11 +965,14 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
     exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
   · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
       exists_phase_of_context₁ i₀ hinv₀ hpre hopen hstep₁ hlevels havoids harity hbut haway htr
-        hrc' hsat' hlink hlt hempty₀ (MCov₁ := MainCovered₁ R₀) hcov XPreEnum.refl
+        hrc' hsat' hlink hlt hempty₀
+        (MCov₁ := fun k Δ' Θ' => MainCovered₁ R₀ k Δ' Θ' ∧ XCtxOwed₁ R₀.toRules k Δ' Θ')
+        hcov XPreEnum.refl
         (fun hs hc hr => XPreEnum.head hs hc hr)
         (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
         (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
-          XStdEnum.phaseCtx₁ (XStdEnum.start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
+          XStdEnum.phaseCtx₁ (XStdEnum.start (.refl _)) hpre' hstep' hcov'.1 hcov'.2 hrun' hres'
+            hdisc')
     exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
 
 end ContextPhase

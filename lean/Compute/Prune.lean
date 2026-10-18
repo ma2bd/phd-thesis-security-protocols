@@ -335,7 +335,7 @@ theorem exists_lit_of_xStdEnum {E : RuleList S α} {R₀ : RuleList S α}
     exact ⟨Γ₁, hΓ₁, n + 1, _,
       hlit.snoc hopen' hΘ' hΛ₁' (discardAll_complete (xDiscardStar_ren hinv₁ hdisc)),
       xRenEq_xRen_of_fix hinv₁ hfix₁ _⟩
-  | phaseCtx₁ hstd hopen _ hcov hrun hres hdisc ih =>
+  | phaseCtx₁ hstd hopen _ hcov _ hrun hres hdisc ih =>
     intro Γ₀' hren
     obtain ⟨Γ₁, hΓ₁, n, Δ', hlit, hΔ⟩ := ih hren
     have hVΔ : V ⊆ xKeep _ := hV.trans (xKeep_mono_of_xStdStar hstd.toStdStar)

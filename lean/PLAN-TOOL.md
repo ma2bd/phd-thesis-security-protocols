@@ -1733,8 +1733,12 @@ is at most that plus a vertex per variable read (`small_sol_of_decideTool`), and
 means (6b) the two halves give the clause with no verdict in the statement and **nothing assumed of
 any derivation** — a satisfiable input has a solution whose assignment uses only the alphabet the
 clause allows and whose dag is bounded by an explicit polynomial
-(`exists_small_sol_of_sol`). What is left of §4.6 is the same statement for the *chapter's* own
-derivations rather than the enumerators', which is the two routes above.
+(`exists_small_sol_of_sol`). **And the same at any signature, with no tool in it**
+(`exists_small_sol_of_sol_enum`): the construction's derivations have the count's phases too, since
+a `Context-1` step now *reports* what the count needs (`XCtxOwed₁`, handed over by
+`exists_context_step_covered` with the cut it made its block at and carried by
+`XStdEnum.phaseCtx₁`), so finding 167 is closed and §4.6's first clause rests on Proposition 4.30,
+(P) and §4.1.1's construction alone.
 
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs

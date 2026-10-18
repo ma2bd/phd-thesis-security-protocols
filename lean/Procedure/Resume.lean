@@ -1,6 +1,7 @@
 import Procedure.TermRefine
 import Procedure.ClosureCover
 import Procedure.Travel
+import Procedure.DiscardPhase
 
 /-!
 # §4.6's size bound at a standard derivation (`prop:resume`, the first clause's last link)
@@ -189,6 +190,80 @@ theorem XSizePhase.extend (i : ι) (hR : R.Finite) {Γ Δ Δ₀ : XSystem S α �
       have h2 := htail.level
       rw [xLevelSum_renClosureInj, xLevelSum_renClosureInj] at hl ⊢
       omega
+
+/-! ## What a `Context-1` step owes the count, as a report
+
+`XCtxSideOwedW` is an implication about a step, and the only way to discharge it is to hold the
+step's own data: its split of the source, the premise bundle at that split, and the position of its
+block (finding 167). A step builder *has* those, so the honest form of the obligation is a
+**report** — this is `XCtxOwed₁` — and with it the phase's reading follows from the invariants and
+the clause-(3) run alone.
+-/
+
+/-- **What a `Context-1` step reports so that §4.6's count can read its phase**: the split it was
+made at, with the block's position among the frame items, the target it produced, the zone-end
+condition on the split and the rule's premises there. -/
+def XCtxOwed₁ (R : Rules S α) (k : ℕ) (Δ Θ : XSystem S α ι) : Prop :=
+  ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+    (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
+    (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (μ : Subst S α α) (xs : List (Sigma α)),
+    Δ = Γ₁ ++ Γ₂ ∧ (xFrameList Γ₁).length = k ∧
+      Θ = xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ ∧
+      (∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) ∧
+      XContext₁Prem (renClosureInj R) Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs
+
+omit [Nonempty ι] in
+/-- **And then the phase is one the count reads.** Everything beyond the report is what travels
+along a derivation: the invariants at the source, which the discardability is proved from
+(`exists_xDiscardable_of_context₁Prem`), and the phase's own runs, the last of which respects
+clause (3) at the block's cut — the cut the report names. -/
+theorem xSizePhase_of_ctxOwed₁ (i : ι) (hR : R.Finite) {k : ℕ} {Δ Θ Λ₁ Λ : XSystem S α ι}
+    (howed : XCtxOwed₁ R k Δ Θ) (hok : XSysOk Δ) (hres : XPreResolved Δ)
+    (htot : XTotStratSys Δ) (hpf : XParFreePub R Δ)
+    (hstep : XMainStep (renClosureInj R) Δ Θ) (hrun : XPreStar Θ Λ₁)
+    (hresΛ : XPreResolved Λ₁) (hpol : XPolicyRun k Λ₁ Λ) :
+    XSizePhase (renClosureInj R) i Δ Λ := by
+  obtain ⟨Γ₁, Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, rfl, rfl, hzone, hprem⟩ := howed
+  refine ⟨_, Λ₁, hres, hstep, hrun, hresΛ, hpol.toStar, ?_⟩
+  refine xTermSideW_context₁_of_rule i d hprem.hproper hprem.hR hprem.hr hprem.hrules
+    hprem.hsame hprem.hunif hprem.hsupp hprem.hxs hprem.hqfresh
+    (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))) hprem.hmgu hprem.hμfix hpol
+    (fun hn _ hl => ?_) hzone
+  refine (exists_xDiscardable_of_context₁Prem i hR hprem hok hres htot hpf
+    (hok.mainStep hstep) hrun hresΛ hpol.toStar ?_ ?_).2
+  · rwa [xNarr_renClosureInj, xNarr_renClosureInj] at hn
+  · rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj] at hl
+
+/-- **(P) along an opening `Discard` run and then a run of the count's phases**, which is the shape
+every producer of such a derivation reports — the construction's (`exists_sizePhases_of_stdEnum`)
+and the search's (`decideSys_foundT`) alike. The run lowers every quantity the bound names and
+leaves `k₀` alone, so the four arithmetic hypotheses and the conclusion both travel across it. -/
+theorem ncard_xStSys_le_closed_of_run (i : ι) (hR : R.Finite) {B σ P Q : ℕ}
+    {Γ Δ₀ Λ : XSystem S α ι} (hok : XSysOk Γ) (hd : XDiscardStar Γ Δ₀)
+    (hrun : XStdTermStar R i Δ₀ Λ)
+    (hB : ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) ≤ B)
+    (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + xNarr R Γ i * B ≤ σ)
+    (hPb : (xKnowSize Γ + σ + 1) * (xStRules R).ncard ≤ P)
+    (hQb : xNres Γ + ((σ + 1) * P + σ) * (xStRules R).ncard + (xStRules R).ncard ≤ Q) :
+    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
+      + (xNarr R Γ i + ((σ + 1) * (P + Q + P * (xStRules R).ncard) + σ))
+        * (xStRules R).ncard := by
+  obtain ⟨hst, hnarr, hc, hl, hk, hnres, hpars⟩ := le_of_discardStar i hR hok hd
+  have hmulB : ((xStRules R).ncard + 2 * xNarr R Δ₀ i) * (nPars Δ₀ + 1) ≤ B := by
+    refine le_trans (Nat.mul_le_mul ?_ ?_) hB
+    · exact Nat.add_le_add_left (Nat.mul_le_mul_left 2 hnarr) _
+    · exact Nat.add_le_add_right (le_of_eq hpars) 1
+  have hmulσ : xNarr R Δ₀ i + cCount Δ₀ + xLevelSum R Δ₀ + xNarr R Δ₀ i * B ≤ σ :=
+    le_trans (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hnarr (le_of_eq hc)) hl)
+      (Nat.mul_le_mul_right _ hnarr)) hσ
+  have hP' : (xKnowSize Δ₀ + σ + 1) * (xStRules R).ncard ≤ P :=
+    le_trans (Nat.mul_le_mul_right _ (Nat.add_le_add_right (Nat.add_le_add_right hk _) _)) hPb
+  have hQ' : xNres Δ₀ + ((σ + 1) * P + σ) * (xStRules R).ncard + (xStRules R).ncard ≤ Q :=
+    le_trans (Nat.add_le_add_right (Nat.add_le_add_right hnres _) _) hQb
+  exact le_trans (ncard_xStSys_le_closed_of_stdTermStar i hR (hok.discardStar hd) hrun hmulB
+      hmulσ hP' hQ')
+    (Nat.add_le_add hst (Nat.mul_le_mul_right _ (Nat.add_le_add_right hnarr _)))
 
 /-! ## `prop:resume`'s first clause, with the bound evaluated
 

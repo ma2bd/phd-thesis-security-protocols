@@ -385,9 +385,12 @@ What §4.5 and §4.6 still owe, in dependency order:
   (`decideSys_foundT`), (P) bounds what it exhibits (`ncard_xStSys_le_of_decideTool`), the witness
   half reads there (`small_sol_of_decideTool`) and with what `unsat` means the clause holds with no
   verdict in the statement and nothing assumed of any derivation — a satisfiable input has a
-  solution bounded by the explicit polynomial (`exists_small_sol_of_sol`). What is left of the
-  clause is the same statement for the *chapter's* derivations rather than the enumerators', which
-  finding 167's two routes would give. `prop:resume`'s second condition has its bound too; what it
+  solution bounded by the explicit polynomial (`exists_small_sol_of_sol`). **And at any signature**
+  (`exists_small_sol_of_sol_enum`, `Compute/Size.lean`): the construction's own derivations have the
+  count's phases too, since a `Context-1` step reports what the count needs (finding 167, closed),
+  so the clause needs neither the tool nor a verdict — Proposition 4.30 at the enumerators' data
+  produces the derivation, (P) bounds the system it reaches and §4.1.1's construction there is the
+  witness. `prop:resume`'s second condition has its bound too; what it
   still owes is `prop:syst_resolus`(2)'s backward half, which is the last bullet. What the wide reading still
   lacks is the *sharp* form — `lem:term_princ`'s second conclusion, which the narrow proof reads
   through `XStBut` — so it pays one `|ℛ|_st` per phase rather than per size-raising phase, which
@@ -9051,9 +9054,21 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    hypotheses come back along the extra run by monotonicity), and a phase in front of a run is a
    run (`XStdTermStar.head`).
 
-   **What the two routes below would add** is the same for the *construction's* derivations rather
-   than the search's, which is what a statement free of the enumerators would need; neither is
-   deep:
+   **And the construction's derivations too, by the first of the two routes below**: what a
+   `Context-1` step owes the count is now a **report** rather than an implication —
+   `XCtxOwed₁ ℛ k Δ Θ`, the split the step was made at with the block's position among the frame
+   items, the target, the zone-end condition and the rule's premises there (`Procedure/Resume.lean`)
+   — and with it the phase's reading follows from the invariants that travel and the clause-(3) run
+   alone (`xSizePhase_of_ctxOwed₁`). The step builder has the report: `exists_context_step_covered`
+   already passes the premise bundle at its own split through `Cov₁` and moves the block to the zone
+   end, so it hands the report over beside the covering, `XStdEnum.phaseCtx₁` carries it, and every
+   phase of an enumerated derivation is a phase the count reads
+   (`exists_sizePhases_of_stdEnum`, the four other rules going through the covering). So **(P) holds
+   along the construction's own derivations** (`ncard_xStSys_le_of_stdEnum`) and
+   `prop:resume`'s first clause is a theorem at any signature, with nothing assumed of the
+   derivation (`exists_small_sol_of_sol_enum`, `Compute/Size.lean`). Finding 167 is closed.
+
+   **The two routes, as they were seen** — the first is the one taken:
 
    * the covering reports the **derivation's own** cut, not only the enumerator's. `MainCovered₁`
      gives `(c₁, it, Θ') ∈ stepContext₁Data R₀ Δ` — the enumerator's cut, at a zone end by

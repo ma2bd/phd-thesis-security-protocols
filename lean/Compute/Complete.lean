@@ -1,6 +1,7 @@
 import Compute.Steps
 import Compute.Search
 import Procedure.TermPrinc
+import Procedure.Resume
 
 /-!
 # The enumerators' coverings
@@ -417,6 +418,7 @@ inductive XStdEnum (E : Rules S α) (R₀ : RuleList S α) :
     phaseCtx₁ {Γ Δ Θ Λ₁ Λ : XSystem S α ι} {k : ℕ} (h : XStdEnum E R₀ Γ Δ)
       (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
       (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCovered₁ R₀ k Δ Θ)
+      (howed : XCtxOwed₁ R₀.toRules k Δ Θ)
       (hrun : XPreEnum Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XPolicyRun k Λ₁ Λ) :
       XStdEnum E R₀ Γ Λ
 
@@ -428,7 +430,7 @@ theorem XStdEnum.toStdStar {E : Rules S α} {R₀ : RuleList S α}
   | start hdisc => exact .start hdisc
   | phase _ hopen hstep _ hrun hres hdisc ih =>
     exact .phase ih hopen.pre hstep hrun.toPreStar hres hdisc
-  | phaseCtx₁ _ hopen hstep _ hrun hres hdisc ih =>
+  | phaseCtx₁ _ hopen hstep _ _ hrun hres hdisc ih =>
     exact .phase ih hopen.pre hstep hrun.toPreStar hres hdisc.toStar
 
 /-- **More `Discard` at the end**, which is how a derivation is extended by its next phase's
@@ -438,8 +440,8 @@ theorem XStdEnum.discard {E : Rules S α} {R₀ : RuleList S α} :
   | _, _, _, .start hdisc, hdisc' => .start (hdisc.trans hdisc')
   | _, _, _, .phase h hpre hstep hcov hrun hres hdisc, hdisc' =>
     .phase h hpre hstep hcov hrun hres (hdisc.trans hdisc')
-  | _, _, _, .phaseCtx₁ h hpre hstep hcov hrun hres hdisc, hdisc' =>
-    .phaseCtx₁ h hpre hstep hcov hrun hres (hdisc.trans hdisc')
+  | _, _, _, .phaseCtx₁ h hpre hstep hcov howed hrun hres hdisc, hdisc' =>
+    .phaseCtx₁ h hpre hstep hcov howed hrun hres (hdisc.trans hdisc')
 
 /-- **And two such derivations compose.** -/
 theorem XStdEnum.trans {E : Rules S α} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
@@ -448,8 +450,8 @@ theorem XStdEnum.trans {E : Rules S α} {R₀ : RuleList S α} {Γ Δ : XSystem 
   | _, .start hdisc => h.discard hdisc
   | _, .phase h' hpre hstep hcov hrun hres hdisc => .phase (h.trans h') hpre hstep hcov hrun hres
       hdisc
-  | _, .phaseCtx₁ h' hpre hstep hcov hrun hres hdisc =>
-    .phaseCtx₁ (h.trans h') hpre hstep hcov hrun hres hdisc
+  | _, .phaseCtx₁ h' hpre hstep hcov howed hrun hres hdisc =>
+    .phaseCtx₁ (h.trans h') hpre hstep hcov howed hrun hres hdisc
 
 end Enumerable
 
@@ -1995,7 +1997,7 @@ theorem stdReach_complete {E : Rules S α} {R₀ : RuleList S α} :
     refine List.mem_flatMap.mpr
       ⟨Δ', stdReach_mono_depth (Nat.le_max_left depth₀ depth₁) phases₀ hmemΔ, ?_⟩
     exact List.mem_cons_of_mem _ (phaseReach_mono_depth (Nat.le_max_right depth₀ depth₁) hmemΛ)
-  | phaseCtx₁ hstd hpres hstep hcovm hrun hres hdisc ih =>
+  | phaseCtx₁ hstd hpres hstep hcovm _ hrun hres hdisc ih =>
     intro Γ' hren
     obtain ⟨depth₀, phases₀, Δ', hmemΔ, hΔ⟩ := ih hren
     obtain ⟨depth₁, Λ', hmemΛ, hΛ⟩ :=
