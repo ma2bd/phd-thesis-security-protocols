@@ -81,8 +81,8 @@ The verdict's two claims are what the tool is for, and what must not quietly gro
 `exists_searchFirst_of_sol` says a system with a solution gets a positive answer. The second is the
 one worth guarding here — it asks for **nothing beyond the chapter's own conditions on `ℛ`** (the
 subterm property, confluence, no rule whose left side is a variable, and no rule inventing a
-variable; termination follows from the first), the input's well-formedness, and the solution. Any assumption added back to
-it breaks this pin.
+variable; termination follows from the first), the input's well-formedness, and the solution. Any
+assumption added back to it breaks this pin.
 -/
 
 /--
@@ -188,5 +188,87 @@ Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaire
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_xSol_not_sol_of_equivFind_of_tests
+
+/-! ## §4.6's first clause, pinned
+
+The clause is proved twice over, and what the pins protect is that neither reading assumes anything
+beyond what it names. The first is the **chapter's**, at any signature: a satisfiable initial system
+has a solution whose assignment uses only the alphabet the clause allows and whose dag is bounded by
+the explicit polynomial — the hypotheses are the chapter's own on `ℛ` (the subterm property,
+confluence, left sides that are no variables, right sides' variables among the left sides', no free
+symbol of the theory in the rules, a public constant per sort), the input's well-formedness and the
+freshness of the second-order names, and the four arithmetic namings of `B`, `σ`, `P` and `Q`, each
+dischargeable by `le_refl`. Nothing is assumed of the derivation: Proposition 4.30 at the
+enumerators' data produces one, hypothesis (P) bounds the system it reaches, and §4.1.1's
+construction there is the witness.
+
+The second is the **tool's**, at its own signature, where the two tests the input must pass stand in
+for the well-formedness and the subterm property. Any hypothesis added back to either breaks this
+file.
+-/
+
+/--
+info: @Compute.exists_small_sol_of_sol_enum : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type} {ι :
+Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] [Compute.Fresh S α]
+[Inhabited ι] [Nonempty ι] [Subsingleton ι] [∀ (τ : S.Srt), Infinite (α τ)] {E :
+Preliminaires.Rules S α} {R₀ : Compute.RuleList S α} [Nonempty S.Srt] (i₀ : ι) {W : (τ : S.Srt) →
+α τ → α τ} {Γ₀ : Specification.CSystem S α ι} {θ : Preliminaires.Subst S α α} {B σ P Q : ℕ},
+Specification.FreeConstsInfinite E → (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
+Preliminaires.SubtermProperty R₀.toRules → (∀ p ∈ R₀.toRules, Preliminaires.Conv E p.lhs p.rhs) →
+(∀ p ∈ E, Preliminaires.Conv R₀.toRules p.lhs p.rhs) → Preliminaires.Confluent R₀.toRules → (∀ (υ
+: S.Srt) (l' r' : Preliminaires.Term S α υ), ⟨υ, (l', r')⟩ ∈ R₀.toRules → ∀ (y : α υ), l' ≠
+Preliminaires.Term.var y) → (∀ p ∈ R₀.toRules, ∀ (f : S.Op), Preliminaires.Occurs f p.lhs ∨
+Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem E f) → (∀ (υ : S.Srt), Specification.PubTerm
+(Specification.cstTerm S α υ)) → Procedure.WFresh W Γ₀ → Specification.SysWF Γ₀ →
+Specification.Sol E Γ₀ θ → ((Procedure.xStRules R₀.toRules).ncard + 2 * Procedure.xNarr R₀.toRules
+(Procedure.ofCSystemW W Γ₀) i₀) * (Procedure.nPars (Procedure.ofCSystemW W Γ₀) + 1) ≤ B →
+Procedure.xNarr R₀.toRules (Procedure.ofCSystemW W Γ₀) i₀ + Procedure.cCount (Procedure.ofCSystemW
+W Γ₀) + Procedure.xLevelSum R₀.toRules (Procedure.ofCSystemW W Γ₀) + Procedure.xNarr R₀.toRules
+(Procedure.ofCSystemW W Γ₀) i₀ * B ≤ σ → (Procedure.xKnowSize (Procedure.ofCSystemW W Γ₀) + σ + 1)
+* (Procedure.xStRules R₀.toRules).ncard ≤ P → Procedure.xNres (Procedure.ofCSystemW W Γ₀) + ((σ +
+1) * P + σ) * (Procedure.xStRules R₀.toRules).ncard + (Procedure.xStRules R₀.toRules).ncard ≤ Q →
+∃ rc lv, Procedure.RcOk rc (Procedure.ofCSystem Γ₀) ∧ Procedure.XSatBy E
+(Preliminaires.renClosureInj R₀.toRules) true rc lv (Procedure.ofCSystem Γ₀) ∧ (∀ (f : S.Op), (∃ τ
+x i, Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f (Procedure.ofCSystem Γ₀) ∨ (∃
+rule ∈ R₀.toRules, Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f rule.rhs) ∨
+Specification.Kinds.Pub f ∧ S.arity f = 0) ∧ ∀ (V : Set (Sigma α)), V.Finite → (Procedure.xLvSt lv
+V i₀).ncard ≤ (Procedure.xStSys (Procedure.ofCSystemW W Γ₀) i₀).ncard + (Procedure.xNarr
+R₀.toRules (Procedure.ofCSystemW W Γ₀) i₀ + ((σ + 1) * (P + Q + P * (Procedure.xStRules
+R₀.toRules).ncard) + σ)) * (Procedure.xStRules R₀.toRules).ncard + V.ncard
+-/
+#guard_msgs (whitespace := lax) in
+#check @Compute.exists_small_sol_of_sol_enum
+
+/--
+info: @exists_small_sol_of_sol : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ : Specification.CSystem
+sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : Compute.subtermPropertyTest R₀ = true} {B σ P Q
+: ℕ}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) → (∀ p ∈ R₀, ∀ (i : ℕ),
+¬Preliminaires.Occurs (Op.pc i) p.lhs ∧ ¬Preliminaires.Occurs (Op.pc i) p.rhs) → (∀ p ∈ R₀, ∀ (f :
+sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
+(Compute.RuleList.toRules R₀) f) → (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ), ⟨υ, (l,
+r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) → (∀ p ∈ R₀,
+p.rhs.varFinset ⊆ p.lhs.varFinset) → (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
+((Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + 2 * Procedure.xNarr
+(Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default) * (Procedure.nPars
+(Procedure.ofCSystemW (Wof Γ₀) Γ₀) + 1) ≤ B → Procedure.xNarr (Compute.RuleList.toRules R₀)
+(Procedure.ofCSystemW (Wof Γ₀) Γ₀) default + Procedure.cCount (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
+Procedure.xLevelSum (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
+Procedure.xNarr (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default * B ≤ σ →
+(Procedure.xKnowSize (Procedure.ofCSystemW (Wof Γ₀) Γ₀) + σ + 1) * (Procedure.xStRules
+(Compute.RuleList.toRules R₀)).ncard ≤ P → Procedure.xNres (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
+((σ + 1) * P + σ) * (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + (Procedure.xStRules
+(Compute.RuleList.toRules R₀)).ncard ≤ Q → ∃ rc lv, Procedure.RcOk rc (Procedure.ofCSystem Γ₀) ∧
+Procedure.XSatBy (Compute.RuleList.toRules R₀) (Preliminaires.renClosureInj
+(Compute.RuleList.toRules R₀)) true rc lv (Procedure.ofCSystem Γ₀) ∧ (∀ (f : sig.Op), (∃ τ x i,
+Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f (Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈
+Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f rule.rhs) ∨
+Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ ∀ (V : Set (Sigma var)), V.Finite →
+(Procedure.xLvSt lv V default).ncard ≤ (Procedure.xStSys (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
+default).ncard + (Procedure.xNarr (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
+default + ((σ + 1) * (P + Q + P * (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard) + σ))
+* (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + V.ncard
+-/
+#guard_msgs (whitespace := lax) in
+#check @exists_small_sol_of_sol
 
 end Tool
