@@ -791,7 +791,7 @@ systems the **search** walks are the enumerators' own outputs, and there §4.5's
 off the step's own data with nothing to transfer — which closes the `Context-1` case too, the
 enumerator's cut being the step's own split, the clause-(3) run being at that cut and the
 discardability being `context₁Data_disc`. So every phase the search takes is a phase §4.6's count
-reads (`XSizePhase`), and (P) holds along the search's own exploration.
+reads (`XSizePhase`), and the size bound holds along the search's own exploration.
 -/
 
 /-- **A phase of one of the four rules that add no environment rule is one the count reads.** -/
@@ -921,7 +921,7 @@ def Good (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ Λ : X
   XStdStar (renClosureInj R₀.toRules) Γ Λ ∧ resolvedTest E R₀ hsubE Λ = true
 
 /-- **What the satisfiability search claims, which is more**: the derivation read as §4.6's count
-reads it — an opening run of `Discard` and then phases of `XSizePhase` — so that hypothesis (P)
+reads it — an opening run of `Discard` and then phases of `XSizePhase` — so that the size bound
 applies to the system found. The `Context-1` case is why this is the search's claim and not the
 construction's: the enumerated step's cut is the split §4.5's reading is stated at, and clause (3)'s
 run is at that cut (`xSizePhase_of_context₁Data`). -/
@@ -1072,8 +1072,8 @@ def decideSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
         Ver E R₀ hsubE Γ₀) : Ver E R₀ hsubE Γ₀).1
 
 /-- **Soundness**: a system the decision exhibits is reached from the start by a standard
-derivation — read as §4.6's count reads it, so that (P) applies to it — and passes the resolvedness
-test, which is the claim the verdict carries. -/
+derivation — read as §4.6's count reads it, so that the size bound applies to it — and passes the
+resolvedness test, which is the claim the verdict carries. -/
 theorem decideSys_foundT (D : TermData R₀ F) (E : RuleList S α) {hsubE : SubtermProperty E.toRules}
     {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)

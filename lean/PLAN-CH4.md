@@ -336,7 +336,7 @@ system's and the rewrite rules' symbols together with public constants — the *
 `Procedure/Symbols.lean` and finding 133, read at the values because at the recipes it is false —
 and whose **dag** is at most that of the system the derivation reaches, plus one vertex per variable
 read (`ncard_xLvSt_canonFrom_le`, over finding 134's reading of the size). The last link of the
-thesis' chain, `|Σ'|¹_st ≤ f(|Σ|¹_st)`, is finding 120's (P), **now proved** and read at the
+thesis' chain, `|Σ'|¹_st ≤ f(|Σ|)`, is finding 120's bound, **now proved** and read at the
 derivations the procedure makes (`ncard_xStSys_le_closed_of_stdTermStar`, finding 144's decoupling
 carried to the size side); what the clause still waits on is the assembly of the two, which is the
 bridge from `XStdStar (renClosureInj ℛ)` to the chain's phases and so the four conditions below. And
@@ -363,7 +363,7 @@ renaming of a rule has the rule's symbols (`occurs_of_mem_renClosure`).
 What §4.5 and §4.6 still owe, in dependency order:
 
 * ~~**the polynomial size bound**~~ — **done** (finding 120, 18 October 2026):
-  `ncard_xStSys_le_closed_of_stdTermStar` is (P), every quantity read at `Σ₀` and `ℛ` and only four
+  `ncard_xStSys_le_closed_of_stdTermStar` is the size bound, every quantity read at `Σ₀` and `ℛ` and only four
   arithmetic hypotheses naming `B`, `σ`, `P` and `Q`, and since the same day it reads at the
   derivations the procedure makes — the chain's relations take their step in `renClosureInj ℛ` and
   their quantities at the finite `ℛ`, which is finding 144's decoupling carried from the measure
@@ -385,21 +385,21 @@ What §4.5 and §4.6 still owe, in dependency order:
   hypotheses are discharged and what the statement names is a single polynomial in the size and
   `|ℛ|_st` (`resumeBound`, `exists_xSatBy_poly`). **And unconditionally at the tool** (`Tool/Decide.lean`,
   finding 167): the search's own phases are phases the count reads, so the verdict carries the run
-  (`decideSys_foundT`), (P) bounds what it exhibits (`ncard_xStSys_le_of_decideTool`), the witness
+  (`decideSys_foundT`), the size bound applies to what it exhibits (`ncard_xStSys_le_of_decideTool`), the witness
   half reads there (`small_sol_of_decideTool`) and with what `unsat` means the clause holds with no
   verdict in the statement and nothing assumed of any derivation — a satisfiable input has a
   solution bounded by the explicit polynomial (`exists_small_sol_of_sol`). **And at any signature**
   (`exists_small_sol_of_sol_enum`, `Compute/Size.lean`): the construction's own derivations have the
   count's phases too, since a `Context-1` step reports what the count needs (finding 167, closed),
   so the clause needs neither the tool nor a verdict — Proposition 4.30 at the enumerators' data
-  produces the derivation, (P) bounds the system it reaches and §4.1.1's construction there is the
+  produces the derivation, the size bound applies to the system it reaches and §4.1.1's construction there is the
   witness. `prop:resume`'s second condition has its bound too; what it
   still owes is `prop:syst_resolus`(2)'s backward half, which is the last bullet. What the wide reading still
   lacks is the *sharp* form — `lem:term_princ`'s second conclusion, which the narrow proof reads
   through `XStBut` — so it pays one `|ℛ|_st` per phase rather than per size-raising phase, which
   the polynomial absorbs.
 * **the four conditions `exists_finite_cover_stdStar` and `exists_stdTermPhases_of_stdStar` assume
-  of a derivation**, each of which is a piece of work of its own — and of which **(P) asks only the
+  of a derivation**, each of which is a piece of work of its own — and of which **the size bound asks only the
   last two** (finding 166: the reservations and the stopping condition are what the measure's drop
   is proved from, and the size count never reads them, so `prop:resume`'s first clause rests on
   `XCtxSideOwed` and the `Discard` condition alone), of which the first is itself more than the
@@ -6727,7 +6727,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `tᵢ` (`ncard_xStSys_le_context₂_of_fix`, `ncard_xStSys_le_context₁_of_fix`,
    `Procedure/TermSize.lean`). Along a run read with those two counts (`XTermRunP`),
    `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st` with `u` the refining phases
-   (`ncard_xStSys_le_of_termRunP_narr`), so (P) is a polynomial bound on `u` alone. The route to
+   (`ncard_xStSys_le_of_termRunP_narr`), so the size bound is a polynomial bound on `u` alone. The route to
    that bound the thesis' own text suggests: a refining phase consumes a non-instance pair of
    `Nmatch`, new pairs come only from a kept `Context-1` rule, a kept rule needs an `ℓ` drop
    (`lem:term_princ`'s `Context-1` case), and the nodes a refinement creates sit under a
@@ -6765,7 +6765,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    finding 130's dichotomy then gives either "the unifier fixes every variable of the system", so
    the step records none of them (`exists_mem_xs_of_xRefines`, off §4.1's separation at the source
    and at the target), or a strict drop of `nres` — the case where the step's problem forces two of
-   the system's own variables together, which no `Nmatch` pair pays for. What is left of (P) is one
+   the system's own variables together, which no `Nmatch` pair pays for. What is left of the size bound is one
    quantity: the `ℓ`-drops, which is the number of segments, which a kept `Context-1` rule forces
    and which the invariant below would bound. `P` and `Q` come back to it rather than to the current size, and
    both chains are now proved: `nmatch(Σ) ≤ card(Φ)·|ℛ|_st` (`xNmatch_le_knowSize`, where the
@@ -6788,7 +6788,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Q = nres(Σ₀) + ((σ+1)·P + σ)·|ℛ|_st`,
    `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)(P + Q + P·|ℛ|_st) + σ)·|ℛ|_st`
    (`ncard_xStSys_le_of_stdTermStar_of_resources`), every quantity read at the input except `sl`,
-   the phases that drop `ℓ`. That one number is what (P) now rests on, and the invariant below is
+   the phases that drop `ℓ`. That one number is what the size bound now rests on, and the invariant below is
    what would bound it.
 
    **The local half of the invariant is proved (17 October 2026).** `Procedure/SecrPub.lean`:
@@ -6841,16 +6841,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    those images. The one hypothesis left is `Context-1`'s reduct: `block₁_mem_xStImg` asks that it
    be a node of one of the `lᵢ`, which is the rewrite rule's subterm property, and otherwise the
    rule has to be shown discardable. Still to do: change clause (ii) itself, re-prove `lem:secrets`
-   and the per-rule `xLevelSum_le_*` lemmas against it, and then `ℓ` never rises and (P) closes with
+   and the per-rule `xLevelSum_le_*` lemmas against it, and then `ℓ` never rises and the size bound closes with
    `sl ≤ ℓ(Σ₀) ≤ (nPars(Σ₀)+1)·|Σ₀|¹_st`. An independent simplification noted along the way: reading
    the `Secr` witnesses over `Φ` rather than `Φ^𝒩` kills the growth the `Relate` remark allows, and
    should make the per-rule `ℓ` lemmas unconditional.
 
-   **And the count is proved; (P) is down to one per-phase inequality (17 October 2026).** `ℓ` is
+   **And the count is proved; the size bound is down to one per-phase inequality (17 October 2026).** `ℓ` is
    constant along a segment by construction (`xLevelSum_eq_of_termSeg`), so it can only rise at a
    separator, and each `ℓ`-separator spends a unit of it. So a bound `B` on what **one phase** adds
    to `ℓ` gives `sl ≤ ℓ(Σ₀) + (narr(Σ₀) + c(Σ₀))·B` (`levelDrops_le_of_termRunS`) and the whole
-   bound of (P) is read at the input (`ncard_xStSys_le_of_stdTermStar_of_rise`, with
+   bound is read at the input (`ncard_xStSys_le_of_stdTermStar_of_rise`, with
    `σ = narr(Σ₀) + c(Σ₀) + ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·B`). What `B` needs is `lem:comp_ell` **with a
    remainder**, which is proved: `ℓ(Σ') ≤ ℓ(Σ) + card(T)·(k₀+1)` as soon as
    `Secr(Σ') ⊆ Secr(Σ)σ' ∪ T` and the levels of the old secrets do not rise (`xLevelSum_le_add`).
@@ -6864,7 +6864,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    and of a whole run (`nPars_of_xStep`, `nPars_of_prioStar`, `nPars_of_narrows`,
    `nPars_eq_of_side`, `nPars_eq_of_phaseAt`, `nPars_eq_of_termSeg`, `nPars_eq_of_termRunS`). So
    with the rise read as `c` new secrets worth `k₀+1` levels each,
-   `sl ≤ ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·c·(nPars(Σ₀)+1)` (`levelDrops_le_of_termRunS_pars`) and (P) is
+   `sl ≤ ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·c·(nPars(Σ₀)+1)` (`levelDrops_le_of_termRunS_pars`) and the size bound is
    **exactly** "a phase adds at most `c` secrets", for some `c` read at `ℛ`
    (`ncard_xStSys_le_of_stdTermStar_of_secrets`).
 
@@ -6874,7 +6874,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    unresolved variables by `nres(Σ₀)+((σ+1)P+σ)·|ℛ|_st`, and one phase more adds at most one rule
    and `|ℛ|_st` variables (`xKnowSize_le_succ_of_phaseAt`, `xNres_le_add_of_phaseAt`) — whence the
    slack `P = (card(Φ₀)+σ+1)·|ℛ|_st`, `Q = nres(Σ₀)+((σ+1)P+σ)·|ℛ|_st+|ℛ|_st`. So the counted run
-   exists outright (`exists_termRunS_of_stdTermStar_of_rise`) and (P) holds with every quantity read
+   exists outright (`exists_termRunS_of_stdTermStar_of_rise`) and the size bound holds with every quantity read
    at `Σ₀` and `ℛ` (`ncard_xStSys_le_closed_of_stdTermStar`). **What is left is one inequality about
    one phase: a phase adds at most `c` secrets**, in the form `xLevelSum_le_add` asks for; and the
    two things that can break it are the `Φ^𝒩` filter and the refinement pieces, as above.
@@ -6911,7 +6911,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    old secrets across the replacement — a public context can build the redex itself, so the replay
    is not the plain one.
 
-   **(P) is proved (18 October 2026).** The last case went in. A `Narrowing` carries the secrets
+   **The size bound is proved (18 October 2026).** The last case went in. A `Narrowing` carries the secrets
    along its own map — the replacement followed by the unifier — and `xSecrSet_narrowing_subset`
    says every secret of its target is the image of a secret of the source, up to two bounded sets:
    the nodes of `ℛ` the unifier instantiates, and the source nodes the replacement **moves**, which
@@ -6940,12 +6940,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    closes: `levelDrops_le_of_termRunS_le` gives `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B`,
    `separators_le_of_termRunS_closed` reads the separators at the input,
    `exists_termRunS_of_stdTermStar_closed` discharges the frame and the variable bounds by the
-   bootstrap, and **`ncard_xStSys_le_closed_of_stdTermStar`** is (P):
+   bootstrap, and **`ncard_xStSys_le_closed_of_stdTermStar`** is the size bound:
    `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)(P+Q+P|ℛ|_st) + σ)·|ℛ|_st` with
    `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)`, `σ = narr(Σ₀)+c(Σ₀)+ℓ(Σ₀)+narr(Σ₀)·B`,
    `P = (card(Φ₀)+σ+1)|ℛ|_st`, `Q = nres(Σ₀)+((σ+1)P+σ)|ℛ|_st+|ℛ|_st`. Every quantity is read at
    the input and at `ℛ`; the only hypotheses left are the four arithmetic ones naming `B`, `σ`, `P`
-   and `Q`. **The thesis' §4.6 can state (P) as a proposition instead of a hypothesis, and the
+   and `Q`. **The thesis' §4.6 can state the size bound as a proposition instead of a hypothesis, and the
    remark after `prop:terminaison` can state the polynomial outright.**
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
@@ -7850,13 +7850,13 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    The difference is exactly what §4.6 needs, and the thesis' own proof says so. `prop:resume`'s
    second condition bounds the dag size of `λ` on `var¹(Σ₀)`, and the proof of its first clause
    reads that bound as
-   \[|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st ≤ f(|Σ|¹_st)\]
+   \[|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st ≤ f(|Σ|)\]
    (procedure.tex:7513–7517) — the middle inequality being *exactly* "the records are inside the
    dag", which is true only of the size the representation defines and false of
    `st¹(Φ;𝒞)`. (`xSt_xRecordsFo` says as much outright: at the narrow reading "the records a step
    appends carry no terms".) So the two readings are not interchangeable anywhere in §4.6, and the
    chain's first two steps are now proved at the wide one (`ncard_xLvSt_canonFrom_le`,
-   `xStSol_subset_xStSys`, assembled in `exists_xSatBy_small`); only `|Σ'|¹_st ≤ f(|Σ|¹_st)` is
+   `xStSol_subset_xStSys`, assembled in `exists_xSatBy_small`); only `|Σ'|¹_st ≤ f(|Σ|)` is
    still owed, which is finding 120's block.
 
    Two things that chain glosses over, both harmless and both now explicit. The **equality**
@@ -8353,7 +8353,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    §4.5's and for the same reason: `XTermPhaseAt`, `XTermRunP`, `XTermSeg`, `XTermRunS` and
    `XStdTermStar` read the step's rule in the measure's `ℛ`, where `XMainStep`'s `hlfresh` asks the
    rule's variables to be fresh for the system — so over a fixed finite `ℛ` a rule can fire only
-   while its variables are outside the system, and the relation (P) was proved of is a restricted
+   while its variables are outside the system, and the relation the size bound was proved of is a restricted
    class of derivation rather than the chapter's. The five relations now read `XTermSide
    (renClosureInj ℛ) i` and every quantity at `ℛ`, so the headline keeps its statement
    (`ncard_xStSys_le_closed_of_stdTermStar`) and holds of a derivation of the procedure.
@@ -8995,7 +8995,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    a phase because `lem:term_princ` spends them: the reservations at `Relate` and at the two
    `Context` rules, where the measure's last components are read under a renaming, and the stopping
    condition at the endgame, where `sar` drops only because the system the phase passes through is
-   not subsumed by the one it started from. (P)'s chain spends neither. Traced through the whole
+   not subsumed by the one it started from. The size bound's chain spends neither. Traced through the whole
    count — the per-phase bounds on the six quantities it reads, the three run relations, the
    bootstrap and the headline — the two hypotheses appear in exactly three places, all of them
    plumbing: the fields of `XTermPhaseAt`, the `XTermPhase` it was convertible to, and the
@@ -9006,7 +9006,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    step (`XTermSide`) — with §4.5's own phases a special case (`XStdTermPhase.toSizePhase`). Three
    consequences, and the first is the one that matters:
 
-   * **(P) asks of a derivation two conditions, not four**: what the two `Context` rules owe
+   * **The size bound asks of a derivation two conditions, not four**: what the two `Context` rules owe
      (`XCtxSideOwed`, finding 111's position and finding 112's clause (3)) and that no phase takes
      `Discard` as its main rule — both of which the completeness construction and the enumerators
      deliver, where the reservations are a choice of fresh names nobody has made yet and the
@@ -9019,13 +9019,13 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
      §4.5's with two of its four hypotheses dropped.
 
    It is worth saying what this does *not* say. §4.5's termination genuinely needs both conventions,
-   and (P) is proved **for** the derivations §4.5 well-founds — it is a statement about every system
+   and the size bound is proved **for** the derivations §4.5 well-founds — it is a statement about every system
    such a derivation reaches, and the derivation's existence is completeness' business. What the
    finding says is that the *bound* holds of a wider class, which is exactly what makes it composable
    with the construction: the fewer conditions a bound asks of a derivation, the fewer the
    construction has to be made to carry.
 
-167. **What (P) still asks of a derivation is strictly less than `XCtxSideOwed`, and the gap is two
+167. **What the size bound still asks of a derivation is strictly less than `XCtxSideOwed`, and the gap is two
    premises of `XTermSide.context₁` that an enumerated phase cannot always supply.** After
    finding 166 the size count asks a derivation two conditions: that no phase take `Discard` as its
    main rule, and `XCtxSideOwed` — "if the step is a `Context` step then §4.5's readings hold of
@@ -9053,7 +9053,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    bound reads the cut where it needs one, and reads it off the step
    (`exists_cut_frame_context₁`) rather than off the premise.
 
-   **So the count now reads a weaker side relation**, and (P) and `prop:resume`'s first clause ask
+   **So the count now reads a weaker side relation**, and the size bound and `prop:resume`'s first clause ask
    `XCtxSideOwedW` where `prop:terminaison`(1) asks `XCtxSideOwed`. `XTermSideW` is `XTermSide` with
    `Context-1`'s two cut premises dropped — one inductive, so no proof of the count was duplicated:
    `XTermSide.toW` converts, `XSizePhase` and `XTermPhaseAt` read the weak one, the fourteen
@@ -9076,7 +9076,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    phase the search takes is a phase the count reads (`xSizePhase_of_mainSteps₄`,
    `xSizePhase_of_context₁Data`, `Compute/Decide.lean`), and the search's verdict carries its
    derivation in that form (`GoodT`, `decideSys_foundT`) — one `Discard` run and then phases — so
-   **(P) applies to the system the decision finds** (`ncard_xStSys_le_of_decideSys_found`,
+   **The size bound applies to the system the decision finds** (`ncard_xStSys_le_of_decideSys_found`,
    `Compute/Size.lean`). Two small facts made the claim composable: a phase's `Discard` run can be
    lengthened (`XSizePhase.extend`, where `Context-1`'s two readings of the phase's end survive
    because the clause speaks of the run's first step and the conditional discardability's
@@ -9092,7 +9092,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    already passes the premise bundle at its own split through `Cov₁` and moves the block to the zone
    end, so it hands the report over beside the covering, `XStdEnum.phaseCtx₁` carries it, and every
    phase of an enumerated derivation is a phase the count reads
-   (`exists_sizePhases_of_stdEnum`, the four other rules going through the covering). So **(P) holds
+   (`exists_sizePhases_of_stdEnum`, the four other rules going through the covering). So **the size bound holds
    along the construction's own derivations** (`ncard_xStSys_le_of_stdEnum`) and
    `prop:resume`'s first clause is a theorem at any signature, with nothing assumed of the
    derivation (`exists_small_sol_of_sol_enum`, `Compute/Size.lean`). Finding 167 is closed.
@@ -9113,7 +9113,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
      rather than a reuse. The other four rules go through the strong lemma and `toW`
      (`xTermSide_of_mainCovered₄`), which is why only this one case is left.
 
-   With either, (P) and `prop:resume`'s first clause would hold of the derivations the enumerators
+   With either, the size bound and `prop:resume`'s first clause would hold of the derivations the enumerators
    make with **no** condition on the derivation, and composing with `exists_resolved_enum` would
    make the first clause unconditional — the thesis' claim that a satisfiable system has a small
    solution, with nothing assumed beyond the chapter's hypotheses on `ℛ`.
@@ -9217,7 +9217,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    it **at most** `|Σ|` — the direction a bound stated in it has to go.
 
    **Acted on.** `Procedure/Resume.lean` has `xSize`, the six bounds, and `resumeB`, `resumeSigma`,
-   `resumeP`, `resumeQ`, `resumeBound`: (P)'s four namings and the bound itself read at the size, a
+   `resumeP`, `resumeQ`, `resumeBound`: the size bound's four namings and the bound itself read at the size, a
    polynomial of degree six in `n = |Σ|` in which `|ℛ|_st` appears only as a coefficient. Three
    statements now carry it with **no arithmetic hypothesis left** — `exists_xSatBy_poly` along a
    derivation the construction builds, `exists_small_sol_of_sol_poly` at any signature
@@ -9280,7 +9280,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    quantified **with no size bound**, and the bound is asked of `λ₁` alone — the first-order
    assignment. That is why the thesis never bounds `|Σ|²_st`: the quantity is defined
    (procedure.tex:6228) and used in the definition of `|Σ|` (6249), and **nowhere else in the
-   chapter**. Hypothesis (P) and `prop:terminaison` are first-order counts throughout.
+   chapter**. The size bound and `prop:terminaison` are first-order counts throughout.
 
    **Each direction, and what the development has:**
 
@@ -9290,7 +9290,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
      lifting `exists_sol_not_sol_of_eqn_app`). What it produces is a chapter-3 solution, so nothing
      is asked of its dag, and finding 171's weak-solution lemma is not needed here.
    * **⇒** (non-inclusion gives a small witness). Completeness sends the refuting `θ₀` down to a
-     resolved leaf keeping it (`exists_resolved_enum_sol`); (P) bounds the leaf (finding 170); the
+     resolved leaf keeping it (`exists_resolved_enum_sol`); the size bound applies to the leaf (finding 170); the
      witness is the leaf's **canonical** solution, whose dag the bound reads
      (`ncard_xLvSt_canonFrom_le`), whose weak-solution property at `Σ₁` is `XReach.sound` plus the
      encoding's reflection — now factored out as `xSatBy_csRead_canonSol`, which is the clause's
@@ -9307,7 +9307,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    `xSizePhase_of_mainSteps₄` / `xSizePhase_of_context₁Data` at the two call sites, which already
    had the data), `Leaves.ofRoot` composes the opening `Discard` run with the leaf's, and
    `leavesFrom`'s base case is the empty run. The two consumers that read the claim as a derivation
-   take `GoodT.toGood` and are otherwise unchanged. So **(P) applies at every leaf**:
+   take `GoodT.toGood` and are otherwise unchanged. So **the size bound applies at every leaf**:
    `ncard_xStSys_le_of_goodT` is the bound at any such claim — the decision's statement is now one
    line of it — and `ncard_xStSys_le_poly_of_leafGood` reads it as the polynomial of finding 170,
    in the size of the first system with the test appended.
@@ -9340,7 +9340,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    proved, with its explicit polynomial; §4.6 cites it; the clash is gone.
 
    **And it is a polynomial in `|Σ₀|`, not in `|Σ₀|¹_st`.** The statement read
-   `|Σ|¹_st ≤ f(|Σ₀|¹_st)` — the form the original *assumption* had — while the polynomial the count
+   `|Σ|¹_st ≤ f(|Σ₀|)` — the form the original *assumption* had — while the polynomial the count
    gives involves `cfun(Σ₀)`, `card(Φ₀)` and `k₀`. Those are counts of **items**, and the number of
    first-order nodes does not bound them: `Φ₀ = {w₁ ▷ a, …, w_n ▷ a}` has `|Σ₀|¹_st = 1` and
    `k₀ = n`, which is finding 168's example again. The thesis' own size does count them
@@ -9350,8 +9350,10 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    for exactly this reason — and it is the one place where that definition's shape was forced by
    something the text had wrong rather than by the encoding.
 
-   The development's prose keeps the short tag "(P)" for the bound, which is now a nickname for
-   corollary 4.57.
+   **Acted on in the development's prose too**: the plan documents, the `README` and the Lean
+   docstrings no longer write "(P)" for the bound — they say *the size bound*, and cite
+   `cor:taille_poly` where a statement is cited. The only `(P)`s left are §4.5's local property (P)
+   of `lem:secrets`, paired with (P′), and the passages here that quote what the text used to say.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

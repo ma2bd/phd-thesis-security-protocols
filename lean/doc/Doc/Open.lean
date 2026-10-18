@@ -17,7 +17,7 @@ or carries a hypothesis the chapter discharges in prose. Each is recorded as a n
 # §4.6's second clause
 
 The *first* clause is proved, and with nothing assumed of the derivation. `prop:terminaison`'s
-second clause — hypothesis (P), that the system a derivation reaches is polynomially bounded in the
+second clause — the size bound, that the system a derivation reaches is polynomially bounded in the
 one it starts from — holds along the derivations the construction builds, so §4.1.1's witness at
 the system reached is bounded by an explicit polynomial in the input's own dag. The four hypotheses
 the statement carries are arithmetic namings of that polynomial's pieces, each dischargeable by

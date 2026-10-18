@@ -1369,9 +1369,9 @@ oracle is total and the kinds test is a theorem at every leaf.
 demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
 branch of the refutation's report; the per-run tests already close it on every example.
 
-### 8 · Hypothesis (P) — the polynomial size bound — **proved**
+### 8 · The polynomial size bound (`cor:taille_poly`) — **proved**
 
-§4.6 rests on (P): a polynomial `f` depending on `ℛ` alone with `|Σ|¹_st ≤ f(|Σ₀|¹_st)` for every
+§4.6 rests on the size bound: a polynomial `f` depending on `ℛ` alone with `|Σ|¹_st ≤ f(|Σ₀|)` for every
 system a standard derivation reaches. Finding 120 says why §4.5's lexicographic measure cannot give
 it: only `narr` and `c` are bounded by their values at `Σ₀`, the other components reset after every
 drop of an earlier one to a value proportional to the *current* size, and the per-segment phase
@@ -1391,7 +1391,7 @@ and the records are subterms of the `tᵢ` (`ncard_xStSys_le_context₂_of_fix`,
 pre-resolution rules and `Discard` never raise it. A run read with its narrowing and its refining
 phases counted (`XTermRunP`) gives `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`
 (`ncard_xStSys_le_of_termRunP_narr`), the narrowings being paid from `narr(Σ₀)`
-(`narrowings_le_of_termRunP`). **(P) is a polynomial bound on `u`, the refining phases, and nothing
+(`narrowings_le_of_termRunP`). **The size bound is a polynomial bound on `u`, the refining phases, and nothing
 else.** The earlier idea of an invariant `st¹(Σ) ⊆ st(Σ₀σ)` is false as stated — `Narrowing`
 rewrites inside a context, and `C'[rμ]` is no subterm of an instance of `C'[t₀]` — and this count
 is what replaces it.
@@ -1433,7 +1433,7 @@ level under either reading, adding one environment rule per level and refining n
 thirteen examples the saturated trees are tiny (at most `8` systems a level, dag never above the
 input's), where the bounded search has hundreds (`164` at two phases for `decrypt`).
 
-Two consequences. For (P): on everything measured, under the thesis' priority order the dag never
+Two consequences. For the size bound: on everything measured, under the thesis' priority order the dag never
 rises above the input's plus a constant, and every refining step is followed by the `Discard` of the
 rule that would expose its pattern — consistent with Step 3's lemma. For the tool: the decision
 (`decideFrom`) explores every end of a `Discard` run (`discardAll`), as `XStdStar` allows, where the
@@ -1534,7 +1534,7 @@ condition, with `σ = narr(Σ₀) + c(Σ₀) + sl`, `P = (card(Φ₀) + σ)·|�
 |Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)·(P + Q + P·|ℛ|_st) + σ)·|ℛ|_st
 ```
 
-with every quantity read at the input except `sl`. (P) is down to **one** number, and it is not a
+with every quantity read at the input except `sl`. The size bound is down to **one** number, and it is not a
 size: `sl`, the phases that drop `ℓ`. The route to it is unchanged and is the one lemma everything
 turns on; write `B := |Σ₀|¹_st + narr(Σ₀)·|ℛ|_st` for the number of
 nodes that are not refinement pieces — the nodes of `Σ₀` and those the `narr(Σ₀)` narrowings create,
@@ -1589,12 +1589,12 @@ instantiation and rewriting never splitting a node in two.
   the images of the `tᵢ` by `lᵢμ = tᵢμ` (`ls_mem_xStImg`) and the constraints asking for the holes'
   variables inside them. `Context-1`'s reduct is the one hypothesis left (`block₁_mem_xStImg`): a
   node of some `lᵢ`, which is the subterm property, or a rule to be shown discardable. Then
-  `sl ≤ ℓ(Σ₀) ≤ (nPars(Σ₀)+1)·|Σ₀|¹_st` and (P) closes without the derivation-level half.
+  `sl ≤ ℓ(Σ₀) ≤ (nPars(Σ₀)+1)·|Σ₀|¹_st` and the size bound closes without the derivation-level half.
 * **And the count that uses it is proved (17 October 2026).** `ℓ` is constant along a segment by
   construction, so it can only rise at a separator, and each `ℓ`-separator spends a unit of it:
   given a bound `B` on what **one phase** adds to `ℓ`,
   `sl ≤ ℓ(Σ₀) + (narr(Σ₀) + c(Σ₀))·B` (`levelDrops_le_of_termRunS`), and the whole bound is then
-  read at the input (`ncard_xStSys_le_of_stdTermStar_of_rise`). So (P) is down to **one per-phase
+  read at the input (`ncard_xStSys_le_of_stdTermStar_of_rise`). So the size bound is down to **one per-phase
   inequality**, `ℓ(Σ') ≤ ℓ(Σ) + B`, and `xLevelSum_le_add` says what it needs: `lem:comp_ell` with
   a remainder, `ℓ(Σ') ≤ ℓ(Σ) + card(T)·(k₀+1)` where `T` is the set of secrets the phase adds. The
   nodes a phase creates are at most `|ℛ|_st` already (`lem:term_princ`'s last clause), so what has
@@ -1608,7 +1608,7 @@ instantiation and rewriting never splitting a node in two.
   five main rules (`nPars_of_prioStar`, `nPars_eq_of_side`, `nPars_eq_of_phaseAt`), hence along a
   segment and a whole run (`nPars_eq_of_termSeg`, `nPars_eq_of_termRunS`). With the rise read as
   `c` new secrets worth `k₀+1` levels each,
-  `sl ≤ ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·c·(nPars(Σ₀)+1)` (`levelDrops_le_of_termRunS_pars`), and (P) is
+  `sl ≤ ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·c·(nPars(Σ₀)+1)` (`levelDrops_le_of_termRunS_pars`), and the size bound is
   **exactly** the statement that a phase adds at most `c` secrets for some `c` read at `ℛ`
   (`ncard_xStSys_le_of_stdTermStar_of_secrets`).
 * **And nothing else is read at the derivation (17 October 2026).** `P` and `Q` were still
@@ -1617,7 +1617,7 @@ instantiation and rewriting never splitting a node in two.
   variables by `nres(Σ₀)+((σ+1)P+σ)·|ℛ|_st`, and one phase more adds at most one rule and
   `|ℛ|_st` variables (`xKnowSize_le_succ_of_phaseAt`, `xNres_le_add_of_phaseAt`), which is the slack
   the two bounds carry. So the counted run exists outright
-  (`exists_termRunS_of_stdTermStar_of_rise`) and (P) reads
+  (`exists_termRunS_of_stdTermStar_of_rise`) and the size bound reads
   `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)(P+Q+P|ℛ|_st) + σ)·|ℛ|_st` with every quantity read at
   `Σ₀` and `ℛ` (`ncard_xStSys_le_closed_of_stdTermStar`). **The one thing left is `c`: a phase adds
   at most `c` secrets.**
@@ -1640,7 +1640,7 @@ instantiation and rewriting never splitting a node in two.
   case needs no case analysis at all (`xSecrSet_subset_of_replay`), `XSecrCases` and `XSecrWit` lose
   the normality conjunct, and the computable twin drops its `normBasedTest` (`ruleSecrets`,
   `Compute/LevelTest.lean`) — the thirteen examples answer as before.
-* **§4.6's hypothesis (P) is proved (18 October 2026).** The last case went in: a `Narrowing`
+* **§4.6's size bound is proved (18 October 2026).** The last case went in: a `Narrowing`
   carries the secrets along its own map — the replacement followed by the unifier — and
   `xSecrSet_narrowing_subset` says every secret of its target is the image of a secret of the
   source, up to two bounded sets: the nodes of `ℛ` the unifier instantiates, and the source nodes
@@ -1660,7 +1660,7 @@ instantiation and rewriting never splitting a node in two.
   the other four main rules and the priority rules raising nothing. The chain then closes:
   `levelDrops_le_of_termRunS_le` (the drops are `ℓ(Σ₀) + narr(Σ₀)·B`),
   `separators_le_of_termRunS_closed`, `exists_termRunS_of_stdTermStar_closed` (the bootstrap for
-  the frame and the variables) and **`ncard_xStSys_le_closed_of_stdTermStar`**, which is (P):
+  the frame and the variables) and **`ncard_xStSys_le_closed_of_stdTermStar`**, which is the size bound:
   ```
   |Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)(P + Q + P|ℛ|_st) + σ)·|ℛ|_st
   ```
@@ -1670,7 +1670,7 @@ instantiation and rewriting never splitting a node in two.
   `B`, `σ`, `P` and `Q`. **Layer 8 is closed.**
 
 **Step 4, done (18 October 2026): read the whole chain at the derivations the procedure makes.**
-(P) was proved of `XStdTermStar`, whose phases took their rules in `ℛ` *itself* — and §4.1's rules
+the size bound was proved of `XStdTermStar`, whose phases took their rules in `ℛ` *itself* — and §4.1's rules
 ask the rule's variables to be fresh for the system (`XMainStep`'s `hlfresh`), so a fixed finite
 `ℛ` is a restricted class of derivation and not the chapter's. The decoupling finding 144 made for
 `prop:terminaison` is now made for the size side too: the chain's own relations — `XTermPhaseAt`,
@@ -1714,20 +1714,20 @@ conditional — a `Discard` step out of the phase's pre-resolved system and its 
 phase that dropped a component need not have, which is why 6e's measure lemma goes through the cut
 reading instead, and which the size count never reads. So the count now reads exactly that weakening —
 `XTermSideW`, `XTermSide` with those two premises dropped, kept by §4.5's measure proof and unused
-by the count — and (P) asks `XCtxSideOwedW`, which a step covered by one of the four discharges
+by the count — and the size bound asks `XCtxSideOwedW`, which a step covered by one of the four discharges
 outright (`xCtxSideOwedW_of_mainCovered₄`). `Context-1` closes **at the search's own derivation**
 rather than at the construction's: `decideFrom` walks the enumerators' outputs, so the step is the
 enumerated one, its cut is the split the reading is stated at, clause (3)'s run is at that cut and
 the discardability is `context₁Data_disc` — every phase the search takes is a phase the count reads
 (`xSizePhase_of_mainSteps₄`, `xSizePhase_of_context₁Data`). So the verdict's claim is now `GoodT`,
 one `Discard` run and then phases of `XSizePhase` (`decideSys_foundT`; `Good` and the tool's
-soundness are unchanged, through `GoodT.toGood`), and **(P) applies to the system the decision
+soundness are unchanged, through `GoodT.toGood`), and **the size bound applies to the system the decision
 finds** (`ncard_xStSys_le_of_decideSys_found`). For the *construction's* derivations the case still
 waits on the covering reporting the derivation's own cut, which the construction knows because it
 moved the step to the zone end (6d).
 
 **So `prop:resume`'s first clause is proved at the tool, unconditionally** (`Tool/Decide.lean`):
-(P) bounds the dag of the system a positive verdict exhibits
+the size bound applies to the dag of the system a positive verdict exhibits
 (`ncard_xStSys_le_of_decideTool`), §4.1.1's construction there is a solution of the input whose dag
 is at most that plus a vertex per variable read (`small_sol_of_decideTool`), and with what `unsat`
 means (6b) the two halves give the clause with no verdict in the statement and **nothing assumed of
@@ -1738,7 +1738,7 @@ clause allows and whose dag is bounded by an explicit polynomial
 a `Context-1` step now *reports* what the count needs (`XCtxOwed₁`, handed over by
 `exists_context_step_covered` with the cut it made its block at and carried by
 `XStdEnum.phaseCtx₁`), so finding 167 is closed and §4.6's first clause rests on Proposition 4.30,
-(P) and §4.1.1's construction alone.
+the size bound and §4.1.1's construction alone.
 
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs
@@ -1750,7 +1750,7 @@ solution's values, together with an independent small-solution theorem.
 
 **The thesis says all of this** (16 October 2026): `lem:term_raffine` states the no-rise cases and
 names the refining phases, `prop:terminaison`'s second clause reads `|Σ|¹_st ≤ |Σ₀|¹_st +
-(narr(Σ₀) + u)·|ℛ|_st`, and §4.6 reduces (P) to a polynomial bound on `u`. The remark after the
+(narr(Σ₀) + u)·|ℛ|_st`, and §4.6 reduces the size bound to a polynomial bound on `u`. The remark after the
 proposition now carries Step 3 as well: it defines a segment, proves that a refining phase of one
 drops the fourth or the fifth component — naming the second branch, which a quick reading passes
 over — shows that the fourth never rises inside a segment and that the fifth rises by at most
@@ -1774,7 +1774,7 @@ propositions below, all of them earlier in the chapter.
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
 | terminates | `prop:terminaison`(1) at a computable measure (`measT`), the oracle by Prop 2.8 (`mu`) and the unifier by §2.2's measure — **done** | §4.5 · §2.2 |
 | prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
-| and the witness is **small** | `prop:resume`(1): hypothesis (P) at the system the verdict exhibits and §4.1.1's construction there — **done** (`small_sol_of_decideTool`; with what `unsat` means, `exists_small_sol_of_sol`, and at any signature `Compute.exists_small_sol_of_sol_enum`), and with the polynomial **given** rather than named, a polynomial in the input's size alone (`exists_small_sol_of_sol_poly`, finding 170, pinned) | §4.6 |
+| and the witness is **small** | `prop:resume`(1): the size bound at the system the verdict exhibits and §4.1.1's construction there — **done** (`small_sol_of_decideTool`; with what `unsat` means, `exists_small_sol_of_sol`, and at any signature `Compute.exists_small_sol_of_sol_enum`), and with the polynomial **given** rather than named, a polynomial in the input's size alone (`exists_small_sol_of_sol_poly`, finding 170, pinned) | §4.6 |
 | answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half (`Tool/Equiv.lean`, `Tool/Refute.lean`) and the **including** half (`Tool/Include.lean`), layer 7 | §4.1 |
 
 `sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and

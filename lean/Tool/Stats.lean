@@ -5,7 +5,7 @@ import Tool.Main
 
 An instrumentation mode, `decide-constraints --stats <file> [depth] [phases] [cap]`, for the
 question `PLAN-CH4.md`'s finding 120 leaves open: whether the first-order dag size `|Σ|¹_st` of the
-systems a standard derivation reaches stays polynomial in the input (hypothesis (P) of §4.6). The
+systems a standard derivation reaches stays polynomial in the input (§4.6's size bound). The
 mode walks the **decision's** tree level by level — the systems reached by exactly `k` phases, a
 phase being a main step at a pre-resolved system saturated by `Discard`, the pre-resolution rules to
 saturation (`preSat`), the stopping condition (`subsumesTest`, and clause (3)'s `policyPrune` after
@@ -17,9 +17,8 @@ reports how many systems there are, the largest dag among them, the largest numb
 rules and of first-order variables, and how many main steps of each kind the level's systems admit,
 splitting the steps that **refine** a variable of the system — the unifier binding a first-order
 variable the system already had — from those that do not (at most `cap` systems per level, `200`
-by default). The plan of 16 October 2026 reduces (P) to a bound on the refining `Context` phases,
-which is what this mode is for measuring.
--/
+by default). The plan of 16 October 2026 reduces the size bound to a bound on the refining
+`Context` phases, which is what this mode is for measuring. -/
 
 namespace Tool
 

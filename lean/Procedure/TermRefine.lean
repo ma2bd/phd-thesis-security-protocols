@@ -3,7 +3,7 @@ import Procedure.TermSize
 /-!
 # The refining phases, counted (§4.6)
 
-`Procedure/TermSize.lean` reduces §4.6's hypothesis (P) to one number: along a standard derivation
+`Procedure/TermSize.lean` reduces §4.6's size bound to one number: along a standard derivation
 respecting the stopping condition the first-order dag is at most
 `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the **refining** phases — those whose step records a
 value variable of the system it fired on (`XRefines`). This file is the count of `u`, as far as
@@ -33,7 +33,7 @@ From there the count is unconditional. A segment's refining phases are at most
 that drop one of the first three components (`XTermRunS`), and every quantity in the resulting
 polynomial is read at the input except the number of separators of the **third** kind
 (`ncard_xStSys_le_of_stdTermStar_of_resources`). That number — the phases that drop `ℓ` — is what
-(P) is still waiting on, and the thesis' remark says what would bound it.
+the size bound is still waiting on, and the thesis' remark says what would bound it.
 -/
 
 namespace Procedure
@@ -864,17 +864,16 @@ end Dichotomy
 
 /-! ## The frame, and the fourth component read off it
 
-The bound above reads `P` and `Q` at the systems the segments start from, and the immediate readings
-`nmatch(Σ) ≤ |Σ|¹_st·|ℛ|_st` and `nres(Σ) ≤ |Σ|¹_st` would make them depend on the **current size**,
-which is what (P) is about. This section replaces the first by a reading off the **frame**:
-`nmatch(Σ) ≤ card(Φ)·|ℛ|_st` (`xNmatch_le_knowSize`), a pair of `Nmatch` being a value of an
-environment rule together with a strict subterm of a left-hand side — and the frame does not grow
-inside a segment (`xKnowSize_le_of_phaseAt`). Only `Context-1` adds a rule, and when the first three
-components stand still the rule it adds is discardable — which is what `XTermSide.context₁` carries
-from §4.5's own case — so clause (3) of a standard derivation has the phase's `Discard` run remove
-it first (`exists_cut_frame_context₁`, `XPolicyRun`). So `card(Φ)` grows by at most one per
-separator, and `P` is a function of `Σ₀` and `s`.
--/
+The bound above reads `P` and `Q` at the systems the segments start from, and the immediate
+readings `nmatch(Σ) ≤ |Σ|¹_st·|ℛ|_st` and `nres(Σ) ≤ |Σ|¹_st` would make them depend on the
+**current size**, which is what the size bound is about. This section replaces the first by a
+reading off the **frame**: `nmatch(Σ) ≤ card(Φ)·|ℛ|_st` (`xNmatch_le_knowSize`), a pair of
+`Nmatch` being a value of an environment rule together with a strict subterm of a left-hand side —
+and the frame does not grow inside a segment (`xKnowSize_le_of_phaseAt`). Only `Context-1` adds a
+rule, and when the first three components stand still the rule it adds is discardable — which is
+what `XTermSide.context₁` carries from §4.5's own case — so clause (3) of a standard derivation
+has the phase's `Discard` run remove it first (`exists_cut_frame_context₁`, `XPolicyRun`). So
+`card(Φ)` grows by at most one per separator, and `P` is a function of `Σ₀` and `s`. -/
 
 section Frame
 
@@ -1172,11 +1171,10 @@ fifth never rises at a phase that refines nothing (`xNres_le_of_phaseAt_keep`) a
 `nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st`, read at its starting system and nothing else
 (`refining_le_of_termSeg`).
 
-What is left of §4.6's (P) is the **number of segments**. `narr` and `c` never rise at any phase
-(`xNarr_le_of_phaseAt`, `cCount_le_of_phaseAt`), so boundaries of those two kinds are at most
-`narr(Σ₀)` and `c(Σ₀)`; the only other boundary is a drop of `ℓ`, and that is the count the thesis'
-remark leaves open, a kept `Context-1` rule being what forces one.
--/
+What is left of §4.6's size bound is the **number of segments**. `narr` and `c` never rise at any
+phase (`xNarr_le_of_phaseAt`, `cCount_le_of_phaseAt`), so boundaries of those two kinds are at
+most `narr(Σ₀)` and `c(Σ₀)`; the only other boundary is a drop of `ℓ`, and that is the count the
+thesis' remark leaves open, a kept `Context-1` rule being what forces one. -/
 
 section Segment
 
@@ -1245,7 +1243,7 @@ theorem nres_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem
 omit [Nonempty ι] in
 /-- **So a segment's refining phases are bounded by its starting system alone**: at most
 `nmatch(Σ) + nres(Σ) + nmatch(Σ)·|ℛ|_st`, with nothing left conditional. This is as far as §4.5's
-own lemmas carry §4.6's hypothesis (P): what is left is the **number of segments**, which is the
+own lemmas carry §4.6's size bound: what is left is the **number of segments**, which is the
 number of phases that drop `ℓ` — `narr` and `c` never rise, so the other two kinds of boundary are
 at most `narr(Σ₀)` and `c(Σ₀)` — and that is the count the thesis' remark leaves open, a kept
 `Context-1` rule being what forces an `ℓ` drop. -/
@@ -1447,7 +1445,7 @@ inductive XTermRunS (R : Rules S α) (i : ι) (P Q : ℕ) :
 omit [Nonempty ι] in
 /-- **The refining phases of such a run**: one segment's worth per segment, and one more per
 separator. With `P` and `Q` read at the systems the segments start from, this is §4.6's hypothesis
-(P) with every quantity but the separators accounted for. -/
+the size bound with every quantity but the separators accounted for. -/
 theorem refining_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ}
     {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     u ≤ (sn + sc + sl + 1) * (P + Q + P * (xStRules R).ncard) + (sn + sc + sl) := by
@@ -1710,7 +1708,7 @@ theorem exists_termRunS_of_stdTermStar (i : ι) (hR : R.Finite) {P Q : ℕ}
       hrun.snoc i hR hat (hPQ Λ (h.tail hph)).1 (hPQ Λ (h.tail hph)).2
     exact ⟨sn', sc', sl', u', hrun'⟩
 
-/-- **§4.6's hypothesis (P), with the `ℓ`-separators as its only input.** Along a standard
+/-- **§4.6's size bound, with the `ℓ`-separators as its only input.** Along a standard
 derivation respecting the stopping condition, from a system the invariants hold of and whose fourth
 and fifth components stay under `P` and `Q`,
 `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (s+1)·(P + Q + P·|ℛ|_st) + s)·|ℛ|_st` with `s = sn + sc + sl` the
@@ -1732,7 +1730,7 @@ theorem exists_termRunS_ncard_le_of_stdTermStar (i : ι) (hR : R.Finite) {P Q : 
   exact ⟨sn, sc, sl, u, hrun, narr_le_of_termRunS i hrun, cCount_le_of_termRunS i hR hrun,
     ncard_xStSys_le_of_termRunS i hR hrun⟩
 
-/-- **§4.6's hypothesis (P), with the `ℓ`-separators as its only input.** Along a standard
+/-- **§4.6's size bound, with the `ℓ`-separators as its only input.** Along a standard
 derivation respecting the stopping condition, from a system the invariants hold of, and given a
 bound `F` on the number of environment rules and `Q` on the first-order variables at the systems it
 passes through,
@@ -1776,7 +1774,7 @@ What the bound above still reads at the run rather than at the input is `sl`, th
 time is spent — and the only reason it is not immediate is that `ℓ` can **rise**: at a phase that
 drops the first or the second component the thesis itself allows `Secr` to grow
 (procedure.tex:7291–7293), and the level re-read afterwards is bounded only by the dag of the system
-one is in, which is what (P) is about.
+one is in, which is what the size bound is about.
 
 But the rises are confined: inside a segment the third component does not move at all (it is part of
 a segment's definition, `xLevelSum_eq_of_termSeg`), so `ℓ` can only rise at a **separator**, and
@@ -1787,12 +1785,11 @@ the rise at one phase gives
 sl ≤ ℓ(Σ₀) + (narr(Σ₀) + c(Σ₀))·B
 ```
 
-and, `ℓ(Σ₀)` being at most `card(Secr(Σ₀))·(k₀+1) ≤ |Σ₀|¹_st·(nPars(Σ₀)+1)`, the last input of (P)
-is read at the input too. `B` is what the definition of `Secr` has to deliver: the secrets a single
-phase can add, which are the nodes it creates — the reduct of a narrowing and the pieces of a
-refinement pattern — so that a clause of `Secr` excluding the interior of `σ`'s records leaves only
-the narrowing's own reduct, `|ℛ|_st` nodes worth `k₀+1` levels each.
--/
+and, `ℓ(Σ₀)` being at most `card(Secr(Σ₀))·(k₀+1) ≤ |Σ₀|¹_st·(nPars(Σ₀)+1)`, the last input of the
+size bound is read at the input too. `B` is what the definition of `Secr` has to deliver: the
+secrets a single phase can add, which are the nodes it creates — the reduct of a narrowing and the
+pieces of a refinement pattern — so that a clause of `Secr` excluding the interior of `σ`'s
+records leaves only the narrowing's own reduct, `|ℛ|_st` nodes worth `k₀+1` levels each. -/
 
 omit [Nonempty ι] in
 /-- **The phases that drop `ℓ` are paid for by `ℓ` itself**, given a bound `B` on what one phase can
@@ -1831,7 +1828,7 @@ derivation, every input is read at `Σ₀`: with `σ = narr(Σ₀) + c(Σ₀) + 
 ```
 
 This is the shape of the argument; `ncard_xStSys_le_closed_of_stdTermStar` is the same bound with
-`B`, `F` and `Q` discharged, which is (P) itself. -/
+`B`, `F` and `Q` discharged, which is the size bound itself. -/
 theorem ncard_xStSys_le_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {B F Q σ : ℕ}
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ)
     (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R i Δ Θ Δ₀ Λ' →
@@ -1976,7 +1973,7 @@ theorem exists_termRunS_of_stdTermStar_closed (i : ι) (hR : R.Finite) {B σ P Q
     obtain ⟨sn', sc', sl', u', hrun', -, -, -, -, -, -⟩ := hrun.snoc i hR hat hPΛ hQΛ
     exact ⟨sn', sc', sl', u', hrun'⟩
 
-/-- **§4.6's hypothesis (P).** Along a standard derivation respecting the stopping condition, from a
+/-- **§4.6's size bound.** Along a standard derivation respecting the stopping condition, from a
 system the invariants hold of, and with **no hypothesis left**,
 ```
 |Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)·(P + Q + P·|ℛ|_st) + σ)·|ℛ|_st

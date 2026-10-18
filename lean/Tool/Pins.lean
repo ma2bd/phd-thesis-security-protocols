@@ -199,7 +199,7 @@ confluence, left sides that are no variables, right sides' variables among the l
 symbol of the theory in the rules, a public constant per sort), the input's well-formedness and the
 freshness of the second-order names, and the four arithmetic namings of `B`, `σ`, `P` and `Q`, each
 dischargeable by `le_refl`. Nothing is assumed of the derivation: Proposition 4.30 at the
-enumerators' data produces one, hypothesis (P) bounds the system it reaches, and §4.1.1's
+enumerators' data produces one, the size bound applies to the system it reaches, and §4.1.1's
 construction there is the witness.
 
 The second is the **tool's**, at its own signature, where the two tests the input must pass stand in

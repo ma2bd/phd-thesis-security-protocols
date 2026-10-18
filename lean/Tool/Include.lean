@@ -805,11 +805,11 @@ def inclLeaves (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ =
     (subtermProperty_of_test hsub) (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
     (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf) (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _)
 
-/-- **(P) at a leaf of the equivalence search, as a polynomial in the input's size.** The leaves
-carry the derivation as §4.6's count reads it (`LeafGood` over `GoodT`), so the bound applies to
-every one of them, and with the size bounds of `Procedure/Resume.lean` it reads as the polynomial
-`prop:resume` names — in the size of the first system **with the test appended**, which is what the
-search is run on. -/
+/-- **The size bound at a leaf of the equivalence search, as a polynomial in the input's size.**
+The leaves carry the derivation as §4.6's count reads it (`LeafGood` over `GoodT`), so the bound
+applies to every one of them, and with the size bounds of `Procedure/Resume.lean` it reads as the
+polynomial `prop:resume` names — in the size of the first system **with the test appended**, which
+is what the search is run on. -/
 theorem ncard_xStSys_le_poly_of_leafGood {hsubR : SubtermProperty (RuleList.toRules R₀)}
     {x : XSystem sig var Unit × XSystem sig var Unit}
     (hwf : sysWFTest Γ₀ = true)
@@ -849,11 +849,11 @@ theorem ncard_xStSys_le_poly_of_leafGood {hsubR : SubtermProperty (RuleList.toRu
     (Nat.mul_le_mul_right _ (Nat.add_le_add_right hnarr _))
 
 /-- **A leaf of the equivalence search carries a small solution of the first system** —
-`prop:resume`(2)'s first three bullets at that leaf: the assignment is a weak solution of `Σ₁` with
-the test appended, its dag is at most the polynomial of finding 170 in that system's size plus one
-vertex per variable read, and its symbols are the input's, the rules' or public constants. It is
-(P) at the leaf (`ncard_xStSys_le_poly_of_leafGood`, which the leaves' own claim now supports) and
-§4.1.1's construction there (`exists_xSatBy_small_of_derivation`). -/
+`prop:resume`(2)'s first three bullets at that leaf: the assignment is a weak solution of `Σ₁`
+with the test appended, its dag is at most the polynomial of finding 170 in that system's size
+plus one vertex per variable read, and its symbols are the input's, the rules' or public
+constants. It is the size bound at the leaf (`ncard_xStSys_le_poly_of_leafGood`, which the leaves'
+own claim now supports) and §4.1.1's construction there (`exists_xSatBy_small_of_derivation`). -/
 theorem small_sol_of_leafGood {hsubR : SubtermProperty (RuleList.toRules R₀)}
     {x : XSystem sig var Unit × XSystem sig var Unit} (hwf : sysWFTest Γ₀ = true)
     (hconf : Confluent (RuleList.toRules R₀))

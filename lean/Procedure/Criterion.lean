@@ -449,7 +449,7 @@ theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
   exact ⟨rc, lv, Λ, hrc, hsat, hsym, hder, hsize⟩
 
 /-- **The same at the injective closure**, which is the rule set §4.5's statements read a step's
-rule in — so this is the half of `prop:resume`'s first clause that composes with hypothesis (P)
+rule in — so this is the half of `prop:resume`'s first clause that composes with the size bound
 (`Procedure/Resume.lean`). The construction is the one above, read at a derivation of
 `exists_resolved_of_initial_renClosureInj` instead. -/
 theorem exists_xSatBy_small_renClosureInj [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)

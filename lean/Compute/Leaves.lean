@@ -777,7 +777,7 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 to its system **as §4.6's count reads it** — an opening run of `Discard` and then phases of
 `XSizePhase` (`GoodT`) — which passes the resolvedness test, and for each of its pending equations
 its legality at the leaf and, unless it is one of `P`, where it comes from. The run is what makes
-hypothesis (P) apply to a leaf, and the search has it for the same reason the satisfiability
+the size bound applies to a leaf, and the search has it for the same reason the satisfiability
 decision does (finding 167): every phase it takes is an enumerated one. -/
 def LeafGood (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α ι)
     (x : XSystem S α ι × XSystem S α ι) : Prop :=

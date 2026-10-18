@@ -3,7 +3,7 @@ import Procedure.TermRefine
 /-!
 # Which nodes can be secrets (§4.6's invariant, the local half)
 
-§4.6's hypothesis (P) is down to one count: the phases of a standard derivation that lower §4.5's
+§4.6's size bound is down to one count: the phases of a standard derivation that lower §4.5's
 third component `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`. The thesis' remark says what would bound it — the
 nodes a refinement creates are never secrets, because stratification covers the refined variable by
 a constraint `X ▷? x` with `X ⪯ M` for every rule `M ▷ t` whose value mentions `x`, and the public

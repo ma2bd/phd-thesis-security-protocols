@@ -1282,15 +1282,14 @@ end Phase
 
 /-! ## The phases that refine no variable of the system
 
-The reduction of 16 October 2026 for §4.6's hypothesis (P): the first-order dag rises only at
-`Narrowing` and at the `Context` phases whose unifier binds a variable the system already had — the
-**refining** ones. A `Context` step whose unifier moves only the rewrite rule's own variables adds
-no node: each `tᵢ` is then an instance of `lᵢ`, so `lᵢμ = tᵢ`, and the block's values — the `lᵢ`,
-the `yⱼ` and `Context-1`'s right-hand side — are, once substituted, subterms of the `tᵢ`, nodes the
-system already has; so are the records, the images of `μ` at the rule's variables. This is the
-sharpening of `lem:term_princ`'s second conclusion that (P) needs in place of "the five first
-components coincide": the condition is read at the step's unifier alone.
--/
+The reduction of 16 October 2026 for §4.6's size bound: the first-order dag rises only at
+`Narrowing` and at the `Context` phases whose unifier binds a variable the system already had —
+the **refining** ones. A `Context` step whose unifier moves only the rewrite rule's own variables
+adds no node: each `tᵢ` is then an instance of `lᵢ`, so `lᵢμ = tᵢ`, and the block's values — the
+`lᵢ`, the `yⱼ` and `Context-1`'s right-hand side — are, once substituted, subterms of the `tᵢ`,
+nodes the system already has; so are the records, the images of `μ` at the rule's variables. This
+is the sharpening of `lem:term_princ`'s second conclusion that the size bound needs in place of
+"the five first components coincide": the condition is read at the step's unifier alone. -/
 
 section NonRefining
 
@@ -1725,20 +1724,19 @@ end StImg
 
 /-! ## The phases that raise the first-order dag: narrowings and refinements
 
-The reduction of §4.6's hypothesis (P) (16 October 2026). `ncard_xStSys_le_of_phase` pays
-`|ℛ|_st` at every phase; what (P) needs is to pay it only where the dag can rise, and the section
+The reduction of §4.6's size bound (16 October 2026). `ncard_xStSys_le_of_phase` pays `|ℛ|_st` at
+every phase; what the size bound needs is to pay it only where the dag can rise, and the section
 above says where that is: at a `Narrowing`, and at a `Context` step whose unifier binds a variable
-the system already had — a **refining** step (`XRefines`), the unifier recording a value variable of
-its source. `Relate`, `Constrain` and a `Context` step whose unifier moves only the rewrite rule's
-own
+the system already had — a **refining** step (`XRefines`), the unifier recording a value variable
+of its source. `Relate`, `Constrain` and a `Context` step whose unifier moves only the rewrite
+rule's own
 variables add no node.
 
 So a run is read with two counts: the phases that drop the first component `narr`, which are at
 most `narr(Σ₀)` since it never rises — `Narrowing` always drops it, and a phase that drops it is
 counted here whatever its step — and the refining phases `u`. The dag of the end is then at most
-`|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st` (`ncard_xStSys_le_of_termRunP_narr`), and (P) is exactly a
-polynomial bound on `u`.
--/
+`|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st` (`ncard_xStSys_le_of_termRunP_narr`), and the size bound is
+exactly a polynomial bound on `u`. -/
 
 section Refining
 
@@ -1918,7 +1916,7 @@ theorem narrowings_le_of_termRunP [Subsingleton ι] [Finite ι] (i : ι) (hR : R
     omega
   | keep h hph hnar href ih => omega
 
-/-- **Hypothesis (P), reduced to the refining phases**: along a run from `Σ₀`, the first-order dag
+/-- **The size bound, reduced to the refining phases**: along a run from `Σ₀`, the first-order dag
 is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose step bound a
 value variable of its source. A polynomial bound on `u` is exactly what §4.6 needs. -/
 theorem ncard_xStSys_le_of_termRunP_narr [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
@@ -1942,13 +1940,14 @@ variable of the system or does not, which are exactly `XTermRunP`'s three constr
 -/
 
 /-- **A phase of a standard derivation, with §4.5's readings of its step and nothing else.** This
-is the relation §4.6's count is read along, and it is *weaker* than §4.5's `XStdTermPhase`: the two
-conventions that one carries — §4.1's reservations along the phase and the stopping condition — are
-what the **measure's** drop is proved from (`measT_lt_of_phase`), and the count below never reads
-them; the step's reading is `XTermSideW`, which drops `Context-1`'s two unconditional premises about
-a `Discard` step out of the pre-resolved system for the same reason (finding 167). So the phases of
-§4.5's own relation are phases of this one (`XStdTermPhase.toSizePhase`), and what (P) asks of a
-derivation is two conditions rather than four, the first of them weaker than `XCtxSideOwed`. -/
+is the relation §4.6's count is read along, and it is *weaker* than §4.5's `XStdTermPhase`: the
+two conventions that one carries — §4.1's reservations along the phase and the stopping condition
+— are what the **measure's** drop is proved from (`measT_lt_of_phase`), and the count below never
+reads them; the step's reading is `XTermSideW`, which drops `Context-1`'s two unconditional
+premises about a `Discard` step out of the pre-resolved system for the same reason (finding 167).
+So the phases of §4.5's own relation are phases of this one (`XStdTermPhase.toSizePhase`), and
+what the size bound asks of a derivation is two conditions rather than four, the first of them
+weaker than `XCtxSideOwed`. -/
 def XSizePhase (R : Rules S α) (i : ι) (Δ Λ : XSystem S α ι) : Prop :=
   ∃ Θ Λ₁ : XSystem S α ι, XPreResolved Δ ∧ XMainStep R Δ Θ ∧ XPreStar Θ Λ₁ ∧
     XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSideW R i Δ Θ Λ₁ Λ
@@ -2038,12 +2037,12 @@ theorem exists_termRunP_of_stdTermStar [Subsingleton ι] [Finite ι] (i : ι) (h
       · exact ⟨n, u + 1, hrun.refining hat href⟩
       · exact ⟨n, u, hrun.keep hat heq href⟩
 
-/-- **Hypothesis (P), reduced to the refining phases of a standard derivation.** Along a standard
-derivation respecting the stopping condition, from a system the invariants hold of, the first-order
-dag is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose step bound a
-value variable of its source. This is `prop:terminaison`'s second clause at the relation the
-procedure's derivations satisfy, rather than at §4.5's premise bundle; §4.6's (P) is exactly a
-polynomial bound on `u`. -/
+/-- **The size bound, reduced to the refining phases of a standard derivation.** Along a standard
+derivation respecting the stopping condition, from a system the invariants hold of, the
+first-order dag is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose
+step bound a value variable of its source. This is `prop:terminaison`'s second clause at the
+relation the procedure's derivations satisfy, rather than at §4.5's premise bundle; §4.6's size
+bound is exactly a polynomial bound on `u`. -/
 theorem ncard_xStSys_le_of_stdTermStar [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
     (hR : R.Finite) {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ) :
     ∃ u : ℕ, (xStSys Λ i).ncard

@@ -236,18 +236,17 @@ theorem canonSol_spec_decideTool {R₀ : List (Rule sig var)}
 
 /-! ## And the witness is small (`prop:resume`'s first clause, at the tool)
 
-The verdict carries its derivation as §4.6's count reads it, so hypothesis (P) bounds the dag of the
-system it exhibits by an explicit polynomial in the input's own
+The verdict carries its derivation as §4.6's count reads it, so the size bound applies to the dag
+of the system it exhibits by an explicit polynomial in the input's own
 (`ncard_xStSys_le_of_decideSys_found`); and §4.1.1's construction at that system is a solution of
 the input whose dag is at most that one plus a vertex per variable read
 (`exists_xSatBy_small_of_derivation`). Composed, they are `prop:resume`'s first clause at what the
 tool answers — with nothing assumed of the derivation, the search's own phases being the ones the
-count reads.
--/
+count reads. -/
 
-/-- **(P) at the system the tool exhibits**: the four hypotheses are the arithmetic namings of
-`ncard_xStSys_le_closed_of_stdTermStar`, read at the encoding of the input and at the input's
-rules. -/
+/-- **The size bound at the system the tool exhibits**: the four hypotheses are the arithmetic
+namings of `ncard_xStSys_le_closed_of_stdTermStar`, read at the encoding of the input and at the
+input's rules. -/
 theorem ncard_xStSys_le_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true} {B σ P Q : ℕ}
     {Λ : XSystem sig var Unit} (h : decideTool R₀ Γ₀ hwf hsub = .found Λ)

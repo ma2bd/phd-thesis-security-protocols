@@ -6,7 +6,7 @@ import Procedure.DiscardPhase
 /-!
 # §4.6's size bound at a standard derivation (`prop:resume`, the first clause's last link)
 
-`Procedure/TermRefine.lean` proves hypothesis (P) of the relation §4.5's termination is about:
+`Procedure/TermRefine.lean` proves the size bound for the relation §4.5's termination is about:
 `ncard_xStSys_le_closed_of_stdTermStar`, read along `XStdTermStar` — a run of phases each
 satisfying §4.5's readings of its step and the two conventions §4.1 and §4.5 assume of the
 derivation it sits in. What soundness, completeness and §4.6 speak of is `XStdStar`, the procedure's
@@ -93,7 +93,7 @@ theorem le_of_discardStar (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι} (ho
   exact ⟨ncard_xStSys_le_of_prioStar h.toPrioStar, hpre.pre.narr, hpre.pre.c, hpre.level,
     xKnowSize_le_of_discardStar h, hpre.pre.nres, nPars_of_prioStar h.toPrioStar⟩
 
-/-- **§4.6's hypothesis (P) at a standard derivation of the procedure.** The systems a standard
+/-- **§4.6's size bound at a standard derivation of the procedure.** The systems a standard
 derivation over `renClosureInj ℛ` reaches satisfy
 
 ```
@@ -235,10 +235,11 @@ theorem xSizePhase_of_ctxOwed₁ (i : ι) (hR : R.Finite) {k : ℕ} {Δ Θ Λ₁
   · rwa [xNarr_renClosureInj, xNarr_renClosureInj] at hn
   · rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj] at hl
 
-/-- **(P) along an opening `Discard` run and then a run of the count's phases**, which is the shape
-every producer of such a derivation reports — the construction's (`exists_sizePhases_of_stdEnum`)
-and the search's (`decideSys_foundT`) alike. The run lowers every quantity the bound names and
-leaves `k₀` alone, so the four arithmetic hypotheses and the conclusion both travel across it. -/
+/-- **The size bound along an opening `Discard` run and then a run of the count's phases**, which
+is the shape every producer of such a derivation reports — the construction's
+(`exists_sizePhases_of_stdEnum`) and the search's (`decideSys_foundT`) alike. The run lowers every
+quantity the bound names and leaves `k₀` alone, so the four arithmetic hypotheses and the
+conclusion both travel across it. -/
 theorem ncard_xStSys_le_closed_of_run (i : ι) (hR : R.Finite) {B σ P Q : ℕ}
     {Γ Δ₀ Λ : XSystem S α ι} (hok : XSysOk Γ) (hd : XDiscardStar Γ Δ₀)
     (hrun : XStdTermStar R i Δ₀ Λ)
@@ -282,9 +283,9 @@ constants, and whose **dag is bounded by an explicit polynomial in the input's o
 |var¹(Σ₀)λ|_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)·(P + Q + P·|ℛ|_st) + σ)·|ℛ|_st + card(var¹(Σ₀))
 ```
 
-with `σ`, `B`, `P` and `Q` as (P) has them, every quantity read at the encoding of the input system
-and at `ℛ`. The last summand is the thesis' own "plus one vertex per variable read": the
-construction gives each variable the derivation leaves unconstrained a constant of its own.
+with `σ`, `B`, `P` and `Q` as the size bound has them, every quantity read at the encoding of the
+input system and at `ℛ`. The last summand is the thesis' own "plus one vertex per variable read":
+the construction gives each variable the derivation leaves unconstrained a constant of its own.
 
 What is assumed besides the chapter's hypotheses on `ℛ` is what the two `Context` rules owe and
 that no phase takes `Discard` as its main rule, quantified over the phases any
@@ -558,10 +559,9 @@ theorem xSize_ofCSystemW_le (W : ∀ τ : S.Srt, α τ → α τ) (Γ : CSystem 
 
 /-! ### And the bound as one polynomial in the size
 
-With every quantity bounded by the size, (P)'s four namings can be *given* rather than assumed, and
-what comes out is `prop:resume`(1) as the thesis states it: a polynomial in `|Σ|` whose coefficients
-depend on `ℛ` only through `|ℛ|_st`.
--/
+With every quantity bounded by the size, the size bound's four namings can be *given* rather than
+assumed, and what comes out is `prop:resume`(1) as the thesis states it: a polynomial in `|Σ|`
+whose coefficients depend on `ℛ` only through `|ℛ|_st`. -/
 
 /-- `B`, the rise one phase may add to the global level, at the size. -/
 def resumeB (n r : ℕ) : ℕ := (r + 2 * n) * (n + 1)

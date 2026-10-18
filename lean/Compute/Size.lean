@@ -5,7 +5,7 @@ import Procedure.Resume
 /-!
 # §4.6's size bound at the derivations the enumerators make
 
-`Procedure/Resume.lean` reads hypothesis (P) along a standard derivation and asks two conditions of
+`Procedure/Resume.lean` reads the size bound along a standard derivation and asks two conditions of
 it: what the two `Context` rules owe (`XCtxSideOwed` — §4.5's readings of a `Context` step, which
 include the position of its block) and that no phase takes `Discard` as its main rule. Neither is a
 property of the rules, and neither is free; but the derivations **the enumerators make** have both,
@@ -128,8 +128,8 @@ theorem exists_sizePhases_of_stdEnum (i : ι) (hsubt : SubtermProperty R₀.toRu
     exact xSizePhase_of_ctxOwed₁ i (List.finite_toSet R₀) howed hokΔ hopen.pre htotΔ
       (xParFreePub_renClosureInj_iff.mp hpfΔ) hstep hrun.toPreStar hres hdisc
 
-/-- **(P) along a derivation the construction builds**, every quantity read at the input and at
-the input's rules. -/
+/-- **The size bound along a derivation the construction builds**, every quantity read at the
+input and at the input's rules. -/
 theorem ncard_xStSys_le_of_stdEnum (i : ι) (hsubt : SubtermProperty R₀.toRules) {B σ P Q : ℕ}
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ) (h : XStdEnum E R₀ Γ Λ)
@@ -147,12 +147,12 @@ theorem ncard_xStSys_le_of_stdEnum (i : ι) (hsubt : SubtermProperty R₀.toRule
 
 omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] [Fintype ι] in
 /-- **`prop:resume`'s first clause, at any signature.** An initial system that has a solution has
-one whose assignment uses only symbols the system or the rules have together with public constants,
-and whose dag is bounded by an explicit polynomial in the encoding's own — with **nothing assumed
-of the derivation**: Proposition 4.30 at the enumerators' data produces one
+one whose assignment uses only symbols the system or the rules have together with public
+constants, and whose dag is bounded by an explicit polynomial in the encoding's own — with
+**nothing assumed of the derivation**: Proposition 4.30 at the enumerators' data produces one
 (`exists_resolved_enum`), its phases are the phases §4.6's count reads
-(`exists_sizePhases_of_stdEnum`), so (P) bounds the system it reaches, and §4.1.1's construction
-there is the witness (`exists_xSatBy_small_of_derivation`). -/
+(`exists_sizePhases_of_stdEnum`), so the size bound applies to the system it reaches, and §4.1.1's
+construction there is the witness (`exists_xSatBy_small_of_derivation`). -/
 theorem exists_small_sol_of_sol_enum [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : S.Srt, α τ → α τ}
     {Γ₀ : CSystem S α ι} {θ : Subst S α α} {B σ P Q : ℕ}
     (hinf : FreeConstsInfinite E) (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
@@ -260,12 +260,12 @@ theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : 
 
 end StdEnum
 
-/-! ## Hypothesis (P) at the system the decision finds
+/-! ## The size bound at the system the decision finds
 
-The verdict carries its derivation as §4.6's count reads it (`decideSys_foundT`), so (P) applies to
-the system it exhibits with every quantity read at the input: the opening `Discard` run lowers them
-all and leaves `k₀` alone (`le_of_discardStar`), and the run of phases is the count's own.
--/
+The verdict carries its derivation as §4.6's count reads it (`decideSys_foundT`), so the size
+bound applies to the system it exhibits with every quantity read at the input: the opening
+`Discard` run lowers them all and leaves `k₀` alone (`le_of_discardStar`), and the run of phases
+is the count's own. -/
 
 section Found
 
@@ -274,11 +274,11 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
 
 omit [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [∀ τ : S.Srt, Infinite (α τ)] in
-/-- **(P) wherever the search's own claim is made.** `GoodT` carries the derivation as §4.6's count
-reads it — an opening `Discard` run and then phases of `XSizePhase` — which is exactly what the
-count consumes, so the bound applies to the system of *any* such claim: the one the satisfiability
-decision exhibits and, since the leaves carry the same claim, every leaf of the equivalence search
-(`LeafGood`). -/
+/-- **The size bound wherever the search's own claim is made.** `GoodT` carries the derivation as
+§4.6's count reads it — an opening `Discard` run and then phases of `XSizePhase` — which is
+exactly what the count consumes, so the bound applies to the system of *any* such claim: the one
+the satisfiability decision exhibits and, since the leaves carry the same claim, every leaf of the
+equivalence search (`LeafGood`). -/
 theorem ncard_xStSys_le_of_goodT {E : RuleList S α} {hsubE : SubtermProperty E.toRules}
     {B σ P Q : ℕ} {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (h : GoodT E R₀ hsubE Γ₀ Λ)
     (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ₀ default) * (nPars Γ₀ + 1) ≤ B)
@@ -294,8 +294,9 @@ theorem ncard_xStSys_le_of_goodT {E : RuleList S α} {hsubE : SubtermProperty E.
   obtain ⟨⟨Δ₀, hd, hrun⟩, -⟩ := h
   exact ncard_xStSys_le_closed_of_run default (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
 
-/-- **(P) at the system the decision exhibits.** The four hypotheses are the arithmetic namings of
-`ncard_xStSys_le_closed_of_stdTermStar`, read at the input system and at the input's rules. -/
+/-- **The size bound at the system the decision exhibits.** The four hypotheses are the arithmetic
+namings of `ncard_xStSys_le_closed_of_stdTermStar`, read at the input system and at the input's
+rules. -/
 theorem ncard_xStSys_le_of_decideSys_found (D : TermData R₀ F) (E : RuleList S α)
     {hsubE : SubtermProperty E.toRules} {B σ P Q : ℕ} {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀)
     (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
