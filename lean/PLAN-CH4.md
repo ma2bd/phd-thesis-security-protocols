@@ -6766,6 +6766,32 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    Note also why a stretch-local reading would not suffice: at a phase that drops the first
    component the thesis itself allows `Secr` to grow (procedure.tex:7291–7293), so the secrets have
    to be bounded along the **whole** derivation, not segment by segment.
+   **Why `ℓ` can rise at all, and the clause that stops it (17 October 2026).** The reason the last
+   number is the `ℓ`-drops and not `ℓ(Σ₀)` is that `ℓ` *rises*: at a phase that drops `narr` the
+   thesis' own remark after `lem:term_relate` allows `Secr` to grow, and the level re-read after a
+   narrowing is bounded only by the dag of the system one is in — so "the drops are at most the
+   initial value" is not available. The fix is to make `ℓ` monotone by **excluding the nodes a
+   refinement creates from `Secr` by construction**: clause (ii) of `Secr(Σ)` asks that no
+   *constraint* of `𝒞` have the node as a strict subterm of its value, and the proposal is that it
+   read the **records** of `σ` as well. Then a node inside a record is never a secret, permanently —
+   records are substituted along and never removed — and the pieces a refinement writes are exactly
+   the interiors of the records it writes, so no refinement can add a secret.
+   The load-bearing lemma is now proved (`Procedure/TermSize.lean`, section `StImg`): **every node a
+   substituting step leaves is an old node's image or sits inside a record it writes.** `xStImg Γ i μ
+   xs` is that set of possibilities, `subterms_subset_xStImg` says it is closed under subterms (a
+   variable the unifier fixes being its own image, which is where `supp(σ)`'s separation is used),
+   and `xStSys_subset_xStImg` reduces the inclusion to a condition on the step's own block —
+   discharged for the two `Context` rules with **no condition on the unifier**
+   (`xStSys_subset_xStImg_context₂`, `xStSys_subset_xStImg_context₁`), the normality conditions
+   being the images of the `tᵢ` by the equation `lᵢμ = tᵢμ` the step unifies (`ls_mem_xStImg`, off
+   `subst_val_eq_of_mem_ls`) and the constraints asking for the holes' variables, which sit inside
+   those images. The one hypothesis left is `Context-1`'s reduct: `block₁_mem_xStImg` asks that it
+   be a node of one of the `lᵢ`, which is the rewrite rule's subterm property, and otherwise the
+   rule has to be shown discardable. Still to do: change clause (ii) itself, re-prove `lem:secrets`
+   and the per-rule `xLevelSum_le_*` lemmas against it, and then `ℓ` never rises and (P) closes with
+   `sl ≤ ℓ(Σ₀) ≤ (nPars(Σ₀)+1)·|Σ₀|¹_st`. An independent simplification noted along the way: reading
+   the `Secr` witnesses over `Φ` rather than `Φ^𝒩` kills the growth the `Relate` remark allows, and
+   should make the per-rule `ℓ` lemmas unconditional.
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les

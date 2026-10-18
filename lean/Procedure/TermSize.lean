@@ -1142,6 +1142,199 @@ theorem ncard_xStSys_le_context₁_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ�
 
 end NonRefining
 
+/-! ## Where a step's new nodes come from
+
+The reduction of §4.6's invariant to a phase-local argument (17 October 2026) rests on one reading
+of a substituting step: **every node it leaves is an old node's image or sits inside a record it
+writes.** The unifier's images *are* the records, and a node is new only where it comes from below a
+position the source held with a variable, which is exactly a recorded position. So a definition of
+`Secr(Σ)` that excludes the interior of `σ`'s records excludes every node a refinement creates,
+permanently, the records being substituted along and never removed.
+
+`xStImg` is that set of possibilities, and it is closed under subterms, which is what makes it the
+right side of the inclusion.
+-/
+
+section StImg
+
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The nodes a substituting step can leave**: the images of the source's nodes, and the interiors
+of the records it writes. -/
+def xStImg (Γ : XSystem S α ι) (i : ι) (μ : Subst S α α) (xs : List (Sigma α)) :
+    Set (STerm S α) :=
+  (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStSys Γ i
+    ∪ ⋃ p ∈ {p : Sigma α | p ∈ xs}, Term.subterms (μ p.1 p.2)
+
+/-- **It is closed under subterms.** A node's image has its own nodes among the images and the
+records (`Term.subterms_subst`), and a variable the unifier fixes is its own image. -/
+theorem subterms_subset_xStImg {Γ : XSystem S α ι} {i : ι}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    {w : STerm S α} (hw : w ∈ xStImg Γ i μ xs) : w.2.subterms ⊆ xStImg Γ i μ xs := by
+  classical
+  rcases hw with ⟨v, hv, rfl⟩ | hw
+  · intro q hq
+    rcases Term.subterms_subst v.2 μ hq with ⟨r, hr, rfl⟩ | hq'
+    · exact Or.inl ⟨r, mem_xStSys_of_mem_subterms hv hr, rfl⟩
+    · obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq'
+      by_cases hpx : p ∈ xs
+      · exact Or.inr (Set.mem_biUnion hpx hqp)
+      · rw [hsupp p hpx] at hqp
+        obtain rfl : q = (⟨p.1, Term.var p.2⟩ : STerm S α) := hqp
+        refine Or.inl ⟨⟨p.1, Term.var p.2⟩,
+          mem_xStSys_of_mem_subterms hv (Term.var_mem_subterms (Finset.mem_coe.mp hp)), ?_⟩
+        simp only [Term.subst_var]
+        rw [hsupp p hpx]
+  · intro q hq
+    obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hw
+    exact Or.inr (Set.mem_biUnion hp (Term.subterms_subset hqp hq))
+
+/-- **Every node a substituting step leaves is an old node's image or inside a record.** What the
+step's own block has to satisfy is that its values, once substituted, are already among the
+possibilities: at the two `Context` rules that is `lᵢμ = tᵢμ` together with the holes' variables and
+the reduct, all nodes of `tᵢμ`; at `Narrowing` it is the redex's arguments. -/
+theorem xStSys_subset_xStImg [Subsingleton ι] {Γ L : XSystem S α ι} {i : ι}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hL : ∀ q ∈ L.flatMap XItem.sysVals,
+      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs) :
+    xStSys (xSubstFo μ L ++ xRecordsFo (ι := ι) xs μ) i ⊆ xStImg Γ i μ xs := by
+  intro q hq
+  rw [xStSys_append] at hq
+  rcases hq with hq | hq
+  · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+    rw [flatMap_sysVals_xSubstFo] at hw
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
+    have hqw' : q ∈ ((v.2 i).subst μ).subterms := by
+      rw [← isubst_diag_eq μ v.2 i i]
+      exact hqw
+    exact subterms_subset_xStImg hsupp (hL v hv) hqw'
+  · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+    obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hit
+    obtain rfl : w = (⟨p.1, fun _ => μ p.1 p.2⟩ : XVal S α ι) := by
+      simpa [XItem.sysVals] using hwit
+    exact Or.inr (Set.mem_biUnion hp hqw)
+
+/-- **An old item's values are among the possibilities**, which is how the two halves of a block
+step's system are discharged. -/
+theorem mem_xStImg_of_mem_sysVals {Γ : XSystem S α ι} {i : ι} {q : XVal S α ι}
+    (hq : q ∈ Γ.flatMap XItem.sysVals) :
+    (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs :=
+  Or.inl ⟨⟨q.1, q.2 i⟩, Set.mem_biUnion hq (Term.self_mem_subterms _), rfl⟩
+
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {τ₀ : S.Srt} {l : Term S α τ₀}
+
+/-- **A `Context` step's normality conditions are the images of its own rules' values.** This is the
+refining counterpart of `ls_subst_eq_of_fix`: the equation `lᵢμ = tᵢμ` the step unifies holds
+whatever the unifier binds, so the node `tᵢ` of the source carries `lᵢμ` as its image, and no
+condition on `μ` is needed. -/
+theorem ls_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
+    (⟨q.1, (q.2).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs ∧
+      (q.2).subst μ = (tv q.1 q.2 i).subst μ := by
+  have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+    List.mem_flatMap.mpr ⟨_, hrules q hq, by simp [XItem.sysVals]⟩
+  have heq : (q.2).subst μ = (tv q.1 q.2 i).subst μ :=
+    (subst_val_eq_of_mem_ls hunif hq).symm
+  refine ⟨?_, heq⟩
+  rw [heq]
+  exact mem_xStImg_of_mem_sysVals hmem
+
+/-- **A `Context-2` block's values are all among the possibilities**, with no condition on the
+unifier: its normality conditions are the images of the `tᵢ` and its constraints ask for the holes'
+variables, which sit inside those images. -/
+theorem block₂_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)) :
+    ∀ q ∈ (d.block₂ (ι := ι) Ys rcp ctx').flatMap XItem.sysVals,
+      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs := by
+  intro q hq
+  obtain ⟨p, hp, rfl⟩ := mem_flatMap_sysVals_block₂ d Ys rcp ctx' q hq
+  change (⟨p.1, (p.2).subst μ⟩ : STerm S α) ∈ _
+  rcases List.mem_append.mp hp with hy | hl
+  · obtain ⟨p', hp', y, hpy, hy'⟩ := d.ysVar p hy
+    obtain ⟨hmem, -⟩ := ls_mem_xStImg (xs := xs) d hrules hunif hp'
+    rw [hpy]
+    exact subterms_subset_xStImg hsupp hmem
+      (Term.mem_subterms_subst μ (Term.var_mem_subterms hy'))
+  · exact (ls_mem_xStImg d hrules hunif hl).1
+
+/-- **And a `Context-1` block's**, once its reduct is a node of one of the `lᵢ` — the one place a
+`Context` step can write a term the source did not hold, and so the one branch §4.6's invariant has
+to discharge on its own, by the rewrite rule's subterm property or by discarding the rule. -/
+theorem block₁_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms) :
+    ∀ q ∈ (d.block₁ (ι := ι) Ys rcp rcp' r).flatMap XItem.sysVals,
+      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs := by
+  intro q hq
+  rcases mem_flatMap_sysVals_block₁ d Ys rcp rcp' r q hq with ⟨p, hp, rfl⟩ | rfl
+  · change (⟨p.1, (p.2).subst μ⟩ : STerm S α) ∈ _
+    rcases List.mem_append.mp hp with hy | hl
+    · obtain ⟨p', hp', y, hpy, hy'⟩ := d.ysVar p hy
+      obtain ⟨hmem, -⟩ := ls_mem_xStImg (xs := xs) d hrules hunif hp'
+      rw [hpy]
+      exact subterms_subset_xStImg hsupp hmem
+        (Term.mem_subterms_subst μ (Term.var_mem_subterms hy'))
+    · exact (ls_mem_xStImg d hrules hunif hl).1
+  · obtain ⟨q', hq', hrq'⟩ := hr
+    obtain ⟨hmem, -⟩ := ls_mem_xStImg (xs := xs) d hrules hunif hq'
+    exact subterms_subset_xStImg hsupp hmem (Term.mem_subterms_subst μ hrq')
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- The values of a list a block is inserted into, read against the system without the block. -/
+theorem mem_xStImg_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α ι} {i : ι}
+    (hB : ∀ q ∈ B.flatMap XItem.sysVals,
+      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg (Γ₁ ++ Γ₂) i μ xs) :
+    ∀ q ∈ (Γ₁ ++ B ++ Γ₂).flatMap XItem.sysVals,
+      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg (Γ₁ ++ Γ₂) i μ xs := by
+  intro q hq
+  rw [List.flatMap_append, List.flatMap_append, List.mem_append, List.mem_append] at hq
+  rcases hq with (hq | hq) | hq
+  · exact mem_xStImg_of_mem_sysVals
+      (by rw [List.flatMap_append]; exact List.mem_append_left _ hq)
+  · exact hB q hq
+  · exact mem_xStImg_of_mem_sysVals
+      (by rw [List.flatMap_append]; exact List.mem_append_right _ hq)
+
+/-- **A `Context-2` step leaves no node outside the possibilities**, whether or not its unifier
+binds a variable of the system. -/
+theorem xStSys_subset_xStImg_context₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)) :
+    xStSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i
+      ⊆ xStImg (Γ₁ ++ Γ₂) i μ xs :=
+  xStSys_subset_xStImg hsupp
+    (mem_xStImg_of_mem_block_insert (block₂_mem_xStImg d hsupp hrules hunif))
+
+/-- **And a `Context-1` step, once its reduct is a node of one of the `lᵢ`.** -/
+theorem xStSys_subset_xStImg_context₁ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms) :
+    xStSys (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i
+      ⊆ xStImg (Γ₁ ++ Γ₂) i μ xs :=
+  xStSys_subset_xStImg hsupp
+    (mem_xStImg_of_mem_block_insert (block₁_mem_xStImg d hsupp hrules hunif hr))
+end StImg
+
 /-! ## The phases that raise the first-order dag: narrowings and refinements
 
 The reduction of §4.6's hypothesis (P) (16 October 2026). `ncard_xStSys_le_of_phase` pays

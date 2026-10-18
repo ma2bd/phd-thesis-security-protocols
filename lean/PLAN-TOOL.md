@@ -1566,6 +1566,20 @@ instantiation and rewriting never splitting a node in two.
   exactly a constraint on a non-public head that no rule meets). That step is about the phase, not
   about one system, and it is the one thing the bound still waits on.
 * **The lemma**: a node a refinement creates — a strict subterm of the pattern `xμ` substituted for a
+* **And the other way out: make `ℓ` monotone (17 October 2026).** The last number is the `ℓ`-drops
+  rather than `ℓ(Σ₀)` only because `ℓ` can rise — at a phase dropping the first component the
+  thesis' own `Relate` remark lets `Secr` grow. Extending clause (ii) of `Secr` so that it reads the
+  **records** of `σ` as well as the constraints of `𝒞` removes that: a node inside a record is no
+  secret, permanently, records being substituted along and never removed. The load-bearing lemma is
+  proved (`Procedure/TermSize.lean`, section `StImg`): **every node a substituting step leaves is an
+  old node's image or sits inside a record it writes** — `xStImg` is that set,
+  `subterms_subset_xStImg` closes it under subterms, `xStSys_subset_xStImg` reduces the inclusion to
+  the step's own block, and the two `Context` rules discharge it with no condition on the unifier
+  (`xStSys_subset_xStImg_context₂`, `xStSys_subset_xStImg_context₁`), the normality conditions being
+  the images of the `tᵢ` by `lᵢμ = tᵢμ` (`ls_mem_xStImg`) and the constraints asking for the holes'
+  variables inside them. `Context-1`'s reduct is the one hypothesis left (`block₁_mem_xStImg`): a
+  node of some `lᵢ`, which is the subterm property, or a rule to be shown discardable. Then
+  `sl ≤ ℓ(Σ₀) ≤ (nPars(Σ₀)+1)·|Σ₀|¹_st` and (P) closes without the derivation-level half.
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
   constraint `X ▷? x` with `X ⪯ M` for every such rule (`prop:inv_strat`), and the recipes over `X`
