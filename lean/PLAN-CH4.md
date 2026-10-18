@@ -5945,6 +5945,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    finding 158 showed the invariant has to take. The tenth is `Context-2`, and what is left there
    is a statement about the rewrite system rather than about the encoding: see finding 158.
 
+   **And the travel itself is assembled** (18 October 2026): `xEqnsVis_of_trans` dispatches a step
+   of the procedure to its shape — the three pre-resolution rules that have one, the five main
+   rules, and `Fail`, which has no target — and `xEqnsVis_of_transStar` is the induction along a
+   derivation, the invariants travelling by `XSysOk.trans`/`.transStar` (two lemmas the development
+   lacked). What each step owes is named rather than assumed silently: `XEqnsVisOwed` has exactly
+   two clauses, `Discard`'s value being one `Φ^𝒩` keeps and `Context-2`'s equation holding at its
+   target. Everything else comes off the rules' own premises, `Context-1`'s side condition included
+   — that the second side `D[rcp']` mentions no binder, which is the three cases of a hole: at an
+   `ls` hole the recipe is legal, so its variables are the system's, which the binders are fresh
+   for (`hYnew`); at a `ys` hole it is that hole's own name, and the binders are the `zs` holes'
+   (`hYinj` with the decomposition's `nodup`); at a `zs` hole it is the sort's closed constant
+   (`hzpub`). So piece (2) of this finding is done, and what is left of the forward half is the two
+   clauses of `XEqnsVisOwed`.
+
    One wrinkle looked for and found already answered. `XItem.Narrows` leaves a `norm` item **alone**
    while changing a `know` value, so the invariant's third component looked fragile under
    `Narrowing`: the derived value moves, the normalised values do not. It is not fragile, and the

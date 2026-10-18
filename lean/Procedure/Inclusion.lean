@@ -2023,6 +2023,101 @@ theorem XEqnsVis.context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
   · obtain ⟨q₀, hq₀, rfl⟩ := hq
     exact hold _ hq₀
 
+/-! ### And the travel along a derivation
+
+The nine shapes above are stated at the system decompositions the rules' own constructors produce,
+so what is left is the dispatch: a step of the procedure is one of them. Two cases do not close
+from the rule's premises, and they are named rather than assumed silently — `Discard`'s, where the
+value of the rule retired has to be one `Φ^𝒩` keeps (finding 154), and `Context-2`'s, where the
+invariant's third component asks more than the rule gives (finding 158).
+-/
+
+/-- **What the travel owes at a step.** Both clauses are conditions on *this* step: the first says
+the rule a `Discard` retires carried a value `Φ^𝒩` keeps, the second asks the invariant outright at
+a `Context-2` step's target, which is where its third component fails. -/
+structure XEqnsVisOwed (R : Rules S α) (Γ Δ : XSystem S α ι) : Prop where
+  /-- `Discard`: the retired rule's value is one `Φ^𝒩` keeps. -/
+  disc : ∀ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (M N : Term S α τ) (t : Val S α ι τ),
+    Γ = Γ₁ ++ XItem.know M t :: Γ₂ → Δ = Γ₁ ++ XItem.eqn [] N M :: Γ₂ → XNormBased R Δ t
+  /-- `Context-2`: the invariant at its target. -/
+  ctx₂ : XContext₂Step R Γ Δ → XEqnsVis R Δ
+
+/-- **`Ψ`'s visibility travels across a step**, given what the step owes. -/
+theorem xEqnsVis_of_trans {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ)
+    (howed : XEqnsVisOwed R Γ Δ) (hstep : XTrans R Γ Δ) (h : XEqnsVis R Γ) : XEqnsVis R Δ := by
+  cases hstep with
+  | pre hs =>
+    cases hs with
+    | coalesce hne => exact h.coalesce hne hwf
+    | imitate hf hpub Xs ts hXs hXsnd => exact h.imitate hf hpub hXs hwf
+    | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+      exact h.project hf ts hrule hleg hX hunif hwf
+  | main hm =>
+    cases hm with
+    | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+        ht₀vars hμvars hmgu ht₀st =>
+      exact h.narrowing hR hunif hnorm hnar
+    | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu => exact h.constrain
+    | relate X₀ hrule hX₀ => exact h.relate
+    | discard hded hN hprec => exact h.discard hded (howed.disc _ _ _ _ _ _ rfl rfl)
+    | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc
+        hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+        hμvars hmgu hμfix =>
+      -- the second side mentions no binder: at an `ls` hole its recipe is legal, so its variables
+      -- are the system's, which the binders are fresh for; at a `ys` hole it is that hole's own
+      -- name, which the `zs` holes' names are not; and at a `zs` hole it is a closed constant
+      refine h.context₁ hr fun p hp hc => ?_
+      obtain ⟨q', hq'z, hq'p⟩ := List.mem_map.mp hc
+      obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
+      rcases List.mem_append.mp (d.mem_pars_of_holeIn hq) with hqlsys | hqzs
+      · rw [hsame q hqlsys] at hpq
+        rcases List.mem_append.mp hqlsys with hqls | hqys
+        · refine hYnew q' (List.mem_append_right _ hq'z) (Or.inl (Or.inl ?_))
+          rw [hq'p]
+          refine xVars_mono (fun it hit => List.mem_append_left _ hit) ?_
+          rcases (hleg q hqls).2 (Finset.mem_coe.mpr hpq) with hpar | hded
+          · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hpar))
+          · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hded))
+        · rw [hfresh q (List.mem_append_left _ hqys), Term.varFinset_var,
+            Finset.mem_singleton] at hpq
+          have hqq' : q = q' := hYinj q (List.mem_append_left _ hqys) q'
+            (List.mem_append_right _ hq'z) (by rw [← hpq, ← hq'p])
+          subst hqq'
+          exact (List.nodup_append.mp d.nodup).2.2 q hqlsys q hq'z rfl
+      · rw [(hzpub q hqzs).2, varFinset_cstTerm] at hpq
+        exact absurd hpq (Finset.notMem_empty p)
+    | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
+        hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+        hμfix =>
+      exact howed.ctx₂ (XContext₂Step.mk hR d hproper ctx' hpub' hinst' hvars' rcp Ys
+        hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
+        hqfresh hμvars hmgu hμfix)
+
+/-- **The invariants travel across a step of the procedure**, which is the two cases of `XTrans`
+read off `XSysOk`'s own lemmas. -/
+theorem XSysOk.trans {Γ Δ : XSystem S α ι} (h : XSysOk Γ) (hstep : XTrans R Γ Δ) : XSysOk Δ := by
+  cases hstep with
+  | pre hs => exact h.step hs
+  | main hm => exact h.mainStep hm
+
+/-- **And along a derivation.** -/
+theorem XSysOk.transStar {Γ Λ : XSystem S α ι} (h : XSysOk Γ) (hder : XTransStar R Γ Λ) :
+    XSysOk Λ := by
+  induction hder with
+  | refl => exact h
+  | tail _ hstep ih => exact ih.trans hstep
+
+/-- **`Ψ`'s visibility is an invariant of a derivation**, given what each step owes: the value a
+`Discard` retires and a `Context-2` step's own equation. This is the travel finding 154's second
+piece asks for, with the two open ends named rather than assumed silently. -/
+theorem xEqnsVis_of_transStar {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
+    (howed : ∀ Δ Θ : XSystem S α ι, XTransStar R Γ Δ → XTrans R Δ Θ → XEqnsVisOwed R Δ Θ)
+    (hder : XTransStar R Γ Λ) (hvis : XEqnsVis R Γ) : XEqnsVis R Λ := by
+  induction hder with
+  | refl => exact hvis
+  | @tail Δ Θ hd hstep ih =>
+    exact xEqnsVis_of_trans (hok.transStar hd).wf (howed Δ Θ hd hstep) hstep ih
+
 end Travel
 
 /-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for
