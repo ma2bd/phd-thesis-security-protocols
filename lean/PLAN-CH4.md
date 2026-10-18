@@ -6887,12 +6887,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    of `ℛ`.** That fixes the two sets to pay for: the nodes of `ℛ` (at most `|ℛ|_st`) and the source
    nodes the replacement **moves**, which lie outside `st(𝒩)` — the normality conditions and the
    records are redex-free, by the rule's own side condition and `prop:inv_calN` — hence in `xSt(Σ)`,
-   hence narrowable, hence at most `narr(Σ)`. **One statement is left**: a redex-free node of the
-   source whose image is a secret of the target is a secret of the source. Its clause (i) comes from
-   the node inclusion, its clause (ii) is vacuous at a pre-resolved system (a constraint's value is
-   a variable), and its clause (iii) is the replay above read backwards. With it
-   `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)` and (P) closes, `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B` being then
-   polynomial in the input.
+   hence narrowable, hence at most `narr(Σ)`. **One statement is left, and here is its shape.** A secret
+   `q'` of the target is a strict node of `(synRep(t₀ i))μ` for a rule `M₀ ▷ t₀` of the source, the
+   step adding no rule and moving no recipe. Two analyses take it apart. By `subterms_subst_cases`
+   it is either (a) `pμ` for a node `p` of `synRep(t₀ i)`, and then by `subterms_synRep_cases`
+   either `p = synRep v` for a node `v` of `t₀ i` — strict, the whole value's image being `q'`'s own
+   ancestor, by size — so `q' = g v`; or `p` is a node of the reduct, and `q'` is one of the at most
+   `|ℛ|_st` terms `(st(ℛ))μ`. Or (b) `q'` lies inside a record `μ z`, and then `MguClosed.of_mgu`
+   (the same step the size clause uses) puts it at `pμ` for `p ∈ st(t₀) ∪ st(l)`: a node of `l` is a
+   node of `ℛ`; `p = t₀` gives `q' = t₀μ = lμ`, also a node of `ℛ` through the unifier; and a strict
+   node of `t₀` is a strict node of a **rule's** value, since at a pre-resolved system a
+   constraint's value is a variable and so carries no `t₀`. So in every case `q'` is one of the
+   bounded sets or `g v` for a node `v` that clause (i) holds of at the source. What remains for
+   such a `v`, redex-free: clause (ii) is vacuous (pre-resolvedness again), and clause (iii) is the
+   replay read backwards — a recipe `N ⪯ M₀` deriving `v` in the source derives `q'` in the target
+   with the same recipe and the same bounds, against `q' ∈ Secr(Θ)`. **The one gap is the recipe in
+   case (b)**: the rule that carries `t₀` is not the rule that witnesses `q' ∈ Secr(Θ)`, so clause
+   (iii) is read at the wrong recipe, and the fix is `lem:secrets`' own device — take the witness
+   `≺`-minimal among the candidates, as `exists_minimal_xSecrWit` does for a substituting step.
+   With all that, `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)` and (P) closes,
+   `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B` being then polynomial in the input.
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les

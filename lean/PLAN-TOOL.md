@@ -1659,10 +1659,15 @@ instantiation and rewriting never splitting a node in two.
   the sets §4.6's last case pays for are read off it: the nodes of `ℛ` it adds (at most `|ℛ|_st`)
   and the source nodes the replacement **moves** — those are in `st(𝒩)`'s complement, the normality
   conditions and the records being redex-free (`prop:inv_calN`), hence in `xSt(Σ)`, hence narrowable,
-  hence at most `narr(Σ)` of them. **What is left is one statement**: a redex-free node of the source
-  whose image is a secret of the target is a secret of the source — its clause (i) by the node
-  inclusion, its clause (ii) vacuously at a pre-resolved system, its clause (iii) by the replay
-  above. With it, `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)` and (P) closes.
+  hence at most `narr(Σ)` of them. **What is left is one statement**: the secrets of the target are
+  images of secrets of the source up to those two sets. Its shape is settled (PLAN-CH4, finding
+  120): the target's secret is a strict node of `(synRep(t₀ i))μ` for a source rule, and the two
+  analyses `subterms_subst_cases` and `subterms_synRep_cases` put it at `g v` for a node `v` that
+  clause (i) holds of, or in one of the bounded sets — with the records' case going through
+  `MguClosed.of_mgu` exactly as the size clause does. For such a `v`, clause (ii) is vacuous at a
+  pre-resolved system and clause (iii) is the replay read backwards; the one gap is that the records'
+  case reads clause (iii) at the wrong recipe, which is what `lem:secrets`' `≺`-minimal witness
+  (`exists_minimal_xSecrWit`) is for. With it, `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)` and (P) closes.
 * **What is left of the per-phase inequality.** `ℓ` rises only at a `Narrowing`, and that is now
   proved: `xLevelSum_le_of_phaseAt` asks only that the **first** component stand still
   (`Constrain`'s case went in with `xLevelSum_le_constrain`, off `xLevelSum_le_insert_eq` — dropping
