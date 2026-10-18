@@ -848,6 +848,45 @@ theorem ncard_xStSys_le_poly_of_leafGood {hsubR : SubtermProperty (RuleList.toRu
   exact Nat.add_le_add (ncard_xStSys_le_xSize Γ default)
     (Nat.mul_le_mul_right _ (Nat.add_le_add_right hnarr _))
 
+/-- **A leaf of the equivalence search carries a small solution of the first system** —
+`prop:resume`(2)'s first three bullets at that leaf: the assignment is a weak solution of `Σ₁` with
+the test appended, its dag is at most the polynomial of finding 170 in that system's size plus one
+vertex per variable read, and its symbols are the input's, the rules' or public constants. It is
+(P) at the leaf (`ncard_xStSys_le_poly_of_leafGood`, which the leaves' own claim now supports) and
+§4.1.1's construction there (`exists_xSatBy_small_of_derivation`). -/
+theorem small_sol_of_leafGood {hsubR : SubtermProperty (RuleList.toRules R₀)}
+    {x : XSystem sig var Unit × XSystem sig var Unit} (hwf : sysWFTest Γ₀ = true)
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules R₀) f)
+    (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] x) :
+    ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+      RcOk rc (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∧
+      XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true rc lv
+        (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∧
+      (∀ f : sig.Op, (∃ (τ : sig.Srt) (y : var τ) (i : Unit), Occurs f (lv τ y i)) →
+        xValOccursOp f (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨
+        (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ sig.arity f = 0)) ∧
+      ∀ V : Set (Sigma var), V.Finite →
+        (xLvSt lv V default).ncard
+          ≤ resumeBound (2 * cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+              (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+  have hRfree' : ∀ p ∈ RuleList.toRules R₀, ∀ f,
+      Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f :=
+    fun p hp f hf => hRfree p (RuleList.mem_toRules.mp hp) f hf
+  have hres : XResolved (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) x.1 :=
+    xResolved_renClosureInj (resolved_of_test hconf hgood.1.2)
+  obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
+    exists_xSatBy_small_of_derivation (E := RuleList.toRules R₀) (R := RuleList.toRules R₀)
+      (freeConstsInfinite_sig hpc) renClosureInj_subset_renClosure
+      (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem (RuleList.mem_toRules.mp hp)))
+      hRfree' (wfresh_Wof (withTestCS (inclN Γ₀ Γ₂) Γ₀)) (inclWF Γ₀ Γ₂ hwf)
+      hgood.1.toGood.1 hres
+  exact ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV default)
+    (Nat.add_le_add_right (ncard_xStSys_le_poly_of_leafGood R₀ Γ₀ Γ₂ hwf hgood) _)⟩
+
 /-- **The inclusion test**: every leaf of the search passes the leaf test. -/
 def includeTest (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) : Bool :=
   List.all (inclLeaves R₀ Γ₀ Γ₂ hwf hsub) fun x =>

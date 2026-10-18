@@ -9312,11 +9312,19 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    line of it — and `ncard_xStSys_le_poly_of_leafGood` reads it as the polynomial of finding 170,
    in the size of the first system with the test appended.
 
-   What clause (2)'s ⇒ direction still needs at the tool is the step from that bound on the leaf's
-   **dag** to the bound on the canonical solution's assignment (`ncard_xLvSt_canonFrom_le`, as
-   `small_sol_of_decideTool` composes them for satisfiability) and the branch analysis of
-   `leafIncl_eq_false` into conditions (a) and (b). At the chapter level it is instead the
-   criterion's backward half.
+   **And the leaf's own solution is small**: `small_sol_of_leafGood` composes that bound with
+   §4.1.1's construction (`exists_xSatBy_small_of_derivation`), so a leaf of the equivalence search
+   carries `prop:resume`(2)'s **first three bullets** — a weak solution of `Σ₁` with the test
+   appended, of dag at most finding 170's polynomial in that system's size plus one vertex per
+   variable read, whose symbols are the input's, the rules' or public constants.
+
+   What the ⇒ direction still needs at the tool is the **alternative**: the branches of
+   `leafIncl_eq_false` read as conditions (a) and (b) — which `exists_sol_not_sol_of_leafIncl_false`
+   already distinguishes — stated at the *same* assignment as the bound. The mismatch to close
+   there is finding 165's: the leaf tests speak of `canonSol (leafSys …)`, the canonical solution of
+   the leaf **with the second system's core and the pending equations appended**, where the bound
+   above is read at the leaf itself. At the chapter level what is owed is instead the criterion's
+   backward half.
 
 
 
