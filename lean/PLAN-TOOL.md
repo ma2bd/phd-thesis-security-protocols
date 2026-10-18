@@ -1630,6 +1630,22 @@ instantiation and rewriting never splitting a node in two.
   case needs no case analysis at all (`xSecrSet_subset_of_replay`), `XSecrCases` and `XSecrWit` lose
   the normality conjunct, and the computable twin drops its `normBasedTest` (`ruleSecrets`,
   `Compute/LevelTest.lean`) — the thirteen examples answer as before.
+* **The `Narrowing` case's ingredients are in (18 October 2026).** The step's map is the
+  replacement, not a substitution, so the third component has to be read **along that map**:
+  `xLevelSum_le_add_of_map` does it, with two sets paid for at `k₀+1` each — the secrets of the
+  target that are no image at all, and the secrets of the source whose level the step may raise. The
+  map itself is now a function (`synRep`, the replacement being total and deterministic; the
+  `Compute` layer computes the same one), and the three facts the count needs are proved: a term the
+  map moves has a subterm matching the redex, hence **contains** it
+  (`mem_subterms_of_synRep_ne`, `eq_redex_of_matches`); a node of a replaced term is the image of a
+  node or a node of the reduct (`subterms_synRep_cases`); and — the key count — **a node that
+  contains a narrowable node is itself narrowable** (`mem_xNarrSet_of_mem_subterms`), so the secrets
+  whose image is not their plain instance are at most `narr(Σ)`, a number read at the input. A
+  redex-free term is fixed by the map, and so is every node of it (`RedexFree`,
+  `synRep_eq_of_redexFree`), which is what lets a redex-free secret's derivation replay with the
+  same recipe. **What is left is two statements**: the secrets of the target are images of secrets
+  of the source up to the reduct's and the records' own nodes, and a redex-free secret keeps its
+  level. With them, `B = (narr(Σ₀) + |ℛ|_st)·(k₀+1)` and (P) closes.
 * **What is left of the per-phase inequality.** `ℓ` rises only at a `Narrowing`, and that is now
   proved: `xLevelSum_le_of_phaseAt` asks only that the **first** component stand still
   (`Constrain`'s case went in with `xLevelSum_le_constrain`, off `xLevelSum_le_insert_eq` — dropping

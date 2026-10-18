@@ -6858,6 +6858,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    old secrets across the replacement — a public context can build the redex itself, so the replay
    is not the plain one.
 
+   **The `Narrowing` case's ingredients are in (18 October 2026), and the count works.** The step's
+   map is the replacement, so `ℓ` is read along it (`xLevelSum_le_add_of_map`: two sets paid for at
+   `k₀+1` each, the target's secrets that are no image and the source's secrets whose level may
+   rise). The map is a function (`synRep`: the replacement is total and deterministic). Three facts
+   are proved: a term the map moves contains the redex (`mem_subterms_of_synRep_ne`,
+   `eq_redex_of_matches`); a node of a replaced term is the image of a node or a node of the reduct
+   (`subterms_synRep_cases`); and **a node containing a narrowable node is itself narrowable**
+   (`mem_xNarrSet_of_mem_subterms`) — a node containing `t₀` is in no normality condition, since the
+   set is subterm-closed and `t₀` is in none, and is not closed and reduced either. That last one is
+   what makes the case work: the secrets the step does not simply instantiate are the ones it moves,
+   each contains `t₀`, so there are at most **`narr(Σ)`** of them, and `narr` is read at the input.
+   A redex-free term is fixed by the map and so is each of its nodes (`RedexFree`,
+   `synRep_eq_of_redexFree`), so a redex-free secret's derivation replays with the same recipe at
+   the same level — `parLevel` and `dedLevel` do not move, the replacement keeping every item's
+   selector where it was. **Two statements are left**: `Secr(Θ) ⊆ synRep·μ '' Secr(Γ) ∪ T` with `T`
+   the reduct's and the records' own nodes, and the level replay for a redex-free secret. With them
+   `B = (narr(Σ₀) + |ℛ|_st)·(k₀+1)` and (P) closes, since `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B` is then
+   polynomial in the input.
+
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
    règles est fini, on obtient par le lemme de König que le nombre de systèmes accessibles par de

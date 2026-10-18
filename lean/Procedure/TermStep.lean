@@ -381,6 +381,191 @@ theorem mem_subterms_of_mgu {υ : S.Srt} {t l : Term S α υ} {μ : Subst S α �
   · rw [hunif]
     exact Term.mem_subterms_subst μ hc
 
+/-! ## The replacement a `Narrowing` carries the system along, as a map on terms
+
+§4.6's last case is the `Narrowing`, and what makes it different from every other step is that its
+target does not merely substitute the source: it **rewrites** the redex `t₀` wherever it occurs
+(`XItem.Narrows`, `SynReplaces`). So the secrets do not travel by `σ'` but by the step's own map,
+and the third component has to be read along that map (`xLevelSum_le_add_of_map`). The map is a
+function — the replacement hits a term exactly when it matches the redex — and the three facts this
+section proves about it are the ones the count needs: a term the map moves **contains** the redex
+(so it is one of the `narr(Σ)` narrowable nodes, `mem_xNarrSet_of_mem_subterms`), and a node of a
+replaced term is either the image of a node or a node of the reduct.
+-/
+
+section SynRep
+
+variable {ρ : ElemRepl S α}
+
+/-- **The replacement is total**: it hits a term that matches the redex and descends otherwise. -/
+theorem exists_synReplaces (ρ : ElemRepl S α) :
+    ∀ {τ : S.Srt} (t : Term S α τ), ∃ u : Term S α τ, SynReplaces ρ t u
+  | _, .var x => ⟨_, Replaces.var x⟩
+  | τ, .app f hf ts => by
+    classical
+    by_cases hm : ρ.Matches (∅ : Rules S α) (Term.app f hf ts)
+    · obtain ⟨hτ, -⟩ := id hm
+      exact ⟨hτ ▸ ρ.target, Replaces.hit hτ hm⟩
+    · choose us hus using fun i => exists_synReplaces ρ (ts i)
+      exact ⟨Term.app f hf us, Replaces.miss hm hus⟩
+
+/-- **So it is a map on terms**, the one `Compute.replaceSyn` computes. -/
+noncomputable def synRep (ρ : ElemRepl S α) {τ : S.Srt} (t : Term S α τ) : Term S α τ :=
+  Classical.choose (exists_synReplaces ρ t)
+
+theorem synReplaces_synRep (ρ : ElemRepl S α) {τ : S.Srt} (t : Term S α τ) :
+    SynReplaces ρ t (synRep ρ t) := Classical.choose_spec (exists_synReplaces ρ t)
+
+/-- **And the map is the relation**, the replacement being deterministic (`eq_of_replaces`). -/
+theorem eq_synRep_of_synReplaces {τ : S.Srt} {t u : Term S α τ} (h : SynReplaces ρ t u) :
+    u = synRep ρ t := eq_of_replaces h (synReplaces_synRep ρ t)
+
+@[simp] theorem synRep_var {τ : S.Srt} (x : α τ) :
+    synRep ρ (Term.var x : Term S α τ) = Term.var x :=
+  (eq_synRep_of_synReplaces (Replaces.var x)).symm
+
+theorem synRep_app_of_not_matches {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hm : ¬ ρ.Matches (∅ : Rules S α) (Term.app f hf ts)) :
+    synRep ρ (Term.app f hf ts) = Term.app f hf fun i => synRep ρ (ts i) :=
+  (eq_synRep_of_synReplaces
+    (Replaces.miss hm fun i => synReplaces_synRep ρ (ts i))).symm
+
+theorem synRep_of_matches {τ : S.Srt} {t : Term S α τ} (hτ : S.resSort ρ.head = τ)
+    (hm : ρ.Matches (∅ : Rules S α) t) : synRep ρ t = hτ ▸ ρ.target :=
+  (eq_synRep_of_synReplaces (Replaces.hit hτ hm)).symm
+
+/-- **Transporting a term along an equality of sorts does not change its nodes**, the dag's
+elements carrying their own sort. -/
+theorem subterms_cast {τ υ : S.Srt} (h : τ = υ) (t : Term S α τ) :
+    (h ▸ t : Term S α υ).subterms = t.subterms := by cases h; rfl
+
+/-- **A term the replacement moves has a subterm that matches the redex.** -/
+theorem exists_matches_of_synRep_ne :
+    ∀ {τ : S.Srt} (t : Term S α τ), synRep ρ t ≠ t →
+      ∃ w ∈ t.subterms, ρ.Matches (∅ : Rules S α) w.2
+  | _, .var x, hne => absurd (synRep_var x) hne
+  | τ, .app f hf ts, hne => by
+    classical
+    by_cases hm : ρ.Matches (∅ : Rules S α) (Term.app f hf ts)
+    · exact ⟨⟨τ, Term.app f hf ts⟩, Term.self_mem_subterms _, hm⟩
+    · rw [synRep_app_of_not_matches hm] at hne
+      have hex : ∃ i, synRep ρ (ts i) ≠ ts i := by
+        by_contra hc
+        push Not at hc
+        exact hne (by simp only [funext fun i => hc i])
+      obtain ⟨i, hi⟩ := hex
+      obtain ⟨w, hw, hmw⟩ := exists_matches_of_synRep_ne (ts i) hi
+      refine ⟨w, ?_, hmw⟩
+      rw [Term.subterms_app]
+      exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hw⟩)
+
+/-- **And a term that matches the redex *is* the redex**, the arguments being matched syntactically
+here (`conv_empty_iff`). Read at a node of the dag, so that no sort cast is left. -/
+theorem eq_redex_of_matches {w : STerm S α} (hm : ρ.Matches (∅ : Rules S α) w.2) :
+    w = (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) := by
+  obtain ⟨hτ, ts, heq, hconv⟩ := hm
+  obtain rfl : ts = ρ.args := funext fun i => conv_empty_iff.mp (hconv i)
+  cases w with
+  | mk τ t =>
+    cases hτ
+    simp only at heq
+    rw [heq]
+
+/-- **So a term the replacement moves contains the redex.** This is the count the `Narrowing` case
+turns on: the secrets whose image is not simply their instance are the ones the replacement moves,
+each of them contains `t₀`, and a node containing `t₀` is narrowable
+(`mem_xNarrSet_of_mem_subterms`) — so there are at most `narr(Σ)` of them. -/
+theorem mem_subterms_of_synRep_ne {τ : S.Srt} (t : Term S α τ)
+    (hne : synRep ρ t ≠ t) :
+    (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∈ t.subterms := by
+  obtain ⟨w, hw, hmw⟩ := exists_matches_of_synRep_ne t hne
+  rw [← eq_redex_of_matches hmw]
+  exact hw
+
+/-- **And a node of a replaced term is the image of a node, or a node of the reduct.** -/
+theorem subterms_synRep_cases :
+    ∀ {τ : S.Srt} (t : Term S α τ) {w : STerm S α}, w ∈ (synRep ρ t).subterms →
+      (∃ v ∈ t.subterms, w = (⟨v.1, synRep ρ v.2⟩ : STerm S α)) ∨ w ∈ ρ.target.subterms
+  | τ, .var x, w, hw => by
+    rw [synRep_var, Term.subterms_var, Set.mem_singleton_iff] at hw
+    exact Or.inl ⟨⟨τ, Term.var x⟩, Term.self_mem_subterms _, by rw [hw, synRep_var]⟩
+  | τ, .app f hf ts, w, hw => by
+    classical
+    by_cases hm : ρ.Matches (∅ : Rules S α) (Term.app f hf ts)
+    · obtain ⟨hτ, us, heq, hconv⟩ := id hm
+      rw [synRep_of_matches hτ hm, subterms_cast] at hw
+      exact Or.inr hw
+    · rw [synRep_app_of_not_matches hm, Term.subterms_app, Set.mem_insert_iff] at hw
+      rcases hw with rfl | hw
+      · exact Or.inl ⟨⟨τ, Term.app f hf ts⟩, Term.self_mem_subterms _,
+          by rw [synRep_app_of_not_matches hm]⟩
+      · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hw
+        rcases subterms_synRep_cases (ts i) hi with ⟨v, hv, rfl⟩ | hc
+        · refine Or.inl ⟨v, ?_, rfl⟩
+          rw [Term.subterms_app]
+          exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hv⟩)
+        · exact Or.inr hc
+
+/-- **A term with no occurrence of the redex.** The replacement fixes such a term, and so does every
+one of its nodes — which is what the `Narrowing` case needs of the secrets it does *not* pay for:
+their derivations are built from facts whose values are their own nodes, so the whole derivation
+replays with the same recipe, and the level does not rise. -/
+def RedexFree (ρ : ElemRepl S α) {τ : S.Srt} (t : Term S α τ) : Prop :=
+  ∀ w ∈ t.subterms, ¬ ρ.Matches (∅ : Rules S α) w.2
+
+/-- **It is inherited by the nodes**, the dag being closed under subterms. -/
+theorem RedexFree.mem_subterms {τ : S.Srt} {t : Term S α τ} (h : RedexFree ρ t)
+    {w : STerm S α} (hw : w ∈ t.subterms) : RedexFree ρ w.2 :=
+  fun v hv => h v (Term.subterms_subset hw hv)
+
+/-- **And the replacement fixes it.** -/
+theorem synRep_eq_of_redexFree :
+    ∀ {τ : S.Srt} {t : Term S α τ}, RedexFree ρ t → synRep ρ t = t
+  | _, .var x, _ => synRep_var x
+  | τ, .app f hf ts, h => by
+    rw [synRep_app_of_not_matches (h ⟨τ, Term.app f hf ts⟩ (Term.self_mem_subterms _))]
+    congr 1
+    funext i
+    refine synRep_eq_of_redexFree (fun w hw => h w ?_)
+    rw [Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hw⟩)
+
+/-- **A term that is not redex-free contains the redex**, so the secrets the `Narrowing` has to pay
+for are narrowable nodes (`mem_xNarrSet_of_mem_subterms`) and there are at most `narr(Σ)` of
+them. -/
+theorem mem_subterms_of_not_redexFree {τ : S.Srt} {t : Term S α τ}
+    (h : ¬ RedexFree ρ t) :
+    (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∈ t.subterms := by
+  rw [RedexFree] at h
+  push Not at h
+  obtain ⟨w, hw, hmw⟩ := h
+  rw [← eq_redex_of_matches hmw]
+  exact hw
+
+end SynRep
+
+/-- **A node that contains a narrowable node is itself narrowable.** This is what bounds the
+secrets one `Narrowing` can disturb. The step rewrites its redex `t₀` wherever it occurs, so the
+secrets it does not simply instantiate are those that **contain** `t₀`; and each of them is a node
+of the system that is no subterm of a normality condition — `t₀` would be one, the set being closed
+under subterms — and not closed and reduced either, since `t₀`'s own variables and redex sit inside
+it. So they are among the `narr(Σ)` narrowable nodes, a number the first component reads at the
+input. -/
+theorem mem_xNarrSet_of_mem_subterms [DecidableEq (Sigma α)] {R : Rules S α}
+    {Γ : XSystem S α ι} {i : ι} {q w : STerm S α}
+    (hq : q ∈ xSt Γ i) (hw : w ∈ xNarrSet R Γ i) (hsub : w ∈ q.2.subterms) :
+    q ∈ xNarrSet R Γ i := by
+  obtain ⟨-, hnorm, hcr⟩ := hw
+  refine ⟨hq, fun hc => hnorm (mem_xStNorm_of_mem_subterms hc hsub), fun hcq => hcr ⟨?_, ?_⟩⟩
+  · refine Finset.subset_empty.mp ?_
+    rw [← hcq.1]
+    exact Term.varFinset_subset_of_mem_subterms hsub
+  · rcases eq_or_isProperSubterm_of_mem_subterms hsub with heq | hp
+    · subst heq
+      exact hcq.2
+    · exact Normal.of_isProperSubterm hcq.2 hp
+
 /-- **A node of the redex's instance other than the whole of it is a node of what the rule puts
 into `𝒩`**: the arguments are what `Narrowing` adds there, so a proper node of `t₀μ` is a term of
 `st(𝒩₁)`. -/
@@ -3708,6 +3893,59 @@ theorem xLevelSum_le_add [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α 
     refine le_trans (Finset.sum_le_card_nsmul _ _ (nPars Δ + 1) fun q _ => xLevel_le Δ q) ?_
     rw [smul_eq_mul]
   exact le_trans (Finset.sum_le_sum_of_subset hsub) (le_trans hun (Nat.add_le_add h1 h2))
+
+/-- **`lem:comp_ell` with a remainder and an exception set, along an arbitrary map.** `Narrowing`
+does not carry the secrets across by substitution — it *rewrites* the values it substitutes — so the
+map is the step's own, and two sets are paid for: `T`, the secrets of the target that are no image
+at all, and `U`, the secrets of the source whose level the step may raise. Each costs `k₀+1`. -/
+theorem xLevelSum_le_add_of_map [Finite ι] {Γ Δ : XSystem S α ι}
+    {g : STerm S α → STerm S α} {T U : Set (STerm S α)} (hT : T.Finite) (hU : U.Finite)
+    (hsecr : xSecrSet R Δ ⊆ g '' xSecrSet R Γ ∪ T)
+    (hlev : ∀ q ∈ xSecrSet R Γ, q ∉ U → xLevel R Δ (g q) ≤ xLevel R Γ q) :
+    xLevelSum R Δ ≤ xLevelSum R Γ + (T.ncard + U.ncard) * (nPars Δ + 1) := by
+  classical
+  have hfinΓ := xSecrSet_finite (R := R) Γ
+  have hfinΔ := xSecrSet_finite (R := R) Δ
+  rw [xLevelSum, xLevelSum, finsum_mem_eq_finite_toFinset_sum _ hfinΔ,
+    finsum_mem_eq_finite_toFinset_sum _ hfinΓ, Set.ncard_eq_toFinset_card _ hT,
+    Set.ncard_eq_toFinset_card _ hU]
+  have hsub : hfinΔ.toFinset ⊆ Finset.image g hfinΓ.toFinset ∪ hT.toFinset := by
+    intro q hq
+    rcases hsecr (Set.Finite.mem_toFinset _ |>.mp hq) with ⟨p, hp, rfl⟩ | hqT
+    · exact Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Set.Finite.mem_toFinset _ |>.mpr hp))
+    · exact Finset.mem_union_right _ (Set.Finite.mem_toFinset _ |>.mpr hqT)
+  have hun : ∑ q ∈ Finset.image g hfinΓ.toFinset ∪ hT.toFinset, xLevel R Δ q
+      ≤ (∑ q ∈ Finset.image g hfinΓ.toFinset, xLevel R Δ q) + ∑ q ∈ hT.toFinset, xLevel R Δ q := by
+    rw [← Finset.sum_union_inter]
+    exact Nat.le_add_right _ _
+  have hT' : ∑ q ∈ hT.toFinset, xLevel R Δ q ≤ hT.toFinset.card * (nPars Δ + 1) := by
+    refine le_trans (Finset.sum_le_card_nsmul _ _ (nPars Δ + 1) fun q _ => xLevel_le Δ q) ?_
+    rw [smul_eq_mul]
+  have himg : ∑ q ∈ Finset.image g hfinΓ.toFinset, xLevel R Δ q
+      ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Δ (g q) :=
+    Finset.sum_image_le_of_nonneg fun _ _ => Nat.zero_le _
+  have hsplit : ∑ q ∈ hfinΓ.toFinset, xLevel R Δ (g q)
+      ≤ (∑ q ∈ hfinΓ.toFinset, xLevel R Γ q) + hU.toFinset.card * (nPars Δ + 1) := by
+    have hsp := Finset.sum_sdiff (f := fun q => xLevel R Δ (g q))
+      (Finset.inter_subset_left (s₁ := hfinΓ.toFinset) (s₂ := hU.toFinset))
+    have hin : ∑ q ∈ hfinΓ.toFinset ∩ hU.toFinset, xLevel R Δ (g q)
+        ≤ hU.toFinset.card * (nPars Δ + 1) := by
+      refine le_trans (Finset.sum_le_card_nsmul _ _ (nPars Δ + 1) fun q _ => xLevel_le Δ _) ?_
+      rw [smul_eq_mul]
+      exact Nat.mul_le_mul_right _ (Finset.card_le_card Finset.inter_subset_right)
+    have hout : ∑ q ∈ hfinΓ.toFinset \ (hfinΓ.toFinset ∩ hU.toFinset), xLevel R Δ (g q)
+        ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Γ q := by
+      refine le_trans (Finset.sum_le_sum (g := fun q => xLevel R Γ q) fun q hq => ?_)
+        (Finset.sum_le_sum_of_subset (Finset.sdiff_subset))
+      rw [Finset.mem_sdiff, Finset.mem_inter] at hq
+      exact hlev q (Set.Finite.mem_toFinset _ |>.mp hq.1)
+        fun hc => hq.2 ⟨hq.1, Set.Finite.mem_toFinset _ |>.mpr hc⟩
+    omega
+  refine le_trans (Finset.sum_le_sum_of_subset hsub) (le_trans hun ?_)
+  refine le_trans (Nat.add_le_add (le_trans himg hsplit) hT') ?_
+  rw [Nat.add_mul]
+  omega
 
 /-- **`lem:comp_ell`'s last clause** (procedure.tex:6615–6617), and one thing more: when the third
 component has not moved, every secret keeps its level **and no secret is lost**. The sum over the
