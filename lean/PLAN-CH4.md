@@ -439,8 +439,9 @@ What §4.5 and §4.6 still owe, in dependency order:
   — the one that carries the witness, and the one a *positive* answer of the tool needs — is
   **proved**, at the system the chapter puts the witness at: the initial `Σ₀`, whose `𝒩` is empty,
   so nothing is asked of the value the equation's sides compute (`exists_sol_not_sol_of_eqn`, and
-  at the tool `not_sEquiv_of_decideEquiv`, unconditional). What it owes is the sort lifting of
-  `cor:symb_libre1`, vacuous at one sort. A *stronger* reading — a witness at the resolved `Σ` —
+  at the tool `not_sEquiv_of_decideEquiv`, unconditional), and the sort lifting of
+  `cor:symb_libre1` with it (`exists_sol_not_sol_of_eqn_app`), so that half owes nothing.
+  A *stronger* reading — a witness at the resolved `Σ` —
   needs the condition findings 151–156 name, which finding 168 shows false as stated and the
   thesis' own remark says has no witness in general (finding 169). What is still owed of the
   criterion is its **backward** half, whose ten hypotheses are about an arbitrary solution and so
@@ -7954,6 +7955,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    pair's sort from every other sort — stated where it is used rather than assumed once in a
    convention.
 
+   **Acted on** (finding 169): `exists_sol_not_sol_of_eqn_app` is the forward half at an equation of
+   another sort, and it asks for the symbol exactly there — public, free for `E`, into a
+   non-degenerate sort — rather than in a convention. It is stated at the symbol's whole argument
+   tuple, the unary `h_υ` being the case where the tuple is the equation's two sides alone.
+
 137. **`prop:syst_resolus`(2)'s backward half defines its replacement in the wrong frame, and
    with that definition its last step is false — the fix is one word and makes the chain close.**
    The half (procedure.tex:650–744) transports `Σ'`'s canonical solution `λ₀'` to a solution `λ'`
@@ -9172,10 +9178,13 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    pair being deduced by neither system; `sol_sTest_retest` is the witness at `Σ₀`, the three things
    the appended test asks and no fourth; and `exists_sol_not_sol_of_eqn` is the conclusion
    `prop:syst_resolus`(2) states, taking the equation's two closed sides under exactly the thesis'
-   hypotheses — legal recipes of `Σ₀`, equal in `Φ₀λ⁰`, different in `Φ'λ₀'`. What the
-   chapter-level statement still owes of the half is the sort lifting `h_υ` of `cor:symb_libre1`,
-   needed only when the equation's sort is not the test pair's and vacuous at the tool's single
-   sort.
+   hypotheses — legal recipes of `Σ₀`, equal in `Φ₀λ⁰`, different in `Φ'λ₀'`. **And the sort
+   lifting with it**: `exists_sol_not_sol_of_eqn_app` is the half at an equation of another sort,
+   carried over by a free public symbol into the pair's own — the congruence taking the equality
+   across (`conv_congr`) and the symbol's freeness bringing the inequality back
+   (`conv_args_of_conv_app`, `cor:symb_libre1`, the pair's sort not being degenerate). That is the
+   one place finding 136 found condition (*) to be spent with no proof saying so; now one does, and
+   the chapter's forward half owes nothing.
 
    `XEqnsVis`, the nine shapes and `XEqnsVisOwed` keep their value as what they are — the invariant
    behind the stronger reading, and the statement of what that reading would cost. Neither is on the

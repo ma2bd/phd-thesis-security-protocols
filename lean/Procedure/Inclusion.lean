@@ -1141,6 +1141,51 @@ theorem exists_sol_not_sol_of_eqn {Γ₁ Γ₂ : CSystem S α ι} {τ : S.Srt} {
   exact not_sol_sTest_retest hXY hxy hWx hWy hWinj (hpars ▸ hxpar) (hpars ▸ hypar)
     hxded₂ hyded₂ hxb₂ hne
 
+/-- **And at an equation of another sort, which is the one place condition `(*)` is spent.** The
+test pair has a single sort and `Ψ`'s equations are sorted, so an equation of another sort has to be
+carried over: §4.6's convention provides a free public `h_υ : υ → τ*₀` for every other sort and
+remarks that these symbols "n'interviennent pas au cours de la procédure mais uniquement dans la
+preuve" — this is that place. The congruence takes the equality in `Φ₀λ⁰` across (`conv_congr`) and
+the symbol's **freeness** brings the inequality back (`conv_args_of_conv_app`, `cor:symb_libre1`),
+the pair's sort not being degenerate. Stated at the symbol's whole argument tuple, the unary `h_υ`
+being the case where the tuple is the equation's two sides alone. -/
+theorem exists_sol_not_sol_of_eqn_app [∀ υ : S.Srt, Infinite (α υ)]
+    {Γ₁ Γ₂ : CSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    {θ : Subst S α α} {h : S.Op} (hres : S.resSort h = τ) (hpub : Kinds.Pub h)
+    (hfree : FreeSem E h) (hnd : ¬ Degenerate E τ)
+    {ts us : (i : Fin (S.arity h)) → Term S α (S.argSort h i)} (i₀ : Fin (S.arity h))
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z')
+    (hpars : csPars Γ₁ = csPars Γ₂)
+    (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₁) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₁)
+    (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₁) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₁)
+    (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₁)
+    (hxded₂ : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₂) (hyded₂ : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₂)
+    (hxb₂ : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂)
+    (hsol : Sol E Γ₁ (csRead W Γ₁ θ))
+    (hts : ∀ i, Recipe Γ₁ (ts i)) (hus : ∀ i, Recipe Γ₁ (us i))
+    (heq : ∀ i, Val.Eqv E (dsubst (fo (csRead W Γ₁ θ) Γ₁) (ts i))
+      (dsubst (fo (csRead W Γ₁ θ) Γ₁) (us i)))
+    (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) (ts i₀))
+      (dsubst (fo (csRead W Γ₂ θ) Γ₂) (us i₀))) :
+    ∃ θ' : Subst S α α, Sol E (Γ₁ ++ sTest x y) θ' ∧ ¬ Sol E (Γ₂ ++ sTest x y) θ' := by
+  subst hres
+  have hrec : ∀ vs : (i : Fin (S.arity h)) → Term S α (S.argSort h i),
+      (∀ i, Recipe Γ₁ (vs i)) → Recipe Γ₁ (Term.app h rfl vs) := by
+    refine fun vs hvs => ⟨fun f hf => ?_, fun p hp => ?_⟩
+    · rcases hf.app_inv with rfl | ⟨i, hi⟩
+      · exact hpub
+      · exact (hvs i).1 f hi
+    · rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion] at hp
+      obtain ⟨i, -, hi⟩ := hp
+      exact (hvs i).2 (Finset.mem_coe.mpr hi)
+  refine exists_sol_not_sol_of_eqn (A := Term.app h rfl ts) (B := Term.app h rfl us)
+    hXY hxy hWx hWy hWinj hpars hxpar hypar hxded hyded hxb hxded₂ hyded₂ hxb₂ hsol
+    (hrec ts hts) (hrec us hus) (fun j => ?_) (fun hc => hne fun j => ?_)
+  · exact conv_congr fun i => heq i j
+  · exact conv_args_of_conv_app hfree hnd (hc j) i₀
+
 /-- **The witness' recipe derives its own evaluation**, which is `xDed_xEval` read at the position
 the test's surviving constraint stands: a recipe legal there is legal for the whole system, and
 `xDed_xEval` then deduces its value. It is *not* how the forward half gets its `hAded`, because

@@ -52,9 +52,12 @@ carries no hypothesis about the witness.
 
 {docstring exists_sol_not_sol_of_eqn}
 
-What the chapter-level statement still owes of that half is the sort lifting of
-`cor:symb_libre1`, needed only when the equation's sort is not the test pair's, which the tool's
-single sort makes vacuous.
+The test pair has one sort and the equations are sorted, so an equation of another sort is carried
+over by a free public symbol into the pair's own — the one place the chapter's extra
+convention on the signature is spent: a free public symbol into the test pair's sort from every
+other sort.
+
+{docstring exists_sol_not_sol_of_eqn_app}
 
 A *stronger* reading asks for a witness at the resolved system itself, and the thesis' remark after
 the proposition says that one does not exist in general: the sides of an equation `Discard` records
