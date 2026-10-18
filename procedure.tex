@@ -7970,7 +7970,11 @@ accessibles par les dérivations standard.
   \[s_\ell \leq \ell(\Sigma_0) + \bigl(\narr(\Sigma_0) +
   \cfun(\Sigma_0)\bigr)\,B,\]
   où $\ell(\Sigma_0) \leq \card(\Secr(\Sigma_0))\,(k_0+1) \leq
-  |\Sigma_0|^1_{\st}\,(k_0+1)$ se lit sur le système initial. Tout
+  |\Sigma_0|^1_{\st}\,(k_0+1)$ se lit sur le système initial. Le
+  nombre $k_0$ de paramètres est lui aussi fixé par $\Sigma_0$: seules
+  les $w_i$ en publient et aucune règle n'en ajoute, de sorte que
+  $B = c\,(k_0+1)$ se lit entièrement sur l'entrée dès que $c$ borne
+  les secrets qu'une phase ajoute. Tout
   revient donc à une question qui ne porte que sur une \emph{seule}
   phase: combien de secrets une phase peut-elle ajouter? Les niveaux
   ne montant pas (lemme~\ref{lem:comp_ell}), $B$ est $(k_0+1)$ fois ce
