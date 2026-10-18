@@ -6815,6 +6815,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    **exactly** "a phase adds at most `c` secrets", for some `c` read at `ℛ`
    (`ncard_xStSys_le_of_stdTermStar_of_secrets`).
 
+   **And `P` and `Q` are read at the input too, by a bootstrap (17 October 2026).** They were still
+   hypotheses about the systems the derivation passes through. The bootstrap along the derivation
+   discharges them: the run to the previous system bounds the frame by `card(Φ₀)+σ` and the
+   unresolved variables by `nres(Σ₀)+((σ+1)P+σ)·|ℛ|_st`, and one phase more adds at most one rule
+   and `|ℛ|_st` variables (`xKnowSize_le_succ_of_phaseAt`, `xNres_le_add_of_phaseAt`) — whence the
+   slack `P = (card(Φ₀)+σ+1)·|ℛ|_st`, `Q = nres(Σ₀)+((σ+1)P+σ)·|ℛ|_st+|ℛ|_st`. So the counted run
+   exists outright (`exists_termRunS_of_stdTermStar_of_rise`) and (P) holds with every quantity read
+   at `Σ₀` and `ℛ` (`ncard_xStSys_le_closed_of_stdTermStar`). **What is left is one inequality about
+   one phase: a phase adds at most `c` secrets**, in the form `xLevelSum_le_add` asks for; and the
+   two things that can break it are the `Φ^𝒩` filter and the refinement pieces, as above.
+
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
    règles est fini, on obtient par le lemme de König que le nombre de systèmes accessibles par de

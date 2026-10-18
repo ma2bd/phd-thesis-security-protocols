@@ -1601,6 +1601,16 @@ instantiation and rewriting never splitting a node in two.
   `sl ≤ ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·c·(nPars(Σ₀)+1)` (`levelDrops_le_of_termRunS_pars`), and (P) is
   **exactly** the statement that a phase adds at most `c` secrets for some `c` read at `ℛ`
   (`ncard_xStSys_le_of_stdTermStar_of_secrets`).
+* **And nothing else is read at the derivation (17 October 2026).** `P` and `Q` were still
+  hypotheses about the systems the derivation passes through; they are now proved by a **bootstrap**
+  along it: the run to the previous system bounds the frame by `card(Φ₀)+σ` and the unresolved
+  variables by `nres(Σ₀)+((σ+1)P+σ)·|ℛ|_st`, and one phase more adds at most one rule and
+  `|ℛ|_st` variables (`xKnowSize_le_succ_of_phaseAt`, `xNres_le_add_of_phaseAt`), which is the slack
+  the two bounds carry. So the counted run exists outright
+  (`exists_termRunS_of_stdTermStar_of_rise`) and (P) reads
+  `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)(P+Q+P|ℛ|_st) + σ)·|ℛ|_st` with every quantity read at
+  `Σ₀` and `ℛ` (`ncard_xStSys_le_closed_of_stdTermStar`). **The one thing left is `c`: a phase adds
+  at most `c` secrets.**
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
   constraint `X ▷? x` with `X ⪯ M` for every such rule (`prop:inv_strat`), and the recipes over `X`

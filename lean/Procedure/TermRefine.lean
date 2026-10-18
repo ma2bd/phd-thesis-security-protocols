@@ -1874,6 +1874,96 @@ theorem ncard_xStSys_le_of_stdTermStar_of_secrets (i : ι) (hR : R.Finite) {c F 
   refine Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.add_le_add_left ?_ _)) _
   exact Nat.add_le_add (Nat.mul_le_mul_right _ (by omega)) (by omega)
 
+omit [Finite ι] [Nonempty ι] in
+/-- **The separators of a run are read at the input**, once a phase's rise in `ℓ` is: the first two
+kinds by `narr(Σ₀)` and `c(Σ₀)`, the third by `ℓ(Σ₀)` and the rises the first two pay for. -/
+theorem separators_le_of_termRunS_pars (i : ι) (hR : R.Finite) {c σ P Q sn sc sl u : ℕ}
+    {Γ Λ : XSystem S α ι}
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+      xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
+    (h : XTermRunS R Z i P Q sn sc sl u Γ Λ)
+    (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ
+        + (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) ≤ σ) :
+    sn + sc + sl ≤ σ := by
+  have h1 := narr_le_of_termRunS i h
+  have h2 := cCount_le_of_termRunS i hR h
+  have h3 := levelDrops_le_of_termRunS_pars i hrise h
+  have h4 : (sn + sc) * (c * (nPars Γ + 1)) ≤ (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) :=
+    Nat.mul_le_mul_right _ (by omega)
+  omega
+
+/-- **And then `P` and `Q` are read at the input too**, by a bootstrap along the derivation: the run
+to the previous system bounds the frame by `card(Φ₀) + σ` and the unresolved variables by
+`nres(Σ₀) + ((σ+1)P + σ)·|ℛ|_st`, and one phase more adds at most one rule and `|ℛ|_st` variables
+(`xKnowSize_le_succ_of_phaseAt`, `xNres_le_add_of_phaseAt`) — which is why the two bounds carry that
+slack. So no hypothesis about the systems the derivation passes through is needed any more: the
+counted run exists outright. -/
+theorem exists_termRunS_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {c σ P Q : ℕ}
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+      xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
+    (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ
+        + (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) ≤ σ)
+    (hPb : (xKnowSize Γ + σ + 1) * (xStRules R).ncard ≤ P)
+    (hQb : xNres Γ + ((σ + 1) * P + σ) * (xStRules R).ncard + (xStRules R).ncard ≤ Q) :
+    ∃ sn sc sl u : ℕ, XTermRunS R Z i P Q sn sc sl u Γ Λ := by
+  induction h with
+  | refl =>
+    refine ⟨0, 0, 0, 0 + 0, .last (.refl Γ) ?_ ?_⟩
+    · refine le_trans (xNmatch_le_knowSize hR Γ i) (le_trans (Nat.mul_le_mul_right _ ?_) hPb)
+      omega
+    · have h0 : 0 ≤ ((σ + 1) * P + σ) * (xStRules R).ncard := Nat.zero_le _
+      omega
+  | @tail Δ Λ h hph ih =>
+    obtain ⟨sn, sc, sl, u, hrun⟩ := ih
+    obtain ⟨Θ, Δ₀, hat⟩ := exists_phaseAt_of_stdTermPhase (hok.stdTermStar h) hph
+    have hs := separators_le_of_termRunS_pars i hR hrise hrun hσ
+    have hPΛ : xNmatch R Λ i ≤ P := by
+      refine le_trans (xNmatch_le_knowSize hR Λ i) (le_trans (Nat.mul_le_mul_right _ ?_) hPb)
+      have hk := xKnowSize_le_of_termRunS i hR hrun
+      have hk2 := xKnowSize_le_succ_of_phaseAt (R := R) (Z := Z) i hat
+      omega
+    have hQΛ : xNres Λ ≤ Q := by
+      have hn := xNres_le_of_termRunS i hR hrun
+      have hn2 := xNres_le_add_of_phaseAt i hR hat
+      have hmono : ((sn + sc + sl + 1) * P + (sn + sc + sl)) * (xStRules R).ncard
+          ≤ ((σ + 1) * P + σ) * (xStRules R).ncard := by
+        refine Nat.mul_le_mul_right _ ?_
+        have : (sn + sc + sl + 1) * P ≤ (σ + 1) * P := Nat.mul_le_mul_right _ (by omega)
+        omega
+      omega
+    obtain ⟨sn', sc', sl', u', hrun', -, -, -, -, -, -⟩ := hrun.snoc i hR hat hPΛ hQΛ
+    exact ⟨sn', sc', sl', u', hrun'⟩
+
+/-- **§4.6's hypothesis (P), reduced to one inequality about one phase.** Along a standard
+derivation respecting the stopping condition, from a system the invariants hold of, and **with no
+other hypothesis** than a bound on what a single phase adds to the third component,
+```
+|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)·(P + Q + P·|ℛ|_st) + σ)·|ℛ|_st
+```
+with `σ = narr(Σ₀) + c(Σ₀) + ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·c·(k₀+1)`,
+`P = (card(Φ₀)+σ+1)·|ℛ|_st` and `Q = nres(Σ₀) + ((σ+1)P+σ)·|ℛ|_st + |ℛ|_st` — every one of them
+read at `Σ₀` and `ℛ`. So (P) is **exactly** the statement that a phase adds at most `c` secrets,
+for some `c` depending on `ℛ` alone: that is the one inequality left, and `xLevelSum_le_add` is the
+form it has to be proved in. -/
+theorem ncard_xStSys_le_closed_of_stdTermStar (i : ι) (hR : R.Finite) {c σ P Q : ℕ}
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+      xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
+    (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ
+        + (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) ≤ σ)
+    (hPb : (xKnowSize Γ + σ + 1) * (xStRules R).ncard ≤ P)
+    (hQb : xNres Γ + ((σ + 1) * P + σ) * (xStRules R).ncard + (xStRules R).ncard ≤ Q) :
+    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
+      + (xNarr R Γ i + ((σ + 1) * (P + Q + P * (xStRules R).ncard) + σ))
+        * (xStRules R).ncard := by
+  obtain ⟨sn, sc, sl, u, hrun⟩ :=
+    exists_termRunS_of_stdTermStar_of_rise i hR hok h hrise hσ hPb hQb
+  have hs := separators_le_of_termRunS_pars i hR hrise hrun hσ
+  refine le_trans (ncard_xStSys_le_of_termRunS i hR hrun) ?_
+  refine Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.add_le_add_left ?_ _)) _
+  exact Nat.add_le_add (Nat.mul_le_mul_right _ (by omega)) (by omega)
+
 end Run
 
 end Procedure
