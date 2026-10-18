@@ -1085,7 +1085,8 @@ theorem exists_sol_not_sol_of_includeTest {R₀ : List (Rule sig var)}
   let _ : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
   rw [includeTest] at h
   obtain ⟨x, -, hx⟩ := exists_eq_false_of_all_eq_false h
-  obtain ⟨⟨hder, htest⟩, hPc⟩ := x.2
+  obtain ⟨hgood, hPc⟩ := x.2
+  obtain ⟨hder, htest⟩ := hgood.toGood
   have hPok : ∀ e ∈ x.1.2, PendOk x.1.1 e := fun e he => (hPc e he).1
   have hPtw : ∀ e ∈ x.1.2, PendTwin R₀ (encodedTest (inclN Γ₀ Γ₂) Γ₀) x.1.1 e := fun e he =>
     ((hPc e he).2).resolve_left fun hc => absurd hc List.not_mem_nil

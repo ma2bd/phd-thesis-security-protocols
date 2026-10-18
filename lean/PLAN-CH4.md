@@ -9299,13 +9299,24 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
      fails. At the tool that half is proved (`sol_csRead_of_test`, `Tool/Refute.lean`), and the
      three branches of `leafIncl_eq_false` are exactly (a) and (b).
 
-   **So one thing stands between the tool and clause (2)**: the leaves of the *equivalence* search
-   carry a plain `XStdStar` (`includeTest`'s list, through `exists_sol_not_sol_of_includeTest`),
-   not a run of the phases §4.6's count reads. The bound therefore does not apply to them yet. For
-   the satisfiability decision that gap was closed by making the verdict carry its run
-   (`decideSys_foundT`, `GoodT`, finding 167); the same has to be done for the pruned leaf search
-   (`Compute/Leaves.lean`, `Compute/Carry.lean`), and it is the one piece clause (2) is waiting on
-   at the tool. At the chapter level it is instead the criterion's backward half.
+   **Acted on, and the leaves now carry the run.** What stood between the tool and clause (2) was
+   that the leaves of the *equivalence* search claimed a plain `XStdStar`, so the bound did not
+   apply to them. `LeafGood` is now stated over **`GoodT`** — the same claim the satisfiability
+   decision makes since finding 167 — and the three producers supply it: `Leaves.ofPhase` prepends
+   the phase as `Ver.ofPhase` does (`XSizePhase.extend`, the enumerated step's own
+   `xSizePhase_of_mainSteps₄` / `xSizePhase_of_context₁Data` at the two call sites, which already
+   had the data), `Leaves.ofRoot` composes the opening `Discard` run with the leaf's, and
+   `leavesFrom`'s base case is the empty run. The two consumers that read the claim as a derivation
+   take `GoodT.toGood` and are otherwise unchanged. So **(P) applies at every leaf**:
+   `ncard_xStSys_le_of_goodT` is the bound at any such claim — the decision's statement is now one
+   line of it — and `ncard_xStSys_le_poly_of_leafGood` reads it as the polynomial of finding 170,
+   in the size of the first system with the test appended.
+
+   What clause (2)'s ⇒ direction still needs at the tool is the step from that bound on the leaf's
+   **dag** to the bound on the canonical solution's assignment (`ncard_xLvSt_canonFrom_le`, as
+   `small_sol_of_decideTool` composes them for satisfiability) and the branch analysis of
+   `leafIncl_eq_false` into conditions (a) and (b). At the chapter level it is instead the
+   criterion's backward half.
 
 
 

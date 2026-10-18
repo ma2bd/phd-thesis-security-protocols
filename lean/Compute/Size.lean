@@ -273,6 +273,27 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
   [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
 
+omit [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [∀ τ : S.Srt, Infinite (α τ)] in
+/-- **(P) wherever the search's own claim is made.** `GoodT` carries the derivation as §4.6's count
+reads it — an opening `Discard` run and then phases of `XSizePhase` — which is exactly what the
+count consumes, so the bound applies to the system of *any* such claim: the one the satisfiability
+decision exhibits and, since the leaves carry the same claim, every leaf of the equivalence search
+(`LeafGood`). -/
+theorem ncard_xStSys_le_of_goodT {E : RuleList S α} {hsubE : SubtermProperty E.toRules}
+    {B σ P Q : ℕ} {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (h : GoodT E R₀ hsubE Γ₀ Λ)
+    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ₀ default) * (nPars Γ₀ + 1) ≤ B)
+    (hσ : xNarr R₀.toRules Γ₀ default + cCount Γ₀ + xLevelSum R₀.toRules Γ₀
+      + xNarr R₀.toRules Γ₀ default * B ≤ σ)
+    (hPb : (xKnowSize Γ₀ + σ + 1) * (xStRules R₀.toRules).ncard ≤ P)
+    (hQb : xNres Γ₀ + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
+      + (xStRules R₀.toRules).ncard ≤ Q) :
+    (xStSys Λ default).ncard ≤ (xStSys Γ₀ default).ncard
+      + (xNarr R₀.toRules Γ₀ default
+          + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
+        * (xStRules R₀.toRules).ncard := by
+  obtain ⟨⟨Δ₀, hd, hrun⟩, -⟩ := h
+  exact ncard_xStSys_le_closed_of_run default (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
+
 /-- **(P) at the system the decision exhibits.** The four hypotheses are the arithmetic namings of
 `ncard_xStSys_le_closed_of_stdTermStar`, read at the input system and at the input's rules. -/
 theorem ncard_xStSys_le_of_decideSys_found (D : TermData R₀ F) (E : RuleList S α)
@@ -290,8 +311,7 @@ theorem ncard_xStSys_le_of_decideSys_found (D : TermData R₀ F) (E : RuleList S
       + (xNarr R₀.toRules Γ₀ default
           + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
         * (xStRules R₀.toRules).ncard := by
-  obtain ⟨⟨Δ₀, hd, hrun⟩, -⟩ := decideSys_foundT D E hok hav hpre htot hpf h
-  exact ncard_xStSys_le_closed_of_run default (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
+  exact ncard_xStSys_le_of_goodT hok (decideSys_foundT D E hok hav hpre htot hpf h) hB hσ hPb hQb
 
 end Found
 

@@ -805,6 +805,49 @@ def inclLeaves (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ =
     (subtermProperty_of_test hsub) (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
     (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf) (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _)
 
+/-- **(P) at a leaf of the equivalence search, as a polynomial in the input's size.** The leaves
+carry the derivation as §4.6's count reads it (`LeafGood` over `GoodT`), so the bound applies to
+every one of them, and with the size bounds of `Procedure/Resume.lean` it reads as the polynomial
+`prop:resume` names — in the size of the first system **with the test appended**, which is what the
+search is run on. -/
+theorem ncard_xStSys_le_poly_of_leafGood {hsubR : SubtermProperty (RuleList.toRules R₀)}
+    {x : XSystem sig var Unit × XSystem sig var Unit}
+    (hwf : sysWFTest Γ₀ = true)
+    (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] x) :
+    (xStSys x.1 default).ncard
+      ≤ resumeBound (2 * cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+          (xStRules (RuleList.toRules R₀)).ncard := by
+  set Γ := encodedTest (inclN Γ₀ Γ₂) Γ₀ with hΓ
+  set R := RuleList.toRules R₀ with hR
+  set n := xSize Γ (default : Unit) with hn
+  set r := (xStRules R).ncard with hr
+  have hnarr : xNarr R Γ default ≤ n := xNarr_le_xSize Γ default
+  have hpars : nPars Γ ≤ n := nPars_le_xSize Γ default
+  have hc : cCount Γ ≤ n := cCount_le_xSize Γ default
+  have hknow : xKnowSize Γ ≤ n := xKnowSize_le_xSize Γ default
+  have hnres : xNres Γ ≤ n := xNres_le_xSize Γ default
+  have hlev : xLevelSum R Γ ≤ (n + 1) * n := xLevelSum_le_xSize Γ default
+  have hB : (r + 2 * xNarr R Γ default) * (nPars Γ + 1) ≤ resumeB n r :=
+    Nat.mul_le_mul (by omega) (by omega)
+  have hσ : xNarr R Γ default + cCount Γ + xLevelSum R Γ + xNarr R Γ default * resumeB n r
+      ≤ resumeSigma n r := by
+    rw [resumeSigma]
+    exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hnarr hc) hlev)
+      (Nat.mul_le_mul_right _ hnarr)
+  have hPb : (xKnowSize Γ + resumeSigma n r + 1) * r ≤ resumeP n r :=
+    Nat.mul_le_mul_right _ (by omega)
+  have hQb : xNres Γ + ((resumeSigma n r + 1) * resumeP n r + resumeSigma n r) * r + r
+      ≤ resumeQ n r := by
+    rw [resumeQ]
+    omega
+  have hsize := ncard_xStSys_le_of_goodT (inclOk Γ₀ Γ₂ hwf) hgood.1 hB hσ hPb hQb
+  refine le_trans (le_trans hsize ?_)
+    (resumeBound_mono (xSize_ofCSystemW_le (testW (inclN Γ₀ Γ₂) Γ₀)
+      (withTestCS (inclN Γ₀ Γ₂) Γ₀) default))
+  rw [resumeBound]
+  exact Nat.add_le_add (ncard_xStSys_le_xSize Γ default)
+    (Nat.mul_le_mul_right _ (Nat.add_le_add_right hnarr _))
+
 /-- **The inclusion test**: every leaf of the search passes the leaf test. -/
 def includeTest (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) : Bool :=
   List.all (inclLeaves R₀ Γ₀ Γ₂ hwf hsub) fun x =>
@@ -910,7 +953,8 @@ theorem sol_of_includeTest {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem s
     (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub))
     hvars hconf (inclOk Γ₀ Γ₂ hwf) (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf)
     (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _) hstd hres' hθ hsat' hrc' hpok.avoids hlink
-  obtain ⟨⟨hder, htest⟩, hPc⟩ := x.2
+  obtain ⟨hgood, hPc⟩ := x.2
+  obtain ⟨hder, htest⟩ := hgood.toGood
   have hPok : ∀ e ∈ x.1.2, PendOk x.1.1 e := fun e he => (hPc e he).1
   have hokΛ : XSysOk x.1.1 := (inclOk Γ₀ Γ₂ hwf).stdStar hder
   have hwfΛ : XSysWF x.1.1 := hokΛ.wf

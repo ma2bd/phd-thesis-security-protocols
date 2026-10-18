@@ -773,12 +773,15 @@ section LeafTypes
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
 
-/-- **What a leaf claims**, below `Γ` searched with the pending equations `P`: a standard derivation
-from `Γ` to its system, which passes the resolvedness test, and for each of its pending equations
-its legality at the leaf and — unless it is one of `P` — where it comes from. -/
+/-- **What a leaf claims**, below `Γ` searched with the pending equations `P`: a derivation from `Γ`
+to its system **as §4.6's count reads it** — an opening run of `Discard` and then phases of
+`XSizePhase` (`GoodT`) — which passes the resolvedness test, and for each of its pending equations
+its legality at the leaf and, unless it is one of `P`, where it comes from. The run is what makes
+hypothesis (P) apply to a leaf, and the search has it for the same reason the satisfiability
+decision does (finding 167): every phase it takes is an enumerated one. -/
 def LeafGood (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α ι)
     (x : XSystem S α ι × XSystem S α ι) : Prop :=
-  Good E R₀ hsubE Γ x.1 ∧ ∀ e ∈ x.2, PendOk x.1 e ∧ (e ∈ P ∨ PendTwin R₀ Γ x.1 e)
+  GoodT E R₀ hsubE Γ x.1 ∧ ∀ e ∈ x.2, PendOk x.1 e ∧ (e ∈ P ∨ PendTwin R₀ Γ x.1 e)
 
 /-- **The leaves below `Γ`, each with its claim.** -/
 abbrev Leaves (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α ι) :
@@ -790,35 +793,39 @@ variable {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules} {F : Set (
 /-- **The leaves below an end of a phase's `Discard` run, read at the phase's start**: the
 derivation is prefixed by the phase and the run, and a pending equation the run's path contributed
 gets its twin from the node that contributed it. -/
-def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hpre : XPreResolved Γ)
+def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (hpre : XPreResolved Γ)
     (hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ) (hrun : XPreStar Θ Δ)
     (hres : XPreResolved Δ) (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') {P : XSystem S α ι}
     {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Δ)
+    (hsize : XSizePhase (renClosureInj R₀.toRules) default Γ x.1)
     (hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
       e ∈ prunedExtras R₀ z')
     (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ P :=
-  l.map fun y => ⟨y.1, ⟨⟨(XStdStar.phase (.refl Γ) hpre hstep hrun hres
-      (discardAll_sound hx)).trans y.2.1.1, y.2.1.2⟩, fun e he => ⟨(y.2.2 e he).1, by
+  l.map fun y => ⟨y.1, ⟨⟨by
+      obtain ⟨Δ₀, hd, hrun⟩ := y.2.1.1
+      exact ⟨Γ, .refl Γ, hrun.head (hsize.extend default (List.finite_toSet R₀) hok hd)⟩,
+    y.2.1.2⟩, fun e he => ⟨(y.2.2 e he).1, by
     rcases (y.2.2 e he).2 with hmem | htwin
     · rcases hcases e hmem with hP | ⟨z', hz', hxz', he'⟩
       · exact Or.inl hP
       · obtain ⟨Δ₁, hzΔ, hsub, heΔ, hnames⟩ :=
           exists_twin_of_mem_prunedExtras (hall z' hz') he'
         exact Or.inr ⟨z', Δ₁, XStdStar.phase (.refl Γ) hpre hstep hrun hres (discardAll_sound hz'),
-          (XStdStar.start (discardAll_sound hxz')).trans y.2.1.1, hzΔ, hsub, heΔ, hnames⟩
+          (XStdStar.start (discardAll_sound hxz')).trans y.2.1.toGood.1, hzΔ, hsub, heΔ, hnames⟩
     · exact Or.inr (htwin.prefix (XStdStar.phase (.refl Γ) hpre hstep hrun hres
         (discardAll_sound hx)))⟩⟩⟩
 
-theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hpre : XPreResolved Γ}
+theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hok : XSysOk Γ} {hpre : XPreResolved Γ}
     {hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ} {hrun : XPreStar Θ Δ}
     {hres : XPreResolved Δ} {hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z'} {P : XSystem S α ι}
     {x : XSystem S α ι × XSystem S α ι} {hx : x.1 ∈ discardAll Δ}
+    {hsize : XSizePhase (renClosureInj R₀.toRules) default Γ x.1}
     {hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
       e ∈ prunedExtras R₀ z'}
     {l : Leaves E R₀ hsubE x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
     (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE x.1 x.2 w}) ∈ l) :
     ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE Γ P w}) ∈
-      Leaves.ofPhase hpre hstep hrun hres hall hx hcases l := by
+      Leaves.ofPhase hok hpre hstep hrun hres hall hx hsize hcases l := by
   obtain ⟨h, hmem⟩ := hy
   exact ⟨_, List.mem_map.mpr ⟨⟨y, h⟩, hmem, rfl⟩⟩
 
@@ -827,14 +834,17 @@ def Leaves.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀,
     {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Γ₀)
     (hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z')
     (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ₀ [] :=
-  l.map fun y => ⟨y.1, ⟨⟨(XStdStar.start (discardAll_sound hx)).trans y.2.1.1, y.2.1.2⟩,
+  l.map fun y => ⟨y.1, ⟨⟨by
+      obtain ⟨Δ₀, hd, hrun⟩ := y.2.1.1
+      exact ⟨Δ₀, (discardAll_sound hx).trans hd, hrun⟩,
+    y.2.1.2⟩,
     fun e he => ⟨(y.2.2 e he).1, by
       rcases (y.2.2 e he).2 with hmem | htwin
       · obtain ⟨z', hz', hxz', he'⟩ := hcases e hmem
         obtain ⟨Δ₁, hzΔ, hsub, heΔ, hnames⟩ :=
           exists_twin_of_mem_prunedExtras (hall z' hz') he'
         exact Or.inr ⟨z', Δ₁, XStdStar.start (discardAll_sound hz'),
-          (XStdStar.start (discardAll_sound hxz')).trans y.2.1.1, hzΔ, hsub, heΔ, hnames⟩
+          (XStdStar.start (discardAll_sound hxz')).trans y.2.1.toGood.1, hzΔ, hsub, heΔ, hnames⟩
       · exact Or.inr (htwin.prefix (XStdStar.start (discardAll_sound hx)))⟩⟩⟩
 
 theorem Leaves.mem_ofRoot {Γ₀ : XSystem S α ι} {hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z'}
@@ -888,8 +898,9 @@ def leavesFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
             (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
           have hQ : ∀ e ∈ z.1.2, PendOk z.1.1 e :=
             pendOk_of_mem_discardTree hall (fun e he => (hP e he).mono hkeep) z.2
-          Leaves.ofPhase hΓ.pre hstep hrun.1 hrun.2 hall hz (mem_of_mem_discardTree z.2).2.2
-            (rec z.1.1 hinv hlt z.1.2 hQ)
+          Leaves.ofPhase hΓ.ok hΓ.pre hstep hrun.1 hrun.2 hall hz
+            (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ x.2 y.2 hz)
+            (mem_of_mem_discardTree z.2).2.2 (rec z.1.1 hinv hlt z.1.2 hQ)
 
 /-- **One `Context-1` phase**: the pruning tested at the pre-resolved system and at the cut, and —
 unless pruned — the ends of the `Discard` runs respecting clause (3) explored likewise. -/
@@ -923,7 +934,9 @@ def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R
               e ∈ prunedExtras R₀ z' := fun e he =>
             ((mem_of_mem_policyTree z.2).2.2 e he).imp id fun ⟨z', hz', hxz', he'⟩ =>
               ⟨z', mem_discardAll_of_policyAll hz', hxz', he'⟩
-          Leaves.ofPhase hΓ.pre hstep hrun.1 hrun.2 hall hz hcases (rec z.1.1 hinv hlt z.1.2 hQ)
+          Leaves.ofPhase hΓ.ok hΓ.pre hstep hrun.1 hrun.2 hall hz
+            (D.clos ▸ xSizePhase_of_context₁Data D hΓ x.2 y.2 hzp) hcases
+            (rec z.1.1 hinv hlt z.1.2 hQ)
 
 /-- **The leaves below a pre-resolved system, with their pending equations**, by well-founded
 recursion on §4.5's measure: a system passing the resolvedness test is a leaf, carrying the pending
@@ -933,7 +946,7 @@ def leavesFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermPropert
     (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) :
     Leaves E R₀ hsubE Γ P :=
   if hres : resolvedTest E R₀ hsubE Γ = true then
-    [⟨(Γ, P), ⟨⟨.refl Γ, hres⟩, fun e he => ⟨hP e he, Or.inl he⟩⟩⟩]
+    [⟨(Γ, P), ⟨⟨⟨Γ, .refl Γ, .refl Γ⟩, hres⟩, fun e he => ⟨hP e he, Or.inl he⟩⟩⟩]
   else
     leavesFour D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE Δ' hΔ' Q hQ) ++
       leavesCtx₁ D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE Δ' hΔ' Q hQ)
