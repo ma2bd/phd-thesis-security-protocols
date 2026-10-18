@@ -208,8 +208,8 @@ file.
 -/
 
 /--
-info: @Compute.exists_small_sol_of_sol_enum : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type} {ι :
-Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] [Compute.Fresh S α]
+info: @Compute.exists_small_sol_of_sol_enum : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type}
+{ι : Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] [Compute.Fresh S α]
 [Inhabited ι] [Nonempty ι] [Subsingleton ι] [∀ (τ : S.Srt), Infinite (α τ)] {E :
 Preliminaires.Rules S α} {R₀ : Compute.RuleList S α} [Nonempty S.Srt] (i₀ : ι) {W : (τ : S.Srt) →
 α τ → α τ} {Γ₀ : Specification.CSystem S α ι} {θ : Preliminaires.Subst S α α} {B σ P Q : ℕ},
@@ -240,8 +240,9 @@ R₀.toRules).ncard) + σ)) * (Procedure.xStRules R₀.toRules).ncard + V.ncard
 #check @Compute.exists_small_sol_of_sol_enum
 
 /--
-info: @exists_small_sol_of_sol : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ : Specification.CSystem
-sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : Compute.subtermPropertyTest R₀ = true} {B σ P Q
+info: @exists_small_sol_of_sol : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ :
+Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
+Compute.subtermPropertyTest R₀ = true} {B σ P Q
 : ℕ}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) → (∀ p ∈ R₀, ∀ (i : ℕ),
 ¬Preliminaires.Occurs (Op.pc i) p.lhs ∧ ¬Preliminaires.Occurs (Op.pc i) p.rhs) → (∀ p ∈ R₀, ∀ (f :
 sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
