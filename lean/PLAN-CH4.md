@@ -6825,6 +6825,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    at `Σ₀` and `ℛ` (`ncard_xStSys_le_closed_of_stdTermStar`). **What is left is one inequality about
    one phase: a phase adds at most `c` secrets**, in the form `xLevelSum_le_add` asks for; and the
    two things that can break it are the `Φ^𝒩` filter and the refinement pieces, as above.
+   **The filter is gone: `Secr` is read over `Φ` (17 October 2026).** `xSecrSet` no longer asks that
+   the witness rule be normality-based, which is the first of the two ways an *old* node could
+   become a secret. What it cost is one new case of property (P′): `lem:secrets`' induction walks
+   down inside a value by **deducing** it, which only a rule of `Φ^𝒩` allows, so a rule of `Φ` is
+   taken apart by hand (`xSecrCases_of_isProperSubterm_rule`) — a node of the substituted value is
+   the image of a strict node of the value, which is clause (a) at the rule itself, or it lies
+   inside a record, and the constraint covering that variable is a fact, so the old analysis applies
+   to it and its three cases carry back (`xPrecS_of_xRule`, `XSecrCases.trans_xPrecS`). What it
+   bought is larger: hypothesis (4) of `lem:secrets` becomes trivial — a rule of `Φμ` is a rule of
+   `Φ` substituted — so **`lem:subst_phiN` and the condition that `narr` has not moved drop out of
+   the third component**. `xLevelSum_le_substFo` is unconditional; `xLevelSum_le_project`,
+   `xLevelSum_le_of_block`, `xLevelSum_le_context₂`, `xLevelSum_le_context₁`,
+   `xLevelSum_le_relate` and `xLevelSum_le_of_block_rule` lose their `narr`-equality hypotheses and
+   the `xNarrSet` inclusions that fed them; `xSecrSet_subset_of_replay` needs no case analysis at
+   all; `XSecrCases` and `XSecrWit` lose the normality conjunct; and the computable twin drops its
+   `normBasedTest` (`ruleSecrets`), the thirteen examples answering as before. So `ℓ` can now rise
+   only at a **`Narrowing`**, whose target rewrites the values it substitutes — a rule of it is not
+   a rule of the source substituted — and the nodes its reduct creates are all the remaining count
+   has to pay for. (`Constrain` also drops the `eq` item it reads, so its case needs only that
+   dropping an equality changes neither the secrets nor the levels.) **The thesis' Definition of
+   `Secr` has to be changed to match**: that is a text-level finding, not an encoding choice.
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les

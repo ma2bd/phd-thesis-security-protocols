@@ -461,10 +461,10 @@ theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite)
     rw [isubst_diag_compSo]
     exact (hcut.repNorm (xDedNorm_cut_context₁ d h)).mono (xFactsNormCut_subset_cut rfl hlen)
   have hrules' : ∀ (υ : S.Srt) (A : Term S α υ) (u : Val S α ι υ), XRule (Λ₁ ++ Λ₂) A u →
-      XNormBased R (Λ₁ ++ Λ₂) u → ∃ (A₀ : Term S α υ) (u₀ : Val S α ι υ),
-        XRule (Γ₁ ++ Γ₂) A₀ u₀ ∧ XNormBased R (Γ₁ ++ Γ₂) u₀ ∧ A = A₀.subst ρ ∧
+      ∃ (A₀ : Term S α υ) (u₀ : Val S α ι υ),
+        XRule (Γ₁ ++ Γ₂) A₀ u₀ ∧ A = A₀.subst ρ ∧
         u = Val.isubst (diag (compSo μ ν)) u₀ := by
-    intro υ A u hA hnb
+    intro υ A u hA
     -- the rule stands at a frame index other than the cut, so it is the image of a source rule
     have h1 : XItem.know A u ∈ (xFrameList (Λ₁ ++ XItem.know ((d.ctx.subst rcp').subst ρ)
         (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ : ι => r))) :: Λ₂)).eraseIdx
@@ -481,13 +481,7 @@ theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite)
       obtain rfl := eq_of_heq hA₀
       obtain rfl := eq_of_heq hu₀
       have hmem₀ : XItem.know A₀ u₀ ∈ Γ₁ ++ Γ₂ := xFrameList_subset hit₁
-      refine ⟨A₀, u₀, hmem₀, ?_, rfl, (isubst_diag_compSo u₀).symm⟩
-      have hnbΘ := hcut.normPull A₀ (Val.isubst (diag μ) u₀)
-        (mem_substFo_insert (Δ := d.block₁ Ys rcp rcp' r) hmem₀)
-        (hnb.mono (le_of_eq (xNormVals_cut (by rfl)).symm))
-      exact xNormBased_of_substFo_of_xNarr_eq i hsub heqs
-        (mem_xSt_of_mem_measVals hmem₀ (by rw [XItem.measVals]; exact List.mem_singleton_self _) i)
-        hnbΘ
+      exact ⟨A₀, u₀, hmem₀, rfl, (isubst_diag_compSo u₀).symm⟩
     | _ => simp [XItem.substFo, XItem.substSo] at hit
   have hsecrΛ := xSecrSet_subset_image_subst (ρ := ρ) (μ := compSo μ ν) i hwf hstrat hprecS' hlev'
     hrep' hrules'
@@ -496,7 +490,7 @@ theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite)
       (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ : ι => r))) :: Λ₂) ⊆
       (fun q : STerm S α => (⟨q.1, q.2.subst (compSo μ ν)⟩ : STerm S α)) ''
         xSecrSet R (Γ₁ ++ Γ₂) := by
-    refine (xSecrSet_subset_of_rule_sub i ⟨q.1, _, _, hruleΛ, hnbΛ, ?_, hprecΛ⟩).trans
+    refine (xSecrSet_subset_of_rule_sub i ⟨q.1, _, _, hruleΛ, ?_, hprecΛ⟩).trans
       hsecrΛ
     rw [hval]
     exact mem_subterms_of_isProperSubterm hnode
@@ -643,7 +637,7 @@ theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite)
       exact (xPrec_congr_of_levels (fun p => parLevel_insert_know _ _ p)
         (fun p => dedLevel_insert_know _ _ p) hpN).trans hprecΔ
     · exfalso
-      refine hsecr ⟨q.1, _, _, hruleΛ, hnbΛ, ⟨i, hnode⟩, fun υ X s hXs _ j hps => ?_,
+      refine hsecr ⟨q.1, _, _, hruleΛ, ⟨i, hnode⟩, fun υ X s hXs _ j hps => ?_,
         fun N hpN hN => hex ⟨N, hpN, hN⟩⟩
       obtain ⟨x, rfl⟩ := hresΔ.varRhs _ (subset_cut _ _ _ hXs)
       exact IsProperSubterm.var_inv hps

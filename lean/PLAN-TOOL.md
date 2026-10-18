@@ -1611,6 +1611,30 @@ instantiation and rewriting never splitting a node in two.
   `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)(P+Q+P|ℛ|_st) + σ)·|ℛ|_st` with every quantity read at
   `Σ₀` and `ℛ` (`ncard_xStSys_le_closed_of_stdTermStar`). **The one thing left is `c`: a phase adds
   at most `c` secrets.**
+* **And the filter is gone (17 October 2026): `Secr` is read over `Φ`.** That was the first of the
+  two things that let an *old* node become a secret, and it is now out of the definition
+  (`xSecrSet`, `Procedure/TermMeasure.lean`): the witness rule need only be a rule of `Φ`, its value
+  narrowable or not. What it cost is one new case of property (P′): the induction of `lem:secrets`
+  walks down inside a value by **deducing** it, which only a rule of `Φ^𝒩` allows, so a rule of `Φ`
+  is taken apart by hand (`xSecrCases_of_isProperSubterm_rule`) — a node of the substituted value is
+  the image of a strict node of the value, which is clause (a) at the rule itself, or it lies inside
+  a record, and then the constraint covering that variable (stratification, strict at a constraint
+  by `xPrecS_of_xRule`) **is** a fact, so the old analysis applies to it and
+  `XSecrCases.trans_xPrecS` carries its three cases back.
+* **What it bought.** Hypothesis (4) of `lem:secrets` is now trivial — a rule of `Φμ` is a rule of
+  `Φ` substituted (`mem_know_of_mem_xSubstFo`) — so `lem:subst_phiN` and the condition that `narr`
+  has not moved both drop out of the third component: `xLevelSum_le_substFo` is unconditional, and
+  `xLevelSum_le_project`, `xLevelSum_le_of_block`, `xLevelSum_le_context₂`,
+  `xLevelSum_le_context₁`, `xLevelSum_le_relate` and `xLevelSum_le_of_block_rule` lose their
+  `narr`-equality hypotheses, and with them the `xNarrSet` inclusions each had to supply. The replay
+  case needs no case analysis at all (`xSecrSet_subset_of_replay`), `XSecrCases` and `XSecrWit` lose
+  the normality conjunct, and the computable twin drops its `normBasedTest` (`ruleSecrets`,
+  `Compute/LevelTest.lean`) — the thirteen examples answer as before.
+* **What is left of the per-phase inequality.** `ℓ` can now rise only at a `Narrowing`: its target
+  **rewrites** the values it substitutes, so a rule of it is not a rule of the source substituted,
+  and the nodes the reduct creates are what the count still has to pay for — at most `|ℛ|_st` of
+  them. `Constrain` is a substituting step that also drops the `eq` item it reads, so its case needs
+  only that dropping an equality changes neither the secrets nor the levels.
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
   constraint `X ▷? x` with `X ⪯ M` for every such rule (`prop:inv_strat`), and the recipes over `X`

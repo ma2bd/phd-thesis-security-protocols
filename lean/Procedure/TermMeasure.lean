@@ -210,6 +210,21 @@ theorem xPhiNormVals_subset (Γ : XSystem S α ι) :
 theorem xPhiNormVals_finite (Γ : XSystem S α ι) : (xPhiNormVals R Γ).Finite :=
   (List.finite_toSet _).subset (xPhiNormVals_subset Γ)
 
+/-- **And the values of all of them**, the filter dropped: this is the set the secrets are strict
+subterms of (`xSecrSet_subset`), and it is finite for the same reason. -/
+def xPhiVals (Γ : XSystem S α ι) : Set (XVal S α ι) :=
+  {p | ∃ M : Term S α p.1, XRule Γ M p.2}
+
+omit [DecidableEq (Sigma α)] in
+theorem xPhiVals_subset (Γ : XSystem S α ι) :
+    xPhiVals Γ ⊆ {p : XVal S α ι | p ∈ Γ.flatMap XItem.measVals} := by
+  rintro ⟨τ, t⟩ ⟨M, hrule⟩
+  exact List.mem_flatMap.mpr ⟨XItem.know M t, hrule, by simp [XItem.measVals]⟩
+
+omit [DecidableEq (Sigma α)] in
+theorem xPhiVals_finite (Γ : XSystem S α ι) : (xPhiVals (ι := ι) Γ).Finite :=
+  (List.finite_toSet _).subset (xPhiVals_subset Γ)
+
 end Secrets
 
 section Level
@@ -264,13 +279,21 @@ theorem xLevel_pos (Γ : XSystem S α ι) (q : STerm S α) : 0 < xLevel R Γ q :
     exact Nat.succ_pos _
 
 /-- **The secrets of `Σ`** (procedure.tex:6089–6103): a **strict** subterm `t` of the value `t₀` of
-a rule `M₀ ▷ t₀` of `Φ^𝒩` such that (ii) no constraint `X ▷? s` with `X ⪯ M₀` already asks for
+a rule `M₀ ▷ t₀` of `Φ` such that (ii) no constraint `X ▷? s` with `X ⪯ M₀` already asks for
 something `t` sits strictly inside, and (iii) no recipe `N ⪯ M₀` derives `t` from `Φ^𝒩, 𝒞`. A
 secret is a term "intéressant à deviner" for the attacker — one the procedure has not yet handed
-it a way to build. -/
+it a way to build.
+
+The witness rule is read over `Φ`, not over `Φ^𝒩` as the thesis reads it. The thesis' own proof of
+`lem:term_princ` points out why: at a `Relate` step that lowers the first component, a rule enters
+`Φ^𝒩` without having been in it, "de sorte que `Nmatch` et `Secr` peuvent croître: c'est la première
+composante qui absorbe ce cas". That growth is harmless for §4.5's lexicographic order and fatal for
+§4.6's count, which needs the secrets a **single phase** can add to be bounded by `ℛ` alone — so the
+filter goes, and a rule whose value is narrowable counts its strict subterms as candidates from the
+start. Nothing else moves: the attacker's deductions in clause (iii) are still read over `Φ^𝒩`. -/
 def xSecrSet (R : Rules S α) (Γ : XSystem S α ι) : Set (STerm S α) :=
   {q | ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀),
-      XRule Γ M₀ t₀ ∧ XNormBased R Γ t₀ ∧
+      XRule Γ M₀ t₀ ∧
       (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
       (∀ (υ : S.Srt) (X : α υ) (s : Val S α ι υ), XItem.ded X s ∈ Γ →
         XPrec Γ (Term.var X : Term S α υ) M₀ → ∀ i : ι, ¬ IsProperSubterm q.2 (s i)) ∧
@@ -278,12 +301,12 @@ def xSecrSet (R : Rules S α) (Γ : XSystem S α ι) : Set (STerm S α) :=
 
 /-- **A secret is a strict subterm of a rule's value**, which is where its finiteness comes from. -/
 theorem xSecrSet_subset (Γ : XSystem S α ι) :
-    xSecrSet R Γ ⊆ termSubsStrict (xPhiNormVals R Γ) := by
-  rintro q ⟨τ₀, M₀, t₀, hrule, hnb, ⟨i, hsub⟩, -, -⟩
-  exact ⟨⟨τ₀, t₀⟩, ⟨M₀, hrule, hnb⟩, i, hsub⟩
+    xSecrSet R Γ ⊆ termSubsStrict (xPhiVals Γ) := by
+  rintro q ⟨τ₀, M₀, t₀, hrule, ⟨i, hsub⟩, -, -⟩
+  exact ⟨⟨τ₀, t₀⟩, ⟨M₀, hrule⟩, i, hsub⟩
 
 theorem xSecrSet_finite [Finite ι] (Γ : XSystem S α ι) : (xSecrSet R Γ).Finite :=
-  (termSubsStrict_finite (xPhiNormVals_finite Γ)).subset (xSecrSet_subset Γ)
+  (termSubsStrict_finite (xPhiVals_finite Γ)).subset (xSecrSet_subset Γ)
 
 /-- **The global level** `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, the measure's third component. It is the
 one component that measures *progress in learning*: each rule the procedure derives makes some
@@ -1376,7 +1399,7 @@ theorem xVisibleAt_renClosureInj_iff {Γ : XSystem S α ι} {q : STerm S α} {k 
 /-- **So the secrets are the same**, and the third component with them. -/
 theorem xSecrSet_renClosureInj (Γ : XSystem S α ι) :
     xSecrSet (renClosureInj R) Γ = xSecrSet R Γ := by
-  simp only [xSecrSet, xNormBased_renClosureInj_iff, xFactsNorm_renClosureInj]
+  simp only [xSecrSet, xFactsNorm_renClosureInj]
 
 @[simp] theorem xLevelSum_renClosureInj (Γ : XSystem S α ι) :
     xLevelSum (renClosureInj R) Γ = xLevelSum R Γ := by

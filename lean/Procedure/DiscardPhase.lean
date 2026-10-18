@@ -169,10 +169,9 @@ theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite)
   have hnΔ : xNarr R Δ' i = xNarr R Δ i := by omega
   have hl1 := hdisΔ.level hnΔ
   have hl2 := hpreΘ.level heq
-  have hl3 := xLevelSum_le_context₁_renClosureInj i d hr hprem.hrules hprem.hsame
+  have hl3 := xLevelSum_le_context₁_renClosureInj (R := R) i d hr hprem.hrules hprem.hsame
     hprem.hunif hok.wf (xSysWF_block_cut hoktgt.wf) hok.strat
-    (fun q hq hc => hYnew q (List.mem_append_left _ hq) (mem_xVars_of_mem_xDed hc)) hnorm₀
-    ((xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heqs)
+    (fun q hq hc => hYnew q (List.mem_append_left _ hq) (mem_xVars_of_mem_xDed hc))
   have hlev : xLevelSum R Δ = xLevelSum R (Γ₁ ++ Γ₂) := by omega
   -- Corollary 4.26 at the added recipe, and the two invariants at the phase's end
   have haway := xAwayOk_context₁ (r := r) d hprem.hproper hres hok.strat

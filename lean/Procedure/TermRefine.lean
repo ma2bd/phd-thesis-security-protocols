@@ -754,8 +754,8 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
       (hok.relate hrule hX₀).wf hok.strat hX₀).pre
     have h1 := htail.pre.narr
     have h2 := hstep.narr
-    exact le_trans (htail.level (by omega)) (xLevelSum_le_relate i hrule hok.wf
-      (hok.relate hrule hX₀).wf hok.strat hX₀ (by omega))
+    exact le_trans (htail.level (by omega)) (xLevelSum_le_relate (R := R) i hok.wf
+      (hok.relate hrule hX₀).wf hok.strat hX₀)
   | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
       hqfresh hYnew hsuppl hzone =>
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -764,7 +764,7 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
     have hstepnarr := xNarr_le_of_context₂ (R := R) d Ys rcp ctx' hnorm
     have htn := htail.pre.narr
     refine le_trans (htail.level (by omega)) (xLevelSum_le_context₂ i d hok.wf hoktgt.wf
-      hok.strat (fun q hq hcc => ?_) hnorm (by omega))
+      hok.strat fun q hq hcc => ?_)
     exact hYnew q (List.mem_append_left _ hq)
       (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hcc)))
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
@@ -781,8 +781,7 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
     have hstepnarr := xNarr_le_of_context₁ (R := R) d Ys rcp rcp' hr' hnorm
     have htn := htail.pre.narr
     refine le_trans (htail.level (by omega)) (xLevelSum_le_context₁ i d hr' hrules hsame hunif
-      hok.wf (xSysWF_block_cut hoktgt.wf) hok.strat (fun q hq hcc => ?_) hnorm₀
-      ((xNarr_blockFree_of_context₁ (R := R) d Ys rcp rcp' hr').trans (by omega)))
+      hok.wf (xSysWF_block_cut hoktgt.wf) hok.strat fun q hq hcc => ?_)
     exact hYnew q (List.mem_append_left _ hq)
       (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hcc)))
 

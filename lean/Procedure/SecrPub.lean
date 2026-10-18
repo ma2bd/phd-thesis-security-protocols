@@ -188,10 +188,10 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ : XSystem S α 
 (iii) of the definition read as it stands. -/
 theorem not_mem_xSecrSet_of_dedPrec {q : STerm S α}
     (h : ∀ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀), XRule Γ M₀ t₀ →
-      XNormBased R Γ t₀ → (∃ i : ι, IsProperSubterm q.2 (t₀ i)) → XDedPrec R Γ M₀ q.2) :
+      (∃ i : ι, IsProperSubterm q.2 (t₀ i)) → XDedPrec R Γ M₀ q.2) :
     q ∉ xSecrSet R Γ := by
-  rintro ⟨τ₀, M₀, t₀, hrule, hnb, hsub, -, hiii⟩
-  obtain ⟨N, hprec, hded⟩ := h τ₀ M₀ t₀ hrule hnb hsub
+  rintro ⟨τ₀, M₀, t₀, hrule, hsub, -, hiii⟩
+  obtain ⟨N, hprec, hded⟩ := h τ₀ M₀ t₀ hrule hsub
   exact hiii N hprec hded
 
 /-- **No first-order variable of the system is a secret.** A secret is a strict subterm of the value
@@ -200,7 +200,7 @@ with `X ⪯ M₀` (`xPrec_of_xRuleOk`), and `X` is then a recipe for it below `M
 theorem not_mem_xSecrSet_var [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
     (hstrat : XStrat Γ) {τ : S.Srt} (x : α τ) :
     (⟨τ, Term.var x⟩ : STerm S α) ∉ xSecrSet R Γ := by
-  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule _ h => ?_
+  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule h => ?_
   obtain ⟨i, hsub⟩ := h
   have hx : (⟨τ, x⟩ : Sigma α) ∈ Val.vars t₀ := by
     refine Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr ?_⟩
@@ -214,7 +214,7 @@ carries a symbol the attacker has no access to — a name. -/
 theorem not_mem_xSecrSet_of_pubTerm [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
     (hstrat : XStrat Γ) {τ : S.Srt} {s : Term S α τ} (hs : PubTerm s) :
     (⟨τ, s⟩ : STerm S α) ∉ xSecrSet R Γ := by
-  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule _ h => ?_
+  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule h => ?_
   obtain ⟨i, hsub⟩ := h
   refine xDedPrec_of_pubTerm hpre hs fun p hp => ?_
   refine xPrec_of_xRuleOk hwf (hstrat _ hrule) ?_
@@ -230,7 +230,7 @@ theorem not_mem_xSecrSet_of_opaque [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreR
       (∃ i : ι, IsProperSubterm s (t₀ i)) →
       ∀ w ∈ s.subterms, Opaque w.2 → XDedPrec R Γ M₀ w.2) :
     (⟨τ, s⟩ : STerm S α) ∉ xSecrSet R Γ := by
-  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule _ hsub => ?_
+  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule hsub => ?_
   refine xDedPrec_of_opaque hpre (fun p hp => ?_) (h τ₀ M₀ t₀ hrule hsub)
   obtain ⟨i, hsub'⟩ := hsub
   exact xPrec_of_xRuleOk hwf (hstrat _ hrule)
@@ -264,7 +264,7 @@ theorem not_mem_xSecrSet_of_opaque_met [Nonempty ι] (hwf : XSysWF Γ) (hpre : X
         (∃ M : Term S α w.1, XRule Γ M (fun _ : ι => w.2) ∧
           XNormBased R Γ (fun _ : ι => w.2) ∧ XPrec Γ M M₀)) :
     (⟨τ, s⟩ : STerm S α) ∉ xSecrSet R Γ := by
-  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule _ hsub => ?_
+  refine not_mem_xSecrSet_of_dedPrec fun τ₀ M₀ t₀ hrule hsub => ?_
   refine xDedPrec_of_opaque_met hpre (fun p hp => ?_) (h τ₀ M₀ t₀ hrule hsub)
   obtain ⟨i, hsub'⟩ := hsub
   exact xPrec_of_xRuleOk hwf (hstrat _ hrule)

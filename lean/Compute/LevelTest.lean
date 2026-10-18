@@ -259,15 +259,13 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 rule asks for and no recipe below the rule derives — when the value is one `Φ^𝒩` keeps. -/
 def ruleSecrets (R₀ : RuleList S α) (Γ : XSystem S α ι) {τ₀ : S.Srt} (M₀ : Term S α τ₀)
     (t₀ : Val S α ι τ₀) : List (STerm S α) :=
-  if normBasedTest R₀ Γ t₀ then
-    (Term.subtermsList (t₀ default)).filter fun q =>
-      properSubtermTest q.2 (t₀ default) &&
-      Γ.all (fun it =>
-        match it with
-        | .ded X s => !(decide (XPrec Γ (Term.var X) M₀) && properSubtermTest q.2 (s default))
-        | _ => true) &&
-      (deduce (factListNorm R₀ Γ) (fun _ : ι => q.2)).all fun N => !decide (XPrec Γ N M₀)
-  else []
+  (Term.subtermsList (t₀ default)).filter fun q =>
+    properSubtermTest q.2 (t₀ default) &&
+    Γ.all (fun it =>
+      match it with
+      | .ded X s => !(decide (XPrec Γ (Term.var X) M₀) && properSubtermTest q.2 (s default))
+      | _ => true) &&
+    (deduce (factListNorm R₀ Γ) (fun _ : ι => q.2)).all fun N => !decide (XPrec Γ N M₀)
 
 /-- **The secrets of a system, as a list.** -/
 def secrList (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (STerm S α) :=
@@ -283,20 +281,15 @@ def secrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) : Finset (STerm S �
 theorem mem_ruleSecrets_iff {R₀ : RuleList S α} {Γ : XSystem S α ι} {τ₀ : S.Srt}
     {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀} {q : STerm S α} :
     q ∈ ruleSecrets R₀ Γ M₀ t₀ ↔
-      XNormBased R₀.toRules Γ t₀ ∧ (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
+      (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
       (∀ (υ : S.Srt) (X : α υ) (s : Val S α ι υ), XItem.ded X s ∈ Γ →
         XPrec Γ (Term.var X : Term S α υ) M₀ → ∀ i : ι, ¬ IsProperSubterm q.2 (s i)) ∧
       ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R₀.toRules Γ) N (fun _ => q.2) := by
   rw [ruleSecrets]
-  split
-  case isFalse hnb =>
-    simp only [List.not_mem_nil, false_iff, not_and]
-    exact fun hc => absurd (normBasedTest_iff.mpr hc) hnb
-  case isTrue hnb =>
-    rw [List.mem_filter, Bool.and_eq_true, Bool.and_eq_true, List.all_eq_true, List.all_eq_true]
+  · rw [List.mem_filter, Bool.and_eq_true, Bool.and_eq_true, List.all_eq_true, List.all_eq_true]
     constructor
     · rintro ⟨-, ⟨hsub, hded⟩, hrec⟩
-      refine ⟨normBasedTest_iff.mp hnb, ⟨default, properSubtermTest_iff.mp hsub⟩, ?_, ?_⟩
+      refine ⟨⟨default, properSubtermTest_iff.mp hsub⟩, ?_, ?_⟩
       · intro υ X s hit hprec i hc
         have h := hded (XItem.ded X s) hit
         rw [Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not] at h
@@ -309,7 +302,7 @@ theorem mem_ruleSecrets_iff {R₀ : RuleList S α} {Γ : XSystem S α ι} {τ₀
         have h := hrec N (deduce_complete hc)
         rw [Bool.not_eq_true', decide_eq_false_iff_not] at h
         exact h hprec
-    · rintro ⟨-, ⟨i, hsub⟩, hded, hrec⟩
+    · rintro ⟨⟨i, hsub⟩, hded, hrec⟩
       rw [val_apply_eq t₀ i default] at hsub
       refine ⟨Term.mem_subtermsList.mpr (mem_subterms_of_subOrSelf (SubOrSelf.proper hsub)),
         ⟨properSubtermTest_iff.mpr hsub, fun it hit => ?_⟩, fun N hN => ?_⟩
@@ -332,13 +325,13 @@ theorem coe_secrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) :
   ext q
   rw [secrFinset, Finset.mem_coe, List.mem_toFinset, secrList, List.mem_flatMap, xSecrSet,
     Set.mem_ofPred_eq]
-  refine ⟨fun ⟨it, hit, hq⟩ => ?_, fun ⟨τ₀, M₀, t₀, hrule, hnb, hsub, hded, hrec⟩ => ?_⟩
+  refine ⟨fun ⟨it, hit, hq⟩ => ?_, fun ⟨τ₀, M₀, t₀, hrule, hsub, hded, hrec⟩ => ?_⟩
   · cases it with
     | know M₀ t₀ =>
-      obtain ⟨hnb, hsub, hded, hrec⟩ := mem_ruleSecrets_iff.mp hq
-      exact ⟨_, M₀, t₀, hit, hnb, hsub, hded, hrec⟩
+      obtain ⟨hsub, hded, hrec⟩ := mem_ruleSecrets_iff.mp hq
+      exact ⟨_, M₀, t₀, hit, hsub, hded, hrec⟩
     | _ => exact absurd hq (by simp)
-  · exact ⟨XItem.know M₀ t₀, hrule, mem_ruleSecrets_iff.mpr ⟨hnb, hsub, hded, hrec⟩⟩
+  · exact ⟨XItem.know M₀ t₀, hrule, mem_ruleSecrets_iff.mpr ⟨hsub, hded, hrec⟩⟩
 
 /-- **The third component**, `xLevelSum`'s twin. -/
 def levelSumTest (R₀ : RuleList S α) (Γ : XSystem S α ι) : ℕ :=

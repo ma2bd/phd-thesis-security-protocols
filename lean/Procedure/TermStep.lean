@@ -972,9 +972,9 @@ theorem xSecrSet_subset_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
     (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSecrSet R Γ
       ⊆ xSecrSet R (xRen ρ Γ) := by
   rintro w ⟨q, hq, rfl⟩
-  obtain ⟨τ₀, M₀, t₀, hrule, hnb, ⟨j, hj⟩, hno, hnd⟩ := hq
+  obtain ⟨τ₀, M₀, t₀, hrule, ⟨j, hj⟩, hno, hnd⟩ := hq
   · refine ⟨τ₀, M₀.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) t₀,
-      xRule_ren ρ hrule, (xNormBased_ren_iff hinv).mpr hnb, ⟨j, ?_⟩, ?_, ?_⟩
+      xRule_ren ρ hrule, ⟨j, ?_⟩, ?_, ?_⟩
     · rw [isubst_diag_apply]
       exact hj.subst ρ.toSubst
     · intro υ X' s' hmem hprec k
@@ -4997,23 +4997,23 @@ variable [DecidableEq (Sigma α)] {R : Rules S α}
 through the recipe `σ'` makes of theirs and ordered by `⪯ P₀` — the set clause (a) of property (P)
 lands in, and the set `lem:secrets` then takes a `≺`-minimal element of. The minimality is at
 `M₁σ'`, as the thesis takes it, so the index is the **image** recipe and the rule comes with it. -/
-def XSecrWit (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) (i : ι) {υ : S.Srt}
+def XSecrWit (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) (i : ι) {υ : S.Srt}
     (u : Term S α υ) (P₀ P : STerm S α) : Prop :=
   ∃ (M₁ : Term S α P.1) (t₁ : Val S α ι P.1) (q : Term S α υ), XRule Γ M₁ t₁ ∧
-    XNormBased R Γ t₁ ∧ IsProperSubterm q (t₁ i) ∧ u = q.subst μ ∧ M₁.subst ρ = P.2 ∧
+    IsProperSubterm q (t₁ i) ∧ u = q.subst μ ∧ M₁.subst ρ = P.2 ∧
     XPrec Γ' P.2 P₀.2
 
 /-- **And a minimal such rule exists**, `≺` being well founded — the thesis' "soit donc
 `(M₁ ▷ t₁) ∈ Φ^𝒩` tel que `M₁σ'` est minimal pour le pré-ordre `≺`", which is where the
 well-foundedness of `XPrecS` is spent. -/
 theorem exists_minimal_xSecrWit {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α} {i : ι} {υ : S.Srt}
-    {u : Term S α υ} {P₀ : STerm S α} (h : ∃ P, XSecrWit R Γ Γ' ρ μ i u P₀ P) :
-    ∃ P, XSecrWit R Γ Γ' ρ μ i u P₀ P ∧
-      ∀ P', XSecrWit R Γ Γ' ρ μ i u P₀ P' → ¬ XPrecS Γ' P' P := by
+    {u : Term S α υ} {P₀ : STerm S α} (h : ∃ P, XSecrWit Γ Γ' ρ μ i u P₀ P) :
+    ∃ P, XSecrWit Γ Γ' ρ μ i u P₀ P ∧
+      ∀ P', XSecrWit Γ Γ' ρ μ i u P₀ P' → ¬ XPrecS Γ' P' P := by
   classical
   obtain ⟨Q, hQ⟩ := h
   obtain ⟨P, hP, hmin⟩ :=
-    (wellFounded_xPrecS Γ').has_min {P : STerm S α | XSecrWit R Γ Γ' ρ μ i u P₀ P} ⟨Q, hQ⟩
+    (wellFounded_xPrecS Γ').has_min {P : STerm S α | XSecrWit Γ Γ' ρ μ i u P₀ P} ⟨Q, hQ⟩
   exact ⟨P, hP, fun P' hP' => hmin P' hP'⟩
 
 end Minimal
@@ -5104,7 +5104,7 @@ and (P′), and it is what lets the lemma's endgame contradict the minimality of
 def XSecrCases (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) (i : ι)
     (P : STerm S α) {υ : S.Srt} (u : Term S α υ) : Prop :=
   (∃ (τ₁ : S.Srt) (M₁ : Term S α τ₁) (t₁ : Val S α ι τ₁) (q : Term S α υ),
-      XRule Γ M₁ t₁ ∧ XNormBased R Γ t₁ ∧ IsProperSubterm q (t₁ i) ∧ u = q.subst μ ∧
+      XRule Γ M₁ t₁ ∧ IsProperSubterm q (t₁ i) ∧ u = q.subst μ ∧
         XPrecSEq Γ' ⟨τ₁, M₁.subst ρ⟩ P) ∨
   (∃ (τ₂ : S.Srt) (X : α τ₂) (s : Val S α ι τ₂), XItem.ded X s ∈ Γ' ∧
       IsProperSubterm u (s i) ∧ XPrec Γ' (Term.var X : Term S α τ₂) P.2) ∨
@@ -5116,9 +5116,9 @@ theorem XSecrCases.trans_xPrecS {i : ι} {P₀ P₁ : STerm S α} {υ : S.Srt} {
     (h : XSecrCases R Γ Γ' ρ μ i P₁ u) (hlt : XPrecS Γ' P₁ P₀) :
     XSecrCases R Γ Γ' ρ μ i P₀ u := by
   have hp : XPrec Γ' P₁.2 P₀.2 := xPrec_of_xPrecS hlt
-  rcases h with ⟨τ₁, M, t, q, hrule, hnb, hprop, hu, hpe⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ |
+  rcases h with ⟨τ₁, M, t, q, hrule, hprop, hu, hpe⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ |
       ⟨N, hN, hpN⟩
-  · exact Or.inl ⟨τ₁, M, t, q, hrule, hnb, hprop, hu, (hpe.trans_xPrecS hlt).toEq⟩
+  · exact Or.inl ⟨τ₁, M, t, q, hrule, hprop, hu, (hpe.trans_xPrecS hlt).toEq⟩
   · exact Or.inr (Or.inl ⟨τ₂, X, s, hit, hprop, hpx.trans hp⟩)
   · exact Or.inr (Or.inr ⟨N, hN, hpN.trans hp⟩)
 
@@ -5194,8 +5194,8 @@ theorem xSecrCases_of_mem_subterms_subst {i : ι} (hwf : XSysWF Γ) (hstrat : XS
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
-        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
+      ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
     ∀ (P : STerm S α) (M₀ : Term S α P.1), M₀.subst ρ = P.2 →
       ∀ t₀ : Val S α ι P.1, XDed (xFactsNorm R Γ) M₀ t₀ →
         ∀ (υ : S.Srt) (u : Term S α υ), (⟨υ, u⟩ : STerm S α) ∈ ((t₀ i).subst μ).subterms →
@@ -5217,13 +5217,13 @@ theorem xSecrCases_of_mem_subterms_subst {i : ι} (hwf : XSysWF Γ) (hstrat : XS
     ⟨N, hN, hmemN⟩ | ⟨⟨τF, MF, tF⟩, hF, hprop, hmF⟩
   · exact Or.inr (Or.inr ⟨N, hN, XPrec.of_mem_subterms hmemN⟩)
   · dsimp only at hprop hmF
-    rcases hF with ⟨X, hXe, hXmem⟩ | ⟨hrule, hnb⟩
+    rcases hF with ⟨X, hXe, hXmem⟩ | ⟨hrule, -⟩
     · refine Or.inr (Or.inl ⟨τF, X, tF, hXmem, hprop, ?_⟩)
       refine XPrec.of_mem_subterms (q := ⟨τF, Term.var X⟩) ?_
       rw [← hXe]
       exact hmF
-    · dsimp only at hrule hnb
-      obtain ⟨M₁, t₁, hrule₁, hnb₁, hFM, hFt⟩ := hrules τF MF tF hrule hnb
+    · dsimp only at hrule
+      obtain ⟨M₁, t₁, hrule₁, hFM, hFt⟩ := hrules τF MF tF hrule
       have hpe : XPrecSEq Γ' ⟨τF, M₁.subst ρ⟩ P := by
         rw [← hFM]
         rcases eq_or_isProperSubterm_of_mem_subterms hmF with heq | hp
@@ -5234,7 +5234,7 @@ theorem xSecrCases_of_mem_subterms_subst {i : ι} (hwf : XSysWF Γ) (hstrat : XS
       rcases subterms_subst_cases (t₁ i) μ (mem_subterms_of_isProperSubterm hprop) with
         ⟨q, hq, rfl⟩ | ⟨z, hz, huz⟩
       · -- (a): a substituted node of the rule's value, and a **strict** one.
-        refine Or.inl ⟨τF, M₁, t₁, q, hrule₁, hnb₁, ?_, rfl, hpe⟩
+        refine Or.inl ⟨τF, M₁, t₁, q, hrule₁, ?_, rfl, hpe⟩
         rcases eq_or_isProperSubterm_of_mem_subterms hq with heq | hqp
         · injection heq with h₁ h₂
           subst h₁
@@ -5266,6 +5266,64 @@ theorem xSecrCases_of_mem_subterms_subst {i : ι} (hwf : XSysWF Γ) (hstrat : XS
         exact (ih ⟨p.1, (Term.var p.2 : Term S α p.1).subst ρ⟩ hlt (Term.var p.2) rfl s₀
           (XDed.fact hfact) υ u hsub).trans_xPrecS hlt
 
+/-- **Property (P′) read at a rule of `Φ` that is not a fact.** The lemma above walks down inside a
+value by *deducing* it, which only a rule of `Φ^𝒩` lets one do. Now that `Secr` is read over the
+whole of `Φ` (`xSecrSet`), the witness rule need not be normality-based, and such a rule has to be
+taken apart by hand — but the two cases are the same two the lemma above ends with: a node of the
+substituted value is the image of a **strict** node of the value, which is clause (a) at the rule
+itself; or it lies inside what the unifier puts at a variable of the value, and that variable is
+covered by a constraint `X ▷? s` with `X ≺ M₀` (stratification, `xPrecS_of_xRule`), whose own value
+*is* a fact — so the lemma above applies to it and `XSecrCases.trans_xPrecS` carries its three cases
+back. This is what lets the filter `Φ^𝒩` be dropped from `Secr`, and with it `lem:subst_phiN` and
+the condition that the first component has not moved. -/
+theorem xSecrCases_of_isProperSubterm_rule {i : ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hprec : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
+        XPrecS Γ' (⟨τ, M.subst ρ⟩ : STerm S α) ⟨τ', N.subst ρ⟩)
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
+      ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀)
+    {τ₀ : S.Srt} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀} (hrule : XRule Γ M₀ t₀)
+    {υ : S.Srt} {u : Term S α υ} (hprop : IsProperSubterm u ((t₀ i).subst μ)) :
+    XSecrCases R Γ Γ' ρ μ i ⟨τ₀, M₀.subst ρ⟩ u := by
+  rcases subterms_subst_cases (t₀ i) μ (mem_subterms_of_isProperSubterm hprop) with
+    ⟨q, hq, rfl⟩ | ⟨z, hz, huz⟩
+  · -- (a) at the rule itself: the node of the value is strict, the whole value not being one
+    refine Or.inl ⟨τ₀, M₀, t₀, q, hrule, ?_, rfl, XPrecSEq.rfl' _⟩
+    rcases eq_or_isProperSubterm_of_mem_subterms hq with heq | hqp
+    · injection heq with h₁ h₂
+      subst h₁
+      rw [eq_of_heq h₂] at hprop
+      exact absurd (Term.size_lt_of_isProperSubterm hprop) (lt_irrefl _)
+    · exact hqp
+  · -- inside a record: the variable is covered by a constraint, and that one is a fact
+    have hzv : z ∈ Val.vars t₀ := by
+      simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe]
+      exact ⟨i, hz⟩
+    obtain ⟨p, hcov, hltF⟩ := xPrecS_of_xRule hwf hstrat hrule hzv
+    obtain ⟨s₀, hit₀, hzs₀⟩ := exists_ded_of_xCovers hcov
+    have hpleg : ↑(Term.var p.2 : Term S α p.1).varFinset ⊆ xPars Γ ∪ xDed Γ := by
+      rw [Term.varFinset_var]
+      intro w hw
+      rw [Finset.coe_singleton, Set.mem_singleton_iff] at hw
+      subst hw
+      exact Or.inr (mem_xDed_of_xCovers hcov)
+    have hlt : XPrecS Γ' (⟨p.1, (Term.var p.2 : Term S α p.1).subst ρ⟩ : STerm S α)
+        ⟨τ₀, M₀.subst ρ⟩ := hprec _ _ hpleg hltF
+    have hfact : (⟨p.1, Term.var p.2, s₀⟩ : XFact S α ι) ∈ xFactsNorm R Γ :=
+      Or.inl ⟨p.2, rfl, hit₀⟩
+    have hzi : z ∈ (s₀ i).varFinset := by
+      simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe] at hzs₀
+      obtain ⟨j, hj⟩ := hzs₀
+      rwa [Subsingleton.elim j i] at hj
+    have hsub : (⟨υ, u⟩ : STerm S α) ∈ ((s₀ i).subst μ).subterms :=
+      Term.subterms_subset (mem_subterms_subst_of_mem_varFinset μ hzi) huz
+    exact (xSecrCases_of_mem_subterms_subst hwf hstrat hprec hrep hrules
+      ⟨p.1, (Term.var p.2 : Term S α p.1).subst ρ⟩ (Term.var p.2) rfl s₀
+      (XDed.fact hfact) υ u hsub).trans_xPrecS hlt
+
 /-- **`lem:secrets`, the endgame** (procedure.tex:6510–6580): `Secr(Σ') ⊆ Secr(Σ)σ'`.
 
 A secret of `Σ'` comes from a rule of `Φ'^𝒩'`, which
@@ -5292,24 +5350,22 @@ theorem xSecrSet_subset_image_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat 
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
-        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
+      ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
     xSecrSet R Γ' ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ := by
-  rintro ⟨υ, u⟩ ⟨τ₀, MF, t₀', hrule', hnb', ⟨j₀, hsub'⟩, hno₂, hno₃⟩
+  rintro ⟨υ, u⟩ ⟨τ₀, MF, t₀', hrule', ⟨j₀, hsub'⟩, hno₂, hno₃⟩
   · dsimp only at hno₂ hno₃ hsub'
-    obtain ⟨M₀, t₀, hrule, hnb, rfl, rfl⟩ := hrules τ₀ MF t₀' hrule' hnb'
+    obtain ⟨M₀, t₀, hrule, rfl, rfl⟩ := hrules τ₀ MF t₀' hrule'
     rw [Subsingleton.elim j₀ i, isubst_diag_apply] at hsub'
-    have hded₀ : XDed (xFactsNorm R Γ) M₀ t₀ := XDed.fact (Or.inr ⟨hrule, hnb⟩)
-    rcases xSecrCases_of_mem_subterms_subst hwf hstrat hprec hrep hrules
-        ⟨τ₀, M₀.subst ρ⟩ M₀ rfl t₀ hded₀ υ u (mem_subterms_of_isProperSubterm hsub') with
-      ⟨τ₁, M₁, t₁, q, hrule₁, hnb₁, hprop₁, hueq, hpe⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ |
+    rcases xSecrCases_of_isProperSubterm_rule hwf hstrat hprec hrep hrules hrule hsub' with
+      ⟨τ₁, M₁, t₁, q, hrule₁, hprop₁, hueq, hpe⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ |
         ⟨N, hN, hpN⟩
-    · obtain ⟨P, ⟨MP, tP, qP, hruleP, hnbP, hpropP, hueqP, hMPeq, hpMP⟩, hmin⟩ :=
-        exists_minimal_xSecrWit (R := R) (Γ := Γ) (Γ' := Γ') (ρ := ρ) (μ := μ) (i := i) (u := u)
+    · obtain ⟨P, ⟨MP, tP, qP, hruleP, hpropP, hueqP, hMPeq, hpMP⟩, hmin⟩ :=
+        exists_minimal_xSecrWit (Γ := Γ) (Γ' := Γ') (ρ := ρ) (μ := μ) (i := i) (u := u)
           (P₀ := (⟨τ₀, M₀.subst ρ⟩ : STerm S α))
-          ⟨⟨τ₁, M₁.subst ρ⟩, M₁, t₁, q, hrule₁, hnb₁, hprop₁, hueq, rfl,
+          ⟨⟨τ₁, M₁.subst ρ⟩, M₁, t₁, q, hrule₁, hprop₁, hueq, rfl,
             xPrec_of_xPrecSEq hpe⟩
-      refine ⟨⟨υ, qP⟩, ⟨P.1, MP, tP, hruleP, hnbP, ⟨i, hpropP⟩, ?_, ?_⟩, by rw [hueqP]⟩
+      refine ⟨⟨υ, qP⟩, ⟨P.1, MP, tP, hruleP, ⟨i, hpropP⟩, ?_, ?_⟩, by rw [hueqP]⟩
       · intro τ₂ X s hit hpx j hps
         dsimp only at hps
         rw [Subsingleton.elim j i] at hps
@@ -5333,11 +5389,11 @@ theorem xSecrSet_subset_image_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat 
         rcases xSecrCases_of_mem_subterms_subst hwf hstrat hprec hrep hrules
             ⟨τ₂, (Term.var X : Term S α τ₂).subst ρ⟩ (Term.var X) rfl s (XDed.fact hfact)
             υ u hmemu with
-          ⟨τ₃, M₂, t₂, q₂, hrule₂, hnb₂, hprop₂, hueq₂, hpe₂⟩ |
+          ⟨τ₃, M₂, t₂, q₂, hrule₂, hprop₂, hueq₂, hpe₂⟩ |
             ⟨τ₄, X', s', hit', hprop', hpx'⟩ | ⟨N, hN, hpN⟩
         · have hlt₂ : XPrecS Γ' (⟨τ₃, M₂.subst ρ⟩ : STerm S α) P := hpe₂.trans_xPrecS hlt
           refine hmin ⟨τ₃, M₂.subst ρ⟩
-            ⟨M₂, t₂, q₂, hrule₂, hnb₂, hprop₂, hueq₂, rfl, ?_⟩ hlt₂
+            ⟨M₂, t₂, q₂, hrule₂, hprop₂, hueq₂, rfl, ?_⟩ hlt₂
           exact (xPrec_of_xPrecS hlt₂).trans hpMP
         · refine absurd hprop' (hno₂ τ₄ X' s' hit' ?_ i)
           exact (hpx'.trans (xPrec_of_xPrecS hlt)).trans hpMP
@@ -5367,8 +5423,8 @@ theorem xSecrSet_subset_image_subst_of_record (i : ι) (hwf : XSysWF Γ) (hwf' :
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
-        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
+      ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
     xSecrSet R Γ' ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ :=
   xSecrSet_subset_image_subst i hwf hstrat (fun _ _ hM h => xPrecS_subst hwf' hlv hrec hM h)
     (fun _ _ hM h => xPrec_subst hwf' hlv hrec hM h) hrep hrules
@@ -5388,8 +5444,8 @@ theorem xLevelSum_le_of_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
-        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀)
+      ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀)
     (hpars : nPars Γ' ≤ nPars Γ)
     (hvis : ∀ (q : STerm S α) (k : ℕ), XVisibleAt R Γ q k →
       XVisibleAt R Γ' (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
@@ -5406,14 +5462,13 @@ theorem xSecrSet_subset_image_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStra
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') M (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
-        t = Val.isubst (diag μ) t₀) :
+      ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ t = Val.isubst (diag μ) t₀) :
     xSecrSet R Γ' ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ := by
   refine xSecrSet_subset_image_subst (ρ := Term.idSubst) i hwf hstrat
     (fun M N _ h => by simpa using hprecS h) (fun M N _ h => by simpa using hlev M N h)
-    (fun M t h => by simpa using hrep M t h) fun τ M t hr hnb => ?_
-  obtain ⟨t₀, hr₀, hnb₀, ht₀⟩ := hrules τ M t hr hnb
-  exact ⟨M, t₀, hr₀, hnb₀, (Term.subst_id M).symm, ht₀⟩
+    (fun M t h => by simpa using hrep M t h) fun τ M t hr => ?_
+  obtain ⟨t₀, hr₀, ht₀⟩ := hrules τ M t hr
+  exact ⟨M, t₀, hr₀, (Term.subst_id M).symm, ht₀⟩
 
 /-- **The third component at `Σ' = Σμ`.** -/
 theorem xLevelSum_le_of_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
@@ -5422,8 +5477,7 @@ theorem xLevelSum_le_of_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') M (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
-        t = Val.isubst (diag μ) t₀)
+      ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ t = Val.isubst (diag μ) t₀)
     (hpars : nPars Γ' ≤ nPars Γ)
     (hvis : ∀ (q : STerm S α) (k : ℕ), XVisibleAt R Γ q k →
       XVisibleAt R Γ' (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
@@ -5434,48 +5488,31 @@ theorem xLevelSum_le_of_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
 
 
 /-- **The third component at `Σ' = Σμ`**, with everything the encoding settles discharged: the
-recipes and the levels do not move, so condition (2) and the pre-order's transport are free, and
-the replay is `xDed_substFo_of_xFactsNorm`. What each rule must still supply is the inclusion
-`(Φμ)^{𝒩μ} ⊆ (Φ^𝒩)μ` — `lem:subst_phiN`'s second half, which the thesis also only has once `narr`
-is known not to have moved — and the visibility replay of `lem:inv_deduc_local`. -/
-theorem xLevelSum_le_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
-    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule (xSubstFo μ Γ) M t →
-      XNormBased R (xSubstFo μ Γ) t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
-        t = Val.isubst (diag μ) t₀)
+recipes and the levels do not move, so condition (2) and the pre-order's transport are free, the
+replay is `xDed_substFo_of_xFactsNorm`, and hypothesis (4) is now trivial — `Secr` being read over
+`Φ`, what has to come across is only that a rule of `Φμ` is a rule of `Φ` substituted
+(`mem_know_of_mem_xSubstFo`), where the old reading over `Φ^𝒩` needed `lem:subst_phiN`'s second
+half and with it the condition that `narr` had not moved. What is left to supply is the visibility
+replay of `lem:inv_deduc_local`. -/
+theorem xLevelSum_le_substFo_of_vis (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hvis : ∀ (q : STerm S α) (k : ℕ), XVisibleAt R Γ q k →
       XVisibleAt R (xSubstFo μ Γ) (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
     xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
   xLevelSum_le_of_substFo i hwf hstrat
     (fun M N h => (xPrec_substFo μ Γ).mpr h) (fun h => (xPrecS_substFo μ Γ).mpr h)
-    (fun M t h => xDed_substFo_of_xFactsNorm M t h) hrules (by rw [nPars_substFo]) hvis
+    (fun M t h => xDed_substFo_of_xFactsNorm M t h)
+    (fun _ _ _ hr => mem_know_of_mem_xSubstFo hr) (by rw [nPars_substFo]) hvis
 
-/-- **The third component at `Σ' = Σμ` once the first has not moved**, which is the shape the
-per-rule lemmas quote it in: "supposons que `narr(Σ')=narr(Σ)` … les lemmes `lem:secrets` et
-`lem:subst_phiN` s'appliquent alors pour donner `ℓ(Σ') ≤ ℓ(Σ)`" (procedure.tex:6676–6688). The
-only thing each rule must still supply is the visibility replay of `lem:inv_deduc_local`. -/
-theorem xLevelSum_le_substFo_of_xNarr_eq (i : ι) (hwf : XSysWF Γ)
-    (hstrat : XStrat Γ)
-    (hsub : xNarrSet R (xSubstFo μ Γ) i ⊆
-      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
-    (heq : xNarr R (xSubstFo μ Γ) i = xNarr R Γ i)
-    (hvis : ∀ (q : STerm S α) (k : ℕ), XVisibleAt R Γ q k →
-      XVisibleAt R (xSubstFo μ Γ) (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
+/-- **So the third component never rises at a substituting step** — unconditionally, which is the
+first dividend of reading `Secr` over `Φ`: the thesis has this inequality only "supposons que
+`narr(Σ')=narr(Σ)` … les lemmes `lem:secrets` et `lem:subst_phiN` s'appliquent alors"
+(procedure.tex:6676–6688), and the condition is no longer needed. `Narrowing` is **not** an instance
+of it: its target rewrites the values it substitutes, so a rule of it is not a rule of the source
+substituted, and the nodes its reduct creates are exactly what the remaining count has to pay
+for. -/
+theorem xLevelSum_le_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ) :
     xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
-  xLevelSum_le_substFo i hwf hstrat (exists_xRule_of_substFo_of_xNarr_eq i hsub heq) hvis
-
-/-- **The third component at `Σ' = Σμ`, with nothing left to supply but the first component's own
-inclusion.** This is the chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" for a substituting step
-(procedure.tex:6676–6688): with `narr` known not to have moved, `lem:subst_phiN` gives hypothesis
-(4), `lem:secrets` carries the secrets across, and `lem:inv_deduc_local` keeps them visible where
-they were. -/
-theorem xLevelSum_le_substFo_of_narr (i : ι) (hwf : XSysWF Γ)
-    (hstrat : XStrat Γ)
-    (hsub : xNarrSet R (xSubstFo μ Γ) i ⊆
-      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
-    (heq : xNarr R (xSubstFo μ Γ) i = xNarr R Γ i) :
-    xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
-  xLevelSum_le_substFo_of_xNarr_eq i hwf hstrat hsub heq
-    fun _ _ hv => xVisibleAt_substFo hv
+  xLevelSum_le_substFo_of_vis i hwf hstrat fun _ _ hv => xVisibleAt_substFo hv
 
 /-- **The third component does not rise at a rule that moves recipes**: `lem:secrets` and
 `lem:comp_ell` composed, with the order's transport and the visibility replay both read off
@@ -5486,8 +5523,8 @@ theorem xLevelSum_le_of_record (i : ι) (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
-        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀)
+      ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀)
     (hpars : nPars Γ' ≤ nPars Γ) :
     xLevelSum R Γ' ≤ xLevelSum R Γ := by
   have : Finite ι := Finite.of_subsingleton
@@ -5598,6 +5635,20 @@ theorem xRules_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁
   subst hit'
   exact mem_of_mem_coalesce hit (by simp)
 
+/-- **And the same with the normality dropped.** This is what the third component asks for now that
+`Secr` is read over the whole of `Φ`: every rule of the target is the image of a rule of the source,
+whatever its value. The normality-based half above is still what the **fourth** component needs. -/
+theorem xRuleImg_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ)
+    (hr : XRule (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) M u) :
+    ∃ (M₀ : Term S α υ) (u₀ : Val S α ι υ),
+      XRule (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) M₀ u₀ ∧
+        M = M₀.subst (oneSubst X₂ (Term.var X₁)) ∧
+        u = Val.isubst (diag (Term.idSubst : Subst S α α)) u₀ := by
+  obtain ⟨M₀, hM₀, rfl⟩ := mem_know_of_mem_xSubstSo hr
+  exact ⟨M₀, u, mem_of_mem_coalesce hM₀ (by simp), rfl, (isubst_diag_id u).symm⟩
+
 /-- **`Imitate`'s rules come from the system's own**, their recipes substituted and their values
 untouched. -/
 theorem xRules_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
@@ -5622,6 +5673,22 @@ theorem xRules_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
   have hit' : it = XItem.norm q.2 := by cases it <;> simp_all [XItem.substSo]
   subst hit'
   exact mem_of_mem_imitate hit (fun i => by simp) (by simp)
+
+/-- **And the same with the normality dropped.** -/
+theorem xRuleImg_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ)
+    (hr : XRule (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) M u) :
+    ∃ (M₀ : Term S α υ) (u₀ : Val S α ι υ),
+      XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M₀ u₀ ∧
+        M = M₀.subst (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) ∧
+        u = Val.isubst (diag (Term.idSubst : Subst S α α)) u₀ := by
+  obtain ⟨M₀, hM₀, rfl⟩ := mem_know_of_mem_xSubstSo hr
+  exact ⟨M₀, u, mem_of_mem_imitate hM₀ (fun i => by simp) (by simp), rfl,
+    (isubst_diag_id u).symm⟩
 
 /-- **And `Coalesce` does not raise the fourth component**: its rules are the old ones with the
 values untouched, so the pairs it reads are the old pairs. -/
@@ -5684,6 +5751,33 @@ theorem xRules_project [Subsingleton ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι
     refine ⟨N₀, u₀, hmem, ?_, rfl, rfl⟩
     refine xNormBased_of_substFo_of_xNarr_eq i hsub heq ?_ hnb
     exact mem_xSt_of_mem_measVals hmem (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+  · obtain ⟨q, -, heq'⟩ := List.mem_map.mp h1
+    exact absurd heq' (by simp)
+
+/-- **And the same with the normality dropped** — which is the one place the simplification pays
+twice: the normality half above is what made `Project`'s case conditional on the first component not
+having moved, and the third component no longer asks for it. -/
+theorem xRuleImg_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ)
+    (hr : XRule (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+      xRecordsFo xs μ) N u) :
+    ∃ (N₀ : Term S α υ) (u₀ : Val S α ι υ),
+      XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) N₀ u₀ ∧
+        N = N₀.subst (oneSubst X M) ∧ u = Val.isubst (diag μ) u₀ := by
+  rcases List.mem_append.mp hr with h1 | h1
+  · obtain ⟨u₀, hu₀, rfl⟩ := mem_know_of_mem_xSubstFo h1
+    obtain ⟨N₀, hN₀, rfl⟩ := mem_know_of_mem_xSubstSo hu₀
+    have hmem : XItem.know N₀ u₀ ∈
+        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by
+      simp only [List.mem_append, List.mem_cons] at hN₀ ⊢
+      rcases hN₀ with h | h | h
+      · exact Or.inl h
+      · exact absurd h (by simp)
+      · exact Or.inr (Or.inr h)
+    exact ⟨N₀, u₀, hmem, rfl, rfl⟩
   · obtain ⟨q, -, heq'⟩ := List.mem_map.mp h1
     exact absurd heq' (by simp)
 
@@ -5754,7 +5848,7 @@ theorem xLevelSum_le_coalesce [Subsingleton ι] (i : ι)
       (t := t) (by simpa using hwf) (by simpa using hlv)
     simpa using h
   refine xLevelSum_le_of_record (μ := Term.idSubst) i hwf hwf' hstrat hlv hrec
-    (fun M u hd => ?_) xRules_coalesce (le_of_eq nPars_coalesce)
+    (fun M u hd => ?_) xRuleImg_coalesce (le_of_eq nPars_coalesce)
   rw [isubst_diag_id]
   exact xDedNorm_coalesce hwf hd
 
@@ -5780,7 +5874,7 @@ theorem xLevelSum_le_imitate [Subsingleton ι] (i₀ : ι)
       ≤ xLevelSum R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
   have hlv := xLevelsOk_imitate hwf hXs
   refine xLevelSum_le_of_record (μ := Term.idSubst) i₀ hwf hwf' hstrat hlv
-    (xRecordOk_imitate hwf hXs hlv) (fun M u hd => ?_) xRules_imitate (le_of_eq nPars_imitate)
+    (xRecordOk_imitate hwf hXs hlv) (fun M u hd => ?_) xRuleImg_imitate (le_of_eq nPars_imitate)
   rw [isubst_diag_id]
   exact xDedNorm_imitate hf hpub hwf hd
 
@@ -5801,21 +5895,14 @@ theorem xLevelSum_le_project [Subsingleton ι] (i : ι) {Γ₁ Γ₂ : XSystem S
     (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
     (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
     (hunif : Val.isubst (diag μ) t
-      = Val.isubst (diag μ) fun j => Term.app f hf fun i => ts i j)
-    (hsub : xNarrSet R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
-        xRecordsFo xs μ) i ⊆
-      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) ''
-        xNarrSet R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i)
-    (heq : xNarr R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
-        xRecordsFo xs μ) i
-      = xNarr R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i) :
+      = Val.isubst (diag μ) fun j => Term.app f hf fun i => ts i j) :
     xLevelSum R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo xs μ)
       ≤ xLevelSum R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
   have hlv := xLevelsOk_project (μ := μ) (M := M) (xs := xs) hwf
   exact xLevelSum_le_of_record i hwf hwf' hstrat hlv (xRecordOk_project hwf hwf' hleg hlv)
     (fun N u hd => xDedNorm_project hf hwf hok hrule hX hunif hd)
-    (xRules_project i hsub heq) (le_of_eq nPars_project)
+    xRuleImg_project (le_of_eq nPars_project)
 
 
 end PreReplay
@@ -6050,6 +6137,15 @@ theorem exists_xRule_of_block (i : ι) {Γ₁ Γ₂ B : XSystem S α ι}
   refine ⟨t₀, hr₀, xNormBased_of_substFo_of_xNarr_eq i hsub heq ?_ hnb, rfl⟩
   exact mem_xSt_of_mem_measVals hr₀ (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
 
+omit [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- **And the same with the normality dropped**, which is all the third component asks for. -/
+theorem exists_xRuleImg_of_block {Γ₁ Γ₂ B : XSystem S α ι}
+    (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)
+    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (hr : XRule (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) M t) :
+    ∃ t₀ : Val S α ι τ, XRule (Γ₁ ++ Γ₂) M t₀ ∧ t = Val.isubst (diag μ) t₀ :=
+  mem_know_of_mem_block hB hr
+
 /-- **And so the fourth component does not rise at such a step**, the pairs being read through the
 same inclusion (`xNmatch_le_of_rules`). -/
 theorem xNmatch_le_of_block (i : ι) (hR : R.Finite) {Γ₁ Γ₂ B : XSystem S α ι}
@@ -6077,10 +6173,7 @@ theorem xLevelSum_le_of_block (i : ι) {Γ₁ Γ₂ B : XSystem S α ι}
     (hstrat : XStrat (Γ₁ ++ Γ₂))
     (hpar : ∀ jt ∈ B, XItem.par jt = none)
     (hfr : ∀ jt ∈ B, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
-    (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)
-    (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
-      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i)
-    (heq : xNarr R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i) :
+    (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B) :
     xLevelSum R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) ≤ xLevelSum R (Γ₁ ++ Γ₂) := by
   have hmem : ∀ it ∈ Γ₁ ++ Γ₂,
       XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ := by
@@ -6092,14 +6185,14 @@ theorem xLevelSum_le_of_block (i : ι) {Γ₁ Γ₂ B : XSystem S α ι}
   have hlv : XLevelsOk (Γ₁ ++ Γ₂) (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) :=
     xLevelsOk_block hpar hfr
   refine xLevelSum_le_of_record (μ := μ) i hwf hwf' hstrat hlv (xRecordOk_idSubst hwf hlv)
-    (fun N u hd => ?_) (fun υ N u hr hnb => ?_) (le_of_eq (nPars_block hpar))
+    (fun N u hd => ?_) (fun υ N u hr => ?_) (le_of_eq (nPars_block hpar))
   · refine xDedNorm_subst_of_items (ρ := Term.idSubst) valImg_xNormVals_block
       (fun M t hm => ?_) (fun X t hm => ?_) hd
     · rw [Term.subst_id]
       exact hmem _ hm
     · exact XDed.fact (Or.inl ⟨X, by rw [Term.subst_id], hmem _ hm⟩)
-  · obtain ⟨u₀, hr₀, hnb₀, rfl⟩ := exists_xRule_of_block i hB hsub heq hr hnb
-    exact ⟨N, u₀, hr₀, hnb₀, (Term.subst_id N).symm, rfl⟩
+  · obtain ⟨u₀, hr₀, rfl⟩ := exists_xRuleImg_of_block hB hr
+    exact ⟨N, u₀, hr₀, (Term.subst_id N).symm, rfl⟩
 
 /-- **The fourth component at a `Context` block with no environment rule in it.** For `Context-2`
 that is the block itself; for `Context-1` it is the block cut at the rule it adds, and there the
@@ -6142,12 +6235,7 @@ theorem xLevelSum_le_context₂ (i : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
     (hwf : XSysWF (Γ₁ ++ Γ₂))
     (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
     (hstrat : XStrat (Γ₁ ++ Γ₂))
-    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
-    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
-      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
-        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
-    (heq : xNarr R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
-      = xNarr R (Γ₁ ++ Γ₂) i) :
+    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂)) :
     xLevelSum R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
       ≤ xLevelSum R (Γ₁ ++ Γ₂) :=
   xLevelSum_le_of_block i hwf hwf' hstrat (par_eq_none_of_mem_block₂ d)
@@ -6155,7 +6243,6 @@ theorem xLevelSum_le_context₂ (i : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
       obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₂ d jt hjt p hp
       exact hYnew q hq)
     (fun υ N u => not_know_mem_block₂ d N u)
-    (xNarrSet_subset_of_context₂ d Ys rcp ctx' hsupp) heq
 
 /-- **`Context-2`'s branch data**: in the branch where the first *and* the fourth components have
 not moved, each `tᵢ` is an instance of `lᵢ` — the sentence the convention is conditional on, got
@@ -6253,7 +6340,7 @@ theorem xTermMain_context₂_renClosureInj (i : ι) (hR : R.Finite) {τ₀ : S.S
     XTermMain R i (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
   refine ⟨xNarr_le_of_context₂ d Ys rcp ctx' hsupp, cCount_context₂ d Ys rcp ctx' μ xs,
-    fun heq => xLevelSum_le_context₂ i d hwf hwf' hstrat hYnew hsupp heq,
+    fun _ => xLevelSum_le_context₂ i d hwf hwf' hstrat hYnew,
     fun heq => xNmatch_le_context₂ i hR d Ys rcp ctx' hsupp heq, fun heq hnm => ?_⟩
   rcases hsuppl (exists_matcher_context₂_renClosureInj i hR d hproper hRmem
       hsupp hrules hunif heq hnm) with hs | hlt
@@ -6290,7 +6377,7 @@ theorem xTermMain_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
     XTermMain R i (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
   refine ⟨xNarr_le_of_context₂ d Ys rcp ctx' hsupp, cCount_context₂ d Ys rcp ctx' μ xs,
-    fun heq => xLevelSum_le_context₂ i d hwf hwf' hstrat hYnew hsupp heq,
+    fun _ => xLevelSum_le_context₂ i d hwf hwf' hstrat hYnew,
     fun heq => xNmatch_le_context₂ i hR d Ys rcp ctx' hsupp heq, fun heq hnm => ?_⟩
   rcases hsuppl (exists_matcher_context₂ i hR d hproper hRmem hsupp hrules hunif heq hnm)
     with hs | hlt
@@ -6342,20 +6429,14 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
 
 /-- **And the third**, by the same reading. -/
 theorem xLevelSum_le_relate (i : ι) {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
-    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀)
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ}
     (hwf : XSysWF Γ)
     (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
-    (hstrat : XStrat Γ) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
-    (heq : xNarr R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
-      XItem.norm t₀]) i = xNarr R Γ i) :
+    (hstrat : XStrat Γ) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
     xLevelSum R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
       XItem.norm t₀]) ≤ xLevelSum R Γ := by
   have hnil : Γ ++ ([] : XSystem S α ι) = Γ := List.append_nil Γ
-  have hsub : xNarrSet R (Γ ++ [XItem.ded X₀ t₀,
-      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) i ⊆
-      (fun p : STerm S α => (⟨p.1, p.2.subst (Term.idSubst : Subst S α α)⟩ : STerm S α)) ''
-        xNarrSet R Γ i := fun q hq => ⟨q, xNarrSet_subset_relate hrule i hq, by simp⟩
   have hpar : ∀ jt ∈ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀],
       XItem.par jt = none := by
@@ -6378,8 +6459,6 @@ theorem xLevelSum_le_relate (i : ι) {Γ : XSystem S α ι} {τ : S.Srt} {X₀ :
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) i
     (by rw [hnil]; exact hwf) (by rw [relate_eq_block]; exact hwf')
     (by rw [hnil]; exact hstrat) hpar (by rw [hnil]; exact hfr) (fun υ N u => by simp)
-    (by rw [relate_eq_block, hnil]; exact hsub)
-    (by rw [relate_eq_block, hnil]; exact heq)
   rwa [relate_eq_block, hnil] at h
 
 end RelateLevel
@@ -6470,8 +6549,7 @@ theorem xTermPreStep_of_xStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
       exact fun _ => xLevelSum_le_imitate i hwf hwf' hstrat hpub hXs
     | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
         hxsfresh hμimg hμvars hmgu =>
-      exact fun heq => xLevelSum_le_project i hf hwf hwf' hstrat hok hleg hrule hX hunif
-        (xNarrSet_subset_project (xMguClosed_of_project hrule hmgu)) heq
+      exact fun _ => xLevelSum_le_project i hf hwf hwf' hstrat hok hleg hrule hX hunif
   · cases hstep with
     | coalesce hne => exact fun _ => xNmatch_le_coalesce i hR
     | imitate hf hpub Xs ts hXs hXsnd => exact fun _ => xNmatch_le_imitate i hR
@@ -6800,35 +6878,28 @@ theorem xSecrCasesP_of_mem_subterms {i : ι}
       obtain ⟨hr, hnbΓ⟩ := hrules τF MF tF hrule hnb
       exact Or.inl ⟨τF, MF, tF, hr, hnbΓ, hprop, hpF⟩
 
-/-- **`lem:secrets` under hypothesis (3b)**: `Secr(Σ') ⊆ Secr(Σ)`. The secret's own two negative
-conditions kill (b) and (c) as before, and the surviving rule needs no minimality — for `(ii)` the
-constraints of `Σ` are constraints of `Σ'` and the comparison is read in the same system. -/
+/-- **`lem:secrets` under hypothesis (3b)**: `Secr(Σ') ⊆ Secr(Σ)`. With `Secr` read over `Φ` there
+is nothing to decompose at all: the witness rule of `Σ'` *is* a rule of `Σ`, and the secret's two
+negative conditions carry back one by one — the constraints of `Σ` are constraints of `Σ'`, and a
+derivation in `Σ` replays in `Σ'` with a smaller recipe. -/
 theorem xSecrSet_subset_of_replay (i : ι)
     (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'), XPrec Γ M N → XPrec Γ' M N)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N t)
-    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → XRule Γ M t ∧ XNormBased R Γ t)
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t → XRule Γ M t)
     (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
       XItem.ded X s ∈ Γ') :
     xSecrSet R Γ' ⊆ xSecrSet R Γ := by
-  rintro ⟨υ, u⟩ ⟨τ₀, M₀, t₀, hrule', hnb', ⟨j₀, hsub'⟩, hno₂, hno₃⟩
+  rintro ⟨υ, u⟩ ⟨τ₀, M₀, t₀, hrule', ⟨j₀, hsub'⟩, hno₂, hno₃⟩
   · dsimp only at hno₂ hno₃ hsub'
-    obtain ⟨hrule, hnb⟩ := hrules τ₀ M₀ t₀ hrule' hnb'
     rw [Subsingleton.elim j₀ i] at hsub'
-    have hded₀ : XDed (xFactsNorm R Γ) M₀ t₀ := XDed.fact (Or.inr ⟨hrule, hnb⟩)
-    rcases xSecrCasesP_of_mem_subterms hrep hrules hded₀
-        (mem_subterms_of_isProperSubterm hsub') with
-      ⟨τ₁, M₁, t₁, hrule₁, hnb₁, hprop₁, hp₁⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ | ⟨N, hN, hpN⟩
-    · refine ⟨τ₁, M₁, t₁, hrule₁, hnb₁, ⟨i, hprop₁⟩, ?_, ?_⟩
-      · intro υ₂ Y w hw hpw j hps
-        rw [Subsingleton.elim j i] at hps
-        exact hno₂ υ₂ Y w (hded υ₂ Y w hw) ((hlev _ _ hpw).trans hp₁) i hps
-      · intro N hpN hNd
-        obtain ⟨N', hp', hd'⟩ := hrep N (fun _ : ι => u) hNd
-        exact hno₃ N' (hp'.trans ((hlev _ _ hpN).trans hp₁)) hd'
-    · exact absurd hprop (hno₂ τ₂ X s hit hpx i)
-    · exact absurd hN (hno₃ N hpN)
+    refine ⟨τ₀, M₀, t₀, hrules τ₀ M₀ t₀ hrule', ⟨i, hsub'⟩, ?_, ?_⟩
+    · intro υ₂ Y w hw hpw j hps
+      rw [Subsingleton.elim j i] at hps
+      exact hno₂ υ₂ Y w (hded υ₂ Y w hw) (hlev _ _ hpw) i hps
+    · intro N hpN hNd
+      obtain ⟨N', hp', hd'⟩ := hrep N (fun _ : ι => u) hNd
+      exact hno₃ N' (hp'.trans (hlev _ _ hpN)) hd'
 
 
 
@@ -6843,8 +6914,7 @@ theorem xLevelSum_le_of_replay [Finite ι] (i : ι)
     (hdedl : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N t)
-    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → XRule Γ M t ∧ XNormBased R Γ t)
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t → XRule Γ M t)
     (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
       XItem.ded X s ∈ Γ') :
     xLevelSum R Γ' ≤ xLevelSum R Γ := by
@@ -6904,7 +6974,7 @@ theorem xLevelSum_le_discard [Finite ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι
     (fun M₀ t₀ hd => xDedNorm_lower_of_items (R := R)
       (fun X w hw => ⟨Term.var X, XPrec.refl _,
         xDedNorm_of_ded (mem_ded_discard (N := N) _ X w hw)⟩) hknow hd)
-    (fun υ M₀ t₀ hr hnb => xRules_discard (t := t) (N := N) υ M₀ t₀ hr hnb)
+    (fun _ M₀ t₀ hr => mem_know_discard (t := t) (N := N) M₀ t₀ hr)
     (fun υ X w hw => mem_ded_discard (N := N) υ X w hw)
 
 end SecretsB
@@ -6997,7 +7067,7 @@ theorem xTermPreStep_relate (i : ι) (hR : R.Finite) {Γ : XSystem S α ι} {τ 
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) := by
   have : Finite ι := Finite.of_subsingleton
   exact ⟨xTermPre_relate X₀ hrule,
-    fun heq => xLevelSum_le_relate i hrule hwf hwf' hstrat hX₀ heq,
+    fun _ => xLevelSum_le_relate i hwf hwf' hstrat hX₀,
     fun heq => xNmatch_le_relate i hR hrule heq⟩
 
 end PrioTail
@@ -7521,28 +7591,17 @@ theorem xContext₁_node_renClosureInj (i : ι) {τ₀ : S.Srt} {l : Term S α �
     (hΔ : Δ = xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
         ++ xRecordsFo xs μ) :
-    (∃ (τ : S.Srt) (Mu : Term S α τ) (w : Val S α ι τ), XRule Δ Mu w ∧ XNormBased R Δ w ∧
+    (∃ (τ : S.Srt) (Mu : Term S α τ) (w : Val S α ι τ), XRule Δ Mu w ∧
         (⟨τ₀, Val.isubst (diag μ) (fun _ : ι => r) i⟩ : STerm S α) ∈ (w i).subterms ∧
         XPrec Δ Mu (d.ctx.subst rcp')) := by
   subst hΔ
   obtain ⟨q, hq, hsub, -⟩ := hr
-  · refine ⟨q.1, rcp q.1 q.2, Val.isubst (diag μ) (tv q.1 q.2), ?_, ?_, ?_, ?_⟩
+  · refine ⟨q.1, rcp q.1 q.2, Val.isubst (diag μ) (tv q.1 q.2), ?_, ?_, ?_⟩
     · refine List.mem_append_left _
         (List.mem_map.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), ?_, rfl⟩)
       rcases List.mem_append.mp (hrules q hq) with h | h
       · exact List.mem_append_left _ (List.mem_append_left _ h)
       · exact List.mem_append_right _ h
-    · rw [hunif q hq]
-      refine Or.inl ?_
-      rintro p rfl j
-      refine mem_termSubs_self ?_ j
-      refine List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.norm (fun _ : ι => q.2), ?_, rfl⟩)
-      have hn : (XItem.norm (fun _ : ι => q.2) : XItem S α ι) ∈ d.norms := by
-        rw [Decomp.norms]
-        exact List.mem_map_of_mem hq
-      exact List.mem_append_left _ (List.mem_append_right _
-        (List.mem_append_left _ (List.mem_append_right _ hn)))
     · rw [hunif q hq, isubst_diag_apply, isubst_diag_apply]
       exact mem_subterms_subst_of_mem μ hsub
     · refine XPrec.of_mem_subterms (q := ⟨q.1, rcp q.1 q.2⟩) ?_
@@ -7571,28 +7630,17 @@ theorem xContext₁_node (i : ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Dec
     (hΔ : Δ = xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
         ++ xRecordsFo xs μ) :
-    (∃ (τ : S.Srt) (Mu : Term S α τ) (w : Val S α ι τ), XRule Δ Mu w ∧ XNormBased R Δ w ∧
+    (∃ (τ : S.Srt) (Mu : Term S α τ) (w : Val S α ι τ), XRule Δ Mu w ∧
         (⟨τ₀, Val.isubst (diag μ) (fun _ : ι => r) i⟩ : STerm S α) ∈ (w i).subterms ∧
         XPrec Δ Mu (d.ctx.subst rcp')) := by
   subst hΔ
   obtain ⟨q, hq, hsub, -⟩ := hr
-  · refine ⟨q.1, rcp q.1 q.2, Val.isubst (diag μ) (tv q.1 q.2), ?_, ?_, ?_, ?_⟩
+  · refine ⟨q.1, rcp q.1 q.2, Val.isubst (diag μ) (tv q.1 q.2), ?_, ?_, ?_⟩
     · refine List.mem_append_left _
         (List.mem_map.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), ?_, rfl⟩)
       rcases List.mem_append.mp (hrules q hq) with h | h
       · exact List.mem_append_left _ (List.mem_append_left _ h)
       · exact List.mem_append_right _ h
-    · rw [hunif q hq]
-      refine Or.inl ?_
-      rintro p rfl j
-      refine mem_termSubs_self ?_ j
-      refine List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.norm (fun _ : ι => q.2), ?_, rfl⟩)
-      have hn : (XItem.norm (fun _ : ι => q.2) : XItem S α ι) ∈ d.norms := by
-        rw [Decomp.norms]
-        exact List.mem_map_of_mem hq
-      exact List.mem_append_left _ (List.mem_append_right _
-        (List.mem_append_left _ (List.mem_append_right _ hn)))
     · rw [hunif q hq, isubst_diag_apply, isubst_diag_apply]
       exact mem_subterms_subst_of_mem μ hsub
     · refine XPrec.of_mem_subterms (q := ⟨q.1, rcp q.1 q.2⟩) ?_
@@ -7616,8 +7664,7 @@ subterms. -/
 theorem xSecrSet_subset_of_rule_sub (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt}
     {M' : Term S α τ'} {v : Val S α ι τ'}
     (hv : (∃ (τ : S.Srt) (M : Term S α τ) (w : Val S α ι τ), XRule (Γ₁ ++ Γ₂) M w ∧
-        XNormBased R (Γ₁ ++ Γ₂) w ∧ (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms ∧
-        XPrec (Γ₁ ++ Γ₂) M M')) :
+        (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms ∧ XPrec (Γ₁ ++ Γ₂) M M')) :
     xSecrSet R (Γ₁ ++ XItem.know M' v :: Γ₂) ⊆ xSecrSet R (Γ₁ ++ Γ₂) := by
   have hpar := parLevel_insert_know (Γ₁ := Γ₁) (Γ₂ := Γ₂) M' v
   have hdedl := dedLevel_insert_know (Γ₁ := Γ₁) (Γ₂ := Γ₂) M' v
@@ -7628,7 +7675,7 @@ theorem xSecrSet_subset_of_rule_sub (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ
     intro υ X sv hsv
     simp only [List.mem_append, List.mem_cons] at hsv ⊢
     tauto
-  rintro ⟨υ, u⟩ ⟨τ₀, M₀, t₀, hrule₀, hnb₀, ⟨j, hsub⟩, hno₂, hno₃⟩
+  rintro ⟨υ, u⟩ ⟨τ₀, M₀, t₀, hrule₀, ⟨j, hsub⟩, hno₂, hno₃⟩
   dsimp only at hno₂ hno₃ hsub
   rw [Subsingleton.elim j i] at hsub
   by_cases hc : XItem.know M₀ t₀ = XItem.know (ι := ι) M' v
@@ -7636,7 +7683,7 @@ theorem xSecrSet_subset_of_rule_sub (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ
     subst h₁
     obtain rfl := eq_of_heq h₂
     obtain rfl := eq_of_heq h₃
-    obtain ⟨τ, M, w, hrule, hnb, hnode, hprec⟩ := hv
+    obtain ⟨τ, M, w, hrule, hnode, hprec⟩ := hv
     have hsubw : IsProperSubterm u (w i) := by
       rcases eq_or_isProperSubterm_of_mem_subterms
         (Term.subterms_subset hnode (mem_subterms_of_isProperSubterm hsub)) with heq | hp
@@ -7648,7 +7695,7 @@ theorem xSecrSet_subset_of_rule_sub (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ
         rw [eq_of_heq e₂] at h1
         omega
       · exact hp
-    refine ⟨τ, M, w, hrule, hnb, ⟨i, hsubw⟩, ?_, ?_⟩
+    refine ⟨τ, M, w, hrule, ⟨i, hsubw⟩, ?_, ?_⟩
     · intro υ₂ X sv hsv hpx j' hps
       refine hno₂ υ₂ X sv (hded υ₂ X sv hsv) ?_ j' hps
       exact (xPrec_congr_of_levels hpar hdedl hpx).trans
@@ -7665,7 +7712,7 @@ theorem xSecrSet_subset_of_rule_sub (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ
       · exact Or.inl h
       · exact absurd h hc
       · exact Or.inr h
-    refine ⟨τ₀, M₀, t₀, hr₀, hnb₀.mono (le_of_eq hnorm), ⟨i, hsub⟩, ?_, ?_⟩
+    refine ⟨τ₀, M₀, t₀, hr₀, ⟨i, hsub⟩, ?_, ?_⟩
     · intro υ₂ X sv hsv hpx j' hps
       refine hno₂ υ₂ X sv (hded υ₂ X sv hsv) ?_ j' hps
       exact xPrec_congr_of_levels hpar hdedl hpx
@@ -7676,10 +7723,10 @@ theorem xSecrSet_subset_of_rule_sub (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ
 /-- The node half on its own, which is how the `Context-1` rule's first branch reads. -/
 theorem xSecrSet_subset_of_rule_node (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt}
     {M' : Term S α τ'} {v : Val S α ι τ'} {τ : S.Srt} {M : Term S α τ} {w : Val S α ι τ}
-    (hrule : XRule (Γ₁ ++ Γ₂) M w) (hnb : XNormBased R (Γ₁ ++ Γ₂) w)
+    (hrule : XRule (Γ₁ ++ Γ₂) M w)
     (hnode : (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms) (hprec : XPrec (Γ₁ ++ Γ₂) M M') :
     xSecrSet R (Γ₁ ++ XItem.know M' v :: Γ₂) ⊆ xSecrSet R (Γ₁ ++ Γ₂) :=
-  xSecrSet_subset_of_rule_sub i ⟨τ, M, w, hrule, hnb, hnode, hprec⟩
+  xSecrSet_subset_of_rule_sub i ⟨τ, M, w, hrule, hnode, hprec⟩
 
 /-- **So such a rule does not raise the third component either.** This is the other half of
 `lem:term_princ`'s `Context` step "d'où `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`" (procedure.tex:7108):
@@ -7688,8 +7735,7 @@ inserted rule only *adds* a way to build things. -/
 theorem xLevelSum_le_of_rule_sub [Finite ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι}
     {τ' : S.Srt} {M' : Term S α τ'} {v : Val S α ι τ'}
     (hv : (∃ (τ : S.Srt) (M : Term S α τ) (w : Val S α ι τ), XRule (Γ₁ ++ Γ₂) M w ∧
-        XNormBased R (Γ₁ ++ Γ₂) w ∧ (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms ∧
-        XPrec (Γ₁ ++ Γ₂) M M')) :
+        (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms ∧ XPrec (Γ₁ ++ Γ₂) M M')) :
     xLevelSum R (Γ₁ ++ XItem.know M' v :: Γ₂) ≤ xLevelSum R (Γ₁ ++ Γ₂) := by
   refine xLevelSum_le (μ := Term.idSubst) (fun q hq => ⟨q,
     xSecrSet_subset_of_rule_sub i hv hq, by simp⟩) fun q _ => ?_
@@ -7701,10 +7747,10 @@ theorem xLevelSum_le_of_rule_sub [Finite ι] (i : ι) {Γ₁ Γ₂ : XSystem S �
 /-- The node half on its own. -/
 theorem xLevelSum_le_of_rule_node [Finite ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι}
     {τ' : S.Srt} {M' : Term S α τ'} {v : Val S α ι τ'} {τ : S.Srt} {M : Term S α τ}
-    {w : Val S α ι τ} (hrule : XRule (Γ₁ ++ Γ₂) M w) (hnb : XNormBased R (Γ₁ ++ Γ₂) w)
+    {w : Val S α ι τ} (hrule : XRule (Γ₁ ++ Γ₂) M w)
     (hnode : (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms) (hprec : XPrec (Γ₁ ++ Γ₂) M M') :
     xLevelSum R (Γ₁ ++ XItem.know M' v :: Γ₂) ≤ xLevelSum R (Γ₁ ++ Γ₂) :=
-  xLevelSum_le_of_rule_sub i ⟨τ, M, w, hrule, hnb, hnode, hprec⟩
+  xLevelSum_le_of_rule_sub i ⟨τ, M, w, hrule, hnode, hprec⟩
 
 /-- **And at a block with one environment rule in it**, which is `Context-1`: the thesis' detour
 through `Σ₁'` — the same step with that rule left out — composed with the fact that the rule adds
@@ -7718,27 +7764,21 @@ theorem xLevelSum_le_of_block_rule (i : ι) {μ : Subst S α α}
     (hpar : ∀ jt ∈ B₁ ++ B₂, XItem.par jt = none)
     (hfr : ∀ jt ∈ B₁ ++ B₂, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
     (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B₁ ++ B₂)
-    (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
-      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i)
-    (heq : xNarr R (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) i
-      = xNarr R (Γ₁ ++ Γ₂) i)
     (hv : (∃ (τ : S.Srt) (Mu : Term S α τ) (w : Val S α ι τ),
         XRule (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) Mu w ∧
-        XNormBased R (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) w ∧
         (⟨τ', Val.isubst (diag μ) v i⟩ : STerm S α) ∈ (w i).subterms ∧
         XPrec (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) Mu M')) :
     xLevelSum R (xSubstFo μ (Γ₁ ++ (B₁ ++ XItem.know M' v :: B₂) ++ Γ₂) ++ xRecordsFo xs μ)
       ≤ xLevelSum R (Γ₁ ++ Γ₂) := by
   have : Finite ι := Finite.of_subsingleton
   rw [substFo_block_cut (XItem.know M' v)]
-  refine le_trans ?_ (xLevelSum_le_of_block i hwf hwf' hstrat hpar hfr hB hsub heq)
+  refine le_trans ?_ (xLevelSum_le_of_block i hwf hwf' hstrat hpar hfr hB)
   have h := xLevelSum_le_of_rule_sub (R := R) (Γ₁ := xSubstFo μ (Γ₁ ++ B₁))
     (Γ₂ := xSubstFo μ (B₂ ++ Γ₂) ++ xRecordsFo xs μ) (M' := M') (v := Val.isubst (diag μ) v)
     i (by
-      obtain ⟨τ, Mu, w, hr, hnb, hnode, hprec⟩ := hv
-      refine ⟨τ, Mu, w, ?_, ?_, hnode, ?_⟩
+      obtain ⟨τ, Mu, w, hr, hnode, hprec⟩ := hv
+      refine ⟨τ, Mu, w, ?_, hnode, ?_⟩
       · rw [substFo_block_cut']; exact hr
-      · rw [substFo_block_cut']; exact hnb
       · rw [substFo_block_cut']; exact hprec)
   rw [substFo_block_cut'] at h
   exact h
@@ -7762,15 +7802,7 @@ theorem xLevelSum_le_context₁_renClosureInj (i : ι) {τ₀ : S.Srt} {l r : Te
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
         ++ xRecordsFo xs μ))
     (hstrat : XStrat (Γ₁ ++ Γ₂))
-    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
-    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
-      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
-        xStNorm (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
-          [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
-            ++ xRecordsFo xs μ) i)
-    (heq : xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
-        [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
-          ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i) :
+    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂)) :
     xLevelSum R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
       ≤ xLevelSum R (Γ₁ ++ Γ₂) :=
   xLevelSum_le_of_block_rule i hwf hwf' hstrat (par_eq_none_of_mem_blockFree d)
@@ -7778,7 +7810,6 @@ theorem xLevelSum_le_context₁_renClosureInj (i : ι) {τ₀ : S.Srt} {l r : Te
       obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_blockFree d jt hjt p hp
       exact hYnew q hq)
     (fun υ N u => not_know_mem_blockFree d N u)
-    (xNarrSet_subset_of_blockFree d Ys _ _ _ hsupp) heq
     (xContext₁_node_renClosureInj i d hr hrules hsame hunif rfl)
 
 
@@ -7800,15 +7831,7 @@ theorem xLevelSum_le_context₁ (i : ι) {τ₀ : S.Srt} {l r : Term S α τ₀}
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
         ++ xRecordsFo xs μ))
     (hstrat : XStrat (Γ₁ ++ Γ₂))
-    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
-    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
-      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
-        xStNorm (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
-          [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
-            ++ xRecordsFo xs μ) i)
-    (heq : xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
-        [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
-          ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i) :
+    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂)) :
     xLevelSum R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
       ≤ xLevelSum R (Γ₁ ++ Γ₂) :=
   xLevelSum_le_of_block_rule i hwf hwf' hstrat (par_eq_none_of_mem_blockFree d)
@@ -7816,7 +7839,6 @@ theorem xLevelSum_le_context₁ (i : ι) {τ₀ : S.Srt} {l r : Term S α τ₀}
       obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_blockFree d jt hjt p hp
       exact hYnew q hq)
     (fun υ N u => not_know_mem_blockFree d N u)
-    (xNarrSet_subset_of_blockFree d Ys _ _ _ hsupp) heq
     (xContext₁_node i d hr hrules hsame hunif rfl)
 
 end SecrInsert
@@ -7869,19 +7891,17 @@ theorem xSecrSet_subset_image_subst_of_preResolved (i : ι) (hwf : XSysWF Γ)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
-      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
-        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
+      ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
     xSecrSet R Γ' ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ := by
-  rintro ⟨υ, u⟩ ⟨τ₀, MF, t₀', hrule', hnb', ⟨j₀, hsub'⟩, hno₂, hno₃⟩
+  rintro ⟨υ, u⟩ ⟨τ₀, MF, t₀', hrule', ⟨j₀, hsub'⟩, hno₂, hno₃⟩
   · dsimp only at hno₂ hno₃ hsub'
-    obtain ⟨M₀, t₀, hrule, hnb, rfl, rfl⟩ := hrules τ₀ MF t₀' hrule' hnb'
+    obtain ⟨M₀, t₀, hrule, rfl, rfl⟩ := hrules τ₀ MF t₀' hrule'
     rw [Subsingleton.elim j₀ i, isubst_diag_apply] at hsub'
-    have hded₀ : XDed (xFactsNorm R Γ) M₀ t₀ := XDed.fact (Or.inr ⟨hrule, hnb⟩)
-    rcases xSecrCases_of_mem_subterms_subst hwf hstrat hprec hrep hrules
-        ⟨τ₀, M₀.subst ρ⟩ M₀ rfl t₀ hded₀ υ u (mem_subterms_of_isProperSubterm hsub') with
-      ⟨τ₁, M₁, t₁, q, hrule₁, hnb₁, hprop₁, hueq, hpe⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ |
+    rcases xSecrCases_of_isProperSubterm_rule hwf hstrat hprec hrep hrules hrule hsub' with
+      ⟨τ₁, M₁, t₁, q, hrule₁, hprop₁, hueq, hpe⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ |
         ⟨N, hN, hpN⟩
-    · refine ⟨⟨υ, q⟩, ⟨τ₁, M₁, t₁, hrule₁, hnb₁, ⟨i, hprop₁⟩, ?_, ?_⟩, by rw [hueq]⟩
+    · refine ⟨⟨υ, q⟩, ⟨τ₁, M₁, t₁, hrule₁, ⟨i, hprop₁⟩, ?_, ?_⟩, by rw [hueq]⟩
       · exact fun υ₂ Y w hw _ j hps =>
           not_isProperSubterm_of_preResolved hpre hw q j hps
       · intro N hpN hNd

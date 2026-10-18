@@ -426,8 +426,7 @@ theorem measT_lt_context₁_renClosureInj (i : ι) (hR : R.Finite) (hsubt : Subt
     hsupp hxs
     hqfresh hYnew hsuppl hpol hdisc hresΓ hok.wf
     hok.strat hnorm
-    (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf) hnorm₀
-    (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
+    (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf)
     hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis hokΔ.wf hresΔ
     (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
@@ -494,8 +493,7 @@ theorem measT_lt_context₁_cut_renClosureInj (i : ι) (hR : R.Finite) (hsubt : 
     hsupp hxs
     hqfresh hYnew hsuppl hpol hdisc hresΓ hok.wf
     hok.strat hnorm
-    (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf) hnorm₀
-    (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
+    (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf)
     hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis hokΔ.wf hresΔ
     (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
@@ -576,8 +574,7 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     hsupp hxs
     hqfresh hYnew hsuppl hpol hdisc hresΓ hok.wf
     hok.strat hnorm
-    (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf) hnorm₀
-    (fun heq => (xNarr_blockFree_of_context₁ d Ys rcp rcp' hr).trans heq)
+    (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) (xSysWF_block_cut hoktgt.wf)
     hoktgt.wf hoktgt.strat hoktgt.nps hphase hdis hokΔ.wf hresΔ
     (fun p hp hc => hoktgt.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
     (fun q => ⟨hconv.start.zed q, hconv.mid.zed q⟩)
