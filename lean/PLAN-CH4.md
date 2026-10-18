@@ -6806,7 +6806,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    are the `Φ^𝒩` filter (read the witnesses over `Φ` and it goes) and the pieces of a refinement
    pattern (the record clause excludes them). Note the route this replaces: counting the kept
    `Context-1` rules, which needed the derivation-level invariant; the thesis keeps both, the new
-   count first and the node-counting one after it.
+   count first and the node-counting one after it. And `k₀` is read at the input as well: only a
+   `pub` item publishes a parameter and no rule writes one, so `nPars` is an invariant of a phase
+   and of a whole run (`nPars_of_xStep`, `nPars_of_prioStar`, `nPars_of_narrows`,
+   `nPars_eq_of_side`, `nPars_eq_of_phaseAt`, `nPars_eq_of_termSeg`, `nPars_eq_of_termRunS`). So
+   with the rise read as `c` new secrets worth `k₀+1` levels each,
+   `sl ≤ ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·c·(nPars(Σ₀)+1)` (`levelDrops_le_of_termRunS_pars`) and (P) is
+   **exactly** "a phase adds at most `c` secrets", for some `c` read at `ℛ`
+   (`ncard_xStSys_le_of_stdTermStar_of_secrets`).
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les

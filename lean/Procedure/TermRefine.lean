@@ -1011,6 +1011,92 @@ theorem xKnowSize_le_succ_of_phaseAt (i : ι) {Γ Θ Δ Δ' : XSystem S α ι}
 
 end Frame
 
+/-! ## The parameters, and why `k₀` is read at the input
+
+The bound a phase's rise in `ℓ` is measured against is `card(T)·(k₀+1)`, and `k₀ = nPars(Σ)` is read
+at the system the phase ends in. It is in fact the **same** number all along: only a `pub` item
+publishes a parameter, and no rule of the procedure writes one — the frame's parameters are those
+the initial system names. So `nPars` is an invariant of a phase, hence of a whole run, and the `k₀`
+of the per-phase bound is `nPars(Σ₀)`.
+-/
+
+section Pars
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+
+/-- **A pre-resolution step publishes no parameter**: `Coalesce` and `Imitate` substitute recipes,
+`Project` solves a constraint, and none of their blocks holds a `pub` item. -/
+theorem nPars_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) : nPars Δ = nPars Γ := by
+  cases h with
+  | coalesce hne => exact nPars_coalesce
+  | imitate hf hpub hXs hXsnd => exact nPars_imitate
+  | project hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+    exact nPars_project
+
+/-- **Nor does `Discard`**, which turns an environment rule into an equation. -/
+theorem nPars_of_prioStep {Γ Δ : XSystem S α ι} (h : XPrioStep Γ Δ) : nPars Δ = nPars Γ := by
+  cases h with
+  | pre h => exact nPars_of_xStep h
+  | discard hded hN hprec => exact nPars_discard
+
+/-- **So a priority run keeps the number of parameters.** -/
+theorem nPars_of_prioStar {Γ Δ : XSystem S α ι} (h : XPrioStar Γ Δ) : nPars Δ = nPars Γ := by
+  induction h with
+  | refl => rfl
+  | tail h hstep ih => rw [nPars_of_prioStep hstep, ih]
+
+omit [Kinds S] [DecidableEq (Sigma α)] in
+/-- **And `Narrowing`'s replacement keeps every item's selector where it was**, so it keeps the
+count (`XItem.par_narrows`). -/
+theorem nPars_of_narrows {e : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows e) Γ Γ' → nPars Γ' = nPars Γ
+  | [], [], _ => rfl
+  | it :: rest, jt :: rest', h => by
+    obtain ⟨hh, ht⟩ := List.forall₂_cons.mp h
+    have hrec := nPars_of_narrows ht
+    rw [nPars, nPars, List.filter_cons, List.filter_cons, XItem.par_narrows hh]
+    split
+    · rw [List.length_cons, List.length_cons, ← nPars, ← nPars, hrec]
+    · rw [← nPars, ← nPars, hrec]
+
+/-- **A main step publishes no parameter either**, one case per rule: the blocks the two `Context`
+rules insert hold none (`par_eq_none_of_mem_block₂`, `par_eq_none_of_mem_block₁`), `Narrowing` only
+rewrites values and adds normality conditions, `Constrain` retires an equality, and `Relate` adds a
+constraint, an equation and a normality condition. -/
+theorem nPars_eq_of_side {i : ι} {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermSide R i Γ Θ Δ Δ') :
+    nPars Θ = nPars Γ := by
+  have hnorms : ∀ (e : ElemRepl S α), ∀ it ∈ (xNorms (ι := ι) e), XItem.par it = none := by
+    intro e it hit
+    obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hit
+    rfl
+  cases h with
+  | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnar ht₀ hsupp hrm =>
+    rw [nPars_append, nPars_substFo, nPars_append,
+      nPars_eq_zero_of_par_none (hnorms e),
+      nPars_eq_zero_of_par_none par_eq_none_of_mem_records, nPars_of_narrows hnar]
+    omega
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
+    simp [nPars_eq_zero_of_par_none par_eq_none_of_mem_records,
+      nPars_cons_of_par_none (it := XItem.eq (ι := ι) u v) rfl,
+      nPars_cons_of_par_none (it := XItem.norm (ι := ι) u) rfl]
+  | @relate Γ₀ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
+    rw [nPars_append]
+    simp [nPars_cons_of_par_none (it := XItem.ded (ι := ι) X₀ t₀) rfl,
+      nPars_cons_of_par_none (it := XItem.eqn (ι := ι) [] (Term.var X₀) M₀) rfl,
+      nPars_cons_of_par_none (it := XItem.norm (ι := ι) t₀) rfl]
+  | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
+    exact nPars_block (par_eq_none_of_mem_block₂ d)
+  | context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hsuppl hpol
+      hdisc hzone hcut hlen =>
+    exact nPars_block (par_eq_none_of_mem_block₁ d)
+
+/-- **So `k₀` does not move along a phase.** -/
+theorem nPars_eq_of_phaseAt {i : ι} {Γ Θ Δ Δ' : XSystem S α ι}
+    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') : nPars Δ' = nPars Γ := by
+  rw [nPars_of_prioStar (h.phase.toPrioStar.trans h.dis.toPrioStar), nPars_eq_of_side h.side]
+
+end Pars
+
 /-! ## Inside one segment: the refining phases counted
 
 The dichotomy turns into a count as soon as a run stays inside one **segment** — the first three
@@ -1171,6 +1257,16 @@ theorem xLevelSum_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
   | keep h hph hnar hc hl href ih => rw [hl, ih]
   | nmatch h hph hnar hc hl hlt ih => rw [hl, ih]
   | nres h hph hnar hc hl hlt ih => rw [hl, ih]
+
+omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
+/-- **`k₀` does not move along a segment either**, the phases keeping it one by one. -/
+theorem nPars_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermSeg R Z i a b Γ Λ) : nPars Λ = nPars Γ := by
+  induction h with
+  | refl Γ => rfl
+  | keep h hph hnar hc hl href ih => rw [nPars_eq_of_phaseAt hph, ih]
+  | nmatch h hph hnar hc hl hlt ih => rw [nPars_eq_of_phaseAt hph, ih]
+  | nres h hph hnar hc hl hlt ih => rw [nPars_eq_of_phaseAt hph, ih]
 
 end Segment
 
@@ -1693,6 +1789,87 @@ theorem ncard_xStSys_le_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {B F Q �
   have h2 := cCount_le_of_termRunS i hR hrun
   have h3 := levelDrops_le_of_termRunS (B := B) i hrise hrun
   have h4 : (sn + sc) * B ≤ (xNarr R Γ i + cCount Γ) * B :=
+    Nat.mul_le_mul_right _ (by omega)
+  refine Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.add_le_add_left ?_ _)) _
+  exact Nat.add_le_add (Nat.mul_le_mul_right _ (by omega)) (by omega)
+
+omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
+/-- **Nor along a whole run**, so the `k₀` the per-phase bound is read at is `nPars(Σ₀)`. -/
+theorem nPars_eq_of_termRunS (i : ι) {P Q sn sc sl u : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) : nPars Λ = nPars Γ := by
+  induction h with
+  | last hseg hP hQ => exact nPars_eq_of_termSeg i hseg
+  | consNarr hseg hP hQ hph hdrop h ih =>
+    rw [ih, nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg]
+  | consC hseg hP hQ hph hnar hdrop h ih =>
+    rw [ih, nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg]
+  | consL hseg hP hQ hph hnar hc hdrop h ih =>
+    rw [ih, nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg]
+
+omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
+/-- **The same count with the rise read as `lem:comp_ell`'s remainder gives it**: `c` new secrets
+worth `k₀+1` levels each, `k₀` being read at the system the phase starts from — which is `nPars(Σ₀)`
+all along (`nPars_eq_of_termRunS`). This is the form `xLevelSum_le_add` delivers. -/
+theorem levelDrops_le_of_termRunS_pars (i : ι) {c P Q sn sc sl u : ℕ} {Γ Λ : XSystem S α ι}
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+      xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
+    (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    sl + xLevelSum R Λ ≤ xLevelSum R Γ + (sn + sc) * (c * (nPars Γ + 1)) := by
+  induction h with
+  | last hseg hP hQ =>
+    have h1 := xLevelSum_eq_of_termSeg i hseg
+    omega
+  | @consNarr sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hdrop h ih =>
+    have h1 := xLevelSum_eq_of_termSeg i hseg
+    have h2 := hrise hph
+    rw [nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg] at ih
+    rw [nPars_eq_of_termSeg i hseg] at h2
+    have e : (sn + 1 + sc) * (c * (nPars Γ + 1))
+        = (sn + sc) * (c * (nPars Γ + 1)) + c * (nPars Γ + 1) := by ring
+    omega
+  | @consC sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hnar hdrop h ih =>
+    have h1 := xLevelSum_eq_of_termSeg i hseg
+    have h2 := hrise hph
+    rw [nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg] at ih
+    rw [nPars_eq_of_termSeg i hseg] at h2
+    have e : (sn + (sc + 1)) * (c * (nPars Γ + 1))
+        = (sn + sc) * (c * (nPars Γ + 1)) + c * (nPars Γ + 1) := by ring
+    omega
+  | @consL sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hnar hc' hdrop h ih =>
+    have h1 := xLevelSum_eq_of_termSeg i hseg
+    rw [nPars_eq_of_phaseAt hph, nPars_eq_of_termSeg i hseg] at ih
+    omega
+
+/-- **§4.6's hypothesis (P) against the secrets a single phase adds.** This is the previous bound
+with the rise read as `lem:comp_ell`'s remainder gives it — `c` new secrets worth `k₀+1` levels
+each — and with `k₀` read at the input, the number of parameters being an invariant of the
+derivation. So (P) follows from one inequality about one phase: **a phase adds at most
+`c` secrets**, for some `c` depending on `ℛ` alone. The nodes a phase creates are at most `|ℛ|_st`
+(`ncard_xStSys_le_of_phase`), so what that inequality asks is that no **old** node become a
+secret. -/
+theorem ncard_xStSys_le_of_stdTermStar_of_secrets (i : ι) (hR : R.Finite) {c F Q σ : ℕ}
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+      xLevelSum R Λ' ≤ xLevelSum R Δ + c * (nPars Δ + 1))
+    (hF : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xKnowSize Ξ ≤ F)
+    (hQ : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xNres Ξ ≤ Q)
+    (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ
+        + (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) ≤ σ) :
+    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
+      + (xNarr R Γ i
+          + ((σ + 1) * (F * (xStRules R).ncard + Q
+                + F * (xStRules R).ncard * (xStRules R).ncard)
+            + σ)) * (xStRules R).ncard := by
+  obtain ⟨sn, sc, sl, u, hrun⟩ := exists_termRunS_of_stdTermStar
+    (P := F * (xStRules R).ncard) (Q := Q) i hR hok h
+    (fun Ξ hΞ => ⟨le_trans (xNmatch_le_knowSize hR Ξ i)
+      (Nat.mul_le_mul_right _ (hF Ξ hΞ)), hQ Ξ hΞ⟩)
+  refine le_trans (ncard_xStSys_le_of_termRunS i hR hrun) ?_
+  have h1 := narr_le_of_termRunS i hrun
+  have h2 := cCount_le_of_termRunS i hR hrun
+  have h3 := levelDrops_le_of_termRunS_pars i hrise hrun
+  have h4 : (sn + sc) * (c * (nPars Γ + 1))
+      ≤ (xNarr R Γ i + cCount Γ) * (c * (nPars Γ + 1)) :=
     Nat.mul_le_mul_right _ (by omega)
   refine Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.add_le_add_left ?_ _)) _
   exact Nat.add_le_add (Nat.mul_le_mul_right _ (by omega)) (by omega)

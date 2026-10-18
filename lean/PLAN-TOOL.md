@@ -1592,6 +1592,15 @@ instantiation and rewriting never splitting a node in two.
   entering `Φ^𝒩` without having been in it — the case the proof of `lem:term_princ` points out,
   which disappears if `Secr`'s witnesses are read over `Φ` — and the pieces of a refinement
   pattern, which the record clause above excludes by construction.
+* **And `k₀` is an invariant of the derivation**, so the per-phase bound is read at the input too:
+  only a `pub` item publishes a parameter and no rule of the procedure writes one, so `nPars` is
+  unchanged by a pre-resolution step, by `Discard`, by `Narrowing`'s replacement and by each of the
+  five main rules (`nPars_of_prioStar`, `nPars_eq_of_side`, `nPars_eq_of_phaseAt`), hence along a
+  segment and a whole run (`nPars_eq_of_termSeg`, `nPars_eq_of_termRunS`). With the rise read as
+  `c` new secrets worth `k₀+1` levels each,
+  `sl ≤ ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·c·(nPars(Σ₀)+1)` (`levelDrops_le_of_termRunS_pars`), and (P) is
+  **exactly** the statement that a phase adds at most `c` secrets for some `c` read at `ℛ`
+  (`ncard_xStSys_le_of_stdTermStar_of_secrets`).
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
   constraint `X ▷? x` with `X ⪯ M` for every such rule (`prop:inv_strat`), and the recipes over `X`
