@@ -1643,9 +1643,18 @@ instantiation and rewriting never splitting a node in two.
   whose image is not their plain instance are at most `narr(Σ)`, a number read at the input. A
   redex-free term is fixed by the map, and so is every node of it (`RedexFree`,
   `synRep_eq_of_redexFree`), which is what lets a redex-free secret's derivation replay with the
-  same recipe. **What is left is two statements**: the secrets of the target are images of secrets
-  of the source up to the reduct's and the records' own nodes, and a redex-free secret keeps its
-  level. With them, `B = (narr(Σ₀) + |ℛ|_st)·(k₀+1)` and (P) closes.
+  same recipe.
+* **And the half that pays nothing is proved (18 October 2026):** a redex-free secret keeps its
+  level across a `Narrowing` (`xLevel_le_narrowing_of_redexFree`). The recipe is the same one, the
+  step moving none; the derivation replays because the replacement fixes every value in it — the
+  facts' values are nodes of what is derived, and `Narrowing` leaves the normality conditions alone,
+  so a normal value stays normal once substituted (`xNormBased_narrowing`,
+  `xDed_narrowing_of_redexFree`, off the item transport `exists_mem_of_forall₂_narrows`); and the
+  two selectors the levels are read off do not move (`xLevelsOk_narrowing`, `nPars_narrowing`), so
+  `maxar` and `maxpar` stay within their bounds, the replay being read at the one derivation a level
+  exhibits (`xVisibleAt_subst_of_one`). **What is left is one statement**: the secrets of the target
+  are images of secrets of the source, up to the reduct's and the records' own nodes. With it,
+  `B = (narr(Σ₀) + |ℛ|_st)·(k₀+1)` and (P) closes.
 * **What is left of the per-phase inequality.** `ℓ` rises only at a `Narrowing`, and that is now
   proved: `xLevelSum_le_of_phaseAt` asks only that the **first** component stand still
   (`Constrain`'s case went in with `xLevelSum_le_constrain`, off `xLevelSum_le_insert_eq` — dropping

@@ -1041,19 +1041,6 @@ theorem nPars_of_prioStar {Γ Δ : XSystem S α ι} (h : XPrioStar Γ Δ) : nPar
   | refl => rfl
   | tail h hstep ih => rw [nPars_of_prioStep hstep, ih]
 
-omit [Kinds S] [DecidableEq (Sigma α)] in
-/-- **And `Narrowing`'s replacement keeps every item's selector where it was**, so it keeps the
-count (`XItem.par_narrows`). -/
-theorem nPars_of_narrows {e : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α ι},
-    List.Forall₂ (XItem.Narrows e) Γ Γ' → nPars Γ' = nPars Γ
-  | [], [], _ => rfl
-  | it :: rest, jt :: rest', h => by
-    obtain ⟨hh, ht⟩ := List.forall₂_cons.mp h
-    have hrec := nPars_of_narrows ht
-    rw [nPars, nPars, List.filter_cons, List.filter_cons, XItem.par_narrows hh]
-    split
-    · rw [List.length_cons, List.length_cons, ← nPars, ← nPars, hrec]
-    · rw [← nPars, ← nPars, hrec]
 
 /-- **A main step publishes no parameter either**, one case per rule: the blocks the two `Context`
 rules insert hold none (`par_eq_none_of_mem_block₂`, `par_eq_none_of_mem_block₁`), `Narrowing` only

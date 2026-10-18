@@ -545,6 +545,7 @@ theorem mem_subterms_of_not_redexFree {τ : S.Srt} {t : Term S α τ}
 
 end SynRep
 
+
 /-- **A node that contains a narrowable node is itself narrowable.** This is what bounds the
 secrets one `Narrowing` can disturb. The step rewrites its redex `t₀` wherever it occurs, so the
 secrets it does not simply instantiate are those that **contain** `t₀`; and each of them is a node
@@ -1417,6 +1418,145 @@ theorem exists_xRule_of_substFo_of_xNarr_eq [Kinds S] {μ : Subst S α α} {Γ :
   exact mem_xSt_of_mem_measVals hr₀ (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
 
 end SubstNormBased
+
+/-! ## The replay across a `Narrowing`, for the terms its redex does not reach
+
+What the third component needs at a `Narrowing` is that the secrets the step does **not** move keep
+their level. Such a secret is redex-free, and so is every value in a derivation of it — the facts'
+values are its own nodes — so the replacement fixes them all and the derivation replays under the
+step's unifier with the *same* recipe. The levels themselves do not move either
+(`xLevelsOk_narrowing`), so the recipe is still within the same bounds.
+-/
+
+section NarrowReplay
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α} {e : ElemRepl S α}
+  {μ : Subst S α α} {xs : List (Sigma α)} {Γ Γ₁ : XSystem S α ι}
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- **An item of the source has its image in the narrowed system.** -/
+theorem exists_mem_of_forall₂_narrows :
+    ∀ {Γ Γ₁ : XSystem S α ι}, List.Forall₂ (XItem.Narrows e) Γ Γ₁ →
+      ∀ {it : XItem S α ι}, it ∈ Γ → ∃ jt ∈ Γ₁, XItem.Narrows e it jt
+  | [], [], _, it, hit => absurd hit (by simp)
+  | a :: as, b :: bs, h, it, hit => by
+    obtain ⟨hab, habs⟩ := List.forall₂_cons.mp h
+    rcases List.mem_cons.mp hit with rfl | hit'
+    · exact ⟨b, List.mem_cons_self .., hab⟩
+    · obtain ⟨jt, hjt, hnar⟩ := exists_mem_of_forall₂_narrows habs hit'
+      exact ⟨jt, List.mem_cons_of_mem _ hjt, hnar⟩
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- **So the normal terms of the source stay normal in the target**, under the step's unifier: the
+replacement fixes the normality conditions, and substituting them is what the step does. -/
+theorem mem_xStNorm_narrowing (i : ι) (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    {q : STerm S α} (hq : q ∈ xStNorm Γ i) :
+    (⟨q.1, q.2.subst μ⟩ : STerm S α)
+      ∈ xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i := by
+  obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
+  obtain ⟨jt, hjt, hnjt⟩ := exists_mem_of_forall₂_narrows hnar (it := XItem.norm p.2) hp
+  obtain ⟨rfl⟩ : jt = XItem.norm p.2 := by
+    cases hnjt with
+    | norm t => rfl
+  have hmem : (⟨p.1, Val.isubst (diag μ) p.2⟩ : XVal S α ι)
+      ∈ xNormVals (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo (ι := ι) xs μ) :=
+    List.mem_append_left _ (List.mem_map.mpr
+      ⟨XItem.norm p.2, List.mem_append_left _ hjt, rfl⟩)
+  refine Set.mem_biUnion hmem ?_
+  change (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ ((p.2 i).subst μ).subterms
+  exact Term.mem_subterms_subst μ hqp
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- **And `Narrowing`'s replacement keeps every item's selector where it was**, so it keeps the
+count (`XItem.par_narrows`). -/
+theorem nPars_of_narrows {e : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows e) Γ Γ' → nPars Γ' = nPars Γ
+  | [], [], _ => rfl
+  | it :: rest, jt :: rest', h => by
+    obtain ⟨hh, ht⟩ := List.forall₂_cons.mp h
+    have hrec := nPars_of_narrows ht
+    rw [nPars, nPars, List.filter_cons, List.filter_cons, XItem.par_narrows hh]
+    split
+    · rw [List.length_cons, List.length_cons, ← nPars, ← nPars, hrec]
+    · rw [← nPars, ← nPars, hrec]
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- **And a `Narrowing` publishes none**: the replacement keeps every selector, the normality
+conditions and the records bind no parameter. -/
+theorem nPars_narrowing (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁) :
+    nPars (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) = nPars Γ := by
+  rw [nPars_append, nPars_substFo, nPars_append,
+    nPars_eq_zero_of_par_none (Γ := xNorms (ι := ι) e) (fun it hit => by
+      obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hit
+      rfl),
+    nPars_eq_zero_of_par_none (Γ := xRecordsFo (ι := ι) xs μ) (fun it hit => by
+      obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+      rfl),
+    nPars_of_narrows hnar]
+  omega
+
+omit [Kinds S] in
+/-- **The normality conditions are the only items `Narrowing` leaves alone**, so a value the source
+knows normal stays normal in the target, substituted. -/
+theorem xNormBased_narrowing (i : ι) (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    {τ : S.Srt} {t : Val S α ι τ} (h : XNormBased R Γ t) :
+    XNormBased R (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) (Val.isubst (diag μ) t) := by
+  rw [xNormBased_iff i] at h ⊢
+  rw [isubst_diag_apply]
+  rcases h with h | ⟨hcl, hnf⟩
+  · exact Or.inl (mem_xStNorm_narrowing i hnar h)
+  · refine Or.inr ⟨?_, ?_⟩
+    · rw [Term.subst_eq_self_of_eq_var_empty hcl]
+      exact hcl
+    · rw [Term.subst_eq_self_of_eq_var_empty hcl]
+      exact hnf
+
+/-- **A derivation of a redex-free value replays across the `Narrowing` with the same recipe.** The
+facts' values are nodes of what is derived, so they are redex-free too, the replacement fixes them,
+and what the step does to them is to substitute — which is what `xSubstFo` does to the items the
+derivation reads. -/
+theorem xDed_narrowing_of_redexFree (i : ι) (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁) :
+    ∀ {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) N t →
+      RedexFree e (t i) →
+      XDed (xFactsNorm R (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ)) N
+        (Val.isubst (diag μ) t) := by
+  intro τ N t hded
+  induction hded with
+  | @fact τ' M t' hF =>
+    intro hrf
+    have hfix : ∀ t'' : Val S α ι τ', (∀ j, SynReplaces e (t' j) (t'' j)) → t'' = t' := by
+      intro t'' hrep
+      funext j
+      rw [Subsingleton.elim j i]
+      rw [eq_synRep_of_synReplaces (hrep i), synRep_eq_of_redexFree hrf]
+    refine XDed.fact ?_
+    rcases hF with ⟨X, hXe, hXmem⟩ | ⟨hrule, hnb⟩
+    · obtain ⟨jt, hjt, hnjt⟩ := exists_mem_of_forall₂_narrows hnar hXmem
+      obtain ⟨t'', hjteq, hrep⟩ := hnjt.ded_fwd
+      rw [hjteq, hfix t'' hrep] at hjt
+      refine Or.inl ⟨X, by rw [hXe], ?_⟩
+      exact List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.ded X t', List.mem_append_left _ hjt, rfl⟩)
+    · obtain ⟨jt, hjt, hnjt⟩ := exists_mem_of_forall₂_narrows hnar hrule
+      obtain ⟨t'', hjteq, hrep⟩ := hnjt.know_fwd
+      rw [hjteq, hfix t'' hrep] at hjt
+      refine Or.inr ⟨?_, xNormBased_narrowing i hnar hnb⟩
+      exact List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.know M t', List.mem_append_left _ hjt, rfl⟩)
+  | @app τ' f hf hpub Ms ts h ih =>
+    intro hrf
+    have himg : Val.isubst (diag μ) (fun j => Term.app f hf fun k => ts k j)
+        = fun j => Term.app f hf fun k => Val.isubst (diag μ) (ts k) j := by
+      funext j
+      simp only [isubst_diag_apply, Term.subst_app]
+    rw [himg]
+    refine XDed.app hf hpub Ms (fun k => Val.isubst (diag μ) (ts k)) fun k => ih k ?_
+    refine hrf.mem_subterms (w := ⟨_, ts k i⟩) ?_
+    rw [Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨k, Term.self_mem_subterms _⟩)
+
+
+end NarrowReplay
 
 /-! ## `lem:nres_idempot`: the unresolved variables under an idempotent unifier
 
@@ -5409,6 +5549,44 @@ theorem xVisibleAt_subst (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlv : XLevelsOk 
     rwa [h2] at h1
   · exact lt_of_le_of_lt (maxar_subst_le hwf' hlv hrec hleg) har
   · exact le_trans (maxpar_subst_le hlv hrec hleg) (max_le hpar (le_of_lt har))
+
+/-- **The same replay with the derivation supplied.** `xVisibleAt_subst` asks that *every*
+derivation of the source replay; a `Narrowing` replays only those its redex does not reach, so the
+hypothesis is read at the one derivation the level exhibits. -/
+theorem xVisibleAt_subst_of_one (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlv : XLevelsOk Γ Γ')
+    (hrec : XRecordOk Γ Γ' ρ) {q : STerm S α} {k : ℕ}
+    (hone : ∀ N : Term S α q.1, XDed (xFactsNorm R Γ) N (fun _ => q.2) →
+      XDed (xFactsNorm R Γ') (N.subst ρ) (fun _ => q.2.subst μ))
+    (h : XVisibleAt R Γ q k) :
+    XVisibleAt R Γ' (⟨q.1, q.2.subst μ⟩ : STerm S α) k := by
+  obtain ⟨N, hN, har, hpar⟩ := h
+  have hleg := varFinset_subset_of_xDedNorm hwf hN
+  exact ⟨N.subst ρ, hone N hN, lt_of_le_of_lt (maxar_subst_le hwf' hlv hrec hleg) har,
+    le_trans (maxpar_subst_le hlv hrec hleg) (max_le hpar (le_of_lt har))⟩
+
+/-- **So a redex-free secret keeps its level across a `Narrowing`.** The recipe is the same one —
+the step moves no recipe — the derivation replays because the replacement fixes every value in it,
+and the two selectors the levels are read off do not move (`xLevelsOk_narrowing`,
+`nPars_narrowing`). This is the half of §4.6's last case that pays nothing. -/
+theorem xLevel_le_narrowing_of_redexFree [Subsingleton ι] {e : ElemRepl S α}
+    {Γ₁ : XSystem S α ι} {xs : List (Sigma α)} (i : ι) (hwf : XSysWF Γ)
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    {q : STerm S α} (hrf : RedexFree e q.2) :
+    xLevel R (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ)
+        (⟨q.1, q.2.subst μ⟩ : STerm S α) ≤ xLevel R Γ q := by
+  have hlv : XLevelsOk Γ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) :=
+    xLevelsOk_narrowing hnar
+  refine xLevel_le_of_visible_mono (le_of_eq (nPars_narrowing hnar)) fun k hk => ?_
+  refine xVisibleAt_subst_of_one (ρ := Term.idSubst) hwf hwf' hlv
+    (xRecordOk_idSubst hwf hlv) (fun N hN => ?_) hk
+  rw [Term.subst_id]
+  have h := xDed_narrowing_of_redexFree (R := R) (μ := μ) (xs := xs) i hnar hN hrf
+  have h2 : Val.isubst (diag μ) (fun _ : ι => q.2) = fun _ : ι => q.2.subst μ := by
+    funext j
+    simp only [isubst_diag_apply]
+  rwa [h2] at h
+
 
 end SecrCases
 

@@ -6872,8 +6872,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    A redex-free term is fixed by the map and so is each of its nodes (`RedexFree`,
    `synRep_eq_of_redexFree`), so a redex-free secret's derivation replays with the same recipe at
    the same level — `parLevel` and `dedLevel` do not move, the replacement keeping every item's
-   selector where it was. **Two statements are left**: `Secr(Θ) ⊆ synRep·μ '' Secr(Γ) ∪ T` with `T`
-   the reduct's and the records' own nodes, and the level replay for a redex-free secret. With them
+   selector where it was. **The level replay is proved (18 October 2026)**: a redex-free secret keeps
+   its level across a `Narrowing` (`xLevel_le_narrowing_of_redexFree`). The recipe is the same, the
+   step moving none; the derivation replays since the replacement fixes every value in it — the
+   facts' values are nodes of what is derived, and `Narrowing` leaves the normality conditions
+   alone, so a normal value stays normal once substituted (`xDed_narrowing_of_redexFree`,
+   `xNormBased_narrowing`, `mem_xStNorm_narrowing`, off the item transport
+   `exists_mem_of_forall₂_narrows`); and the levels themselves do not move (`xLevelsOk_narrowing`,
+   `nPars_narrowing` — `nPars_of_narrows` moved upstream for it), so `maxar` and `maxpar` stay in
+   their bounds, the replay being read at the one derivation a level exhibits
+   (`xVisibleAt_subst_of_one`). **One statement is left**:
+   `Secr(Θ) ⊆ synRep·μ '' Secr(Γ) ∪ T` with `T` the reduct's and the records' own nodes. With it
    `B = (narr(Σ₀) + |ℛ|_st)·(k₀+1)` and (P) closes, since `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B` is then
    polynomial in the input.
 
