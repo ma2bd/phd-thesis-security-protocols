@@ -9131,6 +9131,14 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    the sufficient condition eight of them supply. That is the shape to aim for, and it is the only
    thing between `xEqnsVis_of_transStar` and `prop:syst_resolus`(2)'s forward half.
 
+   **And the invariant's *use* is in place**: `XEqnsVis.atSol` is the syntactic invariant read at a
+   solution, and what comes out is exactly the two conditions findings 151 and 153 name — the frame
+   under the solution derives the witness' recipe (`hAded`) and its value is in normal form
+   (`hAnorm`), the third condition being the legality finding 155 decides. The recipe arrives as
+   `Aρ` because a recipe is read in the solution's frame, and the `⋈`-class at the equation as
+   written, which is where `Discard` put it. So the forward half's chain is: the travel
+   (`xEqnsVis_of_transStar`, owing the one demand above), this reading, and `xSatBy_retest`.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

@@ -2101,6 +2101,28 @@ theorem xEqnsVis_of_trans {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ)
         hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
         hqfresh hμvars hmgu hμfix)
 
+/-- **And the invariant gives the forward half exactly what it asks.** Findings 151 and 153 name
+three conditions on the witness' recipe, and two of them are this: the frame **under the solution**
+derives it (`hAded`) and the value is in normal form (`hAnorm`); the third is its legality, which
+finding 155 decides. So the syntactic invariant is the right object to carry along a derivation and
+this is where it is spent — the two transfers to the solution level being `xDed_inst_of_xFactsSyn`
+and `normal_isubst_of_normBased`.
+
+The recipe arrives as `Aρ` rather than `A` because a recipe is read in the solution's frame, where
+the second-order variables are the ones `ρ` resolves; the `⋈`-class is read at the equation as
+written, which is where `Discard` put it. -/
+theorem XEqnsVis.atSol {Γ : XSystem S α ι} {E : Rules S α} {rc : Subst S α α}
+    {lv : ∀ υ : S.Srt, α υ → Val S α ι υ} (h : XEqnsVis R Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ)
+    (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j)
+    {τ : S.Srt} {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
+    {σ : Subst S α α} (hσ : SoCloses σ Zs) :
+    ∃ (A : Term S α τ) (v : Val S α ι τ), XEqv Γ A (M.subst σ) ∧
+      XDed (xFacts rc lv Γ) (A.subst rc) v ∧ ∀ i : ι, Normal R (v i) := by
+  obtain ⟨A, t, heq, hded, hnb⟩ := h τ Zs M N hit σ hσ
+  exact ⟨A, Val.isubst lv t, heq, xDed_inst_of_xFactsSyn hrc hsat hded,
+    fun i => normal_isubst_of_normBased hsat hdiag hnb i⟩
+
 /-- **The invariants travel across a step of the procedure**, which is the two cases of `XTrans`
 read off `XSysOk`'s own lemmas. -/
 theorem XSysOk.trans {Γ Δ : XSystem S α ι} (h : XSysOk Γ) (hstep : XTrans R Γ Δ) : XSysOk Δ := by
