@@ -14,12 +14,15 @@ own derivations, and the two are not the same relation: the bridge between them 
 run of `Discard`** followed by phases of the chain's own relation, given the four conditions the
 derivation owes.
 
-This file spends that plank. There are two pieces: the chain of phases the plank returns *is* an
-`XStdTermStar` (the plank carries `XSysOk` along, which the run relation derives from its start
-instead), and the opening `Discard` run **lowers every quantity the bound is read at** — the dag,
-the first three components, the frame, the unresolved variables — and leaves `k₀` where it was, so
-the four arithmetic hypotheses and the conclusion both travel from the derivation's own start to
-the system the opening run reaches.
+This file spends that plank, and spends a **weaker** one: the count never reads the two conventions
+§4.5's phases carry — §4.1's reservations along the phase and the stopping condition, which are what
+the *measure's* drop is proved from — so what it asks of a derivation is the two conditions left,
+what the `Context` rules owe and that no phase takes `Discard` as its main rule. There are two
+pieces: the plank's own induction, which reads a derivation as an opening run of `Discard` followed
+by phases of `XSizePhase`, and the fact that the opening run **lowers every quantity the bound is
+read at** — the dag, the first three components, the frame, the unresolved variables — and leaves
+`k₀` where it was, so the four arithmetic hypotheses and the conclusion both travel from the
+derivation's own start to the system that run reaches.
 -/
 
 namespace Procedure
@@ -34,16 +37,42 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] [Nonem
   {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
 
 omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
-/-- **The plank's chain of phases is a run of them.** `XStdTermStar` asks the invariants only at
-the run's start, carrying them along itself (`XSysOk.stdTermStar`), where the plank hands them over
-phase by phase — so the chain it returns is the run the count is read along. -/
+/-- **§4.5's own plank gives a run too.** `exists_stdTermPhases_of_stdStar_renClosureInj` returns
+a chain of `XStdTermPhase`, which carries the two conventions and the invariants phase by phase;
+the count's relation keeps neither — it derives the invariants from its start
+(`XSysOk.stdTermStar`) and never reads the conventions (`XStdTermPhase.toSizePhase`) — so the
+stronger plank's chain is a run of it as well. -/
 theorem xStdTermStar_of_reflTransGen {Γ Λ : XSystem S α ι} {i : ι}
     (h : Relation.ReflTransGen
       (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z i Δ Λ') Γ Λ) :
-    XStdTermStar R Z i Γ Λ := by
+    XStdTermStar R i Γ Λ := by
   induction h with
   | refl => exact .refl Γ
-  | tail _ hph ih => exact ih.tail hph.2
+  | tail _ hph ih => exact ih.tail hph.2.toSizePhase
+
+omit [Finite ι] [Nonempty ι] in
+/-- **The plank the count actually needs**: a standard derivation over `renClosureInj ℛ` is an
+opening run of `Discard` followed by phases of `XSizePhase`, given what the two `Context` rules owe
+and that no phase takes `Discard` as its main rule. §4.1's reservations and the stopping condition
+— the other two of the four conditions `prop:terminaison`(1) assumes — are **not** asked: they are
+what the measure's drop is proved from, and the count does not drop the measure. -/
+theorem exists_sizePhases_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hsubt : SubtermProperty R)
+    {Γ Λ : XSystem S α ι}
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
+      XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
+      XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+    (h : XStdStar (renClosureInj R) Γ Λ) :
+    ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧ XStdTermStar R i Δ₀ Λ := by
+  induction h with
+  | @start Λ₀ hdisc => exact ⟨Λ₀, hdisc, .refl Λ₀⟩
+  | @phase Δ Θ Λ₁ Λ' hstd hpre hstep hrun hres hdisc ih =>
+    obtain ⟨Δ₀, hd₀, hchain⟩ := ih
+    obtain ⟨hctx, hnd⟩ := hph Δ Θ Λ₁ Λ' hstd hpre hstep hrun hres hdisc
+    rcases xTermSide_or_discardStep_of_mainStep i (subtermProperty_renClosureInj hsubt) hstep
+        hctx with hside | hdstep
+    · exact ⟨Δ₀, hd₀, hchain.tail ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside⟩⟩
+    · exact absurd hdstep hnd
 
 omit [Nonempty ι] in
 /-- **The opening `Discard` run lowers every quantity the bound names.** `Discard` is a priority
@@ -70,17 +99,16 @@ derivation over `renClosureInj ℛ` reaches satisfy
 
 with `σ`, `B`, `P` and `Q` exactly as `ncard_xStSys_le_closed_of_stdTermStar` has them, every
 quantity read at the derivation's own starting system and at the finite `ℛ`. What is assumed of the
-derivation is the plank's four conditions — §4.1's reservations along each phase, the stopping
-condition, what the two `Context` rules owe and that no phase takes `Discard` as its main rule —
-which is what `exists_finite_cover_stdStar_renClosureInj` assumes of it for
-`prop:terminaison`(1). -/
+derivation is **two** conditions, not the four `prop:terminaison`(1) asks of it: what the two
+`Context` rules owe and that no phase takes `Discard` as its main rule. §4.1's reservations and the
+stopping condition are what the measure's drop is proved from, and this count does not drop the
+measure. -/
 theorem ncard_xStSys_le_closed_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hR : R.Finite) (hsubt : SubtermProperty R) {B σ P Q : ℕ} {Γ Λ : XSystem S α ι}
     (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
-        XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+      XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (h : XStdStar (renClosureInj R) Γ Λ)
     (hB : ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) ≤ B)
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + xNarr R Γ i * B ≤ σ)
@@ -89,7 +117,7 @@ theorem ncard_xStSys_le_closed_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinit
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
       + (xNarr R Γ i + ((σ + 1) * (P + Q + P * (xStRules R).ncard) + σ))
         * (xStRules R).ncard := by
-  obtain ⟨Δ₀, hd₀, hchain⟩ := exists_stdTermPhases_of_stdStar_renClosureInj i hsubt hok hph h
+  obtain ⟨Δ₀, hd₀, hchain⟩ := exists_sizePhases_of_stdStar_renClosureInj i hsubt hph h
   obtain ⟨hst, hnarr, hc, hl, hk, hnres, hpars⟩ := le_of_discardStar i hR hok hd₀
   have hmulB : ((xStRules R).ncard + 2 * xNarr R Δ₀ i) * (nPars Δ₀ + 1) ≤ B := by
     refine le_trans (Nat.mul_le_mul ?_ ?_) hB
@@ -98,8 +126,8 @@ theorem ncard_xStSys_le_closed_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinit
   have hmulσ : xNarr R Δ₀ i + cCount Δ₀ + xLevelSum R Δ₀ + xNarr R Δ₀ i * B ≤ σ := by
     have : xNarr R Δ₀ i * B ≤ xNarr R Γ i * B := Nat.mul_le_mul_right _ hnarr
     omega
-  have hbound := ncard_xStSys_le_closed_of_stdTermStar i hR (hok.discardStar hd₀)
-    (xStdTermStar_of_reflTransGen hchain) hmulB hmulσ
+  have hbound := ncard_xStSys_le_closed_of_stdTermStar i hR (hok.discardStar hd₀) hchain hmulB
+    hmulσ
     (le_trans (Nat.mul_le_mul_right _ (by omega)) hPb)
     (le_trans (Nat.add_le_add_right (Nat.add_le_add_right hnres _) _) hQb)
   have hmul : (xNarr R Δ₀ i + ((σ + 1) * (P + Q + P * (xStRules R).ncard) + σ))
@@ -129,9 +157,8 @@ with `σ`, `B`, `P` and `Q` as (P) has them, every quantity read at the encoding
 and at `ℛ`. The last summand is the thesis' own "plus one vertex per variable read": the
 construction gives each variable the derivation leaves unconstrained a constant of its own.
 
-What is assumed besides the chapter's hypotheses on `ℛ` is what `prop:terminaison`(1) assumes of a
-derivation — §4.1's reservations along each phase, the stopping condition, what the two `Context`
-rules owe and that no phase takes `Discard` as its main rule — quantified over the phases any
+What is assumed besides the chapter's hypotheses on `ℛ` is what the two `Context` rules owe and
+that no phase takes `Discard` as its main rule, quantified over the phases any
 standard derivation from the encoding may take, and the four arithmetic hypotheses that name the
 polynomial's pieces. -/
 theorem exists_xSatBy_bounded [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
@@ -147,8 +174,7 @@ theorem exists_xSatBy_bounded [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι,
       XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
-        XCtxSideOwed (renClosureInj R) i₀ Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+      XCtxSideOwed (renClosureInj R) i₀ Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (hB : ((xStRules R).ncard + 2 * xNarr R (ofCSystemW W Γ₀) i₀) * (nPars (ofCSystemW W Γ₀) + 1)
       ≤ B)
     (hσ : xNarr R (ofCSystemW W Γ₀) i₀ + cCount (ofCSystemW W Γ₀)

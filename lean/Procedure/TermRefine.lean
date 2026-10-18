@@ -384,11 +384,11 @@ The other three main rules cannot refine with their own component standing still
 drops the first, `Constrain` the second — it consumes the equality constraint it solves — and
 `Relate` applies no unifier, so its target holds no record its source did not. -/
 theorem xNmatch_lt_or_xNres_lt_of_phaseAt (i : ι) (hR : R.Finite)
-    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermPhaseAt R Z i Γ Θ Δ Δ')
+    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermPhaseAt R i Γ Θ Δ Δ')
     (hnar : xNarr R Δ' i = xNarr R Γ i) (hc : cCount Δ' = cCount Γ)
     (hl : xLevelSum R Δ' = xLevelSum R Γ) (href : XRefines Γ Θ) :
     xNmatch R Δ' i < xNmatch R Γ i ∨ xNres Δ' < xNres Γ := by
-  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
   have hokΔ : XSysOk Δ := hoktgt.preStar hphase
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
@@ -492,11 +492,11 @@ the `Discard` taking the rule away again brings back down — which is why this 
 pullback clause (3) of a standard derivation supplies (`exists_pull_context₁`). `Narrowing` and
 `Constrain` cannot arise here, each dropping a component the hypotheses hold fixed. -/
 theorem xNmatch_le_of_phaseAt (i : ι) (hR : R.Finite)
-    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermPhaseAt R Z i Γ Θ Δ Δ')
+    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermPhaseAt R i Γ Θ Δ Δ')
     (hnar : xNarr R Δ' i = xNarr R Γ i) (hc : cCount Δ' = cCount Γ)
     (hl : xLevelSum R Δ' = xLevelSum R Γ) :
     xNmatch R Δ' i ≤ xNmatch R Γ i := by
-  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
   have hokΔ : XSysOk Δ := hoktgt.preStar hphase
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
@@ -558,8 +558,8 @@ consumes the one it solves, and the priority rules keep the count exactly. With 
 most `narr(Σ₀)` phases that drop the first and at most `c(Σ₀)` that drop the second, both read at
 the system it starts from. -/
 theorem cCount_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') : cCount Δ' ≤ cCount Γ := by
-  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+    (h : XTermPhaseAt R i Γ Θ Δ Δ') : cCount Δ' ≤ cCount Γ := by
+  obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
       (hphase.toPrioStar.trans hdis.toPrioStar)
@@ -594,9 +594,9 @@ instance of `lᵢ` (`ls_subst_eq_of_fix`); finding 130's dichotomy then gives ei
 support inside the `lᵢ`, and with it `lem:subst_phiN`'s own bound
 (`xNres_le_context₂`/`₁`), or a strict drop. -/
 theorem xNres_le_of_phaseAt_keep (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
+    (h : XTermPhaseAt R i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
     (hc : cCount Δ' = cCount Γ) (href : ¬ XRefines Γ Θ) : xNres Δ' ≤ xNres Γ := by
-  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
       (hphase.toPrioStar.trans hdis.toPrioStar)
@@ -650,8 +650,8 @@ problem's are the redex's — nodes of the system it fires in — and the rule's
 With `xNres_le_of_phaseAt_keep` this is what pays for the fifth component along a whole derivation:
 it rises only at the separators and at the phases that lower the fourth. -/
 theorem xNres_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') : xNres Δ' ≤ xNres Γ + (xStRules R).ncard := by
-  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+    (h : XTermPhaseAt R i Γ Θ Δ Δ') : xNres Δ' ≤ xNres Γ + (xStRules R).ncard := by
+  obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
       (hphase.toPrioStar.trans hdis.toPrioStar)
@@ -763,9 +763,9 @@ thesis' detour `Σ₁'`, the block cut at the rule the step adds), the priority 
 the phase's end. So a **segment boundary** is well defined: at every phase one of `narr`, `c`, `ℓ`
 drops, or all three stand still and the phase is inside a segment. -/
 theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i) :
+    (h : XTermPhaseAt R i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i) :
     xLevelSum R Δ' ≤ xLevelSum R Γ := by
-  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
       (hphase.toPrioStar.trans hdis.toPrioStar)
@@ -828,10 +828,10 @@ are narrowable (`xLevelSum_le_narrowing`). So
 
 at **every** phase, which is the `c` §4.6's count was waiting for. -/
 theorem xLevelSum_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') :
+    (h : XTermPhaseAt R i Γ Θ Δ Δ') :
     xLevelSum R Δ' ≤ xLevelSum R Γ
       + ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) := by
-  obtain ⟨side, hok, hpre, hoktgt, -, hphase, -, hdis, -⟩ := h
+  obtain ⟨side, hok, hpre, hoktgt, hphase, -, hdis⟩ := h
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
       (hphase.toPrioStar.trans hdis.toPrioStar)
@@ -956,10 +956,10 @@ adds is discardable once the first three components stand still — that is what
 records on the step (`XTermSide.context₁`'s `hdisc`) — so clause (3) of a standard derivation has
 the phase's `Discard` run remove it first and the count comes back down. -/
 theorem xKnowSize_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
+    (h : XTermPhaseAt R i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
     (hc : cCount Δ' = cCount Γ) (hl : xLevelSum R Δ' = xLevelSum R Γ) :
     xKnowSize Δ' ≤ xKnowSize Γ := by
-  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+  obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
   have htail : XTermPreStep R i Θ Δ' :=
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
       (hphase.toPrioStar.trans hdis.toPrioStar)
@@ -1035,8 +1035,8 @@ omit [Subsingleton ι] [Finite ι] in
 /-- **A phase adds at most one environment rule**: only `Context-1` adds one at all, and the
 priority rules only remove. -/
 theorem xKnowSize_le_succ_of_phaseAt (i : ι) {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') : xKnowSize Δ' ≤ xKnowSize Γ + 1 := by
-  obtain ⟨side, hok, -, hoktgt, -, hphase, -, hdis, -⟩ := h
+    (h : XTermPhaseAt R i Γ Θ Δ Δ') : xKnowSize Δ' ≤ xKnowSize Γ + 1 := by
+  obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
   have hrun : xKnowSize Δ' ≤ xKnowSize Θ := by
     rw [← xKnowSize_of_preStar hphase]
     exact xKnowSize_le_of_discardStar hdis
@@ -1155,7 +1155,7 @@ theorem nPars_eq_of_side {i : ι} {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermSid
 
 /-- **So `k₀` does not move along a phase.** -/
 theorem nPars_eq_of_phaseAt {i : ι} {Γ Θ Δ Δ' : XSystem S α ι}
-    (h : XTermPhaseAt R Z i Γ Θ Δ Δ') : nPars Δ' = nPars Γ := by
+    (h : XTermPhaseAt R i Γ Θ Δ Δ') : nPars Δ' = nPars Γ := by
   rw [nPars_of_prioStar (h.phase.toPrioStar.trans h.dis.toPrioStar), nPars_eq_of_side h.side]
 
 end Pars
@@ -1187,31 +1187,31 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] [Nonem
 component and `b` those that drop the **fifth**. Their sum bounds the refining phases, which is what
 `XTermSeg.cons` says: by the dichotomy a refining phase of a segment drops one of the two, so it is
 counted here, and a phase that refines nothing is the third constructor and counts for neither. -/
-inductive XTermSeg (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
+inductive XTermSeg (R : Rules S α) (i : ι) :
     ℕ → ℕ → XSystem S α ι → XSystem S α ι → Prop
   | /-- The empty run. -/
-    refl (Γ : XSystem S α ι) : XTermSeg R Z i 0 0 Γ Γ
+    refl (Γ : XSystem S α ι) : XTermSeg R i 0 0 Γ Γ
   | /-- A phase that refines no variable of its source. -/
-    keep {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i a b Γ Δ)
-      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
+    keep {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R i a b Γ Δ)
+      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) (hl : xLevelSum R Λ = xLevelSum R Δ)
-      (href : ¬ XRefines Δ Θ) : XTermSeg R Z i a b Γ Λ
+      (href : ¬ XRefines Δ Θ) : XTermSeg R i a b Γ Λ
   | /-- One that consumes a match the fourth component counts. -/
-    nmatch {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i a b Γ Δ)
-      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
+    nmatch {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R i a b Γ Δ)
+      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) (hl : xLevelSum R Λ = xLevelSum R Δ)
-      (hlt : xNmatch R Λ i < xNmatch R Δ i) : XTermSeg R Z i (a + 1) b Γ Λ
+      (hlt : xNmatch R Λ i < xNmatch R Δ i) : XTermSeg R i (a + 1) b Γ Λ
   | /-- And one that drops the fifth, which no match pays for. -/
-    nres {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R Z i a b Γ Δ)
-      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
+    nres {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermSeg R i a b Γ Δ)
+      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) (hl : xLevelSum R Λ = xLevelSum R Δ)
-      (hlt : xNres Λ < xNres Δ) : XTermSeg R Z i a (b + 1) Γ Λ
+      (hlt : xNres Λ < xNres Δ) : XTermSeg R i a (b + 1) Γ Λ
 
 omit [Nonempty ι] in
 /-- **The fourth component pays for the first count**: it never rises inside a segment
 (`xNmatch_le_of_phaseAt`) and each of the `a` phases drops it. -/
 theorem nmatch_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) : a + xNmatch R Λ i ≤ xNmatch R Γ i := by
+    (h : XTermSeg R i a b Γ Λ) : a + xNmatch R Λ i ≤ xNmatch R Γ i := by
   induction h with
   | refl Γ => simp
   | keep h hph hnar hc hl href ih =>
@@ -1228,7 +1228,7 @@ at a phase that refines nothing (`xNres_le_of_phaseAt_keep`) and rises by at mos
 phase of a segment (`xNres_le_add_of_phaseAt`), so the `b` drops are paid by its value at the
 segment's start together with `|ℛ|_st` per phase of the first count. -/
 theorem nres_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) :
+    (h : XTermSeg R i a b Γ Λ) :
     b + xNres Λ ≤ xNres Γ + a * (xStRules R).ncard := by
   induction h with
   | refl Γ => simp
@@ -1250,7 +1250,7 @@ number of phases that drop `ℓ` — `narr` and `c` never rise, so the other two
 at most `narr(Σ₀)` and `c(Σ₀)` — and that is the count the thesis' remark leaves open, a kept
 `Context-1` rule being what forces an `ℓ` drop. -/
 theorem refining_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) :
+    (h : XTermSeg R i a b Γ Λ) :
     a + b ≤ xNmatch R Γ i + xNres Γ + xNmatch R Γ i * (xStRules R).ncard := by
   have h1 := nmatch_le_of_termSeg i hR h
   have h2 := nres_le_of_termSeg i hR h
@@ -1262,10 +1262,10 @@ theorem refining_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSy
 classification: a refining phase drops the fourth component or the fifth, so it increments one of
 the two counts, and a phase that refines nothing leaves both alone. -/
 theorem XTermSeg.cons (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Δ) (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ)
+    (h : XTermSeg R i a b Γ Δ) (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ)
     (hnar : xNarr R Λ i = xNarr R Δ i) (hc : cCount Λ = cCount Δ)
     (hl : xLevelSum R Λ = xLevelSum R Δ) :
-    ∃ a' b' : ℕ, XTermSeg R Z i a' b' Γ Λ ∧ a ≤ a' ∧ b ≤ b' ∧ a' + b' ≤ a + b + 1 ∧
+    ∃ a' b' : ℕ, XTermSeg R i a' b' Γ Λ ∧ a ≤ a' ∧ b ≤ b' ∧ a' + b' ≤ a + b + 1 ∧
       (XRefines Δ Θ → a + b < a' + b') := by
   classical
   by_cases href : XRefines Δ Θ
@@ -1279,7 +1279,7 @@ omit [Nonempty ι] in
 /-- **The frame does not grow along a segment**, by `xKnowSize_le_of_phaseAt` at each of its
 phases. -/
 theorem xKnowSize_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) : xKnowSize Λ ≤ xKnowSize Γ := by
+    (h : XTermSeg R i a b Γ Λ) : xKnowSize Λ ≤ xKnowSize Γ := by
   induction h with
   | refl Γ => exact le_rfl
   | keep h hph hnar hc hl href ih =>
@@ -1292,7 +1292,7 @@ theorem xKnowSize_le_of_termSeg (i : ι) (hR : R.Finite) {a b : ℕ} {Γ Λ : XS
 omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **The first component is constant along a segment**, every phase of one keeping it. -/
 theorem xNarr_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) : xNarr R Λ i = xNarr R Γ i := by
+    (h : XTermSeg R i a b Γ Λ) : xNarr R Λ i = xNarr R Γ i := by
   induction h with
   | refl Γ => rfl
   | keep h hph hnar hc hl href ih => rw [hnar, ih]
@@ -1302,7 +1302,7 @@ theorem xNarr_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
 omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **And so is the second.** -/
 theorem cCount_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) : cCount Λ = cCount Γ := by
+    (h : XTermSeg R i a b Γ Λ) : cCount Λ = cCount Γ := by
   induction h with
   | refl Γ => rfl
   | keep h hph hnar hc hl href ih => rw [hc, ih]
@@ -1314,7 +1314,7 @@ omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 components all stand still, so the third is the same at both ends. This is what makes the rises of
 `ℓ` happen only at the separators (`levelDrops_le_of_termRunS`). -/
 theorem xLevelSum_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) : xLevelSum R Λ = xLevelSum R Γ := by
+    (h : XTermSeg R i a b Γ Λ) : xLevelSum R Λ = xLevelSum R Γ := by
   induction h with
   | refl Γ => rfl
   | keep h hph hnar hc hl href ih => rw [hl, ih]
@@ -1324,7 +1324,7 @@ theorem xLevelSum_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
 omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **`k₀` does not move along a segment either**, the phases keeping it one by one. -/
 theorem nPars_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) : nPars Λ = nPars Γ := by
+    (h : XTermSeg R i a b Γ Λ) : nPars Λ = nPars Γ := by
   induction h with
   | refl Γ => rfl
   | keep h hph hnar hc hl href ih => rw [nPars_eq_of_phaseAt hph, ih]
@@ -1367,9 +1367,9 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] [Nonem
 omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **Counted runs compose**, read as an induction on the second leg. -/
 theorem XTermRunP.trans_aux {i : ι} {n₂ u₂ : ℕ} {Δ Λ : XSystem S α ι}
-    (h₂ : XTermRunP R Z i n₂ u₂ Δ Λ) :
-    ∀ {n₁ u₁ : ℕ} {Γ : XSystem S α ι}, XTermRunP R Z i n₁ u₁ Γ Δ →
-      XTermRunP R Z i (n₁ + n₂) (u₁ + u₂) Γ Λ := by
+    (h₂ : XTermRunP R i n₂ u₂ Δ Λ) :
+    ∀ {n₁ u₁ : ℕ} {Γ : XSystem S α ι}, XTermRunP R i n₁ u₁ Γ Δ →
+      XTermRunP R i (n₁ + n₂) (u₁ + u₂) Γ Λ := by
   induction h₂ with
   | refl Γ' => intro n₁ u₁ Γ h₁; simpa using h₁
   | narrowing h hph hdrop ih =>
@@ -1387,15 +1387,15 @@ theorem XTermRunP.trans_aux {i : ι} {n₂ u₂ : ℕ} {Δ Λ : XSystem S α ι}
 omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **The same, in the order a composition reads**: the first leg then the second. -/
 theorem XTermRunP.trans {i : ι} {n₁ u₁ n₂ u₂ : ℕ} {Γ Δ Λ : XSystem S α ι}
-    (h₁ : XTermRunP R Z i n₁ u₁ Γ Δ) (h₂ : XTermRunP R Z i n₂ u₂ Δ Λ) :
-    XTermRunP R Z i (n₁ + n₂) (u₁ + u₂) Γ Λ := h₂.trans_aux h₁
+    (h₁ : XTermRunP R i n₁ u₁ Γ Δ) (h₂ : XTermRunP R i n₂ u₂ Δ Λ) :
+    XTermRunP R i (n₁ + n₂) (u₁ + u₂) Γ Λ := h₂.trans_aux h₁
 
 omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **A segment is a counted run**, its refining phases among the two counts: a phase that drops the
 fourth or the fifth component is a refining one or a `keep`, and the classification is by excluded
 middle on `XRefines`. -/
 theorem XTermSeg.toRunP (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermSeg R Z i a b Γ Λ) : ∃ n u : ℕ, XTermRunP R Z i n u Γ Λ ∧ u ≤ a + b := by
+    (h : XTermSeg R i a b Γ Λ) : ∃ n u : ℕ, XTermRunP R i n u Γ Λ ∧ u ≤ a + b := by
   classical
   induction h with
   | refl Γ => exact ⟨0, 0, .refl Γ, by omega⟩
@@ -1418,38 +1418,38 @@ drop — `sn` for the first, `sc` for the second, `sl` for the third — and `u`
 the separators included. `P` and `Q` bound the fourth and the fifth components at the systems the
 segments start from. The classification is exhaustive (`XTermRunS.snoc`): a phase keeps all three or
 drops one of them, since none of the three ever rises. -/
-inductive XTermRunS (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) (P Q : ℕ) :
+inductive XTermRunS (R : Rules S α) (i : ι) (P Q : ℕ) :
     ℕ → ℕ → ℕ → ℕ → XSystem S α ι → XSystem S α ι → Prop
   | /-- A run that is one segment. -/
-    last {a b : ℕ} {Γ Λ : XSystem S α ι} (hseg : XTermSeg R Z i a b Γ Λ)
-      (hP : xNmatch R Γ i ≤ P) (hQ : xNres Γ ≤ Q) : XTermRunS R Z i P Q 0 0 0 (a + b) Γ Λ
+    last {a b : ℕ} {Γ Λ : XSystem S α ι} (hseg : XTermSeg R i a b Γ Λ)
+      (hP : xNmatch R Γ i ≤ P) (hQ : xNres Γ ≤ Q) : XTermRunS R i P Q 0 0 0 (a + b) Γ Λ
   | /-- A segment, a phase that drops the **first** component, and the rest of the run. -/
     consNarr {sn sc sl u a b : ℕ} {Γ Δ Θ Δ₀ Λ Ξ : XSystem S α ι}
-      (hseg : XTermSeg R Z i a b Γ Δ) (hP : xNmatch R Γ i ≤ P) (hQ : xNres Γ ≤ Q)
-      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hdrop : xNarr R Λ i < xNarr R Δ i)
-      (h : XTermRunS R Z i P Q sn sc sl u Λ Ξ) :
-      XTermRunS R Z i P Q (sn + 1) sc sl (a + b + 1 + u) Γ Ξ
+      (hseg : XTermSeg R i a b Γ Δ) (hP : xNmatch R Γ i ≤ P) (hQ : xNres Γ ≤ Q)
+      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (hdrop : xNarr R Λ i < xNarr R Δ i)
+      (h : XTermRunS R i P Q sn sc sl u Λ Ξ) :
+      XTermRunS R i P Q (sn + 1) sc sl (a + b + 1 + u) Γ Ξ
   | /-- One that drops the **second**. -/
     consC {sn sc sl u a b : ℕ} {Γ Δ Θ Δ₀ Λ Ξ : XSystem S α ι}
-      (hseg : XTermSeg R Z i a b Γ Δ) (hP : xNmatch R Γ i ≤ P) (hQ : xNres Γ ≤ Q)
-      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
+      (hseg : XTermSeg R i a b Γ Δ) (hP : xNmatch R Γ i ≤ P) (hQ : xNres Γ ≤ Q)
+      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
       (hdrop : cCount Λ < cCount Δ)
-      (h : XTermRunS R Z i P Q sn sc sl u Λ Ξ) :
-      XTermRunS R Z i P Q sn (sc + 1) sl (a + b + 1 + u) Γ Ξ
+      (h : XTermRunS R i P Q sn sc sl u Λ Ξ) :
+      XTermRunS R i P Q sn (sc + 1) sl (a + b + 1 + u) Γ Ξ
   | /-- And one that drops the **third**. -/
     consL {sn sc sl u a b : ℕ} {Γ Δ Θ Δ₀ Λ Ξ : XSystem S α ι}
-      (hseg : XTermSeg R Z i a b Γ Δ) (hP : xNmatch R Γ i ≤ P) (hQ : xNres Γ ≤ Q)
-      (hph : XTermPhaseAt R Z i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
+      (hseg : XTermSeg R i a b Γ Δ) (hP : xNmatch R Γ i ≤ P) (hQ : xNres Γ ≤ Q)
+      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
       (hc : cCount Λ = cCount Δ) (hdrop : xLevelSum R Λ < xLevelSum R Δ)
-      (h : XTermRunS R Z i P Q sn sc sl u Λ Ξ) :
-      XTermRunS R Z i P Q sn sc (sl + 1) (a + b + 1 + u) Γ Ξ
+      (h : XTermRunS R i P Q sn sc sl u Λ Ξ) :
+      XTermRunS R i P Q sn sc (sl + 1) (a + b + 1 + u) Γ Ξ
 
 omit [Nonempty ι] in
 /-- **The refining phases of such a run**: one segment's worth per segment, and one more per
 separator. With `P` and `Q` read at the systems the segments start from, this is §4.6's hypothesis
 (P) with every quantity but the separators accounted for. -/
 theorem refining_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     u ≤ (sn + sc + sl + 1) * (P + Q + P * (xStRules R).ncard) + (sn + sc + sl) := by
   induction h with
   | @last a b Γ Λ hseg hP hQ =>
@@ -1488,7 +1488,7 @@ omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **The first kind of separator is paid for by the input**: the first component never rises, and
 each of them drops it. -/
 theorem narr_le_of_termRunS (i : ι) {P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     sn + xNarr R Λ i ≤ xNarr R Γ i := by
   induction h with
   | last hseg hP hQ =>
@@ -1507,7 +1507,7 @@ theorem narr_le_of_termRunS (i : ι) {P Q sn sc sl u : ℕ}
 omit [Finite ι] [Nonempty ι] in
 /-- **And so is the second**: the number of equality constraints never rises either. -/
 theorem cCount_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     sc + cCount Λ ≤ cCount Γ := by
   induction h with
   | last hseg hP hQ =>
@@ -1528,7 +1528,7 @@ omit [Nonempty ι] in
 /-- **The frame grows by at most one per separator along a run.** Inside a segment it does not grow
 at all, and a phase adds at most one rule. -/
 theorem xKnowSize_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     xKnowSize Λ ≤ xKnowSize Γ + (sn + sc + sl) := by
   induction h with
   | last hseg hP hQ =>
@@ -1536,22 +1536,22 @@ theorem xKnowSize_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ}
     omega
   | consNarr hseg hP hQ hph hdrop h ih =>
     have h1 := xKnowSize_le_of_termSeg i hR hseg
-    have h2 := xKnowSize_le_succ_of_phaseAt (R := R) (Z := Z) i hph
+    have h2 := xKnowSize_le_succ_of_phaseAt (R := R) i hph
     omega
   | consC hseg hP hQ hph hnar hdrop h ih =>
     have h1 := xKnowSize_le_of_termSeg i hR hseg
-    have h2 := xKnowSize_le_succ_of_phaseAt (R := R) (Z := Z) i hph
+    have h2 := xKnowSize_le_succ_of_phaseAt (R := R) i hph
     omega
   | consL hseg hP hQ hph hnar hc hdrop h ih =>
     have h1 := xKnowSize_le_of_termSeg i hR hseg
-    have h2 := xKnowSize_le_succ_of_phaseAt (R := R) (Z := Z) i hph
+    have h2 := xKnowSize_le_succ_of_phaseAt (R := R) i hph
     omega
 
 omit [Nonempty ι] in
 /-- **So the fourth component is bounded by the input and the separators**, and not by the current
 size: `nmatch(Σ) ≤ (card(Φ₀) + s)·|ℛ|_st` at every system the run reaches. -/
 theorem xNmatch_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     xNmatch R Λ i ≤ (xKnowSize Γ + (sn + sc + sl)) * (xStRules R).ncard :=
   le_trans (xNmatch_le_knowSize hR Λ i)
     (Nat.mul_le_mul_right _ (xKnowSize_le_of_termRunS i hR h))
@@ -1562,7 +1562,7 @@ omit [Nonempty ι] in
 phases of a segment that raise it being the ones that lower the fourth
 (`nres_le_of_termSeg`). -/
 theorem xNres_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     xNres Λ ≤ xNres Γ
       + ((sn + sc + sl + 1) * P + (sn + sc + sl)) * (xStRules R).ncard := by
   induction h with
@@ -1607,9 +1607,9 @@ segment, and otherwise the phase becomes a separator of the kind the dropped com
 of the three ever rises (`xNarr_le_of_phaseAt`, `cCount_le_of_phaseAt`, `xLevelSum_le_of_phaseAt`),
 so the three cases are exhaustive. -/
 theorem XTermRunS.snoc (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ} {Γ Δ : XSystem S α ι}
-    (h : XTermRunS R Z i P Q sn sc sl u Γ Δ) :
-    ∀ {Θ Δ₀ Λ : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ → xNmatch R Λ i ≤ P →
-      xNres Λ ≤ Q → ∃ sn' sc' sl' u' : ℕ, XTermRunS R Z i P Q sn' sc' sl' u' Γ Λ ∧
+    (h : XTermRunS R i P Q sn sc sl u Γ Δ) :
+    ∀ {Θ Δ₀ Λ : XSystem S α ι}, XTermPhaseAt R i Δ Θ Δ₀ Λ → xNmatch R Λ i ≤ P →
+      xNres Λ ≤ Q → ∃ sn' sc' sl' u' : ℕ, XTermRunS R i P Q sn' sc' sl' u' Γ Λ ∧
         sn ≤ sn' ∧ sc ≤ sc' ∧ sl ≤ sl' ∧
         sn' + sc' + sl' ≤ sn + sc + sl + 1 ∧ u ≤ u' ∧ (XRefines Δ Θ → u < u') := by
   classical
@@ -1654,8 +1654,8 @@ omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **A segmented run is a counted one**, the separators classified by `XTermRunP`'s own
 reading. -/
 theorem XTermRunS.toRunP (i : ι) {P Q sn sc sl u : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
-    ∃ n u' : ℕ, XTermRunP R Z i n u' Γ Λ ∧ u' ≤ u := by
+    (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
+    ∃ n u' : ℕ, XTermRunP R i n u' Γ Λ ∧ u' ≤ u := by
   classical
   induction h with
   | last hseg hP hQ =>
@@ -1681,7 +1681,7 @@ theorem XTermRunS.toRunP (i : ι) {P Q sn sc sl u : ℕ} {Γ Λ : XSystem S α �
 /-- **The first-order dag along a segmented run**, with the refining phases replaced by what pays
 for them. -/
 theorem ncard_xStSys_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
       + (xNarr R Γ i + ((sn + sc + sl + 1) * (P + Q + P * (xStRules R).ncard) + (sn + sc + sl)))
         * (xStRules R).ncard := by
@@ -1697,15 +1697,15 @@ theorem ncard_xStSys_le_of_termRunS (i : ι) (hR : R.Finite) {P Q sn sc sl u : �
 its fourth and fifth components stay under `P` and `Q`. Every phase extends the decomposition
 (`XTermRunS.snoc`), opening a new segment only where one of the first three components drops. -/
 theorem exists_termRunS_of_stdTermStar (i : ι) (hR : R.Finite) {P Q : ℕ}
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
-    (hPQ : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ →
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ)
+    (hPQ : ∀ Ξ : XSystem S α ι, XStdTermStar R i Γ Ξ →
       xNmatch R Ξ i ≤ P ∧ xNres Ξ ≤ Q) :
-    ∃ sn sc sl u : ℕ, XTermRunS R Z i P Q sn sc sl u Γ Λ := by
+    ∃ sn sc sl u : ℕ, XTermRunS R i P Q sn sc sl u Γ Λ := by
   induction h with
   | refl => exact ⟨0, 0, 0, 0 + 0, .last (.refl Γ) (hPQ Γ (.refl Γ)).1 (hPQ Γ (.refl Γ)).2⟩
   | @tail Δ Λ h hph ih =>
     obtain ⟨sn, sc, sl, u, hrun⟩ := ih
-    obtain ⟨Θ, Δ₀, hat⟩ := exists_phaseAt_of_stdTermPhase (hok.stdTermStar h) hph
+    obtain ⟨Θ, Δ₀, hat⟩ := exists_phaseAt_of_sizePhase (hok.stdTermStar h) hph
     obtain ⟨sn', sc', sl', u', hrun', -, -, -, -, -, -⟩ :=
       hrun.snoc i hR hat (hPQ Λ (h.tail hph)).1 (hPQ Λ (h.tail hph)).2
     exact ⟨sn', sc', sl', u', hrun'⟩
@@ -1720,10 +1720,10 @@ same data (`xNmatch_le_of_termRunS`, `xNres_le_of_termRunS`), so the one quantit
 terms of `Σ₀` is `sl`, the phases that drop the third component — which is where the thesis' remark
 leaves the question. -/
 theorem exists_termRunS_ncard_le_of_stdTermStar (i : ι) (hR : R.Finite) {P Q : ℕ}
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
-    (hPQ : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ →
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ)
+    (hPQ : ∀ Ξ : XSystem S α ι, XStdTermStar R i Γ Ξ →
       xNmatch R Ξ i ≤ P ∧ xNres Ξ ≤ Q) :
-    ∃ sn sc sl u : ℕ, XTermRunS R Z i P Q sn sc sl u Γ Λ ∧
+    ∃ sn sc sl u : ℕ, XTermRunS R i P Q sn sc sl u Γ Λ ∧
       sn + xNarr R Λ i ≤ xNarr R Γ i ∧ sc + cCount Λ ≤ cCount Γ ∧
       (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
         + (xNarr R Γ i + ((sn + sc + sl + 1) * (P + Q + P * (xStRules R).ncard) + (sn + sc + sl)))
@@ -1750,9 +1750,9 @@ remark says what would bound it: the pieces of a refinement pattern stay deducib
 for every rule mentioning them, so they are never secrets, so the levels that can drop are those of
 the nodes of `Σ₀` and of the `narr(Σ₀)` narrowings. -/
 theorem ncard_xStSys_le_of_stdTermStar_of_resources (i : ι) (hR : R.Finite) {F Q : ℕ}
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
-    (hF : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xKnowSize Ξ ≤ F)
-    (hQ : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xNres Ξ ≤ Q) :
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ)
+    (hF : ∀ Ξ : XSystem S α ι, XStdTermStar R i Γ Ξ → xKnowSize Ξ ≤ F)
+    (hQ : ∀ Ξ : XSystem S α ι, XStdTermStar R i Γ Ξ → xNres Ξ ≤ Q) :
     ∃ sl : ℕ, (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
       + (xNarr R Γ i
           + ((xNarr R Γ i + cCount Γ + sl + 1)
@@ -1800,9 +1800,9 @@ add to it: the third component does not move inside a segment, each `ℓ`-separa
 it, and each of the other separators adds at most `B`. -/
 theorem levelDrops_le_of_termRunS (i : ι) (hR : R.Finite) {B P Q sn sc sl u : ℕ}
     {Γ Λ : XSystem S α ι}
-    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R i Δ Θ Δ₀ Λ' →
       xLevelSum R Λ' ≤ xLevelSum R Δ + B)
-    (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     sl + xLevelSum R Λ ≤ xLevelSum R Γ + sn * B := by
   induction h with
   | last hseg hP hQ =>
@@ -1833,11 +1833,11 @@ derivation, every input is read at `Σ₀`: with `σ = narr(Σ₀) + c(Σ₀) + 
 This is the shape of the argument; `ncard_xStSys_le_closed_of_stdTermStar` is the same bound with
 `B`, `F` and `Q` discharged, which is (P) itself. -/
 theorem ncard_xStSys_le_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {B F Q σ : ℕ}
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
-    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ)
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R i Δ Θ Δ₀ Λ' →
       xLevelSum R Λ' ≤ xLevelSum R Δ + B)
-    (hF : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xKnowSize Ξ ≤ F)
-    (hQ : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xNres Ξ ≤ Q)
+    (hF : ∀ Ξ : XSystem S α ι, XStdTermStar R i Γ Ξ → xKnowSize Ξ ≤ F)
+    (hQ : ∀ Ξ : XSystem S α ι, XStdTermStar R i Γ Ξ → xNres Ξ ≤ Q)
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + xNarr R Γ i * B ≤ σ) :
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
       + (xNarr R Γ i
@@ -1859,7 +1859,7 @@ theorem ncard_xStSys_le_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {B F Q �
 omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
 /-- **Nor along a whole run**, so the `k₀` the per-phase bound is read at is `nPars(Σ₀)`. -/
 theorem nPars_eq_of_termRunS (i : ι) {P Q sn sc sl u : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) : nPars Λ = nPars Γ := by
+    (h : XTermRunS R i P Q sn sc sl u Γ Λ) : nPars Λ = nPars Γ := by
   induction h with
   | last hseg hP hQ => exact nPars_eq_of_termSeg i hseg
   | consNarr hseg hP hQ hph hdrop h ih =>
@@ -1874,7 +1874,7 @@ omit [Nonempty ι] in
 adds by `(|ℛ|_st + 2·narr(Σ))·(k₀+1)`, and along a run neither `narr` nor `k₀` rises, so one bound
 `B` serves for every phase of it. -/
 theorem levelDrops_le_of_termRunS_le (i : ι) (hR : R.Finite) {B P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ) :
     ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) ≤ B →
       sl + xLevelSum R Λ ≤ xLevelSum R Γ + sn * B := by
   induction h with
@@ -1925,7 +1925,7 @@ omit [Nonempty ι] in
 /-- **The separators of a run are read at the input**: the first two kinds by `narr(Σ₀)` and
 `c(Σ₀)`, the third by `ℓ(Σ₀)` and the rises the narrowings pay for. -/
 theorem separators_le_of_termRunS_closed (i : ι) (hR : R.Finite) {B σ P Q sn sc sl u : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermRunS R Z i P Q sn sc sl u Γ Λ)
+    {Γ Λ : XSystem S α ι} (h : XTermRunS R i P Q sn sc sl u Γ Λ)
     (hB : ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) ≤ B)
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + xNarr R Γ i * B ≤ σ) :
     sn + sc + sl ≤ σ := by
@@ -1942,12 +1942,12 @@ to the previous system bounds the frame by `card(Φ₀) + σ` and the unresolved
 slack. So no hypothesis about the systems the derivation passes through is needed any more: the
 counted run exists outright. -/
 theorem exists_termRunS_of_stdTermStar_closed (i : ι) (hR : R.Finite) {B σ P Q : ℕ}
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ)
     (hB : ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) ≤ B)
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + xNarr R Γ i * B ≤ σ)
     (hPb : (xKnowSize Γ + σ + 1) * (xStRules R).ncard ≤ P)
     (hQb : xNres Γ + ((σ + 1) * P + σ) * (xStRules R).ncard + (xStRules R).ncard ≤ Q) :
-    ∃ sn sc sl u : ℕ, XTermRunS R Z i P Q sn sc sl u Γ Λ := by
+    ∃ sn sc sl u : ℕ, XTermRunS R i P Q sn sc sl u Γ Λ := by
   induction h with
   | refl =>
     refine ⟨0, 0, 0, 0 + 0, .last (.refl Γ) ?_ ?_⟩
@@ -1957,12 +1957,12 @@ theorem exists_termRunS_of_stdTermStar_closed (i : ι) (hR : R.Finite) {B σ P Q
       omega
   | @tail Δ Λ h hph ih =>
     obtain ⟨sn, sc, sl, u, hrun⟩ := ih
-    obtain ⟨Θ, Δ₀, hat⟩ := exists_phaseAt_of_stdTermPhase (hok.stdTermStar h) hph
+    obtain ⟨Θ, Δ₀, hat⟩ := exists_phaseAt_of_sizePhase (hok.stdTermStar h) hph
     have hs := separators_le_of_termRunS_closed i hR hrun hB hσ
     have hPΛ : xNmatch R Λ i ≤ P := by
       refine le_trans (xNmatch_le_knowSize hR Λ i) (le_trans (Nat.mul_le_mul_right _ ?_) hPb)
       have hk := xKnowSize_le_of_termRunS i hR hrun
-      have hk2 := xKnowSize_le_succ_of_phaseAt (R := R) (Z := Z) i hat
+      have hk2 := xKnowSize_le_succ_of_phaseAt (R := R) i hat
       omega
     have hQΛ : xNres Λ ≤ Q := by
       have hn := xNres_le_of_termRunS i hR hrun
@@ -1990,7 +1990,7 @@ most `ℓ(Σ₀) + narr(Σ₀)·B` (`levelDrops_le_of_termRunS_le`), which bound
 bootstrap along the derivation (`exists_termRunS_of_stdTermStar_closed`), which bounds the refining
 phases, which bounds the dag (`ncard_xStSys_le_of_termRunS`). -/
 theorem ncard_xStSys_le_closed_of_stdTermStar (i : ι) (hR : R.Finite) {B σ P Q : ℕ}
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ)
     (hB : ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) ≤ B)
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + xNarr R Γ i * B ≤ σ)
     (hPb : (xKnowSize Γ + σ + 1) * (xStRules R).ncard ≤ P)

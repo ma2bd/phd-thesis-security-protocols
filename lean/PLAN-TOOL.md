@@ -1692,6 +1692,15 @@ the complexity section and the verdicts rest on §4.1–§4.5 — but it is what
 `prop:resume` claims, and the bound is now evaluated rather than left at the system the derivation
 reaches.
 
+**And it asks a derivation two of the four conditions, not all four** (finding 166): the
+reservations and the stopping condition are what `lem:term_princ` spends on the *measure*, and the
+count never reads them, so the phase relation it runs on is `XSizePhase` and what is left to
+deliver is `XCtxSideOwed` — the zone-end position the enumerators already cut at (6d) and
+`Context-1`'s clause (3) — and that no phase takes `Discard` as its main rule, which the search
+never does. Both are properties the enumerators were built to have (6d, 6e); the two conditions
+that are *not* asked are the ones nothing has delivered yet, the reservations being a choice of
+fresh names the semantic construction has still to make.
+
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs
 is semantic, a minimal attack with a non-protocol subterm replaced by a constant, and bounds the

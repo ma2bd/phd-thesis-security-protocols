@@ -386,7 +386,10 @@ What §4.5 and §4.6 still owe, in dependency order:
   through `XStBut` — so it pays one `|ℛ|_st` per phase rather than per size-raising phase, which
   the polynomial absorbs.
 * **the four conditions `exists_finite_cover_stdStar` and `exists_stdTermPhases_of_stdStar` assume
-  of a derivation**, each of which is a piece of work of its own:
+  of a derivation**, each of which is a piece of work of its own — and of which **(P) asks only the
+  last two** (finding 166: the reservations and the stopping condition are what the measure's drop
+  is proved from, and the size count never reads them, so `prop:resume`'s first clause rests on
+  `XCtxSideOwed` and the `Discard` condition alone):
   - §4.1's **reservations** along every phase (`XPhaseResvd`, since finding 160 — stated at the
     phase's own runs, the earlier `XPhaseConv` having quantified over every priority run from the
     target and so been unsatisfiable) — the construction chooses its fresh variables and would
@@ -8942,6 +8945,42 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    constraint the step is the link above (`sol_csRead_of_test`). Nothing is replaced in `θ`, and
    `λ`'s symbols need not avoid the constants. The thesis' `ρ¹`, in either frame, is not needed
    for the link at all; it survives only in the first transport.
+
+166. **§4.6's count rests on less than §4.5's termination: the two conventions a standard
+   derivation carries — §4.1's reservations along the phase and the stopping condition — are what
+   the *measure's* drop is proved from, and the size bound never reads them.** §4.5 states both of
+   a phase because `lem:term_princ` spends them: the reservations at `Relate` and at the two
+   `Context` rules, where the measure's last components are read under a renaming, and the stopping
+   condition at the endgame, where `sar` drops only because the system the phase passes through is
+   not subsumed by the one it started from. (P)'s chain spends neither. Traced through the whole
+   count — the per-phase bounds on the six quantities it reads, the three run relations, the
+   bootstrap and the headline — the two hypotheses appear in exactly three places, all of them
+   plumbing: the fields of `XTermPhaseAt`, the `XTermPhase` it was convertible to, and the
+   destructuring patterns.
+
+   So the phase relation the count is read along is now `XSizePhase` — a main rule on a pre-resolved
+   system, the pre-resolution rules to saturation, `Discard` to the end, and §4.5's readings of the
+   step (`XTermSide`) — with §4.5's own phases a special case (`XStdTermPhase.toSizePhase`). Three
+   consequences, and the first is the one that matters:
+
+   * **(P) asks of a derivation two conditions, not four**: what the two `Context` rules owe
+     (`XCtxSideOwed`, finding 111's position and finding 112's clause (3)) and that no phase takes
+     `Discard` as its main rule — both of which the completeness construction and the enumerators
+     deliver, where the reservations are a choice of fresh names nobody has made yet and the
+     stopping condition is a property of the strategy. `prop:resume`'s first clause inherits it
+     (`exists_xSatBy_bounded`).
+   * The family `Z` of second-order witnesses **disappears from the count**: it entered only through
+     `XPhaseResvd R Z`, so `XTermPhaseAt`, `XTermRunP`, `XTermSeg`, `XTermRunS` and `XStdTermStar`
+     lost a parameter.
+   * And the plank is cheaper: `exists_sizePhases_of_stdStar_renClosureInj` is the same induction as
+     §4.5's with two of its four hypotheses dropped.
+
+   It is worth saying what this does *not* say. §4.5's termination genuinely needs both conventions,
+   and (P) is proved **for** the derivations §4.5 well-founds — it is a statement about every system
+   such a derivation reaches, and the derivation's existence is completeness' business. What the
+   finding says is that the *bound* holds of a wider class, which is exactly what makes it composable
+   with the construction: the fewer conditions a bound asks of a derivation, the fewer the
+   construction has to be made to carry.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
