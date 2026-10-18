@@ -436,13 +436,16 @@ What §4.5 and §4.6 still owe, in dependency order:
   procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the one an
   S-equivalence decision rests on; §4.6's `prop:resume`(2) is that criterion wrapped in the
   polynomial bounds for the NP argument, so it adds nothing an algorithm uses. Its **forward** half
-  — the one that carries the witness, and the one a *positive* answer of the tool needs — is now
-  proved and instantiated at what the tool computes, with the one condition it still names decided
-  rather than assumed (`exists_xSol_not_sol_of_equivFind_of_tests`, findings 151–156); what the
-  chapter-level statement still owes is that condition as an invariant (finding 154) and the
-  **backward** half, whose ten hypotheses are about an arbitrary solution and so cannot be decided
-  per run (`sol_of_canonical_sol`). The section below says what the criterion comes to in this
-  encoding.
+  — the one that carries the witness, and the one a *positive* answer of the tool needs — is
+  **proved**, at the system the chapter puts the witness at: the initial `Σ₀`, whose `𝒩` is empty,
+  so nothing is asked of the value the equation's sides compute (`exists_sol_not_sol_of_eqn`, and
+  at the tool `not_sEquiv_of_decideEquiv`, unconditional). What it owes is the sort lifting of
+  `cor:symb_libre1`, vacuous at one sort. A *stronger* reading — a witness at the resolved `Σ` —
+  needs the condition findings 151–156 name, which finding 168 shows false as stated and the
+  thesis' own remark says has no witness in general (finding 169). What is still owed of the
+  criterion is its **backward** half, whose ten hypotheses are about an arbitrary solution and so
+  cannot be decided per run (`sol_of_canonical_sol`). The section below says what the criterion
+  comes to in this encoding.
 
 ### `prop:syst_resolus`(2) and `prop:resume`(2): what is left and what the encoding gives
 
@@ -9128,8 +9131,8 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    whenever `λ`'s own values are), and the two transfers from the syntactic clause to the semantic
    one are already proved (`xDed_inst_of_xFactsSyn`, `normal_isubst_of_normBased`), so what the
    restatement costs is the ten shapes re-proved at the semantic demand — with `XNormBased` kept as
-   the sufficient condition eight of them supply. That is the shape to aim for, and it is the only
-   thing between `xEqnsVis_of_transStar` and `prop:syst_resolus`(2)'s forward half.
+   the sufficient condition eight of them supply. That is the shape to aim for **if** the stronger
+   reading is wanted; finding 169 shows the chapter's forward half does not wait on it.
 
    **And the invariant's *use* is in place**: `XEqnsVis.atSol` is the syntactic invariant read at a
    solution, and what comes out is exactly the two conditions findings 151 and 153 name — the frame
@@ -9138,6 +9141,46 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    `Aρ` because a recipe is read in the solution's frame, and the `⋈`-class at the equation as
    written, which is where `Discard` put it. So the forward half's chain is: the travel
    (`xEqnsVis_of_transStar`, owing the one demand above), this reading, and `xSatBy_retest`.
+
+169. **The forward half never needed any of it: the chapter's witness lives at `Σ₀`, and the
+   thesis' remark says why none lives at `Σ`.** Findings 151–168 chase one demand — a member of the
+   equation's `⋈`-class the frame derives to a **normal** value — through the whole procedure, and
+   finding 168 shows the syntactic form of it false at the first `Discard`. The demand is not the
+   chapter's. `prop:syst_resolus`(2) concludes "il existe `θ` telle que `θ ⊨ Σ₀` et `θ ⊭ Σ'`", and
+   its proof builds `θ₁ = θ₀[X* ↦ A, Y* ↦ B]` as a solution of the **initial** `Σ₀`, whose `𝒩` is
+   empty — so no normalisation condition stands beside the test pair's constraints, and nothing is
+   asked of the value either side computes. The remark after the proposition says so outright, with
+   the counterexample finding 168 arrived at independently: "les deux membres d'une équation de `Ψ`
+   ne calculent pas nécessairement, dans `Φλ₀`, une valeur en forme normale: c'est le cas de
+   l'équation `dec(w₁,w₂) ⋈ w₃` qu'enregistre la règle `Discard`". So `hAnorm` is not an unproved
+   invariant of the chapter but a demand of a *stronger* statement — a solution of `Λ` itself —
+   which the remark says has no witness in general. The ledger row for `2bde185` recorded the
+   thesis' structure when the text was repaired; what drifted is the Lean route.
+
+   **What pays for the chapter's version** is what the thesis uses and the development already
+   proves: hypothesis (a), every solution of `Σ` is one of `Σ₀` with the same assignment, and
+   hypothesis (b), `Ψ`'s equations are `Φ₀`-correct — the two fields of `XReach` (Definition 4.10,
+   Proposition 4.12), carried along *any* derivation by `xReach_of_derivation`. The tool already
+   travels that route and carries no normality hypothesis: `exists_sol_not_sol_of_holdsOwn_false`
+   re-points the test pair to the equation's two closed sides under the canonical solution, which
+   `XReach.phiOk` equates in the first frame and the oracle separates in the second, and
+   `not_sEquiv_of_decideEquiv` is unconditional. The normalisation of initial frames that the other
+   route seemed to call for — surface, not narrowing — is not needed either, and was not written.
+
+   **Acted on.** The chapter's forward half is now stated where §4.6's criterion lives rather than
+   only inline inside a tool theorem: `sol_csRead_retestTh` carries a solution across the move, the
+   pair being deduced by neither system; `sol_sTest_retest` is the witness at `Σ₀`, the three things
+   the appended test asks and no fourth; and `exists_sol_not_sol_of_eqn` is the conclusion
+   `prop:syst_resolus`(2) states, taking the equation's two closed sides under exactly the thesis'
+   hypotheses — legal recipes of `Σ₀`, equal in `Φ₀λ⁰`, different in `Φ'λ₀'`. What the
+   chapter-level statement still owes of the half is the sort lifting `h_υ` of `cor:symb_libre1`,
+   needed only when the equation's sort is not the test pair's and vacuous at the tool's single
+   sort.
+
+   `XEqnsVis`, the nine shapes and `XEqnsVisOwed` keep their value as what they are — the invariant
+   behind the stronger reading, and the statement of what that reading would cost. Neither is on the
+   chapter's critical path, and finding 168's false clause is a symptom of the target, not a gap in
+   §4.6.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

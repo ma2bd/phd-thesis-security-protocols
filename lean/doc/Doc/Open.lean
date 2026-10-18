@@ -30,8 +30,8 @@ bound, and that is now a convenience rather than a gap.
 
 {docstring exists_xSatBy_small}
 
-What is left of §4.6 is the *second* clause, and it rests on the S-equivalence criterion below
-rather than on anything in §4.6 itself.
+What is left of §4.6 is the *second* clause, and it rests on the S-equivalence criterion below —
+now on that criterion's *backward* half — rather than on anything in §4.6 itself.
 
 # `Discard` as a main rule
 
@@ -43,13 +43,25 @@ development builds; the general case stays open, a `Discard` phase being a legit
 
 # The S-equivalence criterion
 
-The forward half of `prop:syst_resolus`(2) is instantiated with one hypothesis left: the recipe the
-witness puts on the `λ` side has to be a member of the equation's `⋈`-class that the frame derives
-to a value in normal form. Its *positional* half — legality where the test's surviving constraint
-stands — is a theorem about what the search reaches, and the other two parts are decided per run by
-the tool. What is not proved is the general invariant behind them: that every equation a system
-carries has such a member. It holds at the one place the procedure creates an equation, it travels
-along a derivation, and read at a solution it is exactly what the forward half asks.
+The forward half of `prop:syst_resolus`(2) exhibits a solution of the *initial* system that the
+second system misses, and it is proved: the witness re-points the test pair to the equation's two
+closed sides, which the `Φ₀`-correctness of `Ψ` equates in the first frame and the criterion
+separates in the second. An initial system carries no normalisation condition — `𝒩` is empty — so
+nothing is asked of the value either side computes, and the tool's negative S-equivalence verdict
+carries no hypothesis about the witness.
+
+{docstring exists_sol_not_sol_of_eqn}
+
+What the chapter-level statement still owes of that half is the sort lifting of
+`cor:symb_libre1`, needed only when the equation's sort is not the test pair's, which the tool's
+single sort makes vacuous.
+
+A *stronger* reading asks for a witness at the resolved system itself, and the thesis' remark after
+the proposition says that one does not exist in general: the sides of an equation `Discard` records
+may compute a reducible value, which a test pair that `𝒩` asks to be normal cannot take. The
+invariant behind that reading is `Ψ`'s visibility — it holds at the one place the procedure creates
+an equation, it travels along a derivation, and read at a solution it is exactly what the stronger
+reading asks.
 
 {docstring XEqnsVis}
 
@@ -58,9 +70,7 @@ along a derivation, and read at a solution it is exactly what the forward half a
 What the travel owes is two clauses of one kind, and the first of them is *false* as stated: an
 initial system carries no normalisation condition, so "the value is one `Φ^𝒩` keeps" collapses
 there to "closed and reduced", which a frame publishing one non-ground value twice refutes at its
-first `Discard`. So the demand itself is the open end — what the criterion needs is that *some*
-value the frame derives the closed side to be normal *under the solution*, with `Φ^𝒩` kept as the
-sufficient condition the other rules supply.
+first `Discard`. That is the open end of the stronger reading, not of the chapter's.
 
 {docstring XEqnsVisOwed}
 

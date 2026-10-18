@@ -1058,6 +1058,89 @@ theorem not_sol_sTest_retest' {Γ₂ : CSystem S α ι} {τ : S.Srt} {X Y x y : 
         υ z hzy hzx]
   exact hne
 
+/-- **The witness is still a solution of the system the test pair is fresh for.** The move touches
+only the two names of the pair, and no constraint of `Σ₀` asks a recipe for either, so `Sol_congr`
+carries a solution across it. -/
+theorem sol_csRead_retestTh {Γ : CSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    {θ : Subst S α α} {A B : Term S α τ} (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z')
+    (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ) :
+    Sol E Γ (csRead W Γ (retestTh θ X Y A B)) ↔ Sol E Γ (csRead W Γ θ) := by
+  classical
+  refine Sol_congr fun υ z hz => ?_
+  by_cases hpar : (⟨υ, z⟩ : Sigma α) ∈ csPars Γ
+  · rw [csRead_of_mem hpar, csRead_of_mem hpar]
+  · rw [csRead_of_not_mem hpar, csRead_of_not_mem hpar]
+    exact retestTh_agree hWx hWy hWinj υ z (fun hc => hxded (hc ▸ hz)) (fun hc => hyded (hc ▸ hz))
+
+/-- **`prop:syst_resolus`(2)'s witness, at the *initial* system.** The thesis builds `θ₁` as a
+solution of `Σ₀` and not of `Σ` — its remark after the proposition says why no witness exists at `Σ`
+in general — and at an initial system the three things the test pair asks are all the witness owes:
+the system minus the pair is unmoved (`sol_csRead_retestTh`), the two recipes are legal, and their
+values in `Φ₀λ⁰` agree, which is hypothesis (b), the `Φ₀`-correctness of the equations of `Ψ`
+(`XPhiOk`). No normalisation condition stands at an initial system — `𝒩` is empty — so nothing is
+asked of the value a recipe computes beyond that equality. -/
+theorem sol_sTest_retest {Γ₁ : CSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    {θ : Subst S α α} {A B : Term S α τ}
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z')
+    (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₁) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₁)
+    (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₁) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₁)
+    (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₁)
+    (hsol : Sol E Γ₁ (csRead W Γ₁ θ)) (hA : Recipe Γ₁ A) (hB : Recipe Γ₁ B)
+    (heq : Val.Eqv E (dsubst (fo (csRead W Γ₁ θ) Γ₁) A)
+      (dsubst (fo (csRead W Γ₁ θ) Γ₁) B)) :
+    Sol E (Γ₁ ++ sTest x y) (csRead W Γ₁ (retestTh θ X Y A B)) := by
+  refine (Sol_append_sTest hxy hxb).mpr
+    ⟨(sol_csRead_retestTh hWx hWy hWinj hxded hyded).mpr hsol, ?_, ?_, ?_⟩
+  · rw [csRead_retestTh_fst hWx hXY hxpar]; exact hA
+  · rw [csRead_retestTh_snd hWy hypar]; exact hB
+  · rw [csRead_retestTh_fst hWx hXY hxpar, csRead_retestTh_snd hWy hypar,
+      fo_csRead_congr (W := W) hxded hyded (retestTh_agree hWx hWy hWinj)]
+    exact heq
+
+omit [Kinds S] in
+/-- Chapter 3's reading of an assignment depends on the system only through its parameters. -/
+theorem csRead_congr {Γ Γ' : CSystem S α ι} {rc : Subst S α α} (h : csPars Γ = csPars Γ') :
+    csRead W Γ rc = csRead W Γ' rc := by
+  classical
+  funext υ z
+  by_cases hpar : (⟨υ, z⟩ : Sigma α) ∈ csPars Γ
+  · rw [csRead_of_mem hpar, csRead_of_mem (h ▸ hpar)]
+  · rw [csRead_of_not_mem hpar, csRead_of_not_mem (h ▸ hpar)]
+
+/-- **`prop:syst_resolus`(2)'s forward half, as the chapter states it.** The witness is a solution
+of the **initial** system `Σ₀` and not, in general, of the resolved `Σ` the equation was read at —
+the thesis' remark after the proposition gives the `dec(w₁,w₂) ⋈ w₃` example of an equation whose
+sides compute a reducible value, which no solution of `Σ` may take at a test pair that `𝒩` asks to
+be normal. So the two systems the statement compares are `Σ₀` and `Σ'`, and what it asks of the
+equation's two closed sides is only what the thesis' hypotheses give: they are legal recipes of
+`Σ₀`, they agree in `Φ₀λ⁰` — hypothesis (b), the `Φ₀`-correctness of `Ψ` (`XPhiOk`) — and they
+differ in `Φ'λ₀'`, which is the criterion. Nothing is asked of the value either side computes. -/
+theorem exists_sol_not_sol_of_eqn {Γ₁ Γ₂ : CSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    {θ : Subst S α α} {A B : Term S α τ}
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z')
+    (hpars : csPars Γ₁ = csPars Γ₂)
+    (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₁) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₁)
+    (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₁) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₁)
+    (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₁)
+    (hxded₂ : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₂) (hyded₂ : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₂)
+    (hxb₂ : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂)
+    (hsol : Sol E Γ₁ (csRead W Γ₁ θ)) (hA : Recipe Γ₁ A) (hB : Recipe Γ₁ B)
+    (heq : Val.Eqv E (dsubst (fo (csRead W Γ₁ θ) Γ₁) A)
+      (dsubst (fo (csRead W Γ₁ θ) Γ₁) B))
+    (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) A)
+      (dsubst (fo (csRead W Γ₂ θ) Γ₂) B)) :
+    ∃ θ' : Subst S α α, Sol E (Γ₁ ++ sTest x y) θ' ∧ ¬ Sol E (Γ₂ ++ sTest x y) θ' := by
+  refine ⟨csRead W Γ₁ (retestTh θ X Y A B),
+    sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hsol hA hB heq, ?_⟩
+  rw [csRead_congr (W := W) hpars]
+  exact not_sol_sTest_retest hXY hxy hWx hWy hWinj (hpars ▸ hxpar) (hpars ▸ hypar)
+    hxded₂ hyded₂ hxb₂ hne
+
 /-- **The witness' recipe derives its own evaluation**, which is `xDed_xEval` read at the position
 the test's surviving constraint stands: a recipe legal there is legal for the whole system, and
 `xDed_xEval` then deduces its value. It is *not* how the forward half gets its `hAded`, because
@@ -2042,7 +2125,14 @@ reduced", and a frame publishing one non-ground value twice — `w₁ ▷ enc(x,
 admits a `Discard` of the second rule at `w₁` whose retired value is neither. So the two clauses are
 one open end: what the criterion needs is not `XNormBased` of the derived value but that **some**
 value the frame derives the closed side to be normal *under the solution* (finding 159), and the
-restatement is what would discharge both. -/
+restatement is what would discharge both.
+
+Neither clause is owed by the *chapter*, though. `prop:syst_resolus`(2) puts its witness at the
+initial `Σ₀`, where no normalisation condition stands, and the thesis' remark after the proposition
+says a witness at `Σ` does not exist in general — a `Discard` equation's sides may compute a
+reducible value. So what these two clauses stand between is `xEqnsVis_of_transStar` and the
+*stronger* reading of the forward half, not the one the chapter states
+(`exists_sol_not_sol_of_eqn`, finding 169). -/
 structure XEqnsVisOwed (R : Rules S α) (Γ Δ : XSystem S α ι) : Prop where
   /-- `Discard`: the retired rule's value is one `Φ^𝒩` keeps. -/
   disc : ∀ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (M N : Term S α τ) (t : Val S α ι τ),
