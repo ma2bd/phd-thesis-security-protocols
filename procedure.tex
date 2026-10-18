@@ -6360,7 +6360,7 @@ d'environnement $M \ded t$.
 
 Tout d'abord, soit $\Secr(\Sigma)$ l'ensemble des \emph{secrets} de
 $\Sigma$ défini de la manière suivante: $t \in \Secr(\Sigma)$ ss'il
-existe une règle $(M_0 \ded t_0) \in \Phi^\calN$
+existe une règle $(M_0 \ded t_0) \in \Phi$
 vérifiant %les conditions suivantes:
 \begin{enumerate}[(i)]
 \item $t \in \sst(t_0)$,
@@ -6375,6 +6375,21 @@ vérifiant %les conditions suivantes:
 
 Par secret, on entend ici un terme <<~intéressant à deviner~>> pour
 l'attaquant.
+
+La règle témoin se lit sur $\Phi$ et non sur $\Phi^\calN$. La
+section~\ref{sec:algo_NP} l'exige: la preuve du
+lemme~\ref{lem:term_princ} montre qu'une règle peut entrer dans
+$\Phi^\calN$ sans y avoir été --- c'est le cas d'un pas de \Relate{}
+qui fait décroître la première composante --- de sorte que $\Secr$
+croîtrait alors d'un coup, ce que l'ordre lexicographique de cette
+section absorbe mais qu'une borne sur ce qu'une \emph{seule} phase
+ajoute à $\ell$ ne peut pas absorber. Avec cette lecture, une règle
+dont la valeur est surréductible compte ses sous-termes stricts comme
+candidats dès le départ, et l'hypothèse~(4) du
+lemme~\ref{lem:secrets} devient $\Phi' \subseteq \Phi\sigma'$,
+immédiate pour un pas qui ne fait que substituer: le
+lemme~\ref{lem:subst_phiN} et la condition que $\narr$ n'a pas bougé
+disparaissent des clauses en $\ell$.
 
 Un terme $t$ est \emph{visible au
   niveau $k$ dans $\Sigma$} ($0 \leq k \leq k_0$) ss'il existe un
@@ -6647,11 +6662,18 @@ $\ell(\Sigma)$.
       $t$ tels que $M \ded_{\Phi^\calN, \calC} t$, il existe $N$ tel
       que \[M \succeq N \ded_{{\Phi'}^{\calN'}, \calC'} t \]
     \end{itemize}
-  \item ${\Phi'}^{\calN'} \subseteq ({\Phi}^{\calN})\sigma'$.
+  \item $\Phi' \subseteq \Phi\sigma'$.
   \end{enumerate}
   
   Alors, on a $\Secr(\Sigma')\subseteq \Secr(\Sigma)\sigma'$.
 \end{lem}
+
+Notons que l'hypothèse~(4) est immédiate dès que $\Phi'$ n'est que
+$\Phi$ substitué, ce qui est le cas de tous les pas qui ne font que
+substituer: les clauses en $\ell$ de la section qui suit ne dépendent
+donc pas de la première composante, et l'on ne garde la condition dans
+leurs énoncés que parce que les clauses en $\Nmatch$, elles, en
+dépendent.
 
 Notons que les conditions~(1), (2) et~(3) découlent en particulier de
 la proposition~\ref{prop:inv_strat} et du 
@@ -6679,7 +6701,7 @@ accessible, dans les cas suivants:
       \calC} t_0$, et pour tout $t \in \st(t_0 \sigma')$, l'une des
     conditions suivantes est vérifiée:
     \begin{enumerate}[(a)]
-    \item il existe $(M_1 \ded t_1) \in {\Phi}^{\calN}$ tel que $t \in
+    \item il existe $(M_1 \ded t_1) \in \Phi$ tel que $t \in
       \sst(t_1)\sigma'$ et $M_1\sigma' \preceq M_0\sigma'$.
     \item il existe $(X \cded s)\in \calC'$ tel que $t \in
       \sst(s)$ et $X \preceq M_0\sigma'$;
@@ -6693,7 +6715,7 @@ accessible, dans les cas suivants:
       \calC} t_0$, et pour tout $t \in \st(t_0 \sigma')$, l'une des
     conditions suivantes est vérifiée:
     \begin{enumerate}[(a)]
-    \item il existe $(M_1 \ded t_1) \in {\Phi}^{\calN}$ tel que $t \in
+    \item il existe $(M_1 \ded t_1) \in \Phi$ tel que $t \in
       \sst(t_1)\sigma'$ et $M_1\sigma'$ $(\prec \cup =)$ $\st(M_0\sigma')$;
 %       \begin{multline*}M_1\sigma' \in \st(M_0\sigma')
 %         \quad\text{ ou }\quad\max(\maxpar(M_1\sigma'),\maxar(M_1\sigma'))\\
@@ -6712,9 +6734,9 @@ accessible, dans les cas suivants:
   \neq M_0\sigma' \Rightarrow \sigma=\sigma'$.
 %  Montrons $(P)$ et $(3a) \Rightarrow (P')$.
 
-  Comme ${\Phi'}^{\calN'} \subseteq ({\Phi}^{\calN})\sigma'$, il
-  existe donc un contexte public $C$, des règles $M_1 \ded t_1$,
-  \ldots, $M_m \ded t_m$ dans $\Phi^\calN$, et des contraintes $X_1
+  Comme ${\Phi'}^{\calN'} \subseteq \Phi' \subseteq \Phi\sigma'$,
+  il existe donc un contexte public $C$, des règles $M_1 \ded t_1$,
+  \ldots, $M_m \ded t_m$ dans $\Phi$, et des contraintes $X_1
   \cded s_1$, \ldots, $X_n \cded s_n$ dans $\calC'$ telles que
   \begin{eqnarray*}
     N_0 &=& C[M_1\sigma', \ldots, M_m \sigma', X_1, \ldots, X_n]\\
@@ -6730,7 +6752,7 @@ accessible, dans les cas suivants:
   \item Le point~(c) de (P) et (P') est vérifié pour un certain terme $N =
     C'[M_1\sigma', \ldots, M_m \sigma', X_1, \ldots, X_n] \preceq N_0
     \preceq M_0\sigma'$ où $C' \in \st(C)$.
-  \item Il existe une règle $M_i \ded t_i$ dans $\Phi^\calN$ telle que
+  \item Il existe une règle $M_i \ded t_i$ dans $\Phi$ telle que
     $t \in \sst(t_i\sigma')$ et $M_i\sigma' \in \st(N_0)$.
   \end{itemize}
 
@@ -6766,7 +6788,7 @@ accessible, dans les cas suivants:
   Par conséquent, l'hypothèse d'induction de (P') s'applique à $X_0\sigma'$
   pour donner trois cas possibles:
   \begin{enumerate}[(a)]
-  \item il existe $(M' \ded t') \in {\Phi}^{\calN}$ tel que $t \in
+  \item il existe $(M' \ded t') \in \Phi$ tel que $t \in
     \sst(t')\sigma'$ et $M'\sigma'$ $(\prec \cup =)$ $\st(M'\sigma')$;
 %     \begin{multline*}
 %       M\sigma' \in \st(X_0\sigma')
@@ -6786,9 +6808,9 @@ accessible, dans les cas suivants:
   . Montrons que
   $\Secr(\Sigma')\subseteq \Secr(\Sigma)\sigma'$.
 
-  Soit $t' \in \Secr(\Sigma')$. Comme ${\Phi'}^{\calN'} \subseteq
-  {\Phi}^{\calN}\sigma'$, il existe une règle $(M_0 \ded t_0) \in
-  \Phi^\calN$ vérifiant les conditions suivantes:
+  Soit $t' \in \Secr(\Sigma')$. Comme $\Phi' \subseteq
+  \Phi\sigma'$, il existe une règle $(M_0 \ded t_0) \in
+  \Phi$ vérifiant les conditions suivantes:
   \begin{enumerate}[(i)]
   \item $t' \in \sst(t_0\sigma')$,
   \item pour tout $(X \cded s)\in \calC'$, $X \preceq M_0\sigma' \Rightarrow t'
@@ -6797,10 +6819,22 @@ accessible, dans les cas suivants:
     \not\!\!\ded_{{\Phi'}^{\calN'},\calC'} t'$
   \end{enumerate}
 
-  Comme en particulier $M_0 \ded_{\Phi^\calN,\calC} t_0$ et $t' \in
-  \st(t_0\sigma')$, la propriété (P) nous donne:
+  Si $(M_0 \ded t_0) \in \Phi^\calN$, on a en particulier $M_0
+  \ded_{\Phi^\calN,\calC} t_0$ et la propriété~(P) s'applique à $t'
+  \in \st(t_0\sigma')$. Sinon la règle n'est pas un fait et il faut
+  décomposer $t_0\sigma'$ directement: ou bien $t' = t\sigma'$ pour un
+  $t \in \st(t_0)$ --- et comme $t'$ est un sous-terme \emph{strict}
+  de $t_0\sigma'$, ce $t$ est un sous-terme strict de $t_0$, de sorte
+  que le point~(a) ci-dessous est vérifié par la règle $M_0$
+  elle-même --- ou bien $t'$ se trouve dans $x\sigma'$ pour une
+  variable $x$ de $t_0$, que la stratification de $\Sigma$ fait
+  couvrir par une contrainte $(X \cded s) \in \calC$ avec $X \prec
+  M_0$; comme $X \ded_{\Phi^\calN,\calC} s$ est un fait, la
+  propriété~(P') s'applique alors à $t' \in \st(s\sigma')$, et ses
+  trois cas se transportent à $M_0\sigma'$ par transitivité. Dans tous
+  les cas donc:
   \begin{enumerate}[(a)]
-  \item il existe $(M_1 \ded t_1) \in {\Phi}^{\calN}$ tel que $t' \in
+  \item il existe $(M_1 \ded t_1) \in \Phi$ tel que $t' \in
     \sst(t_1)\sigma'$ et $M_1\sigma' \preceq M_0\sigma'$; ou bien
   \item il existe $(X \cded s)\in \calC'$ tel que $t' \in
     \sst(s)$ et $X \preceq M_0\sigma'$; ou bien
@@ -6809,7 +6843,7 @@ accessible, dans les cas suivants:
   \end{enumerate}
   
   (b) et (c) étant en contradiction avec (ii) et (iii), le point~(a)
-  est vérifié. Soit donc $(M_1 \ded t_1) \in {\Phi}^{\calN}$ tel que
+  est vérifié. Soit donc $(M_1 \ded t_1) \in \Phi$ tel que
   $M_1\sigma'$ est minimal pour le pré-ordre $\prec$, et $t\in \sst(t_1)$
   tels que $t'=t\sigma'$ et $M_1\sigma' \preceq M_0\sigma'$.
 
@@ -6833,7 +6867,7 @@ accessible, dans les cas suivants:
   Dans le cas (3a), comme en particulier $X \ded_{\Phi^\calN,\calC} s$ et $t' \in
   \st(s\sigma')$, la propriété~(P') nous donne:
   \begin{enumerate}[(a)]
-  \item il existe $(M_2 \ded t_2) \in {\Phi}^{\calN}$ tel que $t' \in
+  \item il existe $(M_2 \ded t_2) \in \Phi$ tel que $t' \in
     \sst(t_2)\sigma'$ et  $M_2\sigma'$ $(\prec \cup =)$ $\st(X\sigma')$;
 %     \begin{multline*}
 %       M_2\sigma' \in \st(X\sigma')
@@ -7289,8 +7323,10 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \narr(\Sigma)$ et l'on conclut directement par les
   lemmes~\ref{lem:term_preres} et~\ref{lem:term_discard}. Notons que
   dans ce cas la règle $M \ded t$ entre dans $\Phi^{\calN_1}$ sans
-  avoir été dans $\Phi^\calN$, de sorte que $\Nmatch$ et $\Secr$
-  peuvent croître: c'est la première composante qui absorbe ce cas.
+  avoir été dans $\Phi^\calN$, de sorte que $\Nmatch$ peut croître:
+  c'est la première composante qui absorbe ce cas. En revanche $\Secr$
+  ne croît pas, ses règles témoins se lisant sur $\Phi$ et non sur
+  $\Phi^\calN$; c'est à cela que sert cette lecture.
 
   Supposons donc $t \in \st(\calN) \cup \calF[\emptyset]\downR$. Alors
   $\st(\calN_1) \cup \calF[\emptyset]\downR = \st(\calN) \cup
@@ -7411,8 +7447,9 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   lemme~\ref{lem:subst_phiN}, on a $(\Phi\mu)^{(\calN_1)} \subseteq
   (\Phi^\calN)\mu$.
   
-  Notamment, les conditions du lemme~\ref{lem:secrets} étant remplies
-  entre $\Sigma$ et $\Sigma'_1$, on a $\Secr(\Sigma_1') \subseteq
+  Les conditions du lemme~\ref{lem:secrets} sont par ailleurs remplies
+  entre $\Sigma$ et $\Sigma'_1$ --- son point~(4) est immédiat, $\Phi'_1$
+  n'étant que $\Phi\mu$ --- d'où $\Secr(\Sigma_1') \subseteq
   \Secr(\Sigma)\mu$.
 
   Par ailleurs, $\Phi_1^{\calN_1}= (\Phi\mu)^{\calN_1} \cup \{M'\ded
@@ -7481,8 +7518,7 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   transition $\Sigma \Longrightarrow \Sigma_1$ privée de la règle
   ajoutée se contente d'instancier par $\mu$ et d'ajouter des
   contraintes, ce qui préserve aussi les dérivations), et le
-  point~(4) par le lemme~\ref{lem:subst_phiN}, puisque
-  $\narr(\Sigma_2)=\narr(\Sigma)$. D'où $\Secr(\Sigma_2^-) \subseteq
+  point~(4) immédiatement, $\Phi$ n'y étant que substitué. D'où $\Secr(\Sigma_2^-) \subseteq
   \Secr(\Sigma)\sigma_2$ et, par le lemme~\ref{lem:comp_ell},
   $\ell(\Sigma_2^-) \leq \ell(\Sigma)$. Par ailleurs, l'argument
   donné plus haut pour $\Sigma_1$ et $\Sigma_1'$ s'applique mot pour
@@ -7981,11 +8017,16 @@ accessibles par les dérivations standard.
   nombre, et les nœuds qu'une phase crée sont au plus $|\calR|_{\st}$
   ---~c'est la dernière clause du lemme~\ref{lem:term_princ}~--- de
   sorte qu'il suffit qu'un \emph{ancien} nœud ne devienne pas un
-  secret. Deux choses le permettent dans la définition actuelle.
-  D'abord, une règle peut entrer dans $\Phi^\calN$ sans y avoir été,
-  cas signalé dans la preuve du lemme~\ref{lem:term_princ}, et qui
-  disparaît si les témoins de $\Secr$ se lisent sur $\Phi$ plutôt que
-  sur $\Phi^\calN$. Ensuite, les sous-termes d'un motif de
+  secret. Deux choses le permettaient. D'abord, une règle pouvait
+  entrer dans $\Phi^\calN$ sans y avoir été, cas signalé dans la preuve
+  du lemme~\ref{lem:term_princ}: c'est pourquoi les règles témoins de
+  $\Secr$ se lisent sur $\Phi$ et non sur $\Phi^\calN$, ce qui règle
+  ce cas et, du même coup, rend l'hypothèse~(4) du
+  lemme~\ref{lem:secrets} immédiate pour tout pas qui ne fait que
+  substituer --- de sorte que la seule frontière où $\ell$ puisse
+  encore croître est un pas de \Narrowing{}, qui réécrit les valeurs
+  qu'il substitue et dont les règles ne sont donc pas celles de la
+  source substituées. Ensuite, les sous-termes d'un motif de
   raffinement peuvent en devenir: c'est ce que l'invariant ci-dessous
   exclut, et c'est aussi ce qu'exclurait par construction une clause
   de $\Secr$ lisant les enregistrements de $\sigma$ comme la
