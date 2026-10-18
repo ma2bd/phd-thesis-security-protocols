@@ -201,9 +201,9 @@ omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
 arithmetic hypotheses of the statement above are discharged by the size bounds of
 `Procedure/Resume.lean`, so what is left is the clause as the thesis states it: a satisfiable
 initial system has a solution whose assignment uses only the alphabet the clause allows and whose
-dag is at most `resumeBound |Σ| |ℛ|_st` plus one vertex per variable read — **a polynomial in the
-input's size whose coefficients depend on `ℛ` only through `|ℛ|_st`**, and nothing assumed of any
-derivation. -/
+dag is at most `resumeBound (2|Σ₀|) |ℛ|_st` plus one vertex per variable read — **a polynomial in
+the input's own size whose coefficients depend on `ℛ` only through `|ℛ|_st`**, and nothing assumed
+of any derivation. -/
 theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : S.Srt, α τ → α τ}
     {Γ₀ : CSystem S α ι} {θ : Subst S α α}
     (hinf : FreeConstsInfinite E) (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
@@ -223,8 +223,8 @@ theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : 
         (∃ rule ∈ R₀.toRules, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0)) ∧
       ∀ V : Set (Sigma α), V.Finite →
-        (xLvSt lv V i₀).ncard
-          ≤ resumeBound (xSize (ofCSystemW W Γ₀) i₀) (xStRules R₀.toRules).ncard + V.ncard := by
+        (xLvSt lv V i₀).ncard ≤ resumeBound (2 * cSize Γ₀) (xStRules R₀.toRules).ncard
+          + V.ncard := by
   set Γ := ofCSystemW W Γ₀ with hΓ
   set n := xSize Γ i₀ with hn
   set r := (xStRules R₀.toRules).ncard with hr
@@ -250,7 +250,9 @@ theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : 
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
     exists_small_sol_of_sol_enum i₀ hinf hvarsR hsubt hRE hER hconf hRvar hRfree hcst hW hwf hsol
       hB hσ hPb hQb
-  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV) ?_⟩
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => ?_⟩
+  refine le_trans (le_trans (hsize V hV) ?_)
+    (Nat.add_le_add_right (resumeBound_mono (xSize_ofCSystemW_le W Γ₀ i₀)) V.ncard)
   rw [resumeBound]
   exact Nat.add_le_add_right
     (Nat.add_le_add (ncard_xStSys_le_xSize Γ i₀) (Nat.mul_le_mul_right _

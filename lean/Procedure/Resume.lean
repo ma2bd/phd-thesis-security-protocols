@@ -431,6 +431,131 @@ theorem xLevelSum_le_xSize (Γ : XSystem S α ι) (i : ι) :
   rw [Nat.mul_comm]
   exact Nat.mul_le_mul (Nat.succ_le_succ (nPars_le_xSize Γ i)) hcard
 
+omit [Kinds S] [Finite ι] in
+/-- **A variable of a value is a node of it.** So the variables the size counts are at most its
+nodes, and the size is within a factor of two of the dag and the item count. -/
+theorem ncard_xNresSet_le_ncard_xStSys (Γ : XSystem S α ι) (i : ι) :
+    (xNresSet Γ).ncard ≤ (xStSys Γ i).ncard := by
+  classical
+  refine Set.ncard_le_ncard_of_injOn (fun p : Sigma α => (⟨p.1, Term.var p.2⟩ : STerm S α))
+    ?_ ?_ (xStSys_finite Γ i)
+  · intro p hp
+    obtain ⟨u, hu, hpu⟩ := Set.mem_iUnion₂.mp hp
+    obtain ⟨i', hi'⟩ := Set.mem_iUnion.mp hpu
+    obtain rfl : i' = i := Subsingleton.elim i' i
+    obtain ⟨it, hit, hitu⟩ := List.mem_flatMap.mp hu
+    exact Set.mem_biUnion
+      (List.mem_flatMap.mpr ⟨it, hit, measVals_subset_sysVals it u hitu⟩)
+      (Term.var_mem_subterms (Finset.mem_coe.mp hi'))
+  · rintro ⟨τ, x⟩ - ⟨υ, y⟩ - h
+    obtain ⟨rfl, h2⟩ := Sigma.mk.injEq .. ▸ h
+    have hxy : x = y := by simpa using eq_of_heq h2
+    rw [hxy]
+
+omit [Kinds S] [Finite ι] in
+/-- Hence the size is at most twice the dag plus twice the length. -/
+theorem xSize_le (Γ : XSystem S α ι) (i : ι) :
+    xSize Γ i ≤ 2 * (xStSys Γ i).ncard + 2 * Γ.length := by
+  have h := ncard_xNresSet_le_ncard_xStSys Γ i
+  rw [xSize]
+  omega
+
+/-! ### The size of the encoding, at the size of the input
+
+§4.6's quantities are read at `ofCSystemW W Σ₀`, and `prop:resume`(1) is a statement about `Σ₀`. The
+encoding charges at most twice: a publication becomes two items, and the value of a constraint
+`X ▷? x` is the variable `x`, which the input's dag need not have a node for.
+-/
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] in
+/-- The encoding at most doubles the length. -/
+theorem length_ofCSystemW_le (W : ∀ τ : S.Srt, α τ → α τ) (Γ : CSystem S α ι) :
+    (ofCSystemW W Γ).length ≤ 2 * Γ.length := by
+  induction Γ with
+  | nil => simp
+  | cons it Δ ih =>
+    rw [ofCSystemW_cons, List.length_append, List.length_cons]
+    have h : (ofItemW W it).length ≤ 2 := by cases it <;> simp [ofItemW, ofItem]
+    omega
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- The dag of a constraint system is finite. -/
+theorem csSubterms_finite (Γ : CSystem S α ι) : (csSubterms Γ).Finite :=
+  Set.finite_iUnion fun _ => (csVals_finite Γ).biUnion fun _ _ => Term.subterms_finite _
+
+omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+/-- **The encoding's dag is the input's, plus one node per variable a constraint asks a recipe
+for**: the frame's and the constraints' values are carried over as they stand, and `X ▷? x` becomes
+`X ▷ x`, whose value is the variable itself. -/
+theorem ncard_xStSys_ofCSystemW_le (W : ∀ τ : S.Srt, α τ → α τ) (Γ : CSystem S α ι) (i : ι) :
+    (xStSys (ofCSystemW W Γ) i).ncard ≤ csSize Γ + (csDed Γ).ncard := by
+  classical
+  have hfinD : (csDed Γ).Finite :=
+    (csDedFinset Γ).finite_toSet.subset fun p hp => mem_csDedFinset.mpr hp
+  have hval : ∀ (it : Item S α ι), it ∈ Γ → ∀ u ∈ Item.vals it,
+      ∀ q ∈ Term.subterms (u.2 i), q ∈ csSubterms Γ := by
+    intro it hit u hu q hq
+    exact mem_csSubterms (Set.mem_iUnion₂.mpr ⟨it, hit, hu⟩) i hq
+  have hsub : xStSys (ofCSystemW W Γ) i ⊆
+      csSubterms Γ ∪ (fun p : Sigma α => (⟨p.1, Term.var p.2⟩ : STerm S α)) '' csDed Γ := by
+    intro q hq
+    obtain ⟨u, hu, hqu⟩ := Set.mem_iUnion₂.mp hq
+    obtain ⟨it', hit', hu'⟩ := List.mem_flatMap.mp hu
+    obtain ⟨it, hit, hitit'⟩ := List.mem_flatMap.mp hit'
+    cases it with
+    | pub w t =>
+      have hofi : ofItemW W (Item.pub w t) = [XItem.pub w, XItem.know (Term.var w) t] := rfl
+      rw [hofi] at hitit'
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hitit'
+      rcases hitit' with rfl | rfl
+      · exact absurd hu' (by simp [XItem.sysVals])
+      · rw [XItem.sysVals, List.mem_singleton] at hu'
+        subst hu'
+        exact Or.inl (hval _ hit _ (by simp [Item.vals]) q hqu)
+    | ded x =>
+      have hofi : ofItemW W (Item.ded x) = [XItem.ded (W _ x) (fun _ : ι => Term.var x)] := rfl
+      rw [hofi, List.mem_singleton] at hitit'
+      subst hitit'
+      rw [XItem.sysVals, List.mem_singleton] at hu'
+      subst hu'
+      rw [Term.subterms_var, Set.mem_singleton_iff] at hqu
+      refine Or.inr ⟨⟨_, x⟩, ?_, hqu.symm⟩
+      exact List.mem_map.mpr ⟨Item.ded x, hit, rfl⟩
+    | eq u₀ v₀ =>
+      have hofi : ofItemW W (Item.eq u₀ v₀) = [XItem.eq u₀ v₀] := rfl
+      rw [hofi, List.mem_singleton] at hitit'
+      subst hitit'
+      rw [XItem.sysVals, List.mem_cons, List.mem_singleton] at hu'
+      rcases hu' with rfl | rfl
+      · exact Or.inl (hval _ hit _ (by simp [Item.vals]) q hqu)
+      · exact Or.inl (hval _ hit _ (by simp [Item.vals]) q hqu)
+    | neq u₀ v₀ =>
+      have hofi : ofItemW W (Item.neq u₀ v₀) = [XItem.neq u₀ v₀] := rfl
+      rw [hofi, List.mem_singleton] at hitit'
+      subst hitit'
+      rw [XItem.sysVals, List.mem_cons, List.mem_singleton] at hu'
+      rcases hu' with rfl | rfl
+      · exact Or.inl (hval _ hit _ (by simp [Item.vals]) q hqu)
+      · exact Or.inl (hval _ hit _ (by simp [Item.vals]) q hqu)
+  refine le_trans (Set.ncard_le_ncard hsub ((csSubterms_finite Γ).union (hfinD.image _))) ?_
+  exact le_trans (Set.ncard_union_le _ _) (Nat.add_le_add_left (Set.ncard_image_le hfinD) _)
+
+/-- **`|Σ|` at an intruder constraint system**: its dag, the variables its constraints ask recipes
+for, and two vertices per item — the parts of the thesis' size (procedure.tex:6249) the bound reads,
+so this is at most `|Σ|`. -/
+noncomputable def cSize (Γ : CSystem S α ι) : ℕ :=
+  csSize Γ + (csDed Γ).ncard + 2 * Γ.length
+
+omit [Kinds S] in
+/-- **The encoding's size is at most twice the input's.** -/
+theorem xSize_ofCSystemW_le (W : ∀ τ : S.Srt, α τ → α τ) (Γ : CSystem S α ι) (i : ι) :
+    xSize (ofCSystemW W Γ) i ≤ 2 * cSize Γ := by
+  have h1 := xSize_le (ofCSystemW W Γ) i
+  have h2 := ncard_xStSys_ofCSystemW_le W Γ i
+  have h3 := length_ofCSystemW_le W Γ
+  rw [cSize]
+  omega
+
 /-! ### And the bound as one polynomial in the size
 
 With every quantity bounded by the size, (P)'s four namings can be *given* rather than assumed, and
@@ -457,12 +582,43 @@ def resumeBound (n r : ℕ) : ℕ :=
   n + (n + ((resumeSigma n r + 1) * (resumeP n r + resumeQ n r + resumeP n r * r)
     + resumeSigma n r)) * r
 
+/-- The polynomial is monotone in the size, which is what lets it be read at a bound. -/
+theorem resumeB_mono {n n' r : ℕ} (h : n ≤ n') : resumeB n r ≤ resumeB n' r :=
+  Nat.mul_le_mul (by omega) (by omega)
+
+theorem resumeSigma_mono {n n' r : ℕ} (h : n ≤ n') : resumeSigma n r ≤ resumeSigma n' r := by
+  rw [resumeSigma, resumeSigma]
+  exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add h h) (Nat.mul_le_mul (by omega) h))
+    (Nat.mul_le_mul h (resumeB_mono h))
+
+theorem resumeP_mono {n n' r : ℕ} (h : n ≤ n') : resumeP n r ≤ resumeP n' r := by
+  have := resumeSigma_mono (r := r) h
+  rw [resumeP, resumeP]
+  exact Nat.mul_le_mul_right _ (by omega)
+
+theorem resumeQ_mono {n n' r : ℕ} (h : n ≤ n') : resumeQ n r ≤ resumeQ n' r := by
+  have hσ := resumeSigma_mono (r := r) h
+  have hP := resumeP_mono (r := r) h
+  rw [resumeQ, resumeQ]
+  exact Nat.add_le_add_right (Nat.add_le_add h (Nat.mul_le_mul_right _
+    (Nat.add_le_add (Nat.mul_le_mul (by omega) hP) hσ))) _
+
+theorem resumeBound_mono {n n' r : ℕ} (h : n ≤ n') : resumeBound n r ≤ resumeBound n' r := by
+  have hσ := resumeSigma_mono (r := r) h
+  have hP := resumeP_mono (r := r) h
+  have hQ := resumeQ_mono (r := r) h
+  rw [resumeBound, resumeBound]
+  exact Nat.add_le_add h (Nat.mul_le_mul_right _ (Nat.add_le_add h
+    (Nat.add_le_add (Nat.mul_le_mul (by omega)
+      (Nat.add_le_add (Nat.add_le_add hP hQ) (Nat.mul_le_mul_right _ hP))) hσ)))
+
 /-- **`prop:resume`'s first clause with the polynomial given.** A satisfiable initial system has a
 solution whose assignment uses only the alphabet the clause allows and whose dag is at most
-`resumeBound |Σ| |ℛ|_st`, plus one vertex per variable read — a polynomial in the input's size whose
-coefficients depend on `ℛ` only through `|ℛ|_st`, which is what the thesis' "borné par un polynôme
-en `|Σ|` (ne dépendant que de `ℛ`)" asks. The four arithmetic hypotheses are gone: each is the
-corresponding bound of this section. -/
+`resumeBound (2|Σ₀|) |ℛ|_st`, plus one vertex per variable read — a polynomial in the **input's**
+size whose coefficients depend on `ℛ` only through `|ℛ|_st`, which is what the thesis' "borné par un
+polynôme en `|Σ|` (ne dépendant que de `ℛ`)" asks. The four arithmetic hypotheses are gone: each is
+the corresponding bound of this section, and the factor two is the encoding's
+(`xSize_ofCSystemW_le`). -/
 theorem exists_xSatBy_poly [Nonempty S.Srt] [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
     {E : Rules S α} {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
     (hR : R.Finite) (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
@@ -484,8 +640,7 @@ theorem exists_xSatBy_poly [Nonempty S.Srt] [Nonempty ι] [∀ τ : S.Srt, Infin
         (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0)) ∧
       ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
-        (xLvSt lv V i).ncard
-          ≤ resumeBound (xSize (ofCSystemW W Γ₀) i₀) (xStRules R).ncard + V.ncard := by
+        (xLvSt lv V i).ncard ≤ resumeBound (2 * cSize Γ₀) (xStRules R).ncard + V.ncard := by
   set Γ := ofCSystemW W Γ₀ with hΓ
   set n := xSize Γ i₀ with hn
   set r := (xStRules R).ncard with hr
@@ -511,7 +666,9 @@ theorem exists_xSatBy_poly [Nonempty S.Srt] [Nonempty ι] [∀ τ : S.Srt, Infin
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
     exists_xSatBy_bounded i₀ hR hinf hsub hRE hER hconf hterm hRvar hRfree hcst hW hwf hph
       hB hσ hPb hQb hsol
-  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV i => le_trans (hsize V hV i) ?_⟩
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV i => ?_⟩
+  refine le_trans (le_trans (hsize V hV i) ?_)
+    (Nat.add_le_add_right (resumeBound_mono (xSize_ofCSystemW_le W Γ₀ i₀)) V.ncard)
   rw [resumeBound]
   exact Nat.add_le_add_right
     (Nat.add_le_add (ncard_xStSys_le_xSize Γ i₀) (Nat.mul_le_mul_right _

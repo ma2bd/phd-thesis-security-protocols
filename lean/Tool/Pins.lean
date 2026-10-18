@@ -294,9 +294,8 @@ R₀) (Preliminaires.renClosureInj (Compute.RuleList.toRules R₀)) true rc lv (
 ∧ (∀ (f : sig.Op), (∃ τ x i, Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f
 (Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈ Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨
 Preliminaires.Occurs f rule.rhs) ∨ Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ ∀ (V : Set (Sigma
-var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound (Procedure.xSize
-(Procedure.ofCSystemW (Wof Γ₀) Γ₀) default) (Procedure.xStRules (Compute.RuleList.toRules
-R₀)).ncard + V.ncard
+var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound (2 * Procedure.cSize
+Γ₀) (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + V.ncard
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_small_sol_of_sol_poly

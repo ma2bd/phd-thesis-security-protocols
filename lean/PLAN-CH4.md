@@ -9222,7 +9222,17 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    statements now carry it with **no arithmetic hypothesis left** — `exists_xSatBy_poly` along a
    derivation the construction builds, `exists_small_sol_of_sol_poly` at any signature
    (`Compute/Size.lean`, nothing assumed of any derivation) and the same at the tool
-   (`Tool/Decide.lean`), that one pinned. So the clause is the thesis' own statement, modulo the
+   (`Tool/Decide.lean`), that one pinned.
+
+   **And the polynomial is read at the *input's* size, not at its encoding's.** §4.6's quantities
+   live at `ofCSystemW W Σ₀`, and the clause is about `Σ₀`; the encoding charges at most twice — a
+   publication becomes two items (`length_ofCSystemW_le`) and the value of a constraint `X ▷? x` is
+   the variable `x`, which the input's dag need not have a node for, so the encoding's dag is the
+   input's plus one node per deduced variable (`ncard_xStSys_ofCSystemW_le`). With the variables
+   bounded by the nodes in general (`ncard_xNresSet_le_ncard_xStSys`, a variable of a value being a
+   node of it) that gives `xSize (ofCSystemW W Σ₀) i ≤ 2 |Σ₀|` for `cSize`, the chapter-3 reading of
+   the thesis' size, and the three statements read `resumeBound (2|Σ₀|)` — the polynomial being
+   monotone in the size (`resumeBound_mono`). So the clause is the thesis' own statement, modulo the
    two conditions on a semantic derivation that `exists_small_sol_of_sol_poly` does not ask for at
    all.
 

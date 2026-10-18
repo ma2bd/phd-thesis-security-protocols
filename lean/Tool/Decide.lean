@@ -402,10 +402,10 @@ theorem exists_small_sol_of_sol {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
 
 /-- **And with the polynomial given**, which is `prop:resume`'s first clause as the thesis states
 it: a satisfiable input has a solution whose assignment uses only the alphabet the clause allows and
-whose dag is at most `resumeBound |Σ| |ℛ|_st` plus one vertex per variable read — a polynomial in
-the input's size whose coefficients depend on `ℛ` only through `|ℛ|_st`. The four arithmetic
-hypotheses above are each a bound of `Procedure/Resume.lean`'s own section, so nothing of the
-polynomial is left to the caller. -/
+whose dag is at most `resumeBound (2|Σ₀|) |ℛ|_st` plus one vertex per variable read — a polynomial
+in the **input's** size whose coefficients depend on `ℛ` only through `|ℛ|_st`. The four arithmetic
+hypotheses above are each a bound of `Procedure/Resume.lean`'s own section, the factor two is the
+encoding's, so nothing of the polynomial is left to the caller. -/
 theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
@@ -426,8 +426,7 @@ theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSyst
         (Kinds.Pub f ∧ sig.arity f = 0)) ∧
       ∀ V : Set (Sigma var), V.Finite →
         (xLvSt lv V default).ncard
-          ≤ resumeBound (xSize (ofCSystemW (Wof Γ₀) Γ₀) default)
-              (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+          ≤ resumeBound (2 * cSize Γ₀) (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
   set Γ := ofCSystemW (Wof Γ₀) Γ₀ with hΓ
   set R := RuleList.toRules R₀ with hR
   set n := xSize Γ (default : Unit) with hn
@@ -454,7 +453,9 @@ theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSyst
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
     exists_small_sol_of_sol (hwf := hwf) (hsub := hsub) hconf hpc hRfree hRvar hvars hsol
       hB hσ hPb hQb
-  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV) ?_⟩
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => ?_⟩
+  refine le_trans (le_trans (hsize V hV) ?_)
+    (Nat.add_le_add_right (resumeBound_mono (xSize_ofCSystemW_le (Wof Γ₀) Γ₀ default)) V.ncard)
   rw [resumeBound]
   exact Nat.add_le_add_right
     (Nat.add_le_add (ncard_xStSys_le_xSize Γ default) (Nat.mul_le_mul_right _
