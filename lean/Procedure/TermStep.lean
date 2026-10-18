@@ -3669,6 +3669,46 @@ theorem xLevelSum_le [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι}
     _ ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Γ q :=
         Finset.sum_le_sum fun q hq => hlev q (Set.Finite.mem_toFinset _ |>.mp hq)
 
+/-- **`lem:comp_ell` with a remainder.** The lemma asks that the secrets do not grow; a phase that
+creates nodes gives instead that they grow by a set `T` — the nodes it creates — and then the third
+component rises by at most `card(T)·(k₀+1)`, a new secret having only that many levels to lose. This
+is the shape §4.6's last count needs: `ℓ` is spent by the phases that drop it and replenished only
+at the frontiers, by the secrets one phase can add (`levelDrops_le_of_termRunS`). -/
+theorem xLevelSum_le_add [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι}
+    {T : Set (STerm S α)} (hT : T.Finite)
+    (hsecr : xSecrSet R Δ ⊆
+      (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ ∪ T)
+    (hlev : ∀ q ∈ xSecrSet R Γ,
+      xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α) ≤ xLevel R Γ q) :
+    xLevelSum R Δ ≤ xLevelSum R Γ + T.ncard * (nPars Δ + 1) := by
+  classical
+  have hfinΓ := xSecrSet_finite (R := R) Γ
+  have hfinΔ := xSecrSet_finite (R := R) Δ
+  rw [xLevelSum, xLevelSum, finsum_mem_eq_finite_toFinset_sum _ hfinΔ,
+    finsum_mem_eq_finite_toFinset_sum _ hfinΓ, Set.ncard_eq_toFinset_card _ hT]
+  have hsub : hfinΔ.toFinset ⊆
+      Finset.image (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) hfinΓ.toFinset
+        ∪ hT.toFinset := by
+    intro q hq
+    rcases hsecr (Set.Finite.mem_toFinset _ |>.mp hq) with ⟨p, hp, rfl⟩ | hqT
+    · exact Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Set.Finite.mem_toFinset _ |>.mpr hp))
+    · exact Finset.mem_union_right _ (Set.Finite.mem_toFinset _ |>.mpr hqT)
+  have hun : ∑ q ∈ Finset.image (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α))
+        hfinΓ.toFinset ∪ hT.toFinset, xLevel R Δ q
+      ≤ (∑ q ∈ Finset.image (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α))
+            hfinΓ.toFinset, xLevel R Δ q) + ∑ q ∈ hT.toFinset, xLevel R Δ q := by
+    rw [← Finset.sum_union_inter]
+    exact Nat.le_add_right _ _
+  have h1 : ∑ q ∈ Finset.image (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α))
+        hfinΓ.toFinset, xLevel R Δ q ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Γ q :=
+    le_trans (Finset.sum_image_le_of_nonneg fun _ _ => Nat.zero_le _)
+      (Finset.sum_le_sum fun q hq => hlev q (Set.Finite.mem_toFinset _ |>.mp hq))
+  have h2 : ∑ q ∈ hT.toFinset, xLevel R Δ q ≤ hT.toFinset.card * (nPars Δ + 1) := by
+    refine le_trans (Finset.sum_le_card_nsmul _ _ (nPars Δ + 1) fun q _ => xLevel_le Δ q) ?_
+    rw [smul_eq_mul]
+  exact le_trans (Finset.sum_le_sum_of_subset hsub) (le_trans hun (Nat.add_le_add h1 h2))
+
 /-- **`lem:comp_ell`'s last clause** (procedure.tex:6615–6617), and one thing more: when the third
 component has not moved, every secret keeps its level **and no secret is lost**. The sum over the
 new secrets is at most the sum over the image of the old ones, which is at most the sum over the

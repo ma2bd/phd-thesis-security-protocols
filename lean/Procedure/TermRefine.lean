@@ -1160,6 +1160,18 @@ theorem cCount_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
   | nmatch h hph hnar hc hl hlt ih => rw [hc, ih]
   | nres h hph hnar hc hl hlt ih => rw [hc, ih]
 
+omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
+/-- **And so is the third**, by construction: a segment is a run along which the first three
+components all stand still, so the third is the same at both ends. This is what makes the rises of
+`ℓ` happen only at the separators (`levelDrops_le_of_termRunS`). -/
+theorem xLevelSum_eq_of_termSeg (i : ι) {a b : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermSeg R Z i a b Γ Λ) : xLevelSum R Λ = xLevelSum R Γ := by
+  induction h with
+  | refl Γ => rfl
+  | keep h hph hnar hc hl href ih => rw [hl, ih]
+  | nmatch h hph hnar hc hl hlt ih => rw [hl, ih]
+  | nres h hph hnar hc hl hlt ih => rw [hl, ih]
+
 end Segment
 
 /-! ## The whole run: the segments and their separators
@@ -1595,6 +1607,93 @@ theorem ncard_xStSys_le_of_stdTermStar_of_resources (i : ι) (hR : R.Finite) {F 
   refine ⟨sl, le_trans (ncard_xStSys_le_of_termRunS i hR hrun) ?_⟩
   have h1 := narr_le_of_termRunS i hrun
   have h2 := cCount_le_of_termRunS i hR hrun
+  refine Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.add_le_add_left ?_ _)) _
+  exact Nat.add_le_add (Nat.mul_le_mul_right _ (by omega)) (by omega)
+
+/-! ## The `ℓ`-separators, counted against the third component itself
+
+What the bound above still reads at the run rather than at the input is `sl`, the phases that drop
+`ℓ`. The right way to count them is the obvious one — a quantity that drops by at least one each
+time is spent — and the only reason it is not immediate is that `ℓ` can **rise**: at a phase that
+drops the first or the second component the thesis itself allows `Secr` to grow
+(procedure.tex:7291–7293), and the level re-read afterwards is bounded only by the dag of the system
+one is in, which is what (P) is about.
+
+But the rises are confined: inside a segment the third component does not move at all (it is part of
+a segment's definition, `xLevelSum_eq_of_termSeg`), so `ℓ` can only rise at a **separator**, and
+there are at most `narr(Σ₀) + c(Σ₀)` of those that are not themselves `ℓ`-drops. So a bound `B` on
+the rise at one phase gives
+
+```
+sl ≤ ℓ(Σ₀) + (narr(Σ₀) + c(Σ₀))·B
+```
+
+and, `ℓ(Σ₀)` being at most `card(Secr(Σ₀))·(k₀+1) ≤ |Σ₀|¹_st·(nPars(Σ₀)+1)`, the last input of (P)
+is read at the input too. `B` is what the definition of `Secr` has to deliver: the secrets a single
+phase can add, which are the nodes it creates — the reduct of a narrowing and the pieces of a
+refinement pattern — so that a clause of `Secr` excluding the interior of `σ`'s records leaves only
+the narrowing's own reduct, `|ℛ|_st` nodes worth `k₀+1` levels each.
+-/
+
+omit [Subsingleton ι] [Finite ι] [Nonempty ι] in
+/-- **The phases that drop `ℓ` are paid for by `ℓ` itself**, given a bound `B` on what one phase can
+add to it: the third component does not move inside a segment, each `ℓ`-separator spends one unit of
+it, and each of the other separators adds at most `B`. -/
+theorem levelDrops_le_of_termRunS (i : ι) {B P Q sn sc sl u : ℕ} {Γ Λ : XSystem S α ι}
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+      xLevelSum R Λ' ≤ xLevelSum R Δ + B)
+    (h : XTermRunS R Z i P Q sn sc sl u Γ Λ) :
+    sl + xLevelSum R Λ ≤ xLevelSum R Γ + (sn + sc) * B := by
+  induction h with
+  | last hseg hP hQ =>
+    have h1 := xLevelSum_eq_of_termSeg i hseg
+    omega
+  | @consNarr sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hdrop h ih =>
+    have h1 := xLevelSum_eq_of_termSeg i hseg
+    have h2 := hrise hph
+    have e : (sn + 1 + sc) * B = (sn + sc) * B + B := by ring
+    omega
+  | @consC sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hnar hdrop h ih =>
+    have h1 := xLevelSum_eq_of_termSeg i hseg
+    have h2 := hrise hph
+    have e : (sn + (sc + 1)) * B = (sn + sc) * B + B := by ring
+    omega
+  | @consL sn sc sl u a b Γ Δ Θ Δ₀ Λ Ξ hseg hP hQ hph hnar hc hdrop h ih =>
+    have h1 := xLevelSum_eq_of_termSeg i hseg
+    omega
+
+/-- **§4.6's hypothesis (P), with nothing read at the run.** Given a bound `B` on what one phase can
+add to the third component, every input of the bound is read at `Σ₀`: with
+`σ = narr(Σ₀) + c(Σ₀) + ℓ(Σ₀) + (narr(Σ₀) + c(Σ₀))·B`,
+
+```
+|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)·(F·|ℛ|_st + Q + F·|ℛ|²_st) + σ)·|ℛ|_st
+```
+
+So (P) holds as soon as a single phase adds a bounded number of secrets — which is a statement about
+one step, not about a derivation, and is what the definition of `Secr` is being adjusted to give. -/
+theorem ncard_xStSys_le_of_stdTermStar_of_rise (i : ι) (hR : R.Finite) {B F Q σ : ℕ}
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R Z i Γ Λ)
+    (hrise : ∀ {Δ Θ Δ₀ Λ' : XSystem S α ι}, XTermPhaseAt R Z i Δ Θ Δ₀ Λ' →
+      xLevelSum R Λ' ≤ xLevelSum R Δ + B)
+    (hF : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xKnowSize Ξ ≤ F)
+    (hQ : ∀ Ξ : XSystem S α ι, XStdTermStar R Z i Γ Ξ → xNres Ξ ≤ Q)
+    (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + (xNarr R Γ i + cCount Γ) * B ≤ σ) :
+    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
+      + (xNarr R Γ i
+          + ((σ + 1) * (F * (xStRules R).ncard + Q
+                + F * (xStRules R).ncard * (xStRules R).ncard)
+            + σ)) * (xStRules R).ncard := by
+  obtain ⟨sn, sc, sl, u, hrun⟩ := exists_termRunS_of_stdTermStar
+    (P := F * (xStRules R).ncard) (Q := Q) i hR hok h
+    (fun Ξ hΞ => ⟨le_trans (xNmatch_le_knowSize hR Ξ i)
+      (Nat.mul_le_mul_right _ (hF Ξ hΞ)), hQ Ξ hΞ⟩)
+  refine le_trans (ncard_xStSys_le_of_termRunS i hR hrun) ?_
+  have h1 := narr_le_of_termRunS i hrun
+  have h2 := cCount_le_of_termRunS i hR hrun
+  have h3 := levelDrops_le_of_termRunS (B := B) i hrise hrun
+  have h4 : (sn + sc) * B ≤ (xNarr R Γ i + cCount Γ) * B :=
+    Nat.mul_le_mul_right _ (by omega)
   refine Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.add_le_add_left ?_ _)) _
   exact Nat.add_le_add (Nat.mul_le_mul_right _ (by omega)) (by omega)
 

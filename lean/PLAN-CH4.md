@@ -6793,6 +6793,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the `Secr` witnesses over `Φ` rather than `Φ^𝒩` kills the growth the `Relate` remark allows, and
    should make the per-rule `ℓ` lemmas unconditional.
 
+   **And the count is proved; (P) is down to one per-phase inequality (17 October 2026).** `ℓ` is
+   constant along a segment by construction (`xLevelSum_eq_of_termSeg`), so it can only rise at a
+   separator, and each `ℓ`-separator spends a unit of it. So a bound `B` on what **one phase** adds
+   to `ℓ` gives `sl ≤ ℓ(Σ₀) + (narr(Σ₀) + c(Σ₀))·B` (`levelDrops_le_of_termRunS`) and the whole
+   bound of (P) is read at the input (`ncard_xStSys_le_of_stdTermStar_of_rise`, with
+   `σ = narr(Σ₀) + c(Σ₀) + ℓ(Σ₀) + (narr(Σ₀)+c(Σ₀))·B`). What `B` needs is `lem:comp_ell` **with a
+   remainder**, which is proved: `ℓ(Σ') ≤ ℓ(Σ) + card(T)·(k₀+1)` as soon as
+   `Secr(Σ') ⊆ Secr(Σ)σ' ∪ T` and the levels of the old secrets do not rise (`xLevelSum_le_add`).
+   Since the nodes a phase creates are at most `|ℛ|_st` (`lem:term_princ`'s last clause), the whole
+   question is whether an **old** node can become a secret, and the two things that allow it today
+   are the `Φ^𝒩` filter (read the witnesses over `Φ` and it goes) and the pieces of a refinement
+   pattern (the record clause excludes them). Note the route this replaces: counting the kept
+   `Context-1` rules, which needed the derivation-level invariant; the thesis keeps both, the new
+   count first and the node-counting one after it.
+
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
    règles est fini, on obtient par le lemme de König que le nombre de systèmes accessibles par de

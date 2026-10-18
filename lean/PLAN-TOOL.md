@@ -1359,7 +1359,7 @@ oracle is total and the kinds test is a theorem at every leaf.
 demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
 branch of the refutation's report; the per-run tests already close it on every example.
 
-### 8 · Hypothesis (P) — the polynomial size bound — **reduced to one count**
+### 8 · Hypothesis (P) — the polynomial size bound — **reduced to one per-phase inequality**
 
 §4.6 rests on (P): a polynomial `f` depending on `ℛ` alone with `|Σ|¹_st ≤ f(|Σ₀|¹_st)` for every
 system a standard derivation reaches. Finding 120 says why §4.5's lexicographic measure cannot give
@@ -1580,6 +1580,18 @@ instantiation and rewriting never splitting a node in two.
   variables inside them. `Context-1`'s reduct is the one hypothesis left (`block₁_mem_xStImg`): a
   node of some `lᵢ`, which is the subterm property, or a rule to be shown discardable. Then
   `sl ≤ ℓ(Σ₀) ≤ (nPars(Σ₀)+1)·|Σ₀|¹_st` and (P) closes without the derivation-level half.
+* **And the count that uses it is proved (17 October 2026).** `ℓ` is constant along a segment by
+  construction, so it can only rise at a separator, and each `ℓ`-separator spends a unit of it:
+  given a bound `B` on what **one phase** adds to `ℓ`,
+  `sl ≤ ℓ(Σ₀) + (narr(Σ₀) + c(Σ₀))·B` (`levelDrops_le_of_termRunS`), and the whole bound is then
+  read at the input (`ncard_xStSys_le_of_stdTermStar_of_rise`). So (P) is down to **one per-phase
+  inequality**, `ℓ(Σ') ≤ ℓ(Σ) + B`, and `xLevelSum_le_add` says what it needs: `lem:comp_ell` with
+  a remainder, `ℓ(Σ') ≤ ℓ(Σ) + card(T)·(k₀+1)` where `T` is the set of secrets the phase adds. The
+  nodes a phase creates are at most `|ℛ|_st` already (`lem:term_princ`'s last clause), so what has
+  to be excluded is that an **old** node becomes a secret. Two things allow that today: a rule
+  entering `Φ^𝒩` without having been in it — the case the proof of `lem:term_princ` points out,
+  which disappears if `Secr`'s witnesses are read over `Φ` — and the pieces of a refinement
+  pattern, which the record clause above excludes by construction.
   variable `x` of the system — is deducible, in every later system, by a public recipe `⪯ M` for
   every rule `M ▷ t` whose value mentions it. At its creation `x` is the right-hand side of a
   constraint `X ▷? x` with `X ⪯ M` for every such rule (`prop:inv_strat`), and the recipes over `X`
