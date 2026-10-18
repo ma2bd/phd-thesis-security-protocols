@@ -507,6 +507,27 @@ theorem subterms_synRep_cases :
           exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hv⟩)
         · exact Or.inr hc
 
+/-- **The variables of a replaced term are the term's and the reduct's.** -/
+theorem varFinset_synRep_subset [DecidableEq (Sigma α)] :
+    ∀ {τ : S.Srt} (t : Term S α τ),
+      (synRep e t).varFinset ⊆ t.varFinset ∪ e.target.varFinset
+  | _, .var x => by
+    rw [synRep_var]
+    exact Finset.subset_union_left
+  | τ, .app f hf ts => by
+    classical
+    by_cases hm : e.Matches (∅ : Rules S α) (Term.app f hf ts)
+    · obtain ⟨hτ, us, heq, hconv⟩ := id hm
+      rw [synRep_of_matches hτ hm]
+      refine le_trans (le_of_eq ?_) Finset.subset_union_right
+      cases hτ
+      rfl
+    · rw [synRep_app_of_not_matches hm, Term.varFinset_app]
+      refine Finset.biUnion_subset.mpr fun k _ => (varFinset_synRep_subset (ts k)).trans ?_
+      refine Finset.union_subset_union (fun p hp => ?_) (le_refl _)
+      rw [Term.varFinset_app]
+      exact Finset.mem_biUnion.mpr ⟨k, Finset.mem_univ k, hp⟩
+
 /-- **A term with no occurrence of the redex.** The replacement fixes such a term, and so does every
 one of its nodes — which is what the `Narrowing` case needs of the secrets it does *not* pay for:
 their derivations are built from facts whose values are their own nodes, so the whole derivation

@@ -582,6 +582,291 @@ theorem mem_flatMap_sysVals_xNorms (e : ElemRepl S α) :
   obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hit
   exact ⟨k, by simpa [XItem.sysVals] using hqit⟩
 
+/-- **A rule of what a `Narrowing` leaves comes from a rule of the source**, with the same recipe:
+the step adds no environment rule, so the only `know` items of its target are the images of those of
+the source. -/
+theorem exists_xRule_of_narrowing {Γ Γ₁ : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    {τ : S.Srt} {M : Term S α τ} {t' : Val S α ι τ}
+    (hr : XRule (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) M t') :
+    ∃ t : Val S α ι τ, XRule Γ M t ∧ ∀ j : ι, t' j = (synRep e (t j)).subst μ := by
+  rcases List.mem_append.mp hr with h1 | h1
+  · obtain ⟨t'', ht'', rfl⟩ := mem_know_of_mem_xSubstFo h1
+    rcases List.mem_append.mp ht'' with h2 | h2
+    · obtain ⟨it, hit, hrel⟩ := exists_mem_of_forall₂_right hnar h2
+      cases hrel with
+      | @know τ₂ N u u' hrep =>
+        refine ⟨u, hit, fun j => ?_⟩
+        rw [isubst_diag_apply, eq_synRep_of_synReplaces (hrep j)]
+    · obtain ⟨k, hk⟩ := List.mem_ofFn.mp h2
+      exact absurd hk (by simp)
+  · obtain ⟨p, -, heq⟩ := List.mem_map.mp h1
+    exact absurd heq (by simp)
+
+/-- **And a constraint the replacement fixes has its image there**, which is what the two negative
+clauses of a secret are read through. -/
+theorem mem_ded_narrowing {Γ Γ₁ : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    {τ : S.Srt} {X : α τ} {s : Val S α ι τ} (hs : XItem.ded X s ∈ Γ)
+    (hrf : ∀ j : ι, synRep e (s j) = s j) :
+    XItem.ded X (Val.isubst (diag μ) s)
+      ∈ xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ := by
+  obtain ⟨jt, hjt, hnjt⟩ := exists_mem_of_forall₂_narrows hnar hs
+  obtain ⟨s'', hjteq, hrep⟩ := hnjt.ded_fwd
+  have hfix : s'' = s := by
+    funext j
+    rw [eq_synRep_of_synReplaces (hrep j), hrf j]
+  rw [hjteq, hfix] at hjt
+  exact List.mem_append_left _ (List.mem_map.mpr
+    ⟨XItem.ded X s, List.mem_append_left _ hjt, rfl⟩)
+
+/-- **`lem:secrets` at a `Narrowing`.** The step carries the secrets along its own map — the
+replacement followed by the unifier — and two sets are left over: the nodes of `ℛ` it instantiates,
+at most `|ℛ|_st` of them, and the source nodes the replacement **moves**, which are narrowable and
+so at most `narr(Σ)`. Every other secret of the target is the image of a secret of the source.
+
+The proof is the two analyses of a node of `(synRep(t₀ i))μ`. Either it is the image of a node of
+`t₀ i` — strict, the whole value's image being the secret's own ancestor — and then the node is a
+secret of the source unless the replacement moves it: its clause (ii) is vacuous at a pre-resolved
+system, and its clause (iii) is the replay read backwards, at the *same* recipe, the step moving
+none. Or it is a node of the reduct, hence of `ℛ`. Or it lies inside a record `μ z`, and then
+either the replacement fixes `t₀ i`, so `z` is a variable of it and stratification covers it by a
+constraint `X ▷? z` with `X ≺ M₀` whose image in the target carries `μ z` — which kills the secret
+by its own clause (ii), or by clause (iii) when the node *is* `μ z`; or the replacement moves
+`t₀ i`, so the redex is a node of it, and `MguClosed` puts the node at `pμ` for `p` a node of the
+redex or of `l` — a node of `l` is a node of `ℛ`, `p` the redex itself gives `t₀μ = lμ`, and a
+strict node of the redex is a strict node of `t₀ i`, which is the first case again. -/
+theorem xSecrSet_narrowing_subset [Kinds S] [DecidableEq (Sigma α)] [Finite ι] [Subsingleton ι]
+    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι}
+    (hwf : XSysWF Γ) (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
+    (hstrat : XStrat Γ) (hpre : XPreResolved Γ)
+    (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
+    xSecrSet R (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) ⊆
+      ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α)) '' xSecrSet R Γ)
+        ∪ (((fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStRules R)
+          ∪ ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α))
+              '' xNarrSet R Γ i)) := by
+  classical
+  set t₀ : STerm S α := ⟨S.resSort e.head, Term.app e.head rfl e.args⟩ with ht₀def
+  have hlv : XLevelsOk Γ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) :=
+    xLevelsOk_narrowing hnar
+  have hrec : XRecordOk Γ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) Term.idSubst :=
+    xRecordOk_idSubst hwf hlv
+  have hprecT : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrec Γ M N →
+      XPrec (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) M N := by
+    intro τ τ' M N hleg h
+    have h' := xPrec_subst (ρ := Term.idSubst) hwf' hlv hrec hleg h
+    simpa using h'
+  rintro ⟨υ, u⟩ ⟨τ₀r, M₀, t₀', hrule', ⟨j₀, hsub'⟩, hno₂, hno₃⟩
+  dsimp only at hno₂ hno₃ hsub'
+  rw [Subsingleton.elim j₀ i] at hsub'
+  obtain ⟨v, hruleΓ, hveq⟩ := exists_xRule_of_narrowing hnar hrule'
+  rw [hveq i] at hsub'
+  -- the shared half: a strict node of the rule's value is a secret of the source, or is moved
+  have hmain : ∀ (τw : S.Srt) (tw : Term S α τw), IsProperSubterm tw (v i) →
+      (⟨τw, (synRep e tw).subst μ⟩ : STerm S α) = ⟨υ, u⟩ →
+      (⟨υ, u⟩ : STerm S α) ∈
+        ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α)) '' xSecrSet R Γ)
+          ∪ (((fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStRules R)
+            ∪ ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α))
+                '' xNarrSet R Γ i)) := by
+    intro τw tw hwsub heq
+    have hwst : (⟨τw, tw⟩ : STerm S α) ∈ xSt Γ i :=
+      mem_xSt_of_mem_subterms (mem_xSt_of_mem_measVals hruleΓ
+        (by rw [XItem.measVals]; exact List.mem_singleton_self _) i)
+        (mem_subterms_of_isProperSubterm hwsub)
+    by_cases hrf : RedexFree e tw
+    · refine Or.inl ⟨⟨τw, tw⟩, ⟨τ₀r, M₀, v, hruleΓ, ⟨i, hwsub⟩, ?_, ?_⟩, heq⟩
+      · exact fun υ₂ Y s hY _ j hps => not_isProperSubterm_of_preResolved hpre hY tw j hps
+      · intro N hpN hNd
+        have hleg := varFinset_subset_of_xDedNorm hwf hNd
+        have hrp := xDed_narrowing_of_redexFree (R := R) (μ := μ) (xs := xs) i hnar hNd hrf
+        obtain ⟨rfl, hu⟩ := Sigma.mk.inj_iff.mp heq
+        have h2 : Val.isubst (diag μ) (fun _ : ι => tw) = fun _ : ι => u := by
+          funext j
+          rw [isubst_diag_apply, ← eq_of_heq hu, synRep_eq_of_redexFree hrf]
+        rw [h2] at hrp
+        exact hno₃ N (hprecT N M₀ hleg hpN) hrp
+    · refine Or.inr (Or.inr ⟨⟨τw, tw⟩, ?_, heq⟩)
+      exact mem_xNarrSet_of_mem_subterms hwst ht₀ (mem_subterms_of_not_redexFree hrf)
+  -- and the two analyses of a node of the image value
+  rcases subterms_subst_cases (synRep e (v i)) μ (mem_subterms_of_isProperSubterm hsub') with
+    ⟨p, hp, rfl⟩ | ⟨⟨τz, tz⟩, hz, hq⟩
+  · rcases subterms_synRep_cases (v i) hp with ⟨⟨τw, tw⟩, hw, hweq⟩ | htgt
+    · obtain ⟨hτ, hpw⟩ := Sigma.mk.inj_iff.mp hweq
+      subst hτ
+      refine hmain _ tw ?_ (by rw [← eq_of_heq hpw])
+      rcases eq_or_isProperSubterm_of_mem_subterms hw with heqw | hprop
+      · exfalso
+        obtain ⟨hτ', hvw⟩ := Sigma.mk.inj_iff.mp heqw
+        subst hτ'
+        rw [eq_of_heq hpw, eq_of_heq hvw] at hsub'
+        exact absurd (Term.size_lt_of_isProperSubterm hsub') (lt_irrefl _)
+      · exact hprop
+    · exact Or.inr (Or.inl ⟨⟨υ, p⟩, Set.mem_biUnion hRmem (Or.inr htgt), rfl⟩)
+  · by_cases hfix : synRep e (v i) = v i
+    · -- the replacement fixes the value: `tz` is one of its variables, stratification covers it
+      rw [hfix] at hz
+      have hzv : (⟨τz, tz⟩ : Sigma α) ∈ Val.vars v := by
+        simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe]
+        exact ⟨i, hz⟩
+      obtain ⟨pc, hcov, hprec⟩ := xPrec_of_xRuleOk hwf (hstrat _ hruleΓ) hzv
+      obtain ⟨s₀, hit₀, hzs₀⟩ := exists_ded_of_xCovers hcov
+      obtain ⟨y, rfl⟩ := hpre.varRhs _ hit₀
+      have hzy : (⟨τz, tz⟩ : Sigma α) = ⟨pc.1, y⟩ := by
+        simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe] at hzs₀
+        obtain ⟨j, hj⟩ := hzs₀
+        simpa using hj
+      obtain ⟨hτz, hty⟩ := Sigma.mk.inj_iff.mp hzy
+      subst hτz
+      obtain rfl := eq_of_heq hty
+      have hleg : ↑(Term.var pc.2 : Term S α pc.1).varFinset ⊆ xPars Γ ∪ xDed Γ := by
+        rw [Term.varFinset_var]
+        intro w hw
+        rw [Finset.coe_singleton, Set.mem_singleton_iff] at hw
+        subst hw
+        exact Or.inr (mem_xDed_of_xCovers hcov)
+      have hmemT : XItem.ded pc.2 (Val.isubst (diag μ) (fun _ : ι => Term.var tz))
+          ∈ xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ :=
+        mem_ded_narrowing hnar hit₀ fun j => synRep_var tz
+      have hval : Val.isubst (diag μ) (fun _ : ι => Term.var tz) = fun _ : ι => μ pc.1 tz := by
+        funext j
+        rw [isubst_diag_apply]
+        simp
+      rw [hval] at hmemT
+      rcases eq_or_isProperSubterm_of_mem_subterms hq with heqq | hprop
+      · exfalso
+        obtain ⟨hτq, hqq⟩ := Sigma.mk.inj_iff.mp heqq
+        subst hτq
+        refine hno₃ (Term.var pc.2) (hprecT _ M₀ hleg hprec) ?_
+        refine XDed.fact (Or.inl ⟨pc.2, rfl, ?_⟩)
+        have h2 : (fun _ : ι => μ pc.1 tz) = fun _ : ι => u := by
+          funext j
+          exact (eq_of_heq hqq).symm
+        rw [← h2]
+        exact hmemT
+      · exact absurd hprop (hno₂ pc.1 pc.2 _ hmemT (hprecT _ M₀ hleg hprec) i)
+    · -- the replacement moves the value: the redex is a node of it, and the unifier is closed
+      have hredex : t₀ ∈ (v i).subterms := mem_subterms_of_synRep_ne (v i) hfix
+      have hsubv : ∀ {τx : S.Srt} {tx : Term S α τx},
+          IsProperSubterm tx (Term.app e.head rfl e.args) → IsProperSubterm tx (v i) := by
+        intro τx tx hx
+        rcases eq_or_isProperSubterm_of_mem_subterms hredex with heqv | hp'
+        · rw [ht₀def] at heqv
+          obtain ⟨hτv, hvv⟩ := Sigma.mk.inj_iff.mp heqv
+          subst hτv
+          rw [← eq_of_heq hvv]
+          exact hx
+        · rw [ht₀def] at hp'
+          exact hx.trans hp'
+      by_cases hzz : μ τz tz = Term.var tz
+      · rw [hzz, Term.subterms_var, Set.mem_singleton_iff] at hq
+        obtain ⟨hτ, hqv⟩ := Sigma.mk.inj_iff.mp hq
+        subst hτ
+        rcases Finset.mem_union.mp (varFinset_synRep_subset (v i) hz) with hcase | hcase
+        · refine hmain _ (Term.var tz) ?_ ?_
+          · rcases eq_or_isProperSubterm_of_mem_subterms
+              (Term.var_mem_subterms (t := v i) hcase) with heqv | hprop
+            · exfalso
+              obtain ⟨hτv, hvv⟩ := Sigma.mk.inj_iff.mp heqv
+              subst hτv
+              rw [← eq_of_heq hvv, synRep_var] at hfix
+              exact hfix rfl
+            · exact hprop
+          · rw [synRep_var, Term.subst_var, hzz, eq_of_heq hqv]
+        · refine Or.inr (Or.inl ⟨⟨_, Term.var tz⟩, ?_, ?_⟩)
+          · exact Set.mem_biUnion hRmem (Or.inr (Term.var_mem_subterms hcase))
+          · simp only [Term.subst_var, hzz, eq_of_heq hqv]
+      · obtain ⟨⟨τw, tw⟩, hw, hweq⟩ := MguClosed.of_mgu hmgu ⟨τz, tz⟩ hzz _ hq
+        obtain ⟨hτ, huw⟩ := Sigma.mk.inj_iff.mp hweq
+        subst hτ
+        obtain ⟨e', he, hwe⟩ := Set.mem_iUnion₂.mp hw
+        obtain rfl := List.mem_singleton.mp he
+        rcases hwe with hc | hc
+        · rcases eq_or_isProperSubterm_of_mem_subterms hc with heqw | hprop
+          · obtain ⟨hτw', hww⟩ := Sigma.mk.inj_iff.mp heqw
+            subst hτw'
+            refine Or.inr (Or.inl ⟨⟨S.resSort e.head, l⟩,
+              Set.mem_biUnion hRmem (Or.inl (Term.self_mem_subterms _)), ?_⟩)
+            simp only [eq_of_heq huw, eq_of_heq hww]
+            exact congrArg (fun t' => (⟨S.resSort e.head, t'⟩ : STerm S α))
+              (hmgu.unifies _ (List.mem_cons_self ..)).symm
+          · have hrfw : RedexFree e tw := by
+              intro w' hw' hmw'
+              rw [eq_redex_of_matches hmw'] at hw'
+              have h1 := Term.size_le_of_mem_subterms hw'
+              have h2 := Term.size_lt_of_isProperSubterm hprop
+              have h3 : (Term.app e.head rfl e.args).size
+                  = (Rule.lhs (⟨S.resSort e.head,
+                      (Term.app e.head rfl e.args, l)⟩ : Rule S α)).size := rfl
+              dsimp only at h1 h2
+              omega
+            refine hmain _ tw (hsubv hprop) ?_
+            simp only [synRep_eq_of_redexFree hrfw, eq_of_heq huw]
+        · exact Or.inr (Or.inl ⟨⟨_, tw⟩, Set.mem_biUnion hRmem (Or.inl hc),
+            by simp only [eq_of_heq huw]⟩)
+
+/-- **§4.6's per-phase inequality at a `Narrowing`, which is the last case.** The step carries the
+secrets along its own map, so the third component is read along that map: what it pays for is the
+nodes of `ℛ` the unifier instantiates and, twice, the source nodes the replacement moves — once as
+targets that are no image of a secret, once as sources whose level may rise — and those are
+narrowable, so there are at most `narr(Σ)` of them. Every other secret keeps its level
+(`xLevel_le_narrowing_of_redexFree`). So
+
+```
+ℓ(Σ') ≤ ℓ(Σ) + (|ℛ|_st + 2·narr(Σ))·(k₀+1)
+```
+
+with every quantity read at the input, `narr` never rising and `k₀` being an invariant. -/
+theorem xLevelSum_le_narrowing [Kinds S] [DecidableEq (Sigma α)] [Finite ι] [Subsingleton ι]
+    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι} (hR : R.Finite)
+    (hwf : XSysWF Γ) (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
+    (hstrat : XStrat Γ) (hpre : XPreResolved Γ)
+    (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
+    xLevelSum R (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ)
+      ≤ xLevelSum R Γ + ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) := by
+  classical
+  have hfinN : (xNarrSet R Γ i).Finite := xNarrSet_finite Γ i
+  have hfinR : (xStRules R).Finite := xStRules_finite hR
+  refine le_trans (xLevelSum_le_add_of_map
+    (g := fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α))
+    (T := ((fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStRules R)
+      ∪ ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α))
+          '' xNarrSet R Γ i))
+    (U := xNarrSet R Γ i) ((hfinR.image _).union (hfinN.image _)) hfinN
+    (xSecrSet_narrowing_subset hwf hwf' hstrat hpre hRmem hnar ht₀ hmgu) ?_) ?_
+  · intro q hq hqU
+    obtain ⟨τ₀r, M₀, v, hruleΓ, ⟨j₀, hsub⟩, -, -⟩ := hq
+    rw [Subsingleton.elim j₀ i] at hsub
+    have hqst : q ∈ xSt Γ i :=
+      mem_xSt_of_mem_subterms (q := (⟨τ₀r, v i⟩ : STerm S α))
+        (mem_xSt_of_mem_measVals hruleΓ
+          (by rw [XItem.measVals]; exact List.mem_singleton_self _) i)
+        (mem_subterms_of_isProperSubterm hsub)
+    have hrf : RedexFree e q.2 := by
+      by_contra hc
+      exact hqU (mem_xNarrSet_of_mem_subterms hqst ht₀ (mem_subterms_of_not_redexFree hc))
+    rw [synRep_eq_of_redexFree hrf]
+    exact xLevel_le_narrowing_of_redexFree i hwf hwf' hnar hrf
+  · rw [nPars_narrowing hnar]
+    refine Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _
+    have h1 := Set.ncard_union_le
+      ((fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStRules R)
+      ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
+    have h2 := Set.ncard_image_le (f := fun w : STerm S α =>
+      (⟨w.1, w.2.subst μ⟩ : STerm S α)) hfinR
+    have h3 := Set.ncard_image_le (f := fun q : STerm S α =>
+      (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α)) hfinN
+    rw [xNarr]
+    omega
+
 /-- **Every node a `Narrowing` leaves is the image of a node of the source, or a node of `ℛ`.**
 The image is by the step's own map — the replacement followed by the unifier — and this is the
 set-level statement the size clause counts (`ncard_xStSys_le_narrowing`) and §4.6's last case reads

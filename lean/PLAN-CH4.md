@@ -6858,55 +6858,42 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    old secrets across the replacement — a public context can build the redex itself, so the replay
    is not the plain one.
 
-   **The `Narrowing` case's ingredients are in (18 October 2026), and the count works.** The step's
-   map is the replacement, so `ℓ` is read along it (`xLevelSum_le_add_of_map`: two sets paid for at
-   `k₀+1` each, the target's secrets that are no image and the source's secrets whose level may
-   rise). The map is a function (`synRep`: the replacement is total and deterministic). Three facts
-   are proved: a term the map moves contains the redex (`mem_subterms_of_synRep_ne`,
-   `eq_redex_of_matches`); a node of a replaced term is the image of a node or a node of the reduct
-   (`subterms_synRep_cases`); and **a node containing a narrowable node is itself narrowable**
-   (`mem_xNarrSet_of_mem_subterms`) — a node containing `t₀` is in no normality condition, since the
-   set is subterm-closed and `t₀` is in none, and is not closed and reduced either. That last one is
-   what makes the case work: the secrets the step does not simply instantiate are the ones it moves,
-   each contains `t₀`, so there are at most **`narr(Σ)`** of them, and `narr` is read at the input.
-   A redex-free term is fixed by the map and so is each of its nodes (`RedexFree`,
-   `synRep_eq_of_redexFree`), so a redex-free secret's derivation replays with the same recipe at
-   the same level — `parLevel` and `dedLevel` do not move, the replacement keeping every item's
-   selector where it was. **The level replay is proved (18 October 2026)**: a redex-free secret keeps
-   its level across a `Narrowing` (`xLevel_le_narrowing_of_redexFree`). The recipe is the same, the
-   step moving none; the derivation replays since the replacement fixes every value in it — the
-   facts' values are nodes of what is derived, and `Narrowing` leaves the normality conditions
-   alone, so a normal value stays normal once substituted (`xDed_narrowing_of_redexFree`,
-   `xNormBased_narrowing`, `mem_xStNorm_narrowing`, off the item transport
-   `exists_mem_of_forall₂_narrows`); and the levels themselves do not move (`xLevelsOk_narrowing`,
-   `nPars_narrowing` — `nPars_of_narrows` moved upstream for it), so `maxar` and `maxpar` stay in
-   their bounds, the replay being read at the one derivation a level exhibits
-   (`xVisibleAt_subst_of_one`). The node inclusion the rest reads along is now a lemma of
-   its own (`xStSys_narrowing_subset`, extracted from the size clause and restated with the
-   canonical map): **every node a `Narrowing` leaves is the image of a node of the source, or a node
-   of `ℛ`.** That fixes the two sets to pay for: the nodes of `ℛ` (at most `|ℛ|_st`) and the source
-   nodes the replacement **moves**, which lie outside `st(𝒩)` — the normality conditions and the
-   records are redex-free, by the rule's own side condition and `prop:inv_calN` — hence in `xSt(Σ)`,
-   hence narrowable, hence at most `narr(Σ)`. **One statement is left, and here is its shape.** A secret
-   `q'` of the target is a strict node of `(synRep(t₀ i))μ` for a rule `M₀ ▷ t₀` of the source, the
-   step adding no rule and moving no recipe. Two analyses take it apart. By `subterms_subst_cases`
-   it is either (a) `pμ` for a node `p` of `synRep(t₀ i)`, and then by `subterms_synRep_cases`
-   either `p = synRep v` for a node `v` of `t₀ i` — strict, the whole value's image being `q'`'s own
-   ancestor, by size — so `q' = g v`; or `p` is a node of the reduct, and `q'` is one of the at most
-   `|ℛ|_st` terms `(st(ℛ))μ`. Or (b) `q'` lies inside a record `μ z`, and then `MguClosed.of_mgu`
-   (the same step the size clause uses) puts it at `pμ` for `p ∈ st(t₀) ∪ st(l)`: a node of `l` is a
-   node of `ℛ`; `p = t₀` gives `q' = t₀μ = lμ`, also a node of `ℛ` through the unifier; and a strict
-   node of `t₀` is a strict node of a **rule's** value, since at a pre-resolved system a
-   constraint's value is a variable and so carries no `t₀`. So in every case `q'` is one of the
-   bounded sets or `g v` for a node `v` that clause (i) holds of at the source. What remains for
-   such a `v`, redex-free: clause (ii) is vacuous (pre-resolvedness again), and clause (iii) is the
-   replay read backwards — a recipe `N ⪯ M₀` deriving `v` in the source derives `q'` in the target
-   with the same recipe and the same bounds, against `q' ∈ Secr(Θ)`. **The one gap is the recipe in
-   case (b)**: the rule that carries `t₀` is not the rule that witnesses `q' ∈ Secr(Θ)`, so clause
-   (iii) is read at the wrong recipe, and the fix is `lem:secrets`' own device — take the witness
-   `≺`-minimal among the candidates, as `exists_minimal_xSecrWit` does for a substituting step.
-   With all that, `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)` and (P) closes,
-   `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B` being then polynomial in the input.
+   **(P) is proved (18 October 2026).** The last case went in. A `Narrowing` carries the secrets
+   along its own map — the replacement followed by the unifier — and `xSecrSet_narrowing_subset`
+   says every secret of its target is the image of a secret of the source, up to two bounded sets:
+   the nodes of `ℛ` the unifier instantiates, and the source nodes the replacement **moves**, which
+   contain the redex and are therefore narrowable (`mem_xNarrSet_of_mem_subterms`, the key count:
+   the normality conditions' subterms are closed under subterms and the redex is in none of them,
+   and a term containing it is neither ground nor reduced), so at most `narr(Σ)` of them. The proof
+   is the two analyses of a node of `(synRep(t₀ i))μ`: the image of a **strict** node of the value,
+   which is a secret of the source — clause (ii) vacuous at a pre-resolved system, clause (iii) the
+   replay read backwards at the *same* recipe, the step moving none; a node of the reduct, hence of
+   `ℛ`; or a node inside a record `μ z`, and then either the replacement fixes the value, so `z` is
+   one of its variables and stratification covers it by a constraint `X ▷? z` with `X ≺ M₀` whose
+   image in the target carries `μ z`, which kills the secret by its own clause (ii) — or by clause
+   (iii) when the node *is* `μ z`, the constraint being a fact — or the replacement moves the value,
+   so the redex is a node of it and `MguClosed.of_mgu` puts the node at `pμ` for `p` a node of the
+   redex or of `l`: a node of `l` is a node of `ℛ`, `p` the redex gives `t₀μ = lμ`, and a strict
+   node of the redex is a strict node of the value, which is the first case again. The ingredients
+   are `synRep` (the replacement as a function, it being total and deterministic),
+   `subterms_synRep_cases`, `mem_subterms_of_synRep_ne`, `eq_redex_of_matches`,
+   `varFinset_synRep_subset`, `RedexFree` with `synRep_eq_of_redexFree`, the item transports
+   `exists_xRule_of_narrowing` and `mem_ded_narrowing`, and the replay
+   `xDed_narrowing_of_redexFree` with `xLevel_le_narrowing_of_redexFree`.
+
+   **So the per-phase inequality holds with no condition at all** — `xLevelSum_le_add_of_phaseAt`:
+   `ℓ(Σ') ≤ ℓ(Σ) + (|ℛ|_st + 2·narr(Σ))·(k₀+1)` at every phase, the other four main rules and the
+   priority rules raising nothing (which is the dividend of reading `Secr` over `Φ`). The chain
+   closes: `levelDrops_le_of_termRunS_le` gives `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B`,
+   `separators_le_of_termRunS_closed` reads the separators at the input,
+   `exists_termRunS_of_stdTermStar_closed` discharges the frame and the variable bounds by the
+   bootstrap, and **`ncard_xStSys_le_closed_of_stdTermStar`** is (P):
+   `|Σ|¹_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)(P+Q+P|ℛ|_st) + σ)·|ℛ|_st` with
+   `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)`, `σ = narr(Σ₀)+c(Σ₀)+ℓ(Σ₀)+narr(Σ₀)·B`,
+   `P = (card(Φ₀)+σ+1)|ℛ|_st`, `Q = nres(Σ₀)+((σ+1)P+σ)|ℛ|_st+|ℛ|_st`. Every quantity is read at
+   the input and at `ℛ`; the only hypotheses left are the four arithmetic ones naming `B`, `σ`, `P`
+   and `Q`. **The thesis' §4.6 can state (P) as a proposition instead of a hypothesis, and the
+   remark after `prop:terminaison` can state the polynomial outright.**
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
    does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
