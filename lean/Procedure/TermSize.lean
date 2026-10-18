@@ -1195,7 +1195,7 @@ theorem ncard_xStSys_le_of_phase [Nonempty ι] (i : ι) (hR : R.Finite)
   | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
     exact ncard_xStSys_le_context₂ d hR hRmem hrules (ne_var_of_mem_xs_of_sep hoktgt.sep) hmgu
   | context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg hsuppl
-      hadded hzone hcut hlen =>
+      hadded hzone _ _ =>
     exact ncard_xStSys_le_context₁ d hR hRmem hrules (ne_var_of_mem_xs_of_sep hoktgt.sep) hmgu
 
 /-- **`lem:term_princ`'s size clause with the step's rule taken from the closure**, which is
@@ -1248,7 +1248,7 @@ theorem ncard_xStSys_le_of_phase_renClosureInj [Nonempty ι] (i : ι) (hR : R.Fi
     rw [xStRules_singleton]
     exact Nat.add_le_add_left (ncard_subterms_le_xStRules_of_mem_renClosureInj hR hRmem) _
   | @context₁ Γ₁ Γ₂ _ _ _ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame hunif
-      hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+      hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone _ _ =>
     refine le_trans (ncard_xStSys_le_context₁ (R := ({⟨τ₀, l, r⟩} : Rules S α)) d
       (Set.finite_singleton _) rfl hrules (ne_var_of_mem_xs_of_sep hoktgt.sep) hmgu) ?_
     rw [xStRules_singleton]
@@ -1793,7 +1793,7 @@ theorem xNarr_le_of_phaseAt [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finit
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
     exact le_trans htail.pre.narr (xNarr_le_of_context₂ d Ys rcp ctx' hnorm)
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
       (B := d.block₁ Ys rcp rcp' r) (xs := xs)
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
@@ -1851,7 +1851,7 @@ theorem ncard_xStSys_le_of_phaseAt_keep [Subsingleton ι] [Finite ι] [Nonempty 
     · exact absurd hx (hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
         (Finset.mem_coe.mp hpl))
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     refine ncard_xStSys_le_context₁_of_fix d hrules hunif ?_ hsupp hxs fun p hp hx => hnr ?_
     · obtain ⟨q, hq, h1, -⟩ := hr
       exact ⟨q, hq, h1⟩

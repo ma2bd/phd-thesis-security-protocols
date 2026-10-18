@@ -21,6 +21,7 @@ import Compute.SubsumeTest
 import Compute.Names
 import Compute.TermSide
 import Compute.Decide
+import Compute.Size
 import Compute.Prune
 import Compute.Leaves
 import Compute.Carry

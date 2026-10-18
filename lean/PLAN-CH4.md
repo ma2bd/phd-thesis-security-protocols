@@ -389,7 +389,10 @@ What §4.5 and §4.6 still owe, in dependency order:
   of a derivation**, each of which is a piece of work of its own — and of which **(P) asks only the
   last two** (finding 166: the reservations and the stopping condition are what the measure's drop
   is proved from, and the size count never reads them, so `prop:resume`'s first clause rests on
-  `XCtxSideOwed` and the `Discard` condition alone):
+  `XCtxSideOwed` and the `Discard` condition alone), of which the first is itself more than the
+  count uses (finding 167: `Context-1`'s two unconditional cut premises, which an enumerated phase
+  cannot always supply and which the chain never reads — the four other rules' half is proved,
+  `xTermSide_of_mainCovered₄`):
   - §4.1's **reservations** along every phase (`XPhaseResvd`, since finding 160 — stated at the
     phase's own runs, the earlier `XPhaseConv` having quantified over every priority run from the
     target and so been unsatisfiable) — the construction chooses its fresh variables and would
@@ -8982,6 +8985,43 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    finding says is that the *bound* holds of a wider class, which is exactly what makes it composable
    with the construction: the fewer conditions a bound asks of a derivation, the fewer the
    construction has to be made to carry.
+
+167. **What (P) still asks of a derivation is strictly less than `XCtxSideOwed`, and the gap is two
+   premises of `XTermSide.context₁` that an enumerated phase cannot always supply.** After
+   finding 166 the size count asks a derivation two conditions: that no phase take `Discard` as its
+   main rule, and `XCtxSideOwed` — "if the step is a `Context` step then §4.5's readings hold of
+   it". The second is where the derivations the *enumerators* make should discharge it, every
+   enumerated step having those readings (`Compute/TermSide.lean`), and the half that goes through
+   is done: a step covered by one of the four rules that add no environment rule has the readings at
+   the derivation's own step, the covering being read at the identity renaming and the reading
+   travelling back along the covering's renaming, which the closure admits
+   (`xTermSide_of_mainCovered₄`, `Compute/Size.lean`).
+
+   `Context-1` does not go through, and the reason is in the relation rather than in the step.
+   `XTermSide.context₁` carries, besides the conditional `hdisc`, two **unconditional** premises
+   about a `Discard` step out of the phase's pre-resolved system `Δ`: `hcut : XDiscardStep Δ Δ''`
+   and `hlen`, which puts that step at the block's cut. A phase whose first three components dropped
+   need not remove the rule at the cut at all — clause (3) orders the run only where the rule is
+   discardable — so there is no such step to exhibit, and the premise cannot be met. That is why the
+   *search* does not build `XTermSide.context₁` either: it goes through the cut reading
+   (`measT_lt_or_cut_context₁_renClosureInj`), where what is tested is the cut and no `Discard` step
+   is needed (`PLAN-TOOL.md`'s 6e).
+
+   **And the count does not read those two premises.** Traced by discarding them at every one of the
+   fourteen places the chain takes a `Context-1` branch apart — the size clause at a phase and its
+   closure variant, the first component, the fourth and the fifth, the third, the frame, `k₀` — the
+   whole chain compiles with both binders replaced by `_`, which is how they now stand. The frame
+   bound reads the cut where it needs one, and reads it off the step
+   (`exists_cut_frame_context₁`) rather than off the premise.
+
+   So the condition to aim for is a **weaker side relation** — `XTermSide` with `Context-1`'s two
+   cut premises dropped, which §4.5's measure proof keeps and the count does not — together with
+   the invariants `hdisc` is proved from (`XSysOk`, pre-resolvedness, `XTotStratSys`, `XParFreePub`,
+   all of which travel along a derivation) and the policy run `XStdEnum.phaseCtx₁` already carries.
+   With it, (P) and `prop:resume`'s first clause would hold of the derivations the enumerators make
+   with **no** condition on the derivation, and composing with `exists_resolved_enum` would make the
+   first clause unconditional — the thesis' claim that a satisfiable system has a small solution,
+   with nothing assumed beyond the chapter's hypotheses on `ℛ`.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

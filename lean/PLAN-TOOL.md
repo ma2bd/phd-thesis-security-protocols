@@ -1705,6 +1705,17 @@ never does. Both are properties the enumerators were built to have (6d, 6e); the
 that are *not* asked are the ones nothing has delivered yet, the reservations being a choice of
 fresh names the semantic construction has still to make.
 
+**And the enumerated derivations discharge the first for four of the five rules** (finding 167,
+`Compute/Size.lean`): a step covered by one of the four that add no environment rule has §4.5's
+readings at the derivation's own step, the covering read at the identity renaming and the reading
+carried back along the covering's renaming. `Context-1` is blocked by two premises of
+`XTermSide.context₁` that are **unconditional** where everything else about that rule is
+conditional — a `Discard` step out of the phase's pre-resolved system and its position — which a
+phase that dropped a component need not have, which is why 6e's measure lemma goes through the cut
+reading instead, and which the size count never reads. So what would discharge it is the same
+weakening finding 166 made one level up: `XTermSide` with those two premises dropped, kept by §4.5's
+measure proof and unused by the count.
+
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs
 is semantic, a minimal attack with a non-protocol subterm replaced by a constant, and bounds the

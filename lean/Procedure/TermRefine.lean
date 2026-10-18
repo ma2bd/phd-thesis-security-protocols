@@ -448,7 +448,7 @@ theorem xNmatch_lt_or_xNres_lt_of_phaseAt (i : ι) (hR : R.Finite)
       · exact Or.inr (lt_of_le_of_lt htail.pre.nres hlt)
     · exact Or.inl (lt_of_le_of_ne hnmle hnmeq)
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
       (B := d.block₁ Ys rcp rcp' r) (xs := xs)
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
@@ -533,7 +533,7 @@ theorem xNmatch_le_of_phaseAt (i : ι) (hR : R.Finite)
     exact le_trans (htail.nmatch (by omega))
       (xNmatch_le_context₂ i hR d Ys rcp ctx' hnorm (by omega))
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
       (B := d.block₁ Ys rcp rcp' r) (xs := xs)
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
@@ -583,7 +583,7 @@ theorem cCount_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S 
       hqfresh hYnew hsuppl hzone =>
     rw [hc, cCount_context₂ d Ys rcp ctx' μ xs]
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     rw [hc, cCount_context₁ d Ys rcp rcp' r μ xs]
 
 omit [Nonempty ι] in
@@ -627,7 +627,7 @@ theorem xNres_le_of_phaseAt_keep (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSyste
         (himg_of_supp_lsVars d i hs hqfresh hrules hunif) hrules hunif)
     · exact le_trans htail.pre.nres (le_of_lt hlt)
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     have hnoref := not_mem_xVars_of_not_xRefines d hrules hxs hqfresh href
     have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
       fun p hp => hsupp p fun hx => hnoref p hx hp
@@ -737,7 +737,7 @@ theorem xNres_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
           (d.mem_subterms_of_mem_pars
             (List.mem_append_left _ (List.mem_append_left _ hq))) hcase))
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     refine le_trans htail.pre.nres (le_trans (xNres_le_add_of_block_mgu
       (W := (↑l.varFinset : Set (Sigma α))) l.varFinset.finite_toSet hmgu (fun p hp => ?_)
       (fun p hp => ?_))
@@ -797,7 +797,7 @@ theorem xLevelSum_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
     exact hYnew q (List.mem_append_left _ hq)
       (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hcc)))
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     have hr' : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
         (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hr
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -852,7 +852,7 @@ theorem xLevelSum_le_add_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
     exact hYnew q (List.mem_append_left _ hq)
       (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hcc)))
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     have hr' : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
         (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hr
     refine le_trans (le_trans htail.level (xLevelSum_le_context₁ i d hr' hrules hsame hunif
@@ -997,7 +997,7 @@ theorem xKnowSize_le_of_phaseAt (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem
     rw [xKnowSize_append]
     omega
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     have hr' : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
         (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hr
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -1079,7 +1079,7 @@ theorem xKnowSize_le_succ_of_phaseAt (i : ι) {Γ Θ Δ Δ' : XSystem S α ι}
     rw [xKnowSize_append]
     omega
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone hcutstep hlen =>
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
     rw [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_append,
       xKnowSize_append, xKnowSize_block₁ d Ys rcp rcp' r] at hrun
     rw [xKnowSize_append]
@@ -1150,7 +1150,7 @@ theorem nPars_eq_of_side {i : ι} {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermSid
   | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
     exact nPars_block (par_eq_none_of_mem_block₂ d)
   | context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hsuppl hpol
-      hdisc hzone hcut hlen =>
+      hdisc hzone _ _ =>
     exact nPars_block (par_eq_none_of_mem_block₁ d)
 
 /-- **So `k₀` does not move along a phase.** -/
