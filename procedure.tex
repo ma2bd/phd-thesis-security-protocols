@@ -7958,7 +7958,39 @@ accessibles par les dérivations standard.
   s)\,|\calR|_{\st}$ avec $s = \narr(\Sigma_0) + \cfun(\Sigma_0) +
   s_\ell$, on a $|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} +
   (\narr(\Sigma_0) + (s+1)(P + Q + P|\calR|_{\st}) +
-  s)\,|\calR|_{\st}$. La preuve du lemme~\ref{lem:term_princ} montre
+  s)\,|\calR|_{\st}$.
+
+  Or $s_\ell$ se compte contre $\ell$ lui-même. Le troisième composant
+  est constant le long d'un segment ---~c'est la définition d'un
+  segment~--- de sorte qu'il ne peut croître qu'aux frontières, et
+  chaque frontière qui le fait décroître en dépense une unité; comme
+  les frontières qui ne le font pas décroître sont au plus
+  $\narr(\Sigma_0) + \cfun(\Sigma_0)$, une borne $B$ sur ce qu'une
+  seule phase ajoute à $\ell$ donne
+  \[s_\ell \leq \ell(\Sigma_0) + \bigl(\narr(\Sigma_0) +
+  \cfun(\Sigma_0)\bigr)\,B,\]
+  où $\ell(\Sigma_0) \leq \card(\Secr(\Sigma_0))\,(k_0+1) \leq
+  |\Sigma_0|^1_{\st}\,(k_0+1)$ se lit sur le système initial. Tout
+  revient donc à une question qui ne porte que sur une \emph{seule}
+  phase: combien de secrets une phase peut-elle ajouter? Les niveaux
+  ne montant pas (lemme~\ref{lem:comp_ell}), $B$ est $(k_0+1)$ fois ce
+  nombre, et les nœuds qu'une phase crée sont au plus $|\calR|_{\st}$
+  ---~c'est la dernière clause du lemme~\ref{lem:term_princ}~--- de
+  sorte qu'il suffit qu'un \emph{ancien} nœud ne devienne pas un
+  secret. Deux choses le permettent dans la définition actuelle.
+  D'abord, une règle peut entrer dans $\Phi^\calN$ sans y avoir été,
+  cas signalé dans la preuve du lemme~\ref{lem:term_princ}, et qui
+  disparaît si les témoins de $\Secr$ se lisent sur $\Phi$ plutôt que
+  sur $\Phi^\calN$. Ensuite, les sous-termes d'un motif de
+  raffinement peuvent en devenir: c'est ce que l'invariant ci-dessous
+  exclut, et c'est aussi ce qu'exclurait par construction une clause
+  de $\Secr$ lisant les enregistrements de $\sigma$ comme la
+  condition~(ii) lit déjà les contraintes de $\calC$ ---~tout nœud
+  qu'une phase crée est l'image d'un ancien nœud ou se trouve dans un
+  enregistrement qu'elle écrit, et les enregistrements sont substitués
+  le long de la dérivation sans jamais être retirés.
+
+  La preuve du lemme~\ref{lem:term_princ} montre
   qu'une règle $M' \ded r\mu$ ajoutée par \Contextb{1} n'est conservée
   par la phase de \Discard{} que si elle rend son membre droit visible à
   un niveau strictement inférieur; il suffirait donc de borner le nombre
