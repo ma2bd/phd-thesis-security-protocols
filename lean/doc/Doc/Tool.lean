@@ -42,7 +42,7 @@ It is built in layers, each one closed before the next opens:
 
 # Deciding resolvedness
 
-{docstring resolvedTest?}
+{docstring resolvedTest}
 
 # The search
 
