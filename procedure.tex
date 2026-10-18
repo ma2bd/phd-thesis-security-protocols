@@ -44,9 +44,9 @@ Les sections qui suivent ont pour but de prouver le résultat suivant:
 Comme le veut l'usage, les classes de complexité s'entendent en
 fonction de la taille des systèmes de contraintes, le système de
 réécriture étant fixé. Les bornes de complexité reposent sur une borne
-polynomiale de la taille des systèmes accessibles que la preuve de
-terminaison n'établit pas, et qui est énoncée comme hypothèse~(P) en
-tête de la section~\ref{sec:algo_NP}.
+polynomiale de la taille des systèmes accessibles, énoncée comme
+propriété~(P) en tête de la section~\ref{sec:algo_NP} et démontrée
+dans la remarque qui suit la proposition~\ref{prop:terminaison}.
 
 Grâce au théorème~\ref{th:dec_sem_symb}, on en déduira que pour une
 telle théorie équationnelle, les propriétés d'accessibilité du
@@ -8040,7 +8040,46 @@ accessibles par les dérivations standard.
   pouvant encore ajouter une règle et $|\calR|_{\st}$
   variables~--- et le polynôme ci-dessus est entièrement explicite.
 
-  La preuve du lemme~\ref{lem:term_princ} montre
+  Reste à borner $c$, et la seule frontière où $\ell$ puisse croître
+  est un pas de \Narrowing{}. Un tel pas emporte les secrets non par
+  $\sigma'$ mais par sa propre application ---~le remplacement $\{t_0
+  \mapsto r\}$ suivi de l'unificateur~--- et tout secret du système
+  d'arrivée est l'image d'un secret du système de départ, à deux
+  ensembles près: les nœuds de $\calR$ que l'unificateur instancie, en
+  nombre au plus $|\calR|_{\st}$, et les nœuds du départ que le
+  remplacement \emph{déplace}. Ces derniers contiennent $t_0$; or un
+  nœud qui contient un nœud surréductible l'est aussi ---~$\st(\calN)$
+  est clos par sous-termes et $t_0$ n'y est pas, et un terme qui
+  contient $t_0$ n'est ni clos ni réduit~--- de sorte qu'ils sont au
+  plus $\narr(\Sigma)$. Le reste est la décomposition d'un nœud de
+  $(\{t_0 \mapsto r\}t_0')\sigma'$ pour une règle $M_0 \ded t_0'$ du
+  départ, le pas n'ajoutant aucune règle et ne déplaçant aucune
+  recette: ou bien l'image d'un sous-terme \emph{strict} de $t_0'$, qui
+  est alors un secret du départ ---~sa condition~(ii) est vide sur un
+  système pré-résolu et sa condition~(iii) se lit à l'envers par le
+  rejeu, à la \emph{même} recette~--- ou bien un nœud du réduit, donc
+  de $\calR$, ou bien un nœud à l'intérieur d'un enregistrement $\mu
+  z$. Dans ce dernier cas, si le remplacement fixe $t_0'$, alors $z$
+  est une variable de $t_0'$ et la stratification la fait couvrir par
+  une contrainte $X \cded z$ avec $X \prec M_0$, dont l'image porte
+  $\mu z$: la condition~(ii) du secret tombe ---~ou sa condition~(iii)
+  quand le nœud \emph{est} $\mu z$, la contrainte étant un fait; et si
+  le remplacement déplace $t_0'$, alors $t_0$ est un nœud de $t_0'$ et
+  la clôture de l'unificateur principal met le nœud en $p\sigma'$ pour
+  $p$ nœud de $t_0$ ou de $l$ ---~un nœud de $\calR$, ou $l\sigma'$ par
+  l'unification, ou de nouveau un sous-terme strict de $t_0'$.
+
+  On peut donc prendre $c = |\calR|_{\st} + 2\,\narr(\Sigma)$, d'où
+  \[\ell(\Sigma') \leq \ell(\Sigma) + \bigl(|\calR|_{\st} +
+  2\,\narr(\Sigma)\bigr)(k_0+1)\]
+  à \emph{toute} phase, puis $s_\ell \leq \ell(\Sigma_0) +
+  \narr(\Sigma_0)\,B$ avec $B = (|\calR|_{\st} +
+  2\,\narr(\Sigma_0))(k_0+1)$. \textbf{L'hypothèse~(P) est donc
+  démontrée}, avec le polynôme explicite ci-dessus.
+
+  La route suivie à l'origine était autre. Nous la résumons, car
+  l'invariant qu'elle demande dit ce qu'est un secret, mais la borne ne
+  dépend plus de lui. La preuve du lemme~\ref{lem:term_princ} montre
   qu'une règle $M' \ded r\mu$ ajoutée par \Contextb{1} n'est conservée
   par la phase de \Discard{} que si elle rend son membre droit visible à
   un niveau strictement inférieur; il suffirait donc de borner le nombre
@@ -8095,8 +8134,8 @@ accessibles par les dérivations standard.
   l'invariant souligné: les sous-termes d'un motif de
   raffinement restent, au cours de la dérivation, déductibles par des
   recettes $\preceq M$ pour toute règle $M \ded t$ qui les mentionne.
-  La section~\ref{sec:algo_NP}, qui dépend de la borne, l'énonce
-  explicitement comme hypothèse.
+  C'est ce passage qui reste à écrire si l'on veut suivre cette route;
+  la borne, elle, est acquise par le compte ci-dessus.
 \end{rem}
 
 \section{Obtention d'un algorithme NP} \label{sec:algo_NP}
@@ -8109,9 +8148,8 @@ contraintes accessibles par une dérivation standard à partir de chaque
 système initial, et à appliquer le critère de la
 proposition~\ref{prop:syst_resolus}.
 
-Les bornes de complexité de cette section reposent sur l'hypothèse
-suivante, que la preuve de terminaison n'établit pas (voir la remarque
-suivant la proposition~\ref{prop:terminaison}):
+Les bornes de complexité de cette section reposent sur la propriété
+suivante:
 \begin{quote}
   (P)~il existe une fonction polynomiale $f$, ne dépendant que de
   $\calR$, telle que $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$
@@ -8119,18 +8157,21 @@ suivant la proposition~\ref{prop:terminaison}):
   accessible depuis $\Sigma_0$ par une dérivation standard.
 \end{quote}
 La proposition~\ref{prop:terminaison} et la remarque qui la suit
-ramènent~(P) à une seule quantité: le nombre $s_\ell$ de phases d'une
-dérivation standard qui font décroître la troisième composante $\ell$
-de la mesure. Si $s_\ell \leq g(|\Sigma_0|^1_{\st})$ pour un polynôme
-$g$, alors~(P) vaut avec le polynôme explicite donné dans cette
-remarque: en posant $s = \narr(\Sigma_0) + \cfun(\Sigma_0) +
-g(|\Sigma_0|^1_{\st})$, $P = (\card(\Phi_0) + s)\,|\calR|_{\st}$ et
+l'établissent, avec un polynôme explicite. Le compte y ramène~(P) à
+une seule quantité ---~le nombre $s_\ell$ de phases qui font décroître
+la troisième composante $\ell$ de la mesure~--- et borne celle-ci par
+$\ell(\Sigma_0) + \narr(\Sigma_0)\,B$ avec $B = (|\calR|_{\st} +
+2\,\narr(\Sigma_0))(k_0+1)$, les seules frontières où $\ell$ puisse
+croître étant les pas de \Narrowing{}. En posant $s = \narr(\Sigma_0) +
+\cfun(\Sigma_0) + \ell(\Sigma_0) + \narr(\Sigma_0)\,B$,
+$P = (\card(\Phi_0) + s)\,|\calR|_{\st}$ et
 $Q = \nres(\Sigma_0) + ((s+1)P + s)\,|\calR|_{\st}$, on a
 \[|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} + \bigl(\narr(\Sigma_0) +
 (s+1)(P + Q + P\,|\calR|_{\st}) + s\bigr)\,|\calR|_{\st},\]
 toutes les quantités du membre droit étant lues sur le système
 initial, puisque $\narr(\Sigma_0)$, $\cfun(\Sigma_0)$,
-$\card(\Phi_0)$ et $\nres(\Sigma_0)$ le sont.
+$\card(\Phi_0)$, $\nres(\Sigma_0)$ et $k_0$ le sont, et que
+$\ell(\Sigma_0) \leq |\Sigma_0|^1_{\st}\,(k_0+1)$.
 
 Toutefois, la procédure décrite ne permet pas de conclure directement
 que le problème de la S-équivalence est dans co-NP\@. En effet, on remarque
