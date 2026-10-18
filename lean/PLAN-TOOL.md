@@ -1715,9 +1715,16 @@ phase that dropped a component need not have, which is why 6e's measure lemma go
 reading instead, and which the size count never reads. So the count now reads exactly that weakening —
 `XTermSideW`, `XTermSide` with those two premises dropped, kept by §4.5's measure proof and unused
 by the count — and (P) asks `XCtxSideOwedW`, which a step covered by one of the four discharges
-outright (`xCtxSideOwedW_of_mainCovered₄`). `Context-1` waits on the covering reporting the
-derivation's own cut rather than the enumerator's, which the construction knows because it moved
-the step to the zone end (6d).
+outright (`xCtxSideOwedW_of_mainCovered₄`). `Context-1` closes **at the search's own derivation**
+rather than at the construction's: `decideFrom` walks the enumerators' outputs, so the step is the
+enumerated one, its cut is the split the reading is stated at, clause (3)'s run is at that cut and
+the discardability is `context₁Data_disc` — every phase the search takes is a phase the count reads
+(`xSizePhase_of_mainSteps₄`, `xSizePhase_of_context₁Data`). So the verdict's claim is now `GoodT`,
+one `Discard` run and then phases of `XSizePhase` (`decideSys_foundT`; `Good` and the tool's
+soundness are unchanged, through `GoodT.toGood`), and **(P) applies to the system the decision
+finds** (`ncard_xStSys_le_of_decideSys_found`). For the *construction's* derivations the case still
+waits on the covering reporting the derivation's own cut, which the construction knows because it
+moved the step to the zone end (6d).
 
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs

@@ -1991,6 +1991,16 @@ inductive XStdTermStar (R : Rules S α) (i : ι) :
     tail {Γ Δ Λ : XSystem S α ι} (h : XStdTermStar R i Γ Δ)
       (hph : XSizePhase (renClosureInj R) i Δ Λ) : XStdTermStar R i Γ Λ
 
+/-- **A phase in front of a run is a run**, which is how a search that recurses into the phase's
+end reads the derivation it walked: the claim is carried at the end and the phase is put in front
+of it. -/
+theorem XStdTermStar.head {i : ι} {Γ Δ Λ : XSystem S α ι}
+    (hph : XSizePhase (renClosureInj R) i Γ Δ) (h : XStdTermStar R i Δ Λ) :
+    XStdTermStar R i Γ Λ := by
+  induction h with
+  | refl => exact (XStdTermStar.refl Γ).tail hph
+  | tail _ hph' ih => exact ih.tail hph'
+
 /-- **Such a run extends a standard derivation**, which is the half soundness and completeness
 speak of. -/
 theorem XStdTermStar.toStdStar {i : ι} {Γ Δ Λ : XSystem S α ι}

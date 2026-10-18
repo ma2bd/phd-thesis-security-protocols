@@ -66,4 +66,57 @@ theorem xCtxSideOwedW_of_mainCovered₄ {R₀ : RuleList S α} (i : ι)
 
 end SideOfCovered
 
+/-! ## Hypothesis (P) at the system the decision finds
+
+The verdict carries its derivation as §4.6's count reads it (`decideSys_foundT`), so (P) applies to
+the system it exhibits with every quantity read at the input: the opening `Discard` run lowers them
+all and leaves `k₀` alone (`le_of_discardStar`), and the run of phases is the count's own.
+-/
+
+section Found
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
+
+/-- **(P) at the system the decision exhibits.** The four hypotheses are the arithmetic namings of
+`ncard_xStSys_le_closed_of_stdTermStar`, read at the input system and at the input's rules. -/
+theorem ncard_xStSys_le_of_decideSys_found (D : TermData R₀ F) (E : RuleList S α)
+    {hsubE : SubtermProperty E.toRules} {B σ P Q : ℕ} {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀)
+    (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
+    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
+    (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .found Λ)
+    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ₀ default) * (nPars Γ₀ + 1) ≤ B)
+    (hσ : xNarr R₀.toRules Γ₀ default + cCount Γ₀ + xLevelSum R₀.toRules Γ₀
+      + xNarr R₀.toRules Γ₀ default * B ≤ σ)
+    (hPb : (xKnowSize Γ₀ + σ + 1) * (xStRules R₀.toRules).ncard ≤ P)
+    (hQb : xNres Γ₀ + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
+      + (xStRules R₀.toRules).ncard ≤ Q) :
+    (xStSys Λ default).ncard ≤ (xStSys Γ₀ default).ncard
+      + (xNarr R₀.toRules Γ₀ default
+          + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
+        * (xStRules R₀.toRules).ncard := by
+  obtain ⟨⟨Δ₀, hd, hrun⟩, -⟩ := decideSys_foundT D E hok hav hpre htot hpf h
+  obtain ⟨hst, hnarr, hc, hl, hk, hnres, hpars⟩ :=
+    le_of_discardStar default (List.finite_toSet R₀) hok hd
+  have hmulB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Δ₀ default)
+      * (nPars Δ₀ + 1) ≤ B := by
+    refine le_trans (Nat.mul_le_mul ?_ ?_) hB
+    · exact Nat.add_le_add_left (Nat.mul_le_mul_left 2 hnarr) _
+    · exact Nat.add_le_add_right (le_of_eq hpars) 1
+  have hmulσ : xNarr R₀.toRules Δ₀ default + cCount Δ₀ + xLevelSum R₀.toRules Δ₀
+      + xNarr R₀.toRules Δ₀ default * B ≤ σ :=
+    le_trans (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hnarr (le_of_eq hc)) hl)
+      (Nat.mul_le_mul_right _ hnarr)) hσ
+  have hP' : (xKnowSize Δ₀ + σ + 1) * (xStRules R₀.toRules).ncard ≤ P :=
+    le_trans (Nat.mul_le_mul_right _ (Nat.add_le_add_right (Nat.add_le_add_right hk _) _)) hPb
+  have hQ' : xNres Δ₀ + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
+      + (xStRules R₀.toRules).ncard ≤ Q :=
+    le_trans (Nat.add_le_add_right (Nat.add_le_add_right hnres _) _) hQb
+  exact le_trans (ncard_xStSys_le_closed_of_stdTermStar default (List.finite_toSet R₀)
+    (hok.discardStar hd) hrun hmulB hmulσ hP' hQ')
+    (Nat.add_le_add hst (Nat.mul_le_mul_right _ (Nat.add_le_add_right hnarr _)))
+
+end Found
+
 end Compute

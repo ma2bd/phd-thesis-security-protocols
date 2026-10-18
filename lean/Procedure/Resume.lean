@@ -140,6 +140,56 @@ theorem ncard_xStSys_le_closed_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinit
         * (xStRules R).ncard := Nat.mul_le_mul_right _ (by omega)
   omega
 
+omit [Nonempty ι] in
+/-- **A phase's `Discard` run can be lengthened.** The four rules that do not read the phase's end
+leave the reading alone; `Context-1` reads it twice, and both survive: the clause-(3) run speaks of
+its first step (`XPolicyRun.trans`), and the conditional discardability is read at the end, so its
+hypotheses have to come **back** along the extra run — which they do by monotonicity, the three
+components not rising from the source to the phase's end nor along the extra `Discard` steps, so an
+equality at the far end sandwiches one at the near end.
+
+This is what a search that recurses into a phase's end needs: the claim it brings back is a run
+from that end, and putting the phase in front of it absorbs whatever `Discard` steps separate the
+two. -/
+theorem XSizePhase.extend (i : ι) (hR : R.Finite) {Γ Δ Δ₀ : XSystem S α ι} (hok : XSysOk Γ)
+    (h : XSizePhase (renClosureInj R) i Γ Δ) (hd : XDiscardStar Δ Δ₀) :
+    XSizePhase (renClosureInj R) i Γ Δ₀ := by
+  obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdis, hside⟩ := h
+  have hat : XTermPhaseAt R i Γ Θ Λ₁ Δ :=
+    ⟨hside, hok, hpre, hok.mainStep hstep, hrun, hres, hdis⟩
+  have hokΔ : XSysOk Δ := ((hok.mainStep hstep).preStar hrun).discardStar hdis
+  have htail : XTermPreStep R i Δ Δ₀ :=
+    xTermPreStep_of_prioStar i hR hokΔ.wf hokΔ.strat hokΔ.nps hd.toPrioStar
+  refine ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdis.trans hd, ?_⟩
+  cases hside with
+  | narrowing hRmem hmgu hnar ht₀ hsupp hrm => exact .narrowing hRmem hmgu hnar ht₀ hsupp hrm
+  | constrain hmgu hsupp => exact .constrain hmgu hsupp
+  | relate X₀ hrule hX₀ => exact .relate X₀ hrule hX₀
+  | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
+    exact .context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone
+  | @context₁ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame hunif
+      hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone =>
+    refine .context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hsuppl
+      (hpol.trans hd) (fun hn hc hl => hdisc ?_ ?_ ?_) hzone
+    · -- the first component: it does not rise to `Δ`, nor along the extra run
+      have h1 := xNarr_le_of_phaseAt i hR hat
+      have h2 := htail.pre.narr
+      rw [xNarr_renClosureInj, xNarr_renClosureInj] at hn ⊢
+      omega
+    · -- the second is unchanged by the extra run
+      have h2 := htail.pre.c
+      omega
+    · -- and the third does not rise either, once the first stands still
+      have hn' : xNarr R Δ i = xNarr R (Γ₁ ++ Γ₂) i := by
+        have h1 := xNarr_le_of_phaseAt i hR hat
+        have h2 := htail.pre.narr
+        rw [xNarr_renClosureInj, xNarr_renClosureInj] at hn
+        omega
+      have h1 := xLevelSum_le_of_phaseAt i hR hat hn'
+      have h2 := htail.level
+      rw [xLevelSum_renClosureInj, xLevelSum_renClosureInj] at hl ⊢
+      omega
+
 /-! ## `prop:resume`'s first clause, with the bound evaluated
 
 `Procedure/Criterion.lean`'s `exists_xSatBy_small_renClosureInj` is the clause with its last link

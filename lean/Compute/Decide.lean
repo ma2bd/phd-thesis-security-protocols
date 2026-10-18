@@ -1,4 +1,5 @@
 import Compute.TermSide
+import Procedure.Resume
 import Compute.LevelTest
 import Compute.SubsumeTest
 import Compute.Names
@@ -783,6 +784,54 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
   [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
 
+/-! ## The phases the search itself walks
+
+The covering is only needed where the derivation's step is a *renaming* of an enumerated one. The
+systems the **search** walks are the enumerators' own outputs, and there §4.5's readings are read
+off the step's own data with nothing to transfer — which closes the `Context-1` case too, the
+enumerator's cut being the step's own split, the clause-(3) run being at that cut and the
+discardability being `context₁Data_disc`. So every phase the search takes is a phase §4.6's count
+reads (`XSizePhase`), and (P) holds along the search's own exploration.
+-/
+
+/-- **A phase of one of the four rules that add no environment rule is one the count reads.** -/
+theorem xSizePhase_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+    (hΔ' : Δ' ∈ discardAll Δ) : XSizePhase (renClosureInj D.R) default Γ Δ' := by
+  have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
+  rw [← D.clos] at hside
+  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  exact ⟨Θ, Δ, hΓ.pre, D.clos ▸ mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ), hphase, hresΔ,
+    discardAll_sound hΔ', hside.toW⟩
+
+omit [∀ τ : S.Srt, Infinite (α τ)] in
+/-- **And a `Context-1` phase is one too**, which is the case the covering could not carry
+(`PLAN-CH4.md`'s finding 167): the step is the enumerator's own, so its cut is the split §4.5's
+reading is stated at, the clause-(3) run is at that cut (`policyAll_sound`), the position is a zone
+end (`stepContext₁Data_prem`) and the rule standing at the cut is discardable once the first and
+third components have not moved (`context₁Data_disc`) — which is exactly the conditional premise
+the reading asks for. -/
+theorem xSizePhase_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι}
+    {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ)
+    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+    (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ) :
+    XSizePhase (renClosureInj D.R) default Γ Δ' := by
+  obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
+    stepContext₁Data_prem hΘ
+  have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
+  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  have hside : XTermSideW (renClosureInj D.R) default (c₁ ++ Γ₂)
+      (xSubstFo μ (c₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' := by
+    rw [D.clos]
+    refine xTermSideW_context₁_of_rule default d hprem.hproper hprem.hR hprem.hr hprem.hrules
+      hprem.hsame hprem.hunif hprem.hsupp hprem.hxs hprem.hqfresh
+      (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))) hprem.hmgu hprem.hμfix
+      (policyAll_sound hΔ') (fun hn _ hl => ?_) hzone
+    exact (context₁Data_disc D hΓ hprem rfl hmain hphase hresΔ (policyAll_sound hΔ').1
+      (by rw [← D.clos] at hn; rwa [xNarr_renClosureInj, xNarr_renClosureInj] at hn)
+      (by rw [← D.clos] at hl; rwa [xLevelSum_renClosureInj, xLevelSum_renClosureInj] at hl)).2
+  exact ⟨_, Δ, hΓ.pre, D.clos ▸ hmain, hphase, hresΔ, (policyAll_sound hΔ').1, hside⟩
+
 /-- **The measure drops along a phase of one of the four**, the stopping condition tested at the
 pre-resolved system the pre-run reaches. -/
 theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
@@ -871,10 +920,27 @@ confluent (`resolved_of_test`), a hypothesis the search has no use for and leave
 def Good (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ Λ : XSystem S α ι) : Prop :=
   XStdStar (renClosureInj R₀.toRules) Γ Λ ∧ resolvedTest E R₀ hsubE Λ = true
 
+/-- **What the satisfiability search claims, which is more**: the derivation read as §4.6's count
+reads it — an opening run of `Discard` and then phases of `XSizePhase` — so that hypothesis (P)
+applies to the system found. The `Context-1` case is why this is the search's claim and not the
+construction's: the enumerated step's cut is the split §4.5's reading is stated at, and clause (3)'s
+run is at that cut (`xSizePhase_of_context₁Data`). -/
+def GoodT (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ Λ : XSystem S α ι) : Prop :=
+  (∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧ XStdTermStar R₀.toRules default Δ₀ Λ) ∧
+    resolvedTest E R₀ hsubE Λ = true
+
+omit [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] in
+/-- **And it is the claim above**, the run being a standard derivation. -/
+theorem GoodT.toGood {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
+    {Γ Λ : XSystem S α ι} (h : GoodT E R₀ hsubE Γ Λ) : Good E R₀ hsubE Γ Λ := by
+  obtain ⟨⟨Δ₀, hd, hrun⟩, htest⟩ := h
+  exact ⟨hrun.toStdStar (.start hd), htest⟩
+
 /-- **A verdict with its claim**, so that soundness is built where the derivation is. -/
 abbrev Ver (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ : XSystem S α ι) :
     Type :=
-  {v : Verdict S α ι // ∀ Λ : XSystem S α ι, v = .found Λ → Good E R₀ hsubE Γ Λ}
+  {v : Verdict S α ι // ∀ Λ : XSystem S α ι, v = .found Λ → GoodT E R₀ hsubE Γ Λ}
 
 variable {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
 
@@ -905,13 +971,15 @@ def Ver.silent {Γ : XSystem S α ι} (v : Verdict S α ι) (h : ∀ Λ, v ≠ .
   ⟨v, fun Λ hv => absurd hv (h Λ)⟩
 
 /-- **A verdict at the phase's end, read at the phase's start**: the derivation it claims is
-extended by the phase in front. -/
-def Ver.ofPhase {Γ Θ Δ Δ' : XSystem S α ι} (hpre : XPreResolved Γ)
-    (hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ) (hrun : XPreStar Θ Δ)
-    (hres : XPreResolved Δ) (hdis : XDiscardStar Δ Δ') (v : Ver E R₀ hsubE Δ') :
+extended by the phase in front, and whatever `Discard` steps its own opening run takes are absorbed
+into that phase's own run (`XSizePhase.extend`). -/
+def Ver.ofPhase {Γ Δ' : XSystem S α ι} (hok : XSysOk Γ)
+    (hsize : XSizePhase (renClosureInj R₀.toRules) default Γ Δ') (v : Ver E R₀ hsubE Δ') :
     Ver E R₀ hsubE Γ :=
-  ⟨v.1, fun Λ h => ⟨(XStdStar.phase (.refl Γ) hpre hstep hrun hres hdis).trans (v.2 Λ h).1,
-    (v.2 Λ h).2⟩⟩
+  ⟨v.1, fun Λ h =>
+    let ⟨⟨_, hd, hrun⟩, htest⟩ := v.2 Λ h
+    ⟨⟨Γ, .refl Γ,
+      hrun.head (hsize.extend default (List.finite_toSet R₀) hok hd)⟩, htest⟩⟩
 
 variable {F : Set (Sigma α)}
 
@@ -933,14 +1001,12 @@ def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
       else Ver.joinOver (discardAll y.1) fun z =>
         have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
-        have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1 := mainSteps_sound hΘ
-        have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
-        have hdis : XDiscardStar y.1 z.1 := discardAll_sound z.2
         have hinv : SearchInv R₀ F z.1 := hΓ.phase D hΘ y.2 z.2
         have hlt : measT D.R D.Z D.Cst z.1 default < measT D.R D.Z D.Cst Γ default :=
           measT_lt_of_mainSteps₄ D hΓ x.2 (xKnowSize_le_of_mem_mainSteps₄ x.2) y.2 z.2
             (Bool.eq_false_iff.mpr hsub)
-        Ver.ofPhase hΓ.pre hstep hrun.1 hrun.2 hdis (rec z.1 hinv hlt)
+        Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ x.2 y.2 z.2)
+          (rec z.1 hinv hlt)
 
 /-- **One end of a `Context-1` phase's `Discard` run respecting clause (3)**: the recursion at the
 system reached, the measure having dropped (`measT_lt_of_context₁Data`) — either because one of the
@@ -952,9 +1018,7 @@ def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀
     (x : {x // x ∈ stepContext₁Data R₀ Γ}) (y : {y // y ∈ preSat x.1.2.2})
     (hsub : subsumesTest Γ y.1 = false) (hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = false)
     (z : {z // z ∈ policyAll (xFrameList x.1.1).length y.1}) : Ver E R₀ hsubE Γ :=
-  Ver.ofPhase hΓ.pre
-    (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)))
-    (preSat_sound y.2).1 (preSat_sound y.2).2 (discardAll_sound (mem_discardAll_of_policyAll z.2))
+  Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_context₁Data D hΓ x.2 y.2 z.2)
     (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2
         (mem_discardAll_of_policyAll z.2))
       (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub hpol))
@@ -981,7 +1045,7 @@ def decideFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermPropert
   if hres : resolvedTest E R₀ hsubE Γ = true then
     ⟨.found Γ, fun Λ h => by
       cases h
-      exact ⟨.refl Γ, hres⟩⟩
+      exact ⟨⟨Γ, .refl Γ, .refl Γ⟩, hres⟩⟩
   else
     Ver.joinThen (phaseFour D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ')
       fun _ => phaseCtx₁ D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ'
@@ -1002,16 +1066,26 @@ def decideSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
       xTotStratSys_of_discardStar hok.wf (discardAll_sound x.2) htot,
       hpf.discardStar (discardAll_sound x.2)⟩
     have v : Ver E R₀ hsubE x.1 := decideFrom D E hsubE x.1 hinv
-    (⟨v.1, fun Λ h => ⟨(XStdStar.start (discardAll_sound x.2)).trans (v.2 Λ h).1,
-      (v.2 Λ h).2⟩⟩ : Ver E R₀ hsubE Γ₀) : Ver E R₀ hsubE Γ₀).1
+    (⟨v.1, fun Λ h =>
+      let ⟨⟨Δ₀, hd, hrun⟩, htest⟩ := v.2 Λ h
+      ⟨⟨Δ₀, (discardAll_sound x.2).trans hd, hrun⟩, htest⟩⟩ :
+        Ver E R₀ hsubE Γ₀) : Ver E R₀ hsubE Γ₀).1
 
 /-- **Soundness**: a system the decision exhibits is reached from the start by a standard
-derivation and passes the resolvedness test — the claim the verdict carries. -/
+derivation — read as §4.6's count reads it, so that (P) applies to it — and passes the resolvedness
+test, which is the claim the verdict carries. -/
+theorem decideSys_foundT (D : TermData R₀ F) (E : RuleList S α) {hsubE : SubtermProperty E.toRules}
+    {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
+    (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .found Λ) : GoodT E R₀ hsubE Γ₀ Λ :=
+  (Ver.joinOver _ _).2 Λ h
+
+/-- **And the weaker claim with it**, which is what the tool's soundness reads. -/
 theorem decideSys_found (D : TermData R₀ F) (E : RuleList S α) {hsubE : SubtermProperty E.toRules}
     {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
     (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .found Λ) : Good E R₀ hsubE Γ₀ Λ :=
-  (Ver.joinOver _ _).2 Λ h
+  (decideSys_foundT D E hok hav hpre htot hpf h).toGood
 
 end Search
 

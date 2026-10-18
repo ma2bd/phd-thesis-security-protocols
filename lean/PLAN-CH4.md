@@ -9028,7 +9028,25 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    gives outright, and the four include `Context-2`, whose reading asks nothing beyond the step and
    the position the enumerator cut at.
 
-   **What `Context-1` needs is one of two things**, and neither is deep:
+   **And `Context-1` is closed, by a third route**: not the derivation's step, but the **search's**.
+   `decideFrom` walks the enumerators' own outputs, so there the step *is* the enumerated one — its
+   cut is the split §4.5's reading is stated at, clause (3)'s run is at that cut
+   (`policyAll_sound`), the position is a zone end (`stepContext₁Data_prem`) and the rule standing
+   at the cut is discardable once the first and third components have not moved
+   (`context₁Data_disc`), which is exactly the conditional premise the reading asks for. So every
+   phase the search takes is a phase the count reads (`xSizePhase_of_mainSteps₄`,
+   `xSizePhase_of_context₁Data`, `Compute/Decide.lean`), and the search's verdict carries its
+   derivation in that form (`GoodT`, `decideSys_foundT`) — one `Discard` run and then phases — so
+   **(P) applies to the system the decision finds** (`ncard_xStSys_le_of_decideSys_found`,
+   `Compute/Size.lean`). Two small facts made the claim composable: a phase's `Discard` run can be
+   lengthened (`XSizePhase.extend`, where `Context-1`'s two readings of the phase's end survive
+   because the clause speaks of the run's first step and the conditional discardability's
+   hypotheses come back along the extra run by monotonicity), and a phase in front of a run is a
+   run (`XStdTermStar.head`).
+
+   **What the two routes below would add** is the same for the *construction's* derivations rather
+   than the search's, which is what a statement free of the enumerators would need; neither is
+   deep:
 
    * the covering reports the **derivation's own** cut, not only the enumerator's. `MainCovered₁`
      gives `(c₁, it, Θ') ∈ stepContext₁Data R₀ Δ` — the enumerator's cut, at a zone end by
