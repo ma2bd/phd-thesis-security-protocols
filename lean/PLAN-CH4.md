@@ -6881,9 +6881,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `exists_mem_of_forall₂_narrows`); and the levels themselves do not move (`xLevelsOk_narrowing`,
    `nPars_narrowing` — `nPars_of_narrows` moved upstream for it), so `maxar` and `maxpar` stay in
    their bounds, the replay being read at the one derivation a level exhibits
-   (`xVisibleAt_subst_of_one`). **One statement is left**:
-   `Secr(Θ) ⊆ synRep·μ '' Secr(Γ) ∪ T` with `T` the reduct's and the records' own nodes. With it
-   `B = (narr(Σ₀) + |ℛ|_st)·(k₀+1)` and (P) closes, since `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B` is then
+   (`xVisibleAt_subst_of_one`). The node inclusion the rest reads along is now a lemma of
+   its own (`xStSys_narrowing_subset`, extracted from the size clause and restated with the
+   canonical map): **every node a `Narrowing` leaves is the image of a node of the source, or a node
+   of `ℛ`.** That fixes the two sets to pay for: the nodes of `ℛ` (at most `|ℛ|_st`) and the source
+   nodes the replacement **moves**, which lie outside `st(𝒩)` — the normality conditions and the
+   records are redex-free, by the rule's own side condition and `prop:inv_calN` — hence in `xSt(Σ)`,
+   hence narrowable, hence at most `narr(Σ)`. **One statement is left**: a redex-free node of the
+   source whose image is a secret of the target is a secret of the source. Its clause (i) comes from
+   the node inclusion, its clause (ii) is vacuous at a pre-resolved system (a constraint's value is
+   a variable), and its clause (iii) is the replay above read backwards. With it
+   `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)` and (P) closes, `sl ≤ ℓ(Σ₀) + narr(Σ₀)·B` being then
    polynomial in the input.
 
 121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`

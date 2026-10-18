@@ -1652,9 +1652,17 @@ instantiation and rewriting never splitting a node in two.
   `xDed_narrowing_of_redexFree`, off the item transport `exists_mem_of_forall₂_narrows`); and the
   two selectors the levels are read off do not move (`xLevelsOk_narrowing`, `nPars_narrowing`), so
   `maxar` and `maxpar` stay within their bounds, the replay being read at the one derivation a level
-  exhibits (`xVisibleAt_subst_of_one`). **What is left is one statement**: the secrets of the target
-  are images of secrets of the source, up to the reduct's and the records' own nodes. With it,
-  `B = (narr(Σ₀) + |ℛ|_st)·(k₀+1)` and (P) closes.
+  exhibits (`xVisibleAt_subst_of_one`).
+* **And the node inclusion the last statement reads along is now a lemma of its own**
+  (`xStSys_narrowing_subset`, extracted from the size clause and restated with the canonical map):
+  **every node a `Narrowing` leaves is the image of a node of the source, or a node of `ℛ`.** So
+  the sets §4.6's last case pays for are read off it: the nodes of `ℛ` it adds (at most `|ℛ|_st`)
+  and the source nodes the replacement **moves** — those are in `st(𝒩)`'s complement, the normality
+  conditions and the records being redex-free (`prop:inv_calN`), hence in `xSt(Σ)`, hence narrowable,
+  hence at most `narr(Σ)` of them. **What is left is one statement**: a redex-free node of the source
+  whose image is a secret of the target is a secret of the source — its clause (i) by the node
+  inclusion, its clause (ii) vacuously at a pre-resolved system, its clause (iii) by the replay
+  above. With it, `B = (|ℛ|_st + 2·narr(Σ₀))·(k₀+1)` and (P) closes.
 * **What is left of the per-phase inequality.** `ℓ` rises only at a `Narrowing`, and that is now
   proved: `xLevelSum_le_of_phaseAt` asks only that the **first** component stand still
   (`Constrain`'s case went in with `xLevelSum_le_constrain`, off `xLevelSum_le_insert_eq` — dropping

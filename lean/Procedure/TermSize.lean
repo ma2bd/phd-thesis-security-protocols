@@ -582,13 +582,15 @@ theorem mem_flatMap_sysVals_xNorms (e : ElemRepl S α) :
   obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hit
   exact ⟨k, by simpa [XItem.sysVals] using hqit⟩
 
-/-- **`Narrowing` adds at most `st(ℛ)`-many nodes to the thesis' dag**, which is
-`lem:term_princ`'s third conclusion at the rule and at the size the thesis defines. Beside the
-narrow bound's ingredients it needs exactly one more thing, and the thesis' one-line justification
-(procedure.tex:6952–6955, marked with a query of its own) does not name it: `prop:inv_calN`, which
-keeps the records inside `st(𝒩)` and so inside the part the redex is excluded from. -/
-theorem ncard_xStSys_le_narrowing [Finite ι] [Subsingleton ι]
-    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι} (hR : R.Finite)
+/-- **Every node a `Narrowing` leaves is the image of a node of the source, or a node of `ℛ`.**
+The image is by the step's own map — the replacement followed by the unifier — and this is the
+set-level statement the size clause counts (`ncard_xStSys_le_narrowing`) and §4.6's last case reads
+the secrets along. Beside the narrow bound's ingredients it needs exactly one more thing, and the
+thesis' one-line justification (procedure.tex:6952–6955, marked with a query of its own) does not
+name it: `prop:inv_calN`, which keeps the records inside `st(𝒩)` and so inside the part the redex
+is excluded from. -/
+theorem xStSys_narrowing_subset [Finite ι] [Subsingleton ι]
+    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι}
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
     (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i)
@@ -596,16 +598,20 @@ theorem ncard_xStSys_le_narrowing [Finite ι] [Subsingleton ι]
     (hnorm : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ xStNorm Γ i)
     (hxsupp : ∀ p ∈ xs, μ p.1 p.2 ≠ Term.var p.2)
     (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
-    (xStSys (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i).ncard
-      ≤ (xStSys Γ i).ncard + (xStRules R).ncard := by
+    xStSys (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i ⊆
+      (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) ''
+        (((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ i)
+          ∪ xStRules R) := by
   classical
-  choose nar hnarf using fun w : STerm S α => Replaces.total (E := (∅ : Rules S α)) e w.2
+  have hnarf : ∀ w : STerm S α, SynReplaces e w.2 (synRep e w.2) :=
+    fun w => synReplaces_synRep e w.2
   set t₀ : STerm S α := ⟨S.resSort e.head, Term.app e.head rfl e.args⟩ with ht₀def
   set W : Set (STerm S α) :=
-    ((fun w : STerm S α => (⟨w.1, nar w⟩ : STerm S α)) '' xStSys Γ i) ∪ xStRules R with hW
+    ((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ i) ∪ xStRules R with hW
   -- the replacement fixes every node the redex does not sit inside
-  have hfix : ∀ w : STerm S α, t₀ ∉ w.2.subterms → (⟨w.1, nar w⟩ : STerm S α) = w := fun w hw => by
-    change (⟨w.1, nar w⟩ : STerm S α) = ⟨w.1, w.2⟩
+  have hfix : ∀ w : STerm S α, t₀ ∉ w.2.subterms →
+      (⟨w.1, synRep e w.2⟩ : STerm S α) = w := fun w hw => by
+    change (⟨w.1, synRep e w.2⟩ : STerm S α) = ⟨w.1, w.2⟩
     rw [Replaces.unique (hnarf w) (synReplaces_self_of_not_mem_subterms hw)]
   -- so it fixes every node of `𝒩`, the rule's side condition keeping the redex out of it …
   have hold : ∀ w ∈ xStNorm Γ i, w ∈ W := fun w hw =>
@@ -624,7 +630,7 @@ theorem ncard_xStSys_le_narrowing [Finite ι] [Subsingleton ι]
       · rcases mem_subterms_of_replaces (hall i) q hqw with ⟨p, hp, p', hrep, rfl⟩ | hc
         · refine Or.inl ⟨p, xSt_subset_xStSys Γ i
             (mem_xSt_of_mem_subterms (mem_xSt_of_mem_flatMap hw i) hp), ?_⟩
-          change (⟨p.1, nar p⟩ : STerm S α) = ⟨p.1, p'⟩
+          change (⟨p.1, synRep e p.2⟩ : STerm S α) = ⟨p.1, p'⟩
           rw [Replaces.unique (hnarf p) hrep]
         · exact Or.inr (Set.mem_biUnion hRmem (Or.inr hc))
       · exact hold q (mem_xStNorm_of_mem_subterms
@@ -663,11 +669,28 @@ theorem ncard_xStSys_le_narrowing [Finite ι] [Subsingleton ι]
     · exact ⟨w, Or.inr (Set.mem_biUnion hRmem (Or.inl hc)), rfl⟩
   have hvar : ∀ p ∈ xs, μ p.1 p.2 = Term.var p.2 →
       (⟨p.1, Term.var p.2⟩ : STerm S α) ∈ W := fun p hp hfix => absurd hfix (hxsupp p hp)
-  have hfin : W.Finite := ((xStSys_finite Γ i).image _).union (xStRules_finite hR)
   rw [xStSys_append]
-  refine le_trans (Set.ncard_le_ncard (Set.union_subset
-    (xStSys_substFo_subset_image_of_mem hsub hcl)
-    (xStSys_xRecordsFo_subset hcl hvar)) (hfin.image _)) ?_
+  exact Set.union_subset (xStSys_substFo_subset_image_of_mem hsub hcl)
+    (xStSys_xRecordsFo_subset hcl hvar)
+
+/-- **So `Narrowing` adds at most `st(ℛ)`-many nodes to the thesis' dag**, which is
+`lem:term_princ`'s third conclusion at the rule and at the size the thesis defines. -/
+theorem ncard_xStSys_le_narrowing [Finite ι] [Subsingleton ι]
+    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι} (hR : R.Finite)
+    (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i)
+    (hok : XNpsOk Γ)
+    (hnorm : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ xStNorm Γ i)
+    (hxsupp : ∀ p ∈ xs, μ p.1 p.2 ≠ Term.var p.2)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
+    (xStSys (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i).ncard
+      ≤ (xStSys Γ i).ncard + (xStRules R).ncard := by
+  classical
+  have hfin : (((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ i)
+      ∪ xStRules R).Finite := ((xStSys_finite Γ i).image _).union (xStRules_finite hR)
+  refine le_trans (Set.ncard_le_ncard
+    (xStSys_narrowing_subset hRmem hnar ht₀ hok hnorm hxsupp hmgu) (hfin.image _)) ?_
   refine le_trans (Set.ncard_image_le hfin) (le_trans (Set.ncard_union_le _ _) ?_)
   exact Nat.add_le_add_right (Set.ncard_image_le (xStSys_finite Γ i)) _
 
