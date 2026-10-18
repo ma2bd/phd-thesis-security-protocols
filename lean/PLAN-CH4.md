@@ -7785,8 +7785,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    assignment exhibited is the canonical one of the resolved system the procedure reaches, read back
    at the initial system by the encoding's reflection; its symbols are the records' and the
    constants' (`occurs_canonFrom_lv`, `eq_c_of_occurs_lv₀`), and the records' are the derivation's
-   (`xOpsFrom_of_derivation`). What is left of the clause is the **size** bound, which finding 120
-   blocks.
+   (`xOpsFrom_of_derivation`). The **size** bound was finding 120's and is now proved, so the
+   clause is assembled (`exists_xSatBy_bounded`, `Procedure/Resume.lean`).
 
    Two things the proof settles in passing. The fixed constants `c_τ` do **not** enter: `Context-1`
    puts them in a *recipe* (`M'`), never in a value, so the third disjunct the statement might have
@@ -7865,7 +7865,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    would have to be re-proved for the normality conditions and the records. So the run-level wide
    bound pays one `|ℛ|_st` per phase (`ncard_xStSys_le_of_phaseStar`) where the narrow one pays only
    for the phases that move a component (`ncard_xSt_le_of_termRun`). Its one consumer is §4.6's
-   polynomial bound, which finding 120 blocks anyway.
+   polynomial bound, and that bound is proved without the sharp form — the wide reading's one
+   `|ℛ|_st` per phase is absorbed by the polynomial, the phases being counted anyway.
 
 135. **`prop:syst_resolus`(2)'s witness `λ₁` is incomplete as displayed: it must move the test's
    first-order variables too, or Definition 4.3(i) fails at the very constraint the form keeps.**
@@ -9015,9 +9016,11 @@ Not touched, because the finding is about the encoding and the thesis' text is r
 (Lemma 4.6(ii) already makes the public parts sub-contexts), 117, 139 (follows from termination),
 147, 151, 153.
 
-What the repaired text leaves open, now stated as a hypothesis rather than hidden: (P), the
-polynomial size bound of §4.6, which neither the thesis nor the development establishes
-(finding 120).
+What the repaired text left open, stated as a hypothesis rather than hidden, was (P), the
+polynomial size bound of §4.6. It is **proved** since 18 October 2026, in the thesis (the remark
+after `prop:terminaison`, which now states it as a property) and in the development
+(`ncard_xStSys_le_closed_of_stdTermStar`), so the text carries no open hypothesis of its own beyond
+(H) — see finding 120 and the ledger rows for `8283535`, `0cfbbce`.
 
 **Definition 2.2 simplified (15 October 2026, the author's decision).** The closed-right-hand-side
 variant of the subterm property is dropped everywhere: `preliminaires.tex` defines a
