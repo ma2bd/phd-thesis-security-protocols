@@ -616,9 +616,12 @@ What is **not** done, and why.
   procedure's own derivations (layer 8); what it does not give is the count of phases, which asks
   besides that every component of §4.5's measure be bounded along the derivation — the size bounds
   `narr`, `c` and `ℓ`, the frame and the unresolved variables are read along the way, `qadd` and
-  `sar` are not yet — and then counts a strictly decreasing sequence of `ℕ⁷` inside a box. So
-  `false` still means *not found*, never *unsatisfiable*, and what is proved stays
-  `Satisfiable → ∃ depth phases, search depth phases … = true`.
+  `sar` are not yet — and then counts a strictly decreasing sequence of `ℕ⁷` inside a box. So for
+  **this** search `false` means *not found*, never *unsatisfiable*, and what is proved stays
+  `Satisfiable → ∃ depth phases, search depth phases … = true`. The decision does not wait on it:
+  layer 6's `decideFrom` recurses on the measure itself rather than on bounds, so its `unsat` is a
+  theorem about the problem (`Tool.not_sol_of_decideTool_unsat`), and a length bound would only
+  turn the bounded search into a second route to the same verdict.
 * **The `Fail` verdict.** `Fail` answers `none`, so it is a verdict rather than a step, and the
   search does not use it yet: a system where `stepFail` fires has no solution, which is the one
   negative answer available before completeness.
@@ -1168,9 +1171,10 @@ chapter's hypotheses are decided before the search runs — well-formedness (`sy
 subterm property (`subtermPropertyTest`) — and the verdict names the failing one. That `unsat` says the system has no
 solution is 6b (`Tool.not_sol_of_decideTool_unsat`).
 
-**What this does not touch.** §4.6's polynomial bound (finding 120) stays open and is not needed:
-the decision is by exhaustion of a finite space, not by a bound on it. Layer 8 below is the plan
-for it.
+**What this does not touch.** §4.6's polynomial bound (finding 120) is not needed here: the
+decision is by exhaustion of a finite space, not by a bound on it — which is why the bound could
+stay open while this layer was built, and why closing it (layer 8, done) changes nothing in the
+decision's proof.
 
 ### 7 · S-equivalence as a decision — **done** (7a–7e)
 
