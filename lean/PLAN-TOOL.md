@@ -1712,9 +1712,12 @@ carried back along the covering's renaming. `Context-1` is blocked by two premis
 `XTermSide.context₁` that are **unconditional** where everything else about that rule is
 conditional — a `Discard` step out of the phase's pre-resolved system and its position — which a
 phase that dropped a component need not have, which is why 6e's measure lemma goes through the cut
-reading instead, and which the size count never reads. So what would discharge it is the same
-weakening finding 166 made one level up: `XTermSide` with those two premises dropped, kept by §4.5's
-measure proof and unused by the count.
+reading instead, and which the size count never reads. So the count now reads exactly that weakening —
+`XTermSideW`, `XTermSide` with those two premises dropped, kept by §4.5's measure proof and unused
+by the count — and (P) asks `XCtxSideOwedW`, which a step covered by one of the four discharges
+outright (`xCtxSideOwedW_of_mainCovered₄`). `Context-1` waits on the covering reporting the
+derivation's own cut rather than the enumerator's, which the construction knows because it moved
+the step to the zone end (6d).
 
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
 Rusinowitch and Turuani (a normal attack never decomposes a term the attacker built himself); theirs

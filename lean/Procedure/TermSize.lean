@@ -1208,7 +1208,7 @@ which is all those statements ask of a rule set, the copy being the only rule th
 `ncard_subterms_le_xStRules_of_mem_renClosureInj` bounds by `|ℛ|_st`: a renaming puts no node a
 rule does not have. The other two branches never name a rule and pay nothing. -/
 theorem ncard_xStSys_le_of_phase_renClosureInj [Nonempty ι] (i : ι) (hR : R.Finite)
-    {Γ Θ Δ Δ' : XSystem S α ι} (hside : XTermSide (renClosureInj R) i Γ Θ Δ Δ') (hok : XSysOk Γ)
+    {Γ Θ Δ Δ' : XSystem S α ι} (hside : XTermSideW (renClosureInj R) i Γ Θ Δ Δ') (hok : XSysOk Γ)
     (hoktgt : XSysOk Θ) (hphase : XPreStar Θ Δ) (hdis : XDiscardStar Δ Δ') :
     (xStSys Δ' i).ncard ≤ (xStSys Γ i).ncard + (xStRules R).ncard := by
   refine le_trans (ncard_xStSys_le_of_prioStar
@@ -1247,8 +1247,8 @@ theorem ncard_xStSys_le_of_phase_renClosureInj [Nonempty ι] (i : ι) (hR : R.Fi
       (Set.finite_singleton _) rfl hrules (ne_var_of_mem_xs_of_sep hoktgt.sep) hmgu) ?_
     rw [xStRules_singleton]
     exact Nat.add_le_add_left (ncard_subterms_le_xStRules_of_mem_renClosureInj hR hRmem) _
-  | @context₁ Γ₁ Γ₂ _ _ _ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame hunif
-      hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone _ _ =>
+  | @context₁ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame hunif
+      hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone =>
     refine le_trans (ncard_xStSys_le_context₁ (R := ({⟨τ₀, l, r⟩} : Rules S α)) d
       (Set.finite_singleton _) rfl hrules (ne_var_of_mem_xs_of_sep hoktgt.sep) hmgu) ?_
     rw [xStRules_singleton]
@@ -1755,7 +1755,7 @@ def XRefines (Γ Θ : XSystem S α ι) : Prop :=
 reading the step needs. -/
 structure XTermPhaseAt (R : Rules S α) (i : ι)
     (Γ Θ Δ Δ' : XSystem S α ι) : Prop where
-  side : XTermSide (renClosureInj R) i Γ Θ Δ Δ'
+  side : XTermSideW (renClosureInj R) i Γ Θ Δ Δ'
   ok : XSysOk Γ
   pre : XPreResolved Γ
   oktgt : XSysOk Θ
@@ -1792,8 +1792,8 @@ theorem xNarr_le_of_phaseAt [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finit
       (B := d.block₂ Ys rcp ctx') (xs := xs)
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
     exact le_trans htail.pre.narr (xNarr_le_of_context₂ d Ys rcp ctx' hnorm)
-  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
+  | @context₁ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone =>
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
       (B := d.block₁ Ys rcp rcp' r) (xs := xs)
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
@@ -1850,8 +1850,8 @@ theorem ncard_xStSys_le_of_phaseAt_keep [Subsingleton ι] [Finite ι] [Nonempty 
     · exact Set.mem_biUnion (hrules q hq) hpv
     · exact absurd hx (hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
         (Finset.mem_coe.mp hpl))
-  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone _ _ =>
+  | @context₁ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone =>
     refine ncard_xStSys_le_context₁_of_fix d hrules hunif ?_ hsupp hxs fun p hp hx => hnr ?_
     · obtain ⟨q, hq, h1, -⟩ := hr
       exact ⟨q, hq, h1⟩
@@ -1945,18 +1945,20 @@ variable of the system or does not, which are exactly `XTermRunP`'s three constr
 is the relation §4.6's count is read along, and it is *weaker* than §4.5's `XStdTermPhase`: the two
 conventions that one carries — §4.1's reservations along the phase and the stopping condition — are
 what the **measure's** drop is proved from (`measT_lt_of_phase`), and the count below never reads
-them. So the phases of §4.5's own relation are phases of this one
-(`XStdTermPhase.toSizePhase`), and what (P) asks of a derivation is two conditions rather than
-four. -/
+them; the step's reading is `XTermSideW`, which drops `Context-1`'s two unconditional premises about
+a `Discard` step out of the pre-resolved system for the same reason (finding 167). So the phases of
+§4.5's own relation are phases of this one (`XStdTermPhase.toSizePhase`), and what (P) asks of a
+derivation is two conditions rather than four, the first of them weaker than `XCtxSideOwed`. -/
 def XSizePhase (R : Rules S α) (i : ι) (Δ Λ : XSystem S α ι) : Prop :=
   ∃ Θ Λ₁ : XSystem S α ι, XPreResolved Δ ∧ XMainStep R Δ Θ ∧ XPreStar Θ Λ₁ ∧
-    XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSide R i Δ Θ Λ₁ Λ
+    XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSideW R i Δ Θ Λ₁ Λ
 
-/-- **A phase of §4.5's relation is one of these**, the two conventions dropped. -/
+/-- **A phase of §4.5's relation is one of these**, the two conventions dropped and the step's
+reading weakened to what the count uses (`XTermSide.toW`, finding 167). -/
 theorem XStdTermPhase.toSizePhase {R₀ : Rules S α} {i : ι} {Δ Λ : XSystem S α ι}
     (h : XStdTermPhase R R₀ Z i Δ Λ) : XSizePhase R i Δ Λ := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdis, hside, -, -⟩ := h
-  exact ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdis, hside⟩
+  exact ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdis, hside.toW⟩
 
 /-- **Such a phase extends a standard derivation**, which is the half soundness and completeness
 speak of. -/

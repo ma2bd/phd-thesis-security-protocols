@@ -55,13 +55,15 @@ omit [Finite ι] [Nonempty ι] in
 opening run of `Discard` followed by phases of `XSizePhase`, given what the two `Context` rules owe
 and that no phase takes `Discard` as its main rule. §4.1's reservations and the stopping condition
 — the other two of the four conditions `prop:terminaison`(1) assumes — are **not** asked: they are
-what the measure's drop is proved from, and the count does not drop the measure. -/
+what the measure's drop is proved from, and the count does not drop the measure. What is asked of a
+`Context` phase is the count's own reading (`XCtxSideOwedW`), weaker than
+`prop:terminaison`(1)'s. -/
 theorem exists_sizePhases_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hsubt : SubtermProperty R)
     {Γ Λ : XSystem S α ι}
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+      XCtxSideOwedW (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (h : XStdStar (renClosureInj R) Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧ XStdTermStar R i Δ₀ Λ := by
   induction h with
@@ -69,7 +71,7 @@ theorem exists_sizePhases_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinite (α
   | @phase Δ Θ Λ₁ Λ' hstd hpre hstep hrun hres hdisc ih =>
     obtain ⟨Δ₀, hd₀, hchain⟩ := ih
     obtain ⟨hctx, hnd⟩ := hph Δ Θ Λ₁ Λ' hstd hpre hstep hrun hres hdisc
-    rcases xTermSide_or_discardStep_of_mainStep i (subtermProperty_renClosureInj hsubt) hstep
+    rcases xTermSideW_or_discardStep_of_mainStep i (subtermProperty_renClosureInj hsubt) hstep
         hctx with hside | hdstep
     · exact ⟨Δ₀, hd₀, hchain.tail ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside⟩⟩
     · exact absurd hdstep hnd
@@ -102,13 +104,15 @@ quantity read at the derivation's own starting system and at the finite `ℛ`. W
 derivation is **two** conditions, not the four `prop:terminaison`(1) asks of it: what the two
 `Context` rules owe and that no phase takes `Discard` as its main rule. §4.1's reservations and the
 stopping condition are what the measure's drop is proved from, and this count does not drop the
-measure. -/
+measure; and the condition on the `Context` rules is the count's own (`XCtxSideOwedW`), which drops
+`Context-1`'s two unconditional premises about a `Discard` step out of the phase's pre-resolved
+system — finding 167, and what `prop:terminaison`(1) asks instead is `XCtxSideOwed`. -/
 theorem ncard_xStSys_le_closed_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hR : R.Finite) (hsubt : SubtermProperty R) {B σ P Q : ℕ} {Γ Λ : XSystem S α ι}
     (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+      XCtxSideOwedW (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (h : XStdStar (renClosureInj R) Γ Λ)
     (hB : ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) ≤ B)
     (hσ : xNarr R Γ i + cCount Γ + xLevelSum R Γ + xNarr R Γ i * B ≤ σ)
@@ -174,7 +178,7 @@ theorem exists_xSatBy_bounded [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι,
       XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XCtxSideOwed (renClosureInj R) i₀ Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+      XCtxSideOwedW (renClosureInj R) i₀ Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (hB : ((xStRules R).ncard + 2 * xNarr R (ofCSystemW W Γ₀) i₀) * (nPars (ofCSystemW W Γ₀) + 1)
       ≤ B)
     (hσ : xNarr R (ofCSystemW W Γ₀) i₀ + cCount (ofCSystemW W Γ₀)

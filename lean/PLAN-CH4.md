@@ -9014,14 +9014,40 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    bound reads the cut where it needs one, and reads it off the step
    (`exists_cut_frame_context₁`) rather than off the premise.
 
-   So the condition to aim for is a **weaker side relation** — `XTermSide` with `Context-1`'s two
-   cut premises dropped, which §4.5's measure proof keeps and the count does not — together with
-   the invariants `hdisc` is proved from (`XSysOk`, pre-resolvedness, `XTotStratSys`, `XParFreePub`,
-   all of which travel along a derivation) and the policy run `XStdEnum.phaseCtx₁` already carries.
-   With it, (P) and `prop:resume`'s first clause would hold of the derivations the enumerators make
-   with **no** condition on the derivation, and composing with `exists_resolved_enum` would make the
-   first clause unconditional — the thesis' claim that a satisfiable system has a small solution,
-   with nothing assumed beyond the chapter's hypotheses on `ℛ`.
+   **So the count now reads a weaker side relation**, and (P) and `prop:resume`'s first clause ask
+   `XCtxSideOwedW` where `prop:terminaison`(1) asks `XCtxSideOwed`. `XTermSideW` is `XTermSide` with
+   `Context-1`'s two cut premises dropped — one inductive, so no proof of the count was duplicated:
+   `XTermSide.toW` converts, `XSizePhase` and `XTermPhaseAt` read the weak one, the fourteen
+   branches lost two binders they never used, and the plank
+   (`xTermSideW_or_discardStep_of_mainStep`) is the old one with the three rules that owe nothing
+   going through `toW`. The measure keeps the strong reading, which is where the two premises are
+   spent.
+
+   **And four of the five rules discharge the weak condition** (`xCtxSideOwedW_of_mainCovered₄`,
+   `Compute/Size.lean`): the condition is an implication whose conclusion a `MainCovered₄` step
+   gives outright, and the four include `Context-2`, whose reading asks nothing beyond the step and
+   the position the enumerator cut at.
+
+   **What `Context-1` needs is one of two things**, and neither is deep:
+
+   * the covering reports the **derivation's own** cut, not only the enumerator's. `MainCovered₁`
+     gives `(c₁, it, Θ') ∈ stepContext₁Data R₀ Δ` — the enumerator's cut, at a zone end by
+     `zoneCuts` — and the policy run at `(xFrameList c₁).length`, while
+     `xTermSideW_context₁_of_rule` wants the zone condition and the run at the step's own split
+     `Γ₁ ++ Γ₂ = Δ`. The two splits do coincide (the block's position in the target determines the
+     cut, and the targets agree up to a renaming fixing `Δ`'s variables), but reading that off the
+     two targets is list surgery under `xSubstFo`; the construction *knows* it instead, having
+     moved the step to the zone end (`Procedure/ContextMove.lean`, layer 6d), so the cheap route is
+     for `exists_context_step_covered` to report it;
+   * or the weak side travels along the covering's renaming, which asks for a twin of
+     `xTermSide_context₁_ren` — 162 lines whose last two premises would be dropped, so a copy
+     rather than a reuse. The other four rules go through the strong lemma and `toW`
+     (`xTermSide_of_mainCovered₄`), which is why only this one case is left.
+
+   With either, (P) and `prop:resume`'s first clause would hold of the derivations the enumerators
+   make with **no** condition on the derivation, and composing with `exists_resolved_enum` would
+   make the first clause unconditional — the thesis' claim that a satisfiable system has a small
+   solution, with nothing assumed beyond the chapter's hypotheses on `ℛ`.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

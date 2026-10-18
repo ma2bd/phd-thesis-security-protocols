@@ -52,6 +52,18 @@ theorem xTermSide_of_mainCovered₄ {R₀ : RuleList S α} (i : ι)
     xRen_eq_self_of_fix hfixσ] at h
   exact h
 
+/-- **So a covered step of one of the four discharges what the count asks of a `Context`
+phase.** `XCtxSideOwedW` is an implication whose conclusion the covering gives outright — the four
+rules include `Context-2`, whose reading asks for nothing beyond the step and the position the
+enumerator cut at — so the condition holds whether or not the step is a `Context` step. What is
+left open is `Context-1`, where the enumerated step's reading is at the enumerator's own target and
+has to travel along the covering's renaming, or else the step's own cut has to be identified with
+the enumerator's (`PLAN-CH4.md`'s finding 167). -/
+theorem xCtxSideOwedW_of_mainCovered₄ {R₀ : RuleList S α} (i : ι)
+    (hsubt : SubtermProperty R₀.toRules) {Δ Θ : XSystem S α ι} (hcov : MainCovered₄ R₀ Δ Θ)
+    (Λ₁ Λ : XSystem S α ι) : XCtxSideOwedW (renClosureInj R₀.toRules) i Δ Θ Λ₁ Λ :=
+  fun _ => (xTermSide_of_mainCovered₄ i hsubt hcov Λ₁ Λ).toW
+
 end SideOfCovered
 
 end Compute

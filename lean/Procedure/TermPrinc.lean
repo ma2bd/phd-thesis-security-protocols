@@ -757,6 +757,119 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
       XTermSide R i (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
+/-- **A main step, with what §4.6's *size count* reads of it**, which is less than `XTermSide`:
+`Context-1`'s two unconditional premises about a `Discard` step out of the phase's pre-resolved
+system — the step itself (`hcut`) and its position (`hlen`) — are dropped. The measure's drop needs
+them (`measT_lt_of_phase` spends them at the endgame); the count never reads them, and a phase whose
+first three components dropped need not have such a step at all, its `Discard` run being free where
+clause (3) does not order it. This is `PLAN-CH4.md`'s finding 167. -/
+inductive XTermSideW (R : Rules S α) (i : ι) :
+    XSystem S α ι → XSystem S α ι → XSystem S α ι → XSystem S α ι → Prop
+  | /-- **Narrowing**, with the three side conditions the rule does not state, the rewrite rule it
+    fires at and §4.1's convention on its own unifier. -/
+    narrowing {Γ Γ₁ Δ Δ' : XSystem S α ι} {e : ElemRepl S α}
+      {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+      (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+      (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)])
+      (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+      (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+      (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+        (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+          xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i)
+      (hrm : (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) ∈
+          xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i ∨
+        ClosedRed R (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α)) :
+      XTermSideW R i Γ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) Δ Δ'
+  | /-- **Constrain**, with the one reading of its unifier the first component needs and §4.1's
+    convention on it. -/
+    constrain {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+      {μ : Subst S α α} {xs : List (Sigma α)}
+      (hmgu : Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)])
+      (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+        (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+          xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i) :
+      XTermSideW R i (Γ₁ ++ XItem.eq u v :: Γ₂)
+        (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) Δ Δ'
+  | /-- **Relate**, which asks for nothing beyond the rule it fires at and its fresh variable. -/
+    relate {Γ Δ Δ' : XSystem S α ι} {τ : S.Srt} (X₀ : α τ) {M₀ : Term S α τ}
+      {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+      XTermSideW R i Γ
+        (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Δ Δ'
+  | /-- **Context-2**, with §4.1's convention on its unifier — nothing at all unless each `tᵢ` is
+    an instance of `lᵢ`, and then only that the support lies in `var(l₁,…,lₙ)` — the decomposition's
+    properness, which is what makes the `lᵢ` **strict** subterms of `l` and so terms the fourth
+    component is read over, and its block's position at the end of an arity zone. -/
+    context₂ {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+      (hproper : d.Proper)
+      {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+      {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+      {μ : Subst S α α} {xs : List (Sigma α)}
+      (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+      (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+      (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+      (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+        = Val.isubst (diag μ) (fun _ => q.2))
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+        p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+      (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+      (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+      (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
+        (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+          xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+            < xNres (Γ₁ ++ Γ₂))
+      (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+      XTermSideW R i (Γ₁ ++ Γ₂)
+        (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
+  | /-- **Context-1**, with the same three and the thesis' clause (3) on the phase's `Discard` run
+    — it removes the rule standing at the block's cut first (`hpol`), and that rule can be removed
+    once the three first components have not moved (`hdisc`) — and **without** the `Discard` step
+    out of the phase's pre-resolved system that `XTermSide` asks for unconditionally. -/
+    context₁ {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+      (d : Decomp l) (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
+      {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+      {μ : Subst S α α} {xs : List (Sigma α)}
+      (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+      (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+      (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+          (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
+      (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+      (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+      (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+        = Val.isubst (diag μ) (fun _ => q.2))
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+        p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+      (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+      (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+      (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
+        (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+          xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+            < xNres (Γ₁ ++ Γ₂))
+      (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+      (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+        xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+        ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+          Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+          ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
+      (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+      XTermSideW R i (Γ₁ ++ Γ₂)
+        (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
+omit [Nonempty ι] [Subsingleton ι] [Fintype ι] [∀ τ : S.Srt, Infinite (α τ)] in
+/-- **And a step §4.5 reads is one the count reads**, the two premises being dropped. -/
+theorem XTermSide.toW {i : ι} {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermSide R i Γ Θ Δ Δ') :
+    XTermSideW R i Γ Θ Δ Δ' := by
+  cases h with
+  | narrowing hRmem hmgu hnar ht₀ hsupp hrm => exact .narrowing hRmem hmgu hnar ht₀ hsupp hrm
+  | constrain hmgu hsupp => exact .constrain hmgu hsupp
+  | relate X₀ hrule hX₀ => exact .relate X₀ hrule hX₀
+  | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
+    exact .context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone
+  | context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hsuppl hpol
+      hdisc hzone _ _ =>
+    exact .context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hsuppl
+      hpol hdisc hzone
+
 
 /-- **`lem:term_princ`'s step side with the step's rule taken from the closure**, which is finding
 144's decoupling at the plank the whole chapter funnels through: the step fires at a *fresh copy* of
@@ -1066,6 +1179,41 @@ theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem
     (fun hinst => suppl_or_xNres_lt_context₁ i d (hmgu i) hunif hsupp hxs hrules hqfresh hr
       (hμfix i) hinst) hpol hdisc hzone hcut hlen
 
+/-- **`Context-1`'s reading at the count's own relation**, which is the constructor with the two
+cut premises dropped (finding 167): what is left is the rule, the unifier, clause (3)'s run and the
+conditional discardability — everything a phase can be asked for. -/
+theorem xTermSideW_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hmgu : ∀ j : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 j, q.2⟩ : Rule S α)))
+    (hμfix : ∀ j : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 j) →
+      ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
+    (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+      xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
+      ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+        Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
+        ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+    XTermSideW R i (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
+  XTermSideW.context₁ d hproper hR (hmgu i) hr hrules hsame hunif hsupp hxs hqfresh hYnew
+    (fun hinst => suppl_or_xNres_lt_context₁ i d (hmgu i) hunif hsupp hxs hrules hqfresh hr
+      (hμfix i) hinst) hpol hdisc hzone
+
 end SideOfContext
 
 /-! ### And the sixth rule: a phase whose main rule is `Discard`
@@ -1165,6 +1313,48 @@ theorem xTermSide_or_discardStep_of_mainStep (i : ι) (hsubt : SubtermProperty R
       hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
       hqfresh hμvars hmgu hμfix)))
   | relate X₀ hrule hX₀ => exact Or.inl (xTermSide_relate_of_rule i X₀ hrule hX₀)
+  | discard hded hN hprec => exact Or.inr (.mk hded hN hprec)
+
+/-- **What they owe the *count*, which is less.** `XTermSideW` drops `Context-1`'s two
+unconditional premises about a `Discard` step out of the phase's pre-resolved system, so this is
+the condition §4.6's size bound asks of a `Context` phase (finding 167) where
+`prop:terminaison`(1) asks `XCtxSideOwed`. A phase whose first three components dropped has no such
+`Discard` step to exhibit — clause (3) orders its run only where the rule at the cut is
+discardable — so the difference is not bookkeeping: it is the whole of what an enumerated phase
+cannot supply. -/
+def XCtxSideOwedW (R : Rules S α) (i : ι) (Δ Θ Λ₁ Λ : XSystem S α ι) : Prop :=
+  XContext₁Step R Δ Θ ∨ XContext₂Step R Δ Θ → XTermSideW R i Δ Θ Λ₁ Λ
+
+omit [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] in
+/-- **And the stronger condition implies it.** -/
+theorem XCtxSideOwed.toW {i : ι} {Δ Θ Λ₁ Λ : XSystem S α ι}
+    (h : XCtxSideOwed R i Δ Θ Λ₁ Λ) : XCtxSideOwedW R i Δ Θ Λ₁ Λ := fun hc => (h hc).toW
+
+/-- **The plank at the count's reading**: the same five cases, the three rules that owe nothing
+going through `XTermSide.toW`. -/
+theorem xTermSideW_or_discardStep_of_mainStep (i : ι) (hsubt : SubtermProperty R)
+    {Δ Θ Λ₁ Λ : XSystem S α ι} (hstep : XMainStep R Δ Θ) (hctx : XCtxSideOwedW R i Δ Θ Λ₁ Λ) :
+    XTermSideW R i Δ Θ Λ₁ Λ ∨ XDiscardStep Δ Θ := by
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars hmgu ht₀st =>
+    exact Or.inl
+      (xTermSide_narrowing_of_rule i hsubt hR hl hunif hnar hsupp hxs hnorm hmgu ht₀st).toW
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact Or.inl (xTermSide_constrain_of_rule i hunif hmgu).toW
+  | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc
+      hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars hmgu hμfix =>
+    exact Or.inl (hctx (Or.inl (XContext₁Step.mk hR d hproper hr rcp rcp' zc Ys hrules hfresh
+      hsame hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg
+      hqfo hqfresh hμvars hmgu hμfix)))
+  | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+      hμfix =>
+    exact Or.inl (hctx (Or.inr (XContext₂Step.mk hR d hproper ctx' hpub' hinst' hvars' rcp Ys
+      hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
+      hqfresh hμvars hmgu hμfix)))
+  | relate X₀ hrule hX₀ => exact Or.inl (xTermSide_relate_of_rule i X₀ hrule hX₀).toW
   | discard hded hN hprec => exact Or.inr (.mk hded hN hprec)
 
 end PhasePlank
