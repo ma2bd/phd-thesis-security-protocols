@@ -347,8 +347,44 @@ theorem canonSol_leaf_spec (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (Ru
   rw [xPars_leafSys hPeqn]
   exact hp
 
-/-- **And read at the first system's constraints, it solves the first system** — Proposition 4.12
-carried back along the derivation (`XReach.sound`), then chapter 3's reading (`sol_of_xSatBy`). -/
+/-- **It is a weak solution of the first system**, read at that system's own names: Proposition
+4.12 carries it back along the derivation (`XReach.sound`) and the encoding's reflection reads it at
+chapter 3's second-order names (`xSatBy_ofCSystem_of_W`). This is `prop:resume`(2)'s first bullet,
+`θ,λ₁ ⊨♯ Σ₁`, at the leaf the equivalence search reaches. -/
+theorem xSatBy_csRead_canonSol (hwf : sysWFTest Γ₀ = true)
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true) :
+    XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true
+      (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
+        (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+          (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
+      (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+        (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2
+      (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) := by
+  obtain ⟨hrcΛ, hsatΛ, -⟩ := canonSol_leaf_spec hwf hconf hRfree hder htest hPok hk
+  generalize (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+    (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1 = σ₀ at hrcΛ hsatΛ ⊢
+  generalize (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+    (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 = lv₀ at hsatΛ ⊢
+  have hwfS : SysWF (withTestCS (inclN Γ₀ Γ₂) Γ₀) := inclWF Γ₀ Γ₂ hwf
+  have hRE' : ∀ p ∈ renClosureInj (RuleList.toRules R₀),
+      Conv (RuleList.toRules R₀) p.lhs p.rhs :=
+    conv_of_mem_renClosureInj fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)
+  have hreach := xReach_of_derivation' hRE' (xReach_ofCSystemW hwfS) hder.toTransStar
+  have hsatx := hreach.sound _ _ hrcΛ hsatΛ.weaken
+  have hrcx : RcOk _ (encodedTest (inclN Γ₀ Γ₂) Γ₀) :=
+    RcOk.mono (by rw [xPars_eq_of_derivation' hder.toTransStar]) hrcΛ
+  exact xSatBy_ofCSystem_of_W (W := testW (inclN Γ₀ Γ₂) Γ₀)
+    (rc := csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) σ₀)
+    (fun τ x hx => (csRead_of_not_mem (hwfS.csDed_not_csPars _ hx)).symm)
+    (fun p hp => csRead_of_mem hp)
+    (fun p hp => hrcx p (by rw [encodedTest, xPars_ofCSystemW]; exact hp)) hsatx
+
+/-- **And read at the first system's constraints, it solves the first system** — the weak solution
+above, read in chapter 3's sense (`sol_of_xSatBy`). -/
 theorem sol_csRead_canonSol (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
@@ -366,24 +402,10 @@ theorem sol_csRead_canonSol (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (R
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
             (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
           (withTestCS (inclN Γ₀ Γ₂) Γ₀) p.1 p.2) := by
-  obtain ⟨hrcΛ, hsatΛ, -⟩ := canonSol_leaf_spec hwf hconf hRfree hder htest hPok hk
+  have hsatS := xSatBy_csRead_canonSol hwf hconf hRfree hder htest hPok hk
   generalize (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
-    (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1 = σ₀ at hrcΛ hsatΛ ⊢
-  generalize (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
-    (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 = lv₀ at hsatΛ ⊢
+    (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1 = σ₀ at hsatS ⊢
   have hwfS : SysWF (withTestCS (inclN Γ₀ Γ₂) Γ₀) := inclWF Γ₀ Γ₂ hwf
-  have hRE' : ∀ p ∈ renClosureInj (RuleList.toRules R₀),
-      Conv (RuleList.toRules R₀) p.lhs p.rhs :=
-    conv_of_mem_renClosureInj fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)
-  have hreach := xReach_of_derivation' hRE' (xReach_ofCSystemW hwfS) hder.toTransStar
-  have hsatx := hreach.sound _ _ hrcΛ hsatΛ.weaken
-  have hrcx : RcOk _ (encodedTest (inclN Γ₀ Γ₂) Γ₀) :=
-    RcOk.mono (by rw [xPars_eq_of_derivation' hder.toTransStar]) hrcΛ
-  have hsatS := xSatBy_ofCSystem_of_W (W := testW (inclN Γ₀ Γ₂) Γ₀)
-    (rc := csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) σ₀)
-    (fun τ x hx => (csRead_of_not_mem (hwfS.csDed_not_csPars _ hx)).symm)
-    (fun p hp => csRead_of_mem hp)
-    (fun p hp => hrcx p (by rw [encodedTest, xPars_ofCSystemW]; exact hp)) hsatx
   have hrcS : RcOk (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) σ₀)
       (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) :=
     fun p hp => csRead_of_mem (rc := σ₀) (by rwa [xPars_ofCSystem] at hp)

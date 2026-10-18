@@ -9262,9 +9262,51 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    **And what the move costs the dag** is two values: `ncard_xLvSt_retestLvPair_le` adds their two
    dags to the canonical solution's, and `ncard_subterms_xEval_le` reads a recipe in the frame at
    the cost of its own dag plus one frame value per parameter it mentions (`ncard_subterms_subst`:
-   with sharing, substitution does not multiply). What is left for the assembly at the tool is the
-   bound on those frame values — the input's published values under the solution — which is the same
-   quantity (P) already bounds, and the two recipes' own dags, which are the leaf's.
+   with sharing, substitution does not multiply).
+
+   **Which direction this serves**: finding 172 reads `prop:resume`(2) and finds that the *witness*
+   it asks for is the canonical solution **unmoved**, the equation being the datum of condition (b).
+   So the re-pointed assignment is what an alternative route would use — condition (a) in place of
+   (b) — and that route is the one that would need the two values' dags bounded, which needs the
+   recipes' own, a *second-order* quantity §4.6 never bounds. The move itself is `prop:resume`(2)'s
+   **other** direction, where it is a chapter-3 solution that is asked for and nothing is asked of
+   the dag: that direction is `exists_sol_not_sol_of_eqn` and is done.
+
+172. **What `prop:resume`(2) actually asks, and why it asks for no second-order size.** The clause
+   (procedure.tex:8232–8259) is a biconditional whose witness is a pair `(θ, λ₁)` with
+   `θ,λ₁ ⊨♯ Σ₁`, `λ₁` of polynomially bounded dag, `λ₁`'s symbols from `Σ₁` and `ℛ`, and the
+   alternative: **(a)** `θ ⊭ Σ₂`, or **(b)** the unique `λ₂` with `θ,λ₂ ⊨ Σ₂` admits `M` and `N`
+   with `M[Φ₁λ₁] =ᴱ N[Φ₁λ₁]` and `M[Φ₂λ₂] ≠ᴱ N[Φ₂λ₂]`. The two recipes of (b) are existentially
+   quantified **with no size bound**, and the bound is asked of `λ₁` alone — the first-order
+   assignment. That is why the thesis never bounds `|Σ|²_st`: the quantity is defined
+   (procedure.tex:6228) and used in the definition of `|Σ|` (6249), and **nowhere else in the
+   chapter**. Hypothesis (P) and `prop:terminaison` are first-order counts throughout.
+
+   **Each direction, and what the development has:**
+
+   * **⇐** (a witness refutes inclusion). The thesis re-points `X*, Y*` to the equation's two
+     closed sides, "du fait que les systèmes sont standard", which is `prop:syst_resolus`(2)'s
+     (T) ⇒ non-inclusion half — **done** (finding 169, `exists_sol_not_sol_of_eqn`, with the sort
+     lifting `exists_sol_not_sol_of_eqn_app`). What it produces is a chapter-3 solution, so nothing
+     is asked of its dag, and finding 171's weak-solution lemma is not needed here.
+   * **⇒** (non-inclusion gives a small witness). Completeness sends the refuting `θ₀` down to a
+     resolved leaf keeping it (`exists_resolved_enum_sol`); (P) bounds the leaf (finding 170); the
+     witness is the leaf's **canonical** solution, whose dag the bound reads
+     (`ncard_xLvSt_canonFrom_le`), whose weak-solution property at `Σ₁` is `XReach.sound` plus the
+     encoding's reflection — now factored out as `xSatBy_csRead_canonSol`, which is the clause's
+     first bullet at the tool — and whose alternative comes from the criterion's **backward** half
+     read contrapositively: `sol(Σ) ⊄ sol(Σ₂)` makes (T) true, so either `θ ⊭ Σ₂` or an equation
+     fails. At the tool that half is proved (`sol_csRead_of_test`, `Tool/Refute.lean`), and the
+     three branches of `leafIncl_eq_false` are exactly (a) and (b).
+
+   **So one thing stands between the tool and clause (2)**: the leaves of the *equivalence* search
+   carry a plain `XStdStar` (`includeTest`'s list, through `exists_sol_not_sol_of_includeTest`),
+   not a run of the phases §4.6's count reads. The bound therefore does not apply to them yet. For
+   the satisfiability decision that gap was closed by making the verdict carry its run
+   (`decideSys_foundT`, `GoodT`, finding 167); the same has to be done for the pruned leaf search
+   (`Compute/Leaves.lean`, `Compute/Carry.lean`), and it is the one piece clause (2) is waiting on
+   at the tool. At the chapter level it is instead the criterion's backward half.
+
 
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
