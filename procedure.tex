@@ -44,9 +44,9 @@ Les sections qui suivent ont pour but de prouver le résultat suivant:
 Comme le veut l'usage, les classes de complexité s'entendent en
 fonction de la taille des systèmes de contraintes, le système de
 réécriture étant fixé. Les bornes de complexité reposent sur une borne
-polynomiale de la taille des systèmes accessibles, énoncée comme
-propriété~(P) en tête de la section~\ref{sec:algo_NP} et démontrée
-dans la remarque qui suit la proposition~\ref{prop:terminaison}.
+polynomiale de la taille des systèmes accessibles
+(corollaire~\ref{cor:taille_poly}), établie par la remarque qui suit la
+proposition~\ref{prop:terminaison}.
 
 Grâce au théorème~\ref{th:dec_sem_symb}, on en déduira que pour une
 telle théorie équationnelle, les propriétés d'accessibilité du
@@ -7897,11 +7897,13 @@ accessibles par les dérivations standard.
   l'ordre lexicographique ne dit rien de leur somme.
 
   La seconde partie de la proposition, dans la forme ci-dessus, ramène
-  la question à une seule quantité: la borne polynomiale
-  $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$ équivaut à une borne
+  la question à une seule quantité: une borne polynomiale
+  $|\Sigma|^1_{\st} \leq f(|\Sigma_0|)$ équivaut à une borne
   polynomiale sur le nombre $u$ de phases raffinantes d'une dérivation
-  standard. Celle-ci reste à établir; les lemmes de cette section en
-  donnent l'étape suivante.
+  standard. C'est celle que la suite de cette remarque établit, en la
+  \emph{taille} du système initial et non en son seul nombre de nœuds du
+  premier ordre, pour la raison dite en tête de la
+  section~\ref{sec:algo_NP}.
 
   Appelons \emph{segment} une suite de phases le long de laquelle les
   trois premières composantes $\narr$, $\cfun$ et $\ell$ ne bougent
@@ -7964,7 +7966,8 @@ accessibles par les dérivations standard.
   lectures immédiates $\nmatch(\Sigma) \leq
   |\Sigma|^1_{\st}\,|\calR|_{\st}$ et $\nres(\Sigma) \leq
   |\Sigma|^1_{\st}$ n'y suffiraient pas ---~elles bornent $P$ et $Q$
-  par la taille \emph{courante}, qui est ce que (P) borne~--- mais
+  par la taille \emph{courante}, qui est précisément ce qu'il s'agit de
+  borner~--- mais
   $\nmatch(\Sigma) \leq \card(\Phi)\,|\calR|_{\st}$ ---~un couple de
   $\Nmatch$ est la valeur d'une règle d'environnement et un sous-terme
   strict de membre gauche~--- et le nombre de règles d'environnement ne
@@ -8074,8 +8077,9 @@ accessibles par les dérivations standard.
   2\,\narr(\Sigma)\bigr)(k_0+1)\]
   à \emph{toute} phase, puis $s_\ell \leq \ell(\Sigma_0) +
   \narr(\Sigma_0)\,B$ avec $B = (|\calR|_{\st} +
-  2\,\narr(\Sigma_0))(k_0+1)$. \textbf{La propriété~(P) est donc
-  démontrée}, avec le polynôme explicite ci-dessus.
+  2\,\narr(\Sigma_0))(k_0+1)$. \textbf{La borne du
+  corollaire~\ref{cor:taille_poly} est donc établie}, avec le polynôme
+  explicite qu'il énonce.
 
   La route suivie à l'origine était autre. Nous la résumons, car
   l'invariant qu'elle demande dit ce qu'est un secret, mais la borne ne
@@ -8138,6 +8142,42 @@ accessibles par les dérivations standard.
   la borne, elle, est acquise par le compte ci-dessus.
 \end{rem}
 
+\begin{cor}[Taille des systèmes accessibles]\label{cor:taille_poly}
+  Il existe une fonction polynomiale $f$, ne dépendant que de $\calR$,
+  telle que $|\Sigma|^1_{\st} \leq f(|\Sigma_0|)$ pour tout système de
+  contraintes initial $\Sigma_0$ et tout système $\Sigma$ accessible
+  depuis $\Sigma_0$ par une dérivation standard.
+
+  Explicitement, en posant $B = (|\calR|_{\st} +
+  2\,\narr(\Sigma_0))(k_0+1)$, $s = \narr(\Sigma_0) + \cfun(\Sigma_0) +
+  \ell(\Sigma_0) + \narr(\Sigma_0)\,B$, $P = (\card(\Phi_0) +
+  s)\,|\calR|_{\st}$ et $Q = \nres(\Sigma_0) + ((s+1)P +
+  s)\,|\calR|_{\st}$, on a
+  \[|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} + \bigl(\narr(\Sigma_0) +
+  (s+1)(P + Q + P\,|\calR|_{\st}) + s\bigr)\,|\calR|_{\st}.\]
+\end{cor}
+\begin{dem}
+  C'est la proposition~\ref{prop:terminaison} et la remarque qui la
+  suit: le compte y ramène la borne à une seule quantité ---~le nombre
+  $s_\ell$ de phases qui font décroître la troisième composante $\ell$
+  de la mesure~--- et borne celle-ci par $\ell(\Sigma_0) +
+  \narr(\Sigma_0)\,B$, les seules frontières où $\ell$ puisse croître
+  étant les pas de \Narrowing{}. Toutes les quantités du membre droit
+  sont lues sur le système initial, puisque $\narr(\Sigma_0)$,
+  $\cfun(\Sigma_0)$, $\card(\Phi_0)$, $\nres(\Sigma_0)$ et $k_0$ le
+  sont, et que $\ell(\Sigma_0) \leq |\Sigma_0|^1_{\st}\,(k_0+1)$.
+
+  C'est un polynôme en $|\Sigma_0|$ et non en $|\Sigma_0|^1_{\st}$, et
+  c'est pourquoi l'énoncé porte sur la taille: $\narr(\Sigma_0)$ et
+  $\nres(\Sigma_0)$ sont bien au plus $|\Sigma_0|^1_{\st}$, mais
+  $\cfun(\Sigma_0)$, $\card(\Phi_0)$ et $k_0$ comptent des \emph{items}
+  du système, que le nombre de nœuds du premier ordre ne borne pas
+  ---~deux paramètres peuvent publier la même valeur~--- là où la
+  taille les compte, $|\Sigma|$ comportant $2\card(\Phi)$ et
+  $2\card(\calC)$. Les énoncés qui en dépendent bornent de même leur
+  témoin en $|\Sigma_0|$ (proposition~\ref{prop:resume}).
+\end{dem}
+
 \section{Obtention d'un algorithme NP} \label{sec:algo_NP}
 
 Les résultats obtenus (propositions~\ref{prop:correction},
@@ -8148,30 +8188,10 @@ contraintes accessibles par une dérivation standard à partir de chaque
 système initial, et à appliquer le critère de la
 proposition~\ref{prop:syst_resolus}.
 
-Les bornes de complexité de cette section reposent sur la propriété
-suivante:
-\begin{quote}
-  (P)~il existe une fonction polynomiale $f$, ne dépendant que de
-  $\calR$, telle que $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$
-  pour tout système initial $\Sigma_0$ et tout système $\Sigma$
-  accessible depuis $\Sigma_0$ par une dérivation standard.
-\end{quote}
-La proposition~\ref{prop:terminaison} et la remarque qui la suit
-l'établissent, avec un polynôme explicite. Le compte y ramène~(P) à
-une seule quantité ---~le nombre $s_\ell$ de phases qui font décroître
-la troisième composante $\ell$ de la mesure~--- et borne celle-ci par
-$\ell(\Sigma_0) + \narr(\Sigma_0)\,B$ avec $B = (|\calR|_{\st} +
-2\,\narr(\Sigma_0))(k_0+1)$, les seules frontières où $\ell$ puisse
-croître étant les pas de \Narrowing{}. En posant $s = \narr(\Sigma_0) +
-\cfun(\Sigma_0) + \ell(\Sigma_0) + \narr(\Sigma_0)\,B$,
-$P = (\card(\Phi_0) + s)\,|\calR|_{\st}$ et
-$Q = \nres(\Sigma_0) + ((s+1)P + s)\,|\calR|_{\st}$, on a
-\[|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} + \bigl(\narr(\Sigma_0) +
-(s+1)(P + Q + P\,|\calR|_{\st}) + s\bigr)\,|\calR|_{\st},\]
-toutes les quantités du membre droit étant lues sur le système
-initial, puisque $\narr(\Sigma_0)$, $\cfun(\Sigma_0)$,
-$\card(\Phi_0)$, $\nres(\Sigma_0)$ et $k_0$ le sont, et que
-$\ell(\Sigma_0) \leq |\Sigma_0|^1_{\st}\,(k_0+1)$.
+Les bornes de complexité de cette section reposent sur la borne
+polynomiale du corollaire~\ref{cor:taille_poly}: la taille des systèmes
+accessibles par une dérivation standard est bornée par un polynôme, ne
+dépendant que de $\calR$, en la taille du système initial.
 
 Toutefois, la procédure décrite ne permet pas de conclure directement
 que le problème de la S-équivalence est dans co-NP\@. En effet, on remarque
@@ -8265,8 +8285,8 @@ chapitre dans la proposition suivante.
   alors il existe une dérivation standard allant de $\Sigma$ vers un
   système résolu $\Sigma' = \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$.% telle que $\theta_0 \models \Sigma'$.
 
-  Par la propriété~(P), on a $|\Sigma'|^1_{\st} \leq
-  f(|\Sigma|^1_{\st})$ pour une certaine fonction polynomiale $f$ ne
+  Par le corollaire~\ref{cor:taille_poly}, on a $|\Sigma'|^1_{\st} \leq
+  f(|\Sigma|)$ pour une certaine fonction polynomiale $f$ ne
   dépendant que de $\calR$. D'après la construction donnée dans la
   preuve de la proposition~\ref{prop:syst_resolus} (point~1), on en
   déduit l'existence de $\theta_1$ et $\lambda_1$ tels que
@@ -8274,7 +8294,7 @@ chapitre dans la proposition suivante.
   \[|\!\var^1(\Sigma)\,\lambda_1|_{\st} \leq
   |\!\var^1(\Sigma)\,\sigma'|_{\st} + \card(\var^1(\Sigma)) \leq
   |\Sigma'|^1_{\st} + \card(\var^1(\Sigma)) \leq
-  f(|\Sigma|^1_{\st}) + |\Sigma|\]
+  f(|\Sigma|) + |\Sigma|\]
   En effet, $\lambda_1$ coïncide avec $\sigma'$ sur les variables que
   celle-ci résout et envoie les autres sur des constantes libres: son
   graphe de sous-termes est l'image de celui de $\sigma'$, augmenté
@@ -8323,8 +8343,8 @@ chapitre dans la proposition suivante.
   \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ telle que $\theta_0 \models
   \Sigma$.
 
-  À nouveau par la propriété~(P),
-  on a $|\Sigma|^1_{\st} \leq f(|\Sigma_1|^1_{\st})$. De plus, soit
+  À nouveau par le corollaire~\ref{cor:taille_poly},
+  on a $|\Sigma|^1_{\st} \leq f(|\Sigma_1|)$. De plus, soit
   $\theta$ et $\lambda$ la solution canonique de $\Sigma$ construite
   dans la preuve de la proposition~\ref{prop:syst_resolus}
   (point~1). Comme $\theta_0 \models \Sigma$ et $\theta_0 \not\models
@@ -8335,7 +8355,7 @@ chapitre dans la proposition suivante.
   vérifient les propriétés suivantes:
   \begin{itemize}
   \item $\theta,\lambda \models \Sigma$;
-  \item $|\var^1(\Sigma_1)\,\lambda|_{\st}  \leq  f(|\Sigma_1|^1_{\st})$;
+  \item $|\var^1(\Sigma_1)\,\lambda|_{\st}  \leq  f(|\Sigma_1|)$;
   \item si $\theta \models \Sigma_2$ alors il existe une équation
     $\forall \beta.M \qded N$ dans $\Psi$ telle que
     \[ (M\lambda)[\Phi_2 \lambda_2] \neq_E (N\lambda)[\Phi_2 \lambda_2]\] où $\lambda_2$
@@ -8349,7 +8369,7 @@ chapitre dans la proposition suivante.
   $\lambda_1|_{\var^1(\Sigma_1)} = \lambda|_{\var^1(\Sigma_1)}$:
   \begin{itemize}
   \item $\theta,\lambda_1 \models^\sharp \Sigma_1$;
-  \item $|\var^1(\Sigma_1)\,\lambda_1|_{\st}  \leq  f(|\Sigma_1|^1_{\st})$;
+  \item $|\var^1(\Sigma_1)\,\lambda_1|_{\st}  \leq  f(|\Sigma_1|)$;
   \item si $\theta \models \Sigma_2$ alors il existe $M$ et $N$ tels que
     \[M[\Phi_1 \lambda_1] =_E N[\Phi_1 \lambda_1] \text{ et } M[\Phi_2
     \lambda_2] \neq_E N[\Phi_2 \lambda_2]\] où $\lambda_2$ est
