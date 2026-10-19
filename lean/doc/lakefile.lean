@@ -7,12 +7,13 @@ requires nothing of it. `lake build` at the repository root is therefore untouch
 here, and a Verso or dependency problem can only break the manual.
 -/
 
--- Verso comes from the fork rather than from `leanprover/verso`, so that a change the manual
--- needs can be carried there. The revision is upstream's `v4.34.0` tag to the commit — the fork
--- serves it, having been forked after it — and is written out because the fork carries no tags;
--- push `v4.34.0` to the fork and this reads `@ "v4.34.0"` again.
+-- Verso comes from the fork rather than from `leanprover/verso`, because the manual wants a change
+-- that is carried there: `mb/keyboard-page-navigation-v4.34.0` is upstream's `v4.34.0` tag plus the
+-- arrow-key page navigation, back-ported to this toolchain (the fork's own branches sit on
+-- v4.36.0-rc1, where Verso's HTML quasiquotation is a different syntax). Everything else in the
+-- tree is upstream's `v4.34.0` to the commit.
 require verso from git "https://github.com/ma2bd/verso"
-  @ "cad4b633e75ea769b851f12f9ca3b4f0dfcc625f"
+  @ "mb/keyboard-page-navigation-v4.34.0"
 require Preliminaires from ".."
 
 package doc where
