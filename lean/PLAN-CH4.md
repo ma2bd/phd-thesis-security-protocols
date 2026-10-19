@@ -9503,11 +9503,25 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    `Procedure/Criterion.lean` because `csRead` is defined there, and Criterion is imported by
    Inclusion and not the other way round.
 
-   What is left is the assembly, and its shape is now visible: the hinge's remaining hypotheses are
-   the freshness and avoidance conditions (`hbind`, `hfresh`, `havoid`, `hrcvars`, `hrcAt`,
-   `hoccpub`, `hocceq`), which at the tool the block arithmetic discharges and which at the
-   chapter's level are hypotheses on the test and on the pair — so the statement will carry them,
-   as the thesis' own `prop:syst_resolus`(2) carries its twenty-one.
+   **And the clause is assembled at a derivation** (`small_sol_alternative_of_derivation`,
+   `Procedure/Backward.lean`): §4.1.1's construction at the leaf gives the witness — a weak solution
+   of the initial system, its dag at most that of the system the derivation reaches plus one vertex
+   per variable read, its symbols the system's or the rules' or public constants — and the hinge
+   gives the clause's alternative *at that same witness*. Nothing in it is the tool's: the
+   derivation is any standard one from the encoding, the signature and the theory are arbitrary, and
+   what it asks beyond the chapter's hypotheses on `ℛ` are the conditions `prop:syst_resolus`(2)
+   itself puts on the test and on the pair.
+
+   One hypothesis I had expected to carry turned out to be free. The tool proves `hθ` and the
+   parameter branch of `XLinked` by arithmetic — a parameter's name is below `maxVar` and so is not
+   `testW` of anything — and that is nothing but `WFresh.fresh`, which says the range of `W` misses
+   `xVars (ofCSystem Γ₀)` outright. So the chapter-level version needs no freshness hypothesis
+   there at all; the block arithmetic was only ever a way of *computing* a `W` that is fresh.
+
+   What is left is the corollary that produces the leaf rather than taking it:
+   `exists_resolved_enum` for `Λ` and the carried assignment, which discharges `hwf`, `hsep`,
+   `hsat`, `hrcOk`, `hpars` and — through `WFresh` — `hlinked`, leaving the conditions on the test
+   and on the pair, which is where the thesis leaves them too.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

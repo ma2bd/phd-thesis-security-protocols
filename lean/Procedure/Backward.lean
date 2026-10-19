@@ -619,6 +619,69 @@ theorem not_sol_or_exists_eqn_fail {θ : Subst S α α} {V : Set (Sigma α)}
   by_contra hfail
   exact hno ⟨Zs, υ, M, N, hmem, hfail⟩
 
+/-- **§4.6's second clause at a derivation.** Put the two halves together: §4.1.1's construction at
+the leaf gives the witness — a weak solution of the initial system, its dag at most that of the
+system the derivation reaches plus one vertex per variable read, its symbols the system's or the
+rules' or public constants — and the hinge gives the clause's **alternative** at that same witness,
+either failing to solve `Σ'` or carrying an equation of the leaf that fails in its frame. Nothing
+here is the tool's: the derivation is any standard one from the encoding, the signature and the
+theory are arbitrary, and the conditions beyond the chapter's on `ℛ` are the ones
+`prop:syst_resolus`(2) itself asks of the test and of the pair. -/
+theorem small_sol_alternative_of_derivation [Nonempty S.Srt] [Finite ι] [Nonempty ι]
+    {R' : Rules S α} {W : ∀ υ : S.Srt, α υ → α υ} {Γ₀ Γ' : CSystem S α ι} {Λ : XSystem S α ι}
+    {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ} {θ : Subst S α α}
+    {V : Set (Sigma α)}
+    (hclo : R' ⊆ renClosure R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hW : WFresh W Γ₀) (hwf₀ : SysWF Γ₀)
+    (hder : XStdStar R' (ofCSystemW W Γ₀) Λ) (hres : XResolved E R' Λ)
+    (hc : FreshConsts E Λ) (i₀ : ι) (hwf : XSysWF Λ)
+    (hsep : ∀ p ∈ xValVars Λ, p ∉ xIntro Λ) (hsat : XSatBy E R' weak rc lv Λ)
+    (hrcOk : RcOk rc Λ)
+    (hrcvars : ∀ p ∈ xDed Λ, ∀ q ∈ (rc p.1 p.2).varFinset, q ∈ csPars Γ' ∨ q ∉ csBound Γ')
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
+    (hlinked : XLinked V θ rc Λ)
+    (hwf' : SysWF Γ') (hpos : PositiveSys Γ') (hpars : xPars Λ ⊆ csPars Γ')
+    (hbind : ∀ Zs ∈ xBinders Λ, ∀ z ∈ Zs, z ∉ csBound Γ')
+    (hfresh : ∀ Zs ∈ xBinders (xSubstSo rc Λ),
+      FrameFresh (ofCSystem Γ') (fo (csRead W Γ' rc) Γ') Zs)
+    (hoccpub : ∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ), Item.pub w t ∈ Γ' → ∀ i : ι,
+      ¬ OccursAny (Replaced hc.backSo) (t i))
+    (hocceq : ∀ (υ : S.Srt) (u v : Val S α ι υ), Item.eq u v ∈ Γ' → ∀ i : ι,
+      ¬ OccursAny (Replaced hc.backSo) (u i) ∧ ¬ OccursAny (Replaced hc.backSo) (v i))
+    (hrcAt : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+        ∀ p ∈ (rc υ (W υ z)).varFinset, p ∈ csPars Γ₁ ∨ p ∉ csBound Γ')
+    (hrecθ : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → Recipe Γ₁ (θ υ (W υ z)))
+    (hWdom : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+        (⟨υ, W υ z⟩ : Sigma α) ∈ xSoVars Λ ∧ (⟨υ, W υ z⟩ : Sigma α) ∈ V)
+    (hnot : ¬ Sol E Γ' (csRead W Γ' θ)) :
+    XSatBy E R' true (csRead W Γ₀ (canonFrom hc.rc₀ hc.lv₀ Λ).1)
+        (canonFrom hc.rc₀ hc.lv₀ Λ).2 (ofCSystem Γ₀) ∧
+      (∀ U : Set (Sigma α), U.Finite → ∀ i : ι,
+        (xLvSt (canonFrom hc.rc₀ hc.lv₀ Λ).2 U i).ncard ≤ (xStSys Λ i).ncard + U.ncard) ∧
+      (∀ f : S.Op,
+        (∃ (υ : S.Srt) (x : α υ) (i : ι), Occurs f ((canonFrom hc.rc₀ hc.lv₀ Λ).2 υ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      (¬ Sol E Γ' (csRead W Γ' (canonFrom hc.rc₀ hc.lv₀ Λ).1) ∨
+        ∃ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+          (XItem.eqn Zs M N : XItem S α ι) ∈ Λ ∧
+          ¬ Val.Eqv E
+            (dsubst (fo (csRead W Γ' (canonFrom hc.rc₀ hc.lv₀ Λ).1) Γ')
+              (M.subst (canonFrom hc.rc₀ hc.lv₀ Λ).1))
+            (dsubst (fo (csRead W Γ' (canonFrom hc.rc₀ hc.lv₀ Λ).1) Γ')
+              (N.subst (canonFrom hc.rc₀ hc.lv₀ Λ).1))) := by
+  obtain ⟨-, hsatness, hsym, hbound⟩ :=
+    xSatBy_csRead_canonFrom_of_derivation hclo hRE hRfree hW hwf₀ hder hres hc
+  exact ⟨hsatness, hbound, hsym,
+    not_sol_or_exists_eqn_fail hc i₀ hwf hsep hsat hrcOk hrcvars havoid hlinked hwf' hpos hpars
+      hbind hfresh hoccpub hocceq hrcAt hrecθ hWdom hnot⟩
+
 end Transport
 
 end Procedure
