@@ -876,6 +876,20 @@ image is an instance of a node of the problem (`MguClosed.of_mgu`), and the symb
 (`Mgu.eqnOccursOp_of_occurs`).
 -/
 
+/-- **A sub-problem without a unifier forces the whole without one.** Adding equations can only
+make a unification problem harder, so failure on a sublist is failure outright. This is what lets an
+enumerator prune a *partial* choice: the `Context` rules branch on a choice of environment rule per
+hole, and the product is `card(Φ)` to the power of the number of holes, where today every
+combination is built and only then unified (`context₂At`, `context₁AtData`). Testing one hole's own
+equation as the product grows cuts the branch at the first hole that cannot match. -/
+theorem unify_fail_of_subset {sub whole : Eqns S α} (hsub : ∀ e ∈ sub, e ∈ whole)
+    (h : unify sub [] = .fail) : unify whole [] = .fail := by
+  cases hw : unify whole [] with
+  | fail => rfl
+  | success σ =>
+    refine absurd ⟨fun e he => (unify_mgu hw).unifies e (hsub e he), solves_nil _⟩
+      (unify_fail sub [] h (Assoc.toSubst σ))
+
 /-- **No step invents a variable**: whatever the answer mentions, in a domain or in an image, is a
 variable of the problem or one the records it started from already mentioned. -/
 theorem unify_vars : ∀ (eqs : Eqns S α) (acc : Assoc S α), ∀ σ : Assoc S α,

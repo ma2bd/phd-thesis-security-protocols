@@ -889,7 +889,8 @@ theorem stepContext₂_names {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
   obtain ⟨ctx', -, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨cs, hcs, h⟩ := h
-  have hknow : ∀ c' ∈ cs, XItem.know c'.2.1 c'.2.2 ∈ c.1 ++ c.2 := hΓ ▸ mem_choiceList_know hcs
+  have hknow : ∀ c' ∈ cs, XItem.know c'.2.1 c'.2.2 ∈ c.1 ++ c.2 :=
+    hΓ ▸ mem_choiceList_know (mem_choiceList_of_mem_choiceListU hcs)
   rw [hΓ]
   cases hu : unify (ctxMatch cs d.ls) [] with
   | fail => rw [context₂At_fail hu] at h; exact absurd h (by simp)

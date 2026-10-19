@@ -1394,7 +1394,8 @@ theorem stepContext₂_data {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
         context₂Prem_of_ok
           (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
             (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1))
-          (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx) (by rw [← hΓ]; exact hcs) hu
+          (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx)
+            (by rw [← hΓ]; exact mem_choiceList_of_mem_choiceListU hcs) hu
           htests⟩
 
 /-- **A `Context-1` step the enumerator lists with its data, as that data**: the cut is the first
@@ -1435,7 +1436,8 @@ theorem stepContext₁Data_data {R₀ : RuleList S α} {Γ c₁ Δ : XSystem S �
       exact ⟨c.2, p.1, _, _, d, cs, σ, hΓ, hzone, hd, hu, rfl,
         context₁Prem_of_ok
           (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
-            (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1)) (by rw [← hΓ]; exact hcs) hu
+            (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1))
+              (by rw [← hΓ]; exact mem_choiceList_of_mem_choiceListU hcs) hu
           htests⟩
 
 /-- **`Context-2` replays.** -/

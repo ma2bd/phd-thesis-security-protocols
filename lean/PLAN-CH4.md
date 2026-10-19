@@ -9767,6 +9767,45 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    goes stale at the next insertion; a label does not, and the Lean docstrings had been citing
    labels all along.
 
+183. **The `Context` enumerators prune their choices, and it buys nothing measurable — because I
+   optimised a factor that was not the bottleneck.** The two `Context` rules are about 90% of the
+   search's branching (`--stats` on `examples/decrypt.txt`: 9 of 12 main steps at level 0, 42 of 50
+   at level 1), and their enumeration is a product
+
+       zoneCuts × ℛ × decompList(l) × ctxList(r) × choiceList Γ d.ls
+
+   whose last factor is a choice of environment rule **per hole**, so `card(Φ)` to the power of the
+   number of holes — and `card(Φ)` grows along a derivation, `Context-1` adding rules. That reading
+   said the product should dominate, and `context₂At`/`context₁AtData` build every combination
+   before unifying it and discarding the failures.
+
+   **The pruning is in and it is sound.** `unify_fail_of_subset` (`Compute/Unify.lean`) says a
+   sub-problem without a unifier forces the whole without one, which is what licenses killing a
+   partial choice; `choiceListU` tests each hole's own equation as the product grows
+   (`holeUnifies`); and the enumerators lose nothing, since a choice whose whole problem unifies
+   survives every per-hole test (`mem_choiceListU_of_unify`, which needs `Decomp.nodup` — the holes
+   are listed once each — and gets its unifier from the covering theorems' own `hu'`). Eight call
+   sites compose with `mem_choiceList_of_mem_choiceListU` or supply that witness.
+
+   **And it does not help.** `handshake` 50 s → 49 s, `guessing` 126 s → 123 s, which is noise. The
+   factors, measured at `decrypt`'s first system rather than assumed:
+
+       cuts 5, decomps 3, ctxs 1, ls-sizes [1, 1, 0], choices [2, 2, 1], pruned [0, 1, 1]
+
+   The pruning works — the choice factor drops from 5 to 2 — but **the decompositions have at most
+   one non-variable hole**, so `card(Φ)` to the power of the holes was never more than `card(Φ)`,
+   and the product it governs is tiny beside `cuts × decomps`. The step counts `--stats` reports are
+   unchanged, as they must be: pruning removes only combinations `context₂At` was going to reject.
+
+   So the gain is strictly less work per step and nothing else, and the lesson is the order of
+   operations: I had the measuring tool (`--stats`) and the factors were two `#eval`s away, and I
+   wrote the proof first anyway. Where the time actually goes is still unmeasured — the candidates
+   are the per-step work (the unifier, `Context₂Ok`, building the substituted system) and the
+   oracle, multiplied over the systems the search visits, and `cuts × decomps` rather than the
+   choices. The pruning stays, being proved and free at run time, and `unify_fail_of_subset` is
+   what a stronger version would rest on: testing the *accumulated* problem rather than each hole's
+   own would catch the cross-hole conflicts that a per-hole test cannot see.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

@@ -186,7 +186,8 @@ theorem stepContext₂_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
   obtain ⟨σ, rfl, hprem⟩ := context₂At_prem
     (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
       (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1))
-    (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx) (by rw [← hΓ]; exact hcs) h
+    (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx)
+      (by rw [← hΓ]; exact mem_choiceList_of_mem_choiceListU hcs) h
   exact ⟨c.1, c.2, p.1, _, _, d, ctx', _, _, _, _, _, hΓ, hzone, rfl, hprem⟩
 
 /-- **And its reading**, which is the bundle's with the cut. -/
@@ -249,7 +250,8 @@ theorem stepContext₁Data_prem {R₀ : RuleList S α} {Γ c₁ Δ : XSystem S �
   obtain ⟨cs, hcs, h⟩ := h
   obtain ⟨σ, rfl, rfl, rfl, hprem⟩ := context₁AtData_prem
     (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
-      (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1)) (by rw [← hΓ]; exact hcs) h
+      (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1))
+      (by rw [← hΓ]; exact mem_choiceList_of_mem_choiceListU hcs) h
   exact ⟨c.2, p.1, _, _, d, _, _, _, _, _, _, _, hΓ, hzone, rfl, rfl, hprem⟩
 end Context
 

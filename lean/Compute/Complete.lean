@@ -1366,7 +1366,9 @@ theorem mainCovered_context₂ {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S �
   -- the enumerator makes the step at the renamed datum
   have hmem := mem_stepContext₂_of_mem_context₂At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α))
     (xRen_append ρ₀ Γ₁ Γ₂) (zone_xRen hinv₀ hzone) hq hlχ hdmem
-    hctxmem hcs (context₂At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
+    hctxmem (mem_choiceListU_of_unify
+      (List.nodup_append.mp (List.nodup_append.mp (d.ren hinvχ).nodup).1).1 hcs
+      (by rw [hu']; simp)) (context₂At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
       (Decomp.proper_ren hinvχ hproper) hvars'' hleg'' hcovls'' hxsfresh'' himgsol''
       hqfo'' hqfresh'' hμ'' hμfix'')
   refine ⟨_, mem_mainSteps₄_of_context₂ hmem, ?_⟩
@@ -1792,7 +1794,9 @@ theorem mainCovered_context₁ {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S �
   -- the enumerator makes the step at the renamed datum, at the renamed cut
   obtain ⟨it, hmem⟩ := exists_mem_stepContext₁Data_of_mem_context₁At'
     (p := (⟨τ₀, l₀, r₀⟩ : Rule S α)) (xRen_append ρ₀ Γ₁ Γ₂) (zone_xRen hinv₀ hzone) hq hlχ hdmem
-    hcs (by
+    (mem_choiceListU_of_unify
+      (List.nodup_append.mp (List.nodup_append.mp (d.ren hinvχ).nodup).1).1 hcs
+      (by rw [hu']; simp)) (by
       rw [← hrχ]
       exact context₁At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
         (Decomp.proper_ren hinvχ hproper) hr' hzpub' hleg'' hcovls'' hxsfresh'' himgsol''

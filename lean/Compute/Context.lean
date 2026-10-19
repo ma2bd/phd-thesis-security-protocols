@@ -369,6 +369,99 @@ def ctxMatch (cs : List (HoleRule S α ι)) (ls : List (Sigma (Hole S α))) : Eq
 /-- Whether the matching problem has an answer, which is `hμfix`'s hypothesis. -/
 def ctxMatches (eqs : Eqns S α) : Bool := (matchEqns (Eqns.measure eqs + 1) eqs []).isSome
 
+/-- **Whether a hole's own equation can be unified at all**: the one-equation problem the hole `q`
+poses against the value of the rule chosen for it. -/
+def holeUnifies (q : Sigma (Hole S α)) (v : Term S α q.1 × Val S α ι q.1) : Bool :=
+  ! (unify [⟨q.1, q.2, v.2 (default : ι)⟩] ([] : Assoc S α)).isFail
+
+/-- **The choices, pruned hole by hole.** `choiceList` is a product over the holes, so it is
+`card(Φ)` to the power of their number, and `context₂At`/`context₁AtData` then unify each
+combination and discard the ones that fail — every combination built, most thrown away. Here a hole
+whose own equation has no unifier kills its branch at once, which is sound because a sub-problem
+without a unifier forces the whole without one (`unify_fail_of_subset`): the enumerators keep
+exactly what they kept (`mem_choiceList_of_mem_choiceListU`, `mem_choiceListU_of_unify`). -/
+def choiceListU (Γ : XSystem S α ι) : List (Sigma (Hole S α)) → List (List (HoleRule S α ι))
+  | [] => [[]]
+  | q :: qs => (knowList q.1 Γ).flatMap fun v =>
+      if holeUnifies q v then
+        (choiceListU Γ qs).map fun cs => (⟨q, v⟩ : HoleRule S α ι) :: cs
+      else []
+
+/-- **Pruning only removes.** -/
+theorem mem_choiceList_of_mem_choiceListU {Γ : XSystem S α ι} :
+    ∀ {qs : List (Sigma (Hole S α))} {cs : List (HoleRule S α ι)},
+    cs ∈ choiceListU Γ qs → cs ∈ choiceList Γ qs
+  | [], cs, h => by rw [choiceListU] at h; rw [choiceList]; exact h
+  | q :: qs, cs, h => by
+    rw [choiceListU, List.mem_flatMap] at h
+    obtain ⟨v, hv, h⟩ := h
+    rw [choiceList, List.mem_flatMap]
+    refine ⟨v, hv, ?_⟩
+    split at h
+    · obtain ⟨cs', hcs', rfl⟩ := List.mem_map.mp h
+      exact List.mem_map.mpr ⟨cs', mem_choiceList_of_mem_choiceListU hcs', rfl⟩
+    · exact absurd h (by simp)
+
+omit [Inhabited ι] in
+/-- A lookup past a head that is a different hole. -/
+theorem lookupHole_cons_of_ne {q q' : Sigma (Hole S α)} {v : Term S α q.1 × Val S α ι q.1}
+    {cs : List (HoleRule S α ι)} (h : q ≠ q') :
+    lookupHole ((⟨q, v⟩ : HoleRule S α ι) :: cs) q' = lookupHole cs q' := by
+  rw [lookupHole]
+  split
+  · rename_i hc; exact absurd hc h
+  · rfl
+
+/-- **And it removes nothing the enumerators keep**: a choice whose whole problem has a unifier
+survives every one of the per-hole tests, the holes being listed once each (`Decomp.nodup`). -/
+theorem mem_choiceListU_of_unify {Γ : XSystem S α ι} :
+    ∀ {qs : List (Sigma (Hole S α))} {cs : List (HoleRule S α ι)}, qs.Nodup →
+    cs ∈ choiceList Γ qs → unify (ctxMatch cs qs) ([] : Assoc S α) ≠ .fail →
+    cs ∈ choiceListU Γ qs
+  | [], cs, _, h, _ => by rw [choiceList] at h; rw [choiceListU]; exact h
+  | q :: qs, cs, hnd, h, hne => by
+    rw [choiceList, List.mem_flatMap] at h
+    obtain ⟨v, hv, h⟩ := h
+    obtain ⟨cs', hcs', rfl⟩ := List.mem_map.mp h
+    have hhead : tvOf ((⟨q, v⟩ : HoleRule S α ι) :: cs') q.1 q.2 = v.2 :=
+      tvOf_of_lookup (by
+        rw [lookupHole]
+        split
+        · rfl
+        · rename_i hc; exact absurd rfl hc)
+    have hsplit : ctxMatch ((⟨q, v⟩ : HoleRule S α ι) :: cs') (q :: qs)
+        = (⟨q.1, q.2, v.2 (default : ι)⟩ : (τ : S.Srt) × Term S α τ × Term S α τ) ::
+          ctxMatch ((⟨q, v⟩ : HoleRule S α ι) :: cs') qs := by
+      rw [ctxMatch, List.map_cons, ctxMatch, hhead]
+    have htail : ctxMatch ((⟨q, v⟩ : HoleRule S α ι) :: cs') qs = ctxMatch cs' qs :=
+      List.map_congr_left fun q' hq' => by
+        rw [tvOf, tvOf,
+          lookupHole_cons_of_ne (fun hc => (List.nodup_cons.mp hnd).1 (by rw [hc]; exact hq'))]
+    rw [choiceListU, List.mem_flatMap]
+    refine ⟨v, hv, ?_⟩
+    have hnf : unify [(⟨q.1, q.2, v.2 (default : ι)⟩ : (τ : S.Srt) × Term S α τ × Term S α τ)]
+        ([] : Assoc S α) ≠ .fail := by
+      intro hfail
+      refine hne (unify_fail_of_subset ?_ hfail)
+      intro e he
+      rw [List.mem_singleton] at he
+      rw [hsplit, he]
+      exact List.mem_cons_self ..
+    have hq : holeUnifies q v = true := by
+      rw [holeUnifies]
+      cases h' : unify [(⟨q.1, q.2, v.2 (default : ι)⟩ : (τ : S.Srt) × Term S α τ × Term S α τ)]
+          ([] : Assoc S α) with
+      | fail => exact absurd h' hnf
+      | success _ => simp [Answer.isFail]
+    simp only [hq, ite_true]
+    refine List.mem_map.mpr ⟨cs', mem_choiceListU_of_unify (List.nodup_cons.mp hnd).2 hcs' ?_, rfl⟩
+    rw [← htail]
+    intro hfail
+    refine hne (unify_fail_of_subset ?_ hfail)
+    intro e he
+    rw [hsplit]
+    exact List.mem_cons_of_mem _ he
+
 /-- **What the problem's variables are**: the holes' own and their values'. -/
 theorem mem_eqnVars_ctxMatch [Subsingleton ι] {cs : List (HoleRule S α ι)} :
     ∀ {ls : List (Sigma (Hole S α))} {p : Sigma α}, p ∈ eqnVars (ctxMatch cs ls) →
@@ -801,7 +894,7 @@ def stepContext₂ (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem
     R₀.flatMap fun p =>
       (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
         (ctxList (p.2.2.subst (ruleRen Γ p.2.1))).flatMap fun ctx' =>
-          (choiceList Γ d.ls).flatMap fun cs => context₂At c.1 c.2 d ctx' cs
+          (choiceListU Γ d.ls).flatMap fun cs => context₂At c.1 c.2 d ctx' cs
 
 /-- **And the enumerator's list contains the step**, at the cut, the rule, the decomposition, the
 cut of the right-hand side and the choice the step names — the four lists being complete
@@ -812,7 +905,7 @@ theorem mem_stepContext₂_of_mem_context₂At {R₀ : RuleList S α}
     {d : Decomp (p.2.1.subst (ruleRen Γ p.2.1))}
     (hd : d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)))
     {ctx' : Term S (Hole S α) p.1} (hctx : ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)))
-    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceListU Γ d.ls) {Δ : XSystem S α ι}
     (h : Δ ∈ context₂At Γ₁ Γ₂ d ctx' cs) : Δ ∈ stepContext₂ R₀ Γ :=
   List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
     List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
@@ -827,7 +920,7 @@ theorem mem_stepContext₂_of_mem_context₂At' {R₀ : RuleList S α}
     {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
     (hd : d ∈ decompList L)
     {ctx' : Term S (Hole S α) p.1} (hctx : ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)))
-    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceListU Γ d.ls) {Δ : XSystem S α ι}
     (h : Δ ∈ context₂At Γ₁ Γ₂ d ctx' cs) : Δ ∈ stepContext₂ R₀ Γ := by
   subst hL
   exact mem_stepContext₂_of_mem_context₂At hcut hzone hp hd hctx hcs h
@@ -852,7 +945,7 @@ theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α}
     (mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ p.2.1)
       (injOnVars_ruleRen Γ p.2.1))
     (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx)
-    (by rw [← hΓ]; exact hcs) h
+    (by rw [← hΓ]; exact mem_choiceList_of_mem_choiceListU hcs) h
 
 end Context₂
 
@@ -1384,7 +1477,7 @@ def stepContext₁Data (R₀ : RuleList S α) (Γ : XSystem S α ι) :
   (zoneCuts Γ).flatMap fun c =>
     R₀.flatMap fun p =>
       (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
-        (choiceList Γ d.ls).flatMap fun cs =>
+        (choiceListU Γ d.ls).flatMap fun cs =>
           context₁AtData c.1 c.2 d (p.2.2.subst (ruleRen Γ p.2.1)) cs
 
 /-- **Its steps are `stepContext₁`'s.** -/
@@ -1400,7 +1493,8 @@ theorem mem_stepContext₁_of_data {R₀ : RuleList S α} {Γ c₁ : XSystem S �
   rw [List.mem_flatMap] at h
   obtain ⟨cs, hcs, h⟩ := h
   exact List.mem_flatMap.mpr ⟨c, hc, List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
-    List.mem_flatMap.mpr ⟨cs, hcs, mem_context₁At_of_data h⟩⟩⟩⟩
+    List.mem_flatMap.mpr ⟨cs, mem_choiceList_of_mem_choiceListU hcs,
+      mem_context₁At_of_data h⟩⟩⟩⟩
 
 /-- **The data enumerator lists the step at the cut it was made at**: the twin of
 `mem_stepContext₁_of_mem_context₁At'` that keeps the cut, which is what the covering of a
@@ -1410,7 +1504,7 @@ theorem exists_mem_stepContext₁Data_of_mem_context₁At' {R₀ : RuleList S α
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
     {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
     (hd : d ∈ decompList L)
-    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceListU Γ d.ls) {Δ : XSystem S α ι}
     (h : Δ ∈ context₁At Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
     ∃ it : XItem S α ι, (Γ₁, it, Δ) ∈ stepContext₁Data R₀ Γ := by
   subst hL
