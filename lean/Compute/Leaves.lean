@@ -346,7 +346,7 @@ theorem measT_lt_of_mainSteps₄N (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem 
   have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
-  refine measT_lt_of_phase_testedΔ default D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
+  refine measT_lt_of_phase_testedΔ_renClosureInj default D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
     (hΓ.ok.mainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ)))
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_mainSteps₄ hΘ) hΔ hΔ') hphase hresΔ
     (discardAll_sound hΔ') fun hsub => ?_

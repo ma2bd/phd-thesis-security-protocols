@@ -25,7 +25,8 @@ length (`discardAll`), which yields the systems `Δ'` the phase can end at. The 
 each `Δ'`.
 
 **Where the stopping condition is tested.** `lem:term_princ` spends it at two systems per phase and
-nowhere else (`measT_lt_of_phase_testedΔ`, `measT_lt_context₁_cut_renClosureInj`): at `Δ`, and
+nowhere else (`measT_lt_of_phase_testedΔ_renClosureInj`,
+`measT_lt_context₁_cut_renClosureInj`): at `Δ`, and
 for a `Context-1` step at `Δ` **cut** at the item standing where the block's rule was inserted —
 the cut whose first half has as many non-slack items as the cut the step was made at
 (`ruleCut`). A phase whose `Δ` the source subsumes is pruned, since nothing the measure lemmas prove
@@ -841,7 +842,7 @@ theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S
   have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
-  refine measT_lt_of_phase_testedΔ default D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
+  refine measT_lt_of_phase_testedΔ_renClosureInj default D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
     (hΓ.ok.mainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ)))
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_mainSteps₄ hΘ) hΔ hΔ') hphase hresΔ
     (discardAll_sound hΔ') fun hsub => ?_

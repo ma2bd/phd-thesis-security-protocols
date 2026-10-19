@@ -9555,6 +9555,42 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    choice of fresh constants, which says less clearly what the clause asks than naming the leaf
    does. What the clause no longer owes is anything about the tool, the signature or the theory.
 
+177. **The stopping condition is asked where it is spent, and `lem:comp_std` turns out to be
+   already proved.** Two things came of taking up the four conditions
+   `exists_finite_cover_stdStar` and `exists_stdTermPhases_of_stdStar` assume of a derivation, with
+   the goal of backing chapter 4 outright.
+
+   **The thesis' lemma is a theorem.** `exists_noLoop_xSubsumes` (`Procedure/Replay.lean`) *is*
+   `lem:comp_std` at the concrete order: every derivation to a resolved system keeping `θ` can be
+   replaced by one with the same endpoints along which no system subsumes a later one, with
+   `XSubsumes.good` for clauses (4) and (5) and `xReplays_xSubsumes` for clause (6). So the
+   condition the plan called "the strategy and not the rules, and the largest of the four" is not
+   unported at all. What is unported is the *link* between it and the form the bundle asks.
+
+   **And the bundle asks more than the proof uses.** It asked
+   `∀ Ξ, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ` — every system the priority rules could reach from the
+   step's target. `measT_lt_of_phase` spends it in exactly three places, each as
+   `hstop Δ hphase.toPrioStar`, and in the `Context-1` case at the one `Discard` target the step's
+   own cut names. That is the same shape as findings 160, 166 and 167: a condition quantified over
+   runs the derivation never takes, where only the systems it passes through are read. The file
+   already knew it at the measure level — `measT_lt_of_phase_tested`'s docstring says "the universal
+   form over every priority run being what §4.5 states and not what its proof uses" — but it had
+   never been propagated upward.
+
+   So `XStopTested Γ Δ` is now the form every phase relation and every bundle carries: `Γ` does not
+   subsume `Δ`, and `Γ` subsumes none of `Δ`'s one-step `Discard` targets. The order is the thesis'
+   `≥` (`XSubsumes`) on both, not the literal `XSubN` the measure reads, precisely so that
+   `exists_noLoop_xSubsumes` can discharge it. `xStopTested_of_prioStar` recovers it from §4.5's own
+   form, so nothing that held before is lost, and `xStopTested_ren` carries it along a renaming as
+   `xStop_ren` carried the universal form. The tested measure drop exists at both rule sets now
+   (`measT_lt_of_phase_tested` at `ℛ`, `measT_lt_of_phase_tested_renClosureInj` at the closure, the
+   two pre-existing ones renamed to say which they are).
+
+   What this leaves is the one real step: deriving `XStopTested` at each phase of the derivation
+   `exists_noLoop_xSubsumes` returns. Its output is a `NoLoop XSubsumes` **chain**, which gives the
+   condition at the systems on the chain; the `Discard`-target half asks it one step off the chain,
+   so that half is what the link still owes.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

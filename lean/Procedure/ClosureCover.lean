@@ -1776,7 +1776,7 @@ theorem xStdTermPhase_ren_renClosureInj {ρ σ : Ren S α} {i : ι} (hinv : RenI
     xMainStep_ren hinv (fun _ _ _ h => mem_renClosureInj_ren hinv.injective h) hstep,
     xPreStar_ren hinv hrun, xPreResolved_ren hinv.injective hres, xDiscardStar_ren hinv hdisc,
     xTermSide_ren_of_closed hinv (fun _ _ _ h => mem_renClosureInj_ren hinv.injective h) hside,
-    xPhaseResvd_ren hinv hfix hconv, xStop_ren hinv hstop⟩
+    xPhaseResvd_ren hinv hfix hconv, xStopTested_ren hinv hstop⟩
 
 /-- **And it is a phase `lem:term_princ` reads**, as soon as the invariants hold where it starts. -/
 theorem xTermPhase_of_stdTermPhase_renClosureInj {i : ι} {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
@@ -1800,7 +1800,7 @@ theorem exists_stdTermPhases_of_stdStar_renClosureInj (i : ι) (hsubt : SubtermP
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ XStopTested Δ Λ₁ ∧
         XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (h : XStdStar (renClosureInj R) Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
@@ -1823,7 +1823,7 @@ theorem exists_stdTermPhases_of_stdNoDisc_renClosureInj (i : ι) (hsubt : Subter
     {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ XStopTested Δ Λ₁ ∧
         XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ')
     (h : XStdNoDisc (renClosureInj R) Γ Λ) :
     ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
@@ -1871,8 +1871,9 @@ theorem exists_finite_cover_of_stdTermPhase_of_branching_renClosureInj (i : ι) 
     (fun _ _ _ h h' => h.trans h') (fun Θ Θ' Λ hren hr => ?_) hfin Γ
   · obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ :=
       xTermPhase_of_stdTermPhase_renClosureInj h.1 h.2
-    exact measT_lt_of_phase_renClosureInj i hR hsubt hC hside hok hresΓ hoktgt hconv hphase
-      hresΔ hdis fun Λ hΛ h => hstop Λ hΛ (xSubsumes_of_subN h)
+    exact measT_lt_of_phase_tested_renClosureInj i hR hsubt hC hside hok hresΓ hoktgt hconv
+      hphase hresΔ hdis (fun hs => hstop.1 (xSubsumes_of_subN hs))
+      fun Δ'' hd hs => hstop.2 Δ'' hd (xSubsumes_of_subN hs)
   · obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := hren
     obtain ⟨hokΘ, hph⟩ := hr
     exact ⟨xRen ρ Λ, ⟨xSysOk_ren hinv hokΘ,
@@ -1942,7 +1943,7 @@ theorem exists_finite_cover_stdStar_renClosureInj (i : ι) (hR : R.Finite)
     (hok : XSysOk Γ) (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ XStopTested Δ Λ₁ ∧
         XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, XStdStar (renClosureInj R) Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
@@ -1956,7 +1957,7 @@ theorem exists_finite_cover_stdNoDisc_renClosureInj (i : ι) (hR : R.Finite)
     (hok : XSysOk Γ) (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
     (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseResvd R Z Θ Λ₁ Λ' ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+      XPhaseResvd R Z Θ Λ₁ Λ' ∧ XStopTested Δ Λ₁ ∧
         XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ') :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, XStdNoDisc (renClosureInj R) Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
