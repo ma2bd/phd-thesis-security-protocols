@@ -1551,7 +1551,8 @@ instantiation and rewriting never splitting a node in two.
   never rise along a derivation (`lem:inv_deduc_local` replays every deduction with a smaller
   recipe), so each kept rule spends one unit of a budget of `(k₀ + 1)` levels per node whose level
   can move.
-* **The local half of the lemma is proved** (17 October 2026, `Procedure/SecrPub.lean`). `XDedPrec`
+* **The local half of the lemma was proved** (17 October 2026) **and removed with the route it
+  served** (19 October 2026, `PLAN-CH4.md`'s finding 180). It was `Procedure/SecrPub.lean`: `XDedPrec`
   names the attacker's reach below a recipe — the values some `N ⪯ M₀` derives from `Φ^𝒩, 𝒞`, which
   is what clause (iii) of `Secr` denies — and it is closed under public application
   (`xDedPrec_app`) and contains every variable a constraint asks for (`xDedPrec_var_of_covers`, off

@@ -45,8 +45,8 @@ Comme le veut l'usage, les classes de complexité s'entendent en
 fonction de la taille des systèmes de contraintes, le système de
 réécriture étant fixé. Les bornes de complexité reposent sur une borne
 polynomiale de la taille des systèmes accessibles
-(corollaire~\ref{cor:taille_poly}), établie par la remarque qui suit la
-proposition~\ref{prop:terminaison}.
+(corollaire~\ref{cor:taille_poly}), établie en conclusion de la
+section~\ref{sec:terminaison}.
 
 Grâce au théorème~\ref{th:dec_sem_symb}, on en déduira que pour une
 telle théorie équationnelle, les propriétés d'accessibilité du
@@ -7880,29 +7880,45 @@ accessibles par les dérivations standard.
 \end{dem}
 
 \begin{rem}
-  Une version antérieure de cette proposition affirmait de plus
-  l'existence d'une fonction polynomiale $f$, ne dépendant que de
-  $\calR$, telle que $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$
-  pour tout système $\Sigma$ accessible par une dérivation standard,
-  au motif que chacune des cinq premières composantes de la mesure est
-  bornée polynomialement par $|\Sigma|^1_{\st}$. Cet argument ne
-  conclut pas: il borne le nombre de phases par un polynôme en la
-  taille du système \emph{courant}, laquelle croît avec ce nombre, et
-  une inéquation de la forme $|\Sigma|^1_{\st} \leq
-  |\Sigma_0|^1_{\st} + P(|\Sigma|^1_{\st})\,|\calR|_{\st}$ ne borne
-  pas $|\Sigma|^1_{\st}$. Seules les deux premières composantes sont
-  bornées en fonction de $\Sigma_0$, car elles ne croissent jamais;
-  les autres sont remises à une valeur proportionnelle à la taille
-  courante à chaque décroissance d'une composante antérieure, et
-  l'ordre lexicographique ne dit rien de leur somme.
+  La mesure lexicographique ne donne pas directement une borne
+  polynomiale $|\Sigma|^1_{\st} \leq f(|\Sigma_0|^1_{\st})$, bien que
+  chacune de ses cinq premières composantes soit bornée
+  polynomialement par $|\Sigma|^1_{\st}$. Un tel argument borne en
+  effet le nombre de phases par un polynôme en la taille du système
+  \emph{courant}, laquelle croît avec ce nombre, et une inéquation de la
+  forme $|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} +
+  P(|\Sigma|^1_{\st})\,|\calR|_{\st}$ ne borne pas
+  $|\Sigma|^1_{\st}$. Seules les deux premières composantes sont
+  bornées en fonction de $\Sigma_0$, car elles ne croissent jamais; les
+  autres sont remises à une valeur proportionnelle à la taille courante
+  à chaque décroissance d'une composante antérieure, et l'ordre
+  lexicographique ne dit rien de leur somme. C'est pourquoi le
+  corollaire~\ref{cor:taille_poly} porte sur la taille $|\Sigma_0|$ et
+  se démontre par un compte des phases raffinantes.
+\end{rem}
 
-  La seconde partie de la proposition, dans la forme ci-dessus, ramène
-  la question à une seule quantité: une borne polynomiale
-  $|\Sigma|^1_{\st} \leq f(|\Sigma_0|)$ équivaut à une borne
-  polynomiale sur le nombre $u$ de phases raffinantes d'une dérivation
-  standard. C'est celle que la suite de cette remarque établit, en la
-  \emph{taille} du système initial et non en son seul nombre de nœuds du
-  premier ordre, pour la raison dite en tête de la
+
+\begin{cor}[Taille des systèmes accessibles]\label{cor:taille_poly}
+  Il existe une fonction polynomiale $f$, ne dépendant que de $\calR$,
+  telle que $|\Sigma|^1_{\st} \leq f(|\Sigma_0|)$ pour tout système de
+  contraintes initial $\Sigma_0$ et tout système $\Sigma$ accessible
+  depuis $\Sigma_0$ par une dérivation standard.
+
+  Explicitement, en posant $B = (|\calR|_{\st} +
+  2\,\narr(\Sigma_0))(k_0+1)$, $s = \narr(\Sigma_0) + \cfun(\Sigma_0) +
+  \ell(\Sigma_0) + \narr(\Sigma_0)\,B$, $P = (\card(\Phi_0) +
+  s)\,|\calR|_{\st}$ et $Q = \nres(\Sigma_0) + ((s+1)P +
+  s)\,|\calR|_{\st}$, on a
+  \[|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} + \bigl(\narr(\Sigma_0) +
+  (s+1)(P + Q + P\,|\calR|_{\st}) + s\bigr)\,|\calR|_{\st}.\]
+\end{cor}
+\begin{dem}
+  La proposition~\ref{prop:terminaison} ramène la borne à une seule
+  quantité: une borne polynomiale $|\Sigma|^1_{\st} \leq f(|\Sigma_0|)$
+  équivaut à une borne polynomiale sur le nombre $u$ de phases
+  raffinantes d'une dérivation standard. C'est elle que l'on établit
+  ici, en la \emph{taille} du système initial et non en son seul nombre
+  de nœuds du premier ordre, pour la raison dite en tête de la
   section~\ref{sec:algo_NP}.
 
   Appelons \emph{segment} une suite de phases le long de laquelle les
@@ -8077,95 +8093,8 @@ accessibles par les dérivations standard.
   2\,\narr(\Sigma)\bigr)(k_0+1)\]
   à \emph{toute} phase, puis $s_\ell \leq \ell(\Sigma_0) +
   \narr(\Sigma_0)\,B$ avec $B = (|\calR|_{\st} +
-  2\,\narr(\Sigma_0))(k_0+1)$. \textbf{La borne du
-  corollaire~\ref{cor:taille_poly} est donc établie}, avec le polynôme
-  explicite qu'il énonce.
-
-  La route suivie à l'origine était autre. Nous la résumons, car
-  l'invariant qu'elle demande dit ce qu'est un secret, mais la borne ne
-  dépend plus de lui. La preuve du lemme~\ref{lem:term_princ} montre
-  qu'une règle $M' \ded r\mu$ ajoutée par \Contextb{1} n'est conservée
-  par la phase de \Discard{} que si elle rend son membre droit visible à
-  un niveau strictement inférieur; il suffirait donc de borner le nombre
-  de nœuds dont le niveau peut ainsi décroître.
-  Les nœuds créés par un raffinement --- les sous-termes stricts du
-  motif $x\mu$ substitué à une variable $x$ du système --- ne sont pas
-  de ceux-là: par stratification (proposition~\ref{prop:inv_strat}),
-  $x$ est le membre droit d'une contrainte $X \cded x$ avec $X \preceq
-  M$ pour toute règle $M \ded t$ dont la valeur mentionne $x$, et les
-  recettes publiques construites sur $X$ et sur les contraintes que
-  les règles de pré-résolution en dérivent déduisent ces sous-termes
-  par des recettes $\preceq M$, ce qui rend toute règle qui les
-  exposerait éliminable par \Discard{} et exclut qu'ils soient des
-  secrets. Les nœuds restants proviennent de $\Sigma_0$ ou des
-  $\narr(\Sigma_0)$ phases de \Narrowing{}, en nombre au plus
-  $|\Sigma_0|^1_{\st} + \narr(\Sigma_0)\,|\calR|_{\st}$. Comme
-  $\ell(\Sigma) \leq \card(\Secr(\Sigma))\,(k_0+1)$, chaque secret ne
-  disposant que de $k_0+1$ niveaux à perdre, tout revient alors au
-  \emph{nombre de secrets}: d'où une borne polynomiale sur les règles
-  conservées, donc sur $s_\ell$, donc sur le nombre de segments, et
-  finalement sur $u$.
-
-  Deux cas de l'invariant sont acquis, et ils se lisent sur un seul
-  système pré-résolu et stratifié. D'abord, \emph{aucune variable du
-  premier ordre n'est un secret}: un secret est un sous-terme strict de
-  la valeur d'une règle $M_0 \ded t_0$ et, si c'est une variable, la
-  proposition~\ref{prop:inv_strat} la fait couvrir par une contrainte
-  $X \cded x$ avec $X \preceq M_0$, de sorte que $X$ la déduit par une
-  recette $\preceq M_0$ et la condition~(iii) tombe. Ensuite,
-  \emph{aucun nœud construit sur les seuls symboles publics ne l'est}:
-  ses variables sont celles de $t_0$, donc couvertes de la même
-  manière, et les symboles au-dessus d'elles sont ceux que l'attaquant
-  applique lui-même. Plus précisément, un nœud est déductible par une
-  recette $\preceq M_0$ dès que les nœuds \emph{opaques} qu'il
-  contient ---~ceux dont la tête n'est pas dans $\calFpub$~--- le sont,
-  les symboles au-dessus d'eux étant publics et les variables en
-  dessous couvertes. Un secret contient donc un nœud opaque que
-  l'attaquant n'atteint pas sous la règle qui l'expose. C'est ce qui
-  rend exact le cas des pièces de motif: la tête d'une pièce est un
-  symbole de la règle de réécriture, de sorte que ce qu'il faut
-  atteindre sont les \emph{anciens} nœuds qui en forment les feuilles.
-
-  Reste le cas d'une pièce de motif dont la tête n'est pas publique. La
-  contrainte $X \cded x\mu$ que le raffinement laisse est alors traitée
-  par la phase de pré-résolution: \Imitate{} la décompose tant que la
-  tête est publique et, sur une tête non publique, ou bien \Project{}
-  la satisfait par une règle d'environnement ---~dont la recette est
-  $\preceq X \preceq M$~--- ou bien la branche échoue. Le long d'une
-  dérivation vivante les pièces sont donc déductibles par des recettes
-  $\preceq M$; c'est ce passage, qui porte sur la phase et non sur un
-  seul système, qui reste à écrire. Le point à démontrer est donc
-  l'invariant souligné: les sous-termes d'un motif de
-  raffinement restent, au cours de la dérivation, déductibles par des
-  recettes $\preceq M$ pour toute règle $M \ded t$ qui les mentionne.
-  C'est ce passage qui reste à écrire si l'on veut suivre cette route;
-  la borne, elle, est acquise par le compte ci-dessus.
-\end{rem}
-
-\begin{cor}[Taille des systèmes accessibles]\label{cor:taille_poly}
-  Il existe une fonction polynomiale $f$, ne dépendant que de $\calR$,
-  telle que $|\Sigma|^1_{\st} \leq f(|\Sigma_0|)$ pour tout système de
-  contraintes initial $\Sigma_0$ et tout système $\Sigma$ accessible
-  depuis $\Sigma_0$ par une dérivation standard.
-
-  Explicitement, en posant $B = (|\calR|_{\st} +
-  2\,\narr(\Sigma_0))(k_0+1)$, $s = \narr(\Sigma_0) + \cfun(\Sigma_0) +
-  \ell(\Sigma_0) + \narr(\Sigma_0)\,B$, $P = (\card(\Phi_0) +
-  s)\,|\calR|_{\st}$ et $Q = \nres(\Sigma_0) + ((s+1)P +
-  s)\,|\calR|_{\st}$, on a
-  \[|\Sigma|^1_{\st} \leq |\Sigma_0|^1_{\st} + \bigl(\narr(\Sigma_0) +
-  (s+1)(P + Q + P\,|\calR|_{\st}) + s\bigr)\,|\calR|_{\st}.\]
-\end{cor}
-\begin{dem}
-  C'est la proposition~\ref{prop:terminaison} et la remarque qui la
-  suit: le compte y ramène la borne à une seule quantité ---~le nombre
-  $s_\ell$ de phases qui font décroître la troisième composante $\ell$
-  de la mesure~--- et borne celle-ci par $\ell(\Sigma_0) +
-  \narr(\Sigma_0)\,B$, les seules frontières où $\ell$ puisse croître
-  étant les pas de \Narrowing{}. Toutes les quantités du membre droit
-  sont lues sur le système initial, puisque $\narr(\Sigma_0)$,
-  $\cfun(\Sigma_0)$, $\card(\Phi_0)$, $\nres(\Sigma_0)$ et $k_0$ le
-  sont, et que $\ell(\Sigma_0) \leq |\Sigma_0|^1_{\st}\,(k_0+1)$.
+  2\,\narr(\Sigma_0))(k_0+1)$. \textbf{La borne annoncée est donc
+  établie}, avec le polynôme explicite de l'énoncé.
 
   C'est un polynôme en $|\Sigma_0|$ et non en $|\Sigma_0|^1_{\st}$, et
   c'est pourquoi l'énoncé porte sur la taille: $\narr(\Sigma_0)$ et

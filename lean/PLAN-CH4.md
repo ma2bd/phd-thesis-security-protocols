@@ -6793,7 +6793,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the phases that drop `ℓ`. That one number is what the size bound now rests on, and the invariant below is
    what would bound it.
 
-   **The local half of the invariant is proved (17 October 2026).** `Procedure/SecrPub.lean`:
+   **The local half of the invariant was proved (17 October 2026) and has been removed with the
+   route (19 October 2026, finding 180).** It was `Procedure/SecrPub.lean`:
    `XDedPrec R Γ M₀ s` is the attacker's reach below a recipe — some `N ⪯ M₀` deriving `s` from
    `Φ^𝒩, 𝒞`, which is what clause (iii) of `Secr` denies — closed under public application
    (`xDedPrec_app`) and containing every variable a constraint asks for (`xDedPrec_var_of_covers`,
@@ -9662,6 +9663,41 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    rendered in a way the thesis does not state — a global "quitte à renommer" convention turned into
    a per-phase hypothesis — which makes that one, the least valuable by my earlier ranking, the only
    one of the four whose closure would change what the development claims.
+
+180. **§4.5.5's four-page remark is dismantled: the proof moves into the corollary it proves, the
+   abandoned route goes, and 309 lines of Lean go with it.** The remark after `prop:terminaison` had
+   grown to 261 lines across the fourteen commits of finding 120, and the corollary it establishes
+   (`cor:taille_poly`, finding 173) had a twenty-line proof whose first sentence was *"c'est la
+   proposition~\ref{prop:terminaison} et la remarque qui la suit"*. A remark carrying a proof is the
+   wrong structure, and the author's instruction was to dispatch the useful arguments and clean up
+   the rest. Its anatomy, once read, was in four parts:
+
+   * **the diagnosis** — why the lexicographic measure gives no bound in `|Σ₀|¹_st`, the deeper
+     components being reset to a value proportional to the *current* size at every drop of an
+     earlier one. Kept, as a 17-line remark, and rewritten in the chapter's own voice: it had been
+     framed as *"une version antérieure de cette proposition affirmait…"*, which is erratum marking,
+     and it now states the fact directly and says why the corollary reads the size.
+   * **the count** — segments, frontiers, `s`, `P`, `Q`, `B`, `c`, `s_ℓ`, ending in the explicit
+     polynomial. This is the proof, 184 lines of it, and it is now `cor:taille_poly`'s `dem`, with
+     its opening re-pointed (it used to read as the sequel to a remark) and its closing no longer
+     naming the corollary it sits inside.
+   * **the size-versus-dag paragraph** of the old proof, which says why the statement is in `|Σ₀|`
+     and not `|Σ₀|¹_st` — kept, as the proof's last paragraph.
+   * **an abandoned route**, 59 lines summarising a different argument through an invariant on
+     refinement patterns, ending *"c'est ce passage qui reste à écrire si l'on veut suivre cette
+     route; la borne, elle, est acquise par le compte ci-dessus"*. **Cut.** Nothing references it,
+     it is unlabelled, and it declares its own redundancy.
+
+   **And the cut reaches the development.** `Procedure/SecrPub.lean` existed only to back that route
+   — the two cases of its invariant that commits `528a01e`, `628b079` and `5cc77c0` settled — and
+   nothing outside the file used any of its sixteen declarations, the bound having gone the other
+   way (`0cfbbce`'s narrowing argument). Deleted, with its import: 309 lines, and the audit drops
+   from 12507 declarations to 12490. The ledger rows for those three commits stay as they are, being
+   a record of what was done at the time.
+
+   What this says about the chapter is small but worth having: §4.6's complexity bound rests on a
+   corollary whose proof is now *in* the corollary, and the chapter no longer carries half a page
+   describing a route it does not take.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
