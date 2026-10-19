@@ -589,6 +589,16 @@ theorem isEqn_of_mem_leafSys_eqns {e : XItem sig var Unit}
   obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
   exact XItem.IsEqn.substSo (isEqn_of_mem_leafEqns hP he')
 
+/-- **The tested system records what the leaf records and nothing more**: it is the leaf stripped
+of its equations, with those equations put back, and an equation records no value. This is why the
+bound on the leaf's dag is a bound on the assignment the verdict tests. -/
+theorem xSolVals_leafSys_subset : xSolVals (leafSys Λ P Γ') ⊆ xSolVals Λ := by
+  rintro q ⟨y, hy⟩
+  rw [leafSys, List.mem_append] at hy
+  rcases hy with h | h
+  · exact ⟨y, (mem_xCore.mp h).1⟩
+  · exact absurd (isEqn_of_mem_leafSys_eqns hP h) (by simp [XItem.IsEqn])
+
 /-- **An equation of the tested system has binders at or above the base.** -/
 theorem binders_ge_of_mem_leafSys {Zs : List (Sigma var)} {M N : Term sig var ()}
     (h : XItem.eqn Zs M N ∈ leafSys Λ P Γ') : ∀ z ∈ Zs, leafBase Λ P Γ' ≤ z.2 := by

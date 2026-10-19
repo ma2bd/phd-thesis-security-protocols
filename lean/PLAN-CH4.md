@@ -9318,13 +9318,26 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    appended, of dag at most finding 170's polynomial in that system's size plus one vertex per
    variable read, whose symbols are the input's, the rules' or public constants.
 
-   What the ⇒ direction still needs at the tool is the **alternative**: the branches of
-   `leafIncl_eq_false` read as conditions (a) and (b) — which `exists_sol_not_sol_of_leafIncl_false`
-   already distinguishes — stated at the *same* assignment as the bound. The mismatch to close
-   there is finding 165's: the leaf tests speak of `canonSol (leafSys …)`, the canonical solution of
-   the leaf **with the second system's core and the pending equations appended**, where the bound
-   above is read at the leaf itself. At the chapter level what is owed is instead the criterion's
-   backward half.
+   **And at the assignment the verdict tests, which closes the mismatch.** The leaf tests read the
+   canonical solution of `leafSys Λ P Γ₂'` — the leaf stripped of its equations with those put back
+   — and not of the leaf itself. The gap turns out to be nothing: an `eqn` item carries no value, so
+   the tested system records exactly what the leaf records (`xSolVals_leafSys_subset`), and
+   `ncard_xLvSt_canonSol_le` is the bound at the solution the tests speak of, through
+   `ncard_xLvSt_canonFrom_le` and the leaf's own dag. It asks neither confluence nor the free-symbol
+   condition: it is a size statement.
+
+   **And condition (b) is now a statement.** `exists_sep_of_holdsOwn_false` is what a failing
+   equation of the leaf's own gives: two **legal recipes of `Σ₁`** that compute the same value in
+   its frame and different values in `Σ₂`'s — the clause's (b) verbatim, the first half being the
+   `Φ₀`-correctness of `Ψ` carried to the canonical read (`eqv_xEval_dsubst`) and the second the
+   oracle's answer. It came out of `exists_sol_not_sol_of_holdsOwn_false` by cutting that proof
+   where the witness begins, so the refutation is now that lemma and the witness part alone — 77
+   lines where there were 235 — and the clause's (b) is available without building a witness at all.
+
+   What the ⇒ direction still needs at the tool is the same cut at the **pending** branch
+   (`exists_sol_not_sol_of_holdsPend_false`, the same shape with the twin argument), the symbols
+   bullet (`occurs_canonFrom_lv`), and the assembly. At the chapter level what is owed is instead
+   the criterion's backward half.
 
 
 
