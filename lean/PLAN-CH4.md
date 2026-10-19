@@ -9352,10 +9352,14 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    The three disjuncts are exactly the three branches of `leafIncl_eq_false`, so nothing is assumed
    that the tool does not compute.
 
-   What is left of the clause is its ⇐ direction at the tool, which is
-   `exists_sol_not_sol_of_eqn` instantiated at the witness above rather than at the tool's own
-   re-pointing — the same statement the two refutations already prove, read from the clause's shape.
-   At the chapter level what is owed is instead the criterion's backward half.
+   **And it reads from *non-inclusion*, not from a failure of the test**
+   (`exists_small_sol_alternative_of_not_incl`): the test is complete (`sol_of_includeTest`), so a
+   `θ` that solves the first system with the test appended and not the second makes it answer
+   `false`, and the witness follows. The hypotheses beyond the chapter's on `ℛ` are its own — the
+   second system **positive**, the two of the same shape — which is exactly what `prop:resume`(2)
+   assumes. So the clause's ⇒ direction is a theorem at the tool; its ⇐ direction is the two
+   refutations (`not_sEquiv_of_includeTest`), already there. At the chapter level what is owed is
+   instead the criterion's backward half.
 
 
 

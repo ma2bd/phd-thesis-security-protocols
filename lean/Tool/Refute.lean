@@ -1332,6 +1332,55 @@ theorem exists_small_sol_alternative_of_includeTest {R₀ : List (Rule sig var)}
   · exact Or.inr (exists_sep_of_holdsPend_false hwf hwf₂ hconf hRfree hshape
       (minted_not_mem_encoded R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀)) hder htest hPok hPtw hk hfalse)
 
+/-- **`prop:resume`(2)'s forward reading, as the chapter states it**: *non-inclusion* — not a
+failure of the test — gives the witness. The test is complete (`sol_of_includeTest`: a positive
+answer means the solutions really are included), so a `θ` solving the first system with the test
+appended and not the second makes the test answer `false`, and the lemma above hands back the
+witness. The hypotheses beyond the chapter's on `ℛ` are its own: the second system **positive**,
+and the two systems of the same shape. -/
+theorem exists_small_sol_alternative_of_not_incl {R₀ : List (Rule sig var)}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
+    {hsub : subtermPropertyTest R₀ = true} (hwf₂ : sysWFTest Γ₂ = true)
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
+      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
+    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hshape : shapeTest Γ₀ Γ₂ = true) (hpos : positiveTest Γ₂ = true)
+    (hni : ∃ θ : Subst sig var var,
+      Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
+        ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ) :
+    ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+      XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true
+          (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) lv
+          (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∧
+      (∀ V : Set (Sigma var), V.Finite →
+        (xLvSt lv V default).ncard
+          ≤ resumeBound (2 * cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+              (xStRules (RuleList.toRules R₀)).ncard + V.ncard) ∧
+      (∀ f : sig.Op, (∃ (τ : sig.Srt) (y : var τ) (i : Unit), Occurs f (lv τ y i)) →
+        xValOccursOp f (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨
+        (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ sig.arity f = 0)) ∧
+      (¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) ∨
+        ∃ A B : Term sig var (),
+          Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧
+          Val.Eqv (RuleList.toRules R₀)
+            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A)
+            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₀)) B) ∧
+          ¬ Val.Eqv (RuleList.toRules R₀)
+            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₂)) A)
+            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B)) := by
+  obtain ⟨θ, hsol, hnot⟩ := hni
+  refine exists_small_sol_alternative_of_includeTest (hwf := hwf) (hsub := hsub) hwf₂ hconf
+    hRfree hshape (Bool.eq_false_iff.mpr fun hc => hnot ?_)
+  exact sol_of_includeTest hconf hRvar hvars hwf₂ hshape hpos hc hsol
+
 /-- **And S-equivalence fails** when the inclusion test fails either way. -/
 theorem not_sEquiv_of_includeTest {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
