@@ -413,8 +413,10 @@ nor `Imitate` can meet the constraint and the attacker has to **learn to decrypt
 answers it, and the witness it prints is `X2 ↦ dec(w0,w1)`: the rule `Context-1` added to the frame,
 used by `Project`, with the key's own constraint met by the frame's second parameter.
 
-### 4 · `Compute/Search.lean` — the procedure — **the sound half is done**
-Two pieces, and both are in.
+### 4 · `Compute/Search.lean` — the procedure — **both halves are done**
+Two pieces, and both are in. (This heading read "the sound half is done" until 19 October 2026; the
+completeness half was finished long before, `search_complete` and `exists_searchFirst_of_sol`, and
+the "what is **not** done" list below is kept for the history of how it got there.)
 
 **The stopping condition.** Definition 4.4's `XResolved` has four clauses, and they divide as every
 rule's premises do: two are finite checks on the list — the constraints' right-hand sides are
@@ -456,8 +458,10 @@ would be needed for.
 
 What is **not** done, and why.
 
-* **Completeness.** All ten rules are now enumerated, and **seven of them have a completeness
-  statement**, in three groups.
+* **Completeness.** All ten rules are now enumerated and **all ten coverings are theorems** — the
+  count below stopped at seven and was not raised as the last three landed; what follows is the
+  taxonomy of the first seven, which is still the right way to read them.
+  The three groups:
 
   *Four are equalities, the rule inventing nothing.* `Coalesce` (`stepCoalesce_complete`),
   `Constrain` (`constrainAt_complete`) and `Project` (`projectOne_complete`,
@@ -629,19 +633,25 @@ What is **not** done, and why.
   computable measure (the components are `Set.ncard`s; `Finset.card` twins would do it).
 
 ### 5 · `Tool/` — the executable — **it runs**
-`lake exe decide-constraints <file>`, or with the problem on standard input. Four files: the parser,
-the printer and the verdict, §4.1.1's construction as data, the encoding of the thesis' own system,
-and the pins that run four of the eleven examples of `examples/` at compile time.
+`lake exe decide-constraints <file>`, or with the problem on standard input. Thirteen files now,
+four of them at the start: the parser, the printer and the verdict, §4.1.1's construction as data,
+the encoding of the thesis' own system — and the pins, which run seven of the fifteen examples of
+`examples/` at compile time.
 
-**The signature is fixed**, and it is *not* §3.6's handshake one. §3.1.1 makes a standing
+**The signature is one fixed value**, and it is *not* §3.6's handshake one — nor, since finding 185,
+any *fixed set of function symbols*: `Op.user name ar pub` is a constructor, so the input's `fun`
+lines pick the symbols out of this one signature and nothing about it depends on the input. What
+follows is why the signature is not §3.6's, which is the part that
+has not changed. §3.1.1 makes a standing
 assumption the rest of the specification never uses and that §4.1 **spends**: infinitely many free
 public constants of each sort, out of which Proposition 4.5(1) builds a resolved system's solution.
 The handshake signature does not have them — its public symbols are `enc`, `dec`, `f` and the
 channel, of which only the channel is a constant — so at that signature "resolved" does not mean
 "satisfiable", and a tool whose verdict is about satisfiability needs another. `Tool/Sig.lean` is
-that: the handshake's symbols together with a countable supply of public constants, and the
+that: whatever the input declares together with a countable supply of public constants, and the
 assumption is a **theorem** there (`freeConstsInfinite_sig`), given only that the input's rules do
-not mention those constants. The one general fact it needed is that a symbol a theory does not
+not mention those constants — which `noPcTest` now decides
+(finding 184). The one general fact it needed is that a symbol a theory does not
 mention is free for it (`freeSyn_of_not_occurs`), which is what the thesis means every time it says
 "constante libre" and which the development did not have.
 
@@ -807,7 +817,7 @@ variables, and the name the printer gives them need not match their kind, which 
 `examples/imitate.txt`, where the two recipes `Imitate` left are answered at variables named `w2`
 and `x3`.
 
-### 5b · `Tool/Equiv.lean` — the second question — **it answers**
+### 5b · `Tool/Equiv.lean` — the second question — **it answers; superseded by layer 7**
 
 A file with **two** systems, separated by a line of dashes, asks S-equivalence instead of
 satisfiability. The question is Proposition 4.5(2)'s: a standard derivation from `Σ` collects a set
@@ -854,10 +864,22 @@ complete) and that it is a recipe (`recipeTest`). Where the recipe has to be leg
 assumed or decided but proved (`xStdArity_of_stdStar_encodedTest`). On every example, both
 handshakes included, the two decisions come out yes.
 
-Still owed at this layer: the **backward** half, where "no equation of `Ψ`
-refutes" is inclusion only through `sol_of_canonical_sol`, three of whose hypotheses are still the
-thesis' own assumptions — and which, unlike the forward half, cannot be decided per run, being about
-an arbitrary solution. The verdict for that case says so and claims no more.
+**Nothing is owed at this layer, because the layer is superseded.** It used to read "still owed:
+the **backward** half, where 'no equation of `Ψ` refutes' is inclusion only through
+`sol_of_canonical_sol`, three of whose hypotheses are still the thesis' own assumptions", and that
+is true of `equivFind?` — but no verdict consults `equivFind?` any more. Layer 7 takes the other
+route, where the backward half is *proved* and its conditions discharged (`sol_csRead_of_test`,
+`sol_of_includeTest`), which is why `sEquiv_of_decideEquiv` answers outright and asks only that `ℛ`
+be confluent; `Tool/Main.lean` imports `Tool/Equiv.lean` and calls nothing from it.
+
+The **file** stays, and is load-bearing, because it holds two different things. Its test-pair
+machinery — `testFo`, `withTestCS`, `testW`, `encodedTest`, `maxVar_mono`, `sysWF_withTestCS`,
+`xStdArity_of_stdStar_encodedTest` — is what layer 7 builds the tool's fresh pair out of, and
+`Tool/Include.lean` and `Tool/Refute.lean` use it throughout. What is superseded is the *mode*:
+`equivFind?`, `refutes`, `equivTest?`, `dedNormTest?`, `recipeTest` and the
+`exists_xSol_not_sol_of_equivFind*` family, which survive as statements — two of them pinned in
+`Tool/Pins.lean`, for the hypothesis *count* that is their point — and in the manual, and which the
+executable does not run.
 
 ### 6 · `Compute/Decide.lean` — the decision — **built and total; the added rule's discardability proved (6e)**
 
@@ -1384,9 +1406,17 @@ answer by `findSys?_eq_none`/`findSys?_eq_some` (finding 175). The tool's second
 `inclFail?`, the leaf the fused search stopped at, so each direction's search runs once
 (`decideEquiv_eq_true_of_inclFail?`, `decideEquiv_eq_false_of_inclFail?`) and that leaf, with the
 equation `leafFail?` finds inside it, is what the witness prints.
-**7f**, optional: the unconditional forward half, `XEqnsVis` at `Context-2` with the normal-value
-demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
-branch of the refutation's report; the per-run tests already close it on every example.
+**7f**, optional — **closed, 19 October 2026, as not applicable.** It was to be the unconditional
+forward half, `XEqnsVis` at `Context-2` with the normal-value demand (`PLAN-CH4.md`, findings
+158–159), in order to retire the "another member of the class" branch of the refutation's report.
+That report is `equivFind?`'s (layer 5b): where `dedNormTest?` or `recipeTest` answers no, the
+witness it hands back separates the frames by a member of the equation's `⋈`-class rather than by
+the recipe itself, and the mode's message says which way the tests went. **The executable prints no
+such branch.** Its negative verdict is `not_sEquiv_of_decideEquiv` over `inclFail?`, which names the
+leaf the search stopped at and the equation `leafFail?` found inside it, unconditionally — the
+decision "owes nothing: the oracle is total and the kinds test is a theorem at every leaf". So
+there is no report left to retire. Findings 158–159 remain a true observation about the superseded
+route and no longer name any work the tool owes.
 
 ### 8 · The polynomial size bound (`cor:taille_poly`) — **proved**
 

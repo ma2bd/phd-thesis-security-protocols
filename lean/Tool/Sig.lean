@@ -126,6 +126,38 @@ def nmT (i : ℕ) : Term sig var () := constTerm (f := Op.nm i) rfl rfl
 /-- The public constant `pᵢ`. -/
 def pcT (i : ℕ) : Term sig var () := constTerm (f := Op.pc i) rfl rfl
 
+/-- **Whether the rules mention none of §3.1.1's public constants**, which is exactly what
+`freeConstsInfinite_sig` below asks of them: §4.1.1's construction invents those constants for the
+variables a derivation leaves unconstrained, and they have to be free for the theory, which they
+are as soon as no rule names them. The chapter asks it of every index at once, which is not a
+decidable statement as written; the test goes the other way round, one pass over the finitely many
+symbols each rule actually mentions, with `Op.isPc` the decidable image of "is some `pc i`". Every
+theorem of the tool that needs §3.1.1's assumption takes *this* as its hypothesis and spends it
+through `noPc_of_test`. -/
+def Op.isPc : Op → Bool
+  | .pc _ => true
+  | _ => false
+
+theorem ne_pc_of_isPc_eq_false {f : Op} (h : f.isPc = false) : ∀ i : ℕ, f ≠ Op.pc i := by
+  intro i hc
+  rw [hc] at h
+  exact absurd h (by simp [Op.isPc])
+
+def noPcTest (R₀ : List (Rule sig var)) : Bool :=
+  R₀.all fun p =>
+    decide (∀ f ∈ Procedure.opFinset p.2.1 ∪ Procedure.opFinset p.2.2, Op.isPc f = false)
+
+theorem noPc_of_test {R₀ : List (Rule sig var)} (h : noPcTest R₀ = true) :
+    ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs := by
+  intro p hp i
+  have h := List.all_eq_true.mp h p hp
+  rw [decide_eq_true_eq] at h
+  refine ⟨fun hocc => ?_, fun hocc => ?_⟩
+  · refine ne_pc_of_isPc_eq_false (h _ (Finset.mem_union_left _ ?_)) i rfl
+    exact (Procedure.mem_opFinset (S := sig) (α := var)).mpr hocc
+  · refine ne_pc_of_isPc_eq_false (h _ (Finset.mem_union_right _ ?_)) i rfl
+    exact (Procedure.mem_opFinset (S := sig) (α := var)).mpr hocc
+
 /-! ## §3.1.1's standing assumption, proved
 
 A public constant the rules do not mention is free for them (`freeSyn_of_not_occurs`), and there

@@ -134,12 +134,12 @@ theorem wfresh_Wof (Γ₀ : CSystem sig var Unit) : WFresh (Wof Γ₀) Γ₀ whe
 system the user wrote, says that system has a solution in chapter 3's sense. What it rests on is
 here: the rewrite rules are convergent-and-agreeing in the two ways the criterion asks
 (`hRfree`, `hRE`), they do not mention the public constants §3.1.1's assumption is proved from
-(`hpc`, which the parser can see), and the system is well formed (`hwf`, which `sysWFTest`
-decides). -/
+(`hpc`, which is the **test** `noPcTest` rather than the chapter's quantified statement, spent
+through `noPc_of_test`), and the system is well formed (`hwf`, which `sysWFTest` decides). -/
 theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule sig var)}
     {depth phases : ℕ} {hsub : SubtermProperty (RuleList.toRules E)} {Λ : XSystem sig var Unit}
     (hconf : Confluent (RuleList.toRules E))
-    (hpc : ∀ p ∈ E, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
+    (hpc : noPcTest E = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hRE : ∀ p ∈ R₀, Conv (RuleList.toRules E) p.lhs p.rhs)
@@ -147,7 +147,8 @@ theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule s
     (h : searchFirst? depth phases E R₀ hsub (ofCSystemW (Wof Γ₀) Γ₀) = some Λ) :
     ∃ θ, Sol (RuleList.toRules E) Γ₀ θ := by
   obtain ⟨hder, hres⟩ := searchFirst?_sound hconf h
-  refine sol_of_resolved_stdStarW (freeConstsInfinite_sig hpc) ?_ ?_ hwf (wfresh_Wof Γ₀) hder hres
+  refine sol_of_resolved_stdStarW (freeConstsInfinite_sig (noPc_of_test hpc)) ?_ ?_ hwf
+    (wfresh_Wof Γ₀) hder hres
   · intro p hp f hf
     obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
     exact hRfree q (RuleList.mem_toRules.mp hq) f hfq

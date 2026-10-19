@@ -210,8 +210,9 @@ def verdict (p : Problem) : String :=
       match decideTool p.rules p.system hwf hsub with
       | .found Λ =>
         "satisfiable — the system is well formed and has a solution " ++
-          "(Tool.sol_of_decideTool), and a standard derivation from its encoding reaches " ++
-          "this resolved system:\n" ++
+          "(Tool.sol_of_decideTool, assuming only that ℛ is confluent and that its rules " ++
+          "mention no symbol free for the theory), and a standard derivation from its " ++
+          "encoding reaches this resolved system:\n" ++
           showSystem Λ ++
           (if h : kindsTest Λ = true then
             "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n" ++

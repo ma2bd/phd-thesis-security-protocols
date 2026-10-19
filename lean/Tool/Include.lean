@@ -912,7 +912,7 @@ own claim now supports) and §4.1.1's construction there (`exists_xSatBy_small_o
 theorem small_sol_of_leafGood [Fresh sig var] {hsubR : SubtermProperty (RuleList.toRules R₀)}
     {x : XSystem sig var Unit × XSystem sig var Unit} (hwf : sysWFTest Γ₀ = true)
     (hconf : Confluent (RuleList.toRules R₀))
-    (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
+    (hpc : noPcTest R₀ = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
     (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] x) :
@@ -935,7 +935,7 @@ theorem small_sol_of_leafGood [Fresh sig var] {hsubR : SubtermProperty (RuleList
     xResolved_renClosureInj (resolved_of_test hconf hgood.1.2)
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
     exists_xSatBy_small_of_derivation (E := RuleList.toRules R₀) (R := RuleList.toRules R₀)
-      (freeConstsInfinite_sig hpc) renClosureInj_subset_renClosure
+      (freeConstsInfinite_sig (noPc_of_test hpc)) renClosureInj_subset_renClosure
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem (RuleList.mem_toRules.mp hp)))
       hRfree' (wfresh_Wof (withTestCS (inclN Γ₀ Γ₂) Γ₀)) (inclWF Γ₀ Γ₂ hwf)
       hgood.1.toGood.1 hres

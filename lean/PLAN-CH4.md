@@ -971,7 +971,10 @@ can be stated in the thesis' own terms:
   (procedure.tex:6252–6267), a different measure from §4.4's semantic `>_c` — the thesis says why
   both exist, "nous trouvons plus instructif de prouver la propriété de complétude indépendamment
   de la terminaison" (procedure.tex:4107–4113). `Procedure/TermMeasure.lean` builds the components,
-  and **six of the seven are done**.
+  and **all seven are done**: `measT` is
+  `(xNarr, cCount, xLevelSum, xNmatch, xNres, xQadd, xSar)`, with a `measT_lt_of_*` lemma per
+  component. (This line read "six of the seven" until 19 October 2026 and was not raised when the
+  seventh landed; what follows walks the components in order and is unchanged.)
 
   The **first**, `narr(Σ)`, the *narrowable* terms `st¹(Φ; 𝒞) − st(𝒩) − 𝓕[∅]↓_R`, comes out of a
   pleasant coincidence: `Procedure/Reduce.lean`'s `xSt` **is** the thesis' `st¹(Φ; 𝒞)` and not its
@@ -9936,6 +9939,54 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    One consequence outside the tool: the success-test encoding chapter 3 adopted on 15 October 2026
    (`sdecsuccess(senc(x,y,z),y,t) = t`) has ternary symbols, and the note recording it said the tool
    could not take it as an example. It can now.
+
+186. **The last decidable hypothesis becomes its decision, and the two that are left are named.**
+   Finding 184 added `noPcTest` and wired it into `verdict`, but left the *theorems* asking the
+   chapter's quantified statement, `∀ p ∈ R₀, ∀ i, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i)
+   p.rhs` — so a reader composing `sol_of_decideTool` had an obligation that no `rfl` could meet,
+   although the tool had been deciding it all along. Six statements now take `noPcTest R₀ = true`
+   instead and spend it through `noPc_of_test`: `sol_of_searchFirst` (`Tool/Encode.lean`),
+   `sol_of_decideTool`, `small_sol_of_decideTool`, `exists_small_sol_of_sol`,
+   `exists_small_sol_of_sol_poly` (`Tool/Decide.lean`) and `small_sol_of_leafGood`
+   (`Tool/Include.lean`).
+
+   It is **explicit** where `hwf` and `hsub` are strict-implicit, and that asymmetry is not an
+   oversight: `decideTool R₀ Γ₀ hwf hsub` takes those two as arguments, so they appear in the
+   conclusion and unify; `noPcTest` is not an argument of anything the conclusion mentions, so
+   nothing would determine it. The machinery moved to `Tool/Sig.lean` — `Op.isPc`,
+   `ne_pc_of_isPc_eq_false`, `noPcTest`, `noPc_of_test` — which is where it belonged anyway, next
+   to `freeConstsInfinite_sig`, the one theorem that spends it, and which is also what the move was
+   *forced* by: `Tool/Encode.lean` comes before `Tool/Decide.lean`.
+
+   **So the accounting is closed, and reads:**
+
+   | hypothesis | status |
+   |---|---|
+   | `SysWF Γ₀` | decided, `sysWFTest` |
+   | `SubtermProperty ℛ` | decided, `subtermPropertyTest` |
+   | no rule names a public constant | decided, `noPcTest` |
+   | no rule's left side is a variable | **not asked** — the subterm property gives it (184) |
+   | no rule invents a variable | **not asked** — likewise (184) |
+   | `ℛ` terminating | **not asked** — Proposition 2.8 from the subterm property |
+   | `Confluent ℛ` | assumed |
+   | no rule mentions a symbol free for the theory | assumed, soundness only |
+
+   `not_sol_of_decideTool_unsat` and `sEquiv_of_decideEquiv` ask **confluence and nothing else**;
+   `sol_of_decideTool` and `not_sEquiv_of_decideEquiv` ask confluence and the free-symbol condition.
+   The satisfiable verdict now says so in the message, which four of the `#eval` pins record.
+
+   The two that remain are of different kinds, and the difference is worth stating because it is
+   what decides whether either is worth attacking. **Confluence is decidable in principle and the
+   groundwork is nearly all here**: the subterm property gives termination, so convergence reduces
+   to *local* confluence (`Preliminaires/SubtermConvergent.lean`, the thesis' Proposition 2.8), and
+   joinability is already decided soundly and completely by `normalise` and `convDec`
+   (`Compute/Rewrite.lean`). What is missing is **positions** — deliberately absent, the header of
+   `Preliminaires/Terms.lean` saying chapter 2 needs them only for critical pairs — and the
+   **critical pair lemma**, which the thesis never states; it does not mention critical pairs
+   anywhere. So deciding confluence is new mathematics beside the chapter, not backing of it.
+   **The free-symbol condition is not decidable at all**: it quantifies over the equational theory,
+   and a symbol a rule mentions may still be free for it, so no syntactic test can see it. The open
+   question there is not a test but whether something weaker suffices for §4.1.1's construction.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

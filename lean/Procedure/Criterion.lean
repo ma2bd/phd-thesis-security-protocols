@@ -60,8 +60,12 @@ theorem xValOccursOp_ofCSystemW {W : ∀ τ : S.Srt, α τ → α τ} {f : S.Op}
 The thesis reads the witness' size off `σ`: "`|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st`"
 (procedure.tex:7513–7517), which is the one place it uses the fact that `|Σ|¹_st` counts the records
 — the one place anything uses the fact that the size counts the records, confirmed by the thesis'
-own proof. That chain is here, bar its last inequality: `|Σ'|¹_st ≤ f(|Σ|¹_st)` is
-`prop:terminaison`'s second clause, which is not proved (`PLAN-CH4.md`'s finding 120).
+own proof. That chain is here, bar its last inequality: `|Σ'|¹_st ≤ f(|Σ|¹_st)` is the size bound,
+`cor:taille_poly`, which is **not** proved here but is proved — `Procedure/TermRefine.lean` for the
+bound along a run of phases and `Procedure/Resume.lean` for the polynomial `resumeBound` read at the
+input's own size, which is what `exists_xSatBy_poly` composes with this file's witness half. (This
+sentence said the inequality was not proved at all, citing finding 120; that was true when finding
+120 was written and stopped being true at finding 170.)
 
 Two things the thesis' chain glosses over, both harmless. The equality `|var¹(Σ)λ|_st =
 |var¹(Σ)σ'|_st` is really a `≤`: `λ` is `σ'` with §4.1.1's constants put at the variables `σ'`
