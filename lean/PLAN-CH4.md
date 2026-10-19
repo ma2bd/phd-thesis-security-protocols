@@ -9988,6 +9988,63 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    and a symbol a rule mentions may still be free for it, so no syntactic test can see it. The open
    question there is not a test but whether something weaker suffices for §4.1.1's construction.
 
+187. **Positions, as one-hole contexts: stage A of deciding confluence.** Finding 186 left
+   `Confluent ℛ` as the one hypothesis of the tool's verdicts that is decidable in principle and not
+   decided, and named what the route needs: Proposition 2.8 is already Lean
+   (`Preliminaires/SubtermConvergent.lean` — the subterm property gives termination, so convergence
+   reduces to *local* confluence), joinability is already decided soundly and completely
+   (`normalise`, `convDec`), and what is missing is positions and the critical pair lemma. This is
+   the positions.
+
+   **A position here is a one-hole context**, `Ctx1 S α υ τ`: a term of sort `τ` with one
+   distinguished subterm of sort `υ` missing, built by `here` or by `app f hf i ts C` — an
+   application that keeps its arguments `ts` and descends into the `i`-th. The alternative, a
+   position as a list of argument indices, would have to travel with a proof that it *is* a position
+   of the term in question, and every lemma would carry that proof. The context carries term and
+   position in one value, `Ctx1.fill` recovers the term, and — the actual reason — it is the shape
+   the congruence closure already has: `Step.congr` descends into one argument and keeps the others,
+   which is exactly `Ctx1.app`.
+
+   So the characterisation is an induction with no arithmetic in it. `Step.of_ctx` is one direction,
+   a rule fired under a substitution inside a context being a step, and it falls out of
+   `Ctx1.step_fill`. `Step.exists_ctx` is the other:
+
+       Step R s t → ∃ υ (C : Ctx1 S α υ τ) l r σ, ⟨υ, l, r⟩ ∈ R ∧
+         s = C.fill (l.subst σ) ∧ t = C.fill (r.subst σ)
+
+   by induction on the step — `Step.rule` gives `here`, `Step.congr` wraps one `app` around the
+   context the hypothesis returns, the two side conditions being `Function.update_eq_self` and the
+   `congr` rule's own `hj`. Together the two say that `Step R` is the congruence closure *and* the
+   position-indexed relation, which is what lets stage B compare two steps out of one term.
+
+   The other half of the file is what the **variable-overlap** case of the critical pair lemma will
+   need: `Term.reflTransGen_subst_pointwise`, that a substitution rewriting pointwise rewrites every
+   term it is applied to. A step inside `lσ` below a variable of `l` is a step of `σ`, and the
+   peak's two sides rejoin at `r` applied to the stepped substitution — in *several* steps, the
+   variable possibly occurring several times, which is the reason the critical pair lemma yields
+   local confluence and not the diamond property. Under it sits `Step.reflTransGen_app`, rewriting
+   every argument of an application at once, whose proof inducts on the **set of arguments already
+   rewritten** rather than on the arity: the arguments are a dependent family
+   `(i : Fin (S.arity f)) → Term S α (S.argSort f i)`, so there is no induction on the arity to be
+   had, and the `Finset.induction` goes through `Function.update` one index at a time.
+
+   `Preliminaires/Terms.lean`'s header said positions were absent and that chapter 2 needs them only
+   for critical pairs; it now points here and says which encoding was chosen and why.
+
+   **What is left, in order.** Stage B, `Preliminaires/Overlap.lean`: the trichotomy on two contexts
+   out of one term — disjoint, nested, or overlapping at the root of one of them — the
+   variable-overlap case, critical pairs, and the critical pair lemma. Stage C,
+   `Compute/Confluence.lean`: the critical pairs of a `RuleList` computed with `unify` and the two
+   rules renamed apart (the development has `renClosureInj` and `swapRen` for that),
+   `confluentTest`, and its soundness **and completeness** — the test is exact, because a
+   terminating system that is
+   confluent has unique normal forms, so joinable is equal-normal-forms, while unequal normal forms
+   on a critical pair refute confluence outright. Stage D: the four verdict contracts and `verdict`.
+   On every rule set in `examples/` the test will answer by finding **no overlaps at all** —
+   `dec(enc(x,y),y)` and `adec(aenc(x,pk(y)),y)` have no non-variable subterm unifying with another
+   left-hand side — but the lemma is worth proving in full, the overlapping case being the only one
+   that needs the mgu and the rest of the infrastructure being shared.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

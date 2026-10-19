@@ -3,9 +3,10 @@ import Mathlib.Basic.IsEmpty.Defs
 /-!
 # Many-sorted first-order terms
 
-§2.1 of the thesis, including sorts. Positions are still absent: the rewrite relation is a
-congruence closure (see `Preliminaires.Rewriting`), and chapter 2 needs positions only for
-critical pairs.
+§2.1 of the thesis, including sorts. Positions are not here: the rewrite relation is a congruence
+closure (see `Preliminaires.Rewriting`), and chapter 2 needs positions only for critical pairs —
+which is what `Preliminaires.Position` is for, where a position is a **one-hole context** rather
+than a list of argument indices, that being the shape the congruence closure already has.
 
 Terms are indexed by their sort, so only well-sorted terms exist and `sort(T)` is the type
 index. The sort of an application is an index *variable* `τ` constrained by a field
