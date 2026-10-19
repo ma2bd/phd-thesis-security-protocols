@@ -10196,6 +10196,48 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    confluence is the hypothesis, so `conv_iff_normalise_eq` applies and joinable critical pairs have
    equal normal forms. Both directions go through, neither through `convDec`.
 
+191. **The quantifier over common instances collapses to one mgu — the second of stage C's two
+   steps, and the one with the mathematics in it.** `CriticalPairsJoinable` quantifies over all
+   common instances of the overlapping subterm `p` and the other left-hand side `l₂`. Two steps kill
+   that quantifier, and this finding does the second.
+
+   The first is bookkeeping, and it is worth saying because it is what makes the second clean: with
+   a **single** substitution witnessing the common instance, the critical pair is literally a pair
+   of *terms* instantiated, `(r₁, D.fill r₂)` — `Ctx1.fill_subst` turns
+   `(D.subst σ).fill (r₂.subst σ)` into `(D.fill r₂).subst σ`. `CriticalPairsJoinable₁` records
+   that form.
+
+   The second is `Joinable.of_mgu`: **joinability at an mgu is joinability at every unifier.**
+   §2.2's `Mgu` is the *idempotent* formulation, and that is exactly what this needs: `general`
+   gives `θ υ x = (μ υ x).subst θ` at **every** variable, not only on a support, so `σ` is `μ`
+   followed by `σ` as substitutions and `t.subst σ = (t.subst μ).subst σ` for every term by
+   `Term.subst_subst` —
+   no reasoning about which variables matter, which is where a support-based mgu would have cost a
+   page. Joinability is stable under substitution (`Step.reflTransGen_subst`, already there), so
+   both legs of the peak travel, and `exists_mgu` supplies the mgu whenever a unifier exists. So
+   `criticalPairsJoinable₁_of_overlapJoinable` reduces the condition to `OverlapJoinable`: **one
+   unification per pair of rules and position**, with the pair of terms `(r₁, D.fill r₂)` read under
+   its mgu. That is a finite check — modulo the gap below — and `Ctx1.subst_subst` is the small
+   lemma it wanted.
+
+   **What is left is exactly one thing: renaming the second rule apart.** `CriticalPairsJoinable`
+   has *two independent* substitutions, `σ` from the outer step and `σ₂` from the inner rule, and
+   `CriticalPairsJoinable₁` has one. The two differ precisely when the two rules share variables,
+   and bridging them is the standard fresh-copy argument: pick an injective renaming `ρ` of `l₂`'s
+   variables whose image avoids `l₁`'s, and define one `σ'` agreeing with `σ` on `l₁`'s variables
+   and with `σ₂ ∘ ρ⁻¹` on the image. This is the one step that needs the variable supply to be
+   **infinite**, so the bridging theorem will carry `[∀ υ, Infinite (α υ)]` — which the tool's
+   `var = fun _ => ℕ` has. `Preliminaires/RuleRenaming.lean` has the vocabulary: `IsRen`,
+   `InjOnVars`, `exists_subst_subst_eq_self` for undoing a renaming, and `renClosure` with
+   `step_renClosure_iff` and `confluent_renClosure_iff` should the argument be easier to run over
+   the closure than over `R`.
+
+   One route considered and rejected: state everything over `renClosureInj R`, where every rule is
+   available in every renamed form so that disjoint variants can simply be *chosen*. `Step` is the
+   same relation over the closure (`step_renClosureInj_iff`) so confluence transfers, but the
+   *condition* would then quantify over an infinite rule set, which is the opposite of what a test
+   needs. The renaming has to happen inside the proof, not in the statement.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

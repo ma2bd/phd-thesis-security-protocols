@@ -1,5 +1,6 @@
 import Preliminaires.Position
 import Preliminaires.SubtermConvergent
+import Preliminaires.Unification
 
 /-!
 # Where two redexes sit: the overlap analysis
@@ -82,6 +83,14 @@ theorem Ctx1.fill_subst {υ τ : S.Srt} (C : Ctx1 S α υ τ) (t : Term S α υ)
     by_cases hji : j = i
     · subst hji; simpa using ih
     · simp [Function.update_of_ne hji]
+
+/-- And substitutions compose on a context as they do on a term. -/
+theorem Ctx1.subst_subst {ν τ : S.Srt} (C : Ctx1 S α ν τ) (σ θ : Subst S α α) :
+    (C.subst σ).subst θ = C.subst fun υ x => (σ υ x).subst θ := by
+  induction C with
+  | here => rfl
+  | app f hf i ts C ih =>
+    simp only [Ctx1.subst_app, ih, Term.subst_subst]
 
 /-- **Composing contexts**, the hole of the first filled by the second. -/
 def Ctx1.comp {υ ν : S.Srt} : ∀ {τ : S.Srt}, Ctx1 S α ν τ → Ctx1 S α υ ν → Ctx1 S α υ τ
@@ -413,5 +422,84 @@ theorem confluent_iff_criticalPairsJoinable {R : Rules S α} (hsub : SubtermProp
 theorem convergent_of_criticalPairsJoinable {R : Rules S α} (hsub : SubtermProperty R)
     (hcp : CriticalPairsJoinable R) : Convergent R :=
   convergent_of_locallyConfluent hsub (locallyConfluent_of_criticalPairsJoinable hcp)
+
+/-! ## One substitution, and the mgu that governs them all
+
+The condition above quantifies over *all* common instances of `p` and `l₂`, which is the quantifier
+stage C has to kill. Two steps do it, and this file does the second — the one with the mathematics
+in it.
+
+The first step is bookkeeping: with a **single** substitution witnessing the common instance the
+critical pair is literally a pair of *terms* instantiated, `(r₁, D.fill r₂)`, because
+`Ctx1.fill_subst` turns `(D.subst σ).fill (r₂.subst σ)` into `(D.fill r₂).subst σ`. That is
+what `CriticalPairsJoinable₁` records.
+
+The second is that for a single substitution the quantifier collapses to **one** mgu. §2.2's
+`Mgu` is the idempotent formulation: `general` says every unifier `θ` satisfies
+`θ υ x = (μ υ x).subst θ` at *every* variable, so `σ` is `μ` followed by `σ` as substitutions,
+and `t.subst σ = (t.subst μ).subst σ` for every term by `Term.subst_subst`. Joinability is stable
+under substitution (`Step.reflTransGen_subst`), so joinability at the mgu *is* joinability at every
+unifier; and an mgu exists whenever a unifier does (`exists_mgu`). What is left for the test is one
+unification per overlap.
+-/
+
+/-- **The peaks a proper overlap produces, witnessed by one substitution.** Weaker than
+`CriticalPairsJoinable`, whose two substitutions are independent; renaming the second rule apart is
+what bridges the two, and is what the variable supply has to be infinite for. -/
+def CriticalPairsJoinable₁ (R : Rules S α) : Prop :=
+  ∀ (ν τ : S.Srt) (D : Ctx1 S α ν τ) (p : Term S α ν) (l₁ r₁ : Term S α τ)
+    (l₂ r₂ : Term S α ν) (σ : Subst S α α),
+    (⟨τ, l₁, r₁⟩ : Rule S α) ∈ R → (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R →
+    (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l₁ →
+    p.subst σ = l₂.subst σ →
+    ARS.Joinable (Step R) (r₁.subst σ) ((D.subst σ).fill (r₂.subst σ))
+
+/-- **And the same at the mgu of the overlap**, which is what a test can check: one unification per
+pair of rules and position, and the pair of terms `(r₁, D.fill r₂)` read under it. -/
+def OverlapJoinable (R : Rules S α) : Prop :=
+  ∀ (ν τ : S.Srt) (D : Ctx1 S α ν τ) (p : Term S α ν) (l₁ r₁ : Term S α τ)
+    (l₂ r₂ : Term S α ν) (μ : Subst S α α),
+    (⟨τ, l₁, r₁⟩ : Rule S α) ∈ R → (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R →
+    (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l₁ →
+    Mgu μ [⟨ν, p, l₂⟩] →
+    ARS.Joinable (Step R) (r₁.subst μ) ((D.fill r₂).subst μ)
+
+/-- **Joinability at an mgu is joinability at every unifier.** The mgu's `general` field holds at
+every variable, so `σ` *is* `μ` followed by `σ`, and both sides of the pair travel by
+`Step.reflTransGen_subst`. -/
+theorem Joinable.of_mgu {R : Rules S α} {ν : S.Srt} {p l₂ : Term S α ν} {μ : Subst S α α}
+    (hmgu : Mgu μ [⟨ν, p, l₂⟩]) {τ : S.Srt} {a b : Term S α τ}
+    (hj : ARS.Joinable (Step R) (a.subst μ) (b.subst μ))
+    {σ : Subst S α α} (hσ : p.subst σ = l₂.subst σ) :
+    ARS.Joinable (Step R) (a.subst σ) (b.subst σ) := by
+  have hunif : UnifiesAll σ [(⟨ν, p, l₂⟩ : Rule S α)] := by
+    intro e he
+    rw [List.mem_singleton] at he
+    subst he
+    exact hσ
+  have hfac : σ = fun υ x => (μ υ x).subst σ :=
+    funext fun υ => funext fun x => hmgu.general σ hunif υ x
+  have key : ∀ {υ : S.Srt} (t : Term S α υ), t.subst σ = (t.subst μ).subst σ := by
+    intro υ t
+    rw [Term.subst_subst, ← hfac]
+  obtain ⟨w, hw₁, hw₂⟩ := hj
+  refine ⟨w.subst σ, ?_, ?_⟩
+  · rw [key a]; exact Step.reflTransGen_subst hw₁ σ
+  · rw [key b]; exact Step.reflTransGen_subst hw₂ σ
+
+/-- **One unification per overlap suffices**, the quantifier over common instances collapsing to the
+mgu that an existing unifier guarantees (`exists_mgu`). -/
+theorem criticalPairsJoinable₁_of_overlapJoinable {R : Rules S α}
+    (h : OverlapJoinable R) : CriticalPairsJoinable₁ R := by
+  classical
+  intro ν τ D p l₁ r₁ l₂ r₂ σ hR₁ hR₂ hmem hσ
+  have hunif : ∃ θ : Subst S α α, UnifiesAll θ [(⟨ν, p, l₂⟩ : Rule S α)] := by
+    refine ⟨σ, fun e he => ?_⟩
+    rw [List.mem_singleton] at he
+    subst he
+    exact hσ
+  obtain ⟨μ, hmgu, -⟩ := exists_mgu hunif
+  rw [← Ctx1.fill_subst]
+  exact Joinable.of_mgu hmgu (h ν τ D p l₁ r₁ l₂ r₂ μ hR₁ hR₂ hmem hmgu) hσ
 
 end Preliminaires
