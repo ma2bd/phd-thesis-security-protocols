@@ -1,6 +1,8 @@
 import VersoManual
 import Tool.Equiv
 import Tool.Decide
+import Procedure.Backward
+import Compute.Size
 
 open Verso.Genre Manual
 open Preliminaires Specification Procedure Tool
@@ -36,8 +38,25 @@ bound, and that is now a convenience rather than a gap.
 
 {docstring exists_xSatBy_small}
 
-What is left of §4.6 is the *second* clause, and it rests on the S-equivalence criterion below —
-now on that criterion's *backward* half — rather than on anything in §4.6 itself.
+The *second* clause holds at the chapter's level too, at an arbitrary signature and
+subterm-convergent theory, and it rests on the S-equivalence criterion below — on that criterion's
+*backward* half, read contrapositively — rather than on anything in §4.6 itself. A failure of
+inclusion gives a witness that weakly solves the first system, whose dag is bounded and whose
+symbols are the input's, the rules' or public constants, and which satisfies the clause's
+alternative: either it fails to solve the second system, or it carries an equation of the leaf that
+fails in that frame.
+
+{docstring Procedure.small_sol_alternative_of_derivation}
+
+The leaf it speaks of is produced from the chapter's hypotheses on `ℛ` alone.
+
+{docstring Compute.exists_leaf_linked_of_sol}
+
+What the clause asks beyond those is what the thesis asks: the binders of the leaf's equations
+fresh for the second system. Those cannot be read off the derivation, and the reason is precise —
+the enumerators' steps are *covered* rather than enumerated, covering is only up to a renaming
+fixing the old names, so a covered derivation may name its new variables anywhere. The tool meets
+the conditions by computing a leaf whose binders are an α-renamed block above both systems.
 
 # `Discard` as a main rule
 

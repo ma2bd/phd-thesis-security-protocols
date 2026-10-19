@@ -9529,19 +9529,31 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    is exactly where its block arithmetic goes. And the kinds' separation travels as part of
    `XSysOk`, from `xSysOk_ofCSystemW` along `XSysOk.stdStar`.
 
-   So the clause now has three of its four parts at an arbitrary signature: the witness
+   So the clause has all four of its parts at an arbitrary signature: the witness
    (`xSatBy_csRead_canonFrom_of_derivation`), the alternative (`not_sol_or_exists_eqn_fail`), their
-   assembly at a derivation (`small_sol_alternative_of_derivation`), and the derivation itself
-   (`exists_leaf_linked_of_sol`). What the four do not yet compose into is one statement with no
-   condition on the leaf, and the obstruction is named: the assembly's remaining hypotheses are
-   about the *binders of the leaf's equations* being fresh for `Σ'` (`hbind`, `hfresh`, `havoid`,
-   `hrcAt`, `hoccpub`, `hocceq`). Those mention the leaf, so they cannot be hypotheses of a
-   statement that produces it, and they are what the tool's α-renaming into a block of fresh names
-   computes. Generically they want a derivation-level fact of the form *the supply mints nothing
-   `Σ'` binds* — `Minted` against `csBound Σ'`, which `Compute/Names.lean` has for the search
-   (`xPhaseResvd_of_enum`, `minted_not_mem_encoded` at the tool) but which `exists_resolved_enum`
-   does not yet carry. That is the next piece, and it is a statement about the enumerators' fresh
-   supply rather than about §4.6.
+   assembly at a derivation (`small_sol_alternative_of_derivation`) and the derivation itself
+   (`exists_leaf_linked_of_sol`).
+
+   **And the conditions that remain cannot be discharged, because they are the thesis'.** The
+   assembly's other hypotheses are about the binders of the leaf's equations being fresh for `Σ'`
+   (`hbind`, `hfresh`, `havoid`, `hrcAt`, `hoccpub`, `hocceq`, `hWdom`). I had expected to get them
+   from the enumerators' fresh supply, as `Compute/Names.lean` does for the search
+   (`stdReach_avoids`, `xPhaseResvd_of_enum`), and that **fails for a reason worth recording**:
+   `XStdEnum`'s steps are *covered* rather than enumerated — `MainCovered₄ R₀ Δ Θ` says only that
+   at every renaming of the source some listed step is `XRenEq` to the target, and `XRenEq V` is a
+   bijective renaming fixing `V` alone, so a covered derivation may name its new variables
+   anywhere, the avoided set included. Avoidance travels along the systems the search *computes*,
+   not along an arbitrary derivation the enumerators cover. The conditions are therefore not a gap
+   in the assembly: they are `prop:syst_resolus`(2)'s own regularity conditions on the test and the
+   pair — the thesis asks the binders to be fresh for `Σ'` in just this way — and the tool meets
+   them by *computing* a leaf whose binders are an α-renamed block above both systems, which is the
+   same observation as the one about `WFresh` above, one layer up.
+
+   So `small_sol_alternative_of_derivation` together with `exists_leaf_linked_of_sol` **is** the
+   clause at the chapter's level, and the two are deliberately left as two: a single composed
+   statement would have to quantify the seven conditions over the leaf, the assignment and the
+   choice of fresh constants, which says less clearly what the clause asks than naming the leaf
+   does. What the clause no longer owes is anything about the tool, the signature or the theory.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
