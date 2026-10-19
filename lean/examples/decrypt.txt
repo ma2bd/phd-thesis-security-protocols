@@ -2,6 +2,8 @@
 # its key, and the constraint asks for the plaintext. No rule of the frame has that value and the
 # name's symbol is private, so neither `Project` nor `Imitate` can meet the constraint: the attacker
 # has to *learn to decrypt*, which is the rule `Context-1` adds to the frame.
+fun enc/2
+fun dec/2
 rule dec(enc(x0,x1),x1) x0
 pub w0 enc(n1,n2)
 pub w1 n2

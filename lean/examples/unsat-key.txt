@@ -5,6 +5,8 @@
 # the cut (`policyPrune`), where the decision was stuck before. Every standard derivation is
 # followed to its end or pruned, so the decision answers unsatisfiable
 # (Tool.not_sol_of_decideTool_unsat).
+fun enc/2
+fun dec/2
 rule dec(enc(x0,x1),x1) x0
 pub w0 enc(n1,n2)
 pub w1 n2

@@ -30,6 +30,13 @@ input is read by the *parser* into the symbols it builds terms with. The one war
 sits inside the symbol, so `user "f" 1 true` and `user "f" 2 true` are two symbols with one name;
 the parser's declaration table is what makes that unobservable, by fixing one arity per name
 (`Tool.Decl`, `Tool.scanDecls`).
+
+**And nothing is predeclared.** The two infinite supplies are, because they cannot be written down
+one declaration at a time and the specification demands them: the names `nm`, which
+`Kinds.nm_infinite` asks for, and the free public constants `pc`, which are §3.1.1's standing
+assumption and the subject of `freeConstsInfinite_sig` below. Every *function* symbol an input uses
+it declares, §3.6's `enc`, `dec` and `f` included — the tool is not about one signature, and a
+symbol that appears without a declaration is more likely a typo than an intention.
 -/
 
 namespace Tool
@@ -40,12 +47,14 @@ open Preliminaires Specification
 constants. -/
 inductive Op where
   | /-- **A declared function symbol**: its name as the input writes it, its arity, and whether it
-    is public — ProVerif's `[private]` makes it not. §3.6's `enc`, `dec` and `f` are the three the
-    tool predeclares (`Tool.predeclared`). -/
+    is public — ProVerif's `[private]` makes it not. Nothing is predeclared, so every symbol an
+    input uses but the two infinite supplies below comes from a `fun` line (`Tool.Decl`). -/
     user (name : String) (ar : ℕ) (pub : Bool)
-  | /-- The names, which are private. -/
+  | /-- The names, which are private, and of which there are infinitely many because
+    `Kinds.nm_infinite` asks for them: not declared, but given. -/
     nm (i : ℕ)
-  | /-- The free public constants §3.1.1 asks for. -/
+  | /-- The free public constants §3.1.1 asks for, likewise given rather than declared — they are
+    the one thing on this signature that an input cannot write down for itself. -/
     pc (i : ℕ)
   deriving DecidableEq
 
@@ -110,14 +119,6 @@ declaration (`Tool.parseArgs`). -/
 def userT (name : String) (pub : Bool) (ts : List (Term sig var ())) : Term sig var () :=
   .app (Op.user name ts.length pub) rfl fun i => ts[(i : ℕ)]
 
-/-- `enc(a,b)`, one of the three §3.6 gives and the tool predeclares. -/
-def encT (a b : Term sig var ()) : Term sig var () := userT "enc" true [a, b]
-
-/-- `dec(a,b)`. -/
-def decT (a b : Term sig var ()) : Term sig var () := userT "dec" true [a, b]
-
-/-- `f(a)`. -/
-def fT (a : Term sig var ()) : Term sig var () := userT "f" true [a]
 
 /-- The name `nᵢ`. -/
 def nmT (i : ℕ) : Term sig var () := constTerm (f := Op.nm i) rfl rfl

@@ -4,6 +4,8 @@
 # equals `w0` in the first frame and not in the second, which is the equation the procedure
 # collects (`Imitate` builds the encryption, `Project` meets its two constraints out of the frame,
 # and `Discard` records that the recipe it built is already a rule of the frame).
+fun enc/2
+fun dec/2
 rule dec(enc(x0,x1),x1) x0
 pub w0 enc(n1,n2)
 pub w1 n2

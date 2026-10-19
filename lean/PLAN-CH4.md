@@ -9907,13 +9907,25 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    constant), since the printer would otherwise write a symbol the parser reads back as something
    else.
 
-   `enc/2`, `dec/2` and `f/1` stay **predeclared**, being §3.6's signature and the one every file in
-   `examples/` was written against, so all thirteen examples and all six `#eval` pins answered
-   unchanged. Two new examples exercise the rest: `examples/declared.txt` is asymmetric encryption,
-   which §3.6's three symbols cannot express — the frame publishes `pk(n1)` and `aenc(n2,pk(n1))`,
-   `adec` needs the secret key, and the answer is *unsatisfiable*, now a seventh compile-time pin —
-   and `examples/declared-key.txt` publishes `n1` as well, where `Context-1` learns the declared
-   destructor and the verdict prints the recipe `adec(w1,w2)` with the name the declaration gave it.
+   **And nothing is predeclared** (the author's decision, taken after a first pass had kept §3.6's
+   `enc/2`, `dec/2` and `f/1` as a backward-compatible default). Two things are given rather than
+   declared, because no `fun` line could write either down: the names `nm`, whose infinitude
+   `Kinds.nm_infinite` asks for, and the free public constants `pc`, which are §3.1.1's standing
+   assumption and what `freeConstsInfinite_sig` proves — the reason the tool's signature is not
+   §3.6's in the first place. Every *function* symbol is the input's own, so a symbol appearing
+   without a declaration is an error (`this is not a term: enc — a symbol needs a declaration,
+   `fun enc/<arity>``) rather than a symbol invented on the spot, which is the right default: at a
+   tool that reads any signature, an undeclared name is more likely a typo than an intention. The
+   eight example files that use `enc`/`dec`/`f` gained their `fun` lines and so did the six `#eval`
+   pins' inline inputs; all fifteen examples answer as before. Two of them are new and exercise what
+   §3.6's signature cannot express: `examples/declared.txt` is asymmetric encryption — the frame
+   publishes `pk(n1)` and `aenc(n2,pk(n1))`, `adec` needs the secret key, and the answer is
+   *unsatisfiable*, now a seventh compile-time pin — and `examples/declared-key.txt` publishes `n1`
+   as well, where `Context-1` learns the declared destructor and the verdict prints the recipe
+   `adec(w1,w2)` with the name the declaration gave it. `Tool.encT`, `Tool.decT` and `Tool.fT` are
+   gone with the predeclarations, nothing having referred to them since the parser stopped
+   special-casing the three names (`Specification/Handshake.lean`'s homonyms are a different
+   signature's).
 
    **And it costs nothing.** Carrying the name as a `String` in the symbol puts `String.decEq` in
    the unifier's and the `Finset`s' hot path, which was the one reason to consider interning the

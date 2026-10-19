@@ -1,5 +1,6 @@
 # Two constraints and an equality whose two values unify: one `Constrain` step solves the equality,
 # and the two constraints it leaves are met out of the frame.
+fun enc/2
 pub w0 n1
 pub w1 n2
 ded x0

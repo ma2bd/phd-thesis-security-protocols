@@ -1,13 +1,14 @@
-# **Declared symbols.** §3.6's signature is `enc`, `dec` and `f`, which the tool predeclares; a
-# `fun` line adds any others, and the shape is ProVerif's — `fun pk(skey): pkey.` with the sorts
-# read for the shape only, the signature having one sort, or the short `fun pk/1`. A trailing
-# `[private]` makes a symbol private, as it does in ProVerif.
+# **Declared symbols.** Every function symbol a file uses it declares with a `fun` line — nothing is
+# predeclared, not even §3.6's `enc`, `dec` and `f` — and the shape is ProVerif's:
+# `fun pk(skey): pkey.` with the sorts read for the shape only, the signature having one sort, or
+# the short `fun pk/1`. A trailing `[private]` makes a symbol private, as it does in ProVerif. The
+# names `n3` and the free public constants `p3` need no declaration, being the two infinite supplies
+# §3.1.1 demands.
 #
-# Here is asymmetric encryption, which the three predeclared symbols cannot express. The frame
-# publishes a public key and a message encrypted under it; the attacker is asked for the plaintext,
-# and cannot have it: `adec` needs the *secret* key, which the frame never publishes, and `pk` is
-# not injective-inverted by any rule. So this is unsatisfiable, and it is the declarations that make
-# the question expressible at all.
+# Here is asymmetric encryption, which §3.6's signature cannot express. The frame publishes a public
+# key and a message encrypted under it; the attacker is asked for the plaintext, and cannot have it:
+# `adec` needs the *secret* key, which the frame never publishes, and `pk` is not injective-inverted
+# by any rule. So this is unsatisfiable.
 fun pk(skey): pkey.
 fun aenc(bitstring, pkey): bitstring.
 fun adec(bitstring, skey): bitstring.

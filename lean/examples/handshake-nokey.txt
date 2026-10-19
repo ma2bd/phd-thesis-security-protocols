@@ -3,6 +3,9 @@
 # them — every equation the procedure collects from the first frame holds in the second — and the
 # tool finds none. That answer is inclusion only through the criterion's backward half, three of
 # whose hypotheses are still the thesis' own assumptions, and the verdict says so.
+fun enc/2
+fun dec/2
+fun f/1
 rule dec(enc(x0,x1),x1) x0
 pub w0 enc(n1,n2)
 pub w1 enc(f(n1),n2)

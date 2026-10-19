@@ -22,6 +22,9 @@
 # the reply: re-encrypting a decryption gives the ciphertext back only when the key is right. It is
 # E₀'s second equation that makes that test vacuous, and so it is the second equation that forces
 # the attacker to use the protocol's reply — which is what the thesis' test does.
+fun enc/2
+fun dec/2
+fun f/1
 rule dec(enc(x0,x1),x1) x0
 rule enc(dec(x0,x1),x1) x0
 pub w0 enc(n1,n2)

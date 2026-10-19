@@ -1,5 +1,5 @@
 # **And the same signature with the secret key published**, which is `decrypt.txt`'s question asked
-# at symbols the input declared rather than at §3.6's: the attacker now has `n1`, so `Context-1`
+# at asymmetric encryption rather than at §3.6's symbols: the attacker now has `n1`, so `Context-1`
 # learns the rule `adec(aenc(x0,pk(x1)),x1) → x0` and the recipe `adec(w1,w2)` meets the constraint.
 # The verdict prints it with the name the declaration gave it, which is the point of carrying the
 # name inside the symbol (`Tool.Op.user`): a term reads back exactly as it was written.

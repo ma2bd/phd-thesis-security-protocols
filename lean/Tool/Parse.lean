@@ -32,9 +32,11 @@ environment rule.
 
 with terms `g(t,u)` for a declared `g` of arity 2, `n3` (a name), `p3` (a free public constant),
 `x3` (a variable), `X3`/`w3` (the same variables, written as the thesis writes the second-order ones
-and the parameters). `enc/2`, `dec/2` and `f/1` are predeclared — they are §3.6's signature, which
-every file in `examples/` was written against — so a file that uses only those needs no `fun` line.
-A line starting with `#` is a comment.
+and the parameters). **Nothing is predeclared**: a file that writes `enc(t,u)` declares `enc/2`
+first, and a symbol used without a declaration is an error rather than a symbol invented on the
+spot — the names `n3` and the free public constants `p3` are the exception, being the two infinite
+supplies §3.1.1 and `Kinds.nm_infinite` demand and which no `fun` line could write down. A line
+starting with `#` is a comment.
 
 A line of three dashes or more separates **two** systems, and then the question is not
 satisfiability but **S-equivalence**: the second system is the frame the equations the procedure
@@ -109,12 +111,6 @@ structure Decl where
   pub : Bool
   deriving DecidableEq, Inhabited
 
-/-- **The symbols the tool predeclares**: §3.6's handshake signature, which is the one
-`Tool/Sig.lean` is about and the one every file in `examples/` was written against. A file may
-declare others and may not redeclare these with another arity or kind. -/
-def predeclared : List Decl :=
-  [⟨"enc", 2, true⟩, ⟨"dec", 2, true⟩, ⟨"f", 1, true⟩]
-
 /-- Looking a symbol up by the name the input wrote. -/
 def findDecl? (ds : List Decl) (t : String) : Option Decl :=
   ds.find? fun d => d.name = t
@@ -186,7 +182,7 @@ def addDecl (ds : List Decl) (d : Decl) : Except String (List Decl) :=
 
 /-- **Collecting the declarations of a whole file**, before any term is read: a `fun` line is a
 declaration wherever it stands, and both sides of the separator share them, as they share the
-rewrite rules. -/
+rewrite rules. The list starts empty — nothing is predeclared. -/
 def scanDecls (lines : List String) : Except String (List Decl) :=
   lines.foldl (fun acc line =>
     match acc with
@@ -200,15 +196,15 @@ def scanDecls (lines : List String) : Except String (List Decl) :=
           match parseDecl rest with
           | .error e => .error e
           | .ok d => addDecl ds d
-        else .ok ds) (.ok predeclared)
+        else .ok ds) (.ok [])
 
 /-! ## The problem -/
 
 /-- The problem a file describes. -/
 structure Problem where
-  /-- **The symbols the file declares**, the three the tool predeclares included: what the parser
-  read the terms with, kept so that a report can name them. -/
-  decls : List Decl := predeclared
+  /-- **The symbols the file declares**: what the parser read the terms with, kept so that a
+  report can name them. Nothing is predeclared, so this is exactly the file's `fun` lines. -/
+  decls : List Decl := []
   /-- The rewrite rules, read as `ℛ` and as `E` both. -/
   rules : List (Rule sig var) := []
   /-- **The system, as the thesis writes it**: `Σ = Φ; 𝒞`, a frame and some constraints, in the

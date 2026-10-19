@@ -11,6 +11,9 @@
 # which holds in the first frame and fails in the second. `Context-1` is what makes the decryption
 # available — it is the rule that adds `dec(w0,w2) ▷ n1` to the frame — and `Imitate`, `Project`
 # and `Discard` build the rest.
+fun enc/2
+fun dec/2
+fun f/1
 rule dec(enc(x0,x1),x1) x0
 pub w0 enc(n1,n2)
 pub w1 enc(f(n1),n2)

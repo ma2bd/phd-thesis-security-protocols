@@ -1,5 +1,6 @@
 # The attacker is given two names and asked to build their encryption: `Imitate` applies the public
 # symbol and `Project` meets the two constraints it leaves.
+fun enc/2
 pub w0 n1
 pub w1 n2
 ded x1

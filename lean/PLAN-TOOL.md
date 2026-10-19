@@ -692,6 +692,12 @@ whatever the input declares. `Op` already was, `nm` and `pc` making it infinite.
 pub` replaces the three fixed function symbols, `sig` stays one value, and a `fun` line is read by
 the *parser* into the symbols it builds terms with: ProVerif's `fun f(t,u): v.` with the sorts read
 for shape only (there is one sort), the short `fun f/2`, and `[private]` as ProVerif means it.
+**Nothing is predeclared**, §3.6's `enc`, `dec` and `f` included; the exceptions are the two
+infinite supplies no declaration could write down — the names `nm`, whose infinitude
+`Kinds.nm_infinite` asks for, and the free public constants `pc` of §3.1.1's standing assumption,
+which is why the tool's signature is not §3.6's at all. So an undeclared symbol is an error, which
+at a tool that reads any signature is the right default: it is more likely a typo than an
+intention.
 
 One thing the format gets right that a writer would get wrong. §4.1 asks the three kinds of
 variable — a value's `x`, a constraint's `X`, a parameter `w` — to be **disjoint**, and the

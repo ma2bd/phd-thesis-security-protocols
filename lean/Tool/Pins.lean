@@ -38,7 +38,9 @@ namespace Tool
 -- constraints it leaves are met out of the frame.
 /-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     X6 ↦ w1\n  σ     X7 ↦ w0\n  norm  enc(n2,n1) ∈ 𝒩\n  σ     x1 ↦ n1\n  σ     x0 ↦ n2\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X6 ↦ w1\n  X7 ↦ w0\n  x1 ↦ n1\n  x0 ↦ n2" -/
 #guard_msgs in
-#eval match parseProblem "pub w0 n1\npub w1 n2\nded x0\nded x1\neq enc(x0,n1) enc(n2,x1)" with
+#eval match parseProblem
+    ("fun enc/2\npub w0 n1\npub w1 n2\n" ++
+      "ded x0\nded x1\neq enc(x0,n1) enc(n2,x1)") with
   | .error e => e
   | .ok p => verdict p
 
@@ -47,7 +49,8 @@ namespace Tool
 -- reserved block (`Tool.reserved`), which is why they read `x9`, `X9` rather than `w7`, `x8`.
 /-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     x9 ↦ w0\n  σ     X9 ↦ w1\n  σ     X7 ↦ enc(w0,w1)\n  norm  enc(n1,n2) ∈ 𝒩\n  σ     x1 ↦ enc(n1,n2)\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  x9 ↦ w0\n  X9 ↦ w1\n  X7 ↦ enc(w0,w1)\n  x1 ↦ enc(n1,n2)" -/
 #guard_msgs in
-#eval match parseProblem "pub w0 n1\npub w1 n2\nded x1\neq x1 enc(n1,n2)" with
+#eval match parseProblem
+    "fun enc/2\npub w0 n1\npub w1 n2\nded x1\neq x1 enc(n1,n2)" with
   | .error e => e
   | .ok p => verdict p
 
@@ -74,16 +77,17 @@ namespace Tool
 /-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
 #guard_msgs in
 #eval match parseProblem
-    "rule dec(enc(x0,x1),x1) x0\npub w0 enc(n1,n2)\npub w1 n2\nded x2\neq x2 n3" with
+    ("fun enc/2\nfun dec/2\nrule dec(enc(x0,x1),x1) x0\n" ++
+      "pub w0 enc(n1,n2)\npub w1 n2\nded x2\neq x2 n3") with
   | .error e => e
   | .ok p => verdict p
 
--- **And symbols the input declared**, which is `examples/declared.txt`: asymmetric encryption,
--- which §3.6's three symbols cannot express. `adec` needs the secret key and the frame publishes
--- only the public one, so no derivation meets the constraint — and what is pinned here is that the
--- *declarations* reach the verdict: the parser builds `Op.user` symbols of the declared arities,
--- the enumerators decompose them, and the search terminates over them exactly as over the three
--- predeclared ones.
+-- **And a signature §3.6 does not have**, which is `examples/declared.txt`: asymmetric encryption.
+-- `adec` needs the secret key and the frame publishes only the public one, so no derivation meets
+-- the constraint — and what is pinned here is that an arity the tool has no constructor for reaches
+-- the verdict: the parser builds `Op.user` symbols of whatever arities the `fun` lines gave, the
+-- enumerators decompose them, and the search terminates over them. Every pin above declares its
+-- symbols the same way, nothing being predeclared.
 /-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
 #guard_msgs in
 #eval match parseProblem
