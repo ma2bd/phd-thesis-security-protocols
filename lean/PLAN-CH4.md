@@ -10045,6 +10045,65 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    left-hand side — but the lemma is worth proving in full, the overlapping case being the only one
    that needs the mgu and the rest of the infrastructure being shared.
 
+188. **The overlap dichotomy, and the half of the critical pair lemma that needs no hypothesis.**
+   Stage B of deciding confluence, after finding 187's positions. The analysis funnels through one
+   lemma, `Step.subst_cases`: a step out of an *instance* `lσ` either
+
+   * fires a rule at a **non-variable subterm of `l`** — a context `D` with `l = D.fill p` and `p`
+     not a variable — which is a *proper* overlap and the only place critical pairs come from; or
+   * happens **inside the substitution**, and then there is a `σ'` with `v →* lσ'` and `σ`
+     rewriting pointwise to `σ'`.
+
+   **The second case is a `→*` and not an equality, and that is the mathematics rather than a
+   convenience.** A step below a variable `x` of `l` replaces *one* occurrence of `σ x`; `lσ'` has
+   them *all* replaced, so the two are equal exactly when `x` occurs once. Closing the gap is what
+   the other occurrences' own steps do, and it is the reason the critical pair lemma yields local
+   confluence and not the diamond property. The `→*` is also what makes the induction go through:
+   at `l = .var x` the result is an equality and `.refl` serves, and at an application the inner
+   case's `→*` composes with the other arguments' `→*` from
+   `Term.reflTransGen_subst_pointwise` through `Step.reflTransGen_app` (finding 187).
+
+   **It needs no hypothesis on the rules**, and in particular not that no left-hand side is a
+   variable, which is what I expected to have to assume. A rule firing at the root of `σ x` is a
+   step *inside the substitution*, so the degenerate rule is not an exception to exclude but an
+   instance of the second case. The non-variable claim on `p` in the first case is likewise proved,
+   not assumed: the only way to produce that case is a rule at the root of an application, or the
+   same case one argument down.
+
+   Two notes on how it is proved, both worth keeping. The induction is on the **step**, with the
+   equation `s = lσ` carried as a hypothesis, because casing on a `Step` whose source is a compound
+   term is exactly what that equation is for; `l` is taken apart inside each case. And in the
+   application case, after `subst hg` removes the sort index, **`cases hl` does the whole dependent
+   inversion at once** — it identifies the two symbols *and* the two argument families, so the
+   `congr` step is already a step out of `(ls i).subst σ` and the induction hypothesis applies with
+   `rfl`. `injection` followed by `subst` does not work here: `hf : S.resSort f = τ` and
+   `hg : S.resSort g = τ` both constrain `τ`, so substituting `f = g` fails with "'τ' occurs at τ",
+   and substituting `hg` first leaves `injection` handing `subst` a reflexivity.
+
+   With the dichotomy, the variable half closes unconditionally: `Joinable.of_subst_overlap` says a
+   peak whose other step is inside the substitution rejoins at `rσ'`, using nothing about the rules.
+   So local confluence reduces to the proper overlaps, and what is left to ask of a system is
+   `CriticalPairsJoinable` — for every non-variable subterm `p` of a left-hand side at a context
+   `D`, every other left-hand side, and every common instance `pσ = l₂σ₂`, the two reducts of `l₁σ`
+   join. `Joinable.of_root` is the two halves composed: a peak whose first step is a rule at the
+   root is joinable, given that condition.
+
+   Also in the file, because the overlap analysis is what wants them: `Ctx1.subst` with
+   `Ctx1.fill_subst` (substitution commutes with filling), `Ctx1.comp` with `Ctx1.fill_comp`, and
+   `Subst.updAt`, a substitution changed at one variable — the companion of
+   `Preliminaires.Term.substVar`, which sends one variable to a term and every *other* variable to
+   itself rather than to what a substitution in hand says. `updAt` is the only thing that wants a
+   decidable equality on `Sigma α`, and it wants it inside the proof and not in the statement, so
+   the three theorems take no instance and the proof says `classical`.
+
+   **What is left.** The trichotomy assembly: `Joinable.of_root` closes a peak one of whose steps is
+   at the root, and local confluence needs it for two steps anywhere, which is a double induction
+   over the two steps — same argument gives the inner induction hypothesis, different arguments
+   commute, and a root step on either side is `Joinable.of_root`. Then stage C replaces
+   `CriticalPairsJoinable`'s quantifier over *all* common instances by the finitely many most
+   general ones: a common instance factors through the mgu of `p` and `l₂`, so joinability at the
+   mgu gives it at every instance, and that is what makes the condition a test.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
