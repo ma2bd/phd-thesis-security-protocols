@@ -347,6 +347,32 @@ theorem canonSol_leaf_spec (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (Ru
   rw [xPars_leafSys hPeqn]
   exact hp
 
+/-- **And its symbols are the clause's** — `prop:resume`(2)'s third bullet at the leaf: a symbol of
+the solution's values is one of the input's own values, one of the rules', or a public constant of
+arity zero, those being §4.1.1's own. The chain is `occurs_canonFrom_lv` — a symbol comes from the
+construction's constants or from a value of the system it is taken of — with the tested system's
+values being the leaf's (`xValOccursOp_leafSys`) and the leaf's the input's or the rules'
+(`xOpsFrom_of_derivation`). -/
+theorem occurs_canonSol_leaf [Fresh sig var] {f : sig.Op}
+    (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] (Λ, P))
+    (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true)
+    (hf : ∃ (τ : sig.Srt) (y : var τ) (i : Unit),
+      Occurs f ((canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+        (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 τ y i)) :
+    xValOccursOp f (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨
+      (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+      (Kinds.Pub f ∧ sig.arity f = 0) := by
+  have hPeqn : ∀ e ∈ P, XItem.IsEqn e := fun e he => ((hgood.2 e he).1).isEqn
+  rw [canonSol] at hf
+  rcases occurs_canonFrom_lv hf with ⟨υ, y, j, h'⟩ | h'
+  · obtain rfl := eq_c_of_occurs_lv₀ _ h'
+    exact Or.inr (Or.inr ⟨FreshConsts.pub _ υ y, FreshConsts.arity _ υ y⟩)
+  · rcases xOpsFrom_of_derivation hgood.1.toGood.1.toTransStar
+      (xValOccursOp_leafSys hPeqn h') with h'' | ⟨rule, hrule, hfr⟩
+    · exact Or.inl (xValOccursOp_ofCSystemW h'')
+    · obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hrule hfr
+      exact Or.inr (Or.inl ⟨q, RuleList.mem_toRules.mp hq, hfq⟩)
+
 /-- **And it is small** — `prop:resume`(2)'s second bullet at the leaf the equivalence search
 reaches. The system the verdict tests the solution at is the leaf stripped of its equations with
 those put back (`leafSys`), and an equation records no value, so its records are the leaf's
@@ -354,7 +380,7 @@ those put back (`leafSys`), and an equation records no value, so its records are
 constants at the variables it mentions and every other variable a constant of its own
 (`ncard_xLvSt_canonFrom_le`), and the leaf's dag is bounded by the polynomial
 (`ncard_xStSys_le_poly_of_leafGood`). -/
-theorem ncard_xLvSt_canonSol_le (hwf : sysWFTest Γ₀ = true)
+theorem ncard_xLvSt_canonSol_le [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
     (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] (Λ, P))
     (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true)
     {V : Set (Sigma var)} (hV : V.Finite) :
@@ -1243,6 +1269,68 @@ theorem exists_sol_not_sol_of_includeTest {R₀ : List (Rule sig var)}
     ((hPc e he).2).resolve_left fun hc => absurd hc List.not_mem_nil
   exact exists_sol_not_sol_of_leafIncl_false hwf hwf₂ hconf hRfree hshape
     (minted_not_mem_encoded R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀)) hder htest hPok hPtw hx
+
+/-- **`prop:resume`(2)'s witness at the tool.** When the inclusion test fails, the leaf it fails at
+carries the clause's whole witness: an assignment that is a **weak solution** of the first system
+with the test appended (`xSatBy_csRead_canonSol`), whose dag is at most the polynomial in that
+system's size (`ncard_xLvSt_canonSol_le`), whose symbols are the input's, the rules' or public
+constants (`occurs_canonSol_leaf`), and which satisfies the clause's **alternative**: either it
+fails to solve the second system — condition (a) — or two legal recipes of the first separate the
+two frames — condition (b), at one of the leaf's own equations or at a pending one
+(`exists_sep_of_holdsOwn_false`, `exists_sep_of_holdsPend_false`). The three branches are exactly
+those of `leafIncl_eq_false`. -/
+theorem exists_small_sol_alternative_of_includeTest {R₀ : List (Rule sig var)}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
+    {hsub : subtermPropertyTest R₀ = true} (hwf₂ : sysWFTest Γ₂ = true)
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hshape : shapeTest Γ₀ Γ₂ = true) (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = false) :
+    ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+      XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true
+          (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) lv
+          (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∧
+      (∀ V : Set (Sigma var), V.Finite →
+        (xLvSt lv V default).ncard
+          ≤ resumeBound (2 * cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+              (xStRules (RuleList.toRules R₀)).ncard + V.ncard) ∧
+      (∀ f : sig.Op, (∃ (τ : sig.Srt) (y : var τ) (i : Unit), Occurs f (lv τ y i)) →
+        xValOccursOp f (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨
+        (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ sig.arity f = 0)) ∧
+      (¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) ∨
+        ∃ A B : Term sig var (),
+          Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧
+          Val.Eqv (RuleList.toRules R₀)
+            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A)
+            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₀)) B) ∧
+          ¬ Val.Eqv (RuleList.toRules R₀)
+            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₂)) A)
+            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B)) := by
+  let _ : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+  rw [includeTest] at h
+  obtain ⟨x, -, hx⟩ := exists_eq_false_of_all_eq_false h
+  obtain ⟨hgood, hPc⟩ := x.2
+  have hder := hgood.toGood.1
+  have htest := hgood.2
+  have hPok : ∀ e ∈ x.1.2, PendOk x.1.1 e := fun e he => (hPc e he).1
+  have hPtw : ∀ e ∈ x.1.2, PendTwin R₀ (encodedTest (inclN Γ₀ Γ₂) Γ₀) x.1.1 e := fun e he =>
+    ((hPc e he).2).resolve_left fun hc => absurd hc List.not_mem_nil
+  have hk : kindsTest (leafSys x.1.1 x.1.2 (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true :=
+    kindsTest_leaf R₀ Γ₀ Γ₂ hwf hconf hder htest hPok
+  refine ⟨_, _, xSatBy_csRead_canonSol hwf hconf hRfree hder htest hPok hk,
+    fun V hV => ncard_xLvSt_canonSol_le hwf x.2 hk hV,
+    fun f hf => occurs_canonSol_leaf x.2 hk hf, ?_⟩
+  rcases leafIncl_eq_false hk hx with hfalse | hfalse | hfalse
+  · exact Or.inl (not_sol_of_solTest_false hconf hfalse)
+  · exact Or.inr (exists_sep_of_holdsOwn_false hwf hwf₂ hconf hRfree hshape hder htest hPok hk
+      hfalse)
+  · exact Or.inr (exists_sep_of_holdsPend_false hwf hwf₂ hconf hRfree hshape
+      (minted_not_mem_encoded R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀)) hder htest hPok hPtw hk hfalse)
 
 /-- **And S-equivalence fails** when the inclusion test fails either way. -/
 theorem not_sEquiv_of_includeTest {R₀ : List (Rule sig var)}

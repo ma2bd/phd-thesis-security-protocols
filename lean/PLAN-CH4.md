@@ -9340,9 +9340,22 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    `leafIncl_eq_false`'s equation half give condition (b) as a statement, and the two refutations
    are each that lemma and the witness part alone.
 
-   What the ⇒ direction still needs at the tool is the symbols bullet (`occurs_canonFrom_lv` read
-   at the leaf) and the assembly of the four into one statement. At the chapter level what is owed
-   is instead the criterion's backward half.
+   **And the clause is assembled at the tool.**
+   `exists_small_sol_alternative_of_includeTest` is `prop:resume`(2)'s ⇒ direction: when the
+   inclusion test fails, the leaf it fails at carries the whole witness — a weak solution of `Σ₁`
+   with the test appended (`xSatBy_csRead_canonSol`), its dag at most the polynomial in that
+   system's size (`ncard_xLvSt_canonSol_le`), its symbols the input's, the rules' or public
+   constants (`occurs_canonSol_leaf`, by `occurs_canonFrom_lv` with the tested system's values being
+   the leaf's and the leaf's the input's or the rules'), and the clause's **alternative**: either it
+   fails to solve `Σ₂` — condition (a), `not_sol_of_solTest_false` — or two legal recipes of `Σ₁`
+   separate the two frames — condition (b), at one of the leaf's own equations or at a pending one.
+   The three disjuncts are exactly the three branches of `leafIncl_eq_false`, so nothing is assumed
+   that the tool does not compute.
+
+   What is left of the clause is its ⇐ direction at the tool, which is
+   `exists_sol_not_sol_of_eqn` instantiated at the witness above rather than at the tool's own
+   re-pointing — the same statement the two refutations already prove, read from the clause's shape.
+   At the chapter level what is owed is instead the criterion's backward half.
 
 
 

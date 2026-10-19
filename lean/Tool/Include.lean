@@ -599,6 +599,17 @@ theorem xSolVals_leafSys_subset : xSolVals (leafSys Λ P Γ') ⊆ xSolVals Λ :=
   · exact ⟨y, (mem_xCore.mp h).1⟩
   · exact absurd (isEqn_of_mem_leafSys_eqns hP h) (by simp [XItem.IsEqn])
 
+/-- **And its values' symbols are the leaf's**, by the same reading: an equation carries no value,
+so a symbol of a value of the tested system is a symbol of a value of the leaf. -/
+theorem xValOccursOp_leafSys {f : sig.Op} (h : xValOccursOp f (leafSys Λ P Γ')) :
+    xValOccursOp f Λ := by
+  obtain ⟨it, hit, hf⟩ := h
+  rw [leafSys, List.mem_append] at hit
+  rcases hit with hit | hit
+  · exact ⟨it, (mem_xCore.mp hit).1, hf⟩
+  · obtain ⟨Zs, υ, M, N, rfl⟩ := (isEqn_of_mem_leafSys_eqns hP hit).exists
+    exact absurd hf (by simp [XItem.ValOccursOp])
+
 /-- **An equation of the tested system has binders at or above the base.** -/
 theorem binders_ge_of_mem_leafSys {Zs : List (Sigma var)} {M N : Term sig var ()}
     (h : XItem.eqn Zs M N ∈ leafSys Λ P Γ') : ∀ z ∈ Zs, leafBase Λ P Γ' ≤ z.2 := by
@@ -820,7 +831,8 @@ The leaves carry the derivation as §4.6's count reads it (`LeafGood` over `Good
 applies to every one of them, and with the size bounds of `Procedure/Resume.lean` it reads as the
 polynomial `prop:resume` names — in the size of the first system **with the test appended**, which
 is what the search is run on. -/
-theorem ncard_xStSys_le_poly_of_leafGood {hsubR : SubtermProperty (RuleList.toRules R₀)}
+theorem ncard_xStSys_le_poly_of_leafGood [Fresh sig var]
+    {hsubR : SubtermProperty (RuleList.toRules R₀)}
     {x : XSystem sig var Unit × XSystem sig var Unit}
     (hwf : sysWFTest Γ₀ = true)
     (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] x) :
@@ -864,7 +876,7 @@ with the test appended, its dag is at most the polynomial of finding 170 in that
 plus one vertex per variable read, and its symbols are the input's, the rules' or public
 constants. It is the size bound at the leaf (`ncard_xStSys_le_poly_of_leafGood`, which the leaves'
 own claim now supports) and §4.1.1's construction there (`exists_xSatBy_small_of_derivation`). -/
-theorem small_sol_of_leafGood {hsubR : SubtermProperty (RuleList.toRules R₀)}
+theorem small_sol_of_leafGood [Fresh sig var] {hsubR : SubtermProperty (RuleList.toRules R₀)}
     {x : XSystem sig var Unit × XSystem sig var Unit} (hwf : sysWFTest Γ₀ = true)
     (hconf : Confluent (RuleList.toRules R₀))
     (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
