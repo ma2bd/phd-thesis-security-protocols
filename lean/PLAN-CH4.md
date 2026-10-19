@@ -10238,6 +10238,55 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    *condition* would then quantify over an infinite rule set, which is the opposite of what a test
    needs. The renaming has to happen inside the proof, not in the statement.
 
+192. **The renaming bridge, and the critical pair lemma with every quantifier discharged but the
+   finite ones.** The statement stage C was aiming at:
+
+       confluent_of_overlapJoinable :
+         SubtermProperty R → fr.Ok → OverlapJoinable R fr → Confluent R
+
+   where `OverlapJoinable R fr` asks, for every ordered pair of rules, every proper overlap position
+   of the first's left-hand side, and the fresh copy `fr` chooses, that the critical pair join **at
+   the mgu of the overlap** — one unification each, and finitely many when `R` is a list.
+
+   **The renaming is a parameter, not an existential, and that is the design decision.** Quantifying
+   over all suitable renamings would make the condition stronger than a test establishes by checking
+   one of them, and would need the lemma that the critical pairs of two different fresh copies are
+   renamings of each other — real work, for nothing. Quantifying existentially would not let the
+   bridge use the renaming it needs for the `σ` and `σ₂` it is handed. A `Freshening` — a renaming
+   and its undoing, per pair of left-hand sides, with `Freshening.Ok` asking `Apart` of each — gives
+   the test a canonical choice and the proof the one it needs.
+
+   The construction is the textbook one, `σ' x = if x ∈ vars(l₁) then σ x else σ₂ (κ x)`, and the
+   interesting part is **why `D` does not notice it**. `D.subst σ'` substitutes *all* the context's
+   recorded arguments, the dead slot included, and the dead slot is not part of `D.fill p` — so
+   agreement on `l₁`'s variables would not by itself be enough. It is enough here because `D` comes
+   from `properCtxs l₁`, where every recorded argument is one of `l₁`'s own:
+   `Ctx1.subst_congr_of_mem_properCtxs` is that fact, proved by the same induction as
+   `fill_of_mem_properCtxs`. So finding 190's decision to fold membership into the dichotomy paid a
+   second time — it was taken to make the condition finite in `D`, and it is what makes the renaming
+   argument go through at all.
+
+   Beyond `Apart` the bridge asks one thing of the rules: that `r₂`'s variables be among `l₂`'s,
+   which is Definition 2.2 (`rhs_varFinset_subset_of_subtermProperty`) — the hypothesis the whole
+   route rests on anyway, so nothing new is assumed. Note what is **not** needed: the variable
+   supply is never asked to be infinite. That obligation moves into `Freshening.Ok`, where whoever
+   supplies the freshening discharges it; for the tool, `var = fun _ => ℕ` and a shift above every
+   variable of `l₁`.
+
+   Finding 191's two intermediates, `CriticalPairsJoinable₁` and
+   `criticalPairsJoinable₁_of_overlapJoinable`, are **gone**, and the reason is worth recording as a
+   wrong turn: both quantified the second rule over `R`, and the renamed copy is not in `R` — `R` is
+   not closed under renaming, and closing it (`renClosure`) makes the rule set infinite, which is
+   the opposite of what a test needs. The single `criticalPairsJoinable_of_overlapJoinable` does the
+   mgu step and the renaming together, which is also shorter.
+
+   **What is left is stage D, and it is all computation.** `OverlapJoinable` at a `RuleList`:
+   enumerate the ordered pairs, `properCtxs` of each first left-hand side, run `unify` against the
+   renamed second left-hand side, and on success compare the normal forms of `r₁.subst μ` and
+   `(D.fill (r₂ρ)).subst μ`. Soundness of that comparison is `normalise_normalFormOf` — equal normal
+   forms give a common reduct with no confluence assumed, which finding 190 recorded as the way past
+   `convDec`'s circularity. Then `confluentTest` replaces `hconf` in the four verdict contracts.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

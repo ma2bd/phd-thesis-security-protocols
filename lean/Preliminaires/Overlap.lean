@@ -1,6 +1,7 @@
 import Preliminaires.Position
 import Preliminaires.SubtermConvergent
 import Preliminaires.Unification
+import Preliminaires.RuleRenaming
 
 /-!
 # Where two redexes sit: the overlap analysis
@@ -431,38 +432,17 @@ in it.
 
 The first step is bookkeeping: with a **single** substitution witnessing the common instance the
 critical pair is literally a pair of *terms* instantiated, `(r₁, D.fill r₂)`, because
-`Ctx1.fill_subst` turns `(D.subst σ).fill (r₂.subst σ)` into `(D.fill r₂).subst σ`. That is
-what `CriticalPairsJoinable₁` records.
+`Ctx1.fill_subst` turns `(D.subst σ).fill (r₂.subst σ)` into `(D.fill r₂).subst σ`. Getting the two
+substitutions down to one is the renaming of the section after next.
 
 The second is that for a single substitution the quantifier collapses to **one** mgu. §2.2's
 `Mgu` is the idempotent formulation: `general` says every unifier `θ` satisfies
 `θ υ x = (μ υ x).subst θ` at *every* variable, so `σ` is `μ` followed by `σ` as substitutions,
 and `t.subst σ = (t.subst μ).subst σ` for every term by `Term.subst_subst`. Joinability is stable
 under substitution (`Step.reflTransGen_subst`), so joinability at the mgu *is* joinability at every
-unifier; and an mgu exists whenever a unifier does (`exists_mgu`). What is left for the test is one
-unification per overlap.
+unifier; and an mgu exists whenever a unifier does (`exists_mgu`). So the test's obligation is one
+unification per overlap, which is `OverlapJoinable` below.
 -/
-
-/-- **The peaks a proper overlap produces, witnessed by one substitution.** Weaker than
-`CriticalPairsJoinable`, whose two substitutions are independent; renaming the second rule apart is
-what bridges the two, and is what the variable supply has to be infinite for. -/
-def CriticalPairsJoinable₁ (R : Rules S α) : Prop :=
-  ∀ (ν τ : S.Srt) (D : Ctx1 S α ν τ) (p : Term S α ν) (l₁ r₁ : Term S α τ)
-    (l₂ r₂ : Term S α ν) (σ : Subst S α α),
-    (⟨τ, l₁, r₁⟩ : Rule S α) ∈ R → (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R →
-    (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l₁ →
-    p.subst σ = l₂.subst σ →
-    ARS.Joinable (Step R) (r₁.subst σ) ((D.subst σ).fill (r₂.subst σ))
-
-/-- **And the same at the mgu of the overlap**, which is what a test can check: one unification per
-pair of rules and position, and the pair of terms `(r₁, D.fill r₂)` read under it. -/
-def OverlapJoinable (R : Rules S α) : Prop :=
-  ∀ (ν τ : S.Srt) (D : Ctx1 S α ν τ) (p : Term S α ν) (l₁ r₁ : Term S α τ)
-    (l₂ r₂ : Term S α ν) (μ : Subst S α α),
-    (⟨τ, l₁, r₁⟩ : Rule S α) ∈ R → (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R →
-    (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l₁ →
-    Mgu μ [⟨ν, p, l₂⟩] →
-    ARS.Joinable (Step R) (r₁.subst μ) ((D.fill r₂).subst μ)
 
 /-- **Joinability at an mgu is joinability at every unifier.** The mgu's `general` field holds at
 every variable, so `σ` *is* `μ` followed by `σ`, and both sides of the pair travel by
@@ -487,19 +467,170 @@ theorem Joinable.of_mgu {R : Rules S α} {ν : S.Srt} {p l₂ : Term S α ν} {�
   · rw [key a]; exact Step.reflTransGen_subst hw₁ σ
   · rw [key b]; exact Step.reflTransGen_subst hw₂ σ
 
-/-- **One unification per overlap suffices**, the quantifier over common instances collapsing to the
-mgu that an existing unifier guarantees (`exists_mgu`). -/
-theorem criticalPairsJoinable₁_of_overlapJoinable {R : Rules S α}
-    (h : OverlapJoinable R) : CriticalPairsJoinable₁ R := by
-  classical
-  intro ν τ D p l₁ r₁ l₂ r₂ σ hR₁ hR₂ hmem hσ
-  have hunif : ∃ θ : Subst S α α, UnifiesAll θ [(⟨ν, p, l₂⟩ : Rule S α)] := by
-    refine ⟨σ, fun e he => ?_⟩
-    rw [List.mem_singleton] at he
-    subst he
-    exact hσ
-  obtain ⟨μ, hmgu, -⟩ := exists_mgu hunif
-  rw [← Ctx1.fill_subst]
-  exact Joinable.of_mgu hmgu (h ν τ D p l₁ r₁ l₂ r₂ μ hR₁ hR₂ hmem hmgu) hσ
+/-! ## What a context of the enumeration reads
+
+Two facts about `properCtxs`' contexts, and both are about the **dead slot**. A canonical context
+records the term's *own* arguments at every position, the overridden one included, so everything it
+reads is inside the term — which is what lets a substitution be changed off the term's variables
+without the context noticing. For a context off the enumeration that is false, and it is the reason
+the renaming below changes `σ` only where `Apart.avoid` says it is safe.
+-/
+
+/-- The hole's content is part of the filled term. -/
+theorem Ctx1.varFinset_fill_subset [DecidableEq (Sigma α)] {ν τ : S.Srt} (D : Ctx1 S α ν τ)
+    (p : Term S α ν) : p.varFinset ⊆ (D.fill p).varFinset := by
+  induction D with
+  | here => exact le_refl _
+  | app f hf i ts C ih =>
+    refine ih.trans ?_
+    intro q hq
+    rw [Ctx1.fill_app, Term.varFinset_app]
+    exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, by simpa using hq⟩
+
+/-- **A context of the enumeration reads only the term's variables** — at its dead slots too, those
+being the term's own arguments. -/
+theorem Ctx1.subst_congr_of_mem_properCtxs [DecidableEq (Sigma α)] :
+    ∀ {τ : S.Srt} (l : Term S α τ) {ν : S.Srt} {D : Ctx1 S α ν τ} {p : Term S α ν},
+      (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l →
+      ∀ {σ σ' : Subst S α α}, (∀ q ∈ l.varFinset, σ q.1 q.2 = σ' q.1 q.2) →
+        D.subst σ = D.subst σ'
+  | _, .var _, _, _, _, h, _, _, _ => by simp [properCtxs] at h
+  | τ, .app f hf ts, ν, D, p, h, σ, σ', hagree => by
+    rw [properCtxs, List.mem_cons] at h
+    rcases h with h | h
+    · obtain ⟨rfl, hDp⟩ := Sigma.mk.injEq .. ▸ h
+      obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ eq_of_heq hDp
+      rfl
+    · obtain ⟨i, -, hi⟩ := List.mem_flatMap.mp h
+      obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hi
+      obtain ⟨rfl, hDp⟩ := Sigma.mk.injEq .. ▸ hqe.symm
+      obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ eq_of_heq hDp
+      have hargs : ∀ (j : Fin (S.arity f)) (z : Sigma α), z ∈ (ts j).varFinset →
+          z ∈ (Term.app f hf ts).varFinset := by
+        intro j z hz
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ j, hz⟩
+      have harg : (fun j => (ts j).subst σ) = fun j => (ts j).subst σ' :=
+        funext fun j => Term.subst_congr fun z hz => hagree z (hargs j z hz)
+      rw [Ctx1.subst_app, Ctx1.subst_app, harg,
+        Ctx1.subst_congr_of_mem_properCtxs (ts i) hq fun z hz => hagree z (hargs i z hz)]
+
+/-! ## Renaming the second rule apart
+
+The last gap. `CriticalPairsJoinable` has **two independent** substitutions, `σ` from the outer
+step and `σ₂` from the inner rule; one is what the mgu above needs. They differ exactly when the
+two rules share variables, and the remedy is a fresh copy of the second rule.
+
+The renaming is a **parameter**, not an existential, and that is the one design decision here.
+Quantifying over all suitable renamings would make the condition stronger than a test establishes
+by checking one of them, and would need the lemma that the critical pairs of two different fresh
+copies are renamings of each other. Quantifying existentially would not let *this* proof use the
+renaming it needs for the `σ` and `σ₂` it is handed. A `Freshening` gives the test a canonical
+choice — for the tool, a shift above every variable of `l₁`, which `Tool/Decide.lean` already
+builds for the search — and gives this proof the one it needs.
+
+The construction is the textbook one. With `ρ` sending `l₂`'s variables clear of `l₁`'s and `κ`
+taking them back, a single substitution serves both sides:
+
+    σ' x = if x is a variable of l₁ then σ x else σ₂ (κ x)
+
+It agrees with `σ` on `l₁`, so `p`, `r₁` and `D` do not notice the change — `D` because it is a
+context of the **enumeration**, whose dead slot is one of `l₁`'s own arguments
+(`Ctx1.subst_congr_of_mem_properCtxs`) — and at a renamed variable `ρ x` of `l₂`, which
+`Apart.avoid` keeps out of `l₁`, it is `σ₂ (κ (ρ x)) = σ₂ x`. Beyond `Apart` it asks one thing of
+the rules: that `r₂`'s variables be among `l₂`'s, which is Definition 2.2
+(`rhs_varFinset_subset_of_subtermProperty`) — the hypothesis the whole route rests on anyway.
+-/
+
+/-- **What a fresh copy of the second rule needs**: a renaming `ρ` of the variables, an undoing `κ`,
+and the renamed variables of `l₂` clear of `l₁`'s. -/
+structure Apart [DecidableEq (Sigma α)] {τ ν : S.Srt} (l₁ : Term S α τ) (l₂ : Term S α ν)
+    (ρ κ : ∀ υ, α υ → α υ) : Prop where
+  /-- `κ` takes each renamed variable of `l₂` back. -/
+  undo : ∀ q ∈ l₂.varFinset, κ q.1 (ρ q.1 q.2) = q.2
+  /-- And the renamed variables are not `l₁`'s. -/
+  avoid : ∀ q ∈ l₂.varFinset, (⟨q.1, ρ q.1 q.2⟩ : Sigma α) ∉ l₁.varFinset
+
+/-- A renaming of the variables, read as a substitution. -/
+def renSubst (ρ : ∀ υ, α υ → α υ) : Subst S α α := fun υ x => Term.var (ρ υ x)
+
+/-- **A choice of fresh copy for every pair of left-hand sides.** -/
+structure Freshening (S : Signature) (α : S.Srt → Type) where
+  /-- The renaming to apply to the second rule. -/
+  ren : (τ ν : S.Srt) → Term S α τ → Term S α ν → ∀ υ, α υ → α υ
+  /-- And what undoes it. -/
+  undo : (τ ν : S.Srt) → Term S α τ → Term S α ν → ∀ υ, α υ → α υ
+
+/-- **And what makes it a usable one.** -/
+def Freshening.Ok [DecidableEq (Sigma α)] (fr : Freshening S α) : Prop :=
+  ∀ (τ ν : S.Srt) (l₁ : Term S α τ) (l₂ : Term S α ν),
+    Apart l₁ l₂ (fr.ren τ ν l₁ l₂) (fr.undo τ ν l₁ l₂)
+
+/-- **The test's obligation**: for every ordered pair of rules, every proper overlap position of the
+first's left-hand side, and the fresh copy the freshening chooses, the critical pair joins at the
+mgu of the overlap. One unification each, and finitely many when `R` is a list. -/
+def OverlapJoinable (R : Rules S α) (fr : Freshening S α) : Prop :=
+  ∀ (ν τ : S.Srt) (D : Ctx1 S α ν τ) (p : Term S α ν) (l₁ r₁ : Term S α τ)
+    (l₂ r₂ : Term S α ν) (μ : Subst S α α),
+    (⟨τ, l₁, r₁⟩ : Rule S α) ∈ R → (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R →
+    (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l₁ →
+    Mgu μ [⟨ν, p, l₂.subst (renSubst (fr.ren τ ν l₁ l₂))⟩] →
+    ARS.Joinable (Step R) (r₁.subst μ)
+      ((D.fill (r₂.subst (renSubst (fr.ren τ ν l₁ l₂)))).subst μ)
+
+/-- **One unification per overlap decides the condition.** -/
+theorem criticalPairsJoinable_of_overlapJoinable [DecidableEq (Sigma α)] {R : Rules S α}
+    (hsub : SubtermProperty R) {fr : Freshening S α} (hfr : fr.Ok)
+    (h : OverlapJoinable R fr) : CriticalPairsJoinable R := by
+  intro ν τ D p l₁ r₁ l₂ r₂ σ σ₂ hR₁ hR₂ hmem hpσ
+  obtain ⟨hundo, havoid⟩ := hfr τ ν l₁ l₂
+  -- the two substitutions merged into one
+  set ρ := fr.ren τ ν l₁ l₂ with hρ
+  set κ := fr.undo τ ν l₁ l₂ with hκ
+  set σ' : Subst S α α := fun υ x =>
+    if (⟨υ, x⟩ : Sigma α) ∈ l₁.varFinset then σ υ x else σ₂ υ (κ υ x) with hσ'
+  have hσ'₁ : ∀ q ∈ l₁.varFinset, σ' q.1 q.2 = σ q.1 q.2 := fun q hq => by simp [hσ', hq]
+  have hσ'₂ : ∀ q ∈ l₂.varFinset, σ' q.1 (ρ q.1 q.2) = σ₂ q.1 q.2 := fun q hq => by
+    simp [hσ', havoid q hq, hundo q hq]
+  have key₁ : ∀ {υ : S.Srt} (t : Term S α υ), t.varFinset ⊆ l₁.varFinset →
+      t.subst σ' = t.subst σ := fun t ht => Term.subst_congr fun q hq => hσ'₁ q (ht hq)
+  have key₂ : ∀ {υ : S.Srt} (t : Term S α υ), t.varFinset ⊆ l₂.varFinset →
+      (t.subst (renSubst ρ)).subst σ' = t.subst σ₂ := by
+    intro υ t ht
+    rw [Term.subst_subst]
+    exact Term.subst_congr fun q hq => by simpa [renSubst] using hσ'₂ q (ht hq)
+  -- what the three terms and the context read
+  have hp₁ : p.varFinset ⊆ l₁.varFinset := by
+    rw [(fill_of_mem_properCtxs l₁ hmem).1]
+    exact D.varFinset_fill_subset p
+  have hr₁ : r₁.varFinset ⊆ l₁.varFinset :=
+    rhs_varFinset_subset_of_subtermProperty hsub ⟨τ, l₁, r₁⟩ hR₁
+  have hr₂ : r₂.varFinset ⊆ l₂.varFinset :=
+    rhs_varFinset_subset_of_subtermProperty hsub ⟨ν, l₂, r₂⟩ hR₂
+  have hD : D.subst σ' = D.subst σ := Ctx1.subst_congr_of_mem_properCtxs l₁ hmem hσ'₁
+  -- the single substitution unifies the overlap
+  have hunif : p.subst σ' = (l₂.subst (renSubst ρ)).subst σ' := by
+    rw [key₁ p hp₁, key₂ l₂ (le_refl _)]
+    exact hpσ
+  obtain ⟨μ, hmgu, -⟩ := exists_mgu (eqs := [(⟨ν, p, l₂.subst (renSubst ρ)⟩ : Rule S α)])
+    ⟨σ', fun e he => by rw [List.mem_singleton] at he; subst he; exact hunif⟩
+  have hj := Joinable.of_mgu hmgu (h ν τ D p l₁ r₁ l₂ r₂ μ hR₁ hR₂ hmem hmgu) hunif
+  rw [key₁ r₁ hr₁, Ctx1.fill_subst, hD, key₂ r₂ hr₂] at hj
+  exact hj
+
+/-- **Confluence from the overlaps, one unification each** — the critical pair lemma with every
+quantifier discharged but the two that a rule *list* makes finite: the ordered pairs of rules, and
+the proper overlap positions of the first's left-hand side. This is what a test computes. -/
+theorem confluent_of_overlapJoinable [DecidableEq (Sigma α)] {R : Rules S α}
+    (hsub : SubtermProperty R) {fr : Freshening S α} (hfr : fr.Ok)
+    (h : OverlapJoinable R fr) : Confluent R :=
+  (confluent_iff_criticalPairsJoinable hsub).mpr
+    (criticalPairsJoinable_of_overlapJoinable hsub hfr h)
+
+/-- And the convergence with it. -/
+theorem convergent_of_overlapJoinable [DecidableEq (Sigma α)] {R : Rules S α}
+    (hsub : SubtermProperty R) {fr : Freshening S α} (hfr : fr.Ok)
+    (h : OverlapJoinable R fr) : Convergent R :=
+  ⟨terminating_of_subtermProperty hsub, confluent_of_overlapJoinable hsub hfr h⟩
 
 end Preliminaires
