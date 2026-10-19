@@ -357,7 +357,9 @@ theorem ncard_xStSys_le_of_subset [Finite ι] {Γ L : XSystem S α ι} {i : ι}
     (Set.ncard_image_le (xStSys_finite Γ i))
 
 /-- **`Constrain` does not raise the thesis' size either**: the list it substitutes has lost the
-equality it solved and gained a normality condition carrying that equality's own value. -/
+equality it solved and gained a normality condition carrying that equality's own value. This is
+clause (1) of `lem:term_raffine`, which reads `Relate` and
+`Constrain` together. -/
 theorem ncard_xStSys_le_constrain [Finite ι] {Γ₁ Γ₂ : XSystem S α ι}
     {τ : S.Srt} {u v : Val S α ι τ} {i : ι}
     (hcl : XMguClosed (Γ₁ ++ XItem.eq u v :: Γ₂) i μ)
@@ -960,7 +962,8 @@ theorem xStSys_narrowing_subset [Finite ι] [Subsingleton ι]
     (xStSys_xRecordsFo_subset hcl hvar)
 
 /-- **So `Narrowing` adds at most `st(ℛ)`-many nodes to the thesis' dag**, which is
-`lem:term_princ`'s third conclusion at the rule and at the size the thesis defines. -/
+`lem:term_princ`'s third conclusion at the rule and at the size the thesis defines. It is also the
+`Narrowing` half of clause (3) of `lem:term_raffine`. -/
 theorem ncard_xStSys_le_narrowing [Finite ι] [Subsingleton ι]
     {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι} (hR : R.Finite)
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
@@ -1490,7 +1493,8 @@ theorem mem_sysVals_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α ι} {i : �
   · exact Or.inl (Or.inr hq)
 
 /-- **A `Context-2` step whose unifier binds no variable of the system adds no node to the
-first-order dag.** -/
+first-order dag.** This is clause (2) of `lem:term_raffine`, the phase not being *refining*
+in its sense. -/
 theorem ncard_xStSys_le_context₂_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     {i : ι} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
@@ -1508,7 +1512,7 @@ theorem ncard_xStSys_le_context₂_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ�
   · exact mem_sysVals_of_mem_block_insert (block₂_subterms_of_fix d hfix hrules hunif)
   · exact records_subterms_of_fix d hfix hrules hunif hxs hnoref
 
-/-- **And so does a `Context-1` step.** -/
+/-- **And so does a `Context-1` step.** Clause (2) of `lem:term_raffine` again. -/
 theorem ncard_xStSys_le_context₁_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     {i : ι} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
@@ -1918,7 +1922,8 @@ theorem narrowings_le_of_termRunP [Subsingleton ι] [Finite ι] (i : ι) (hR : R
 
 /-- **The size bound, reduced to the refining phases**: along a run from `Σ₀`, the first-order dag
 is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose step bound a
-value variable of its source. A polynomial bound on `u` is exactly what §4.6 needs. -/
+value variable of its source. A polynomial bound on `u` is exactly what §4.6 needs. The count `u`
+is `lem:term_raffine`'s notion of a refining phase. -/
 theorem ncard_xStSys_le_of_termRunP_narr [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
     (hR : R.Finite) {n u : ℕ} {Γ Λ : XSystem S α ι} (h : XTermRunP R i n u Γ Λ) :
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard + (xNarr R Γ i + u) * (xStRules R).ncard := by
@@ -2042,7 +2047,8 @@ derivation respecting the stopping condition, from a system the invariants hold 
 first-order dag is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose
 step bound a value variable of its source. This is `prop:terminaison`'s second clause at the
 relation the procedure's derivations satisfy, rather than at §4.5's premise bundle; §4.6's size
-bound is exactly a polynomial bound on `u`. -/
+bound is exactly a polynomial bound on `u`. The count `u` is `lem:term_raffine`'s notion of a
+refining phase. -/
 theorem ncard_xStSys_le_of_stdTermStar [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
     (hR : R.Finite) {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ) :
     ∃ u : ℕ, (xStSys Λ i).ncard
