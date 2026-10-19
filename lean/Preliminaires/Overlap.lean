@@ -1,4 +1,5 @@
 import Preliminaires.Position
+import Preliminaires.SubtermConvergent
 
 /-!
 # Where two redexes sit: the overlap analysis
@@ -230,5 +231,120 @@ theorem Joinable.of_root {R : Rules S α}
     ⟨ν, D, p, l₂, r₂, σ₂, hl, hpvar, hR₂, hpσ, hv⟩ | ⟨σ', hv, hpt⟩
   · exact hv ▸ hcp ν τ D p l r l₂ r₂ σ σ₂ hR hR₂ hl hpvar hpσ
   · exact Joinable.of_subst_overlap hR hv hpt
+
+/-! ## Local confluence
+
+`Joinable.of_root` closes a peak one of whose steps is a rule at the root; local confluence asks it
+of two steps **anywhere**. The gap is a double induction over the two steps, and the four cases are
+the trichotomy the whole file is named after: a root step on either side is `Joinable.of_root`, two
+steps in the *same* argument are the induction hypothesis, and two steps in *different* arguments
+are disjoint and commute — each one still available after the other, so the peak closes in one step
+on each side.
+
+Both inductions carry an equation between the two sources, for the reason the dichotomy did: casing
+on a `Step` out of a compound term is what the equation is for.
+-/
+
+/-- **The peak with its second step taken apart**, the first being a step in one argument. The
+hypothesis `ihj` is the outer induction's, read at that argument. -/
+theorem Joinable.of_congr_aux {R : Rules S α} (hcp : CriticalPairsJoinable R) :
+    ∀ {τ : S.Srt} {a c : Term S α τ}, Step R a c →
+      ∀ {f : S.Op} (hf : S.resSort f = τ)
+        {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (i : Fin (S.arity f)),
+        Step R (ts i) (us i) → (∀ j, j ≠ i → ts j = us j) →
+        (∀ w, Step R (ts i) w → ARS.Joinable (Step R) (us i) w) →
+        a = Term.app f hf ts → ARS.Joinable (Step R) (Term.app f hf us) c := by
+  intro τ a c h₂
+  induction h₂ with
+  | @rule υ l₂ r₂ σ₂ hR₂ =>
+    -- the other step is a rule at the root, so this peak is `Joinable.of_root`'s, reversed
+    intro f hf ts us i hstep hj _ihj heq
+    have hs : Step R (l₂.subst σ₂) (Term.app f hf us) := by
+      rw [heq]; exact Step.congr i hstep hj
+    exact (Joinable.of_root hcp hR₂ hs).symm
+  | @congr υ g hg ts₂ us₂ j h₂' hj₂ _ih₂ =>
+    intro f hf ts us i hstep hj ihj heq
+    cases heq
+    by_cases hji : j = i
+    · -- the same argument: the outer induction hypothesis joins them there
+      subst hji
+      obtain ⟨w, hw₁, hw₂⟩ := ihj _ h₂'
+      have hus : us = Function.update ts₂ j (us j) := by
+        funext k
+        by_cases hkj : k = j
+        · subst hkj; simp
+        · simp [Function.update_of_ne hkj, hj k hkj]
+      have hus₂ : us₂ = Function.update ts₂ j (us₂ j) := by
+        funext k
+        by_cases hkj : k = j
+        · subst hkj; simp
+        · simp [Function.update_of_ne hkj, hj₂ k hkj]
+      refine ⟨Term.app g hg (Function.update ts₂ j w), ?_, ?_⟩
+      · rw [hus]; exact Step.reflTransGen_congr_update hg ts₂ j hw₁
+      · rw [hus₂]; exact Step.reflTransGen_congr_update hg ts₂ j hw₂
+    · -- different arguments: the two steps are disjoint and each survives the other
+      refine ⟨Term.app g hg (Function.update us j (us₂ j)), .single ?_, .single ?_⟩
+      · refine Step.congr (hf := hg) (ts := us) j ?_ fun k hkj => ?_
+        · rw [Function.update_self, ← hj j hji]
+          exact h₂'
+        · rw [Function.update_of_ne hkj]
+      · refine Step.congr (hf := hg) (ts := us₂) i ?_ fun k hki => ?_
+        · rw [Function.update_of_ne (Ne.symm hji), ← hj₂ i (Ne.symm hji)]
+          exact hstep
+        · by_cases hkj : k = j
+          · subst hkj; rw [Function.update_self]
+          · rw [Function.update_of_ne hkj, ← hj₂ k hkj, hj k hki]
+
+/-- **The critical pair lemma, local-confluence half**: a system whose proper overlaps join is
+locally confluent. With `Preliminaires.newman` and the subterm property — Proposition 2.8, which
+gives termination — this is confluence. -/
+theorem locallyConfluent_of_criticalPairsJoinable {R : Rules S α}
+    (hcp : CriticalPairsJoinable R) : LocallyConfluent R := by
+  intro τ a b c h₁
+  revert c
+  induction h₁ with
+  | rule σ₁ hR₁ => exact fun c h₂ => Joinable.of_root hcp hR₁ h₂
+  | @congr υ f hf ts us i hstep hj ih =>
+    exact fun c h₂ => Joinable.of_congr_aux hcp h₂ hf i hstep hj ih rfl
+
+/-! ## The condition is exact, and with Proposition 2.8 it decides convergence
+
+The converse costs nothing and is what makes `CriticalPairsJoinable` the *right* condition rather
+than merely a sufficient one: both terms of a critical peak are reducts of `l₁σ` in one step, so a
+confluent system has them joinable. Together with the half above, a system with the subterm property
+is convergent **iff** its proper overlaps join — which is what stage C turns into a decision, the
+quantifier over all common instances collapsing to the finitely many most general ones.
+-/
+
+/-- **A critical peak is a peak**: both sides are one step from `l₁σ`. -/
+theorem Joinable.criticalPeak {R : Rules S α} {ν τ : S.Srt} (D : Ctx1 S α ν τ)
+    {p : Term S α ν} {l₁ r₁ : Term S α τ} {l₂ r₂ : Term S α ν} {σ σ₂ : Subst S α α}
+    (hR₁ : (⟨τ, l₁, r₁⟩ : Rule S α) ∈ R) (hR₂ : (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R)
+    (hl₁ : l₁ = D.fill p) (hpσ : p.subst σ = l₂.subst σ₂) :
+    Step R (l₁.subst σ) (r₁.subst σ) ∧
+      Step R (l₁.subst σ) ((D.subst σ).fill (r₂.subst σ₂)) := by
+  refine ⟨Step.rule σ hR₁, ?_⟩
+  rw [hl₁, Ctx1.fill_subst, hpσ]
+  exact Step.of_ctx _ hR₂ σ₂
+
+/-- **And so a confluent system's proper overlaps join.** -/
+theorem criticalPairsJoinable_of_confluent {R : Rules S α} (hconf : Confluent R) :
+    CriticalPairsJoinable R := by
+  intro ν τ D p l₁ r₁ l₂ r₂ σ σ₂ hR₁ hR₂ hl₁ _hpvar hpσ
+  obtain ⟨h₁, h₂⟩ := Joinable.criticalPeak D hR₁ hR₂ hl₁ hpσ
+  exact hconf τ _ _ _ (.single h₁) (.single h₂)
+
+/-- **Confluence, decided by the proper overlaps** — the critical pair lemma at a system with the
+subterm property, where Proposition 2.8 supplies the termination Newman's lemma asks for. -/
+theorem confluent_iff_criticalPairsJoinable {R : Rules S α} (hsub : SubtermProperty R) :
+    Confluent R ↔ CriticalPairsJoinable R :=
+  ⟨criticalPairsJoinable_of_confluent,
+    fun hcp => (convergent_of_locallyConfluent hsub
+      (locallyConfluent_of_criticalPairsJoinable hcp)).2⟩
+
+/-- And the convergence that goes with it. -/
+theorem convergent_of_criticalPairsJoinable {R : Rules S α} (hsub : SubtermProperty R)
+    (hcp : CriticalPairsJoinable R) : Convergent R :=
+  convergent_of_locallyConfluent hsub (locallyConfluent_of_criticalPairsJoinable hcp)
 
 end Preliminaires

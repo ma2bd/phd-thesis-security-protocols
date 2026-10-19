@@ -10104,6 +10104,57 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    general ones: a common instance factors through the mgu of `p` and `l₂`, so joinability at the
    mgu gives it at every instance, and that is what makes the condition a test.
 
+189. **The critical pair lemma, both directions: `Confluent ℛ ↔ CriticalPairsJoinable ℛ` for a
+   system with the subterm property.** Stage B is done, and the statement it ends at is
+
+       confluent_iff_criticalPairsJoinable :
+         SubtermProperty R → (Confluent R ↔ CriticalPairsJoinable R)
+
+   so the hypothesis the tool's four verdicts assume is now equivalent to a condition on the
+   *proper overlaps* of a rule set whose subterm property the tool already tests.
+
+   **The hard direction is the trichotomy assembly.** `Joinable.of_root` (finding 188) closes a peak
+   one of whose steps is a rule at the root; local confluence asks it of two steps anywhere. The gap
+   is a double induction over the two steps, each carrying an equation between the two sources for
+   the reason the dichotomy did, and the cases are the three the name promises: a root step on
+   either side is `Joinable.of_root`, two steps in the **same** argument are the induction
+   hypothesis lifted by `Step.reflTransGen_congr_update`, and two steps in **different** arguments
+   are disjoint — each still available after the other, so the peak closes in one step on each side,
+   at `Function.update us j (us₂ j)`. The disjoint case is where the bookkeeping sits: the witness
+   has to be recognised as an update of *both* reducts, which needs `hj` and `hj₂` read at the other
+   index, and the one error the proof took was an orientation, `Function.update_of_ne` wanting
+   `i ≠ j` where the `by_cases` had handed over `¬ j = i`.
+
+   The outer induction needs `revert c` before it: `LocallyConfluent` introduces the second reduct
+   before the first step, so inducting without reverting gives an induction hypothesis fixed at that
+   one reduct, which is useless — the `congr` case needs it at the *other* step's target.
+
+   **The converse costs nothing and is what makes the condition right** rather than merely
+   sufficient. `Joinable.criticalPeak` says both terms of a critical peak are one step from `l₁σ` —
+   the second by `Ctx1.fill_subst` and `Step.of_ctx`, the context travelling through the
+   substitution — so `criticalPairsJoinable_of_confluent` is confluence applied to that peak. With
+   the half above and Proposition 2.8 for Newman's termination, the equivalence follows, and
+   `convergent_of_criticalPairsJoinable` with it.
+
+   **What stage C has to do, now that the condition is exact.** `CriticalPairsJoinable` still
+   quantifies over all contexts `D`, all non-variable subterms `p`, and all pairs of substitutions
+   with a common instance. Three reductions make it a test:
+
+   * the rule pairs are finite, `ℛ` being a list;
+   * the non-variable contexts of a left-hand side are finite and want an enumerator
+     `ctxList : Term → List (Σ ν, Ctx1 × Term)` with a completeness lemma — the analogue of
+     `Compute/Decomp.lean`'s `decompList` for the `Context` rules, which is the same shape of
+     problem and may be reusable;
+   * the quantifier over the two substitutions collapses to **one mgu**: rename the two rules apart
+     so a single substitution suffices, and then every common instance factors through the mgu of
+     `p` and `l₂`, so joinability at the mgu gives it at every instance by `Step.reflTransGen_subst`
+     — which is already there.
+
+   Joinability at the mgu is then `normalise` both sides and compare, and `convDec` already decides
+   that soundly and completely. The prediction from finding 187 stands and is worth re-recording
+   because it is what the test will *report*: on every rule set in `examples/` there are no proper
+   overlaps at all, so the test will answer by finding the enumeration empty.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
