@@ -9489,8 +9489,25 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
 
    So the chapter-level clause reads off the **derivation**: `exists_resolved_enum` for the leaf the
    solution reaches (generic, and asking only the chapter's hypotheses on `ℛ`), `FreshConsts` from
-   `FreeConstsInfinite E` as clause (1) already does, `exists_xSatBy_small_of_derivation` for the
-   dag bound and the alphabet, and the hinge for the alternative. What is left is that assembly.
+   `FreeConstsInfinite E` as clause (1) already does, §4.1.1's construction at that leaf for the dag
+   bound and the alphabet, and the hinge for the alternative.
+
+   **And the witness is now named** (`xSatBy_csRead_canonFrom_of_derivation`,
+   `Procedure/Inclusion.lean`). `exists_xSatBy_small_of_derivation` hides it behind an existential,
+   which is all clause (1) needs; clause (2) cannot use it, because the alternative it must exhibit
+   is about *that same* assignment, so the dag bound and the alphabet have to be known of the named
+   object. The named form also makes plain what the witness is — the canonical solution of the
+   system the derivation reaches, its recipes read at the initial system through `csRead`, which is
+   literally the `fun υ z => if ⟨υ,z⟩ ∈ csPars Γ₀ then z else rc υ (W υ z)` that clause (1)'s proof
+   wrote out by hand. It sits in `Procedure/Inclusion.lean` rather than beside clause (1) in
+   `Procedure/Criterion.lean` because `csRead` is defined there, and Criterion is imported by
+   Inclusion and not the other way round.
+
+   What is left is the assembly, and its shape is now visible: the hinge's remaining hypotheses are
+   the freshness and avoidance conditions (`hbind`, `hfresh`, `havoid`, `hrcvars`, `hrcAt`,
+   `hoccpub`, `hocceq`), which at the tool the block arithmetic discharges and which at the
+   chapter's level are hypotheses on the test and on the pair — so the statement will carry them,
+   as the thesis' own `prop:syst_resolus`(2) carries its twenty-one.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

@@ -3309,6 +3309,79 @@ theorem sol_of_canonical_sol_avoiding [Kinds S] [Subsingleton ι] [∀ υ : S.Sr
     exact List.mem_map.mpr ⟨Item.ded z, by
       rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
 
+/-! ## §4.6's second clause: the witness a failure of inclusion leaves -/
+
+section ClauseTwo
+
+variable [Kinds S] [Finite ι] [Nonempty ι] [Subsingleton ι] [Nonempty S.Srt]
+  [∀ υ : S.Srt, Infinite (α υ)] {R : Rules S α}
+
+omit [Subsingleton ι] [Nonempty S.Srt] in
+/-- **§4.1.1's construction at the leaf, with its witness named.**
+`exists_xSatBy_small_of_derivation` is this with the witness hidden by an existential, which is all
+`prop:resume`'s *first* clause needs. The **second** clause needs it by name: the alternative it has
+to exhibit — the canonical read failing to solve `Σ'`, or one of the leaf's equations failing in its
+frame — is about that same assignment, so the dag bound and the alphabet have to be known of the
+*named* object (`not_sol_or_exists_eqn_fail`). The assignment is the canonical solution of the
+system the derivation reaches, its recipes **read at the initial system**, which is what `csRead`
+does: a parameter keeps its own name, everything else is read through `W`. -/
+theorem xSatBy_csRead_canonFrom_of_derivation {R' : Rules S α}
+    {W : ∀ υ : S.Srt, α υ → α υ} {Γ₀ : CSystem S α ι} {Λ : XSystem S α ι}
+    (hclo : R' ⊆ renClosure R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hder : XStdStar R' (ofCSystemW W Γ₀) Λ) (hres : XResolved E R' Λ)
+    (hc : FreshConsts E Λ) :
+    RcOk (csRead W Γ₀ (canonFrom hc.rc₀ hc.lv₀ Λ).1) (ofCSystem Γ₀) ∧
+      XSatBy E R' true (csRead W Γ₀ (canonFrom hc.rc₀ hc.lv₀ Λ).1)
+        (canonFrom hc.rc₀ hc.lv₀ Λ).2 (ofCSystem Γ₀) ∧
+      (∀ f : S.Op,
+        (∃ (υ : S.Srt) (x : α υ) (i : ι), Occurs f ((canonFrom hc.rc₀ hc.lv₀ Λ).2 υ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
+        (xLvSt (canonFrom hc.rc₀ hc.lv₀ Λ).2 V i).ncard ≤ (xStSys Λ i).ncard + V.ncard := by
+  have : Fintype ι := Fintype.ofFinite ι
+  have hRfree' : ∀ p ∈ R', ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f := by
+    intro p hp f hf
+    obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure (hclo hp) hf
+    exact hRfree q hq f hfq
+  have hd : XTransStar R' (ofCSystemW W Γ₀) Λ := hder.toTransStar
+  have hwfΛ : XSysWF Λ := xSysWF_of_derivation' (xSysWF_ofCSystemW hW hwf)
+    (xNpsOk_ofCSystemW Γ₀) hd
+  have hσΛ : XSigmaOk Λ := xSigmaOk_of_derivation' (xSysWF_ofCSystemW hW hwf)
+    (xNpsOk_ofCSystemW Γ₀) (xValsOk_ofCSystemW Γ₀) hd
+  obtain ⟨hrcΛ, hsatΛ⟩ := xSatBy_canonFrom hRfree' hwfΛ hσΛ hres hc
+  have hsym : ∀ f : S.Op,
+      (∃ (υ : S.Srt) (x : α υ) (i : ι), Occurs f ((canonFrom hc.rc₀ hc.lv₀ Λ).2 υ x i)) →
+      xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0) := by
+    intro f hf
+    rcases occurs_canonFrom_lv hf with ⟨υ, y, j, h'⟩ | h'
+    · obtain rfl := eq_c_of_occurs_lv₀ hc h'
+      exact Or.inr (Or.inr ⟨hc.pub υ y, hc.arity υ y⟩)
+    · rcases xOpsFrom_of_derivation hd h' with h'' | ⟨rule, hrule, hfr⟩
+      · exact Or.inl (xValOccursOp_ofCSystemW h'')
+      · obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure (hclo hrule) hfr
+        exact Or.inr (Or.inl ⟨q, hq, hfq⟩)
+  have hpar' : ∀ p ∈ csPars Γ₀, (canonFrom hc.rc₀ hc.lv₀ Λ).1 p.1 p.2 = Term.var p.2 :=
+    fun p hp => RcOk.mono (xPars_of_derivation' hd) hrcΛ p (by rw [xPars_ofCSystemW]; exact hp)
+  have hpar : ∀ p ∈ csPars Γ₀,
+      csRead W Γ₀ (canonFrom hc.rc₀ hc.lv₀ Λ).1 p.1 p.2 = Term.var p.2 :=
+    fun _ hp => csRead_of_mem hp
+  refine ⟨fun p hp => hpar p (by rwa [xPars_ofCSystem] at hp), ?_, hsym,
+    fun V hV i => le_trans (ncard_xLvSt_canonFrom_le hσΛ hc i hV)
+      (Nat.add_le_add_right (Set.ncard_le_ncard (xStSol_subset_xStSys Λ i)
+        (xStSys_finite Λ i)) _)⟩
+  refine xSatBy_ofCSystem_of_W (W := W) (fun υ x hx => ?_) hpar hpar' ?_
+  · exact (csRead_of_not_mem fun hc' => absurd hx (hwf.csPars_disjoint _ hc')).symm
+  · exact ((xReach_of_derivation' (fun p hp => conv_of_mem_renClosure hRE p (hclo hp))
+      (xReach_ofCSystemW hwf) hd).sound _ _ hrcΛ hsatΛ.weaken)
+
+end ClauseTwo
+
 end BackwardEqv
 
 end Procedure
