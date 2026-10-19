@@ -569,6 +569,56 @@ theorem sol_csRead_of_test {θ : Subst S α α} {V : Set (Sigma α)}
       (Γ₂ := Item.ded z' :: (Δ₂ ++ Γ₂)) hwfΔ (by rw [← hdecΓ']; exact hfresh)
       (by rw [← hdecΓ']; exact hvalid) hlinked (hW Δ₁ (Δ₂ ++ Γ₂) υ' z' hdecΓ').2 hθv hrcv i'
 
+/-- **§4.6's clause (2) at the chapter's level: non-inclusion forces the alternative.** The
+backward half read contrapositively. If some `θ` linked to an assignment solving the leaf does
+**not** solve `Σ'`, then the test the half spends cannot have held: either the leaf's canonical
+read fails to solve `Σ'` — the clause's condition (a) — or one of the leaf's equations fails under
+the canonical substitution in that frame, which is its condition (b). Every hypothesis beyond
+those two is the half's own, so this says exactly that the clause's alternative is not an extra
+assumption but what a failure of inclusion leaves: the thesis reads the witness off a derivation,
+and this is the step where the derivation's leaf is turned into one. -/
+theorem not_sol_or_exists_eqn_fail {θ : Subst S α α} {V : Set (Sigma α)}
+    (hc : FreshConsts E Γ) (i₀ : ι) (hwf : XSysWF Γ)
+    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (hsat : XSatBy E R weak rc lv Γ)
+    (hrcOk : RcOk rc Γ)
+    (hrcvars : ∀ p ∈ xDed Γ, ∀ q ∈ (rc p.1 p.2).varFinset, q ∈ csPars Γ' ∨ q ∉ csBound Γ')
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+    (hlinked : XLinked V θ rc Γ)
+    (hwf' : SysWF Γ') (hpos : PositiveSys Γ') (hpars : xPars Γ ⊆ csPars Γ')
+    (hbind : ∀ Zs ∈ xBinders Γ, ∀ z ∈ Zs, z ∉ csBound Γ')
+    (hfresh : ∀ Zs ∈ xBinders (xSubstSo rc Γ),
+      FrameFresh (ofCSystem Γ') (fo (csRead W Γ' rc) Γ') Zs)
+    (hoccpub : ∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ), Item.pub w t ∈ Γ' → ∀ i : ι,
+      ¬ OccursAny (Replaced hc.backSo) (t i))
+    (hocceq : ∀ (υ : S.Srt) (u v : Val S α ι υ), Item.eq u v ∈ Γ' → ∀ i : ι,
+      ¬ OccursAny (Replaced hc.backSo) (u i) ∧ ¬ OccursAny (Replaced hc.backSo) (v i))
+    (hrcAt : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+        ∀ p ∈ (rc υ (W υ z)).varFinset, p ∈ csPars Γ₁ ∨ p ∉ csBound Γ')
+    (hrecθ : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → Recipe Γ₁ (θ υ (W υ z)))
+    (hW : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+        (⟨υ, W υ z⟩ : Sigma α) ∈ xSoVars Γ ∧ (⟨υ, W υ z⟩ : Sigma α) ∈ V)
+    (hnot : ¬ Sol E Γ' (csRead W Γ' θ)) :
+    ¬ Sol E Γ' (csRead W Γ' (canonFrom hc.rc₀ hc.lv₀ Γ).1) ∨
+      ∃ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+        (XItem.eqn Zs M N : XItem S α ι) ∈ Γ ∧
+        ¬ Val.Eqv E
+          (dsubst (fo (csRead W Γ' (canonFrom hc.rc₀ hc.lv₀ Γ).1) Γ')
+            (M.subst (canonFrom hc.rc₀ hc.lv₀ Γ).1))
+          (dsubst (fo (csRead W Γ' (canonFrom hc.rc₀ hc.lv₀ Γ).1) Γ')
+            (N.subst (canonFrom hc.rc₀ hc.lv₀ Γ).1)) := by
+  by_contra hcon
+  rw [not_or, not_not] at hcon
+  obtain ⟨hsol₀, hno⟩ := hcon
+  refine hnot (sol_csRead_of_test hc i₀ hwf hsep hsat hrcOk hrcvars havoid hlinked hwf' hpos
+    hpars hbind hfresh hsol₀ ?_ hoccpub hocceq hrcAt hrecθ hW)
+  intro Zs υ M N hmem
+  by_contra hfail
+  exact hno ⟨Zs, υ, M, N, hmem, hfail⟩
+
 end Transport
 
 end Procedure

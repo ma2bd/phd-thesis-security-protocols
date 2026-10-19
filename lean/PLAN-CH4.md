@@ -9462,6 +9462,36 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    two cost is the search's branching, not the leaves: they reach their distinguisher only after two
    `Context-1` phases, and a phase multiplies the systems reached by between 6 and 150.
 
+176. **The clause's alternative is the backward half read backwards, and the chapter-level route
+   cannot go through the leaf.** `prop:resume`(2) holds at the tool (finding 172) and what is owed
+   is the clause at the chapter's level: at an arbitrary signature and subterm-convergent theory,
+   with the completeness construction's own derivation in place of the search's leaves. Two things
+   came out of starting it.
+
+   **The hinge is generic and is proved** (`not_sol_or_exists_eqn_fail`, `Procedure/Backward.lean`):
+   if a `θ` linked to an assignment solving the leaf does not solve `Σ'`, then the test the backward
+   half spends cannot have held — either the canonical read fails to solve `Σ'`, which is the
+   clause's condition (a), or one of the leaf's equations fails under the canonical substitution in
+   that frame, which is its condition (b). It is `sol_csRead_of_test` contraposed, every other
+   hypothesis being that half's own, and it says that the clause's alternative is not an extra
+   assumption but exactly what a failure of inclusion leaves behind.
+
+   **And the leaf machinery cannot be carried to an arbitrary signature**, which settles which
+   route the rest takes. `Compute/Carry.lean` is already generic — `exists_leaf_carry` and
+   `CarryAt.toLeaf` transport the solution at any `S`, `α`, `ι` — but `leafSys` and the leaf test
+   (`Tool/Include.lean`) are not, and not merely by omission: the leaf is built by α-renaming its
+   equations into a *block of fresh names*, and the block is addressed by arithmetic on
+   ℕ-named variables (`leafBase`, `widthSum`, `alphaListFrom`, and `varBound` under them). At an
+   arbitrary `α` there is no `+`. The conditions that arithmetic discharges are the binders'
+   freshness for `Σ'` and the recipes' avoidance (`hbind`, `hfresh`, `havoid`), so at the chapter's
+   level they are hypotheses — which is how the thesis states them, as conditions on the test and
+   on the system, and is why the hinge above takes them rather than computing them.
+
+   So the chapter-level clause reads off the **derivation**: `exists_resolved_enum` for the leaf the
+   solution reaches (generic, and asking only the chapter's hypotheses on `ℛ`), `FreshConsts` from
+   `FreeConstsInfinite E` as clause (1) already does, `exists_xSatBy_small_of_derivation` for the
+   dag bound and the alphabet, and the hinge for the alternative. What is left is that assembly.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
