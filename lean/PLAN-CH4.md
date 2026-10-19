@@ -9699,6 +9699,47 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    corollary whose proof is now *in* the corollary, and the chapter no longer carries half a page
    describing a route it does not take.
 
+181. **An audit of everything the repairs added to the thesis.** Diffing `procedure.tex` against
+   the pre-repair baseline (`2bde185^`) gives 1232 insertions and 496 deletions, and at the level
+   that matters — the chapter's claims — the account is short.
+
+   **Nothing was removed.** No numbered statement and no label was deleted by any repair; the only
+   cut in the chapter's history is finding 180's abandoned route, which was never a statement.
+
+   **Two statements were added**, and both are backed: `cor:taille_poly` (the size bound, finding
+   173, `ncard_xStSys_le_closed_of_stdTermStar`) and `lem:term_raffine` (*Phases raffinantes*,
+   finding 120, whose three clauses are `ncard_xStSys_le_constrain`, `ncard_xStSys_le_narrowing`
+   and `ncard_xStSys_le_context₁/₂_of_fix` in `Procedure/TermSize.lean`, `Relate`'s case being
+   handled inside the same file's phase lemmas). **No Lean docstring cites `lem:term_raffine`**,
+   which is the same traceability gap finding 179 found four of.
+
+   **Two remarks were added**, both substantive: the `dec(w₁,w₂) ⋈ w₃` counterexample explaining why
+   clause (2) must be read at `Σ₀` (finding 169), and §4.5.5's measure diagnosis (finding 180).
+
+   **Six statements had their bodies changed**, each matching a ledger row and each a correction
+   rather than a weakening:
+   * `prop:syst_resolus`(2) — restated from 63 to 183 words, the criterion given its two directions
+     and the witness read at `Σ₀` (finding 169);
+   * `prop:terminaison`(2) — the unprovable `f(|Σ₀|¹_st)` replaced by the inequality its proof gives,
+     in the refining phases `u` (finding 120);
+   * `prop:syst_equiv_sub` — clauses (3) and (6) say that `ℛ` is read closed under renaming, which
+     the tables assumed silently (findings 83, 144);
+   * `prop:total_strat_regles` — condition (i) becomes `∀X ∈ var(M), ar(X) < maxpar(M)` in place of
+     the vacuous `maxar(M) < maxpar(M)` (finding 38);
+   * `lem:secrets` — hypothesis (4) reads on `Φ` rather than `Φ^𝒩`, and the conclusion's `σ` becomes
+     the `σ'` its own hypothesis uses (findings 120, c986066);
+   * `lem:comp_context` — a `%**` margin note replaced by the subterm argument it stood for.
+
+   **Editorial residue is down, not up**: *« à détailler »* 1 → 0, `%**` 4 → 1, *« reste à écrire »*
+   0 after finding 180. The one `%**` left is line 1216's `-> c^*_\tau ??`, a question about the
+   notation for the fixed constant per sort, and it predates the repairs. (Two *« il reste à
+   vérifier »* are ordinary proof prose, not markers.)
+
+   **One thing in scope stays unbacked by design**: `prop:syst_resolus`(2) says the criterion is
+   decided *« en temps polynomial »*, as it did before. The development backs the criterion and both
+   its directions, not the time bound — the same exclusion as `th:decision`, and not something the
+   repairs introduced.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
@@ -9728,6 +9769,7 @@ and without erratum marks, in five commits (`2bde185`, `dfdda67`, `e6b015f`, `1e
 | `0cfbbce` | 120 | Hypothesis (P) becomes a **proved property**: the remark closes the count by its last case, a `Narrowing`, which carries the secrets by its own application — the replacement then the unifier — so every secret of the target is the image of one of the source up to the nodes of `ℛ` the unifier instantiates and the nodes the replacement moves, the latter containing `t₀` and hence narrowable; the decomposition of a node of `({t₀↦r}t₀')σ'` gives the image of a strict subterm of `t₀'` (a secret of the source, its (ii) empty on a pre-resolved system and its (iii) the replay read backwards at the same recipe), a node of the reduct, or a node inside a record, where stratification or the unifier's closure settles it. So `c = |ℛ|_st + 2narr(Σ)`, `s_ℓ ≤ ℓ(Σ₀) + narr(Σ₀)B`, and the explicit polynomial holds. §4.6 now states (P) as a property, the chapter's introduction says it is proved, and the originally sketched route is kept only for what its invariant says about secrets. Lean: `ncard_xStSys_le_closed_of_stdTermStar` (`Procedure/TermRefine.lean`), `xSecrSet_narrowing_subset` (`Procedure/TermSize.lean`). |
 | `e1f891a` | 173 | The bound becomes **corollary 4.57**, *Taille des systèmes accessibles*, stated where the remark proves it, and its statement reads `|Σ|¹_st ≤ f(|Σ₀|)` — in the **size**, not in the first-order dag: the explicit polynomial involves `cfun(Σ₀)`, `card(Φ₀)` and `k₀`, counts of items that the number of first-order nodes does not bound (two parameters may publish the same value), where the size counts them, `|Σ|` carrying `2card(Φ)` and `2card(𝒞)`; every statement that spends it already bounded its witness in `|Σ₀|`, so nothing downstream moves. §4.6 opens by citing the corollary instead of restating it, the remark concludes on it, `prop:resume`'s proof cites it twice, and the chapter's introduction points at it. Two things go with the move: the name no longer clashes with the **local** property (P) of §4.5's proof about secrets, which is now the only (P) in the chapter; and a transition sentence left from before the bound was proved — announcing it as *restant à établir* in the middle of the remark that establishes it — now says what the rest of the remark does. |
 | `8a4edc8` | 120 | Three references to (P) now call it what §4.6 calls it: the section states it as *la propriété suivante* since its proof closed, so the remark after `prop:terminaison` concludes that *la propriété~(P) est démontrée* and the two steps of `prop:resume`'s proof that read it say *par la propriété~(P)* rather than *par l'hypothèse*. The chapter's only remaining hypothesis of its own is (H). |
+| `4982b51` | 180 | §4.5.5 is restructured: the remark after `prop:terminaison` keeps only the diagnosis — why the lexicographic measure gives no bound in `|Σ₀|¹_st` — in seventeen lines and in the chapter's own voice, the erratum framing *« une version antérieure de cette proposition affirmait »* gone; the count that establishes the bound (segments, frontiers, `s`, `P`, `Q`, `B`, `c`, `s_ℓ`, the explicit polynomial) becomes `cor:taille_poly`'s own proof, where it belongs, its opening re-pointed and its closing no longer naming the corollary it sits inside; the old proof's size-versus-dag paragraph stays as that proof's last paragraph; and the fifty-nine lines summarising an abandoned route through an invariant on refinement patterns are **cut**, being unlabelled, referenced by nothing and ending on their own redundancy. The introduction's pointer to the remark now points at the section's conclusion. Lean: `Procedure/SecrPub.lean` deleted with its import, 309 lines and sixteen declarations that served only that route and that nothing used. |
 
 Not touched, because the finding is about the encoding and the thesis' text is right as it stands: 46
 (parameters are not variables in the thesis), 55 (`var(𝒞)` excludes `𝒩` and `σ` there), 61
