@@ -122,8 +122,8 @@ def encoded (p : Problem) : Procedure.XSystem sig var Unit :=
 there is one of the two tests the leaf carries: its canonical solution does not solve the other
 system, or one of its equations, its own or one the pruning left pending, fails in that system's
 frame (`Tool.leafFail?_sound`). Either way the inclusion fails, by
-`Tool.exists_sol_not_sol_of_includeTest`, and with it S-equivalence
-(`Tool.not_sEquiv_of_decideEquiv`). -/
+`Tool.exists_sol_not_sol_of_includeFind` — the leaf the fused search stopped at carries the whole
+witness — and with it S-equivalence (`Tool.not_sEquiv_of_decideEquiv`). -/
 def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem sig var Unit ×
     Option (List (Sigma var) × Term sig var () × Term sig var ())) : String :=
   "But a leaf of the pruned search from the " ++ (if z.1 then "second" else "first") ++
@@ -134,7 +134,7 @@ def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem
           "(Tool.leafFail?_sound):\n  " ++ showBinders Zs ++ showTerm M ++ " ⋈ " ++ showTerm N
       | none => "\nand its canonical solution does not solve the other system") ++
     "\nSo that system is not included in the other, and the two are not S-equivalent " ++
-    "(Tool.exists_sol_not_sol_of_includeTest, Tool.not_sEquiv_of_decideEquiv) — under the " ++
+    "(Tool.exists_sol_not_sol_of_includeFind, Tool.not_sEquiv_of_decideEquiv) — under the " ++
     "chapter's own hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
 
 /-- **The second verdict**: the inclusion test of `Tool/Include.lean`, run **both ways**
@@ -142,34 +142,30 @@ def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem
 its failure (`Tool.not_sEquiv_of_decideEquiv`), under the chapter's hypotheses about `ℛ`; the four
 finite conditions the theorem asks of the input — both systems well formed, the rules with the
 subterm property, the two systems of the same shape and positive — are tested first. Nothing here
-runs under a bound: the test explores the pruned search to its end, which §4.5's measure makes
-finite, and a negative answer names the leaf the **rules** reached and the test that failed at it
-(`inclFail?`). -/
+runs under a bound: the search is explored to its end, which §4.5's measure makes finite, with the
+leaf test **inside** its recursion, so it stops at the first leaf the test fails at and a negative
+answer names that leaf and what failed there (`inclFail?`). The verdict branches on `inclFail?`
+itself rather than on `decideEquiv`, so each direction's search is run once
+(`Tool.decideEquiv_eq_true_of_inclFail?`, `Tool.decideEquiv_eq_false_of_inclFail?`). -/
 def inclusionVerdict (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hwf₂ : sysWFTest p.other = true then
       if hsub : subtermPropertyTest p.rules = true then
         if shapeTest p.system p.other then
           if positiveTest p.system && positiveTest p.other then
-            if decideEquiv p.rules p.system p.other hwf hwf₂ hsub then
-              "And the two systems are S-equivalent (Tool.sEquiv_of_decideEquiv): every leaf " ++
-                "of the pruned search from either system, stripped of its equations and with " ++
-                "them and the pending ones appended under its records, has its canonical " ++
-                "solution solving the other system and every equation holding there " ++
-                "(Tool.sol_of_includeTest, both ways) — under the chapter's own hypotheses " ++
-                "about ℛ: confluent, no rule whose left side is a variable, none inventing a " ++
-                "variable"
-            else
-              match (inclFail? p.rules p.system p.other hwf hsub).map (fun z => (false, z)) with
+            match (inclFail? p.rules p.system p.other hwf hsub).map (fun z => (false, z)) with
+            | some z => failMessage z
+            | none =>
+              match (inclFail? p.rules p.other p.system hwf₂ hsub).map (fun z => (true, z)) with
               | some z => failMessage z
               | none =>
-                match (inclFail? p.rules p.other p.system hwf₂ hsub).map (fun z => (true, z)) with
-                | some z => failMessage z
-                | none =>
-                  "But a leaf of the pruned search from one of the systems fails the leaf " ++
-                    "test, so that system is not included in the other and the two are not " ++
-                    "S-equivalent (Tool.exists_sol_not_sol_of_includeTest, " ++
-                    "Tool.not_sEquiv_of_decideEquiv)"
+                "And the two systems are S-equivalent (Tool.sEquiv_of_decideEquiv): every " ++
+                  "leaf of the pruned search from either system, stripped of its equations " ++
+                  "and with them and the pending ones appended under its records, has its " ++
+                  "canonical solution solving the other system and every equation holding " ++
+                  "there (Tool.sol_of_includeTest, both ways) — under the chapter's own " ++
+                  "hypotheses about ℛ: confluent, no rule whose left side is a variable, " ++
+                  "none inventing a variable"
           else
             "The inclusion test asks both systems to be positive — no disequality — which " ++
               "is where the backward half spends positivity, and one of them is not"

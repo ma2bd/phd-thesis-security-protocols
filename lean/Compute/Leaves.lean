@@ -55,6 +55,25 @@ theorem mem_of_depFlatMap {L : List β} {f : {x // x ∈ L} → List γ} {z : γ
   obtain ⟨⟨x, hx⟩, -, hz⟩ := List.mem_flatMap.mp h
   exact ⟨x, hx, hz⟩
 
+/-- **And the first member's answer that is `some`**, the rest not computed: the short-circuiting
+counterpart of `depFlatMap`, which is what lets a search that is looking for **one** leaf stop at
+it instead of building the whole space first. -/
+def depFindSome? (L : List β) (f : {x // x ∈ L} → Option γ) : Option γ :=
+  L.attach.findSome? f
+
+/-- **A `none` answer means every member answered `none`.** -/
+theorem depFindSome?_eq_none {L : List β} {f : {x // x ∈ L} → Option γ}
+    (h : depFindSome? L f = none) {x : β} (hx : x ∈ L) : f ⟨x, hx⟩ = none := by
+  rw [depFindSome?, List.findSome?_eq_none_iff] at h
+  exact h ⟨x, hx⟩ (List.mem_attach _ _)
+
+/-- **And a `some` answer is some member's.** -/
+theorem exists_of_depFindSome? {L : List β} {f : {x // x ∈ L} → Option γ} {z : γ}
+    (h : depFindSome? L f = some z) : ∃ (x : β) (hx : x ∈ L), f ⟨x, hx⟩ = some z := by
+  rw [depFindSome?] at h
+  obtain ⟨⟨x, hx⟩, -, hz⟩ := List.exists_of_findSome?_eq_some h
+  exact ⟨x, hx, hz⟩
+
 end DepFlatMap
 
 /-! ## What a pending equation is -/
@@ -793,15 +812,16 @@ variable {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules} {F : Set (
 /-- **The leaves below an end of a phase's `Discard` run, read at the phase's start**: the
 derivation is prefixed by the phase and the run, and a pending equation the run's path contributed
 gets its twin from the node that contributed it. -/
-def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (hpre : XPreResolved Γ)
+def Leaf.ofPhase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (hpre : XPreResolved Γ)
     (hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ) (hrun : XPreStar Θ Δ)
     (hres : XPreResolved Δ) (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') {P : XSystem S α ι}
     {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Δ)
     (hsize : XSizePhase (renClosureInj R₀.toRules) default Γ x.1)
     (hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
       e ∈ prunedExtras R₀ z')
-    (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ P :=
-  l.map fun y => ⟨y.1, ⟨⟨by
+    (y : {w : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE x.1 x.2 w}) :
+    {w : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE Γ P w} :=
+  ⟨y.1, ⟨⟨by
       obtain ⟨Δ₀, hd, hrun⟩ := y.2.1.1
       exact ⟨Γ, .refl Γ, hrun.head (hsize.extend default (List.finite_toSet R₀) hok hd)⟩,
     y.2.1.2⟩, fun e he => ⟨(y.2.2 e he).1, by
@@ -814,6 +834,19 @@ def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (hpre : XPreRe
           (XStdStar.start (discardAll_sound hxz')).trans y.2.1.toGood.1, hzΔ, hsub, heΔ, hnames⟩
     · exact Or.inr (htwin.prefix (XStdStar.phase (.refl Γ) hpre hstep hrun hres
         (discardAll_sound hx)))⟩⟩⟩
+
+/-- **And the leaves below that end, read at the phase's start**: the element-wise lifting, mapped.
+The fused search of `Tool/Include.lean` applies the same lifting to the one leaf it stops at, which
+is why the two agree leaf for leaf. -/
+def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (hpre : XPreResolved Γ)
+    (hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ) (hrun : XPreStar Θ Δ)
+    (hres : XPreResolved Δ) (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') {P : XSystem S α ι}
+    {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Δ)
+    (hsize : XSizePhase (renClosureInj R₀.toRules) default Γ x.1)
+    (hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
+      e ∈ prunedExtras R₀ z')
+    (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ P :=
+  l.map (Leaf.ofPhase hok hpre hstep hrun hres hall hx hsize hcases)
 
 theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hok : XSysOk Γ} {hpre : XPreResolved Γ}
     {hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ} {hrun : XPreStar Θ Δ}
@@ -830,11 +863,12 @@ theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hok : XSysOk Γ} {hpre 
   exact ⟨_, List.mem_map.mpr ⟨⟨y, h⟩, hmem, rfl⟩⟩
 
 /-- **The leaves below an end of the opening run, read at the input.** -/
-def Leaves.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
+def Leaf.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
     {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Γ₀)
     (hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z')
-    (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ₀ [] :=
-  l.map fun y => ⟨y.1, ⟨⟨by
+    (y : {w : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE x.1 x.2 w}) :
+    {w : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE Γ₀ [] w} :=
+  ⟨y.1, ⟨⟨by
       obtain ⟨Δ₀, hd, hrun⟩ := y.2.1.1
       exact ⟨Δ₀, (discardAll_sound hx).trans hd, hrun⟩,
     y.2.1.2⟩,
@@ -846,6 +880,13 @@ def Leaves.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀,
         exact Or.inr ⟨z', Δ₁, XStdStar.start (discardAll_sound hz'),
           (XStdStar.start (discardAll_sound hxz')).trans y.2.1.toGood.1, hzΔ, hsub, heΔ, hnames⟩
       · exact Or.inr (htwin.prefix (XStdStar.start (discardAll_sound hx)))⟩⟩⟩
+
+/-- **And the leaves below that end, read at the input**, by the same lifting. -/
+def Leaves.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
+    {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Γ₀)
+    (hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z')
+    (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ₀ [] :=
+  l.map (Leaf.ofRoot hall hx hcases)
 
 theorem Leaves.mem_ofRoot {Γ₀ : XSystem S α ι} {hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z'}
     {x : XSystem S α ι × XSystem S α ι} {hx : x.1 ∈ discardAll Γ₀}
@@ -953,6 +994,213 @@ def leavesFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermPropert
 termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
+/-- **What the fused search's recursion returns**: the first leaf below a system the measure is
+smaller at that fails the test, with its claim. -/
+abbrev RecF (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (Γ : XSystem S α ι) : Type :=
+  (XSystem S α ι → XSystem S α ι → Bool) → ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
+    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default →
+    ∀ P : XSystem S α ι, (∀ e ∈ P, PendOk Δ' e) → Option {x // LeafGood E R₀ hsubE Δ' P x}
+
+/-! ## The search fused with a test, stopping at the first leaf that fails it
+
+`leavesFrom` builds the whole space before anything looks at a leaf, which is all a *decision* needs
+— every leaf has to pass — but not what a **refutation** needs, where one failing leaf ends the
+question. The functions below are `leavesFrom` with the test folded in and `Option` in place of the
+list, so they stop where `Ver.joinOver` stops in `Compute/Decide.lean`; `findLeaf?_eq_none` and
+`findLeaf?_eq_some` say they answer as the list does.
+-/
+
+def findFour? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e)
+    (test : XSystem S α ι → XSystem S α ι → Bool) (rec : RecF D E hsubE Γ) :
+    Option {x // LeafGood E R₀ hsubE Γ P x} :=
+  depFindSome? (mainSteps₄ R₀ Γ) fun x =>
+    depFindSome? (preSat x.1) fun y =>
+      if hsub : subNTest Γ y.1 = true then none
+      else
+        depFindSome? (discardTree R₀ P y.1) fun z =>
+          have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
+          have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1 := mainSteps_sound hΘ
+          have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
+          have hz : z.1.1 ∈ discardAll y.1 := mem_discardAll_of_mem_discardTree z.2
+          have hall : ∀ z' ∈ discardAll y.1, SearchInv R₀ F z' := fun _ hz' =>
+            hΓ.phase D hΘ y.2 hz'
+          have hinv : SearchInv R₀ F z.1.1 := hall _ hz
+          have hlt : measT D.R D.Z D.Cst z.1.1 default < measT D.R D.Z D.Cst Γ default :=
+            measT_lt_of_mainSteps₄N D hΓ x.2 (xKnowSize_le_of_mem_mainSteps₄ x.2) y.2 hz
+              (Bool.eq_false_iff.mpr hsub)
+          have hkeep : xKeep Γ ⊆ xKeep y.1 :=
+            (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
+          have hQ : ∀ e ∈ z.1.2, PendOk z.1.1 e :=
+            pendOk_of_mem_discardTree hall (fun e he => (hP e he).mono hkeep) z.2
+          (fun o => o.map (Leaf.ofPhase hΓ.ok hΓ.pre hstep hrun.1 hrun.2 hall hz
+            (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ x.2 y.2 hz)
+            (mem_of_mem_discardTree z.2).2.2 ))
+            (rec test z.1.1 hinv hlt z.1.2 hQ)
+
+
+/-- **One `Context-1` phase**, fused. -/
+def findCtx₁? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e)
+    (test : XSystem S α ι → XSystem S α ι → Bool) (rec : RecF D E hsubE Γ) :
+    Option {x // LeafGood E R₀ hsubE Γ P x} :=
+  depFindSome? (stepContext₁Data R₀ Γ) fun x =>
+    depFindSome? (preSat x.1.2.2) fun y =>
+      if hsub : subNTest Γ y.1 = true then none
+      else if hpol : policyPruneN Γ (xFrameList x.1.1).length y.1 = true then none
+      else
+        depFindSome? (policyTree R₀ (xFrameList x.1.1).length P y.1) fun z =>
+          have hΘ : x.1.2.2 ∈ mainSteps R₀ Γ :=
+            mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)
+          have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1.2.2 := mainSteps_sound hΘ
+          have hrun : XPreStar x.1.2.2 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
+          have hzp : z.1.1 ∈ policyAll (xFrameList x.1.1).length y.1 :=
+            mem_policyAll_of_mem_policyTree z.2
+          have hz : z.1.1 ∈ discardAll y.1 := mem_discardAll_of_policyAll hzp
+          have hall : ∀ z' ∈ discardAll y.1, SearchInv R₀ F z' := fun _ hz' =>
+            hΓ.phase D hΘ y.2 hz'
+          have hinv : SearchInv R₀ F z.1.1 := hall _ hz
+          have hlt : measT D.R D.Z D.Cst z.1.1 default < measT D.R D.Z D.Cst Γ default :=
+            measT_lt_of_context₁DataN D hΓ x.2 y.2 hzp (Bool.eq_false_iff.mpr hsub)
+              (Bool.eq_false_iff.mpr hpol)
+          have hkeep : xKeep Γ ⊆ xKeep y.1 :=
+            (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
+          have hQ : ∀ e ∈ z.1.2, PendOk z.1.1 e :=
+            pendOk_of_mem_policyTree hall (fun e he => (hP e he).mono hkeep) z.2
+          have hcases : ∀ e ∈ z.1.2, e ∈ P ∨ ∃ z' ∈ discardAll y.1, z.1.1 ∈ discardAll z' ∧
+              e ∈ prunedExtras R₀ z' := fun e he =>
+            ((mem_of_mem_policyTree z.2).2.2 e he).imp id fun ⟨z', hz', hxz', he'⟩ =>
+              ⟨z', mem_discardAll_of_policyAll hz', hxz', he'⟩
+          (fun o => o.map (Leaf.ofPhase hΓ.ok hΓ.pre hstep hrun.1 hrun.2 hall hz
+            (D.clos ▸ xSizePhase_of_context₁Data D hΓ x.2 y.2 hzp) hcases
+            ))
+            (rec test z.1.1 hinv hlt z.1.2 hQ)
+
+
+/-- **The first leaf below a pre-resolved system failing the test**, by the same recursion on
+§4.5's measure as `leavesFrom`. -/
+def findLeaf? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (test : XSystem S α ι → XSystem S α ι → Bool) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) :
+    Option {x // LeafGood E R₀ hsubE Γ P x} :=
+  if hres : resolvedTest E R₀ hsubE Γ = true then
+    if test Γ P then none
+    else some ⟨(Γ, P), ⟨⟨⟨Γ, .refl Γ, .refl Γ⟩, hres⟩, fun e he => ⟨hP e he, Or.inl he⟩⟩⟩
+  else
+    (findFour? D Γ hΓ P hP test
+        (fun t Δ' hΔ' _ Q hQ => findLeaf? D E hsubE t Δ' hΔ' Q hQ)).orElse fun _ =>
+      findCtx₁? D Γ hΓ P hP test (fun t Δ' hΔ' _ Q hQ => findLeaf? D E hsubE t Δ' hΔ' Q hQ)
+termination_by measT D.R D.Z D.Cst Γ default
+decreasing_by all_goals assumption
+
+
+/-- **A phase of the four, answered the same way by both**: if the fused search finds no failing
+leaf below the phase then every leaf the list holds there passes the test. The lifting is the same
+`Leaf.ofPhase` on both sides, and it does not touch the pair, so the test reads the same value. -/
+theorem findFour?_eq_none {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
+    {test : XSystem S α ι → XSystem S α ι → Bool}
+    {recL : RecL D E hsubE Γ} {recF : RecF D E hsubE Γ}
+    (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
+      (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
+      (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e),
+      recF test Δ' hΔ' hlt Q hQ = none →
+        ∀ y ∈ recL Δ' hΔ' hlt Q hQ, test y.1.1 y.1.2 = true)
+    (h : findFour? D Γ hΓ P hP test recF = none) :
+    ∀ y ∈ leavesFour D Γ hΓ P hP recL, test y.1.1 y.1.2 = true := by
+  intro y hy
+  rw [leavesFour] at hy
+  rw [findFour?] at h
+  obtain ⟨x, hx, hy⟩ := mem_of_depFlatMap hy
+  have hx' := depFindSome?_eq_none h hx
+  obtain ⟨u, hu, hy⟩ := mem_of_depFlatMap hy
+  have hu' := depFindSome?_eq_none hx' hu
+  split at hy
+  · exact absurd hy (by simp)
+  · rename_i hsub
+    split at hu'
+    · rename_i hc; exact absurd hc hsub
+    obtain ⟨z, hz, hy⟩ := mem_of_depFlatMap hy
+    have hz' := depFindSome?_eq_none hu' hz
+    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hy
+    exact hrec _ _ _ _ _ (Option.map_eq_none_iff.mp hz') w hw
+
+/-- **And a `Context-1` phase likewise.** -/
+theorem findCtx₁?_eq_none {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
+    {test : XSystem S α ι → XSystem S α ι → Bool}
+    {recL : RecL D E hsubE Γ} {recF : RecF D E hsubE Γ}
+    (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
+      (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
+      (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e),
+      recF test Δ' hΔ' hlt Q hQ = none →
+        ∀ y ∈ recL Δ' hΔ' hlt Q hQ, test y.1.1 y.1.2 = true)
+    (h : findCtx₁? D Γ hΓ P hP test recF = none) :
+    ∀ y ∈ leavesCtx₁ D Γ hΓ P hP recL, test y.1.1 y.1.2 = true := by
+  intro y hy
+  rw [leavesCtx₁] at hy
+  rw [findCtx₁?] at h
+  obtain ⟨x, hx, hy⟩ := mem_of_depFlatMap hy
+  have hx' := depFindSome?_eq_none h hx
+  obtain ⟨u, hu, hy⟩ := mem_of_depFlatMap hy
+  have hu' := depFindSome?_eq_none hx' hu
+  split at hy
+  · exact absurd hy (by simp)
+  · rename_i hsub
+    split at hu'
+    · rename_i hc; exact absurd hc hsub
+    split at hy
+    · exact absurd hy (by simp)
+    · rename_i hpol
+      split at hu'
+      · rename_i hc; exact absurd hc hpol
+      obtain ⟨z, hz, hy⟩ := mem_of_depFlatMap hy
+      have hz' := depFindSome?_eq_none hu' hz
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hy
+      exact hrec _ _ _ _ _ (Option.map_eq_none_iff.mp hz') w hw
+
+/-- **The fused search answers `none` exactly when every leaf the list holds passes the test.**
+This is what lets a decision read the fused answer: the two explore the same space. -/
+theorem findLeaf?_eq_none (D : TermData R₀ F) (E : RuleList S α)
+    (hsubE : SubtermProperty E.toRules) (test : XSystem S α ι → XSystem S α ι → Bool)
+    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι)
+    (hP : ∀ e ∈ P, PendOk Γ e) (h : findLeaf? D E hsubE test Γ hΓ P hP = none) :
+    ∀ y ∈ leavesFrom D E hsubE Γ hΓ P hP, test y.1.1 y.1.2 = true := by
+  rw [findLeaf?] at h
+  rw [leavesFrom]
+  split at h
+  · rename_i hres
+    split
+    case isFalse hc => exact absurd hres hc
+    intro y hy
+    obtain rfl : y = ⟨(Γ, P), _⟩ := by simpa using hy
+    split at h
+    · rename_i htest
+      exact htest
+    · exact absurd h (by simp)
+  · rename_i hres
+    split
+    case isTrue hc => exact absurd hc hres
+    have h₁ : findFour? D Γ hΓ P hP test
+        (fun t Δ' hΔ' _ Q hQ => findLeaf? D E hsubE t Δ' hΔ' Q hQ) = none ∧
+      findCtx₁? D Γ hΓ P hP test
+        (fun t Δ' hΔ' _ Q hQ => findLeaf? D E hsubE t Δ' hΔ' Q hQ) = none := by
+      rcases hf : findFour? D Γ hΓ P hP test
+          (fun t Δ' hΔ' _ Q hQ => findLeaf? D E hsubE t Δ' hΔ' Q hQ) with _ | q
+      · rw [hf] at h
+        simpa using h
+      · rw [hf] at h
+        exact absurd h (by simp)
+    intro y hy
+    rcases List.mem_append.mp hy with hy | hy
+    · exact findFour?_eq_none
+        (fun Δ' hΔ' hlt Q hQ hn => findLeaf?_eq_none D E hsubE test Δ' hΔ' Q hQ hn) h₁.1 y hy
+    · exact findCtx₁?_eq_none
+        (fun Δ' hΔ' hlt Q hQ hn => findLeaf?_eq_none D E hsubE test Δ' hΔ' Q hQ hn) h₁.2 y hy
+termination_by measT D.R D.Z D.Cst Γ default
+decreasing_by all_goals assumption
+
 /-- **The leaves of the whole search**, from a system the opening `Discard` run starts at, every
 end of that run being searched from with the pending equations the phases pruned at the systems on
 its path would have added. -/
@@ -973,6 +1221,134 @@ def leavesSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
         e ∈ prunedExtras R₀ z' := fun e he =>
       ((mem_of_mem_discardTree x.2).2.2 e he).resolve_left fun h => absurd h List.not_mem_nil
     Leaves.ofRoot hall hx hcases (leavesFrom D E hsubE x.1.1 (hall _ hx) x.1.2 hQ)
+
+/-- **A phase of the four: the leaf it stops at fails the test**, by the same reading as the
+`none` side — the lifting does not touch the pair. -/
+theorem findFour?_eq_some {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
+    {test : XSystem S α ι → XSystem S α ι → Bool} {recF : RecF D E hsubE Γ}
+    (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
+      (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
+      (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e)
+      (w : {x // LeafGood E R₀ hsubE Δ' Q x}),
+      recF test Δ' hΔ' hlt Q hQ = some w → test w.1.1 w.1.2 = false)
+    {y : {x // LeafGood E R₀ hsubE Γ P x}}
+    (h : findFour? D Γ hΓ P hP test recF = some y) : test y.1.1 y.1.2 = false := by
+  rw [findFour?] at h
+  obtain ⟨x, hx, h⟩ := exists_of_depFindSome? h
+  dsimp only at h
+  obtain ⟨u, hu, h⟩ := exists_of_depFindSome? h
+  dsimp only at h
+  split at h
+  · exact absurd h (by simp)
+  · obtain ⟨z, hz, h⟩ := exists_of_depFindSome? h
+    dsimp only at h
+    obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact hrec _ _ _ _ _ w hw
+
+/-- **And a `Context-1` phase likewise.** -/
+theorem findCtx₁?_eq_some {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
+    {test : XSystem S α ι → XSystem S α ι → Bool} {recF : RecF D E hsubE Γ}
+    (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
+      (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
+      (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e)
+      (w : {x // LeafGood E R₀ hsubE Δ' Q x}),
+      recF test Δ' hΔ' hlt Q hQ = some w → test w.1.1 w.1.2 = false)
+    {y : {x // LeafGood E R₀ hsubE Γ P x}}
+    (h : findCtx₁? D Γ hΓ P hP test recF = some y) : test y.1.1 y.1.2 = false := by
+  rw [findCtx₁?] at h
+  obtain ⟨x, hx, h⟩ := exists_of_depFindSome? h
+  dsimp only at h
+  obtain ⟨u, hu, h⟩ := exists_of_depFindSome? h
+  dsimp only at h
+  split at h
+  · exact absurd h (by simp)
+  · split at h
+    · exact absurd h (by simp)
+    · obtain ⟨z, hz, h⟩ := exists_of_depFindSome? h
+      dsimp only at h
+      obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp h
+      exact hrec _ _ _ _ _ w hw
+
+/-- **And the leaf the fused search stops at is one the test fails at**, which is what a refutation
+reads. -/
+theorem findLeaf?_eq_some (D : TermData R₀ F) (E : RuleList S α)
+    (hsubE : SubtermProperty E.toRules) (test : XSystem S α ι → XSystem S α ι → Bool)
+    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι)
+    (hP : ∀ e ∈ P, PendOk Γ e) (y : {x // LeafGood E R₀ hsubE Γ P x})
+    (h : findLeaf? D E hsubE test Γ hΓ P hP = some y) : test y.1.1 y.1.2 = false := by
+  rw [findLeaf?] at h
+  split at h
+  · split at h
+    · exact absurd h (by simp)
+    · rename_i htest
+      obtain rfl : y = ⟨(Γ, P), _⟩ := by simpa using h.symm
+      simpa using htest
+  · rcases hf : findFour? D Γ hΓ P hP test
+        (fun t Δ' hΔ' _ Q hQ => findLeaf? D E hsubE t Δ' hΔ' Q hQ) with _ | q
+    · rw [hf] at h
+      simp only [Option.orElse] at h
+      exact findCtx₁?_eq_some
+        (fun Δ' hΔ' hlt Q hQ w hs => findLeaf?_eq_some D E hsubE test Δ' hΔ' Q hQ w hs) h
+    · rw [hf] at h
+      simp only [Option.orElse, Option.some.injEq] at h
+      subst h
+      exact findFour?_eq_some
+        (fun Δ' hΔ' hlt Q hQ w hs => findLeaf?_eq_some D E hsubE test Δ' hΔ' Q hQ w hs) hf
+termination_by measT D.R D.Z D.Cst Γ default
+decreasing_by all_goals assumption
+
+/-- **The whole search, fused**: the opening `Discard` run's ends searched in turn, stopping at the
+first leaf the test fails at. -/
+def findSys? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (test : XSystem S α ι → XSystem S α ι → Bool)
+    (Γ₀ : XSystem S α ι) (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) :
+    Option {x // LeafGood E R₀ hsubE Γ₀ [] x} :=
+  have hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z' := fun _ hz' =>
+    ⟨hok.discardStar (discardAll_sound hz'),
+      xPreResolved_of_discardStar (discardAll_sound hz') hpre, discardAll_avoids hz' hav,
+      xTotStratSys_of_discardStar hok.wf (discardAll_sound hz') htot,
+      hpf.discardStar (discardAll_sound hz')⟩
+  depFindSome? (discardTree R₀ [] Γ₀) fun x =>
+    have hx : x.1.1 ∈ discardAll Γ₀ := mem_discardAll_of_mem_discardTree x.2
+    have hQ : ∀ e ∈ x.1.2, PendOk x.1.1 e :=
+      pendOk_of_mem_discardTree hall (fun _ h => absurd h List.not_mem_nil) x.2
+    have hcases : ∀ e ∈ x.1.2, ∃ z' ∈ discardAll Γ₀, x.1.1 ∈ discardAll z' ∧
+        e ∈ prunedExtras R₀ z' := fun e he =>
+      ((mem_of_mem_discardTree x.2).2.2 e he).resolve_left fun h => absurd h List.not_mem_nil
+    (findLeaf? D E hsubE test x.1.1 (hall _ hx) x.1.2 hQ).map (Leaf.ofRoot hall hx hcases)
+
+/-- **It answers `none` exactly when every leaf of the search passes the test.** -/
+theorem findSys?_eq_none {D : TermData R₀ F} {E : RuleList S α}
+    {hsubE : SubtermProperty E.toRules} {test : XSystem S α ι → XSystem S α ι → Bool}
+    {Γ₀ : XSystem S α ι} {hok : XSysOk Γ₀} {hav : XAvoids F Γ₀} {hpre : XPreResolved Γ₀}
+    {htot : XTotStratSys Γ₀} {hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀}
+    (h : findSys? D E hsubE test Γ₀ hok hav hpre htot hpf = none) :
+    ∀ y ∈ leavesSys D E hsubE Γ₀ hok hav hpre htot hpf, test y.1.1 y.1.2 = true := by
+  intro y hy
+  rw [leavesSys] at hy
+  rw [findSys?] at h
+  obtain ⟨x, hx, hy⟩ := mem_of_depFlatMap hy
+  have hx' := depFindSome?_eq_none h hx
+  rw [Leaves.ofRoot] at hy
+  obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hy
+  exact findLeaf?_eq_none _ _ _ _ _ _ _ _ (Option.map_eq_none_iff.mp hx') w hw
+
+/-- **And the leaf it stops at fails it.** -/
+theorem findSys?_eq_some {D : TermData R₀ F} {E : RuleList S α}
+    {hsubE : SubtermProperty E.toRules} {test : XSystem S α ι → XSystem S α ι → Bool}
+    {Γ₀ : XSystem S α ι} {hok : XSysOk Γ₀} {hav : XAvoids F Γ₀} {hpre : XPreResolved Γ₀}
+    {htot : XTotStratSys Γ₀} {hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀}
+    {y : {x // LeafGood E R₀ hsubE Γ₀ [] x}}
+    (h : findSys? D E hsubE test Γ₀ hok hav hpre htot hpf = some y) :
+    test y.1.1 y.1.2 = false := by
+  rw [findSys?] at h
+  obtain ⟨x, hx, h⟩ := exists_of_depFindSome? h
+  dsimp only at h
+  obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact findLeaf?_eq_some (y := w) _ _ _ _ _ _ _ _ hw
 
 end Search
 

@@ -9422,6 +9422,46 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    direction, which needs the completeness construction's own derivation in place of the search's
    leaves — the one remaining difference between the two readings.
 
+175. **The leaf test belongs inside the search's recursion, not after it.** Removing the bounded
+   search (19 October 2026) left one measured regression: `includeTest` is `List.all` over
+   `inclLeaves`, a strictly built list, so the fuel-free verdict built *every* leaf of the pruned
+   search before testing any — where the bounded scan had stopped at the first distinguisher.
+   `examples/equiv-decrypt.txt` went from about a second to 494 s and `examples/handshake.txt` and
+   `examples/guessing.txt` did not finish in fifteen minutes, while `handshake-nokey`, which has no
+   distinguisher and so pays for the whole space either way, dropped from 353 s to 1.3 s. The two
+   numbers together say what the cost is: not the search, which the measure makes finite, but
+   building leaves past the answer.
+
+   **The fix is the one the satisfiability decision already has.** `decideFrom` folds the
+   enumerators' lists through `Ver.joinOver`/`Ver.joinThen`, which stop at the first `found`, so a
+   satisfiable input costs only the derivations up to its witness. The equivalence search now does
+   the same: `findSys?`/`findLeaf?`/`findFour?`/`findCtx₁?` (`Compute/Leaves.lean`) take the leaf
+   test as a parameter and recurse exactly as `leavesSys`/`leavesFrom` do — same `TermData`, same
+   `measT`, same termination proof — but return `Option {x // LeafGood …}`, the first leaf the test
+   fails at with its claim, through `depFindSome?` in place of `depFlatMap`. Two agreement lemmas
+   are what let the verdict read the fused answer and the proofs read the list: `findSys?_eq_none`
+   says a fused `none` is the test passing at **every** leaf of `leavesSys` (so
+   `includeTest_of_includeFind` feeds `sol_of_includeTest` unchanged), and `findSys?_eq_some` says
+   the leaf handed back fails it. The `some` side needed the same shape as the `none` side —
+   sub-lemmas `findFour?_eq_some`/`findCtx₁?_eq_some` taking the recursion as a hypothesis — because
+   the branch hypotheses `rename_i` introduces inside a proof body are not in scope under
+   `decreasing_by`, where a single top-level recursive call has its decrease available as a
+   parameter.
+
+   **And nothing is lost by never building the other leaves**, which is the point: every refutation
+   of `Tool/Refute.lean` reads the failing leaf alone — `LeafGood` at the root and
+   `leafIncl … = false` — never its position in a list, so lifting that destructuring into the
+   statement (`exists_sol_not_sol_of_leafGood`) is all it takes for the fused route to carry the
+   same witness (`exists_sol_not_sol_of_includeFind`, `not_sEquiv_of_includeFind`). `decideEquiv`
+   is now the fused test both ways, and the verdict branches on `inclFail?` rather than on
+   `decideEquiv`, so each direction's search is run **once** rather than twice
+   (`decideEquiv_eq_true_of_inclFail?`, `decideEquiv_eq_false_of_inclFail?`). Measured, compiled:
+   `equiv-decrypt` 494 s → 0.15 s, `handshake-nokey` 1.3 s → 0.34 s, `equiv` and `equiv-same` under
+   a second, and the two that had not finished answer — `handshake` in 50 s and `guessing`, the
+   thesis' dictionary attack, in 126 s, both still naming `enc(f(dec(w0,w2)),w2) ⋈ w1`. What those
+   two cost is the search's branching, not the leaves: they reach their distinguisher only after two
+   `Context-1` phases, and a phase multiplies the systems reached by between 6 and 150.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

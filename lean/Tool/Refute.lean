@@ -1241,6 +1241,28 @@ theorem exists_sol_not_sol_of_leafIncl_false [Fresh sig var] (hwf : sysWFTest Γ
   · exact exists_sol_not_sol_of_holdsPend_false hwf hwf₂ hconf hRfree hshape hmint hder htest hPok
       hPtw hk hfalse
 
+/-- **The same read at a leaf of the search**, which is what the fused search hands back: a leaf
+carrying `LeafGood` at the root, and the leaf test failing there. The pending equations' twins come
+from the claim, the root having none of its own. -/
+theorem exists_sol_not_sol_of_leafGood [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
+    (hwf₂ : sysWFTest Γ₂ = true) (hconf : Confluent (RuleList.toRules R₀))
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hshape : shapeTest Γ₀ Γ₂ = true)
+    (hmint : ∀ p : Sigma var, Minted p → p ∉ xVars (encodedTest (inclN Γ₀ Γ₂) Γ₀))
+    {x : XSystem sig var Unit × XSystem sig var Unit}
+    (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] x)
+    (hx : leafIncl R₀ hsubR (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀) x.1 x.2
+      = false) :
+    ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
+      ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
+  obtain ⟨hgd, hPc⟩ := hgood
+  obtain ⟨hder, htest⟩ := hgd.toGood
+  have hPok : ∀ e ∈ x.2, PendOk x.1 e := fun e he => (hPc e he).1
+  have hPtw : ∀ e ∈ x.2, PendTwin R₀ (encodedTest (inclN Γ₀ Γ₂) Γ₀) x.1 e := fun e he =>
+    ((hPc e he).2).resolve_left fun hc => absurd hc List.not_mem_nil
+  exact exists_sol_not_sol_of_leafIncl_false hwf hwf₂ hconf hRfree hshape hmint hder htest hPok
+    hPtw hx
+
 end Refutation
 
 /-! ## The negative verdict -/
@@ -1382,14 +1404,12 @@ theorem exists_small_sol_alternative_of_not_incl {R₀ : List (Rule sig var)}
   exact sol_of_includeTest hconf hRvar hvars hwf₂ hshape hpos hc hsol
 
 /-- **And S-equivalence fails** when the inclusion test fails either way. -/
-theorem not_sEquiv_of_includeTest {R₀ : List (Rule sig var)}
-    {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
-    {hsub : subtermPropertyTest R₀ = true}
-    (hconf : Confluent (RuleList.toRules R₀))
-    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
-    (hshape : shapeTest Γ₀ Γ₂ = true)
-    (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = false ∨
-      includeTest R₀ Γ₂ Γ₀ hwf₂ hsub = false) :
+theorem not_sEquiv_of_exists_sol_not_sol {R₀ : List (Rule sig var)}
+    {Γ₀ Γ₂ : CSystem sig var Unit}
+    (h : (∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
+            ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ) ∨
+          ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₂ Γ₀) Γ₂) θ ∧
+            ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₂ Γ₀) Γ₀) θ) :
     ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   intro hequiv
   have hn₀ : maxVar Γ₀ ≤ inclN Γ₀ Γ₂ := le_max_left _ _
@@ -1402,25 +1422,91 @@ theorem not_sEquiv_of_includeTest {R₀ : List (Rule sig var)}
     (fun hc => absurd (lt_maxVar (csBound_subset_xVars hc)) (by simpa using not_lt_testFo_snd hn₀))
     (fun hc => absurd (lt_maxVar (csBound_subset_xVars hc)) (by simpa using not_lt_testFo_fst hn₂))
     (fun hc => absurd (lt_maxVar (csBound_subset_xVars hc)) (by simpa using not_lt_testFo_snd hn₂))
-  rcases h with h | h
-  · obtain ⟨θ, hs, hns⟩ := exists_sol_not_sol_of_includeTest hwf₂ hconf hRfree hshape h
-    exact hns ((hceq θ).mp hs)
-  · have hshape' : shapeTest Γ₂ Γ₀ = true :=
-      decide_eq_true (csShape_eq_of_shapeTest hshape).symm
-    obtain ⟨θ, hs, hns⟩ := exists_sol_not_sol_of_includeTest hwf hconf hRfree hshape' h
-    have hn : inclN Γ₂ Γ₀ = inclN Γ₀ Γ₂ := max_comm _ _
+  rcases h with ⟨θ, hs, hns⟩ | ⟨θ, hs, hns⟩
+  · exact hns ((hceq θ).mp hs)
+  · have hn : inclN Γ₂ Γ₀ = inclN Γ₀ Γ₂ := max_comm _ _
     rw [hn] at hs hns
     exact hns ((hceq θ).mpr hs)
+
+/-- **And a failing inclusion test refutes S-equivalence**, the witness coming from whichever
+direction failed. -/
+theorem not_sEquiv_of_includeTest {R₀ : List (Rule sig var)}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
+    {hsub : subtermPropertyTest R₀ = true}
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hshape : shapeTest Γ₀ Γ₂ = true)
+    (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = false ∨
+      includeTest R₀ Γ₂ Γ₀ hwf₂ hsub = false) :
+    ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
+  have hshape' : shapeTest Γ₂ Γ₀ = true := decide_eq_true (csShape_eq_of_shapeTest hshape).symm
+  refine not_sEquiv_of_exists_sol_not_sol (h.imp ?_ ?_)
+  · exact exists_sol_not_sol_of_includeTest hwf₂ hconf hRfree hshape
+  · exact exists_sol_not_sol_of_includeTest hwf hconf hRfree hshape'
 
 
 /-! ## The decision -/
 
-/-- **S-equivalence, decided**: the inclusion test both ways. `true` is S-equivalence, `false` its
-failure. -/
+/-- **The negative verdict from the fused search**: the leaf it stopped at is the witness, so the
+refutation costs nothing beyond the search that produced it. -/
+theorem exists_sol_not_sol_of_includeFind {R₀ : List (Rule sig var)}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
+    {hsub : subtermPropertyTest R₀ = true}
+    (hwf₂ : sysWFTest Γ₂ = true) (hconf : Confluent (RuleList.toRules R₀))
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hshape : shapeTest Γ₀ Γ₂ = true)
+    (h : includeFind R₀ Γ₀ Γ₂ hwf hsub = false) :
+    ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
+      ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
+  let _ : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+  obtain ⟨x, hgood, hx⟩ := exists_leafGood_of_includeFind R₀ Γ₀ Γ₂ hwf hsub h
+  exact exists_sol_not_sol_of_leafGood hwf hwf₂ hconf hRfree hshape
+    (minted_not_mem_encoded R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀)) hgood hx
+
+/-- **And with it the failure of S-equivalence.** -/
+theorem not_sEquiv_of_includeFind {R₀ : List (Rule sig var)}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
+    {hsub : subtermPropertyTest R₀ = true}
+    (hconf : Confluent (RuleList.toRules R₀))
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hshape : shapeTest Γ₀ Γ₂ = true)
+    (h : includeFind R₀ Γ₀ Γ₂ hwf hsub = false ∨ includeFind R₀ Γ₂ Γ₀ hwf₂ hsub = false) :
+    ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
+  have hshape' : shapeTest Γ₂ Γ₀ = true := decide_eq_true (csShape_eq_of_shapeTest hshape).symm
+  refine not_sEquiv_of_exists_sol_not_sol (h.imp ?_ ?_)
+  · exact exists_sol_not_sol_of_includeFind hwf₂ hconf hRfree hshape
+  · exact exists_sol_not_sol_of_includeFind hwf hconf hRfree hshape'
+
+/-- **S-equivalence, decided**: the inclusion test both ways, each run as the **fused** search —
+the leaf test inside the recursion, stopping at the first leaf it fails at (`includeFind`), which
+is the same answer as the `List.all` over every leaf (`includeTest_of_includeFind`) at the cost of
+the leaves up to the first failure. `true` is S-equivalence, `false` its failure. -/
 def decideEquiv (R₀ : List (Rule sig var)) (Γ₀ Γ₂ : CSystem sig var Unit)
     (hwf : sysWFTest Γ₀ = true) (hwf₂ : sysWFTest Γ₂ = true)
     (hsub : subtermPropertyTest R₀ = true) : Bool :=
-  includeTest R₀ Γ₀ Γ₂ hwf hsub && includeTest R₀ Γ₂ Γ₀ hwf₂ hsub
+  includeFind R₀ Γ₀ Γ₂ hwf hsub && includeFind R₀ Γ₂ Γ₀ hwf₂ hsub
+
+/-- **The decision read off `inclFail?`**, which is how the verdict computes it: the two searches
+are run once each and the leaf the first failure names is the one reported. Nothing to report
+either way is the positive decision. -/
+theorem decideEquiv_eq_true_of_inclFail? {R₀ : List (Rule sig var)}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
+    {hsub : subtermPropertyTest R₀ = true} (h₁ : inclFail? R₀ Γ₀ Γ₂ hwf hsub = none)
+    (h₂ : inclFail? R₀ Γ₂ Γ₀ hwf₂ hsub = none) : decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = true := by
+  rw [decideEquiv, Bool.and_eq_true]
+  exact ⟨includeFind_of_inclFail?_eq_none R₀ Γ₀ Γ₂ hwf hsub h₁,
+    includeFind_of_inclFail?_eq_none R₀ Γ₂ Γ₀ hwf₂ hsub h₂⟩
+
+/-- And a leaf reported either way is the negative one. -/
+theorem decideEquiv_eq_false_of_inclFail? {R₀ : List (Rule sig var)}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
+    {hsub : subtermPropertyTest R₀ = true}
+    (h : (inclFail? R₀ Γ₀ Γ₂ hwf hsub).isSome = true ∨
+      (inclFail? R₀ Γ₂ Γ₀ hwf₂ hsub).isSome = true) :
+    decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = false := by
+  rw [decideEquiv, Bool.and_eq_false_iff]
+  exact h.imp (not_includeFind_of_inclFail?_isSome R₀ Γ₀ Γ₂ hwf hsub)
+    (not_includeFind_of_inclFail?_isSome R₀ Γ₂ Γ₀ hwf₂ hsub)
 
 /-- **A positive decision is S-equivalence**, under the chapter's hypotheses on `ℛ` and the two
 systems being of the same shape and positive. -/
@@ -1435,7 +1521,9 @@ theorem sEquiv_of_decideEquiv {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSyste
     (h : decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = true) :
     SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   rw [decideEquiv, Bool.and_eq_true] at h
-  exact sEquiv_of_includeTest hconf hRvar hvars hshape hpos₀ hpos₂ h.1 h.2
+  exact sEquiv_of_includeTest hconf hRvar hvars hshape hpos₀ hpos₂
+    (includeTest_of_includeFind R₀ Γ₀ Γ₂ hwf hsub h.1)
+    (includeTest_of_includeFind R₀ Γ₂ Γ₀ hwf₂ hsub h.2)
 
 /-- **A negative decision is the failure of S-equivalence**, under the chapter's hypotheses on `ℛ`,
 its rules mentioning no symbol free for the theory, and the two systems being of the same shape. -/
@@ -1448,8 +1536,6 @@ theorem not_sEquiv_of_decideEquiv {R₀ : List (Rule sig var)}
     (h : decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = false) :
     ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   rw [decideEquiv, Bool.and_eq_false_iff] at h
-  rcases h with h | h
-  · exact not_sEquiv_of_includeTest (hwf₂ := hwf₂) (hsub := hsub) hconf hRfree hshape (Or.inl h)
-  · exact not_sEquiv_of_includeTest (hwf := hwf) (hsub := hsub) hconf hRfree hshape (Or.inr h)
+  exact not_sEquiv_of_includeFind (hwf := hwf) (hwf₂ := hwf₂) (hsub := hsub) hconf hRfree hshape h
 
 end Tool

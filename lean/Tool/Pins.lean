@@ -9,15 +9,17 @@ every layer at once: the parser, the ten enumerators, the unifier, the equality 
 phase structure and §4.1.1's construction all have to work for a verdict to come out right.
 
 Seven are **not** pinned, and for the same reason: `examples/decrypt.txt` is the one that needs
-`Context-1`, and the three `examples/equiv*.txt` and two `examples/handshake*.txt` (one of them the
-thesis' own dictionary attack) ask the **S-equivalence** question, which runs the search and then
-the canonical solution and the oracle on every equation it collected. Four of the six answer in
-about a second *compiled*; the two handshakes cost minutes, and what they cost is the search's
-**branching**, measured: a phase multiplies the systems reached by between 6 and 150 — on
-`examples/equiv-decrypt.txt` the levels are 1, 55, 8560 — so one more phase is one more factor.
-At the default bounds `handshake-nokey` takes 5 s at `phases 2` and 353 s at `phases 3`, and
-`handshake` needs `phases 3` (456 s) to reach the distinguisher at all. `#eval` interprets on top
-of that, so pinning them is out of the question. They are run from the command line.
+`Context-1`, and the three `examples/equiv*.txt`, the two `examples/handshake*.txt` and
+`examples/guessing.txt` (the thesis' own dictionary attack) ask the **S-equivalence** question,
+which runs the search and then the canonical solution and the oracle at every leaf it reaches.
+Five of the seven answer in under a second *compiled* — the leaf test runs **inside** the search's
+recursion, so the search stops at the first leaf that fails it (`inclFind?`) and a distinguishable
+pair costs only the leaves up to that one. What the other two cost is the search's **branching**,
+measured: a phase multiplies the systems reached by between 6 and 150 — on
+`examples/equiv-decrypt.txt` the levels are 1, 55, 8560 — so one more phase is one more factor;
+`examples/handshake.txt` takes 50 s and `examples/guessing.txt` 126 s, both reaching their
+distinguisher after two `Context-1` phases. `#eval` interprets on top of that, so pinning them is
+out of the question. They are run from the command line.
 -/
 
 namespace Tool

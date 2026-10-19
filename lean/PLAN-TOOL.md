@@ -1360,11 +1360,17 @@ input's variables (`minted_not_mem_encoded`), so the input's frame reads the lea
 dry, the kinds test being a theorem at every leaf (`kindsTest_of_wf`, `kindsTest_leaf`). **7e**
 (done)
 `decideEquiv` (`Tool/Refute.lean`): the inclusion test both ways, over the total search of the tree
-7b prunes, visiting every leaf — a `Bool`: `true` is S-equivalence (`sEquiv_of_decideEquiv`,
+7b prunes — a `Bool`: `true` is S-equivalence (`sEquiv_of_decideEquiv`,
 through `sEquivAt_of_cEquiv_sTest`: one fresh pair is all S-equivalence asks), `false` its failure
-(`not_sEquiv_of_decideEquiv`). The tool's second verdict runs it after the scan for a distinguishing
-equation (`inclusionVerdict`), the scan being what prints a witness. The decision owes nothing: the
-oracle is total and the kinds test is a theorem at every leaf.
+(`not_sEquiv_of_decideEquiv`). The decision owes nothing: the
+oracle is total and the kinds test is a theorem at every leaf. The test is **stated** as `List.all`
+over the leaves (`includeTest`, which `sol_of_includeTest` reads) and **computed** with the leaf
+test inside the search's own recursion (`inclFind?`, over `Compute.findSys?`), so it stops at the
+first leaf that fails — the economy `Ver.joinOver` gives the satisfiability decision, and the same
+answer by `findSys?_eq_none`/`findSys?_eq_some` (finding 175). The tool's second verdict branches on
+`inclFail?`, the leaf the fused search stopped at, so each direction's search runs once
+(`decideEquiv_eq_true_of_inclFail?`, `decideEquiv_eq_false_of_inclFail?`) and that leaf, with the
+equation `leafFail?` finds inside it, is what the witness prints.
 **7f**, optional: the unconditional forward half, `XEqnsVis` at `Context-2` with the normal-value
 demand (`PLAN-CH4.md`, findings 158–159), which would retire the "another member of the class"
 branch of the refutation's report; the per-run tests already close it on every example.

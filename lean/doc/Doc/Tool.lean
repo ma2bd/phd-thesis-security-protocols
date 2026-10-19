@@ -34,7 +34,8 @@ It is built in layers, each one closed before the next opens:
 
 : layer 4
 
-  the search: the stopping condition, and a depth-bounded traversal of the phases
+  the search: the stopping condition, and a traversal of the phases over §4.5's measure — total,
+  with no bound anywhere
 
 : layer 5
 
@@ -91,7 +92,11 @@ is three statements about a term the tool has in hand — so the tool decides th
 
 {docstring verdict}
 
-{docstring equivVerdict}
+{docstring inclusionVerdict}
 
 Each verdict names the lemmas it rests on, so that what the run has proved and what it is still
-assuming can be read off the output.
+assuming can be read off the output. The second one runs no bounded search: the leaf test sits
+inside the search's own recursion, so a negative answer names the leaf the rules reached and the
+test that failed at it.
+
+{docstring failMessage}

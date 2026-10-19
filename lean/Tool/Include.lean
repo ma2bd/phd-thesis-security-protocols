@@ -27,6 +27,14 @@ leaf (`exists_leaf_carry`), the strip and the renaming transfer it (`CarryAt.str
 two systems having the same **shape** — the same sequence of parameters and constraints, which the
 tool checks (`shapeTest`) — through the positions a derivation keeps (`xKeepsSo_of_derivation`), and
 the binders' freshness from the renaming's base lying above both systems.
+
+The test is **stated** as `List.all` over the leaves (`includeTest`, which is what
+`sol_of_includeTest` reads) and **computed** by running the leaf test inside the search's own
+recursion (`inclFind?`, over `Compute.findSys?`), so the search stops at the first leaf the test
+fails at instead of building every leaf before testing any — the same economy `Ver.joinOver` gives
+the satisfiability decision. The two agree (`includeTest_of_includeFind`,
+`exists_leafGood_of_includeFind`), and what the failing leaf carries is exactly what the
+refutations of `Tool/Refute.lean` read, so nothing is lost by never building the others.
 -/
 
 namespace Tool
@@ -940,6 +948,61 @@ def includeTest (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ 
     leafIncl R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
       (testW (inclN Γ₀ Γ₂) Γ₀) x.1.1 x.1.2
 
+/-- **The inclusion test, fused with the search**: the same leaves and the same test at each, but
+the test is run *inside* the recursion (`Compute.findSys?`), so the search stops at the first leaf
+it fails at instead of building every leaf before testing any. This is the form the verdict is
+**computed** in; `includeTest` above is the form it is **stated** in, and the two agree — a fused
+`none` is every leaf passing (`includeTest_of_inclFind?`), a fused `some` is a leaf failing, with
+its claim (`exists_leafGood_of_includeFind`). -/
+def inclFind? (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
+    letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+    Option {x // LeafGood R₀ R₀ (subtermProperty_of_test hsub)
+      (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] x} :=
+  letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+  findSys? (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)) R₀
+    (subtermProperty_of_test hsub)
+    (fun Λ P => leafIncl R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+      (testW (inclN Γ₀ Γ₂) Γ₀) Λ P)
+    (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
+    (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf) (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _)
+
+/-- **The inclusion verdict as the tool computes it**: the fused search finding no failing leaf. -/
+def includeFind (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) : Bool :=
+  (inclFind? R₀ Γ₀ Γ₂ hwf hsub).isNone
+
+/-- **A fused `none` is the test passing at every leaf**, which is what the positive verdict rests
+on (`sol_of_includeTest` reads `includeTest`). -/
+theorem includeTest_of_inclFind? (hwf : sysWFTest Γ₀ = true)
+    (hsub : subtermPropertyTest R₀ = true) (h : inclFind? R₀ Γ₀ Γ₂ hwf hsub = none) :
+    includeTest R₀ Γ₀ Γ₂ hwf hsub = true := by
+  let _ : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+  rw [includeTest, List.all_eq_true]
+  intro x hx
+  exact findSys?_eq_none h x hx
+
+/-- The same from the verdict. -/
+theorem includeTest_of_includeFind (hwf : sysWFTest Γ₀ = true)
+    (hsub : subtermPropertyTest R₀ = true) (h : includeFind R₀ Γ₀ Γ₂ hwf hsub = true) :
+    includeTest R₀ Γ₀ Γ₂ hwf hsub = true :=
+  includeTest_of_inclFind? R₀ Γ₀ Γ₂ hwf hsub (Option.isNone_iff_eq_none.mp h)
+
+/-- **A negative verdict names a leaf the test fails at, with its claim** — which is the witness
+every refutation of `Tool/Refute.lean` reads, so nothing is lost by never building the other
+leaves. -/
+theorem exists_leafGood_of_includeFind (hwf : sysWFTest Γ₀ = true)
+    (hsub : subtermPropertyTest R₀ = true) (h : includeFind R₀ Γ₀ Γ₂ hwf hsub = false) :
+    letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+    ∃ x : XSystem sig var Unit × XSystem sig var Unit,
+      LeafGood R₀ R₀ (subtermProperty_of_test hsub) (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] x ∧
+      leafIncl R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+        (testW (inclN Γ₀ Γ₂) Γ₀) x.1 x.2 = false := by
+  let _ : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
+  rw [includeFind] at h
+  rcases hf : inclFind? R₀ Γ₀ Γ₂ hwf hsub with _ | y
+  · rw [hf] at h
+    exact absurd h (by simp)
+  · exact ⟨y.1, y.2, findSys?_eq_some hf⟩
+
 /-- **What fails at one leaf**: the equation the oracle separates in the other system's frame — the
 leaf's own equations first, then the pending ones — or `none` when it is the solution test that
 fails. The kinds test is a hypothesis rather than a branch, since it holds at every leaf of the
@@ -974,34 +1037,41 @@ theorem leafFail?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (RuleL
     exact (eqnFail?_sound hconf hq).2
   case h_2 => exact (eqnFail?_sound hconf h).2
 
-/-- **The first leaf of the search whose test fails, with what fails there.** This is what the
-verdict reports: the leaf the **rules** reached and the test that failed at it, rather than a
-distinguishing equation found under a bound. -/
+/-- **The leaf the fused search stopped at, with what fails there.** This is what the verdict
+reports: the leaf the **rules** reached and the test that failed at it, rather than a
+distinguishing equation found under a bound. It reads the fused search, so the leaves beyond the
+first failing one are never built. -/
 def inclFail? (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
     Option (XSystem sig var Unit × XSystem sig var Unit ×
       Option (List (Sigma var) × Term sig var () × Term sig var ())) :=
-  ((inclLeaves R₀ Γ₀ Γ₂ hwf hsub).map Subtype.val).findSome?
+  ((inclFind? R₀ Γ₀ Γ₂ hwf hsub).map Subtype.val).map
     fun y : XSystem sig var Unit × XSystem sig var Unit =>
-      if leafIncl R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
-          (testW (inclN Γ₀ Γ₂) Γ₀) y.1 y.2 = false then
-        if hk : kindsTest (leafSys y.1 y.2 (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true then
-          some (y.1, y.2,
-            leafFail? R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
-              (testW (inclN Γ₀ Γ₂) Γ₀) y.1 y.2 hk)
-        else some (y.1, y.2, none)
-      else none
+      if hk : kindsTest (leafSys y.1 y.2 (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true then
+        (y.1, y.2,
+          leafFail? R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+            (testW (inclN Γ₀ Γ₂) Γ₀) y.1 y.2 hk)
+      else (y.1, y.2, none)
 
-/-- **A failing test names a leaf**, so the verdict always has something to report. -/
-theorem inclFail?_isSome (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true)
-    (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = false) :
-    (inclFail? R₀ Γ₀ Γ₂ hwf hsub).isSome = true := by
-  rw [includeTest] at h
-  obtain ⟨x, hx, hfx⟩ := exists_eq_false_of_all_eq_false h
-  rw [inclFail?, Option.isSome_iff_ne_none, ne_eq, List.findSome?_eq_none_iff]
-  intro hall
-  have hx' := hall x.1 (List.mem_map_of_mem hx)
-  simp only [hfx, ite_true] at hx'
-  split at hx' <;> exact absurd hx' (by simp)
+/-- **A negative verdict names a leaf and a positive one names none**, which is what lets the
+verdict branch on `inclFail?` alone and run each search once. -/
+theorem inclFail?_isSome (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
+    (inclFail? R₀ Γ₀ Γ₂ hwf hsub).isSome = ! includeFind R₀ Γ₀ Γ₂ hwf hsub := by
+  rw [inclFail?, Option.isSome_map, Option.isSome_map, includeFind, Option.not_isNone]
+
+/-- So a verdict may read `inclFail?` alone: nothing to report is the test passing. -/
+theorem includeFind_of_inclFail?_eq_none (hwf : sysWFTest Γ₀ = true)
+    (hsub : subtermPropertyTest R₀ = true) (h : inclFail? R₀ Γ₀ Γ₂ hwf hsub = none) :
+    includeFind R₀ Γ₀ Γ₂ hwf hsub = true := by
+  have hs := inclFail?_isSome R₀ Γ₀ Γ₂ hwf hsub
+  rw [h] at hs
+  simpa using hs.symm
+
+/-- And something to report is the test failing. -/
+theorem not_includeFind_of_inclFail?_isSome (hwf : sysWFTest Γ₀ = true)
+    (hsub : subtermPropertyTest R₀ = true) (h : (inclFail? R₀ Γ₀ Γ₂ hwf hsub).isSome = true) :
+    includeFind R₀ Γ₀ Γ₂ hwf hsub = false := by
+  rw [inclFail?_isSome] at h
+  simpa using h
 
 /-- **At every leaf of the search the kinds test passes**, the leaf being reached by a standard
 derivation from a well-formed encoding. -/
