@@ -195,17 +195,20 @@ There is no fuel anywhere: the unifier and the normaliser are well-founded recur
 resolved endpoint passes the test outright (`test_of_resolved`).
 
 The rest is the chapter's: `ℛ` confluent — termination following from the subterm property,
-Proposition 2.8 — and no rule whose left side is a variable, which no tool can check; the input well
-formed, which `sysWFTest` decides; and, as everywhere here, `ℛ` read as both the theory and the
-rewrite system, so the two agreement conditions hold of themselves. -/
+Proposition 2.8 — and the input well formed, which `sysWFTest` decides; and, as everywhere here, `ℛ`
+read as both the theory and the rewrite system, so the two agreement conditions hold of themselves.
+The two conditions on the rules' *shape* — no rule whose left side is a variable, no rule inventing
+a variable on its right — are not assumed: both follow from the subterm property, which is
+Definition 2.2 (`lhs_ne_var_of_subtermProperty`, `rhs_varFinset_subset_of_subtermProperty`). -/
 theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (Rule sig var)}
     (hsub : SubtermProperty (RuleList.toRules R₀)) (hconf : Confluent (RuleList.toRules R₀))
-    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
-      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
-    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hwf : SysWF Γ₀) (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
     ∃ (depth phases : ℕ) (Λ : XSystem sig var Unit),
       searchFirst? depth phases R₀ R₀ hsub (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
+  -- the two conditions on the rules' shape are Definition 2.2's, which `hsub` is
+  have hRvar := lhs_ne_var_of_subtermProperty hsub
+  have hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset := fun p hp =>
+    rhs_varFinset_subset_of_subtermProperty hsub p (RuleList.mem_toRules.mpr hp)
   obtain ⟨θ, hsol⟩ := hsol
   obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
     exists_resolved_enum (i₀ := ()) hvars hsub

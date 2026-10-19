@@ -82,24 +82,18 @@ The verdict's two claims are what the tool is for, and what must not quietly gro
 `sol_of_searchFirst` says a positive answer means the system the user wrote has a solution, and
 `exists_searchFirst_of_sol` says a system with a solution gets a positive answer. The second is the
 one worth guarding here — it asks for **nothing beyond the chapter's own conditions on `ℛ`** (the
-subterm property, confluence, no rule whose left side is a variable, and no rule inventing a
-variable; termination follows from the first), the input's well-formedness, and the solution. Any
-assumption added back to it breaks this pin.
+subterm property and confluence, termination following from the former; the two conditions on the
+rules' shape — no rule whose left side is a variable, no rule inventing a variable — are no longer
+assumed, both being consequences of the subterm property), the input's well-formedness, and the
+solution. Any assumption added back to it breaks this pin.
 -/
 
 /--
-info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Unit}
-  {R₀ : List (Preliminaires.Rule sig var)}
-  (hsub : Preliminaires.SubtermProperty (Compute.RuleList.toRules R₀)),
-  Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
-    (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
-        ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) →
-      (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
-        Specification.SysWF Γ₀ →
-          (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
-            ∃ depth phases Λ,
-              Compute.searchFirst? depth phases R₀ R₀ hsub (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
-              = some Λ
+info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Unit} {R₀ : List
+(Preliminaires.Rule sig var)} (hsub : Preliminaires.SubtermProperty (Compute.RuleList.toRules
+R₀)), Preliminaires.Confluent (Compute.RuleList.toRules R₀) → Specification.SysWF Γ₀ → (∃ θ,
+Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) → ∃ depth phases Λ, Compute.searchFirst?
+depth phases R₀ R₀ hsub (Procedure.ofCSystemW (Wof Γ₀) Γ₀) = some Λ
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_searchFirst_of_sol
@@ -108,20 +102,16 @@ info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Un
 
 `not_sol_of_decideTool_unsat` is the claim the bounded search could never make: `unsat` means the
 system the user wrote has **no** solution. It asks the same of `ℛ` as `exists_searchFirst_of_sol`
-does — confluence, no rule whose left side is a variable, no rule inventing a variable — and
-nothing else, the subterm property and well-formedness being the two tests the
-verdict comes after. Any assumption added back to it breaks this pin. -/
+does — **confluence, and nothing else**, the subterm property and well-formedness being the two
+tests the verdict comes after and the rules' shape following from the first of them. Any assumption
+added back to it breaks this pin. -/
 
 /--
-info: @not_sol_of_decideTool_unsat : ∀ {R₀ : List (Preliminaires.Rule sig var)}
-  {Γ₀ : Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
-  {hsub : Compute.subtermPropertyTest R₀ = true},
-  Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
-    (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
-        ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) →
-      (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
-        decideTool R₀ Γ₀ hwf hsub = Compute.Verdict.unsat →
-          ¬∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ
+info: @not_sol_of_decideTool_unsat : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ :
+Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
+Compute.subtermPropertyTest R₀ = true}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
+decideTool R₀ Γ₀ hwf hsub = Compute.Verdict.unsat → ¬∃ θ, Specification.Sol
+(Compute.RuleList.toRules R₀) Γ₀ θ
 -/
 #guard_msgs (whitespace := lax) in
 #check @not_sol_of_decideTool_unsat
@@ -244,19 +234,17 @@ R₀.toRules).ncard) + σ)) * (Procedure.xStRules R₀.toRules).ncard + V.ncard
 /--
 info: @exists_small_sol_of_sol : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ :
 Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
-Compute.subtermPropertyTest R₀ = true} {B σ P Q
-: ℕ}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) → (∀ p ∈ R₀, ∀ (i : ℕ),
-¬Preliminaires.Occurs (Op.pc i) p.lhs ∧ ¬Preliminaires.Occurs (Op.pc i) p.rhs) → (∀ p ∈ R₀, ∀ (f :
-sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
-(Compute.RuleList.toRules R₀) f) → (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ), ⟨υ, (l,
-r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) → (∀ p ∈ R₀,
-p.rhs.varFinset ⊆ p.lhs.varFinset) → (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
-((Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + 2 * Procedure.xNarr
-(Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default) * (Procedure.nPars
-(Procedure.ofCSystemW (Wof Γ₀) Γ₀) + 1) ≤ B → Procedure.xNarr (Compute.RuleList.toRules R₀)
-(Procedure.ofCSystemW (Wof Γ₀) Γ₀) default + Procedure.cCount (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
-Procedure.xLevelSum (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
-Procedure.xNarr (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default * B ≤ σ →
+Compute.subtermPropertyTest R₀ = true} {B σ P Q : ℕ}, Preliminaires.Confluent
+(Compute.RuleList.toRules R₀) → (∀ p ∈ R₀, ∀ (i : ℕ), ¬Preliminaires.Occurs (Op.pc i) p.lhs ∧
+¬Preliminaires.Occurs (Op.pc i) p.rhs) → (∀ p ∈ R₀, ∀ (f : sig.Op), Preliminaires.Occurs f p.lhs ∨
+Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem (Compute.RuleList.toRules R₀) f) → (∃ θ,
+Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) → ((Procedure.xStRules
+(Compute.RuleList.toRules R₀)).ncard + 2 * Procedure.xNarr (Compute.RuleList.toRules R₀)
+(Procedure.ofCSystemW (Wof Γ₀) Γ₀) default) * (Procedure.nPars (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
++ 1) ≤ B → Procedure.xNarr (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
+default + Procedure.cCount (Procedure.ofCSystemW (Wof Γ₀) Γ₀) + Procedure.xLevelSum
+(Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) + Procedure.xNarr
+(Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default * B ≤ σ →
 (Procedure.xKnowSize (Procedure.ofCSystemW (Wof Γ₀) Γ₀) + σ + 1) * (Procedure.xStRules
 (Compute.RuleList.toRules R₀)).ncard ≤ P → Procedure.xNres (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
 ((σ + 1) * P + σ) * (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + (Procedure.xStRules
@@ -284,20 +272,19 @@ polynomial and no quantity of the measure. This pin is what keeps it that way.
 
 /--
 info: @exists_small_sol_of_sol_poly : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ :
-Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : Compute.subtermPropertyTest
-R₀ = true}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) → (∀ p ∈ R₀, ∀ (i : ℕ),
-¬Preliminaires.Occurs (Op.pc i) p.lhs ∧ ¬Preliminaires.Occurs (Op.pc i) p.rhs) → (∀ p ∈ R₀, ∀ (f :
-sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
-(Compute.RuleList.toRules R₀) f) → (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ), ⟨υ, (l,
-r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) → (∀ p ∈ R₀,
-p.rhs.varFinset ⊆ p.lhs.varFinset) → (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
-∃ rc lv, Procedure.RcOk rc (Procedure.ofCSystem Γ₀) ∧ Procedure.XSatBy (Compute.RuleList.toRules
-R₀) (Preliminaires.renClosureInj (Compute.RuleList.toRules R₀)) true rc lv (Procedure.ofCSystem Γ₀)
-∧ (∀ (f : sig.Op), (∃ τ x i, Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f
-(Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈ Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨
-Preliminaires.Occurs f rule.rhs) ∨ Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ ∀ (V : Set (Sigma
-var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound (2 * Procedure.cSize
-Γ₀) (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + V.ncard
+Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
+Compute.subtermPropertyTest R₀ = true}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) → (∀
+p ∈ R₀, ∀ (i : ℕ), ¬Preliminaires.Occurs (Op.pc i) p.lhs ∧ ¬Preliminaires.Occurs (Op.pc i) p.rhs)
+→ (∀ p ∈ R₀, ∀ (f : sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs →
+¬Preliminaires.FreeSem (Compute.RuleList.toRules R₀) f) → (∃ θ, Specification.Sol
+(Compute.RuleList.toRules R₀) Γ₀ θ) → ∃ rc lv, Procedure.RcOk rc (Procedure.ofCSystem Γ₀) ∧
+Procedure.XSatBy (Compute.RuleList.toRules R₀) (Preliminaires.renClosureInj
+(Compute.RuleList.toRules R₀)) true rc lv (Procedure.ofCSystem Γ₀) ∧ (∀ (f : sig.Op), (∃ τ x i,
+Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f (Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈
+Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f rule.rhs) ∨
+Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ ∀ (V : Set (Sigma var)), V.Finite →
+(Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound (2 * Procedure.cSize Γ₀)
+(Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + V.ncard
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_small_sol_of_sol_poly
@@ -313,34 +300,33 @@ keeps it so, the three branches of the leaf test being the three the alternative
 -/
 
 /--
-info: @exists_small_sol_alternative_of_not_incl : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ Γ₂
-: Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
+info: @exists_small_sol_alternative_of_not_incl : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀
+Γ₂ : Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
 Compute.subtermPropertyTest R₀ = true}, sysWFTest Γ₂ = true → Preliminaires.Confluent
-(Compute.RuleList.toRules R₀) → (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ), ⟨υ, (l, r)⟩
-∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) → (∀ p ∈ R₀,
-p.rhs.varFinset ⊆ p.lhs.varFinset) → (∀ p ∈ R₀, ∀ (f : sig.Op), Preliminaires.Occurs f p.lhs ∨
+(Compute.RuleList.toRules R₀) → (∀ p ∈ R₀, ∀ (f : sig.Op), Preliminaires.Occurs f p.lhs ∨
 Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem (Compute.RuleList.toRules R₀) f) → shapeTest
 Γ₀ Γ₂ = true → positiveTest Γ₂ = true → (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀)
 (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧ ¬Specification.Sol (Compute.RuleList.toRules R₀) (withTestCS
 (inclN Γ₀ Γ₂) Γ₂) θ) → ∃ rc lv, Procedure.XSatBy (Compute.RuleList.toRules R₀)
-(Preliminaires.renClosureInj (Compute.RuleList.toRules R₀)) true (Procedure.csRead (testW (inclN Γ₀
-Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) lv (Procedure.ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∧
-(∀ (V : Set (Sigma var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound
-(2 * Procedure.cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀)) (Procedure.xStRules (Compute.RuleList.toRules
-R₀)).ncard + V.ncard) ∧ (∀ (f : sig.Op), (∃ τ y i, Preliminaires.Occurs f (lv τ y i)) →
-Procedure.xValOccursOp f (Procedure.ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨ (∃ rule ∈
-Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f rule.rhs) ∨
-Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ (¬Specification.Sol (Compute.RuleList.toRules R₀)
-(withTestCS (inclN Γ₀ Γ₂) Γ₂) (Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂)
-Γ₂) rc) ∨ ∃ A B, Specification.Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Specification.Recipe
-(withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧ Specification.Val.Eqv (Compute.RuleList.toRules R₀)
+(Preliminaires.renClosureInj (Compute.RuleList.toRules R₀)) true (Procedure.csRead (testW (inclN
+Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) lv (Procedure.ofCSystem (withTestCS (inclN Γ₀ Γ₂)
+Γ₀)) ∧ (∀ (V : Set (Sigma var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤
+Procedure.resumeBound (2 * Procedure.cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀)) (Procedure.xStRules
+(Compute.RuleList.toRules R₀)).ncard + V.ncard) ∧ (∀ (f : sig.Op), (∃ τ y i, Preliminaires.Occurs
+f (lv τ y i)) → Procedure.xValOccursOp f (Procedure.ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨ (∃
+rule ∈ Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f
+rule.rhs) ∨ Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ (¬Specification.Sol
+(Compute.RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) (Procedure.csRead (testW (inclN Γ₀ Γ₂)
+Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) ∨ ∃ A B, Specification.Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀)
+A ∧ Specification.Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧ Specification.Val.Eqv
+(Compute.RuleList.toRules R₀) (Specification.dsubst (Specification.fo (Procedure.csRead (testW
+(inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A)
 (Specification.dsubst (Specification.fo (Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS
-(inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A) (Specification.dsubst (Specification.fo
-(Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀
-Γ₂) Γ₀)) B) ∧ ¬Specification.Val.Eqv (Compute.RuleList.toRules R₀) (Specification.dsubst
-(Specification.fo (Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
-(withTestCS (inclN Γ₀ Γ₂) Γ₂)) A) (Specification.dsubst (Specification.fo (Procedure.csRead (testW
-(inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B))
+(inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₀)) B) ∧ ¬Specification.Val.Eqv
+(Compute.RuleList.toRules R₀) (Specification.dsubst (Specification.fo (Procedure.csRead (testW
+(inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₂)) A)
+(Specification.dsubst (Specification.fo (Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS
+(inclN Γ₀ Γ₂) Γ₂) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B))
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_small_sol_alternative_of_not_incl

@@ -1364,9 +1364,6 @@ theorem exists_small_sol_alternative_of_not_incl {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
     {hsub : subtermPropertyTest R₀ = true} (hwf₂ : sysWFTest Γ₂ = true)
     (hconf : Confluent (RuleList.toRules R₀))
-    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
-      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
-    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true) (hpos : positiveTest Γ₂ = true)
     (hni : ∃ θ : Subst sig var var,
@@ -1401,7 +1398,7 @@ theorem exists_small_sol_alternative_of_not_incl {R₀ : List (Rule sig var)}
   obtain ⟨θ, hsol, hnot⟩ := hni
   refine exists_small_sol_alternative_of_includeTest (hwf := hwf) (hsub := hsub) hwf₂ hconf
     hRfree hshape (Bool.eq_false_iff.mpr fun hc => hnot ?_)
-  exact sol_of_includeTest hconf hRvar hvars hwf₂ hshape hpos hc hsol
+  exact sol_of_includeTest hconf hwf₂ hshape hpos hc hsol
 
 /-- **And S-equivalence fails** when the inclusion test fails either way. -/
 theorem not_sEquiv_of_exists_sol_not_sol {R₀ : List (Rule sig var)}
@@ -1513,15 +1510,12 @@ systems being of the same shape and positive. -/
 theorem sEquiv_of_decideEquiv {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
-    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
-      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
-    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hshape : shapeTest Γ₀ Γ₂ = true) (hpos₀ : positiveTest Γ₀ = true)
     (hpos₂ : positiveTest Γ₂ = true)
     (h : decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = true) :
     SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
   rw [decideEquiv, Bool.and_eq_true] at h
-  exact sEquiv_of_includeTest hconf hRvar hvars hshape hpos₀ hpos₂
+  exact sEquiv_of_includeTest hconf hshape hpos₀ hpos₂
     (includeTest_of_includeFind R₀ Γ₀ Γ₂ hwf hsub h.1)
     (includeTest_of_includeFind R₀ Γ₂ Γ₀ hwf₂ hsub h.2)
 

@@ -30,9 +30,10 @@ and then the verdict is one of two:
   (`Tool.not_sol_of_decideTool_unsat`): a solution would give an enumerated standard derivation
   to a resolved system (Proposition 4.30 at the enumerators' data, `Compute.exists_resolved_enum`),
   and the pruning loses none — `lem:comp_std` at the search (`Compute.decideSys_unsat`,
-  `Compute/Prune.lean`) — *conditionally on the chapter's hypotheses about `ℛ`* that no tool
-  checks: confluence, no rule whose left side is a variable and none inventing a variable
-  (termination follows from the subterm property, which is tested).
+  `Compute/Prune.lean`) — *conditionally on the one hypothesis about `ℛ` that no tool checks*,
+  namely that it is confluent. Termination follows from the subterm property, which is tested, and
+  so do the two conditions on the rules' shape — no rule whose left side is a variable, none
+  inventing a variable — which are therefore not assumed.
 
 There is no third verdict. The `Context-1` phases used to leave one (`stuck`) where §4.5's
 termination argument asked, with the measure's first three components unmoved, that the rule the
@@ -134,8 +135,9 @@ def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem
           "(Tool.leafFail?_sound):\n  " ++ showBinders Zs ++ showTerm M ++ " ⋈ " ++ showTerm N
       | none => "\nand its canonical solution does not solve the other system") ++
     "\nSo that system is not included in the other, and the two are not S-equivalent " ++
-    "(Tool.exists_sol_not_sol_of_includeFind, Tool.not_sEquiv_of_decideEquiv) — under the " ++
-    "chapter's own hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
+    "(Tool.exists_sol_not_sol_of_includeFind, Tool.not_sEquiv_of_decideEquiv). What is left " ++
+    "assumed of ℛ is that it is confluent and that its rules mention no symbol free for the " ++
+    "theory; the conditions on their shape follow from the subterm property, which is checked"
 
 /-- **The second verdict**: the inclusion test of `Tool/Include.lean`, run **both ways**
 (`decideEquiv`). A positive answer is S-equivalence (`Tool.sEquiv_of_decideEquiv`), a negative one
@@ -163,9 +165,11 @@ def inclusionVerdict (p : Problem) : String :=
                   "leaf of the pruned search from either system, stripped of its equations " ++
                   "and with them and the pending ones appended under its records, has its " ++
                   "canonical solution solving the other system and every equation holding " ++
-                  "there (Tool.sol_of_includeTest, both ways) — under the chapter's own " ++
-                  "hypotheses about ℛ: confluent, no rule whose left side is a variable, " ++
-                  "none inventing a variable"
+                  "there (Tool.sol_of_includeTest, both ways). The conditions on the rules' " ++
+                  "shape follow from the subterm property, which is checked " ++
+                  "(Preliminaires.lhs_ne_var_of_subtermProperty, " ++
+                  "Preliminaires.rhs_varFinset_subset_of_subtermProperty), so what is left " ++
+                  "assumed of ℛ is that it is confluent"
           else
             "The inclusion test asks both systems to be positive — no disequality — which " ++
               "is where the backward half spends positivity, and one of them is not"
@@ -195,6 +199,12 @@ out (`Compute.stepFail_eq_false_of_preResolved`). The rule is enumerated and sou
 def verdict (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hsub : subtermPropertyTest p.rules = true then
+      if ¬ noPcTest p.rules then
+        "some rewrite rule mentions one of §3.1.1's public constants. §4.1.1's construction " ++
+          "invents those for the variables a derivation leaves unconstrained and needs them " ++
+          "free for the theory, which asks that no rule name them; `noPcTest` decides it " ++
+          "(Tool.noPc_of_test)"
+      else
       match decideTool p.rules p.system hwf hsub with
       | .found Λ =>
         "satisfiable — the system is well formed and has a solution " ++

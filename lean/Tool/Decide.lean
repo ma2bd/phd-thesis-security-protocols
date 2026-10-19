@@ -21,13 +21,16 @@ rules are renamed by the involution that swaps `[0, ruleBound)` with
 `freshNatAbove` of that block never mints a number in it (`freshNatAbove_avoids`), and the encoded
 system has none (`xAvoids_encoded`), so §4.1's reservations hold along the whole search.
 
-**What the input must satisfy.** Two of the chapter's hypotheses on `ℛ` are decided here and
-reported when they fail: the system's well-formedness (`sysWFTest`) and the subterm property
-(`subtermPropertyTest`). Convergence of `ℛ`, and that it mentions no public constant, remain
-hypotheses of the soundness theorem (`sol_of_decideTool`), as they are of `sol_of_searchFirst`;
-convergence, termination, no rule with a variable left side and no rule inventing a variable are
-those of the completeness theorem (`not_sol_of_decideTool_unsat`), as they are of
-`exists_searchFirst_of_sol`.
+**What the input must satisfy.** Three of the chapter's hypotheses on `ℛ` are decided here and
+reported when they fail: the system's well-formedness (`sysWFTest`), the subterm property
+(`subtermPropertyTest`) and that no rule mentions one of §3.1.1's public constants (`noPcTest`,
+`noPc_of_test`). Two more need no test at all, being consequences of the subterm property: no rule
+whose left side is a variable (`lhs_ne_var_of_subtermProperty`) and no rule inventing a variable on
+its right (`rhs_varFinset_subset_of_subtermProperty`). So what is left assumed is **convergence of
+`ℛ`** — confluence, termination following from the subterm property by Proposition 2.8 — of the
+soundness theorem (`sol_of_decideTool`) as of `sol_of_searchFirst`, and of the completeness theorem
+(`not_sol_of_decideTool_unsat`) as of `exists_searchFirst_of_sol`; soundness also asks that the
+rules mention no symbol free for the theory, which is semantic.
 -/
 
 namespace Tool
@@ -35,6 +38,34 @@ namespace Tool
 open Preliminaires Specification Procedure Compute
 
 /-! ## The bounds and the renaming -/
+
+/-- **Whether the rules mention none of §3.1.1's public constants**, which is the condition
+`sol_of_decideTool` carries as `hpc`: §4.1.1's construction invents those constants for the
+variables a derivation leaves unconstrained, and they have to be free for the theory, which they
+are as soon as no rule names them. The chapter asks it of every index at once; here it is one pass
+over the symbols each rule mentions. -/
+def Op.isPc : Op → Bool
+  | .pc _ => true
+  | _ => false
+
+theorem ne_pc_of_isPc_eq_false {f : Op} (h : f.isPc = false) : ∀ i : ℕ, f ≠ Op.pc i := by
+  intro i hc
+  rw [hc] at h
+  exact absurd h (by simp [Op.isPc])
+
+def noPcTest (R₀ : List (Rule sig var)) : Bool :=
+  R₀.all fun p => decide (∀ f ∈ opFinset p.2.1 ∪ opFinset p.2.2, f.isPc = false)
+
+theorem noPc_of_test {R₀ : List (Rule sig var)} (h : noPcTest R₀ = true) :
+    ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs := by
+  intro p hp i
+  have h := List.all_eq_true.mp h p hp
+  rw [decide_eq_true_eq] at h
+  refine ⟨fun hocc => ?_, fun hocc => ?_⟩
+  · exact ne_pc_of_isPc_eq_false
+      (h _ (Finset.mem_union_left _ ((mem_opFinset (S := sig) (α := var)).mpr hocc))) i rfl
+  · exact ne_pc_of_isPc_eq_false
+      (h _ (Finset.mem_union_right _ ((mem_opFinset (S := sig) (α := var)).mpr hocc))) i rfl
 
 /-- A bound above every variable the rules mention. -/
 def ruleBound (R₀ : List (Rule sig var)) : ℕ :=
@@ -326,18 +357,22 @@ encoding to a resolved system — and the completeness of the pruning
 hypotheses are the chapter's own conditions on `ℛ`, those `exists_searchFirst_of_sol` asks. -/
 
 /-- **The tool's central claim, for the negative verdict**: `unsat` means the system the user wrote
-has no solution, under the chapter's hypotheses on `ℛ` — confluence, no rule whose left side is a
-variable, no rule inventing a variable — the subterm property and the input's well-formedness being
-the two tests already passed, and termination following from the former (Proposition 2.8). -/
+has no solution, under **one** hypothesis on `ℛ`, that it is confluent. The subterm property and
+the input's well-formedness are the two tests already passed; termination follows from the former
+(Proposition 2.8), and so do the two conditions on the rules' shape that the chapter states apart
+— no rule whose left side is a variable, no rule inventing a variable on its right — which is why
+they are derived here rather than assumed. -/
 theorem not_sol_of_decideTool_unsat {R₀ : List (Rule sig var)}
     {Γ₀ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
-    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
-      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
-    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (h : decideTool R₀ Γ₀ hwf hsub = .unsat) :
     ¬ ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
   rintro ⟨θ, hsol⟩
+  -- the two conditions on the rules' shape are Definition 2.2's, which `hsub` decides
+  have hRvar := lhs_ne_var_of_subtermProperty (subtermProperty_of_test hsub)
+  have hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset := fun p hp =>
+    rhs_varFinset_subset_of_subtermProperty (subtermProperty_of_test hsub) p
+      (RuleList.mem_toRules.mpr hp)
   let _ : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
   obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
     exists_resolved_enum (i₀ := ()) hvars (subtermProperty_of_test hsub)
@@ -367,9 +402,6 @@ theorem exists_small_sol_of_sol {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
     (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
-    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
-      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
-    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ)
     (hB : ((xStRules (RuleList.toRules R₀)).ncard
         + 2 * xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default)
@@ -397,7 +429,7 @@ theorem exists_small_sol_of_sol {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
             * (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
   rcases hv : decideTool R₀ Γ₀ hwf hsub with Λ | _
   · exact small_sol_of_decideTool hconf hpc hRfree hv hB hσ hPb hQb
-  · exact absurd hsol (not_sol_of_decideTool_unsat hconf hRvar hvars hv)
+  · exact absurd hsol (not_sol_of_decideTool_unsat hconf hv)
 
 /-- **And with the polynomial given**, which is `prop:resume`'s first clause as the thesis states
 it: a satisfiable input has a solution whose assignment uses only the alphabet the clause allows and
@@ -411,9 +443,6 @@ theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSyst
     (hpc : ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
-    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
-      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
-    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
     ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
       RcOk rc (ofCSystem Γ₀) ∧
@@ -450,7 +479,7 @@ theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSyst
     rw [resumeQ]
     omega
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
-    exists_small_sol_of_sol (hwf := hwf) (hsub := hsub) hconf hpc hRfree hRvar hvars hsol
+    exists_small_sol_of_sol (hwf := hwf) (hsub := hsub) hconf hpc hRfree hsol
       hB hσ hPb hQb
   refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => ?_⟩
   refine le_trans (le_trans (hsize V hV) ?_)

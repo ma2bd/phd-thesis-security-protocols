@@ -1094,19 +1094,22 @@ theorem not_lt_of_eq_shift {a x M : ℕ} (hx : a = x + (3 * M + 1)) (hlt : a < M
 
 /-- **The tool's central claim for the positive verdict of the second mode**: when every leaf of
 the search passes, every solution of the first system with the test appended solves the second with
-the test appended — under the chapter's hypotheses on `ℛ`, the two systems being well formed, of
-the same shape, the second positive, and the input's two tests passed. -/
+the test appended — under the one hypothesis on `ℛ` that is not tested, confluence, the two
+systems being well formed, of the same shape, the second positive, and the input's two tests
+passed; the rules' shape follows from the subterm property the second test decides. -/
 theorem sol_of_includeTest {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
-    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
-      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
-    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hwf₂ : sysWFTest Γ₂ = true) (hshape : shapeTest Γ₀ Γ₂ = true)
     (hpos : positiveTest Γ₂ = true)
     (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = true) {θ : Subst sig var var}
     (hsol : Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ) :
     Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
+  -- the two conditions on the rules' shape are Definition 2.2's, which `hsub` decides
+  have hRvar := lhs_ne_var_of_subtermProperty (subtermProperty_of_test hsub)
+  have hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset := fun p hp =>
+    rhs_varFinset_subset_of_subtermProperty (subtermProperty_of_test hsub) p
+      (RuleList.mem_toRules.mpr hp)
   have hn₂ : maxVar Γ₂ ≤ inclN Γ₀ Γ₂ := le_max_right _ _
   have hwfS : SysWF (withTestCS (inclN Γ₀ Γ₂) Γ₀) := inclWF Γ₀ Γ₂ hwf
   have hwfΓ' : SysWF (withTestCS (inclN Γ₀ Γ₂) Γ₂) := sysWF_withTestCS (sysWF_of_test hwf₂) hn₂
@@ -1354,9 +1357,6 @@ sort — the tool's signature has one. -/
 theorem sEquiv_of_includeTest {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : Confluent (RuleList.toRules R₀))
-    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
-      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
-    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hshape : shapeTest Γ₀ Γ₂ = true) (hpos₀ : positiveTest Γ₀ = true)
     (hpos₂ : positiveTest Γ₂ = true)
     (h₁ : includeTest R₀ Γ₀ Γ₂ hwf hsub = true)
@@ -1381,8 +1381,8 @@ theorem sEquiv_of_includeTest {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSyste
       (by simpa using not_lt_testFo_fst hn₂)
   · exact fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
       (by simpa using not_lt_testFo_snd hn₂)
-  · exact sol_of_includeTest hconf hRvar hvars hwf₂ hshape hpos₂ h₁ hs
-  · have h := sol_of_includeTest hconf hRvar hvars hwf hshape' hpos₀ h₂ (θ := θ)
+  · exact sol_of_includeTest hconf hwf₂ hshape hpos₂ h₁ hs
+  · have h := sol_of_includeTest hconf hwf hshape' hpos₀ h₂ (θ := θ)
     rw [hn] at h
     exact h hs
 

@@ -9806,6 +9806,64 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    what a stronger version would rest on: testing the *accumulated* problem rather than each hole's
    own would catch the cross-hole conflicts that a per-hole test cannot see.
 
+184. **What the tool assumes of `ℛ` is one condition, not five — because two of the five are
+   theorems about the test it already runs.** The question was which of the chapter's hypotheses on
+   the rewrite system the tool takes on faith. Soundness (`sol_of_decideTool`) and completeness
+   (`not_sol_of_decideTool_unsat`, `exists_searchFirst_of_sol`) between them asked five: the input's
+   well-formedness `hwf` and the subterm property `hsub`, both already *decided* (`sysWFTest`,
+   `subtermPropertyTest`); `hpc`, that no rule mentions one of §3.1.1's public constants; `hRvar`,
+   that no rule's left side is a variable, and `hvars`, that no rule invents a variable on its
+   right; plus `hconf` and `hRfree`. I set out to add a Boolean test for each of the three
+   untested syntactic ones.
+
+   **One of the three needed a test.** `noPcTest` (`Tool/Decide.lean`) is
+   `R₀.all fun p => decide (∀ f ∈ opFinset p.lhs ∪ opFinset p.rhs, f.isPc = false)`, and
+   `noPc_of_test` is its soundness, over `mem_opFinset`. The predicate the chapter writes quantifies
+   over every index at once, `∀ i, ¬ Occurs (Op.pc i) …`, which is not decidable as stated; the test
+   goes the other way round, one pass over the finitely many symbols each rule actually mentions,
+   with `Op.isPc` the decidable image of "is some `pc i`". `verdict` runs it before the search and
+   `Tool/Main.lean` reports it by name.
+
+   **The other two needed no test at all.** Writing `lhsAppTest` and `rhsVarsTest` and feeding them
+   bad inputs, I could not make either fire where `subtermPropertyTest` did not fire first — and the
+   reason is Definition 2.2 itself. `SubtermProperty R` is `∀ p ∈ R, IsProperSubterm p.rhs p.lhs`,
+   and a proper subterm relation forces both shape conditions: a variable has no proper subterm
+   (`not_isProperSubterm_var`, so a rule with a variable left side cannot have the property), and a
+   proper subterm's variables are among the term's
+   (`varFinset_subset_of_isProperSubterm`, so the right side invents none). Both lemmas were already
+   in `Preliminaires/RuleRenaming.lean`; what was missing was the two-line packaging that reads them
+   at a rule *set* — `lhs_ne_var_of_subtermProperty` and `rhs_varFinset_subset_of_subtermProperty`,
+   stated in exactly the shape the hypotheses had.
+
+   So `hRvar` and `hvars` are not tested but **eliminated**, from six statements —
+   `not_sol_of_decideTool_unsat`, `sEquiv_of_decideEquiv`, `exists_searchFirst_of_sol`,
+   `sol_of_includeTest`, `sEquiv_of_includeTest`, `exists_small_sol_alternative_of_not_incl`,
+   `exists_small_sol_of_sol` and `exists_small_sol_of_sol_poly` — each deriving them from the `hsub`
+   it already has. Five of `Tool/Pins.lean`'s signature pins caught the change, which is what they
+   are for, and the user-facing contracts now read
+
+       not_sol_of_decideTool_unsat : … {hwf} {hsub}, Confluent (RuleList.toRules R₀) →
+         decideTool R₀ Γ₀ hwf hsub = .unsat → ¬ ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ
+
+       sEquiv_of_decideEquiv : … {hwf} {hwf₂} {hsub}, Confluent (RuleList.toRules R₀) →
+         shapeTest Γ₀ Γ₂ → positiveTest Γ₀ → positiveTest Γ₂ →
+           decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = true → SEquiv (RuleList.toRules R₀) Γ₀ Γ₂
+
+   — **confluence and nothing else**, on both the unsatisfiability and the positive-equivalence
+   sides. Soundness keeps `hRfree` as well, which is semantic (no rule mentions a symbol free for
+   the theory) and not a candidate for a test.
+
+   What is left undischarged is therefore two things, and they are of different kinds. `hconf` is
+   decidable in principle — critical pairs plus Newman's lemma, and `Preliminaires/ARS.lean` has
+   Newman — so it is a matter of work, not of possibility. `hRfree` quantifies over the equational
+   theory and is the one genuinely semantic assumption.
+
+   The lesson is the mirror of finding 183's: there I proved before measuring, here testing three
+   bad inputs against a candidate test was what revealed that two thirds of the work was
+   unnecessary, and the saving was a *weaker* development, not a stronger one. The thesis states the
+   three conditions side by side (procedure.tex, §2.1's convention on `ℛ`), which is what made them
+   look independent; they are not.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

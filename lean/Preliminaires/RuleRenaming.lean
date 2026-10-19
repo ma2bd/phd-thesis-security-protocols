@@ -241,6 +241,22 @@ theorem not_isProperSubterm_var {τ τ' : S.Srt} {s : Term S α τ} {y : α τ'}
   intro h
   cases h
 
+/-- **The subterm property already forbids a variable on the left.** A rule `x → r` would need `r`
+to be a proper subterm of a variable, and a variable has none. So the chapter's condition that no
+rule's left-hand side is a variable is not an extra assumption on `ℛ`: it follows from Definition
+2.2, which a tool can decide. -/
+theorem lhs_ne_var_of_subtermProperty {R : Rules S α} (h : SubtermProperty R) :
+    ∀ (υ : S.Srt) (l r : Term S α υ), (⟨υ, l, r⟩ : Rule S α) ∈ R → ∀ y : α υ, l ≠ Term.var y := by
+  intro υ l r hmem y hc
+  exact not_isProperSubterm_var (hc ▸ h ⟨υ, l, r⟩ hmem)
+
+/-- **And it forbids inventing a variable.** A proper subterm's variables are among the term's, so
+the chapter's `var(r) ⊆ var(l)` is also a consequence of Definition 2.2 rather than a condition
+beside it. -/
+theorem rhs_varFinset_subset_of_subtermProperty [DecidableEq (Sigma α)] {R : Rules S α}
+    (h : SubtermProperty R) : ∀ p ∈ R, p.rhs.varFinset ⊆ p.lhs.varFinset :=
+  fun p hp => varFinset_subset_of_isProperSubterm (h p hp)
+
 /-- **A proper subterm of a renamed term is a renamed proper subterm.** A renaming's images are
 variables, and nothing is a proper subterm of a variable, so the nodes a renamed term has below its
 root are exactly the renamings of the term's own. -/
