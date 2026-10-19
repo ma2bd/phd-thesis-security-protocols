@@ -1,3 +1,6 @@
 /.lake
 /doc/.lake
 /doc/_out
+# the API documentation build, which CI's `docs` job creates here
+/docbuild/
+/docs/
