@@ -142,6 +142,22 @@ def statsReport (phases cap : ℕ) (p : Problem) : List String :=
   let Γ₀ := encoded p
   (List.range (phases + 1)).map fun k => levelReport p.rules cap k (levels p.rules Γ₀ k)
 
+/-- **How far the instrumentation looks**, which is a parameter of *this* mode and of nothing else:
+the verdicts run the search to the end of the space, which §4.5's measure makes finite, where the
+statistics stop at a level. -/
+structure Bounds where
+  /-- The length of a run of pre-resolution or `Discard` steps, read for the command line's
+  shape. -/
+  depth : Nat := 6
+  /-- How many levels of the search the report covers. -/
+  phases : Nat := 3
+
+/-- Reading them off the command line, where they come after the file. -/
+def readBounds : List String → Bounds
+  | [] => {}
+  | [d] => { depth := d.toNat?.getD 6 }
+  | d :: p :: _ => { depth := d.toNat?.getD 6, phases := p.toNat?.getD 3 }
+
 /-- `decide-constraints --stats <file> [depth] [phases] [cap]`: `depth` is read for the command
 line's shape and not used, the runs being taken to saturation; `cap` is how many systems of a level
 the main steps are counted at (default `200`, `0` for sizes only). -/

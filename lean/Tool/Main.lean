@@ -11,7 +11,7 @@ import Tool.Refute
 
 `lake exe decide-constraints <file>` — or with the problem on standard input. A file with **one**
 system asks satisfiability; a file with **two**, separated by a line of dashes, asks
-**S-equivalence** instead (`equivVerdict`, over `Tool/Equiv.lean`).
+**S-equivalence** instead (`inclusionVerdict`, over `Tool/Include.lean`).
 
 Satisfiability is answered by the **decision** (`Tool/Decide.lean`, `Compute/Decide.lean`): a
 search whose recursion is justified by §4.5's termination measure rather than by bounds, so that it
@@ -117,12 +117,34 @@ def encoded (p : Problem) : Procedure.XSystem sig var Unit :=
 
 /-! ## The second verdict: S-equivalence -/
 
-/-- **The positive verdict of the second mode**, asked once the scan has found no distinguishing
-equation: the inclusion test of `Tool/Include.lean`, run **both ways** (`decideEquiv`). A positive
-answer is S-equivalence (`Tool.sEquiv_of_decideEquiv`), a negative one its failure
-(`Tool.not_sEquiv_of_decideEquiv`), under the chapter's hypotheses about `ℛ`;
-the four finite conditions the theorem asks of the input — both systems well formed, the rules
-with the subterm property, the two systems of the same shape and positive — are tested first. -/
+/-- **The leaf the inclusion test failed at, as the verdict reports it.** The leaf is a system the
+**rules** reached — one end of a `Discard` run of a phase of the pruned search — and what failed
+there is one of the two tests the leaf carries: its canonical solution does not solve the other
+system, or one of its equations, its own or one the pruning left pending, fails in that system's
+frame (`Tool.leafFail?_sound`). Either way the inclusion fails, by
+`Tool.exists_sol_not_sol_of_includeTest`, and with it S-equivalence
+(`Tool.not_sEquiv_of_decideEquiv`). -/
+def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem sig var Unit ×
+    Option (List (Sigma var) × Term sig var () × Term sig var ())) : String :=
+  "But a leaf of the pruned search from the " ++ (if z.1 then "second" else "first") ++
+    " system fails the leaf test. The leaf the rules reach is\n" ++ showSystem z.2.1 ++
+    (match z.2.2.2 with
+      | some (Zs, M, N) =>
+        "\nand this equation it carries fails in the other system's frame " ++
+          "(Tool.leafFail?_sound):\n  " ++ showBinders Zs ++ showTerm M ++ " ⋈ " ++ showTerm N
+      | none => "\nand its canonical solution does not solve the other system") ++
+    "\nSo that system is not included in the other, and the two are not S-equivalent " ++
+    "(Tool.exists_sol_not_sol_of_includeTest, Tool.not_sEquiv_of_decideEquiv) — under the " ++
+    "chapter's own hypotheses about ℛ, and its rules mentioning no symbol free for the theory"
+
+/-- **The second verdict**: the inclusion test of `Tool/Include.lean`, run **both ways**
+(`decideEquiv`). A positive answer is S-equivalence (`Tool.sEquiv_of_decideEquiv`), a negative one
+its failure (`Tool.not_sEquiv_of_decideEquiv`), under the chapter's hypotheses about `ℛ`; the four
+finite conditions the theorem asks of the input — both systems well formed, the rules with the
+subterm property, the two systems of the same shape and positive — are tested first. Nothing here
+runs under a bound: the test explores the pruned search to its end, which §4.5's measure makes
+finite, and a negative answer names the leaf the **rules** reached and the test that failed at it
+(`inclFail?`). -/
 def inclusionVerdict (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hwf₂ : sysWFTest p.other = true then
@@ -138,13 +160,16 @@ def inclusionVerdict (p : Problem) : String :=
                 "about ℛ: confluent, no rule whose left side is a variable, none inventing a " ++
                 "variable"
             else
-              "But a leaf of the pruned search from one of the systems fails the leaf test: " ++
-                "its canonical solution does not solve the other system, or one of its " ++
-                "equations — its own or a pending one — fails there. So that system is not " ++
-                "included in the other, and the two are not S-equivalent " ++
-                "(Tool.exists_sol_not_sol_of_includeTest, Tool.not_sEquiv_of_decideEquiv) — " ++
-                "under the chapter's own hypotheses about ℛ, and its rules mentioning no " ++
-                "symbol free for the theory"
+              match (inclFail? p.rules p.system p.other hwf hsub).map (fun z => (false, z)) with
+              | some z => failMessage z
+              | none =>
+                match (inclFail? p.rules p.other p.system hwf₂ hsub).map (fun z => (true, z)) with
+                | some z => failMessage z
+                | none =>
+                  "But a leaf of the pruned search from one of the systems fails the leaf " ++
+                    "test, so that system is not included in the other and the two are not " ++
+                    "S-equivalent (Tool.exists_sol_not_sol_of_includeTest, " ++
+                    "Tool.not_sEquiv_of_decideEquiv)"
           else
             "The inclusion test asks both systems to be positive — no disequality — which " ++
               "is where the backward half spends positivity, and one of them is not"
@@ -156,61 +181,6 @@ def inclusionVerdict (p : Problem) : String :=
           "and they do not"
     else "The inclusion test asks the second system to be well formed, and it is not"
   else "The inclusion test asks the first system to be well formed, and it is not"
-
-/-- **What the tool answers when the file has two systems.** The question is Proposition 4.5(2)'s:
-the procedure collects from the first system a set of visible equations between recipes, equations
-that hold in its own frame, and inclusion fails exactly when one of them fails in the second
-system's frame. Two things the first attempt got wrong, and both are facts about the criterion
-rather than about the code: the equations have to be read off a system the derivation has *worked*
-at — `Discard` and `Relate` are what collect them, and the first resolved system on the search's
-list may be the input itself — so the scan is over every system the search reaches; and the test
-§4.6 appends is what gives the procedure anything to do at a pair of frames, so the mode appends it
-(appended at chapter 3's level, so that the encoding is Definition 4.7's form (a):
-`xStdA_encodedTest`). So a positive answer
-carries a **witness** — a pair of recipes that compute the same value in the one frame and
-different values in the other — and that is a refutation by the
-criterion's forward half, which is proved. The system it prints is in Definition 4.7's form (c),
-and that is proved too (`xStdC_of_equivFind`): the test travels along the derivation
-(`XStandard.stdStar`) and only form (c) survives resolution, so the criterion's hypothesis on `Σ`
-is discharged rather than assumed. A negative answer is weaker than inclusion, and says so: the
-backward half still rests on three of the thesis' own assumptions. -/
-def equivVerdict (depth phases : Nat) (p : Problem) : String :=
-  if sysWFTest p.system = false || sysWFTest p.other = false then
-    "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
-      "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
-      "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
-  else if hsub : subtermPropertyTest p.rules = true then
-  match equivFind? depth phases p.rules (subtermProperty_of_test hsub) p.system p.other with
-  | some (Λ, Zs, M, N) =>
-    "a distinguishing equation — a standard derivation from the first system, with " ++
-      "Definition 4.7's test appended, reaches\n" ++ showSystem Λ ++
-      "\nwhich is in Definition 4.7's form (c) (Tool.xStdC_of_equivFind), and this equation it " ++
-      "has collected fails in the second system's frame (Tool.equivTest?_sound):\n" ++
-      s!"  {showBinders Zs}{showTerm M} ⋈ {showTerm N}" ++
-      "\nprop:syst_resolus(2)'s forward half is instantiated at this system " ++
-      "(Tool.exists_xSol_not_sol_of_equivFind). Where the recipe the witness puts on the λ side " ++
-      "has to be legal is settled: Definition 4.7's arity clause holds at everything the search " ++
-      "reaches (Tool.xStdArity_of_stdStar_encodedTest), so a recipe of the system is a recipe " ++
-      "there. What is decided rather than assumed is that the frame derives it to a value in " ++
-      "normal form, and that it is a recipe at all (Tool.dedNormTest?_sound, " ++
-      "Tool.xRecipe_of_recipeTest). At this system " ++
-      (if witnessTest p.rules Λ Zs M then
-        "both hold of this equation's own first side, so inclusion fails, with nothing left " ++
-          "over but the chapter's own hypotheses about ℛ " ++
-          "(Tool.exists_xSol_not_sol_of_equivFind_of_tests)"
-      else
-        "they do not, and the search for a value is complete " ++
-          "(Tool.not_normal_of_dedNormTest?_eq_none), so the refutation needs another member " ++
-          "of this equation's ⋈-class — which is what a resolved system should provide, and is "
-            ++ "the one condition this half still owes (PLAN-CH4.md, findings 148 and 154)")
-  | none =>
-    "no distinguishing equation — of the systems the search reached, every one whose collected " ++
-      "equations could be read has them holding in the second system's frame too. " ++
-      inclusionVerdict p
-  else
-    "the rewrite rules lack the subterm property (Definition 2.2): some right-hand side is " ++
-      "not a proper subterm of its left-hand side. The procedure assumes it, and " ++
-      "`subtermPropertyTest` decides it"
 
 /-! ## The verdict -/
 
@@ -254,38 +224,19 @@ def verdict (p : Problem) : String :=
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
 
-/-- The bounds, which the command line may override: the length of a run of pre-resolution steps
-and the number of phases, within which the S-equivalence mode's scan for a distinguishing equation
-runs. Neither is a parameter of the *procedure* — §4.5 proves it terminates, and the decision and
-the inclusion test run to the end of the space — but each is what the bounded scan needs in place
-of that proof. There is no fuel anywhere: the unifier and the normaliser are well-founded
-recursions. -/
-structure Bounds where
-  /-- The length of a run of pre-resolution or `Discard` steps. -/
-  depth : Nat := 6
-  /-- The number of phases of a standard derivation. -/
-  phases : Nat := 3
-
-/-- Reading them off the command line, where they come after the file. -/
-def readBounds : List String → Bounds
-  | [] => {}
-  | [d] => { depth := d.toNat?.getD 6 }
-  | d :: p :: _ => { depth := d.toNat?.getD 6, phases := p.toNat?.getD 3 }
-
 /-- The entry point. **Two questions**, and the file says which: one system asks satisfiability,
-two separated by a line of dashes ask S-equivalence. The bounds may follow the file:
-`decide-constraints <file> [depth] [phases]`. -/
+two separated by a line of dashes ask S-equivalence. Neither runs under a bound:
+`decide-constraints <file>`. -/
 def main (args : List String) : IO UInt32 := do
   let text ← match args with
     | [] => (← IO.getStdin).readToEnd
     | file :: _ => IO.FS.readFile file
-  let b := readBounds (args.drop 1)
   match parseProblem text with
   | .error e =>
     IO.eprintln s!"input: {e}"
     return 1
   | .ok p =>
-    IO.println (if p.other.isEmpty then verdict p else equivVerdict b.depth b.phases p)
+    IO.println (if p.other.isEmpty then verdict p else inclusionVerdict p)
     return 0
 
 end Tool

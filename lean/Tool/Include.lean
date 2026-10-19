@@ -269,6 +269,31 @@ def holdsTest (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRule
     convDec E hsub (dsubst (fo (csRead W Γ' σ) Γ') (q.2.1.subst σ) ())
       (dsubst (fo (csRead W Γ' σ) Γ') (q.2.2.subst σ) ())
 
+/-- **And the equation it fails at**, when it fails: the first pair of `eqnPairs` whose two sides
+the oracle separates in the other system's frame. This is what the verdict prints, and
+`eqnFail?_sound` is what lets it say that the equation *fails there*. -/
+def eqnFail? (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (σ : Subst sig var var)
+    (Λ : XSystem sig var Unit) :
+    Option (List (Sigma var) × Term sig var () × Term sig var ()) :=
+  (eqnPairs Λ).find? fun q =>
+    !convDec E hsub (dsubst (fo (csRead W Γ' σ) Γ') (q.2.1.subst σ) ())
+      (dsubst (fo (csRead W Γ' σ) Γ') (q.2.2.subst σ) ())
+
+theorem eqnFail?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
+    (hconf : Confluent (RuleList.toRules E))
+    {Γ' : CSystem sig var Unit} {W : ∀ τ : sig.Srt, var τ → var τ} {σ : Subst sig var var}
+    {Λ : XSystem sig var Unit} {Zs : List (Sigma var)} {M N : Term sig var ()}
+    (h : eqnFail? E hsub Γ' W σ Λ = some (Zs, M, N)) :
+    XItem.eqn Zs M N ∈ Λ ∧
+      ¬ Val.Eqv (RuleList.toRules E) (dsubst (fo (csRead W Γ' σ) Γ') (M.subst σ))
+        (dsubst (fo (csRead W Γ' σ) Γ') (N.subst σ)) := by
+  have hmem := List.mem_of_find?_eq_some h
+  have hfail := List.find?_some h
+  refine ⟨mem_eqnPairs hmem, fun hc => ?_⟩
+  rw [Bool.not_eq_true'] at hfail
+  exact (convDec_eq_false hconf).mp hfail (hc ())
+
 theorem valid_of_holdsTest {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
     (hconf : Confluent (RuleList.toRules E))
     {Γ' : CSystem sig var Unit} {W : ∀ τ : sig.Srt, var τ → var τ} {σ : Subst sig var var}
@@ -914,6 +939,69 @@ def includeTest (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ 
   List.all (inclLeaves R₀ Γ₀ Γ₂ hwf hsub) fun x =>
     leafIncl R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
       (testW (inclN Γ₀ Γ₂) Γ₀) x.1.1 x.1.2
+
+/-- **What fails at one leaf**: the equation the oracle separates in the other system's frame — the
+leaf's own equations first, then the pending ones — or `none` when it is the solution test that
+fails. The kinds test is a hypothesis rather than a branch, since it holds at every leaf of the
+search (`kindsTest_leaf`). -/
+def leafFail? (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (Λ P : XSystem sig var Unit)
+    (hk : kindsTest (leafSys Λ P Γ') = true) :
+    Option (List (Sigma var) × Term sig var () × Term sig var ()) :=
+  match eqnFail? E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+      (leafOwn Λ P Γ') with
+  | some q => some q
+  | none => eqnFail? E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
+      (leafPend Λ P Γ')
+
+/-- **And the equation it names does fail there**, which is what the verdict says of it. -/
+theorem leafFail?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
+    (hconf : Confluent (RuleList.toRules E)) {Γ' : CSystem sig var Unit}
+    {W : ∀ τ : sig.Srt, var τ → var τ} {Λ P : XSystem sig var Unit} {Zs : List (Sigma var)}
+    {M N : Term sig var ()} {hk : kindsTest (leafSys Λ P Γ') = true}
+    (h : leafFail? E hsub Γ' W Λ P hk = some (Zs, M, N)) :
+    ¬ Val.Eqv (RuleList.toRules E)
+      (dsubst (fo (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk
+          (xOpFinset (ofCSystem Γ'))).1) Γ')
+        (M.subst (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1))
+      (dsubst (fo (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk
+          (xOpFinset (ofCSystem Γ'))).1) Γ')
+        (N.subst (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1)) := by
+  rw [leafFail?] at h
+  split at h
+  case h_1 q hq =>
+    obtain rfl : q = (Zs, M, N) := by simpa using h
+    exact (eqnFail?_sound hconf hq).2
+  case h_2 => exact (eqnFail?_sound hconf h).2
+
+/-- **The first leaf of the search whose test fails, with what fails there.** This is what the
+verdict reports: the leaf the **rules** reached and the test that failed at it, rather than a
+distinguishing equation found under a bound. -/
+def inclFail? (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
+    Option (XSystem sig var Unit × XSystem sig var Unit ×
+      Option (List (Sigma var) × Term sig var () × Term sig var ())) :=
+  ((inclLeaves R₀ Γ₀ Γ₂ hwf hsub).map Subtype.val).findSome?
+    fun y : XSystem sig var Unit × XSystem sig var Unit =>
+      if leafIncl R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (testW (inclN Γ₀ Γ₂) Γ₀) y.1 y.2 = false then
+        if hk : kindsTest (leafSys y.1 y.2 (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true then
+          some (y.1, y.2,
+            leafFail? R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+              (testW (inclN Γ₀ Γ₂) Γ₀) y.1 y.2 hk)
+        else some (y.1, y.2, none)
+      else none
+
+/-- **A failing test names a leaf**, so the verdict always has something to report. -/
+theorem inclFail?_isSome (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true)
+    (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = false) :
+    (inclFail? R₀ Γ₀ Γ₂ hwf hsub).isSome = true := by
+  rw [includeTest] at h
+  obtain ⟨x, hx, hfx⟩ := exists_eq_false_of_all_eq_false h
+  rw [inclFail?, Option.isSome_iff_ne_none, ne_eq, List.findSome?_eq_none_iff]
+  intro hall
+  have hx' := hall x.1 (List.mem_map_of_mem hx)
+  simp only [hfx, ite_true] at hx'
+  split at hx' <;> exact absurd hx' (by simp)
 
 /-- **At every leaf of the search the kinds test passes**, the leaf being reached by a standard
 derivation from a well-formed encoding. -/
