@@ -9628,6 +9628,41 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    loop-free — running the no-loop argument inside it, or re-decomposing a loop-free derivation into
    phases — is the remaining work on condition (2), and it is now the only work on it.
 
+179. **An inventory of the chapter's own claims, since the task list had stopped tracking them.**
+   The goal being to back chapter 4 outright, the right question is not which of the four
+   conditions to attack but which of the chapter's *numbered statements* are unbacked. There are
+   **58** (39 lemmas, 12 propositions, 4 corollaries, 2 theorems, 1 fact), 57 labelled, and the
+   inventory says this:
+
+   * **`th:decision`, the chapter's main theorem, is out of scope** — "la satisfiabilité … est dans
+     NP, la S-équivalence … dans co-NP" is a complexity claim, and this development has no model of
+     computation. What the text says it rests on is `cor:taille_poly` and `prop:resume`'s two
+     clauses, and **all three are done**: the size bound (finding 120), clause (1) unconditionally
+     and at any signature, clause (2) at the chapter's level (finding 176). So the headline is
+     excluded by the goal's own terms and its whole substructure is in place.
+   * **`th:deduc_equiv_stc` is a cited external result** (Abadi–Cortier's PTIME procedure), carried
+     as a hypothesis, which is where it belongs.
+   * **Four labels were traceable nowhere** — not in the Lean sources, not in the plans:
+     `lem:subst_nps`, `lem:inv_deduc_global`, `lem:comp_constrain`, `lem:comp_relate`. All four are
+     *proved*, under names that never cited them: `xNpsOk_substFo` (`Procedure/Invariant.lean`), the
+     `*_of_derivation'` family (`Procedure/Strat.lean`), `exists_constrain_of_unifier` /
+     `exists_constrain_of_not_resolved` (`Procedure/Resolve.lean`) and
+     `exists_relate_of_rSet_nonempty` (`Procedure/Relate.lean`). A citation gap, not a proof gap,
+     and the three per-statement ones now carry the label so the next inventory is a grep.
+   * **Everything else is covered** by the stages the status sections record as done, with their
+     stated caveats.
+
+   **And the conditions on a derivation are mostly faithful, which is why closing them buys little.**
+   `prop:terminaison` is stated *for standard derivations* — "par une dérivation standard" — and the
+   stopping condition is clause (2) of the **definition** of standard (procedure.tex:1950). So
+   carrying it as a hypothesis is the thesis' own statement, not a deficiency, and finding 178's
+   re-shaping is tidying rather than progress. Of the other three, `¬ XDiscardStep` is clause (3)'s
+   neighbourhood and done for the construction; the `Context` block's arity-zone position is an
+   artefact of the list encoding that the thesis never faces; and only §4.1's **reservations** are
+   rendered in a way the thesis does not state — a global "quitte à renommer" convention turned into
+   a per-phase hypothesis — which makes that one, the least valuable by my earlier ranking, the only
+   one of the four whose closure would change what the development claims.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

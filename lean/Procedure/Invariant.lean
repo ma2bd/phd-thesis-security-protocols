@@ -195,7 +195,9 @@ theorem valsIn_xSolVals_substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α} {
   exact (hok.sol.subst μ).mono_right ((valImg_mono hnorm).trans xNormVals_substFo)
 
 /-- **A rule that unifies.** On top of the same reading of its block, the unifier's own bindings
-must land inside what the new system normalises — which is `valsIn_varImg`. -/
+must land inside what the new system normalises — which is `valsIn_varImg`.
+This is `lem:subst_nps`, read at the extended systems: the thesis states it of `nps(𝒞μ)` for a
+first-order `μ`, which is what a unifying rule applies. -/
 theorem xNpsOk_substFo {Γ Δ : XSystem S α ι} {T : Set (XVal S α ι)} {μ : Subst S α α}
     {xs : List (Sigma α)} (hok : XNpsOk Γ)
     (hded : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →

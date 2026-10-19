@@ -198,7 +198,8 @@ variable [∀ τ : S.Srt, Infinite (α τ)] {Γ : XSystem S α ι}
 step, at a value minimal for the subterm order — the assignment survives it, the measure drops, and
 below that value nothing is missing any more. The normality hypothesis is the thesis' reading of
 `ℝ(λ,Σ,t)` at *`R`-reduced* `t` only: it is the environment rules' values that index the set, and
-along a standard derivation those are reduced. -/
+along a standard derivation those are reduced.
+This is `lem:comp_relate`, the rule's own plank of §4.4's completeness. -/
 theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSysWF Γ)
     (hrc : RcOk rc Γ)
     (hstrat : XTotStratSys Γ)
