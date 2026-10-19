@@ -9591,6 +9591,43 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    condition at the systems on the chain; the `Discard`-target half asks it one step off the chain,
    so that half is what the link still owes.
 
+178. **The stopping condition the development asked was never the thesis', and the thesis' own is
+   already proved.** Reading procedure.tex:1950–1951 settles what condition (2) of the four is.
+   Clause (2) of a standard derivation says
+
+       pour tout 1 ≤ i < j ≤ n, on a Σᵢ ≱ Σⱼ   (condition d'arrêt)
+
+   — a **pairwise** condition on the systems *of the derivation*, in order. The development asked
+   `∀ Ξ, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ`: every system the priority rules could reach from the
+   step's target, including runs the derivation never takes. That is not a rendering of the thesis'
+   clause but a strengthening of it, and it is the third time a universally quantified reading has
+   been the obstacle rather than the mathematics (findings 160, 166, 167, and now this).
+
+   **So nothing is owed to the text here.** The thesis is right as it stands; the formalisation
+   over-stated it. And the thesis' own form is a theorem already: `NoLoop XSubsumes L` *is* "for all
+   i < j, Σᵢ ≱ Σⱼ", and `exists_noLoop_xSubsumes` (finding 177) produces a derivation satisfying it.
+
+   **What the link needs is therefore a re-shaping, not a proof.** The phase relations should carry
+   the derivation-level condition and read their instances off it, where today they carry a
+   phase-local approximation (`XStopTested`, finding 177). Of its two halves:
+
+   * `¬ XSubsumes Δ Λ₁` is an *instance* of the thesis' clause — the phase's source and the
+     pre-resolved system it reaches are both on the derivation, in that order — so the pairwise
+     condition gives it outright;
+   * the other half asks it at `Δ` minus the `know` item at the cut, which
+     `measT_lt_context₁_cut_renClosureInj` reads only for `Context-1` and only when the first three
+     measure components stand still. That system is on the derivation exactly when the phase's
+     `Discard` run removes the rule at the cut first — which is **clause (3)** of the same
+     definition (`XPolicyRun`). So the second half does not need a new argument either; it needs
+     clause (3) in hand, and the search already orders its runs that way
+     (`policyCut`, `policyAll`).
+
+   What stands in the way of composing the two is structural: `exists_noLoop_xSubsumes` returns a
+   flat `XTransStar` together with its chain, not a phase decomposition, while the construction
+   returns phases. Making the construction deliver a derivation that is both phase-structured and
+   loop-free — running the no-loop argument inside it, or re-decomposing a loop-free derivation into
+   phases — is the remaining work on condition (2), and it is now the only work on it.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
