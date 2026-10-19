@@ -9740,6 +9740,33 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    its directions, not the time bound — the same exclusion as `th:decision`, and not something the
    repairs introduced.
 
+182. **The per-phase statements inside `cor:taille_poly`'s proof become a lemma, where the
+   development had already put them.** The proof left by finding 180 was still 192 lines, and
+   reading it against the Lean source said why: `Procedure/TermRefine.lean` carries a
+   `*_of_phaseAt` family of thirteen theorems, each a statement about **one phase**, and the thesis
+   proved the same facts inline inside a count. The factoring the development had found was the one
+   the text wanted.
+
+   So `lem:term_comp`, *Composantes le long d'une phase*, now states them in §4.5.4 beside
+   `lem:term_princ` and `lem:term_raffine`: the first two components never grow and neither does
+   `k₀`; a phase adds at most `(|ℛ|_st + 2narr(Σ))(k₀+1)` to `ℓ`, and nothing when the first two
+   stand still; along a segment the fourth does not grow; the fifth does not grow at a phase that
+   refines nothing and grows by at most `|ℛ|_st` at one that does; and a refining phase of a
+   segment lowers the fourth or the fifth. Its proof carries what had been inline — the unifier
+   discussion, `lem:secrets` joined to `lem:comp_ell`, and the `Narrowing` step's own transport of
+   the secrets, which was half a page in the middle of the count.
+
+   The corollary's proof keeps the counting that is its subject and cites the lemma for the rest:
+   **192 lines to 123**, twelve paragraphs to ten.
+
+   **Two things fell out of the pass.** A reference to *« l'invariant ci-dessous »* had dangled
+   since finding 180 cut the route that invariant belonged to, and the paragraph carrying it was
+   design history about why `Secr`'s witness rules are read on `Φ`; both are gone. And the chapter
+   renumbers — the new lemma is 4.56, so `cor:taille_poly` becomes 4.58 — which is why the two
+   mentions of "corollary 4.57" in the findings above now cite the **label**. A number in prose
+   goes stale at the next insertion; a label does not, and the Lean docstrings had been citing
+   labels all along.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
@@ -9770,6 +9797,7 @@ and without erratum marks, in five commits (`2bde185`, `dfdda67`, `e6b015f`, `1e
 | `e1f891a` | 173 | The bound becomes a **corollary**, `cor:taille_poly`, *Taille des systèmes accessibles*, stated where the remark proves it, and its statement reads `|Σ|¹_st ≤ f(|Σ₀|)` — in the **size**, not in the first-order dag: the explicit polynomial involves `cfun(Σ₀)`, `card(Φ₀)` and `k₀`, counts of items that the number of first-order nodes does not bound (two parameters may publish the same value), where the size counts them, `|Σ|` carrying `2card(Φ)` and `2card(𝒞)`; every statement that spends it already bounded its witness in `|Σ₀|`, so nothing downstream moves. §4.6 opens by citing the corollary instead of restating it, the remark concludes on it, `prop:resume`'s proof cites it twice, and the chapter's introduction points at it. Two things go with the move: the name no longer clashes with the **local** property (P) of §4.5's proof about secrets, which is now the only (P) in the chapter; and a transition sentence left from before the bound was proved — announcing it as *restant à établir* in the middle of the remark that establishes it — now says what the rest of the remark does. |
 | `8a4edc8` | 120 | Three references to (P) now call it what §4.6 calls it: the section states it as *la propriété suivante* since its proof closed, so the remark after `prop:terminaison` concludes that *la propriété~(P) est démontrée* and the two steps of `prop:resume`'s proof that read it say *par la propriété~(P)* rather than *par l'hypothèse*. The chapter's only remaining hypothesis of its own is (H). |
 | `4982b51` | 180 | §4.5.5 is restructured: the remark after `prop:terminaison` keeps only the diagnosis — why the lexicographic measure gives no bound in `|Σ₀|¹_st` — in seventeen lines and in the chapter's own voice, the erratum framing *« une version antérieure de cette proposition affirmait »* gone; the count that establishes the bound (segments, frontiers, `s`, `P`, `Q`, `B`, `c`, `s_ℓ`, the explicit polynomial) becomes `cor:taille_poly`'s own proof, where it belongs, its opening re-pointed and its closing no longer naming the corollary it sits inside; the old proof's size-versus-dag paragraph stays as that proof's last paragraph; and the fifty-nine lines summarising an abandoned route through an invariant on refinement patterns are **cut**, being unlabelled, referenced by nothing and ending on their own redundancy. The introduction's pointer to the remark now points at the section's conclusion. Lean: `Procedure/SecrPub.lean` deleted with its import, 309 lines and sixteen declarations that served only that route and that nothing used. |
+| `6d94add` | 182 | The per-phase statements of `cor:taille_poly`'s proof become `lem:term_comp`, *Composantes le long d'une phase*, in §4.5.4 beside `lem:term_princ` and `lem:term_raffine`: the first two components and `k₀` never growing, what one phase adds to `ℓ` and that it adds nothing when the first two stand still, the fourth not growing along a segment, the fifth not growing at a phase that refines nothing and growing by at most `|ℛ|_st` at one that does, and a refining phase lowering the fourth or the fifth. Its proof takes over the unifier discussion, the appeal to `lem:secrets` and `lem:comp_ell`, and the `Narrowing` step's transport of the secrets. The corollary's proof keeps its count and cites the lemma, 192 lines to 123. A *« l'invariant ci-dessous »* left dangling by `4982b51` goes with the design-history paragraph that carried it. The chapter renumbers: the lemma is 4.56 and the corollary 4.58. |
 
 Not touched, because the finding is about the encoding and the thesis' text is right as it stands: 46
 (parameters are not variables in the thesis), 55 (`var(𝒞)` excludes `𝒩` and `σ` there), 61
