@@ -9334,10 +9334,15 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    where the witness begins, so the refutation is now that lemma and the witness part alone — 77
    lines where there were 235 — and the clause's (b) is available without building a witness at all.
 
-   What the ⇒ direction still needs at the tool is the same cut at the **pending** branch
-   (`exists_sol_not_sol_of_holdsPend_false`, the same shape with the twin argument), the symbols
-   bullet (`occurs_canonFrom_lv`), and the assembly. At the chapter level what is owed is instead
-   the criterion's backward half.
+   **And the same at a pending equation**: `exists_sep_of_holdsPend_false`, by the same cut, where
+   the equation's correctness at the first system comes from the twin the leaf's solution reaches
+   (`PendTwin`, `Procedure/Twin.lean`) rather than from the leaf itself. So both branches of
+   `leafIncl_eq_false`'s equation half give condition (b) as a statement, and the two refutations
+   are each that lemma and the witness part alone.
+
+   What the ⇒ direction still needs at the tool is the symbols bullet (`occurs_canonFrom_lv` read
+   at the leaf) and the assembly of the four into one statement. At the chapter level what is owed
+   is instead the criterion's backward half.
 
 
 

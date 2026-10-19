@@ -820,12 +820,11 @@ theorem minted_not_mem_encoded (R₀ : List (Rule sig var)) (Γ₀ : CSystem sig
     exact Nat.succ_le_succ hle
   exact absurd (Nat.le_of_succ_le h3) (Nat.not_le.mpr (lt_of_lt_of_le h₁ h₂))
 
-/-- **One of the pending equations failing refutes the inclusion**: the equation is an equation of
-the pruned twin of a phase from a node above the leaf; the canonical solution, read down to that
-node and across the subsumption to the twin, is a weak solution of the twin, where the equation is
-`Φ₀`-correct. The test pair is then re-pointed to the equation's two sides under the canonical
-solution, as for one of the leaf's own equations. -/
-theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
+/-- **Condition (b) at a *pending* equation**: the same two recipes, for one of the equations the
+pruning dropped. Its correctness at the first system comes from the twin the leaf's solution reaches
+(`PendTwin`), which is what `Procedure/Twin.lean` is for; everything else is as at the leaf's own
+equations. -/
+theorem exists_sep_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
     (hwf₂ : sysWFTest Γ₂ = true) (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
@@ -838,8 +837,26 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
       (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
         (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1
       (leafPend Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = false) :
-    ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
-      ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
+    ∃ A B : Term sig var (),
+      Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧
+      Val.Eqv (RuleList.toRules R₀)
+        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
+          (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+          (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A)
+        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
+          (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+          (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀)) B) ∧
+      ¬ Val.Eqv (RuleList.toRules R₀)
+        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+          (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₂)) A)
+        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+          (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B) := by
   -- the frames and the shape
   have hn₀ : maxVar Γ₀ ≤ inclN Γ₀ Γ₂ := le_max_left _ _
   have hn₂ : maxVar Γ₂ ≤ inclN Γ₀ Γ₂ := le_max_right _ _
@@ -1057,6 +1074,48 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
     rw [xEval] at h
     exact h
   have hvalS := ((hbridge _ hrecA).symm.trans hval).trans (hbridge _ hrecB)
+  exact ⟨_, _, hrecA, hrecB, hvalS, hne⟩
+
+/-- **One of the pending equations failing refutes the inclusion**: the equation is an equation of
+the pruned twin of a phase from a node above the leaf; the canonical solution, read down to that
+node and across the subsumption to the twin, is a weak solution of the twin, where the equation is
+`Φ₀`-correct. The test pair is then re-pointed to the equation's two sides under the canonical
+solution, as for one of the leaf's own equations. -/
+theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
+    (hwf₂ : sysWFTest Γ₂ = true) (hconf : Confluent (RuleList.toRules R₀))
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hshape : shapeTest Γ₀ Γ₂ = true)
+    (hmint : ∀ p : Sigma var, Minted p → p ∉ xVars (encodedTest (inclN Γ₀ Γ₂) Γ₀))
+    (hder : XStdStar (renClosureInj (RuleList.toRules R₀)) (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ)
+    (htest : resolvedTest R₀ R₀ hsubR Λ = true) (hPok : ∀ e ∈ P, PendOk Λ e)
+    (hPtw : ∀ e ∈ P, PendTwin R₀ (encodedTest (inclN Γ₀ Γ₂) Γ₀) Λ e)
+    (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true)
+    (hfalse : holdsTest R₀ hsubR (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀)
+      (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+        (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1
+      (leafPend Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = false) :
+    ∃ θ : Subst sig var var, Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
+      ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
+  obtain ⟨A, B, hrecA, hrecB, hvalS, hne⟩ :=
+    exists_sep_of_holdsPend_false hwf hwf₂ hconf hRfree hshape hmint hder htest hPok hPtw hk hfalse
+  have hn₀ : maxVar Γ₀ ≤ inclN Γ₀ Γ₂ := le_max_left _ _
+  have hn₂ : maxVar Γ₂ ≤ inclN Γ₀ Γ₂ := le_max_right _ _
+  have hwfS : SysWF (withTestCS (inclN Γ₀ Γ₂) Γ₀) := inclWF Γ₀ Γ₂ hwf
+  have hwfΓ' : SysWF (withTestCS (inclN Γ₀ Γ₂) Γ₂) :=
+    sysWF_withTestCS (sysWF_of_test hwf₂) hn₂
+  have hshape' : csShape (withTestCS (inclN Γ₀ Γ₂) Γ₀) = csShape (withTestCS (inclN Γ₀ Γ₂) Γ₂) := by
+    rw [withTestCS, withTestCS, csShape_append, csShape_append, csShape_eq_of_shapeTest hshape]
+  have hpars' := csPars_eq_of_csShape hshape'
+  have hded' := csDed_eq_of_csShape hshape'
+  have hpars₀ : csPars (withTestCS (inclN Γ₀ Γ₂) Γ₀) = csPars Γ₀ := by
+    rw [withTestCS, csPars_append, csPars_sTest, Set.union_empty]
+  have hpars₂ : csPars (withTestCS (inclN Γ₀ Γ₂) Γ₂) = csPars Γ₂ := by
+    rw [withTestCS, csPars_append, csPars_sTest, Set.union_empty]
+  have hpars₀₂ : csPars Γ₀ = csPars Γ₂ := by rw [← hpars₀, ← hpars₂, hpars']
+  obtain ⟨hsolS, heqvS⟩ := sol_csRead_canonSol hwf hconf hRfree hder htest hPok hk
+  generalize hσ : (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
+    (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1 = σ₀
+    at hsolS heqvS hrecA hrecB hvalS hne
   -- the witness: the test pair re-pointed to the two sides
   have hxy : (⟨(), (testFo (inclN Γ₀ Γ₂)).1⟩ : Sigma var) ≠ ⟨(), (testFo (inclN Γ₀ Γ₂)).2⟩ := by
     simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
@@ -1071,12 +1130,12 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
     absurd (lt_maxVar (csBound_subset_xVars hc)) (by simpa using not_lt_testFo_snd hn₂)
   let θ' : Subst sig var var :=
     updRecipe (updRecipe (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) σ₀)
-      (testFo (inclN Γ₀ Γ₂)).1 ((M.subst ζ.toSubst).subst σ₀))
-      (testFo (inclN Γ₀ Γ₂)).2 ((N.subst ζ.toSubst).subst σ₀)
-  have hθ'x : θ' () (testFo (inclN Γ₀ Γ₂)).1 = (M.subst ζ.toSubst).subst σ₀ := by
+      (testFo (inclN Γ₀ Γ₂)).1 (A))
+      (testFo (inclN Γ₀ Γ₂)).2 (B)
+  have hθ'x : θ' () (testFo (inclN Γ₀ Γ₂)).1 = A := by
     simp only [θ']
     rw [updRecipe_of_ne _ _ _ _ hxy, updRecipe_self]
-  have hθ'y : θ' () (testFo (inclN Γ₀ Γ₂)).2 = (N.subst ζ.toSubst).subst σ₀ := by
+  have hθ'y : θ' () (testFo (inclN Γ₀ Γ₂)).2 = B := by
     simp only [θ']
     rw [updRecipe_self]
   have hagree' : ∀ (Γ : CSystem sig var Unit),
@@ -1091,10 +1150,10 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
       not_mem_csDed_of_not_mem_csBound hxΓ (he ▸ hz)
     simp only [θ']
     rw [updRecipe_of_ne _ _ _ _ hzy, updRecipe_of_ne _ _ _ _ hzx]
-  have hvarsA : ∀ p ∈ ((M.subst ζ.toSubst).subst σ₀).varFinset, p ∈ csPars Γ₀ := fun p hp => by
+  have hvarsA : ∀ p ∈ (A).varFinset, p ∈ csPars Γ₀ := fun p hp => by
     rw [← hpars₀]
     exact hrecA.2 (Finset.mem_coe.mpr hp)
-  have hvarsB : ∀ p ∈ ((N.subst ζ.toSubst).subst σ₀).varFinset, p ∈ csPars Γ₀ := fun p hp => by
+  have hvarsB : ∀ p ∈ (B).varFinset, p ∈ csPars Γ₀ := fun p hp => by
     rw [← hpars₀]
     exact hrecB.2 (Finset.mem_coe.mpr hp)
   refine ⟨θ', ?_, ?_⟩
@@ -1122,15 +1181,15 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
         csRead_of_not_mem (hwfS.csDed_not_csPars _ (by rwa [hded']))]
     have hA'' : ∀ j : Unit, dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
         (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂))
-          ((M.subst ζ.toSubst).subst σ₀) j =
+          (A) j =
         dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂)
-          ((M.subst ζ.toSubst).subst σ₀) j :=
+          (A) j :=
       dsubst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsA p hp)
     have hB'' : ∀ j : Unit, dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
         (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂))
-          ((N.subst ζ.toSubst).subst σ₀) j =
+          (B) j =
         dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂)
-          ((N.subst ζ.toSubst).subst σ₀) j :=
+          (B) j :=
       dsubst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsB p hp)
     rw [hA'' i, hB'' i, hfo]
     exact h4 i
