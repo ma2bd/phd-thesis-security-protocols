@@ -1774,6 +1774,7 @@ propositions below, all of them earlier in the chapter.
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
 | terminates | `prop:terminaison`(1) at a computable measure (`measT`), the oracle by Prop 2.8 (`mu`) and the unifier by §2.2's measure — **done** | §4.5 · §2.2 |
 | prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
+| and §4.6's **second** clause | `prop:resume`(2)'s forward reading: non-inclusion gives a witness — weakly solving the first system with the test appended, of polynomially bounded dag, with the clause's own symbols, and satisfying its alternative — **done** (`exists_small_sol_alternative_of_not_incl`, finding 172, pinned), the three disjuncts being the three branches of the leaf test | §4.6 |
 | and the witness is **small** | `prop:resume`(1): the size bound at the system the verdict exhibits and §4.1.1's construction there — **done** (`small_sol_of_decideTool`; with what `unsat` means, `exists_small_sol_of_sol`, and at any signature `Compute.exists_small_sol_of_sol_enum`), and with the polynomial **given** rather than named, a polynomial in the input's size alone (`exists_small_sol_of_sol_poly`, finding 170, pinned) | §4.6 |
 | answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half (`Tool/Equiv.lean`, `Tool/Refute.lean`) and the **including** half (`Tool/Include.lean`), layer 7 | §4.1 |
 

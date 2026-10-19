@@ -300,4 +300,47 @@ var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBou
 #guard_msgs (whitespace := lax) in
 #check @exists_small_sol_of_sol_poly
 
+/-! ## And §4.6's *second* clause, pinned
+
+`prop:resume`(2)'s forward reading says that when the solutions of the first system are not included
+in the second's, there is a witness: an assignment weakly solving the first system with the test
+appended, of polynomially bounded dag, with the clause's own symbols, and satisfying its
+alternative — failing to solve the second system, or separating the two frames by two of its legal
+recipes. Everything in that statement is read off the two systems and the rules; the pin is what
+keeps it so, the three branches of the leaf test being the three the alternative offers.
+-/
+
+/--
+info: @exists_small_sol_alternative_of_not_incl : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ Γ₂
+: Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
+Compute.subtermPropertyTest R₀ = true}, sysWFTest Γ₂ = true → Preliminaires.Confluent
+(Compute.RuleList.toRules R₀) → (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ), ⟨υ, (l, r)⟩
+∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠ Preliminaires.Term.var y) → (∀ p ∈ R₀,
+p.rhs.varFinset ⊆ p.lhs.varFinset) → (∀ p ∈ R₀, ∀ (f : sig.Op), Preliminaires.Occurs f p.lhs ∨
+Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem (Compute.RuleList.toRules R₀) f) → shapeTest
+Γ₀ Γ₂ = true → positiveTest Γ₂ = true → (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀)
+(withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧ ¬Specification.Sol (Compute.RuleList.toRules R₀) (withTestCS
+(inclN Γ₀ Γ₂) Γ₂) θ) → ∃ rc lv, Procedure.XSatBy (Compute.RuleList.toRules R₀)
+(Preliminaires.renClosureInj (Compute.RuleList.toRules R₀)) true (Procedure.csRead (testW (inclN Γ₀
+Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) lv (Procedure.ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∧
+(∀ (V : Set (Sigma var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound
+(2 * Procedure.cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀)) (Procedure.xStRules (Compute.RuleList.toRules
+R₀)).ncard + V.ncard) ∧ (∀ (f : sig.Op), (∃ τ y i, Preliminaires.Occurs f (lv τ y i)) →
+Procedure.xValOccursOp f (Procedure.ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨ (∃ rule ∈
+Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f rule.rhs) ∨
+Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ (¬Specification.Sol (Compute.RuleList.toRules R₀)
+(withTestCS (inclN Γ₀ Γ₂) Γ₂) (Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂)
+Γ₂) rc) ∨ ∃ A B, Specification.Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Specification.Recipe
+(withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧ Specification.Val.Eqv (Compute.RuleList.toRules R₀)
+(Specification.dsubst (Specification.fo (Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS
+(inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A) (Specification.dsubst (Specification.fo
+(Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀
+Γ₂) Γ₀)) B) ∧ ¬Specification.Val.Eqv (Compute.RuleList.toRules R₀) (Specification.dsubst
+(Specification.fo (Procedure.csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
+(withTestCS (inclN Γ₀ Γ₂) Γ₂)) A) (Specification.dsubst (Specification.fo (Procedure.csRead (testW
+(inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B))
+-/
+#guard_msgs (whitespace := lax) in
+#check @exists_small_sol_alternative_of_not_incl
+
 end Tool
