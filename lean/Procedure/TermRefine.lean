@@ -36,6 +36,10 @@ polynomial is read at the input except the number of separators of the **third**
 the size bound is still waiting on, and the thesis' remark says what would bound it.
 
 The bound this count establishes is `cor:taille_poly`.
+
+The `*_of_phaseAt` family below is `lem:term_comp`, *Composantes le long d'une phase*: the
+component-by-component statements about a single phase that §4.5.5's count spends — the first
+two never growing, what one phase adds to `ℓ`, and the fourth and fifth along a segment.
 -/
 
 namespace Procedure

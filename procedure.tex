@@ -7817,6 +7817,98 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   et~\ref{lem:term_discard}.
 \end{dem}
 
+\begin{lem}[Composantes le long d'une phase]\label{lem:term_comp}
+  Soit $\Sigma$ un système accessible et saturé par les règles
+  prioritaires, et $\Sigma \Longrightarrow_\bfR \Sigma_1
+  \Longrightarrow^* \Sigma'$ une phase respectant les priorités entre
+  règles, raffinante ou non au sens du lemme~\ref{lem:term_raffine}.
+  \begin{enumerate}[(1)]
+  \item $\narr(\Sigma') \leq \narr(\Sigma)$ et $\cfun(\Sigma') \leq
+    \cfun(\Sigma)$: les deux premières composantes ne croissent à
+    aucune phase. Il en va de même du nombre $k_0$ de paramètres.
+  \item $\ell(\Sigma') \leq \ell(\Sigma) + \bigl(|\calR|_{\st} +
+    2\,\narr(\Sigma)\bigr)(k_0+1)$ à toute phase, et $\ell(\Sigma')
+    \leq \ell(\Sigma)$ dès que les deux premières composantes sont
+    inchangées.
+  \item Si les trois premières composantes sont inchangées, alors
+    $\nmatch(\Sigma') \leq \nmatch(\Sigma)$.
+  \item Sous la même hypothèse, $\nres(\Sigma') \leq \nres(\Sigma)$ si
+    la phase n'est pas raffinante, et $\nres(\Sigma') \leq
+    \nres(\Sigma) + |\calR|_{\st}$ sinon.
+  \item Sous la même hypothèse, si la phase est raffinante, alors
+    $\nmatch(\Sigma') < \nmatch(\Sigma)$ ou $\nres(\Sigma') <
+    \nres(\Sigma)$.
+  \end{enumerate}
+\end{lem}
+\begin{dem}
+  Le point~(1) est la lecture des deux premières composantes par le
+  lemme~\ref{lem:term_princ}: aucune règle ne les fait croître. Pour
+  $k_0$, seules les $w_i$ publient un paramètre et aucune règle n'en
+  ajoute.
+
+  Pour le point~(2), la seconde assertion est le
+  lemme~\ref{lem:secrets} joint au lemme~\ref{lem:comp_ell}: les
+  niveaux ne montent pas, et toute phase qui laisse les deux premières
+  composantes inchangées vérifie les hypothèses du premier ---~en
+  particulier son hypothèse~(4), immédiate pour un pas qui ne fait que
+  substituer, les règles témoins de $\Secr$ se lisant sur $\Phi$. La
+  seule phase qui échappe à cette lecture est un pas de \Narrowing{},
+  qui réécrit les valeurs qu'il substitue, et c'est elle que borne la
+  première assertion. Un tel pas emporte les secrets non par $\sigma'$
+  mais par sa propre application ---~le remplacement $\{t_0 \mapsto
+  r\}$ suivi de l'unificateur~--- et tout secret du système d'arrivée
+  est l'image d'un secret du départ, à deux ensembles près: les nœuds
+  de $\calR$ que l'unificateur instancie, en nombre au plus
+  $|\calR|_{\st}$, et les nœuds du départ que le remplacement
+  \emph{déplace}. Ces derniers contiennent $t_0$; or un nœud qui
+  contient un nœud surréductible l'est aussi ---~$\st(\calN)$ est clos
+  par sous-termes et $t_0$ n'y est pas, et un terme qui contient $t_0$
+  n'est ni clos ni réduit~--- de sorte qu'ils sont au plus
+  $\narr(\Sigma)$. Le reste est la décomposition d'un nœud de $(\{t_0
+  \mapsto r\}t_0')\sigma'$ pour une règle $M_0 \ded t_0'$ du départ, le
+  pas n'ajoutant aucune règle et ne déplaçant aucune recette: ou bien
+  l'image d'un sous-terme \emph{strict} de $t_0'$, qui est alors un
+  secret du départ ---~sa condition~(ii) est vide sur un système
+  pré-résolu et sa condition~(iii) se lit à l'envers par le rejeu, à la
+  \emph{même} recette~--- ou bien un nœud du réduit, donc de $\calR$,
+  ou bien un nœud à l'intérieur d'un enregistrement $\mu z$. Dans ce
+  dernier cas, si le remplacement fixe $t_0'$, alors $z$ est une
+  variable de $t_0'$ et la stratification la fait couvrir par une
+  contrainte $X \cded z$ avec $X \prec M_0$, dont l'image porte $\mu
+  z$: la condition~(ii) du secret tombe ---~ou sa condition~(iii) quand
+  le nœud \emph{est} $\mu z$, la contrainte étant un fait; et si le
+  remplacement déplace $t_0'$, alors $t_0$ est un nœud de $t_0'$ et la
+  clôture de l'unificateur principal met le nœud en $p\sigma'$ pour $p$
+  nœud de $t_0$ ou de $l$ ---~un nœud de $\calR$, ou $l\sigma'$ par
+  l'unification, ou de nouveau un sous-terme strict de $t_0'$. Une
+  phase ajoute donc au plus $|\calR|_{\st} + 2\,\narr(\Sigma)$ secrets,
+  et chaque secret pèse au plus $k_0+1$ niveaux.
+
+  Les points~(3) et~(4) lisent l'unificateur du pas. Lorsque les trois
+  premières composantes sont inchangées, chaque $t_i$ est une instance
+  de $l_i$ ---~c'est ce que donnent ensemble la première et la
+  quatrième composantes, comme dans la preuve du
+  lemme~\ref{lem:term_princ}. Si la phase ne raffine rien, son
+  unificateur fixe les variables du système et $\supp(\mu) \subseteq
+  \var(l_1,\ldots,l_n)$, de sorte que ni $\nmatch$ ni $\nres$ ne
+  croissent. Sinon, $\nres$ croît d'au plus $|\calR|_{\st}$: les
+  variables des images de l'unificateur sont parmi celles de son
+  problème, et celles du problème sont celles des $t_i$ ---~déjà dans
+  le système~--- et celles des $l_i$, variables du membre gauche d'une
+  règle de $\calR$.
+
+  Le point~(5) est le même examen pris à l'envers. Si la quatrième
+  composante ne bougeait pas non plus, la discussion ci-dessus
+  laisserait deux cas: ou bien $\supp(\mu) \subseteq
+  \var(l_1,\ldots,l_n)$, et $\mu$ fixe toute variable du système, les
+  variables de la règle de réécriture étant fraîches, de sorte que la
+  phase ne raffine rien; ou bien $\nres$ décroît strictement. Ce second
+  cas est celui qu'une lecture rapide passe sous silence: le problème
+  d'unification du pas peut identifier deux variables du système, ce
+  qu'aucun couple de $\Nmatch$ ne paie.
+\end{dem}
+
+
 Autrement dit, une phase ne peut faire croître la taille au premier
 ordre que de deux manières: par \Narrowing{}, ou par une règle
 \Contextb{$\{1,2\}$} qui raffine une variable du système en
@@ -7923,29 +8015,11 @@ accessibles par les dérivations standard.
 
   Appelons \emph{segment} une suite de phases le long de laquelle les
   trois premières composantes $\narr$, $\cfun$ et $\ell$ ne bougent
-  pas. Une phase raffinante d'un segment fait décroître la
-  \emph{quatrième ou la cinquième} composante. En effet, si la
-  quatrième ne bougeait pas non plus, chaque $t_i$ serait une instance
-  de $l_i$ ---~c'est ce que donnent ensemble la première et la
-  quatrième composantes, comme dans la preuve du
-  lemme~\ref{lem:term_princ}~--- et la discussion sur l'unificateur
-  laisserait alors deux cas: ou bien $\supp(\mu) \subseteq
-  \var(l_1,\ldots,l_n)$, et $\mu$ fixe toute variable du système, les
-  variables de la règle de réécriture étant fraîches, de sorte que la
-  phase ne raffine rien; ou bien $\nres$ décroît strictement. Ce second
-  cas est celui qu'une lecture rapide passe sous silence: le problème
-  d'unification du pas peut identifier deux variables du système, ce
-  qu'aucun couple de $\Nmatch$ ne paie.
-
-  La quatrième composante, elle, ne croît à aucune phase d'un segment;
-  et la cinquième ne croît pas aux phases qui ne raffinent rien, une
-  telle phase ayant son unificateur qui fixe les variables du système,
-  donc chaque $t_i$ instance de $l_i$ et $\supp(\mu) \subseteq
-  \var(l_1,\ldots,l_n)$. Aux autres phases d'un segment, la cinquième
-  croît d'au plus $|\calR|_{\st}$: les variables des images de
-  l'unificateur sont parmi celles de son problème, et celles du problème
-  sont celles des $t_i$ ---~déjà dans le système~--- et celles des
-  $l_i$, variables du membre gauche d'une règle de $\calR$.
+  pas. Le long d'un segment, le lemme~\ref{lem:term_comp} donne tout
+  ce qu'il faut: la quatrième composante ne croît pas~(3), la
+  cinquième ne croît pas aux phases qui ne raffinent rien et croît
+  d'au plus $|\calR|_{\st}$ aux autres~(4), et une phase raffinante
+  fait décroître la quatrième ou la cinquième~(5).
 
   Un segment présente donc au plus $\nmatch(\Sigma)$ phases qui font
   décroître la quatrième composante, et au plus $\nres(\Sigma) +
@@ -7959,8 +8033,8 @@ accessibles par les dérivations standard.
   ces deux sortes sont au plus $\narr(\Sigma_0)$ et $\cfun(\Sigma_0)$.
 
   La troisième composante, elle non plus, ne croît à aucune phase qui
-  laisse les deux premières inchangées (lemmes~\ref{lem:secrets}
-  et~\ref{lem:comp_ell}): à chaque phase, ou bien l'une des trois
+  laisse les deux premières inchangées (lemme~\ref{lem:term_comp}~(2)):
+  à chaque phase, ou bien l'une des trois
   premières composantes décroît ---~on dira que la phase est une
   \emph{frontière}~--- ou bien les trois restent fixes et la phase est
   intérieure à un segment. En notant $s$ le nombre de frontières d'une
@@ -8029,66 +8103,15 @@ accessibles par les dérivations standard.
   nombre $k_0$ de paramètres est lui aussi fixé par $\Sigma_0$: seules
   les $w_i$ en publient et aucune règle n'en ajoute, de sorte que
   $B = c\,(k_0+1)$ se lit entièrement sur l'entrée dès que $c$ borne
-  les secrets qu'une phase ajoute. Tout
-  revient donc à une question qui ne porte que sur une \emph{seule}
-  phase: combien de secrets une phase peut-elle ajouter? Les niveaux
-  ne montant pas (lemme~\ref{lem:comp_ell}), $B$ est $(k_0+1)$ fois ce
-  nombre, et les nœuds qu'une phase crée sont au plus $|\calR|_{\st}$
-  ---~c'est la dernière clause du lemme~\ref{lem:term_princ}~--- de
-  sorte qu'il suffit qu'un \emph{ancien} nœud ne devienne pas un
-  secret. Deux choses le permettaient. D'abord, une règle pouvait
-  entrer dans $\Phi^\calN$ sans y avoir été, cas signalé dans la preuve
-  du lemme~\ref{lem:term_princ}: c'est pourquoi les règles témoins de
-  $\Secr$ se lisent sur $\Phi$ et non sur $\Phi^\calN$, ce qui règle
-  ce cas et, du même coup, rend l'hypothèse~(4) du
-  lemme~\ref{lem:secrets} immédiate pour tout pas qui ne fait que
-  substituer --- de sorte que la seule frontière où $\ell$ puisse
-  encore croître est un pas de \Narrowing{}, qui réécrit les valeurs
-  qu'il substitue et dont les règles ne sont donc pas celles de la
-  source substituées. Ensuite, les sous-termes d'un motif de
-  raffinement peuvent en devenir: c'est ce que l'invariant ci-dessous
-  exclut, et c'est aussi ce qu'exclurait par construction une clause
-  de $\Secr$ lisant les enregistrements de $\sigma$ comme la
-  condition~(ii) lit déjà les contraintes de $\calC$ ---~tout nœud
-  qu'une phase crée est l'image d'un ancien nœud ou se trouve dans un
-  enregistrement qu'elle écrit, et les enregistrements sont substitués
-  le long de la dérivation sans jamais être retirés. Une telle borne
+  les secrets qu'une phase ajoute. Le lemme~\ref{lem:term_comp}~(2) fournit
+  précisément cette borne, $c = |\calR|_{\st} + 2\,\narr(\Sigma)$. Une telle borne
   $c$ suffit à tout: $s$ se lit alors sur $\Sigma_0$, donc $\card(\Phi)
   \leq \card(\Phi_0) + s$ et $P$ et $Q$ aussi ---~à une unité de jeu
   près dans $P$ et $|\calR|_{\st}$ près dans $Q$, la dernière phase
   pouvant encore ajouter une règle et $|\calR|_{\st}$
   variables~--- et le polynôme ci-dessus est entièrement explicite.
 
-  Reste à borner $c$, et la seule frontière où $\ell$ puisse croître
-  est un pas de \Narrowing{}. Un tel pas emporte les secrets non par
-  $\sigma'$ mais par sa propre application ---~le remplacement $\{t_0
-  \mapsto r\}$ suivi de l'unificateur~--- et tout secret du système
-  d'arrivée est l'image d'un secret du système de départ, à deux
-  ensembles près: les nœuds de $\calR$ que l'unificateur instancie, en
-  nombre au plus $|\calR|_{\st}$, et les nœuds du départ que le
-  remplacement \emph{déplace}. Ces derniers contiennent $t_0$; or un
-  nœud qui contient un nœud surréductible l'est aussi ---~$\st(\calN)$
-  est clos par sous-termes et $t_0$ n'y est pas, et un terme qui
-  contient $t_0$ n'est ni clos ni réduit~--- de sorte qu'ils sont au
-  plus $\narr(\Sigma)$. Le reste est la décomposition d'un nœud de
-  $(\{t_0 \mapsto r\}t_0')\sigma'$ pour une règle $M_0 \ded t_0'$ du
-  départ, le pas n'ajoutant aucune règle et ne déplaçant aucune
-  recette: ou bien l'image d'un sous-terme \emph{strict} de $t_0'$, qui
-  est alors un secret du départ ---~sa condition~(ii) est vide sur un
-  système pré-résolu et sa condition~(iii) se lit à l'envers par le
-  rejeu, à la \emph{même} recette~--- ou bien un nœud du réduit, donc
-  de $\calR$, ou bien un nœud à l'intérieur d'un enregistrement $\mu
-  z$. Dans ce dernier cas, si le remplacement fixe $t_0'$, alors $z$
-  est une variable de $t_0'$ et la stratification la fait couvrir par
-  une contrainte $X \cded z$ avec $X \prec M_0$, dont l'image porte
-  $\mu z$: la condition~(ii) du secret tombe ---~ou sa condition~(iii)
-  quand le nœud \emph{est} $\mu z$, la contrainte étant un fait; et si
-  le remplacement déplace $t_0'$, alors $t_0$ est un nœud de $t_0'$ et
-  la clôture de l'unificateur principal met le nœud en $p\sigma'$ pour
-  $p$ nœud de $t_0$ ou de $l$ ---~un nœud de $\calR$, ou $l\sigma'$ par
-  l'unification, ou de nouveau un sous-terme strict de $t_0'$.
-
-  On peut donc prendre $c = |\calR|_{\st} + 2\,\narr(\Sigma)$, d'où
+  D'où, par le lemme~\ref{lem:term_comp}~(2),
   \[\ell(\Sigma') \leq \ell(\Sigma) + \bigl(|\calR|_{\st} +
   2\,\narr(\Sigma)\bigr)(k_0+1)\]
   à \emph{toute} phase, puis $s_\ell \leq \ell(\Sigma_0) +
