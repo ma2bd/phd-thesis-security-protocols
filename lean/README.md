@@ -1,26 +1,56 @@
-# Formalisation of chapters 2 and 3
+# Formalisation of chapters 2, 3 and 4
 
 A Lean 4 + mathlib formalisation of the thesis, started to check the corrections found while
-reviewing §2.5–2.6. Chapter 2 (Préliminaires) is complete; chapter 3 (Spécification de
-protocoles cryptographiques) is under way, §3.1 first.
+reviewing §2.5–2.6. Chapter 2 (Préliminaires) is complete. Of chapter 3 (Spécification de
+protocoles cryptographiques), all of §3.1 and the provable content of §3.2 are formalised, and so
+is everything §3.5's decidability results rest on — the complexity statements themselves are out
+of reach, there being no model of computation here. Chapter 4 (la procédure de décision) is where
+the work is, and it carries an **executable**: `decide-constraints` answers both of the chapter's
+questions as a `Bool` with the soundness proof beside it, satisfiability by `Tool.sol_of_decideTool`
+and `Tool.not_sol_of_decideTool_unsat`, S-equivalence by `Tool.sEquiv_of_decideEquiv` and
+`Tool.not_sEquiv_of_decideEquiv`. Each chapter's own `## Status` section below says what is proved
+and what is still owed; `PLAN-CH4.md` and `PLAN-TOOL.md` are the plans.
 
 ## Build
 
 ```sh
 lake exe cache get   # mathlib olean cache
-lake build
+lake build Preliminaires Specification Procedure Compute Tool decide-constraints
 ```
+
+**Name the targets.** `Tool` is *not* among `lakefile.toml`'s `defaultTargets`, so a bare
+`lake build` reaches neither `Tool/Pins.lean` — where six `#guard_msgs` pins run examples at
+compile time, and which is the regression test for every layer at once — nor `Tool.olean`, which
+`Audit.lean` imports. A bare `lake build` is a complete check of everything *except* those, and
+`lake build Tool` is the shorthand that adds them.
 
 Lean toolchain and mathlib version are pinned in `lean-toolchain` and `lake-manifest.json`
 (currently v4.34.0).
 
 Two checks sit beside the build. `lake env lean Audit.lean` walks the compiled environment of all
 five libraries and fails on any declaration depending on an axiom beyond `propext`,
-`Classical.choice` and `Quot.sound` — `sorryAx` and `Lean.ofReduceBool` included. And `doc/` is a
-sibling Lake package holding a Verso manual whose every `{docstring}` reference is checked against
-the source (`cd doc && lake build && ./.lake/build/bin/doc --output _out`). CI runs all three from
-`.github/workflows/lean_action_ci.yml` at the **repository root** — this directory is a
-subdirectory of the repository, so a workflow placed here would never run.
+`Classical.choice` and `Quot.sound` — `sorryAx` and `Lean.ofReduceBool` included; it needs
+`Tool.olean`, so it goes *after* a build that named the targets. And `doc/` is a sibling Lake
+package holding a Verso manual whose every `{docstring}` reference is checked against the source:
+
+```sh
+cd doc
+lake build                                        # Verso, the development, the manual's exe
+./.lake/build/bin/doc                             # renders into _out/html-multi
+python3 -m http.server -d _out/html-multi 8000    # then open http://localhost:8000
+```
+
+`doc`'s options are `--output DIR` (default `_out`), `--with-html-single` for a one-page version
+(off by default), `--depth N`, `--verbose` and `--with-word-count FILE`. Serve the output over
+HTTP rather than opening `file://`, since the search index is fetched. Verso itself comes from
+`github.com/ma2bd/verso` rather than from upstream, at `mb/keyboard-page-navigation-v4.34.0` —
+upstream's `v4.34.0` tag plus the arrow-key page navigation, back-ported to this toolchain.
+
+CI runs all of it from `.github/workflows/lean_action_ci.yml` at the **repository root** — this
+directory is a subdirectory of the repository, so a workflow placed here would never run. It is
+**two** jobs, and the split is about disk rather than ordering: a full `.lake` tree here is about
+9 GB, `doc/` is a sibling package with its own mathlib and so its own 9 GB, and the API
+documentation builds a third tree, which no single hosted runner can hold.
 
 ## Layout
 
@@ -1128,7 +1158,12 @@ thesis' linear claim, with the doubling the thesis does not mention made explici
 
 # Chapter 4: the decision procedure
 
-Begun: §4.1, §4.2 and §4.3's invariants are done. `PLAN-CH4.md` holds the plan — what the chapter
+§4.1's rules and encoding, §4.2's soundness, §4.3's invariants, §4.4's completeness construction,
+§4.5's termination and §4.6's first clause are done, and the decision is built on them
+(`## The executable procedure` below). What is still owed is listed in `PLAN-CH4.md`'s status
+section — chiefly §4.6's second clause at the chapter's level rather than at the tool's, the
+conditions §4.5 asks of a *semantic* derivation, and `Discard` as a main rule in general.
+`PLAN-CH4.md` holds the plan — what the chapter
 proves, what it would cost (35k–50k Lean lines, more than chapters 2 and 3 together), the seven
 stages, the encoding decision, and what the
 work so far has settled and found. One prerequisite of §2.2 that chapters 2 and 3 never needed is
@@ -1280,7 +1315,7 @@ what makes a variable it moves leave the values for good.
 
 `PLAN-TOOL.md` is the plan: six layers from decidable equality to a command-line tool, and the
 refinement proof that ties the executable back to the relations the chapter is about. Layers 0 to
-5 are done — the ten enumerators, the bounded search sound and complete, the executable answering the thirteen examples in `examples/` — and **layer 6, the decision, is built**: a total search over §4.5's measure whose positive verdict is a solution (`Tool.sol_of_decideTool`) and whose negative one is the absence of any (`Tool.not_sol_of_decideTool_unsat`), the `Discard` run of a `Context-1` phase ordered as the thesis' clause (3) asks and carried by the completeness proof (`XPolicyRun`), and the thesis' claim that the rule such a phase adds is then discardable **proved** (layer 6e, `Procedure/Discardable.lean`) (the claim would be false with a closed right-hand side carrying a private symbol, which Definition 2.2 now excludes — `PLAN-CH4.md`, finding 164) — so that the decision is total: it answers *satisfiable* or *unsatisfiable*, and nothing else — the unifier and the normaliser being well-founded recursions, there is no fuel anywhere. Layer 7, the S-equivalence verdict as a theorem, has its first three steps: completeness keeps the input's own solution down to the resolved leaf (`Procedure/LinkStep.lean`, `exists_resolved_enum_sol`); that derivation walks through the pruned equivalence search with the solution carried to a leaf and the equations the pruning dropped pending there (`Compute/Leaves.lean`, `Compute/Carry.lean`, `exists_leaf_carry`); and **the positive verdict is a theorem** (`Tool/Include.lean`, `Tool.sol_of_includeTest`): when every leaf passes the leaf test — its canonical solution, read as a solution of the other system, solving it, and every equation holding there — every solution of the first system with Definition 4.7's test appended solves the second with the test appended, under the chapter's hypotheses on `ℛ`. The tool runs it both ways and answers *S-equivalent* on the examples that have no distinguishing equation (`Tool.sEquiv_of_includeTest`); and **a negative answer is a refutation** (`Tool/Refute.lean`, `Tool.not_sEquiv_of_includeTest`), by the soundness of the procedure read at the leaf and the `Φ₀`-correctness of the collected equations — at a pending equation, read at the pruned twin it comes from, which the leaf's solution reaches without any replay (`Procedure/Twin.lean`). So S-equivalence is a **decision** (`Tool.decideEquiv`, `sEquiv_of_decideEquiv`, `not_sEquiv_of_decideEquiv`), a `Bool` with no third value, and the kinds test is a theorem at every leaf (`kindsTest_leaf`).
+5 are done — the ten enumerators, the bounded search sound and complete, the executable answering the thirteen examples in `examples/` — and **layer 6, the decision, is built**: a total search over §4.5's measure whose positive verdict is a solution (`Tool.sol_of_decideTool`) and whose negative one is the absence of any (`Tool.not_sol_of_decideTool_unsat`), the `Discard` run of a `Context-1` phase ordered as the thesis' clause (3) asks and carried by the completeness proof (`XPolicyRun`), and the thesis' claim that the rule such a phase adds is then discardable **proved** (layer 6e, `Procedure/Discardable.lean`) (the claim would be false with a closed right-hand side carrying a private symbol, which Definition 2.2 now excludes — `PLAN-CH4.md`, finding 164) — so that the decision is total: it answers *satisfiable* or *unsatisfiable*, and nothing else — the unifier and the normaliser being well-founded recursions, there is no fuel anywhere. Layer 7, the S-equivalence verdict as a theorem, is **built** (7a–7e of `PLAN-TOOL.md`; only the optional 7f is left): completeness keeps the input's own solution down to the resolved leaf (`Procedure/LinkStep.lean`, `exists_resolved_enum_sol`); that derivation walks through the pruned equivalence search with the solution carried to a leaf and the equations the pruning dropped pending there (`Compute/Leaves.lean`, `Compute/Carry.lean`, `exists_leaf_carry`); and **the positive verdict is a theorem** (`Tool/Include.lean`, `Tool.sol_of_includeTest`): when every leaf passes the leaf test — its canonical solution, read as a solution of the other system, solving it, and every equation holding there — every solution of the first system with Definition 4.7's test appended solves the second with the test appended, under the chapter's hypotheses on `ℛ`. The tool runs it both ways and answers *S-equivalent* on the examples that have no distinguishing equation (`Tool.sEquiv_of_includeTest`); and **a negative answer is a refutation** (`Tool/Refute.lean`, `Tool.not_sEquiv_of_includeTest`), by the soundness of the procedure read at the leaf and the `Φ₀`-correctness of the collected equations — at a pending equation, read at the pruned twin it comes from, which the leaf's solution reaches without any replay (`Procedure/Twin.lean`). So S-equivalence is a **decision** (`Tool.decideEquiv`, `sEquiv_of_decideEquiv`, `not_sEquiv_of_decideEquiv`), a `Bool` with no third value, and the kinds test is a theorem at every leaf (`kindsTest_leaf`).
 
 | File | Layer | Contents |
 |---|---|---|
