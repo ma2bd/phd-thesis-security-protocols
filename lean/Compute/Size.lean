@@ -316,4 +316,54 @@ theorem ncard_xStSys_le_of_decideSys_found (D : TermData R₀ F) (E : RuleList S
 
 end Found
 
+section ClauseTwo
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
+
+-- The decidability of being public and of the two equalities, and the finiteness of the index,
+-- are not read by the statement but are what `exists_resolved_enum` runs on, so they stay.
+set_option linter.unusedDecidableInType false in
+set_option linter.unusedFintypeInType false in
+/-- **The derivation side of §4.6's second clause, discharged.** What
+`Procedure.small_sol_alternative_of_derivation` asks of the leaf, this produces: a standard
+derivation from the encoding to a resolved system, that system well formed with §4.1's kinds
+separated, an assignment satisfying it with its recipes legal, the input's own solution **linked**
+to that assignment, and the parameters unmoved. Only the chapter's hypotheses on `ℛ` go in, and the
+derivation is the enumerators' own (`exists_resolved_enum`), so this is the half of the clause that
+needs no condition on the test at all.
+
+Two of them come out more cheaply than the tool's versions. The link is read at `xSoDom` of the
+encoding rather than at the tool's `xKeep`, and there `XLinkStep.linked` gives it outright, with no
+side condition: the tool's extra branch is about the *parameters*, which `xKeep` includes and
+`xSoDom` does not, and that branch is exactly where the tool spends its block arithmetic. And the
+kinds' separation travels as part of `XSysOk`, from `xSysOk_ofCSystemW` along `XSysOk.stdStar`. -/
+theorem exists_leaf_linked_of_sol [Nonempty S.Srt] (i₀ : ι) {R₀ : RuleList S α}
+    {W : ∀ υ : S.Srt, α υ → α υ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsub : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
+    ∃ (Λ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ υ : S.Srt, α υ → Val S α ι υ),
+      XStdStar (renClosureInj R₀.toRules) (ofCSystemW W Γ₀) Λ ∧
+      XResolved E (renClosureInj R₀.toRules) Λ ∧
+      XSysWF Λ ∧ (∀ p ∈ xValVars Λ, p ∉ xIntro Λ) ∧
+      RcOk rc Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc lv Λ ∧
+      XLinked (xSoDom (ofCSystemW W Γ₀)) (rcW W (rcOfSol Γ₀ θ)) rc Λ ∧
+      xPars Λ = csPars Γ₀ := by
+  obtain ⟨Λ, rc, lv, hstd, hres, hrc, hsat, hlink, -⟩ :=
+    exists_resolved_enum i₀ hvarsR hsub hRE hER hconf hRvar hcst hW hwf hsol
+  have hder := hstd.toStdStar
+  have hok : XSysOk Λ := (xSysOk_ofCSystemW hW hwf).stdStar hder
+  refine ⟨Λ, rc, lv, hder, hres, hok.wf, hok.sep, hrc, hsat,
+    hlink.linked subset_rfl (xLinked_self _ _ _), ?_⟩
+  rw [xPars_eq_of_derivation' hder.toTransStar, xPars_ofCSystemW]
+
+end ClauseTwo
+
 end Compute

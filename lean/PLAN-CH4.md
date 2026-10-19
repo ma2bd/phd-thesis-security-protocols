@@ -9518,10 +9518,30 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    `xVars (ofCSystem Γ₀)` outright. So the chapter-level version needs no freshness hypothesis
    there at all; the block arithmetic was only ever a way of *computing* a `W` that is fresh.
 
-   What is left is the corollary that produces the leaf rather than taking it:
-   `exists_resolved_enum` for `Λ` and the carried assignment, which discharges `hwf`, `hsep`,
-   `hsat`, `hrcOk`, `hpars` and — through `WFresh` — `hlinked`, leaving the conditions on the test
-   and on the pair, which is where the thesis leaves them too.
+   **And the derivation side is discharged** (`exists_leaf_linked_of_sol`, `Compute/Size.lean`):
+   what the assembly asks of the leaf, this produces from the chapter's hypotheses on `ℛ` alone — a
+   standard derivation from the encoding to a resolved system, that system well formed with §4.1's
+   kinds separated, an assignment satisfying it with its recipes legal, the input's own solution
+   **linked** to that assignment, and the parameters unmoved. Two of those come out more cheaply
+   than the tool's versions. The link is read at `xSoDom` of the encoding rather than at the tool's
+   `xKeep`, and `XLinkStep.linked` then gives it outright with no side condition — the tool's extra
+   branch is about the *parameters*, which `xKeep` includes and `xSoDom` does not, and that branch
+   is exactly where its block arithmetic goes. And the kinds' separation travels as part of
+   `XSysOk`, from `xSysOk_ofCSystemW` along `XSysOk.stdStar`.
+
+   So the clause now has three of its four parts at an arbitrary signature: the witness
+   (`xSatBy_csRead_canonFrom_of_derivation`), the alternative (`not_sol_or_exists_eqn_fail`), their
+   assembly at a derivation (`small_sol_alternative_of_derivation`), and the derivation itself
+   (`exists_leaf_linked_of_sol`). What the four do not yet compose into is one statement with no
+   condition on the leaf, and the obstruction is named: the assembly's remaining hypotheses are
+   about the *binders of the leaf's equations* being fresh for `Σ'` (`hbind`, `hfresh`, `havoid`,
+   `hrcAt`, `hoccpub`, `hocceq`). Those mention the leaf, so they cannot be hypotheses of a
+   statement that produces it, and they are what the tool's α-renaming into a block of fresh names
+   computes. Generically they want a derivation-level fact of the form *the supply mints nothing
+   `Σ'` binds* — `Minted` against `csBound Σ'`, which `Compute/Names.lean` has for the search
+   (`xPhaseResvd_of_enum`, `minted_not_mem_encoded` at the tool) but which `exists_resolved_enum`
+   does not yet carry. That is the next piece, and it is a statement about the enumerators' fresh
+   supply rather than about §4.6.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
