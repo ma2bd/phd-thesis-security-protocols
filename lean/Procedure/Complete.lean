@@ -34,6 +34,8 @@ to state because it has one kind of variable where the thesis has three are each
   one name, `XItem.ded x (fun _ => .var x)`, so `x` is both a variable of its own constraint's value
   and the variable that constraint introduces. Discharged in `exists_resolved_of_initial` by reading
   the initial system with the thesis' **two** names (`ofCSystemW`), which is what §4.1 gives.
+
+Proposition 4.30 is `prop:completude`.
 -/
 
 namespace Procedure

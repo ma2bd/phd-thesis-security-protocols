@@ -22,6 +22,8 @@ conclusions are all statements about `ρ`, and a run composes with `compSo`.
 per sort, and the roles are already separated by an invariant (`XPhaseOkBut.sep`) — so
 `supp(ρ) ⊆ 𝒳²` is read as "`ρ` moves only a constraint's variable or one the system does not have",
 and the partition `𝒞 = 𝒞₀ ⊎ 𝒞₁` as a set of constraint variables.
+
+`lem:unif_preres` is the same run read for its unifier.
 -/
 
 open Preliminaires Specification

@@ -58,6 +58,8 @@ rule — a proposition is named like a type — and this development leans on it
 its specification differ only in that capital, so `XItem.isEq : XItem S α ι → Bool` is the test and
 `XItem.IsEq : XItem S α ι → Prop` is what it decides. Thirteen such pairs exist, and
 `Compute/` is where the twins' soundness is proved.
+
+`lem:sol_faibles` is here: a solution is a weak solution, and at an initial system the two agree.
 -/
 
 namespace Procedure

@@ -24,6 +24,8 @@ by phases of `XSizePhase`, and the fact that the opening run **lowers every quan
 read at** — the dag, the first three components, the frame, the unresolved variables — and leaves
 `k₀` where it was, so the four arithmetic hypotheses and the conclusion both travel from the
 derivation's own start to the system that run reaches.
+
+The size bound it spends is `cor:taille_poly`.
 -/
 
 namespace Procedure

@@ -34,6 +34,8 @@ that drop one of the first three components (`XTermRunS`), and every quantity in
 polynomial is read at the input except the number of separators of the **third** kind
 (`ncard_xStSys_le_of_stdTermStar_of_resources`). That number — the phases that drop `ℓ` — is what
 the size bound is still waiting on, and the thesis' remark says what would bound it.
+
+The bound this count establishes is `cor:taille_poly`.
 -/
 
 namespace Procedure

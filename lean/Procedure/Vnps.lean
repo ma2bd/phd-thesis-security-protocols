@@ -16,6 +16,8 @@ The pre-order has to be generalised to finite *sets* of recipes, which the thesi
 set `{M₁,…,Mₙ}` as the term `f(M₁,…,Mₙ)`. Here the sets that occur are always the images of a finite
 set of variables under a substitution, so that is the shape the generalisation takes, and a single
 recipe `M` is the case `var(M)` under the substitution — no symbol `f` has to be invented.
+
+This is `lem:vnps`.
 -/
 
 namespace Procedure

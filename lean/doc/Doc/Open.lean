@@ -109,6 +109,19 @@ That reading of the criterion is the older equivalence mode's. The decision's ro
 conditions, so a negative answer is inclusion outright; what the thesis' own proof organises
 through its replacement `κ` is a different form, and one the criterion's test does not produce.
 
+# The two statements with no Lean proof
+
+Every numbered statement of chapter 4 is cited from the Lean source that proves it, bar two, and
+neither is an omission.
+
+`th:decision`, the chapter's own theorem, says that satisfiability of intruder constraint systems
+is in NP and S-equivalence between positive systems in co-NP. That is a statement about a model of
+computation, and this development has none: it proves what the theorem rests on — the polynomial
+size bound `cor:taille_poly` and both small-witness clauses of `prop:resume` — and stops there.
+
+`th:deduc_equiv_stc` is Abadi and Cortier's PTIME procedure for deduction and static equivalence,
+cited from the literature rather than proved, and it enters as a hypothesis where §4.6 uses it.
+
 # The executable's signature
 
 The signature the tool runs on is fixed, rather than read from the input. A signature parser would

@@ -16,6 +16,8 @@ So the assignment does not move, and what is left is the bookkeeping the other r
 the step applies, the assignment survives it, and the measure does not rise — for `Constrain` it
 *drops*, on the fourth component, there being one equality constraint fewer. The two inclusions the
 third component asks for are `Procedure/Reduce.lean`'s.
+
+`lem:comp_imitate` is `Imitate`'s own plank of §4.4's completeness.
 -/
 
 namespace Procedure

@@ -21,6 +21,8 @@ The proof is again one induction over a derivation. What makes it go through is 
 reading of `XSysWF` (`XSysWF.at_pos` and `xSysWF_of_at_pos`): well-formedness is a condition on
 *every* splitting of the list, so a rule that rebuilds the list has to be checked splitting by
 splitting, and each splitting of the new system is read off one of the old.
+
+This is `prop:inv_strat`.
 -/
 
 namespace Procedure

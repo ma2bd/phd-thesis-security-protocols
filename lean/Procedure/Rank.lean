@@ -17,6 +17,8 @@ is covered by a constraint `X ⪯ M`, so either `X` occurs in the rule's recipe 
 *proper* subterm of the recipe the derivation builds, the rule's recipe not being a second-order
 variable — or its arity is below the parameters the rule needs, and `Xλ`, being legal at that arity,
 needs strictly fewer.
+
+This is `lem:rank`.
 -/
 
 namespace Procedure

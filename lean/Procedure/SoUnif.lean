@@ -16,6 +16,8 @@ The construction is the thesis' "par induction sur ≺', il existe un unique λ'
 unfolding it enough times gives a substitution that solves it, as soon as the dependency between
 the variables is acyclic. This file builds that machinery; the acyclicity argument and the five
 conclusions come after it.
+
+This is `lem:so_unif`.
 -/
 
 namespace Procedure

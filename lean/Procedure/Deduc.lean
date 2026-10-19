@@ -19,6 +19,8 @@ recipes. On a list the arities are positions, and that pre-order is what §4.5's
 than §4.3.4; it is left with the rest of the arity layer (`PLAN-CH4.md`). What is kept of it is the
 information §4.4 uses: the replacing recipe of `Discard` is legal where the discarded rule was
 (`XRecipeOpen Γ₁ N`, the rule's own side condition).
+
+This is `lem:inv_deduc_global`.
 -/
 
 namespace Procedure

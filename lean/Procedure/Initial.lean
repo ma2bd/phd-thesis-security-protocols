@@ -17,6 +17,8 @@ The crux is that the two chapters read a deduction constraint differently. Chapt
 value of `x` in `X ▷? x` as the value of the recipe `θ X` in the frame (`fo`), while Definition 4.3
 *requires* `Xλ ▷_{Φλ} xλ`. They agree because, over a frame, deducibility is evaluation
 (`xDed_xEval`, `xDed_eq_xEval`).
+
+This is where `fact:solutions_sci` lives: the two definitions of a solution agree.
 -/
 
 namespace Specification

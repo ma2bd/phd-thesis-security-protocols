@@ -24,6 +24,9 @@ system.
 
 This is also what makes Lemma 4.6 small: the greatest common context of a public context and `l`
 (`Preliminaires.exists_common_ctx`) *is* a decomposition of `l`, read on one side.
+
+`lem:decomp` is the matching half: a public context meeting `lσ` decomposes as the
+definition says.
 -/
 
 namespace Procedure

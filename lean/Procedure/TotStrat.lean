@@ -13,6 +13,8 @@ The thesis' proof has two halves. One is bookkeeping: the condition survives eve
 recipes only ever get substituted by images legal at each variable's own arity. The other is the
 `Context-1` case, where the rule the step *adds* is not totally stratified until the pre-resolution
 phase that follows has finished — and that is where Corollary 4.26 is used.
+
+These are `prop:total_strat_regles` and `prop:total_strat_equations`.
 -/
 
 namespace Procedure

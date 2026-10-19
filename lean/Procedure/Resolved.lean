@@ -14,6 +14,8 @@ a constraint getting the constant of the variable it deduces, so that its recipe
 and the value it must compute is the same constant. The records of `σ` are the one place the
 assignment is not simply a constant: a resolved variable takes the value its record gives it, which
 is `canonFrom` below, read along the list exactly as chapter 3's `fo` is.
+
+`lem:preres_sat` is the equivalence: pre-resolved is saturated for the pre-resolution rules.
 -/
 
 namespace Procedure

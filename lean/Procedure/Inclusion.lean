@@ -26,6 +26,8 @@ mentions the four names. That is the thesis' reading â€” its systems are sets â€
 one here too: the items the forms name do not keep a fixed position along a derivation, `Relate`
 appending its own constraint of maximal arity *after* them and `Constrain` appending its record at
 the end.
+
+`prop:syst_standard` is here too: a step out of a standard system lands in one.
 -/
 
 namespace Procedure

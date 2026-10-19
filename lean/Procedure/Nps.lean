@@ -23,6 +23,8 @@ position" only makes sense when the family is headed by the same symbol in every
 `ValSub`, and it is exactly the shape the rules match on (`Imitate` and `Project` read a constraint
 as `f(t₁,…,tₙ)` read diagonally). And `nps` is a set of *values with their sort*, `XVal`, the
 first-order counterpart of `XFact`.
+
+This is `lem:nps`.
 -/
 
 namespace Procedure

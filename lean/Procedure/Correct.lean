@@ -26,6 +26,8 @@ The remaining five rules are `Fail`, which produces no system, and `Relate`, `Di
 `Context-1` and `Context-2`, which add equations to `Ψ` — for those the thesis goes through the
 global invariant of Proposition 4.12 (the `Φ₀`-correctness of Definition 4.10 and Lemma 4.11),
 which this file does not have yet.
+
+This is `prop:correction`, with `lem:inv_simples` the invariants it reads along a derivation.
 -/
 
 namespace Procedure
