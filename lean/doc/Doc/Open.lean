@@ -85,9 +85,10 @@ first `Discard`. That is the open end of the stronger reading, not of the chapte
 
 {docstring exists_xSol_not_sol_of_equivFind_of_tests}
 
-The *backward* half is not instantiated: three of its hypotheses are still the thesis' own
-assumptions, which is why a negative answer from the tool reports inclusion through that half
-rather than outright.
+That reading of the criterion is the older equivalence mode's. The decision's route proves the
+*backward* half as well, in the form the criterion needs, and discharges every one of its
+conditions, so a negative answer is inclusion outright; what the thesis' own proof organises
+through its replacement `κ` is a different form, and one the criterion's test does not produce.
 
 # The executable's signature
 

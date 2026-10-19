@@ -394,7 +394,7 @@ What §4.5 and §4.6 still owe, in dependency order:
   so the clause needs neither the tool nor a verdict — Proposition 4.30 at the enumerators' data
   produces the derivation, the size bound applies to the system it reaches and §4.1.1's construction there is the
   witness. `prop:resume`'s second condition has its bound too; what it
-  still owes is `prop:syst_resolus`(2)'s backward half, which is the last bullet. What the wide reading still
+  still owes is the clause at the chapter level rather than at the tool (finding 174). What the wide reading still
   lacks is the *sharp* form — `lem:term_princ`'s second conclusion, which the narrow proof reads
   through `XStBut` — so it pays one `|ℛ|_st` per phase rather than per size-raising phase, which
   the polynomial absorbs.
@@ -446,10 +446,12 @@ What §4.5 and §4.6 still owe, in dependency order:
   `cor:symb_libre1` with it (`exists_sol_not_sol_of_eqn_app`), so that half owes nothing.
   A *stronger* reading — a witness at the resolved `Σ` —
   needs the condition findings 151–156 name, which finding 168 shows false as stated and the
-  thesis' own remark says has no witness in general (finding 169). What is still owed of the
-  criterion is its **backward** half, whose ten hypotheses are about an arbitrary solution and so
-  cannot be decided per run (`sol_of_canonical_sol`). The section below says what the criterion
-  comes to in this encoding.
+  thesis' own remark says has no witness in general (finding 169). Its **backward** half is proved
+  too, in the form the criterion needs (`sol_csRead_of_test`), and discharged at the tool
+  (`sol_of_includeTest`) — which is why the positive verdict is unconditional. What is **not**
+  proved is the `κ`-route of the thesis' own proof (`sol_of_canonical_sol`), and finding 165 shows
+  that form cannot be read off the criterion's test at all (finding 174). The section below says
+  what the criterion comes to in this encoding.
 
 ### `prop:syst_resolus`(2) and `prop:resume`(2): what is left and what the encoding gives
 
@@ -9389,6 +9391,36 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    docstrings no longer write "(P)" for the bound — they say *the size bound*, and cite
    `cor:taille_poly` where a statement is cited. The only `(P)`s left are §4.5's local property (P)
    of `lem:secrets`, paired with (P′), and the passages here that quote what the text used to say.
+
+
+174. **The backward half is proved; what is owed is the route the thesis' proof takes, which
+   finding 165 showed is the wrong one.** Three places said a negative answer is inclusion "only
+   through the backward half, three of whose hypotheses are still the thesis' own assumptions"
+   (`Tool/Equiv.lean`'s header, the manual, and the status above), all citing
+   `sol_of_canonical_sol`. That reading is of the **older** equivalence mode, the one `equivFind?`
+   drives; the decision's route is different and complete.
+
+   **What is proved.** `sol_csRead_of_test` (`Procedure/Backward.lean`) is ¬(T) ⇒ inclusion at the
+   criterion's own test: it takes the two halves of ¬(T) — the canonical read solves `Σ'`, and the
+   canonical instances of the equations hold in its frame — together with the chapter's own
+   conditions on the pair (`Σ'` initial well formed and **positive**, the parameters shared, the
+   four test names and the binders fresh for `Σ'`, the constants new there, the arities matching:
+   the thesis' regularity condition (2)) and the resolved system's own data, and concludes that
+   every `θ` linked to a solution of the leaf solves `Σ'`. At the tool every one of those conditions
+   is discharged (`sol_of_includeTest`), which is exactly why `sEquiv_of_decideEquiv` carries
+   nothing beyond the chapter's hypotheses on `ℛ` and the two decided tests.
+
+   **What is not.** `sol_of_canonical_sol` — the half as the thesis' *proof* organises it, through
+   the replacement `κ` and the equations read under `λ` in the **canonical** frame. Finding 165
+   showed the criterion's test cannot supply that reading: the test gives the equations under `λ₀`,
+   the canonical instances, and the two differ at every unresolved variable
+   (`Ψ = {w₃ ⋈ h(X)}` with `Xλ = w₁`). So that route is not a gap in the chapter but a form the
+   criterion does not produce, which is why `Procedure/Backward.lean` was written.
+
+   So **both halves of `prop:syst_resolus`(2) are theorems**, and with finding 172 both directions
+   of `prop:resume`(2) hold at the tool. What is left of the clause is the chapter-level ⇒
+   direction, which needs the completeness construction's own derivation in place of the search's
+   leaves — the one remaining difference between the two readings.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 

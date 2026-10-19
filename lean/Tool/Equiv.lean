@@ -42,9 +42,12 @@ included, the two that raised the question — `exists_xSol_not_sol_of_equivFind
 refutation of inclusion with nothing left over but the chapter's own hypotheses about `ℛ`. The
 verdict reports which way they went.
 
-And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half,
-three of whose hypotheses are still the thesis' own assumptions rather than theorems
-(`sol_of_canonical_sol`). So the verdict for "no distinguishing equation" says that, and no more.
+And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half.
+In **this** mode that half is read as the thesis' proof organises it, through the replacement `κ`,
+and three of its hypotheses are still assumptions there (`sol_of_canonical_sol`); so the verdict for
+"no distinguishing equation" says that, and no more. The **decision** (`Tool/Include.lean`) takes
+the other route, where the half is proved and its conditions discharged (`sol_csRead_of_test`,
+`sol_of_includeTest`), which is why `sEquiv_of_decideEquiv` answers outright.
 -/
 
 namespace Tool
