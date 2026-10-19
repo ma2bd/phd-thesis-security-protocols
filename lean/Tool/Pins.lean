@@ -3,14 +3,16 @@ import Tool.Main
 /-!
 # The tool's pins
 
-Six of the thirteen examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
-*instances* compute; these pin that the **procedure answers**, and they are the regression test for
-every layer at once: the parser, the ten enumerators, the unifier, the equality oracle, the search's
-phase structure and §4.1.1's construction all have to work for a verdict to come out right.
+Seven of the fifteen examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that
+the *instances* compute; these pin that the **procedure answers**, and they are the regression test
+for every layer at once: the parser and its declarations, the ten enumerators, the unifier, the
+equality oracle, the search's phase structure and §4.1.1's construction all have to work for a
+verdict to come out right.
 
-Seven are **not** pinned, and for the same reason: `examples/decrypt.txt` is the one that needs
-`Context-1`, and the three `examples/equiv*.txt`, the two `examples/handshake*.txt` and
-`examples/guessing.txt` (the thesis' own dictionary attack) ask the **S-equivalence** question,
+Eight are **not** pinned, and for the same reason: `examples/decrypt.txt` and
+`examples/declared-key.txt` are the two that need `Context-1` for a *positive* verdict, and the
+three `examples/equiv*.txt`, the two `examples/handshake*.txt` and `examples/guessing.txt` (the
+thesis' own dictionary attack) ask the **S-equivalence** question,
 which runs the search and then the canonical solution and the oracle at every leaf it reaches.
 Five of the seven answer in under a second *compiled* — the leaf test runs **inside** the search's
 recursion, so the search stops at the first leaf that fails it (`inclFind?`) and a distinguishable
@@ -73,6 +75,20 @@ namespace Tool
 #guard_msgs in
 #eval match parseProblem
     "rule dec(enc(x0,x1),x1) x0\npub w0 enc(n1,n2)\npub w1 n2\nded x2\neq x2 n3" with
+  | .error e => e
+  | .ok p => verdict p
+
+-- **And symbols the input declared**, which is `examples/declared.txt`: asymmetric encryption,
+-- which §3.6's three symbols cannot express. `adec` needs the secret key and the frame publishes
+-- only the public one, so no derivation meets the constraint — and what is pinned here is that the
+-- *declarations* reach the verdict: the parser builds `Op.user` symbols of the declared arities,
+-- the enumerators decompose them, and the search terminates over them exactly as over the three
+-- predeclared ones.
+/-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
+#guard_msgs in
+#eval match parseProblem
+    ("fun pk/1\nfun aenc/2\nfun adec/2\nrule adec(aenc(x0,pk(x1)),x1) x0\n" ++
+      "pub w0 pk(n1)\npub w1 aenc(n2,pk(n1))\nded x3\neq x3 n2") with
   | .error e => e
   | .ok p => verdict p
 

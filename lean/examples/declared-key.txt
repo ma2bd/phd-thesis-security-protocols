@@ -1,0 +1,14 @@
+# **And the same signature with the secret key published**, which is `decrypt.txt`'s question asked
+# at symbols the input declared rather than at §3.6's: the attacker now has `n1`, so `Context-1`
+# learns the rule `adec(aenc(x0,pk(x1)),x1) → x0` and the recipe `adec(w1,w2)` meets the constraint.
+# The verdict prints it with the name the declaration gave it, which is the point of carrying the
+# name inside the symbol (`Tool.Op.user`): a term reads back exactly as it was written.
+fun pk/1
+fun aenc/2
+fun adec/2
+rule adec(aenc(x0,pk(x1)),x1) x0
+pub w0 pk(n1)
+pub w1 aenc(n2,pk(n1))
+pub w2 n1
+ded x3
+eq x3 n2

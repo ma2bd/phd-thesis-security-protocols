@@ -9864,6 +9864,67 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    three conditions side by side (procedure.tex, §2.1's convention on `ℛ`), which is what made them
    look independent; they are not.
 
+185. **The input declares its own symbols, and the signature still does not depend on it — because
+   the procedure never enumerates the public symbols.** `Tool/Parse.lean` had said, since the
+   executable was first written, that a signature parser would make the `Signature` value a function
+   of the input and every instance the procedure needs (`Kinds`, `DecidablePred Kinds.Pub`, the
+   fresh supply, `freeConstsInfinite_sig`) with it, so that it was "engineering with no proof
+   content",
+   deliberately left for later. The first half of that is true. The second is the wrong conclusion,
+   and one grep settles it: `Kinds.Pub` occurs in `Compute/` and `Procedure/` only as
+   `DecidablePred (Kinds.Pub (S := S))` and under `decide`, never as a range to iterate over —
+   `headNotPub` (`Compute/Steps.lean`) *tests* whether the symbol at the head of a value it was
+   handed is public, and nothing anywhere asks what the public symbols **are**. So the signature
+   never had to be small; it had to be **large enough to hold whatever the input declares**, and it
+   already was, `nm i` and `pc i` making `Op` infinite.
+
+   So the three fixed function symbols become one constructor,
+
+       | user (name : String) (ar : ℕ) (pub : Bool)
+
+   with `sig.arity (.user _ ar _) = ar` and `IsPub (.user _ _ p) = (p = true)`, `sig` stays the one
+   value it was, and every instance is proved exactly once as before. A declaration is read by the
+   **parser** into the symbols it builds terms with: `Tool.Decl` is a name, an arity and a kind,
+   `scanDecls` collects them from the whole file before any term is read — so order does not matter
+   and both sides of the `---` separator share them, as they already shared the rules — and
+   `userT name pub ts` builds an application whose arity *is* `ts.length`, which is what makes
+   `sig.arity` right by construction and leaves the parser only the check against the declaration.
+
+   **The grammar is ProVerif's.** `fun aenc(bitstring, pkey): bitstring.` is read with the sorts
+   counted and not interpreted, the signature having one sort (§3.1.1's: channels are messages too);
+   `fun aenc/2` is the short form; `fun c` is a constant; a trailing `[private]` makes the symbol
+   private, as it does there. ProVerif's other declarations map onto what the tool already had:
+   `reduc forall …; g(f(x)) = x.` is a `rule` line, and `free s: bitstring [private].` is `n3`,
+   whose infinite supply is what `Kinds.nm_infinite` needs, with `p3` the free **public** constants
+   §3.1.1 asks for and `freeConstsInfinite_sig` provides.
+
+   The arity sitting inside the symbol is the design's one wart: `user "f" 1 true` and
+   `user "f" 2 true` are two symbols under one name. The declaration table is what makes that
+   unobservable — one arity per name, a second declaration that disagrees rejected (`addDecl`), a
+   use at the wrong arity reported with the declared arity rather than read as another symbol
+   (`parseArgs`), and a declared name that one of the fixed namings already claims rejected too
+   (`isReservedToken`: `x3`/`X3`/`w3` are the three kinds of variable, `n3` a name, `p3` a
+   constant), since the printer would otherwise write a symbol the parser reads back as something
+   else.
+
+   `enc/2`, `dec/2` and `f/1` stay **predeclared**, being §3.6's signature and the one every file in
+   `examples/` was written against, so all thirteen examples and all six `#eval` pins answered
+   unchanged. Two new examples exercise the rest: `examples/declared.txt` is asymmetric encryption,
+   which §3.6's three symbols cannot express — the frame publishes `pk(n1)` and `aenc(n2,pk(n1))`,
+   `adec` needs the secret key, and the answer is *unsatisfiable*, now a seventh compile-time pin —
+   and `examples/declared-key.txt` publishes `n1` as well, where `Context-1` learns the declared
+   destructor and the verdict prints the recipe `adec(w1,w2)` with the name the declaration gave it.
+
+   **And it costs nothing.** Carrying the name as a `String` in the symbol puts `String.decEq` in
+   the unifier's and the `Finset`s' hot path, which was the one reason to consider interning the
+   names and keeping a table instead; measured, `handshake` goes 49 s → 48 s and `guessing`
+   123 s → 119 s, so there is nothing to buy. `--stats` lists the declarations, which is the only
+   place `Problem.decls` is read.
+
+   One consequence outside the tool: the success-test encoding chapter 3 adopted on 15 October 2026
+   (`sdecsuccess(senc(x,y,z),y,t) = t`) has ternary symbols, and the note recording it said the tool
+   could not take it as an example. It can now.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
@@ -9933,9 +9994,10 @@ partielles" paragraph explain the encoding and why the observation is unchanged 
 `sdecsuccess` at its head), and the discussion after Definition 2.2 in chapter 2 points to it; the sort tests of the
 names-and-constants remark follow the same encoding (`ispubk(pubk(x),t) = t`, …), so chapter 3 has
 no `= ok` equation left, while chapter 5's `E_senc` keeps its constant on purpose. The
-development is untouched, and the tool's fixed signature (`enc`, `dec`, `f`) has no ternary symbol, so
-the encoding is not among its examples; `t` is a direct argument of the left-hand side, hence a
-proper subterm, which is all the simplified definition asks.
+development is untouched; `t` is a direct argument of the left-hand side, hence a proper subterm,
+which is all the simplified definition asks. The tool could not express the encoding when this was
+written, its signature having no ternary symbol; since finding 185 it can, a `fun` line declaring
+a symbol of any arity.
 
 ## Plan for the rest, and what the encoding should let us cut
 

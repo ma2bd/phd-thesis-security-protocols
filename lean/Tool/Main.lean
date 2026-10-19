@@ -53,14 +53,16 @@ open Preliminaires Specification Procedure Compute
 
 /-! ## Printing -/
 
-/-- A term, as the thesis writes it. -/
+/-- A term, as the thesis writes it — and as the parser reads it back, a declared symbol being
+written with the name its declaration gave it (`Tool.Decl`). -/
 def showTerm : ∀ {τ : sig.Srt}, Term sig var τ → String
   | _, .var x => showVarName x
   | _, .app f _ ts =>
     match f, ts with
-    | .enc, ts => s!"enc({showTerm (ts 0)},{showTerm (ts 1)})"
-    | .dec, ts => s!"dec({showTerm (ts 0)},{showTerm (ts 1)})"
-    | .fn, ts => s!"f({showTerm (ts 0)})"
+    | .user name 0 _, _ => name
+    | .user name (k + 1) _, ts =>
+      name ++ "(" ++
+        String.intercalate "," ((List.finRange (k + 1)).map fun i => showTerm (ts i)) ++ ")"
     | .nm i, _ => s!"n{i}"
     | .pc i, _ => s!"p{i}"
 

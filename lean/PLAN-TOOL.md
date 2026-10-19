@@ -681,10 +681,17 @@ is where this development first put it — see finding 138: the search's one cha
 a phase starts, and a system there is pre-resolved, which already rules the rule out. It stays
 enumerated, sound, and unconsulted.
 
-What the input still does not describe is the symbols. A signature parser would make the
-`Signature` value depend on the input, and then every instance the procedure needs (`Kinds`, the
-decidability of being public, the fresh supply) would have to be built alongside it; that is
-engineering with no proof content, and it is deliberately left for later.
+**And the input describes its symbols too** (19 October 2026, `PLAN-CH4.md`'s finding 185). This
+paragraph used to say that a signature parser would make the `Signature` value depend on the input,
+and every instance the procedure needs (`Kinds`, the decidability of being public, the fresh
+supply) with it, which is engineering with no proof content. The first half is true and the second
+is the wrong conclusion: what the procedure asks of a symbol is that its publicity be **decidable**
+(`headNotPub`), never that the public symbols be **enumerable** — nothing in `Compute/` or
+`Procedure/` ranges over `S.Op` — so the signature need not be small, only large enough to hold
+whatever the input declares. `Op` already was, `nm` and `pc` making it infinite. So `Op.user name ar
+pub` replaces the three fixed function symbols, `sig` stays one value, and a `fun` line is read by
+the *parser* into the symbols it builds terms with: ProVerif's `fun f(t,u): v.` with the sorts read
+for shape only (there is one sort), the short `fun f/2`, and `[private]` as ProVerif means it.
 
 One thing the format gets right that a writer would get wrong. §4.1 asks the three kinds of
 variable — a value's `x`, a constraint's `X`, a parameter `w` — to be **disjoint**, and the
@@ -841,7 +848,7 @@ complete) and that it is a recipe (`recipeTest`). Where the recipe has to be leg
 assumed or decided but proved (`xStdArity_of_stdStar_encodedTest`). On every example, both
 handshakes included, the two decisions come out yes.
 
-Still owed at this layer: a signature parser; and the **backward** half, where "no equation of `Ψ`
+Still owed at this layer: the **backward** half, where "no equation of `Ψ`
 refutes" is inclusion only through `sol_of_canonical_sol`, three of whose hypotheses are still the
 thesis' own assumptions — and which, unlike the forward half, cannot be decided per run, being about
 an arbitrary solution. The verdict for that case says so and claims no more.

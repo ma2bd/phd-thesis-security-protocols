@@ -14,22 +14,35 @@ of which only `c` is a constant, and its names are private. It is the right sign
 specification's own examples and for every pin that only asks whether something *computes*; it is
 the wrong one for a tool whose verdict is about satisfiability. So the tool has its own, which is
 the handshake's together with a countable supply of public constants — and the assumption is a
-**theorem** here (`freeConstsInfinite_tsig`), given only that the input's rewrite rules do not
+**theorem** here (`freeConstsInfinite_sig`), given only that the input's rewrite rules do not
 mention those constants, which is a condition on the input that the parser can see.
+
+**And the input declares its own symbols**, without the signature depending on it. `Tool/Parse.lean`
+used to say that a signature parser would make the `Signature` value a function of the input and
+every instance the procedure needs with it; that is true, and it is also unnecessary. What the
+procedure asks of the symbols is a `Kinds` instance, `DecidableEq` and `DecidablePred Kinds.Pub` —
+it *tests* whether a symbol it is given is public (`headNotPub`, `Compute/Steps.lean`) and never
+**enumerates** the public symbols — so the signature need not be small, only big enough to hold
+whatever the input declares. `Op` already was: `nm` and `pc` make it infinite. So the three function
+symbols `enc`, `dec`, `fn` become one constructor `user name ar pub` carrying a symbol's name, its
+arity and whether it is public, the signature stays this one fixed value, and a declaration in the
+input is read by the *parser* into the symbols it builds terms with. The one wart is that the arity
+sits inside the symbol, so `user "f" 1 true` and `user "f" 2 true` are two symbols with one name;
+the parser's declaration table is what makes that unobservable, by fixing one arity per name
+(`Tool.Decl`, `Tool.scanDecls`).
 -/
 
 namespace Tool
 
 open Preliminaires Specification
 
-/-- The tool's symbols: the handshake's, the names, and a countable supply of public constants. -/
+/-- The tool's symbols: whatever the input declares, the names, and a countable supply of public
+constants. -/
 inductive Op where
-  | /-- Symmetric encryption. -/
-    enc
-  | /-- Decryption. -/
-    dec
-  | /-- A unary function. -/
-    fn
+  | /-- **A declared function symbol**: its name as the input writes it, its arity, and whether it
+    is public — ProVerif's `[private]` makes it not. §3.6's `enc`, `dec` and `f` are the three the
+    tool predeclares (`Tool.predeclared`). -/
+    user (name : String) (ar : ℕ) (pub : Bool)
   | /-- The names, which are private. -/
     nm (i : ℕ)
   | /-- The free public constants §3.1.1 asks for. -/
@@ -41,9 +54,7 @@ inductive Op where
   Srt := Unit
   Op := Op
   arity
-    | .enc => 2
-    | .dec => 2
-    | .fn => 1
+    | .user _ ar _ => ar
     | .nm _ => 0
     | .pc _ => 0
   argSort _ _ := ()
@@ -66,10 +77,12 @@ def IsNm : Op → Prop
   | .nm _ => True
   | _ => False
 
-/-- Everything but the names is public — the public constants included, which is the point. -/
+/-- The names are private and the public constants public; a declared symbol is whichever its
+declaration said, so that ProVerif's `[private]` means what it means there. -/
 def IsPub : Op → Prop
+  | .user _ _ p => p = true
   | .nm _ => False
-  | _ => True
+  | .pc _ => True
 
 instance : Kinds sig where
   Pub := IsPub
@@ -84,32 +97,27 @@ instance : Kinds sig where
 
 instance decidablePub : DecidablePred (Kinds.Pub (S := sig)) := fun f =>
   match f with
+  | .user _ _ p => if h : p = true then isTrue h else isFalse h
   | .nm _ => isFalse (by simp [Kinds.Pub, IsPub])
-  | .enc => isTrue trivial
-  | .dec => isTrue trivial
-  | .fn => isTrue trivial
   | .pc _ => isTrue trivial
 
 
 /-! ## Terms, as the input writes them -/
 
-/-- A vector of two arguments. -/
-def args₂ {f : Op} (a b : Term sig var ()) :
-    (i : Fin (sig.arity f)) → Term sig var (sig.argSort f i) :=
-  fun i => if (i : ℕ) = 0 then a else b
+/-- **A declared symbol applied to its arguments.** The arity is read off the argument list, so
+`sig.arity` is right by construction and the parser's only job is to check that list against the
+declaration (`Tool.parseArgs`). -/
+def userT (name : String) (pub : Bool) (ts : List (Term sig var ())) : Term sig var () :=
+  .app (Op.user name ts.length pub) rfl fun i => ts[(i : ℕ)]
 
-/-- And of one. -/
-def args₁ {f : Op} (a : Term sig var ()) :
-    (i : Fin (sig.arity f)) → Term sig var (sig.argSort f i) := fun _ => a
-
-/-- `enc(a,b)`. -/
-def encT (a b : Term sig var ()) : Term sig var () := .app .enc rfl (args₂ a b)
+/-- `enc(a,b)`, one of the three §3.6 gives and the tool predeclares. -/
+def encT (a b : Term sig var ()) : Term sig var () := userT "enc" true [a, b]
 
 /-- `dec(a,b)`. -/
-def decT (a b : Term sig var ()) : Term sig var () := .app .dec rfl (args₂ a b)
+def decT (a b : Term sig var ()) : Term sig var () := userT "dec" true [a, b]
 
 /-- `f(a)`. -/
-def fT (a : Term sig var ()) : Term sig var () := .app .fn rfl (args₁ a)
+def fT (a : Term sig var ()) : Term sig var () := userT "f" true [a]
 
 /-- The name `nᵢ`. -/
 def nmT (i : ℕ) : Term sig var () := constTerm (f := Op.nm i) rfl rfl

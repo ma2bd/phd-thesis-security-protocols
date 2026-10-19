@@ -172,7 +172,10 @@ def statsMain (args : List String) : IO UInt32 := do
     IO.eprintln s!"input: {e}"
     return 1
   | .ok p =>
+    let syms := String.intercalate ", " (p.decls.map fun d =>
+      s!"{d.name}/{d.ar}" ++ if d.pub then "" else " [private]")
     IO.println s!"input: dag {dagSize (encoded p)}, rules of ℛ {p.rules.length}"
+    IO.println s!"symbols: {syms}"
     for line in statsReport b.phases cap p do
       IO.println line
     return 0

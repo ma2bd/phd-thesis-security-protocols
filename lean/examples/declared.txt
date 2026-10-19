@@ -1,0 +1,18 @@
+# **Declared symbols.** §3.6's signature is `enc`, `dec` and `f`, which the tool predeclares; a
+# `fun` line adds any others, and the shape is ProVerif's — `fun pk(skey): pkey.` with the sorts
+# read for the shape only, the signature having one sort, or the short `fun pk/1`. A trailing
+# `[private]` makes a symbol private, as it does in ProVerif.
+#
+# Here is asymmetric encryption, which the three predeclared symbols cannot express. The frame
+# publishes a public key and a message encrypted under it; the attacker is asked for the plaintext,
+# and cannot have it: `adec` needs the *secret* key, which the frame never publishes, and `pk` is
+# not injective-inverted by any rule. So this is unsatisfiable, and it is the declarations that make
+# the question expressible at all.
+fun pk(skey): pkey.
+fun aenc(bitstring, pkey): bitstring.
+fun adec(bitstring, skey): bitstring.
+rule adec(aenc(x0,pk(x1)),x1) x0
+pub w0 pk(n1)
+pub w1 aenc(n2,pk(n1))
+ded x3
+eq x3 n2
