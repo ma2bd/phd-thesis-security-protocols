@@ -95,11 +95,72 @@ theorem Ctx1.fill_comp {υ ν τ : S.Srt} (C : Ctx1 S α ν τ) (D : Ctx1 S α �
   | here => rfl
   | app f hf i ts C ih => simp only [Ctx1.comp, Ctx1.fill_app, ih]
 
+/-! ## The non-variable subterms of a term, enumerated
+
+`Ctx1.app f hf i ts C` records **all** the arguments and `fill` overrides the `i`-th, so `ts i` is
+dead data: two contexts differing only there fill identically, and there are infinitely many of
+them. No finite list can therefore be complete for *every* `D` with `l = D.fill p`. What is finite,
+and what the overlap analysis actually produces, is the **canonical** context at each position — the
+one whose recorded arguments are the term's own — and `properCtxs` lists exactly those. The
+dichotomy below returns membership in this list rather than the equation `l = D.fill p`, which is
+what keeps the critical pair condition finite in `D`; the equation follows, and the non-variable
+claim with it (`fill_of_mem_properCtxs`).
+-/
+
+/-- **The non-variable subterms of a term, with their contexts.** -/
+def properCtxs : ∀ {τ : S.Srt}, Term S α τ → List ((ν : S.Srt) × Ctx1 S α ν τ × Term S α ν)
+  | _, .var _ => []
+  | τ, .app f hf ts =>
+      ⟨τ, .here, .app f hf ts⟩ ::
+        (List.finRange (S.arity f)).flatMap fun i =>
+          (properCtxs (ts i)).map fun q => ⟨q.1, .app f hf i ts q.2.1, q.2.2⟩
+
+/-- The term itself is the first entry, when it is not a variable. -/
+theorem mem_properCtxs_here {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (j : Fin (S.arity f)) → Term S α (S.argSort f j)) :
+    (⟨τ, .here, .app f hf ts⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν)
+      ∈ properCtxs (Term.app f hf ts) := by
+  rw [properCtxs]
+  exact List.mem_cons_self
+
+/-- And an entry of an argument's list lifts, the context recording the term's own arguments. -/
+theorem mem_properCtxs_app {ν τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+    {ts : (j : Fin (S.arity f)) → Term S α (S.argSort f j)} (i : Fin (S.arity f))
+    {D : Ctx1 S α ν (S.argSort f i)} {p : Term S α ν}
+    (h : (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν (S.argSort f i) × Term S α ν)
+      ∈ properCtxs (ts i)) :
+    (⟨ν, .app f hf i ts D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν)
+      ∈ properCtxs (Term.app f hf ts) := by
+  rw [properCtxs]
+  refine List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨i, List.mem_finRange i, ?_⟩)
+  exact List.mem_map_of_mem h
+
+/-- **What membership says**: the context fills to the term, and the filling is not a variable. -/
+theorem fill_of_mem_properCtxs : ∀ {τ : S.Srt} (l : Term S α τ) {ν : S.Srt}
+    {D : Ctx1 S α ν τ} {p : Term S α ν},
+    (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l →
+      l = D.fill p ∧ ∀ y : α ν, p ≠ Term.var y
+  | _, .var _, _, _, _, h => by simp [properCtxs] at h
+  | τ, .app f hf ts, ν, D, p, h => by
+    rw [properCtxs, List.mem_cons] at h
+    rcases h with h | h
+    · obtain ⟨rfl, hDp⟩ := Sigma.mk.injEq .. ▸ h
+      obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ eq_of_heq hDp
+      exact ⟨rfl, fun y => by simp⟩
+    · obtain ⟨i, -, hi⟩ := List.mem_flatMap.mp h
+      obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hi
+      obtain ⟨rfl, hDp⟩ := Sigma.mk.injEq .. ▸ hqe.symm
+      obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ eq_of_heq hDp
+      obtain ⟨hfill, hvar⟩ := fill_of_mem_properCtxs (ts i) hq
+      refine ⟨?_, hvar⟩
+      rw [Ctx1.fill_app, ← hfill, Function.update_eq_self]
+
 /-! ## A step out of an instance -/
 
 /-- **The overlap dichotomy.** A step out of `lσ` either fires a rule at a non-variable subterm of
-`l` — the proper overlap, where critical pairs live — or happens inside the substitution, and then
-its result rewrites to `lσ'` for a `σ'` that `σ` rewrites to pointwise.
+`l` — the proper overlap, where critical pairs live, reported as **membership in `properCtxs l`**
+so that the condition it feeds stays finite — or happens inside the substitution, and then its
+result rewrites to `lσ'` for a `σ'` that `σ` rewrites to pointwise.
 
 The induction is on the **step**, with the equation `s = lσ` carried along, because casing on a
 `Step` whose source is a compound term is what that equation is for; `l` is then taken apart inside
@@ -109,8 +170,9 @@ theorem Step.subst_cases_aux {R : Rules S α} {τ : S.Srt}
     ∀ (l : Term S α τ) (σ : Subst S α α), s = l.subst σ →
       (∃ (ν : S.Srt) (D : Ctx1 S α ν τ) (p : Term S α ν) (l₂ r₂ : Term S α ν)
           (σ₂ : Subst S α α),
-          l = D.fill p ∧ (∀ y : α ν, p ≠ Term.var y) ∧ (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R ∧
-            p.subst σ = l₂.subst σ₂ ∧ v = (D.subst σ).fill (r₂.subst σ₂))
+          (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l ∧
+            (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R ∧ p.subst σ = l₂.subst σ₂ ∧
+            v = (D.subst σ).fill (r₂.subst σ₂))
       ∨ (∃ σ' : Subst S α α, Relation.ReflTransGen (Step R) v (l.subst σ') ∧
           ∀ (υ : S.Srt) (y : α υ), Relation.ReflTransGen (Step R) (σ υ y) (σ' υ y)) := by
   -- the update of a substitution at one variable is the only thing that wants a decidable
@@ -133,7 +195,7 @@ theorem Step.subst_cases_aux {R : Rules S α} {τ : S.Srt}
           exact .single hstep
         · rw [Subst.updAt_of_ne σ hy]
     | app f hf ts =>
-      exact Or.inl ⟨_, .here, .app f hf ts, l₂, r₂, σ₂, rfl, fun y => by simp, hR,
+      exact Or.inl ⟨_, .here, .app f hf ts, l₂, r₂, σ₂, mem_properCtxs_here hf ts, hR,
         hl.symm, rfl⟩
   | @congr τ f hf ts us i hstep hj ih =>
     intro l σ hl
@@ -157,10 +219,11 @@ theorem Step.subst_cases_aux {R : Rules S α} {τ : S.Srt}
       rw [Term.subst_app] at hl
       cases hl
       rcases ih (ls i) σ rfl with
-        ⟨ν, D, p, l₂, r₂, σ₂, hlsi, hpvar, hR, hpσ, husi⟩ | ⟨σ', hv, hpt⟩
-      · -- a proper overlap one argument down, lifted by one `Ctx1.app`
-        refine Or.inl ⟨ν, .app f hf i ls D, p, l₂, r₂, σ₂, ?_, hpvar, hR, hpσ, ?_⟩
-        · rw [Ctx1.fill_app, ← hlsi, Function.update_eq_self]
+        ⟨ν, D, p, l₂, r₂, σ₂, hmem, hR, hpσ, husi⟩ | ⟨σ', hv, hpt⟩
+      · -- a proper overlap one argument down, lifted by one `Ctx1.app`; the context records the
+        -- term's own arguments, which is what keeps it in the enumeration
+        refine Or.inl ⟨ν, .app f hf i ls D, p, l₂, r₂, σ₂,
+          mem_properCtxs_app hf i hmem, hR, hpσ, ?_⟩
         · rw [Ctx1.subst_app, Ctx1.fill_app, ← husi]
           refine congrArg _ (funext fun j => ?_)
           by_cases hji : j = i
@@ -180,8 +243,9 @@ theorem Step.subst_cases {R : Rules S α} {τ : S.Srt}
     (l : Term S α τ) {σ : Subst S α α} {v : Term S α τ} (h : Step R (l.subst σ) v) :
     (∃ (ν : S.Srt) (D : Ctx1 S α ν τ) (p : Term S α ν) (l₂ r₂ : Term S α ν)
         (σ₂ : Subst S α α),
-        l = D.fill p ∧ (∀ y : α ν, p ≠ Term.var y) ∧ (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R ∧
-          p.subst σ = l₂.subst σ₂ ∧ v = (D.subst σ).fill (r₂.subst σ₂))
+        (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l ∧
+          (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R ∧ p.subst σ = l₂.subst σ₂ ∧
+          v = (D.subst σ).fill (r₂.subst σ₂))
     ∨ (∃ σ' : Subst S α α, Relation.ReflTransGen (Step R) v (l.subst σ') ∧
         ∀ (υ : S.Srt) (y : α υ), Relation.ReflTransGen (Step R) (σ υ y) (σ' υ y)) :=
   h.subst_cases_aux l σ rfl
@@ -207,9 +271,10 @@ theorem Joinable.of_subst_overlap {R : Rules S α} {τ : S.Srt} {l r : Term S α
 With the variable overlap closed unconditionally, local confluence reduces to the peaks a **proper**
 overlap produces: a non-variable subterm `p` of one left-hand side, sitting at a context `D` of it,
 whose instance is also an instance of another left-hand side. `CriticalPairsJoinable` is that
-condition stated semantically — over *all* common instances. Stage C replaces the quantifier by the
-finitely many most general ones, which is what makes it a test: a common instance factors through
-the mgu of `p` and `l₂`, so joinability at the mgu gives joinability at every instance.
+condition stated semantically — over the finitely many contexts `properCtxs` lists, and over *all*
+common instances. Stage C replaces the second quantifier by the finitely many most general ones,
+which is what makes it a test: a common instance factors through the mgu of `p` and `l₂`, so
+joinability at the mgu gives joinability at every instance.
 -/
 
 /-- **The peaks a proper overlap produces are joinable.** -/
@@ -217,7 +282,8 @@ def CriticalPairsJoinable (R : Rules S α) : Prop :=
   ∀ (ν τ : S.Srt) (D : Ctx1 S α ν τ) (p : Term S α ν) (l₁ r₁ : Term S α τ)
     (l₂ r₂ : Term S α ν) (σ σ₂ : Subst S α α),
     (⟨τ, l₁, r₁⟩ : Rule S α) ∈ R → (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R →
-    l₁ = D.fill p → (∀ y : α ν, p ≠ Term.var y) → p.subst σ = l₂.subst σ₂ →
+    (⟨ν, D, p⟩ : (ν : S.Srt) × Ctx1 S α ν τ × Term S α ν) ∈ properCtxs l₁ →
+    p.subst σ = l₂.subst σ₂ →
     ARS.Joinable (Step R) (r₁.subst σ) ((D.subst σ).fill (r₂.subst σ₂))
 
 /-- **A peak whose first step is a rule at the root is joinable**, given the critical pairs: the
@@ -228,8 +294,8 @@ theorem Joinable.of_root {R : Rules S α}
     (hR : (⟨τ, l, r⟩ : Rule S α) ∈ R) {σ : Subst S α α} {v : Term S α τ}
     (h : Step R (l.subst σ) v) : ARS.Joinable (Step R) (r.subst σ) v := by
   rcases h.subst_cases l with
-    ⟨ν, D, p, l₂, r₂, σ₂, hl, hpvar, hR₂, hpσ, hv⟩ | ⟨σ', hv, hpt⟩
-  · exact hv ▸ hcp ν τ D p l r l₂ r₂ σ σ₂ hR hR₂ hl hpvar hpσ
+    ⟨ν, D, p, l₂, r₂, σ₂, hmem, hR₂, hpσ, hv⟩ | ⟨σ', hv, hpt⟩
+  · exact hv ▸ hcp ν τ D p l r l₂ r₂ σ σ₂ hR hR₂ hmem hpσ
   · exact Joinable.of_subst_overlap hR hv hpt
 
 /-! ## Local confluence
@@ -330,8 +396,9 @@ theorem Joinable.criticalPeak {R : Rules S α} {ν τ : S.Srt} (D : Ctx1 S α ν
 /-- **And so a confluent system's proper overlaps join.** -/
 theorem criticalPairsJoinable_of_confluent {R : Rules S α} (hconf : Confluent R) :
     CriticalPairsJoinable R := by
-  intro ν τ D p l₁ r₁ l₂ r₂ σ σ₂ hR₁ hR₂ hl₁ _hpvar hpσ
-  obtain ⟨h₁, h₂⟩ := Joinable.criticalPeak D hR₁ hR₂ hl₁ hpσ
+  intro ν τ D p l₁ r₁ l₂ r₂ σ σ₂ hR₁ hR₂ hmem hpσ
+  obtain ⟨h₁, h₂⟩ :=
+    Joinable.criticalPeak D hR₁ hR₂ (fill_of_mem_properCtxs l₁ hmem).1 hpσ
   exact hconf τ _ _ _ (.single h₁) (.single h₂)
 
 /-- **Confluence, decided by the proper overlaps** — the critical pair lemma at a system with the

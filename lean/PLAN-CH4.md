@@ -10155,6 +10155,47 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    because it is what the test will *report*: on every rule set in `examples/` there are no proper
    overlaps at all, so the test will answer by finding the enumeration empty.
 
+190. **The critical pair condition is made finite in the context, by a dead slot in `Ctx1`.**
+   Preparing stage C turned up a design problem in finding 187's encoding, and the fix is worth
+   recording because the obvious reading of it is wrong. `Ctx1.app f hf i ts C` records **all** the
+   arguments and `fill` overrides the `i`-th, so `ts i` is **dead data**: two contexts differing
+   only there fill identically, and there are infinitely many of them. So no finite list of contexts
+   can be complete for `CriticalPairsJoinable` as finding 189 stated it, quantifying over *every*
+   `D` with `l₁ = D.fill p` — and a test over a finite enumeration would not have proved the
+   condition.
+
+   What *is* finite, and what the overlap analysis actually produces, is the **canonical**
+   context at
+   each position, the one whose recorded arguments are the term's own. `properCtxs` lists exactly
+   those, and the fix is to **fold membership in that list into the dichotomy** rather than to
+   transfer joinability between fill-equivalent contexts afterwards: `Step.subst_cases` already
+   builds its context from the term's own arguments — `.app f hf i ls D` with `ls` the arguments of
+   `l` — so the membership is available in the same induction where canonicity is evident, one
+   obligation per case (`mem_properCtxs_here`, `mem_properCtxs_app`).
+
+   So `CriticalPairsJoinable` now carries `⟨ν, D, p⟩ ∈ properCtxs l₁` in place of `l₁ = D.fill p`
+   and the non-variable claim, both of which follow from it (`fill_of_mem_properCtxs`). Two things
+   fall out, and they point the same way: the condition is **finite in `D`**, which is what stage C
+   needs, and it is a **weaker** hypothesis, so `locallyConfluent_of_criticalPairsJoinable` became a
+   stronger theorem for free. The converse direction keeps working, membership giving the equation
+   `Joinable.criticalPeak` asks for. `confluent_iff_criticalPairsJoinable` is unchanged in
+   statement.
+
+   The alternative was to remove the dead slot at the source, storing the arguments as
+   `∀ j, j ≠ i → …`. That is the cleaner data type and it was rejected on cost: `fill` would carry a
+   dependent `if` with a cast, and every proof in `Position.lean` and `Overlap.lean` is written
+   against the current definition — including the one place the dead slot is actually *useful*,
+   `Ctx1.fill_app`'s `Function.update`, which is what lets `Step.congr`'s side condition and
+   `Function.update_eq_self` discharge the two equalities of `Step.exists_ctx`.
+
+   **And one trap avoided in the same reading.** `convDec` (`Compute/Rewrite.lean`) decides
+   convertibility by comparing normal forms, and `convDec_eq_true` asks `Confluent R.toRules` — so
+   it cannot be used to decide confluence, which is circular. It is not needed: `normalise` reaches
+   a normal form with no confluence at all (`normalise_normalFormOf`), so equal normal forms imply
+   joinable, which is the direction the test's **soundness** wants; and for **completeness**
+   confluence is the hypothesis, so `conv_iff_normalise_eq` applies and joinable critical pairs have
+   equal normal forms. Both directions go through, neither through `convDec`.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
