@@ -1947,9 +1947,10 @@ rules is established rule by rule below, and needs no order among them either.
     the systems saturated by the rules of higher priority;
   \item for every $1 \leq i < j \leq n$, $\Sigma_i \not\geq
     \Sigma_j$ (\emph{stopping condition});
-  \item during the derivation, the rule {\Discard{}} is applied by
-    preference to the environment rules $M \ded t$ most recently
-    added to the system.
+  \item when the main rule applied is \Contextb{1} and the environment rule
+    it adds ---~whose recipe is not a variable~--- is still eliminable by
+    \Discard{} once the pre-resolution rules are saturated, the first
+    \Discard{} step that follows removes that rule.
   \end{enumerate}
 
   More generally, a sequence of transformations \emph{respects the
@@ -1962,26 +1963,25 @@ rules is established rule by rule below, and needs no order among them either.
 \end{defn}
 
 The last item~(3) turns out to be technically necessary for the termination
-of the rules in general. Formally, this condition is stated
-for instance by regarding $\Phi$ as a set equipped with a strict
-total order $<_\Phi$ representing the order in which the rules in
-$\Phi$ were created. For simplicity we treat this order
-implicitly in the remainder of the proof.% \footnote{Cette propriété est utilisée
-% seulement dans l'argument de terminaison.}
-We use it in the following form (proof of
-lemma~\ref{lem:term_princ}): when the phase of applications of
-\Discard{} that follows a main rule \Contextb{1} removes the
-environment rule added by the latter, it begins there. This
-condition is realisable: a rule eliminable by \Discard{} at some
-point in the phase was already eliminable at the beginning of it (a step of
-\Discard{} only removes rules, and
-lemma~\ref{lem:inv_deduc_local} replays by a smaller recipe
-any derivation lost in this way), so that it suffices to treat
-first the most recent rule among those eliminable at the
-beginning of the phase. Note that eliminability is not preserved
-during the phase: two rules $M \ded t$ and $M_2 \ded t$ with the same
-right-hand side may each be the witness for the other, and removing
-one makes the other non-eliminable.
+of the rules in general, and it is stated above in the only form the
+proofs use (proof of lemma~\ref{lem:term_princ}). It names the rule a
+\Contextb{1} step adds, which that step itself identifies ---~by the
+position at which it inserts it~--- so that $\Phi$ needs to record nothing
+about the order in which its rules were created.
+%
+The condition is realisable, because a rule eliminable by \Discard{} at some
+point in the run was already eliminable at the beginning of it: a step of
+\Discard{} only removes rules, and lemma~\ref{lem:inv_deduc_local} replays
+by a smaller recipe any derivation lost in this way.
+%
+It has to be imposed on the \emph{first} step of the run, and not merely
+somewhere along it, because eliminability is \emph{not} preserved as the run
+proceeds: two rules $M \ded t$ and $M_2 \ded t$ with the same right-hand side
+may each be the witness for the other, and removing one makes the other
+non-eliminable. And it is asked only of a rule whose recipe is not a
+variable, which is what the completeness of \Discard{} needs of the step
+(lemma~\ref{lem:comp_discard}) and which the rule a \Contextb{1} step adds
+always satisfies, so that nothing is lost where the condition applies.
 
 % ** utile ? M-a-j ?
 % Initialement, \emph{i.e.} dans un système de contraintes initial
@@ -7584,7 +7584,7 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   is therefore not saturated for the priority rules, and the next
   transition of the derivation is a \Discard{} step ($\Sigma_2$
   being pre-resolved). By definition of standard derivations
-  (item~(3), the added rule being the most recent), this step
+  (item~(3), which names the added rule), this step
   removes the rule $M'\sigma_2 \ded r\sigma_2$ and leads to the system
   \[\Sigma_2' = \Phi\sigma_2;\,\Psi_2 \cup \{N \qded
   M'\sigma_2\};\,\calC_2;\,\calN_2;\,\sigma_2\] for some

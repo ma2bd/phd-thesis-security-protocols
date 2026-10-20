@@ -560,9 +560,11 @@ theorem XDiscardable.toStep {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : 
     XDiscardStep (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂) :=
   .mk h.1 h.2.1 h.2.2
 
-/-- **Clause (3) of a standard derivation, read at one cut** (procedure.tex:1752–1754: "la règle
-`Discard` est appliquée en priorité aux règles d'environnement les plus récemment ajoutées au
-système"). A `Discard` run from `Δ` respects the clause at the cut `k` when, if the rule standing at
+/-- **Clause (3) of a standard derivation, read at one cut** (procedure.tex:1950–1953). The clause
+now names the rule a `Context-1` step adds, by the position at which the step inserts it, which is
+what this cut is — the thesis used to ask instead that `Discard` prefer "the environment rules most
+recently added", and carried a creation order on `Φ` to say it.
+A `Discard` run from `Δ` respects the clause at the cut `k` when, if the rule standing at
 `k` — the `k`-th **frame** item, the frame items being those no pre-resolution rule creates or
 removes (`XItem.isFrame`) — has a recipe that is not a variable and `Discard` can remove it,
 the run removes it **first**, by some recipe, and goes on from there. Nothing is asked when no rule
