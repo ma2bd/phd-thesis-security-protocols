@@ -64,7 +64,17 @@ The test is what makes the second question an instance of the first: appending `
 systems turns "the solution sets are included" into a question about one system, which is why the
 tool runs the same search in both modes.
 
-# The bridge
+# From chapter 3's systems to chapter 4's
+
+The two chapters do not work on the same object. Chapter 3 asks its questions about a constraint
+system `Σ = Φ; 𝒞` — a frame and some constraints. Chapter 4's rules act on an _extended_ system,
+which carries more: the environment rules the frame's values are published by, the records of the
+substitution built so far, the normalisation conditions, and the equations a derivation collects.
+
+So the procedure never runs on the system a question is asked about — it runs on an encoding of it,
+and what a verdict means depends on that encoding being faithful. Below are the encoding and the
+two facts that make it so: the encoded system is well formed, and it is satisfiable exactly when
+the original is.
 
 {docstring ofItem}
 

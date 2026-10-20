@@ -53,6 +53,10 @@ reorders a `pub` item, so no rule changes the arity of a constraint it keeps.
 
 {docstring XRecordOk}
 
-# The bundle §4.5 reads the measure under
+# The four conditions §4.5 reads the measure under
+
+Not every invariant above is needed to read the termination measure. Four of them are, and those
+four are about the system alone rather than about a step — which is what lets a step carry them
+with no hypothesis of its own.
 
 {docstring XSysOk}

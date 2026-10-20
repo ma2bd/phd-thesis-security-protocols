@@ -39,7 +39,7 @@ The two differ in the rule set the derivation is read over. §4.1's rules each a
 instance* of a rule of `ℛ`, so the set a step's membership premise is read in is the renaming
 closure, over which §4.1's renaming convention is a theorem rather than a hypothesis.
 
-# The two together
+# Soundness and completeness together
 
 {docstring sol_iff_exists_resolved}
 

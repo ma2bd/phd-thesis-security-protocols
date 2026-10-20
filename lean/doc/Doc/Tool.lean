@@ -73,7 +73,7 @@ equation of `Ψ` that fails in the *second* system's frame.
 
 {docstring equivFind?}
 
-# What the tool decides rather than assumes
+# The witness' recipe, decided rather than assumed
 
 `prop:syst_resolus`(2)'s forward half has sixteen hypotheses. Fifteen come from the construction of
 the question. The sixteenth is a condition on the recipe the witness puts on the `λ` side, and it
