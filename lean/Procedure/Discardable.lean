@@ -5,7 +5,7 @@ import Procedure.TotStrat
 /-!
 # The rule a `Context-1` step adds is discardable at the phase's end
 
-`lem:term_princ`'s `Context-1` case (procedure.tex:7183–7217) spends clause (3) of the thesis'
+`lem:term_princ`'s `Context-1` case (procedure.tex:7404–7742) spends clause (3) of the thesis'
 standard derivations at the pre-resolved system `Δ` the phase reaches: the rule `A = M'ρ ▷ u` the
 step added, standing at the block's cut, must be discardable there once the first three components
 of the measure have not moved. The thesis claims this under §4.1's convention on the unifier, which
