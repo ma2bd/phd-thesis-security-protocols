@@ -1,0 +1,58 @@
+import Tool.Sig
+import Compute.Confluence
+import Compute.LevelTest
+
+/-!
+# Confluence of the input's rules, decided
+
+`Compute/Confluence.lean` leaves one thing to the signature: the **freshening**, a renaming of the
+second rule's variables clear of the first's. A general variable supply has no canonical one; this
+one does, the variables being `ℕ`, so the renaming is a shift and its undoing is a subtraction
+(`PLAN-CH4.md`, findings 186–193).
+
+With it, `Confluent (RuleList.toRules R₀)` — the hypothesis the tool's four verdicts carried from
+the start — is a `Bool`.
+-/
+
+namespace Tool
+
+open Preliminaires Specification Compute
+
+/-- **The tool's fresh copy of a rule**: every variable shifted above those of the first rule, which
+is what `Apart.avoid` asks, with subtraction undoing the shift. -/
+def freshening : Freshening sig var where
+  ren := fun _ _ l₁ _ _ x => x + ((l₁.varFinset.sup fun q => q.2) + 1)
+  undo := fun _ _ l₁ _ _ x => x - ((l₁.varFinset.sup fun q => q.2) + 1)
+
+/-- **And it is a usable one.** `undo` is `Nat.add_sub_cancel`; `avoid` is that a shifted variable
+exceeds every variable of `l₁`, the shift being one more than their supremum. -/
+theorem freshening_ok : (freshening : Freshening sig var).Ok := by
+  intro τ ν l₁ l₂
+  refine ⟨fun q _ => by simp [freshening], fun q _ hmem => ?_⟩
+  simp only [freshening] at hmem
+  have hle := Finset.le_sup (f := fun z : Sigma var => z.2) hmem
+  simp only at hle
+  omega
+
+/-- **Confluence of the input's rules, decided**, after the subterm property — which is what makes
+`normalise` available to the test in the first place, and which the tool decides separately
+(`subtermPropertyTest`). The hypothesis is the *proposition* and not its test, so that the
+statements carrying it can take either; two proofs of it give the same `Bool`. -/
+def confluenceTest (R₀ : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules R₀)) :
+    Bool :=
+  confluentTest R₀ hsub freshening
+
+/-- **And a positive answer is confluence.** -/
+theorem confluent_of_confluenceTest {R₀ : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules R₀)} (h : confluenceTest R₀ hsub = true) :
+    Confluent (RuleList.toRules R₀) :=
+  confluent_of_confluentTest freshening_ok h
+
+/-- The two tests the rules must pass, as a message: what `verdict` reports when either fails. -/
+def rulesReport (R₀ : List (Rule sig var)) : String :=
+  if hsub : subtermPropertyTest R₀ = true then
+    if confluenceTest R₀ (subtermProperty_of_test hsub) then "the rules are subterm-convergent"
+    else "the rules have the subterm property but a critical pair of theirs does not join"
+  else "the rules lack the subterm property"
+
+end Tool

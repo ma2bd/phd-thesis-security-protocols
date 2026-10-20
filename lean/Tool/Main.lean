@@ -30,10 +30,12 @@ and then the verdict is one of two:
   (`Tool.not_sol_of_decideTool_unsat`): a solution would give an enumerated standard derivation
   to a resolved system (Proposition 4.30 at the enumerators' data, `Compute.exists_resolved_enum`),
   and the pruning loses none — `lem:comp_std` at the search (`Compute.decideSys_unsat`,
-  `Compute/Prune.lean`) — *conditionally on the one hypothesis about `ℛ` that no tool checks*,
-  namely that it is confluent. Termination follows from the subterm property, which is tested, and
-  so do the two conditions on the rules' shape — no rule whose left side is a variable, none
-  inventing a variable — which are therefore not assumed.
+  `Compute/Prune.lean`) — and **unconditionally**, since 19 October 2026. Confluence was the last
+  hypothesis about `ℛ` that the tool assumed rather than decided, and `confluenceTest` decides it
+  (`Tool.confluent_of_confluenceTest`): termination follows from the subterm property, so
+  convergence is local confluence, which the critical pairs decide at one unification per overlap.
+  Termination, and the two conditions on the rules' shape — no rule whose left side is a variable,
+  none inventing a variable — follow from the subterm property too, and are not assumed either.
 
 There is no third verdict. The `Context-1` phases used to leave one (`stuck`) where §4.5's
 termination argument asked, with the measure's first three components unmoved, that the rule the
@@ -138,7 +140,7 @@ def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem
       | none => "\nand its canonical solution does not solve the other system") ++
     "\nSo that system is not included in the other, and the two are not S-equivalent " ++
     "(Tool.exists_sol_not_sol_of_includeFind, Tool.not_sEquiv_of_decideEquiv). What is left " ++
-    "assumed of ℛ is that it is confluent and that its rules mention no symbol free for the " ++
+    "assumed of ℛ is that its rules mention no symbol free for the " ++
     "theory; the conditions on their shape follow from the subterm property, which is checked"
 
 /-- **The second verdict**: the inclusion test of `Tool/Include.lean`, run **both ways**
@@ -155,7 +157,11 @@ def inclusionVerdict (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hwf₂ : sysWFTest p.other = true then
       if hsub : subtermPropertyTest p.rules = true then
-        if shapeTest p.system p.other then
+        if ¬ confluenceTest p.rules (subtermProperty_of_test hsub) then
+          "the rewrite rules have the subterm property but are not confluent: a critical " ++
+            "pair of theirs does not join, which `confluenceTest` decides by the critical " ++
+            "pairs (Tool.confluent_of_confluenceTest)"
+        else if shapeTest p.system p.other then
           if positiveTest p.system && positiveTest p.other then
             match (inclFail? p.rules p.system p.other hwf hsub).map (fun z => (false, z)) with
             | some z => failMessage z
@@ -171,7 +177,7 @@ def inclusionVerdict (p : Problem) : String :=
                   "shape follow from the subterm property, which is checked " ++
                   "(Preliminaires.lhs_ne_var_of_subtermProperty, " ++
                   "Preliminaires.rhs_varFinset_subset_of_subtermProperty), so what is left " ++
-                  "assumed of ℛ is that it is confluent"
+                  "assumed of ℛ is nothing at all"
           else
             "The inclusion test asks both systems to be positive — no disequality — which " ++
               "is where the backward half spends positivity, and one of them is not"
@@ -206,13 +212,19 @@ def verdict (p : Problem) : String :=
           "invents those for the variables a derivation leaves unconstrained and needs them " ++
           "free for the theory, which asks that no rule name them; `noPcTest` decides it " ++
           "(Tool.noPc_of_test)"
+      else if ¬ confluenceTest p.rules (subtermProperty_of_test hsub) then
+        "the rewrite rules have the subterm property but are not confluent: a critical pair " ++
+          "of theirs does not join. Termination follows from the subterm property " ++
+          "(Proposition 2.8) and confluence is then decided by the critical pairs, one " ++
+          "unification per overlap (Tool.confluent_of_confluenceTest, over " ++
+          "Preliminaires.confluent_of_overlapJoinable)"
       else
       match decideTool p.rules p.system hwf hsub with
       | .found Λ =>
         "satisfiable — the system is well formed and has a solution " ++
-          "(Tool.sol_of_decideTool, assuming only that ℛ is confluent and that its rules " ++
-          "mention no symbol free for the theory), and a standard derivation from its " ++
-          "encoding reaches this resolved system:\n" ++
+          "(Tool.sol_of_decideTool, assuming only that ℛ's rules mention no symbol free " ++
+          "for the theory), and a standard derivation from its encoding reaches this " ++
+          "resolved system:\n" ++
           showSystem Λ ++
           (if h : kindsTest Λ = true then
             "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n" ++

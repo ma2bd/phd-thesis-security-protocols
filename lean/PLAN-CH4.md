@@ -10332,6 +10332,47 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    verdict contracts and `verdict` reports the test. After that the only hypothesis the tool assumes
    is the free-symbol condition, which no syntactic test can see (finding 186).
 
+194. **Confluence is decided at the tool, and the last hypothesis is gone.** Stages A to D are
+   spent: `Tool/Confluence.lean` supplies the one thing `Compute/Confluence.lean` left to the
+   signature — the freshening, which the natural-number variables make canonical: shift every
+   variable by one more than `l₁.varFinset.sup (·.2)`, undo with subtraction. `Apart.undo` is
+   `Nat.add_sub_cancel` and `Apart.avoid` is `Finset.le_sup` and `omega`, so `freshening_ok` is
+   four lines. Then `confluenceTest R₀ hsub` is a `Bool` and `confluent_of_confluenceTest` is
+   confluence.
+
+   **Eight statements take the test in place of `Confluent`**: `sol_of_decideTool`,
+   `canonSol_spec_decideTool`, `small_sol_of_decideTool`, `not_sol_of_decideTool_unsat`,
+   `exists_small_sol_of_sol`, `exists_small_sol_of_sol_poly`, `sEquiv_of_decideEquiv` and
+   `not_sEquiv_of_decideEquiv`. Not all 47 `hconf : Confluent …` in `Tool/`: the other 39 are
+   *lemmas*, which use confluence semantically and pass it to `Compute`/`Procedure`, and putting a
+   Boolean test on them would be noise. Finding 186 drew that line for `hpc` and it is the right
+   one — the contracts are where the accounting is read. So the decision's negative verdict reads
+
+       not_sol_of_decideTool_unsat : … {hwf} {hsub}, confluenceTest R₀ ⋯ = true →
+         decideTool R₀ Γ₀ hwf hsub = .unsat → ¬ ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ
+
+   — every hypothesis a decidable test — and the positive S-equivalence verdict's message now says
+   that what is left assumed of `ℛ` is **nothing at all**. Soundness keeps one thing, the
+   free-symbol condition, which quantifies over the equational theory and which no syntactic test
+   can see.
+
+   **The validation is the part worth keeping.** The whole chain — positions, dichotomy, critical
+   pair lemma, mgu transfer, renaming, computation — is a lot of machinery to get wrong silently, so
+   it was run before the contracts were touched. Every rule set in `examples/` passes, and
+   `guessing.txt` is **not** a vacuous pass: `enc(x0,x1)` inside `dec(enc(x0,x1),x1)` genuinely
+   unifies with `enc(dec(x2,x3),x3)`, and the critical pair comes out `dec(x2,x3)` on both sides.
+   And the test says *no* where it should: two rules rewriting `g(g(x))` to `g(x)` and to `x` have
+   the subterm property, terminate, and are not confluent, their root critical pair being two
+   distinct normal forms. That is `examples/nonconfluent.txt`, the sixteenth example and the one
+   verdict the tool could not give before. Timing is unchanged, `handshake` 48 s and `guessing`
+   120 s — the test runs once per input, over the rules alone.
+
+   **What is left of the tool's assumptions is one semantic condition**, `hRfree`. The accounting
+   finding 186 tabulated now reads: well-formedness, the subterm property, no public constant in a
+   rule and **confluence** decided; termination and the two shape conditions not asked, following
+   from the subterm property; and `hRfree` assumed, by soundness only. The open question there is
+   not a test but whether something weaker suffices for §4.1.1's construction.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

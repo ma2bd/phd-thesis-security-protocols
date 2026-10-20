@@ -28,7 +28,7 @@ namespace Tool
 
 -- **An initial system, as the thesis writes one**: `Constrain` solves the equality and
 -- `Project` meets the constraint with the frame's own parameter.
-/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming only that ℛ is confluent and that its rules mention no symbol free for the theory), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  σ     X5 ↦ w0\n  norm  n1 ∈ 𝒩\n  σ     x1 ↦ n1\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X5 ↦ w0\n  x1 ↦ n1" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming only that ℛ's rules mention no symbol free for the theory), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  σ     X5 ↦ w0\n  norm  n1 ∈ 𝒩\n  σ     x1 ↦ n1\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X5 ↦ w0\n  x1 ↦ n1" -/
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\nded x1\neq x1 n1" with
   | .error e => e
@@ -36,7 +36,7 @@ namespace Tool
 
 -- **Two constraints and an equality whose values unify**: one `Constrain` step, and the two
 -- constraints it leaves are met out of the frame.
-/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming only that ℛ is confluent and that its rules mention no symbol free for the theory), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     X6 ↦ w1\n  σ     X7 ↦ w0\n  norm  enc(n2,n1) ∈ 𝒩\n  σ     x1 ↦ n1\n  σ     x0 ↦ n2\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X6 ↦ w1\n  X7 ↦ w0\n  x1 ↦ n1\n  x0 ↦ n2" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming only that ℛ's rules mention no symbol free for the theory), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     X6 ↦ w1\n  σ     X7 ↦ w0\n  norm  enc(n2,n1) ∈ 𝒩\n  σ     x1 ↦ n1\n  σ     x0 ↦ n2\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X6 ↦ w1\n  X7 ↦ w0\n  x1 ↦ n1\n  x0 ↦ n2" -/
 #guard_msgs in
 #eval match parseProblem
     ("fun enc/2\npub w0 n1\npub w1 n2\n" ++
@@ -47,7 +47,7 @@ namespace Tool
 -- **The encryption of two published names**: `Imitate` applies the public symbol and `Project`
 -- meets the two constraints it leaves. The names `Imitate` mints come from the supply above the
 -- reserved block (`Tool.reserved`), which is why they read `x9`, `X9` rather than `w7`, `x8`.
-/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming only that ℛ is confluent and that its rules mention no symbol free for the theory), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     x9 ↦ w0\n  σ     X9 ↦ w1\n  σ     X7 ↦ enc(w0,w1)\n  norm  enc(n1,n2) ∈ 𝒩\n  σ     x1 ↦ enc(n1,n2)\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  x9 ↦ w0\n  X9 ↦ w1\n  X7 ↦ enc(w0,w1)\n  x1 ↦ enc(n1,n2)" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming only that ℛ's rules mention no symbol free for the theory), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     x9 ↦ w0\n  σ     X9 ↦ w1\n  σ     X7 ↦ enc(w0,w1)\n  norm  enc(n1,n2) ∈ 𝒩\n  σ     x1 ↦ enc(n1,n2)\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  x9 ↦ w0\n  X9 ↦ w1\n  X7 ↦ enc(w0,w1)\n  x1 ↦ enc(n1,n2)" -/
 #guard_msgs in
 #eval match parseProblem
     "fun enc/2\npub w0 n1\npub w1 n2\nded x1\neq x1 enc(n1,n2)" with
@@ -56,7 +56,7 @@ namespace Tool
 
 -- **A free public constant**, which the attacker can always build: `Imitate` alone, with no rule
 -- of the frame — and this is what §4.1.1's construction spends.
-/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming only that ℛ is confluent and that its rules mention no symbol free for the theory), and a standard derivation from its encoding reaches this resolved system:\n  σ     X5 ↦ p7\n  norm  p7 ∈ 𝒩\n  σ     x1 ↦ p7\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X5 ↦ p7\n  x1 ↦ p7" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming only that ℛ's rules mention no symbol free for the theory), and a standard derivation from its encoding reaches this resolved system:\n  σ     X5 ↦ p7\n  norm  p7 ∈ 𝒩\n  σ     x1 ↦ p7\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X5 ↦ p7\n  x1 ↦ p7" -/
 #guard_msgs in
 #eval match parseProblem "ded x1\neq x1 p7" with
   | .error e => e
@@ -129,9 +129,8 @@ added back to it breaks this pin. -/
 /--
 info: @not_sol_of_decideTool_unsat : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ :
 Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
-Compute.subtermPropertyTest R₀ = true}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
-decideTool R₀ Γ₀ hwf hsub = Compute.Verdict.unsat → ¬∃ θ, Specification.Sol
-(Compute.RuleList.toRules R₀) Γ₀ θ
+Compute.subtermPropertyTest R₀ = true}, confluenceTest R₀ ⋯ = true → decideTool R₀ Γ₀ hwf hsub =
+Compute.Verdict.unsat → ¬∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ
 -/
 #guard_msgs (whitespace := lax) in
 #check @not_sol_of_decideTool_unsat
@@ -254,29 +253,29 @@ R₀.toRules).ncard) + σ)) * (Procedure.xStRules R₀.toRules).ncard + V.ncard
 /--
 info: @exists_small_sol_of_sol : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ :
 Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
-Compute.subtermPropertyTest R₀ = true} {B σ P Q : ℕ}, Preliminaires.Confluent
-(Compute.RuleList.toRules R₀) → noPcTest R₀ = true → (∀ p ∈ R₀, ∀ (f : sig.Op),
-Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
-(Compute.RuleList.toRules R₀) f) → (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
-((Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + 2 * Procedure.xNarr
-(Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default) * (Procedure.nPars
-(Procedure.ofCSystemW (Wof Γ₀) Γ₀) + 1) ≤ B → Procedure.xNarr (Compute.RuleList.toRules R₀)
-(Procedure.ofCSystemW (Wof Γ₀) Γ₀) default + Procedure.cCount (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
-Procedure.xLevelSum (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
-Procedure.xNarr (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default * B ≤ σ →
-(Procedure.xKnowSize (Procedure.ofCSystemW (Wof Γ₀) Γ₀) + σ + 1) * (Procedure.xStRules
-(Compute.RuleList.toRules R₀)).ncard ≤ P → Procedure.xNres (Procedure.ofCSystemW (Wof Γ₀) Γ₀) +
-((σ + 1) * P + σ) * (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + (Procedure.xStRules
-(Compute.RuleList.toRules R₀)).ncard ≤ Q → ∃ rc lv, Procedure.RcOk rc (Procedure.ofCSystem Γ₀) ∧
-Procedure.XSatBy (Compute.RuleList.toRules R₀) (Preliminaires.renClosureInj
-(Compute.RuleList.toRules R₀)) true rc lv (Procedure.ofCSystem Γ₀) ∧ (∀ (f : sig.Op), (∃ τ x i,
-Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f (Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈
-Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f rule.rhs) ∨
-Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ ∀ (V : Set (Sigma var)), V.Finite →
-(Procedure.xLvSt lv V default).ncard ≤ (Procedure.xStSys (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
-default).ncard + (Procedure.xNarr (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
-default + ((σ + 1) * (P + Q + P * (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard) + σ))
-* (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + V.ncard
+Compute.subtermPropertyTest R₀ = true} {B σ P Q : ℕ}, confluenceTest R₀ ⋯ = true → noPcTest R₀ =
+true → (∀ p ∈ R₀, ∀ (f : sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs →
+¬Preliminaires.FreeSem (Compute.RuleList.toRules R₀) f) → (∃ θ, Specification.Sol
+(Compute.RuleList.toRules R₀) Γ₀ θ) → ((Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard +
+2 * Procedure.xNarr (Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default) *
+(Procedure.nPars (Procedure.ofCSystemW (Wof Γ₀) Γ₀) + 1) ≤ B → Procedure.xNarr
+(Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default + Procedure.cCount
+(Procedure.ofCSystemW (Wof Γ₀) Γ₀) + Procedure.xLevelSum (Compute.RuleList.toRules R₀)
+(Procedure.ofCSystemW (Wof Γ₀) Γ₀) + Procedure.xNarr (Compute.RuleList.toRules R₀)
+(Procedure.ofCSystemW (Wof Γ₀) Γ₀) default * B ≤ σ → (Procedure.xKnowSize (Procedure.ofCSystemW
+(Wof Γ₀) Γ₀) + σ + 1) * (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard ≤ P →
+Procedure.xNres (Procedure.ofCSystemW (Wof Γ₀) Γ₀) + ((σ + 1) * P + σ) * (Procedure.xStRules
+(Compute.RuleList.toRules R₀)).ncard + (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard ≤
+Q → ∃ rc lv, Procedure.RcOk rc (Procedure.ofCSystem Γ₀) ∧ Procedure.XSatBy
+(Compute.RuleList.toRules R₀) (Preliminaires.renClosureInj (Compute.RuleList.toRules R₀)) true rc
+lv (Procedure.ofCSystem Γ₀) ∧ (∀ (f : sig.Op), (∃ τ x i, Preliminaires.Occurs f (lv τ x i)) →
+Procedure.xValOccursOp f (Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈ Compute.RuleList.toRules R₀,
+Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f rule.rhs) ∨ Specification.Kinds.Pub f ∧
+sig.arity f = 0) ∧ ∀ (V : Set (Sigma var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤
+(Procedure.xStSys (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default).ncard + (Procedure.xNarr
+(Compute.RuleList.toRules R₀) (Procedure.ofCSystemW (Wof Γ₀) Γ₀) default + ((σ + 1) * (P + Q + P *
+(Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard) + σ)) * (Procedure.xStRules
+(Compute.RuleList.toRules R₀)).ncard + V.ncard
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_small_sol_of_sol
@@ -292,17 +291,17 @@ polynomial and no quantity of the measure. This pin is what keeps it that way.
 /--
 info: @exists_small_sol_of_sol_poly : ∀ {R₀ : List (Preliminaires.Rule sig var)} {Γ₀ :
 Specification.CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub :
-Compute.subtermPropertyTest R₀ = true}, Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
-noPcTest R₀ = true → (∀ p ∈ R₀, ∀ (f : sig.Op), Preliminaires.Occurs f p.lhs ∨
-Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem (Compute.RuleList.toRules R₀) f) → (∃ θ,
-Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) → ∃ rc lv, Procedure.RcOk rc
-(Procedure.ofCSystem Γ₀) ∧ Procedure.XSatBy (Compute.RuleList.toRules R₀)
-(Preliminaires.renClosureInj (Compute.RuleList.toRules R₀)) true rc lv (Procedure.ofCSystem Γ₀) ∧
-(∀ (f : sig.Op), (∃ τ x i, Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f
-(Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈ Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs
-∨ Preliminaires.Occurs f rule.rhs) ∨ Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ ∀ (V : Set
-(Sigma var)), V.Finite → (Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound (2 *
-Procedure.cSize Γ₀) (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + V.ncard
+Compute.subtermPropertyTest R₀ = true}, confluenceTest R₀ ⋯ = true → noPcTest R₀ = true → (∀ p ∈
+R₀, ∀ (f : sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs →
+¬Preliminaires.FreeSem (Compute.RuleList.toRules R₀) f) → (∃ θ, Specification.Sol
+(Compute.RuleList.toRules R₀) Γ₀ θ) → ∃ rc lv, Procedure.RcOk rc (Procedure.ofCSystem Γ₀) ∧
+Procedure.XSatBy (Compute.RuleList.toRules R₀) (Preliminaires.renClosureInj
+(Compute.RuleList.toRules R₀)) true rc lv (Procedure.ofCSystem Γ₀) ∧ (∀ (f : sig.Op), (∃ τ x i,
+Preliminaires.Occurs f (lv τ x i)) → Procedure.xValOccursOp f (Procedure.ofCSystem Γ₀) ∨ (∃ rule ∈
+Compute.RuleList.toRules R₀, Preliminaires.Occurs f rule.lhs ∨ Preliminaires.Occurs f rule.rhs) ∨
+Specification.Kinds.Pub f ∧ sig.arity f = 0) ∧ ∀ (V : Set (Sigma var)), V.Finite →
+(Procedure.xLvSt lv V default).ncard ≤ Procedure.resumeBound (2 * Procedure.cSize Γ₀)
+(Procedure.xStRules (Compute.RuleList.toRules R₀)).ncard + V.ncard
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_small_sol_of_sol_poly

@@ -1,0 +1,14 @@
+# **A rule set that is not confluent**, and the one verdict the tool could not give before
+# 19 October 2026: confluence was the last hypothesis it assumed rather than decided.
+#
+# Both rules rewrite `g(g(x))`, one to `g(x)` and one to `x`, and both right-hand sides are proper
+# subterms of the left, so the subterm property holds and the system terminates (Proposition 2.8).
+# But the two rules overlap at the root, and the critical pair `(g(x), x)` is two distinct normal
+# forms — so the system is not confluent, and the procedure's correctness does not apply to it.
+# `confluenceTest` finds exactly that: one unification per overlap, and a comparison of normal
+# forms.
+fun g/1
+rule g(g(x0)) g(x0)
+rule g(g(x0)) x0
+ded x1
+eq x1 n2

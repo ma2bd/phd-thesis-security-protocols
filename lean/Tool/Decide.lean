@@ -2,6 +2,7 @@ import Compute.Decide
 import Compute.Size
 import Compute.Prune
 import Tool.Encode
+import Tool.Confluence
 
 /-!
 # The decision at the tool's signature
@@ -30,15 +31,16 @@ spent through `noPc_of_test`. Two more need no hypothesis at all, being conseque
 property: no rule whose left side is a variable (`lhs_ne_var_of_subtermProperty`) and no rule
 inventing a variable on its right (`rhs_varFinset_subset_of_subtermProperty`).
 
-So **two** things are left genuinely assumed, and they are of different kinds. `Confluent ℛ` —
-termination following from the subterm property by Proposition 2.8 — is asked by the soundness
-theorem (`sol_of_decideTool`) as by `sol_of_searchFirst`, and by the completeness theorem
-(`not_sol_of_decideTool_unsat`) as by `exists_searchFirst_of_sol`; it is decidable *in principle*,
-local confluence sufficing here (`Preliminaires.SubtermConvergent`) and critical pairs deciding
-that, but positions and the critical pair lemma are not in this development. And soundness asks
-that the rules mention no symbol free for the theory (`hRfree`), which quantifies over the
-equational theory and is the one irreducibly semantic hypothesis. The completeness theorem asks
-neither.
+**And confluence is decided too**, which leaves exactly one thing assumed. `Confluent ℛ` was the
+hypothesis this header called decidable in principle and not decided; it is now
+`confluenceTest R₀ ⋯ = true` in the four contracts, over the critical pair lemma
+(`Preliminaires.confluent_of_overlapJoinable`) at the tool's freshening
+(`Tool/Confluence.lean`) — the subterm property gives termination by Proposition 2.8, so
+convergence is *local* confluence, and that is one unification per overlap. So
+`not_sol_of_decideTool_unsat` and the positive S-equivalence verdict ask **nothing** of `ℛ` beyond
+what is tested, and soundness asks one thing: that the rules mention no symbol free for the theory
+(`hRfree`), which quantifies over the equational theory and is the one irreducibly semantic
+hypothesis — no syntactic test can see it.
 -/
 
 namespace Tool
@@ -207,12 +209,13 @@ wrote has a solution — under the chapter's hypotheses on `ℛ` that no tool ch
 that the rules mention none of the public constants §3.1.1's assumption is proved from. -/
 theorem sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    (hconf : Confluent (RuleList.toRules R₀))
+    (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hpc : noPcTest R₀ = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
     {Λ : XSystem sig var Unit} (h : decideTool R₀ Γ₀ hwf hsub = .found Λ) :
     ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
+  replace hconf := confluent_of_confluenceTest hconf
   obtain ⟨hder, hres⟩ := good_of_decideTool hconf h
   refine sol_of_resolved_stdStarW (freeConstsInfinite_sig (noPc_of_test hpc)) ?_ ?_
     (sysWF_of_test hwf)
@@ -227,7 +230,7 @@ theorem sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var 
 search (`canonSol_spec_searchFirst`). -/
 theorem canonSol_spec_decideTool {R₀ : List (Rule sig var)}
     {Γ₀ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    (hconf : Confluent (RuleList.toRules R₀))
+    (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
     {Λ : XSystem sig var Unit} (h : decideTool R₀ Γ₀ hwf hsub = .found Λ)
@@ -235,6 +238,7 @@ theorem canonSol_spec_decideTool {R₀ : List (Rule sig var)}
     RcOk (canonSol Λ R₀ hk).1 Λ ∧
       XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) false
         (canonSol Λ R₀ hk).1 (canonSol Λ R₀ hk).2 Λ := by
+  replace hconf := confluent_of_confluenceTest hconf
   obtain ⟨hder, hres⟩ := good_of_decideTool hconf h
   have hW := wfresh_Wof Γ₀
   have hwf' := sysWF_of_test hwf
@@ -288,7 +292,7 @@ assumed of any derivation: the search walks the enumerators' own steps, and thos
 §4.6's count reads. -/
 theorem small_sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true} {B σ P Q : ℕ}
-    (hconf : Confluent (RuleList.toRules R₀))
+    (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hpc : noPcTest R₀ = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
@@ -317,6 +321,7 @@ theorem small_sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
           + (xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
               + ((σ + 1) * (P + Q + P * (xStRules (RuleList.toRules R₀)).ncard) + σ))
             * (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+  replace hconf := confluent_of_confluenceTest hconf
   obtain ⟨hder, hres⟩ := good_of_decideTool hconf h
   have hRfree' : ∀ p ∈ RuleList.toRules R₀, ∀ f,
       Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f :=
@@ -345,9 +350,10 @@ the input's well-formedness are the two tests already passed; termination follow
 they are derived here rather than assumed. -/
 theorem not_sol_of_decideTool_unsat {R₀ : List (Rule sig var)}
     {Γ₀ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    (hconf : Confluent (RuleList.toRules R₀))
+    (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (h : decideTool R₀ Γ₀ hwf hsub = .unsat) :
     ¬ ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
+  replace hconf := confluent_of_confluenceTest hconf
   rintro ⟨θ, hsol⟩
   -- the two conditions on the rules' shape are Definition 2.2's, which `hsub` decides
   have hRvar := lhs_ne_var_of_subtermProperty (subtermProperty_of_test hsub)
@@ -379,7 +385,7 @@ assignment uses only symbols the system or the rules have together with public c
 dag is bounded by an explicit polynomial in the encoding's own. -/
 theorem exists_small_sol_of_sol {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true} {B σ P Q : ℕ}
-    (hconf : Confluent (RuleList.toRules R₀))
+    (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hpc : noPcTest R₀ = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
@@ -420,7 +426,7 @@ hypotheses above are each a bound of `Procedure/Resume.lean`'s own section, the 
 encoding's, so nothing of the polynomial is left to the caller. -/
 theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var Unit}
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
-    (hconf : Confluent (RuleList.toRules R₀))
+    (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hpc : noPcTest R₀ = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules R₀) f)
