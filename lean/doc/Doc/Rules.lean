@@ -67,8 +67,11 @@ it.
 {docstring XStdStar}
 
 So a standard derivation is read as: an opening run of priority rules, then a phase for each main
-rule. The order in full — `Coalesce > Project > Fail`, `Fail > Discard`, and the stopping condition
-— belongs with §4.5's termination, the only place that reads it.
+rule. The priority order is two levels and no more — the four pre-resolution rules above `Discard`,
+`Discard` above the five main rules — and that is all this encoding represents: `XStep` carries the
+four as unordered constructors and `XPrioStep` has exactly two. No order among the four is needed,
+saturation of the pool being what §4.4 reads. The stopping condition belongs with §4.5's
+termination, the only place that reads it.
 
 # Where a derivation stops
 

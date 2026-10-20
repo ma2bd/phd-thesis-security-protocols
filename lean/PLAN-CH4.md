@@ -11308,14 +11308,13 @@ designs under 3 and 4 are his.*
 
 ### The order
 
-1. **1 + 5 together** — the unused priority relations, and completeness restated as a progress
-   lemma. The goal is to reduce the size of the text and of the proof.
+1. **1** — the unused priority relations.
 2. **3** — clause (3) and the `Discard` order, through the separator design below, which should make
    *phases* emerge rather than be imposed.
 3. **4** — `Ψ` write-only, and the logging monad.
 4. **2** — the stopping condition, localised. **Last**, and after 3, which may generalise phases
    enough to change what the condition should say.
-5. **6** — closed, see below.
+5. **5 and 6** — closed, see below.
 
 ### 1 · Four of the ten priority relations are never used
 
@@ -11339,7 +11338,7 @@ the pool and not of an order on it.
 `Discard` ≫ main rules — delete the four relations and the duplicated line. No proof risk: the Lean
 never had them. Check the three or four places in §4.4–§4.5 that cite `>` by name.
 
-### 5 · Completeness as a progress lemma
+### 5 · Completeness as a progress lemma — **closed, and deliberately so**
 
 **The author's statement of the idea**: state completeness as a progress lemma — *as long as the
 system is not resolved, the current standard derivation can be extended in a way compatible with the
@@ -11374,12 +11373,17 @@ syntactic termination. We nevertheless find it more instructive to prove the com
 independently of termination" (`procedure.tex:4336–4342`) — and if the asymmetry is the real reason,
 the remark is the place to say so.
 
-**First reading of where `Measure.lean`'s 1,160 lines go, to be confirmed**: the well-foundedness
-scaffolding looks *small* — `wellFounded_belowLt` (182), the multiset extension (192–206),
-`wellFounded_measLt` (1049) — and the bulk is the components (505–708), the equations still missing
-(708–893) and the count of the derivations of a value (893–1021). If that holds, swapping the
-induction saves little and costs generality, and **5's value is the restructuring of the text, not
-the deletion of `>_c`**. Finish this measurement before deciding.
+**And that settles it the other way: §4.4 stays independent, and the chapter should say why.**
+Completeness holds under *weaker* assumptions than termination, and those weaker assumptions **may
+not guarantee strict syntactic termination at all** — an infinite `R` has no `nmatch` and no `qadd`
+to count, so `𝔪_t` is not even defined there, while the progress lemma and its conclusion are. The
+independence of §4.4 from §4.5 is therefore a **property of the result**, not a presentational
+choice, and the remark after Proposition 4.30 is the place to say so instead of calling the overlap
+"partly redundant". Rewriting that remark is the only action left under this item.
+
+So `>_c` stays, its well-foundedness proof stays, and the measurement of where `Measure.lean`'s
+1,160 lines go is **not needed** — it was only ever going to tell us the price of a swap we are not
+making.
 
 ### 3 · Separators, and phases that emerge
 
@@ -11462,4 +11466,4 @@ attempt.
 
 | commit | item | what changed |
 |---|---|---|
-| — | — | nothing applied yet |
+| `49ae3e5` | 1 | §4.4's priority order is a **two-level stratification** — the four pre-resolution rules above `Discard`, `Discard` above the five main rules — in place of nine printed lines generating ten relations, one of them printed twice. The four dropped (`Coalesce > Project`, `Project > Fail`, `Coalesce > Imitate`, `Imitate > Fail`) are read by nothing: the chapter's proofs ask for *saturation* of the pool, the priority rules' termination is argued rule by rule, and `Fail`'s own premises are self-contained, so it does not rely on `Project` and `Imitate` having been tried. The text now says what the order is for and what it deliberately does not fix. `doc/Doc/Rules.lean` said "the order in full — `Coalesce > Project > Fail` …"; it now says two levels, which is what `XStep` and `XPrioStep` have always encoded. Weakening the order *admits more* standard derivations, so termination becomes a stronger claim — and the one already proved, the Lean's `XPrioStep` having only `pre` and `discard`; the thesis' completeness, by the same token, no longer claims a refinement nothing establishes. |
