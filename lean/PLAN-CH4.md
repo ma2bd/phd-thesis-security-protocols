@@ -11429,9 +11429,39 @@ pre-resolution run — is therefore already done for one cut, and the measure is
 (`measT_lt_context₁_cut_renClosureInj`). Generalising to the three segments is extending those
 stability lemmas from the frame spine to the whole list, not inventing the notion.
 
-What remains of this item is the redesign proper: segments in the state type, rule premises
-restricted per segment, `Discard` folded into a `Context-1` variant, and phases emerging from "the
-middle segment is empty". That touches `Procedure/`'s 57k lines and is not started.
+**Started, as a triplet of item lists** (`Procedure/Segments.lean`). The author's encoding: not a
+separator *item* inside the list but three fields,
+
+```
+done | work | todo
+```
+
+whose concatenation is the thesis' `Σ`. A separator item would have to be kept unique, kept in
+order and excluded from every quantification over items — three invariants to carry through every
+rule; three fields carry none, the segmentation being a property of the type. And a rule restricted
+to a segment cannot be applied outside it, because the restriction is pattern-matching rather than a
+side condition: there is nothing to check and nothing to preserve.
+
+What the first file establishes, all proved:
+
+* `flatten`, `ofSystem`, `allDone`, and `Saturated s := s.work = []` with its decidability — so
+  **"saturated for the pre-resolution rules" is structural**, and a phase is "scan until the middle
+  segment empties" rather than a condition imposed on derivations from outside;
+* the two moves of the scan, `push` (take the next unreached item in hand) and `retire` (put a
+  worked item behind the frontier), with `flatten_push` and `flatten_retire`: **moving a frontier
+  does not change the system**, which is what makes the segmentation bookkeeping and not content;
+* `push_isSome_iff` and `retire_isSome_iff`, so the scan's two moves are available exactly while
+  there is something to do;
+* and the property the whole design rests on, `dedLevel_flatten_of_mem_done`: **a constraint behind
+  the frontier has the arity `done` gives it**, whatever is scanned later. This came nearly free —
+  `nPars_append` is already `@[simp]` and `dedLevel_append_of_mem` (`Procedure/Covering.lean:543`)
+  is already proved — which is the measurement that says the design is affordable: the arity
+  readings were *already* local to the prefix, and the frontier only names where the prefix ends.
+
+What remains: the rules restricted per segment, `Discard` folded into a `Context-1` variant, and the
+theorem that a scan's phases are the chapter's phases. Those touch `Procedure/`'s 57k lines, and
+nothing above commits to them — `XSeg` is beside the flat `XSystem`, not in place of it, so the
+design can be tried at the examples before anything is migrated.
 
 ### 4 · `Ψ` write-only, and a fallible logging monad
 

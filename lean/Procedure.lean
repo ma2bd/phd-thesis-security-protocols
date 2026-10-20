@@ -13,6 +13,7 @@ import Procedure.Invariant
 import Procedure.Strat
 import Procedure.KindsInv
 import Procedure.Covering
+import Procedure.Segments
 import Procedure.Deduc
 import Procedure.Standard
 import Procedure.PreTerm
