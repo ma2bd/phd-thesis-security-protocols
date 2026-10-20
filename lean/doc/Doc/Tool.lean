@@ -88,6 +88,45 @@ is three statements about a term the tool has in hand — so the tool decides th
 
 {docstring exists_xSol_not_sol_of_equivFind_of_tests}
 
+# Running it: the input
+
+A file describes one of the two questions in the thesis' own notation, one item per line. The last
+five kinds are chapter 3's items, so what a file names is the system `Σ = Φ; 𝒞` the question is
+about; the procedure runs on its _encoding_.
+
+: `fun f/2`
+
+  declares a function symbol of arity 2, public unless followed by `[private]`. ProVerif's own
+  shape is accepted too — `fun f(bitstring, bitstring): bitstring.` — with the sorts read for
+  their number only, this signature having one sort. *Nothing is predeclared.*
+
+: `pub w0 <value>`
+
+  the frame publishes a value, named by the parameter `w0`
+
+: `ded x1`
+
+  a deduction constraint: the attacker must build `x1`
+
+: `eq <value> <value>`, `neq <value> <value>`
+
+  an equality and a disequality constraint
+
+: `rule <term> <term>`
+
+  a rewrite rule of `ℛ`, read as an equation of `E` as well
+
+Terms are written as in the thesis: `g(t,u)` for a declared `g`, `x3` for a first-order variable,
+`X3` and `w3` for the second-order ones and for parameters, `n3` for a name and `p3` for one of
+§3.1.1's free public constants. The names and those constants need *no* declaration — they are
+the two infinite supplies the specification demands, which no finite list of declarations could
+give. A line beginning with `#` is a comment.
+
+A line of three dashes or more separates *two* systems, and then the question is S-equivalence
+rather than satisfiability; the rewrite rules are read from either side.
+
+{docstring parseProblem}
+
 # The verdicts
 
 {docstring verdict}
@@ -100,3 +139,53 @@ inside the search's own recursion, so a negative answer names the leaf the rules
 test that failed at it.
 
 {docstring failMessage}
+
+# What the verdicts ask of the rewrite system
+
+Nothing that is not tested. §4.1 fixes a convention on `ℛ` — convergent, no symbol free for the
+theory it generates, and the shape conditions that make a rule a first-order rewrite rule — and
+each part of it is either decided by the tool before the search or a consequence of a part that is.
+
+: well-formedness of the input, and the subterm property of the rules
+
+  decided outright, by `sysWFTest` and `subtermPropertyTest`
+
+: termination of `ℛ`, no rule whose left-hand side is a variable, and no rule inventing a
+  variable on its right
+
+  *not asked at all*: the first is Proposition 2.8 from the subterm property, and the other two
+  follow from it because a variable has no proper subterm and a proper subterm's variables are
+  among the term's
+
+: no rule mentions one of §3.1.1's free public constants
+
+  decided, §4.1.1's construction needing those constants free for the theory
+
+: confluence of `ℛ`
+
+  decided — the subterm property gives termination, so convergence is _local_ confluence, and
+  that is settled by the critical pairs, one unification per overlap
+
+: no symbol the rules mention is free for `E`
+
+  *not asked*: §4.1 states this one without loss of generality, and Proposition 2.7 is why — a
+  canonical system contains no free symbol — so interreducedness is what the tool decides instead
+
+{docstring noPcTest}
+
+{docstring noPc_of_test}
+
+{docstring confluenceTest}
+
+{docstring confluent_of_confluenceTest}
+
+{docstring not_confluent_of_confluenceTest}
+
+The test is exact in both directions, so a negative answer is a refutation and not merely a failed
+comparison.
+
+{docstring Preliminaires.confluent_iff_criticalPairsJoinable}
+
+{docstring Compute.interreducedTest}
+
+{docstring noFree_of_tests}

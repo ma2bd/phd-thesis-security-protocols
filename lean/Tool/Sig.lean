@@ -138,15 +138,22 @@ def Op.isPc : Op → Bool
   | .pc _ => true
   | _ => false
 
+/-- And `Op.isPc` says what it is meant to: a symbol it rejects is no `pc i`. -/
 theorem ne_pc_of_isPc_eq_false {f : Op} (h : f.isPc = false) : ∀ i : ℕ, f ≠ Op.pc i := by
   intro i hc
   rw [hc] at h
   exact absurd h (by simp [Op.isPc])
 
+/-- **The test**: no rule mentions one of §3.1.1's free public constants. One pass over the
+finitely many symbols each rule actually carries — the chapter's own predicate quantifies over
+every index at once and is not decidable as written. -/
 def noPcTest (R₀ : List (Rule sig var)) : Bool :=
   R₀.all fun p =>
     decide (∀ f ∈ Procedure.opFinset p.2.1 ∪ Procedure.opFinset p.2.2, Op.isPc f = false)
 
+/-- **And a positive answer is the chapter's condition**, in the quantified form §4.1.1's
+construction asks for: this is what `freeConstsInfinite_sig` is spent through, so that the free
+constants the construction invents are free for the theory. -/
 theorem noPc_of_test {R₀ : List (Rule sig var)} (h : noPcTest R₀ = true) :
     ∀ p ∈ R₀, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs := by
   intro p hp i
