@@ -6,7 +6,7 @@ open Preliminaires Specification Procedure
 
 set_option pp.rawOnError true
 
-#doc (Manual) "Solutions" =>
+#doc (Manual) "Solutions of an extended system" =>
 
 Definition 4.3 defines a solution of an extended system; Definition 4.9 weakens it to a *weak*
 solution, which asks deducibility modulo the theory rather than on the nose, relaxes the records of
@@ -33,7 +33,7 @@ effect of such a change local.
 
 {docstring RcOk}
 
-# The congruence the equations generate
+# Congruence the equations generate
 
 {docstring XEqv}
 
@@ -42,7 +42,7 @@ the way chapter 2 treats `→_R`. Reading `⋈` as a commutative symbol makes th
 
 {docstring XLinked}
 
-# And a solution
+# Solutions, assembled
 
 {docstring XSol}
 

@@ -6,14 +6,14 @@ open Preliminaires Specification Procedure
 
 set_option pp.rawOnError true
 
-#doc (Manual) "The ten rules" =>
+#doc (Manual) "Ten rules of the procedure" =>
 
 Table 4.1's four rules act on the deduction constraints; Table 4.2's six act on everything else.
 The split is not presentational: §4.4's priority order puts the first four *above* the last six, so
 a derivation is a sequence of *phases*, each one main rule followed by a run of the priority
 rules, and almost every statement in the chapter is read along a phase rather than along a step.
 
-# The pre-resolution rules
+# Pre-resolution rules
 
 An environment rule of the system — the thesis' `Φ`, the frame together with everything the
 procedure has derived — is one kind of item, which is what lets `Discard` remove a derived rule
@@ -27,7 +27,7 @@ without renumbering the arities after it.
 symbol can build is unsatisfiable, so the relation's second argument is an `Option` and `Fail` is
 its `none`. Every other rule of the development is a relation between two systems.
 
-# The main rules
+# Main rules
 
 {docstring XMainStep}
 
@@ -43,7 +43,7 @@ constructor of `XMainStep` with its premises named, interchangeable with it in b
 
 {docstring XContext₂Step}
 
-# The priority order
+# Priority order, and standard derivations
 
 Table 4.3 reads the priority rules of a standard derivation as Table 4.1's *together with*
 `Discard`. §4.4 needs that reading: saturation for all four is what gives `lem:comp_prio` its

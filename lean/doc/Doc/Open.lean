@@ -70,7 +70,7 @@ completeness construction delivers it, so the termination results hold for every
 development builds; the general case stays open, a `Discard` phase being a legitimate reading of
 `XStdStar`.
 
-# The S-equivalence criterion
+# S-equivalence criterion, and its stronger reading
 
 The forward half of `prop:syst_resolus`(2) exhibits a solution of the *initial* system that the
 second system misses, and it is proved: the witness re-points the test pair to the equation's two
@@ -113,7 +113,7 @@ That reading of the criterion is the older equivalence mode's. The decision's ro
 conditions, so a negative answer is inclusion outright; what the thesis' own proof organises
 through its replacement `κ` is a different form, and one the criterion's test does not produce.
 
-# The two statements with no Lean proof
+# Two statements with no Lean proof
 
 Every numbered statement of chapter 4 is cited from the Lean source that proves it, bar two, and
 neither is an omission.

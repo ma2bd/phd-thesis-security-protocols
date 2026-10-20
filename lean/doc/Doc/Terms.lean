@@ -19,7 +19,7 @@ substitution cannot be ill-sorted by construction.
 bookkeeping about domains, supports and finiteness disappears — and where the support *is* the
 point, as in §4.1's conventions on the unifiers, it is said explicitly rather than assumed.
 
-# The signature
+# Signatures, sorts and symbols
 
 {docstring Preliminaires.Signature}
 
@@ -54,7 +54,7 @@ each time would branch infinitely.
 Subterm-convergence is the standing assumption on the intruder theory, and it is what makes
 deducibility decidable at all.
 
-# The dag of a term
+# Dag of a term
 
 {docstring Preliminaires.Term.subterms}
 
@@ -83,7 +83,7 @@ problem.
 That last one is not a property of the algorithm but a theorem about most general unifiers, which
 is what lets §4.5's bound `|Σμ|¹_st ≤ |Σ|¹_st` be read at whichever unifier a rule records.
 
-# The fresh rules issued from a rule set
+# Fresh rules issued from a rule set
 
 {docstring Preliminaires.renClosure}
 

@@ -7,7 +7,7 @@ open Preliminaires Specification Procedure Compute Tool
 
 set_option pp.rawOnError true
 
-#doc (Manual) "The executable" =>
+#doc (Manual) "Executable: computing the verdicts" =>
 
 Everything above is a `Prop` or a `Set`. The executable is the same procedure as a `Bool`, an
 `Option` or a `List`, with a soundness proof tying each computation back to the relation it decides
@@ -46,7 +46,7 @@ It is built in layers, each one closed before the next opens:
 
 {docstring resolvedTest}
 
-# The search
+# Search over the measure
 
 {docstring searchFirst?}
 
@@ -57,7 +57,7 @@ It is built in layers, each one closed before the next opens:
 Soundness is what the *satisfiable* verdict rests on; `searchFirst?_isSome` is the other direction,
 and it is what makes a negative answer mean unsatisfiable rather than "not found".
 
-# The second mode: S-equivalence
+# Second mode: S-equivalence
 
 The question is inclusion of solution sets, and the tool asks it by appending a test pair to the
 first system and running the same search. What it looks for in the system the search stops on is an
@@ -73,7 +73,7 @@ equation of `Ψ` that fails in the *second* system's frame.
 
 {docstring equivFind?}
 
-# The witness' recipe, decided rather than assumed
+# Witness' recipe, decided rather than assumed
 
 `prop:syst_resolus`(2)'s forward half has sixteen hypotheses. Fifteen come from the construction of
 the question. The sixteenth is a condition on the recipe the witness puts on the `λ` side, and it
@@ -89,7 +89,7 @@ is three statements about a term the tool has in hand — so the tool decides th
 
 {docstring exists_xSol_not_sol_of_equivFind_of_tests}
 
-# Running it: the input
+# Input format
 
 A file describes one of the two questions in the thesis' own notation, one item per line. The last
 five kinds are chapter 3's items, so what a file names is the system `Σ = Φ; 𝒞` the question is
@@ -135,7 +135,7 @@ instances the procedure needs are built once.
 
 {docstring parseProblem}
 
-# The verdicts
+# Verdicts
 
 {docstring verdict}
 

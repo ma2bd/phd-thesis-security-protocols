@@ -8,7 +8,7 @@ open Preliminaires Specification Procedure
 
 set_option pp.rawOnError true
 
-#doc (Manual) "The results" =>
+#doc (Manual) "Results: soundness, completeness, termination" =>
 
 Chapter 4 proves the procedure sound, complete and terminating, and joins the three into a decision
 procedure. This section states what the development has, in the order the chapter does.
@@ -48,7 +48,7 @@ closure, over which §4.1's renaming convention is a theorem rather than a hypot
 This is the decision procedure of §4.6's first paragraph in the only form the development states
 it: the search space is the systems a standard derivation reaches, and the test is resolvedness.
 
-# The witness, and that a resolved system has one
+# Witness a resolved system has
 
 {docstring canonFrom}
 
@@ -76,7 +76,7 @@ reads at `ℛ`.
 
 {docstring exists_finite_cover_stdStar_renClosureInj}
 
-# S-equivalence
+# S-equivalence: §4.1's criterion
 
 The second question is inclusion of solution sets, which §4.6 decides by the same search with a
 test pair appended. `prop:syst_resolus`(2)'s forward half turns a refuting equation of the resolved

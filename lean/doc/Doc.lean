@@ -14,7 +14,7 @@ open Verso.Genre Manual
 
 set_option pp.rawOnError true
 
-#doc (Manual) "The Symbolic Procedure, Formalised" =>
+#doc (Manual) "Deciding Intruder Constraint Systems, Formalised" =>
 
 %%%
 shortTitle := "The Symbolic Procedure"

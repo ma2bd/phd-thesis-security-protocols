@@ -6,7 +6,7 @@ open Preliminaires Specification Procedure
 
 set_option pp.rawOnError true
 
-#doc (Manual) "The questions" =>
+#doc (Manual) "Questions: satisfiability and S-equivalence" =>
 
 Chapter 3 is where the two questions are asked, and chapter 4 answers them. This section is the
 part of it the procedure reads: the signature's partition into public symbols and names, values,
@@ -42,7 +42,7 @@ Like an extended system, a chapter-3 system is a *chronological list*, and the a
 constraint's second-order variable is the number of `pub` items before it. That reading is
 chapter 3's own, and chapter 4 keeps it rather than attaching an arity to each variable.
 
-# Solutions
+# Solutions, in chapter 3's sense
 
 {docstring Runs}
 
@@ -50,7 +50,7 @@ chapter 3's own, and chapter 4 keeps it rather than attaching an arity to each v
 
 {docstring Satisfiable}
 
-# S-equivalence
+# S-equivalence of two systems
 
 {docstring CEquiv}
 

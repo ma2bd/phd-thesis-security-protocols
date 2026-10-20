@@ -6,7 +6,7 @@ open Preliminaires Specification Procedure
 
 set_option pp.rawOnError true
 
-#doc (Manual) "The invariants" =>
+#doc (Manual) "Invariants a derivation carries" =>
 
 §4.3 is a sequence of invariants, each preserved by all ten rules. On a chronological list most of
 them become conditions on the order, which is where the positional encoding pays: a recipe is legal
@@ -44,7 +44,7 @@ the sharp one is what §4.3.5 and §4.4 use.
 
 {docstring XValsOk}
 
-# The positional conditions
+# Positional conditions
 
 These two are what the arity-by-position reading costs, and they are cheap: no rule removes or
 reorders a `pub` item, so no rule changes the arity of a constraint it keeps.
@@ -53,7 +53,7 @@ reorders a `pub` item, so no rule changes the arity of a constraint it keeps.
 
 {docstring XRecordOk}
 
-# The four conditions §4.5 reads the measure under
+# Four conditions §4.5 reads the measure under
 
 Not every invariant above is needed to read the termination measure. Four of them are, and those
 four are about the system alone rather than about a step — which is what lets a step carry them

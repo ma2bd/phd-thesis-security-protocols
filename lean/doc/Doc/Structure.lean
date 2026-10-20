@@ -6,7 +6,7 @@ open Preliminaires Specification Procedure
 
 set_option pp.rawOnError true
 
-#doc (Manual) "The data structure" =>
+#doc (Manual) "Data structure: extended constraint systems" =>
 
 A system is a *chronological list* of items. That is the one design decision the rest of the
 encoding follows from, and it is not the thesis': the thesis attaches an _arity_ to every
