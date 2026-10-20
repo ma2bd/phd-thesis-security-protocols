@@ -1,162 +1,160 @@
-
 \chapter{Conclusion}
 
-D'une manière générale, étudier la sécurité d'un protocole
-cryptographique suppose le choix d'un modèle de sécurité. 
+Generally speaking, studying the security of a cryptographic
+protocol presupposes the choice of a security model. 
 
-Les modèles calculatoires (ou cryptographiques) procurent les
-meilleures garanties de sécurité, mais nécessitent a priori une
-preuve manuelle pour chaque protocole.
+Computational (or cryptographic) models provide the
+best security guarantees, but a priori require a
+manual proof for each protocol.
 
-À l'inverse, les modèles symboliques (ou logiques) permettent
-d'analyser les protocoles de manière automatisée mais ne prennent pas
-en compte la totalité des attaques cryptographiques. De plus,
-certaines propriétés et certains protocoles peuvent s'avérer
-difficiles à modéliser et à vérifier dans un cadre symbolique.
+Symbolic (or logical) models, conversely, make it possible
+to analyse protocols automatically but do not take
+the whole range of cryptographic attacks into account. Moreover,
+certain properties and certain protocols may prove
+hard to model and to verify in a symbolic setting.
 
-Partant de ce constat, nous avons abordé dans cette thèse deux axes de
-recherche importants de la vérification des protocoles
-cryptographiques, à savoir, d'une manière générale :
+Starting from this observation, we have addressed in this thesis two
+important lines of research in the verification of cryptographic
+protocols, namely, in general terms:
 \begin{itemize}
-\item l'extension des méthodes d'analyse logique à de nouvelles
-  propriétés de sécurité des protocoles, et
-\item la justification calculatoire des modèles symboliques.
+\item extending the methods of logical analysis to new
+  security properties of protocols, and
+\item the computational justification of symbolic models.
 \end{itemize}
 
-\subsubsection{Modélisation et vérification des propriétés d'équivalence}
+\subsubsection{Modelling and verifying equivalence properties}
 
-De nombreuses propriétés de sécurité, en particulier dans le modèle
-calculatoire, s'énoncent naturellement en terme d'indistinguabilité.
-Modéliser ce type de propriétés dans un cadre logique est plus
-complexe et repose généralement sur une notion d'équivalence
-observationnelle, définie dans un langage adapté.
+Many security properties, in particular in the computational
+model, are naturally stated in terms of indistinguishability.
+Modelling that kind of property in a logical setting is more
+complex and generally rests on a notion of observational
+equivalence, defined in a suitable language.
 
-Dans le chapitre~\ref{chap:specification}, nous avons ainsi
-proposé un langage de spécification inspiré du pi-calcul
-appliqué~\cite{Abadi_Fournet_POPL01_mobil_values}, et permettant de
-spécifier les propriétés de sécurité les plus courantes (secret
-simple, authentification) ainsi que des propriétés d'équivalence comme
-le secret fort et la résistance aux attaques par dictionnaire.
+In chapter~\ref{chap:specification} we therefore
+proposed a specification language inspired by the applied
+pi-calculus~\cite{Abadi_Fournet_POPL01_mobil_values}, which makes it possible
+to specify the most common security properties (simple
+secrecy, authentication) as well as equivalence properties such as
+strong secrecy and resistance to dictionary attacks.
 
-Pour montrer la décidabilité de ces propriétés (à l'exception
-du secret fort) dans le cas d'un nombre borné de sessions%  et pour des
+To show the decidability of these properties (with the exception
+of strong secrecy) in the case of a bounded number of sessions%  et pour des
 % processus positifs
-, nous avons procédé en deux étapes.
+, we proceeded in two steps.
 
-Tout d'abord (chapitre~\ref{chap:specification}), nous avons muni le
-langage d'une sémantique symbolique correcte et complète vis à vis des
-propriétés étudiées, ce pour toute théorie équationnelle.  À notre
-connaissance, cette sémantique symbolique à base de bi-processus
-constitue un résultat original, dans la mesure où les travaux
-existants dans ce domaine sont généralement restreints à un jeu de
-primitives
-fixés~\cite{Abadi_Gordon_CCS97_spi_calculus,Borgstroem_Nestmann_MSCS05_on_bisimulations_for_the_spi_calculus,Durante_Sisto_Valenzano_TOSEM2000_automatic_testing_equivalence,Boreale_Nicola_Pugliese_LICS99_proof_techniques,Cortier_RRLSV02_equivalence_spi_calculus},
-aux propriétés
-d'accessibilité~\cite{Boreale_Buscemi_TCS05_a_method_for_symbolic_analysis_of_security_protocols,Zunino_Degano_FOSSACS06_handling_exp}
-ou encore ne comportent pas de sémantique
-symbolique~\cite{Abadi_Fournet_POPL01_mobil_values,BlanchetAbadiFournetLICS05automated_verification}.
+First (chapter~\ref{chap:specification}), we equipped the
+language with a symbolic semantics, sound and complete with respect to the
+properties studied, for every equational theory.  To our
+knowledge this symbolic semantics based on biprocesses
+is an original result, inasmuch as the existing work
+in this area is generally restricted to a fixed set of
+primitives~\cite{Abadi_Gordon_CCS97_spi_calculus,Borgstroem_Nestmann_MSCS05_on_bisimulations_for_the_spi_calculus,Durante_Sisto_Valenzano_TOSEM2000_automatic_testing_equivalence,Boreale_Nicola_Pugliese_LICS99_proof_techniques,Cortier_RRLSV02_equivalence_spi_calculus},
+to reachability
+properties~\cite{Boreale_Buscemi_TCS05_a_method_for_symbolic_analysis_of_security_protocols,Zunino_Degano_FOSSACS06_handling_exp},
+or else has no symbolic
+semantics~\cite{Abadi_Fournet_POPL01_mobil_values,BlanchetAbadiFournetLICS05automated_verification}.
 
-Dans un second temps (chapitre~\ref{chap:procedure}), nous avons
-présenté une procédure de décision pour les systèmes de contraintes
-engendrés par la sémantique symbolique, dans le cas des théories
-équationnelles sous-terme-convergentes et des processus positifs
-(\emph{i.e.} sans test de différence). Du fait des propriétés
-d'équivalence en vue, il s'agissait de résoudre non seulement la
-satisfiabilité de ces systèmes de contraintes, mais aussi leur
-(S-)équivalence.
+Second (chapter~\ref{chap:procedure}), we
+presented a decision procedure for the constraint systems
+generated by the symbolic semantics, in the case of
+subterm-convergent equational theories and positive processes
+(\emph{i.e.} without difference tests). Because of the equivalence
+properties in view, what had to be solved was not only the
+satisfiability of these constraint systems, but also their
+(S-)equivalence.
 
-Ce résultat constitue ainsi une généralisation à la fois des premiers
-travaux de M.~Abadi et
-V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge} sur
-l'équivalence statique, et des travaux de S.~Delaune et
+That result thus generalises both the early
+work of M.~Abadi and
+V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge} on
+static equivalence, and the work of S.~Delaune and
 F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}
-sur la satisfiabilité des systèmes de contraintes de
-l'intrus% pour les
+on the satisfiability of intruder constraint
+systems% pour les
 % théories équationnelles publiques-effondrantes
 .
 %
-Dans le cas d'un nombre borné de sessions, il nous permet finalement
-d'obtenir la décidabilité, dans la classe co-NP, des différents problèmes
-de sécurité considérés, et notamment de la résistance aux attaques
-par dictionnaire.
+In the case of a bounded number of sessions, it finally gives us
+the decidability, in the class co-NP, of the various security
+problems considered, and in particular of resistance to dictionary
+attacks.
 % À notre connaissance, il s'agit du premier résultat pour
 % des propriétés de ce type dans le cas actif, sans approximation.
 
-Grâce au découpage de la preuve en deux étapes, la première étant
-valable pour toute théorie équationnelle, il est permis d'envisager
-des extensions de ce schéma à d'autres théories: il <<~suffit~>> en
-effet pour cela d'étudier les systèmes de contraintes des théories
-équationnelles considérées. Par ailleurs, deux questions ouvertes
-intéressantes restent la décidabilité de l'équivalence (pure) des
-systèmes de contraintes et la décidabilité de la S-équivalence en
-présence de tests de différence.
+Thanks to the splitting of the proof into two steps, the first being
+valid for every equational theory, extensions of this scheme to
+other theories may be envisaged: all that is needed for that is
+to ``simply'' study the constraint systems of the equational
+theories considered. Furthermore, two interesting open questions
+remain the decidability of the (plain) equivalence of
+constraint systems and the decidability of S-equivalence in the
+presence of difference tests.
 
-Enfin, une voie prometteuse abordée récemment par S.~Delaune, S.~Kremer
-et M.~Ryan~\cite{Kremer_privatecom_2006} consiste à utiliser le
-résultat de décision de la S-équivalence pour décider des équivalences
-de processus plus expressives~---~en l'occurrence la may-équivalence et,
-de façon approchée, la congruence barbue. % Avec éventuellement des
+Finally, a promising avenue taken up recently by S.~Delaune, S.~Kremer
+and M.~Ryan~\cite{Kremer_privatecom_2006} consists in using the
+decidability result for S-equivalence to decide more expressive
+process equivalences~---~here may-equivalence and,
+approximately, barbed congruence. % Avec éventuellement des
 % approximations, 
-À moyen terme, il est également permis d'imaginer des extensions de ce
-schéma aux propriétés de jeux impliquées dans les protocoles de
-signature de contrat, ou encore à l'étude des protocoles de vote
-électronique.
+In the medium term, one may also imagine extensions of this
+scheme to the game properties involved in contract-signing
+protocols, or to the study of electronic-voting
+protocols.
 
-\subsubsection{Justification calculatoire de l'équivalence statique}
+\subsubsection{Computational justification of static equivalence}
 
-La question de la sûreté calculatoire des outils d'analyse logique
-existants est intéressante et naturelle à plusieurs titres: d'un point
-de vue pratique tout d'abord, car une réponse positive fournit
-immédiatement une méthode de preuve automatique \emph{et} sûre
-calculatoirement; d'un point de vue théorique ensuite, car
-l'adéquation entre sécurité logique et sécurité prouvée
-cryptographique conforte à la
-fois les modèles logiques (comme étant suffisamment sûrs), et les
-modèles calculatoires (comme étant suffisamment complets).
+The question of the computational soundness of the existing logical
+analysis tools is interesting and natural on several counts: from a
+practical point of view first of all, because a positive answer
+immediately provides a proof method that is automatic \emph{and}
+computationally sound; from a theoretical point of view next, because
+the match between logical security and proved cryptographic
+security bolsters both
+the logical models (as being secure enough) and the
+computational models (as being complete enough).
 
-Lorsque cette thèse a débuté, on pouvait s'interroger, à la lumière
-des travaux existants dans ce
-domaine~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views,Mateus_Mitchell_Scedrov_CONCUR03_Composition_of_cryptographic_protocols_in_a_probabilistic_polynomial_time_process_calculus,Backes_Pfitzmann_Waidner_CCS03_composable_library},
-sur la possibilité d'obtenir des résultats de sûreté calculatoire pour
-des modèles logiques plus expressifs à base de théorie équationnelle,
-par exemple%  le pi-calcul
+When this thesis began, one could wonder, in the light
+of the existing work in this
+area~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views,Mateus_Mitchell_Scedrov_CONCUR03_Composition_of_cryptographic_protocols_in_a_probabilistic_polynomial_time_process_calculus,Backes_Pfitzmann_Waidner_CCS03_composable_library},
+whether it was possible to obtain computational soundness results for
+more expressive logical models based on an equational theory,
+for example%  le pi-calcul
 % appliqué
 ~\cite{Abadi_Fournet_POPL01_mobil_values}.
 
-Dans le chapitre~\ref{chap:cadre_justif}, nous avons entrepris
-d'étudier cette question d'un point de vue général pour le problème de
-l'équivalence statique. À l'aide du formalisme développé, nous avons
-présenté dans le chapitre~\ref{chap:applications_justif} deux théories
-équationnelles pour lesquelles il est possible de prouver la sûreté
-calculatoire de l'équivalence statique, moyennant des hypothèses
-réalistes sur l'implémentation et les données considérées: d'une part
-la théorie du OU exclusif (pur), d'autre part une théorie regroupant
-trois formes de chiffrement ainsi que des clés faibles (typiquement des
-mots de passe).
+In chapter~\ref{chap:cadre_justif} we set out
+to study this question from a general point of view for the problem of
+static equivalence. With the help of the formalism developed, we
+presented in chapter~\ref{chap:applications_justif} two equational
+theories for which it is possible to prove the computational
+soundness of static equivalence, under realistic hypotheses
+on the implementation and the data considered: on the one hand
+the theory of (pure) exclusive OR, on the other a theory bringing together
+three forms of encryption together with weak keys (typically
+passwords).
 
-Dans le second cas, le résultat obtenu constitue une
-justification partielle (\emph{i.e.} dans le cas passif) de la
-définition des attaques par dictionnaire utilisée dans la première
-partie de cette thèse (chapitre~\ref{chap:specification}), ou encore
-dans la procédure de B.~Blanchet, M.~Abadi et
-C.~Fournet~\cite{BlanchetAbadiFournetLICS05automated_verification}. Il
-s'agit ainsi de la première définition logique des attaques par dictionnaire
-à bénéficier de procédures d'analyse dans le cas actif et d'une
-justification calculatoire partielle.
+In the second case, the result obtained constitutes a
+partial justification (\emph{i.e.} in the passive case) of the
+definition of dictionary attacks used in the first
+part of this thesis (chapter~\ref{chap:specification}), and also
+in the procedure of B.~Blanchet, M.~Abadi and
+C.~Fournet~\cite{BlanchetAbadiFournetLICS05automated_verification}. It
+is thus the first logical definition of dictionary attacks
+to enjoy both analysis procedures in the active case and a
+partial computational justification.
 
-En guise de travaux futurs, il serait intéressant d'étudier d'autres
-théories équationnelles comme la réunion des théories considérées (OU
-exclusif + chiffrements) ou encore une théorie de l'exponentiation
-modulaire de type Diffie-Hellman.
+As future work, it would be interesting to study other
+equational theories such as the union of the theories considered
+(exclusive OR + encryptions), or a theory of Diffie-Hellman-style
+modular exponentiation.
 
-De manière plus ambitieuse, on peut également s'interroger sur
-l'existence d'un modèle équationnel calculatoirement sûr pour un
-attaquant actif. À cet égard, les résultats négatifs de M.~Backes et
-B.~Pfitzmann~\cite{Backes_Pfitzmann_ESORICS05_limits_xor}, concernant
-le OU exclusif dans le formalisme (plus exigeant) de la simulabilité,
-sont naturellement un élément à prendre en considération.
+More ambitiously, one may also ask whether there is
+a computationally sound equational model for an
+active attacker. In this respect the negative results of M.~Backes and
+B.~Pfitzmann~\cite{Backes_Pfitzmann_ESORICS05_limits_xor}, concerning
+exclusive OR in the (more demanding) formalism of simulatability,
+are naturally something to be taken into consideration.
 
 %%% Local Variables: 
 %%% mode: latex
 %%% TeX-master: "main"
-%%% End: 
+%%% End:
