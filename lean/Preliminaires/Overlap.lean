@@ -554,6 +554,10 @@ structure Apart [DecidableEq (Sigma α)] {τ ν : S.Srt} (l₁ : Term S α τ) (
 /-- A renaming of the variables, read as a substitution. -/
 def renSubst (ρ : ∀ υ, α υ → α υ) : Subst S α α := fun υ x => Term.var (ρ υ x)
 
+/-- A renaming of the variables is a renaming. -/
+theorem isRen_renSubst (ρ : ∀ υ, α υ → α υ) : IsRen (renSubst ρ : Subst S α α) :=
+  fun _ x => ⟨ρ _ x, rfl⟩
+
 /-- **A choice of fresh copy for every pair of left-hand sides.** -/
 structure Freshening (S : Signature) (α : S.Srt → Type) where
   /-- The renaming to apply to the second rule. -/

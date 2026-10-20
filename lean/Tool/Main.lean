@@ -158,9 +158,10 @@ def inclusionVerdict (p : Problem) : String :=
     if hwf₂ : sysWFTest p.other = true then
       if hsub : subtermPropertyTest p.rules = true then
         if ¬ confluenceTest p.rules (subtermProperty_of_test hsub) then
-          "the rewrite rules have the subterm property but are not confluent: a critical " ++
-            "pair of theirs does not join, which `confluenceTest` decides by the critical " ++
-            "pairs (Tool.confluent_of_confluenceTest)"
+          "the rewrite rules have the subterm property but are **not** confluent " ++
+            "(Tool.not_confluent_of_confluenceTest): a critical pair of theirs does not " ++
+            "join, which the critical pairs decide exactly " ++
+            "(Tool.confluenceTest_eq_true_iff)"
         else if shapeTest p.system p.other then
           if positiveTest p.system && positiveTest p.other then
             match (inclFail? p.rules p.system p.other hwf hsub).map (fun z => (false, z)) with
@@ -213,11 +214,12 @@ def verdict (p : Problem) : String :=
           "free for the theory, which asks that no rule name them; `noPcTest` decides it " ++
           "(Tool.noPc_of_test)"
       else if ¬ confluenceTest p.rules (subtermProperty_of_test hsub) then
-        "the rewrite rules have the subterm property but are not confluent: a critical pair " ++
-          "of theirs does not join. Termination follows from the subterm property " ++
-          "(Proposition 2.8) and confluence is then decided by the critical pairs, one " ++
-          "unification per overlap (Tool.confluent_of_confluenceTest, over " ++
-          "Preliminaires.confluent_of_overlapJoinable)"
+        "the rewrite rules have the subterm property but are **not** confluent " ++
+          "(Tool.not_confluent_of_confluenceTest): a critical pair of theirs does not join. " ++
+          "Termination follows from the subterm property (Proposition 2.8), so convergence is " ++
+          "local confluence, which the critical pairs decide at one unification per overlap — " ++
+          "exactly, in both directions (Tool.confluenceTest_eq_true_iff, over " ++
+          "Preliminaires.confluent_iff_criticalPairsJoinable)"
       else
       match decideTool p.rules p.system hwf hsub with
       | .found Λ =>

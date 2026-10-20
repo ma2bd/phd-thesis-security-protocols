@@ -48,6 +48,20 @@ theorem confluent_of_confluenceTest {R₀ : List (Rule sig var)}
     Confluent (RuleList.toRules R₀) :=
   confluent_of_confluentTest freshening_ok h
 
+/-- **And a negative answer is a refutation**: the rules are *not* confluent, which is what the
+verdict reports. Completeness needs no `Freshening.Ok` — any renaming of the second rule gives a
+genuine peak, and a confluent system joins it. -/
+theorem not_confluent_of_confluenceTest {R₀ : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules R₀)} (h : confluenceTest R₀ hsub = false) :
+    ¬ Confluent (RuleList.toRules R₀) :=
+  not_confluent_of_confluentTest_eq_false h
+
+/-- **So the test decides it.** -/
+theorem confluenceTest_eq_true_iff {R₀ : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules R₀)} :
+    confluenceTest R₀ hsub = true ↔ Confluent (RuleList.toRules R₀) :=
+  confluentTest_eq_true_iff freshening_ok
+
 /-- The two tests the rules must pass, as a message: what `verdict` reports when either fails. -/
 def rulesReport (R₀ : List (Rule sig var)) : String :=
   if hsub : subtermPropertyTest R₀ = true then

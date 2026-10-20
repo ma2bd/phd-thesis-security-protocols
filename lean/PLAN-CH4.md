@@ -10373,6 +10373,39 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    from the subterm property; and `hRfree` assumed, by soundness only. The open question there is
    not a test but whether something weaker suffices for §4.1.1's construction.
 
+195. **The confluence test is complete too, which is what the negative verdict was already
+   claiming.** Finding 193 noted that the test was proved sound and not complete, and finding 194
+   then had `verdict` print "the rewrite rules have the subterm property but are **not**
+   confluent". That was an **overclaim**: soundness says a passing test gives confluence, and says
+   nothing about a failing one — all the tool knew was that two normal forms it computed differ.
+   Catching it is the point of the exercise, so it is worth recording how: the message was written
+   from the *intent* of the test rather than from the theorem it could cite, and the theorem it did
+   cite, `confluent_of_confluenceTest`, only goes one way.
+
+   Completeness closes it, and costs eleven lines. A critical peak is a peak of `Step R`: the
+   renamed second rule lives in `renClosure R`, which rewrites exactly as `R` does
+   (`step_renClosure_iff`, `mem_renClosure_subst`), so `Joinable.criticalPeak` and confluence join
+   it — and a terminating confluent system has *unique* normal forms, which is what the test
+   compares (`conv_iff_normalise_eq`, whose own hypothesis is the confluence that is the assumption
+   here rather than the conclusion, so nothing is circular). Hence
+
+       confluentTest_eq_true_iff : fr.Ok → (confluentTest R hsub fr = true ↔ Confluent R.toRules)
+
+   with, at the tool, `confluenceTest_eq_true_iff` and `not_confluent_of_confluenceTest`, which the
+   two verdict messages now cite.
+
+   One detail worth keeping: **the refutation needs no `Freshening.Ok`.** `Apart` is what the
+   *soundness* direction spends — it is how the two substitutions of `CriticalPairsJoinable` become
+   one — whereas completeness only needs the peak to be a peak, and *any* renaming of the second
+   rule gives that. So `not_confluent_of_confluentTest_eq_false` takes no freshening hypothesis at
+   all, which is both stronger and a useful sanity check on the design: if completeness had needed
+   `Ok`, the freshening would have been doing something it should not.
+
+   `renClosure` earns its keep here. Finding 191 rejected stating the *condition* over the closure,
+   because an infinite rule set is the opposite of what a test needs; but the closure is exactly
+   right inside a *proof* that wants the renamed rule to be a rule, and `step_renClosure_iff` is
+   what makes that free.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

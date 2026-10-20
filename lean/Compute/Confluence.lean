@@ -128,6 +128,73 @@ theorem confluent_of_confluentTest {R : RuleList S α} {hsub : SubtermProperty R
     Confluent R.toRules :=
   confluent_of_overlapJoinable hsub hfr (overlapJoinable_of_confluentTest h)
 
+/-! ## Completeness
+
+The test is **exact**, not merely sound, and that is what lets a negative answer be reported as
+non-confluence rather than as "the comparison failed". A critical peak is a peak of `Step R`: the
+renamed second rule belongs to `renClosure R`, which rewrites exactly as `R` does
+(`step_renClosure_iff`), so confluence joins the peak — and a terminating confluent system has
+*unique* normal forms, which is what the test compares (`conv_iff_normalise_eq`). Note that
+`convDec` is still not used; what is used is its correctness theorem's ingredient, under the
+confluence that is the hypothesis here rather than the conclusion.
+-/
+
+/-- **A confluent system passes the test.** -/
+theorem confluentTest_eq_true_of_confluent {R : RuleList S α} {hsub : SubtermProperty R.toRules}
+    {fr : Freshening S α} (hconf : Confluent R.toRules) : confluentTest R hsub fr = true := by
+  rw [confluentTest, List.all_eq_true]
+  intro p₁ hp₁
+  rw [List.all_eq_true]
+  intro q hq
+  rw [List.all_eq_true]
+  intro p₂ hp₂
+  obtain ⟨τ, l₁, r₁⟩ := p₁
+  obtain ⟨ν', l₂, r₂⟩ := p₂
+  obtain ⟨ν, D, p⟩ := q
+  dsimp only at hq ⊢
+  by_cases hν : ν' = ν
+  · subst hν
+    rw [overlapOk_mk, overlapAt]
+    cases ha : unify
+        [(⟨ν', p, l₂.subst (renSubst (fr.ren τ ν' l₁ l₂))⟩ : Rule S α)] [] with
+    | fail => rfl
+    | success a =>
+      rw [decide_eq_true_eq]
+      -- the critical peak's two sides are one step from `l₁μ`, over the closure and so over `R`
+      set μ := Assoc.toSubst a with hμ
+      have hpμ :
+          p.subst μ = (l₂.subst (renSubst (fr.ren τ ν' l₁ l₂))).subst μ :=
+        (unify_mgu ha).unifies _ List.mem_cons_self
+      have hR₁ : (⟨τ, l₁, r₁⟩ : Rule S α) ∈ renClosure R.toRules :=
+        subset_renClosure hp₁
+      have hR₂ : (⟨ν', l₂.subst (renSubst (fr.ren τ ν' l₁ l₂)),
+          r₂.subst (renSubst (fr.ren τ ν' l₁ l₂))⟩ : Rule S α) ∈ renClosure R.toRules :=
+        mem_renClosure_subst (subset_renClosure hp₂) (isRen_renSubst _)
+      obtain ⟨h₁, h₂⟩ :=
+        Joinable.criticalPeak D hR₁ hR₂ (fill_of_mem_properCtxs l₁ hq).1 hpμ
+      rw [step_renClosure_iff] at h₁ h₂
+      obtain ⟨w, hw₁, hw₂⟩ := hconf τ _ _ _ (.single h₁) (.single h₂)
+      rw [← Ctx1.fill_subst] at hw₂
+      refine (conv_iff_normalise_eq hsub hconf _ _).mp ?_
+      exact Relation.EqvGen.trans _ _ _ (ARS.eqvGen_of_reflTransGen hw₁)
+        (Relation.EqvGen.symm _ _ (ARS.eqvGen_of_reflTransGen hw₂))
+  · simp [overlapOk, hν]
+
+/-- **So the test decides confluence**, after the subterm property. -/
+theorem confluentTest_eq_true_iff {R : RuleList S α} {hsub : SubtermProperty R.toRules}
+    {fr : Freshening S α} (hfr : fr.Ok) :
+    confluentTest R hsub fr = true ↔ Confluent R.toRules :=
+  ⟨confluent_of_confluentTest hfr, confluentTest_eq_true_of_confluent⟩
+
+/-- **And a negative answer is a refutation** — which needs no `Freshening.Ok`, completeness being
+the direction that does not use it: *any* renaming of the second rule gives a genuine peak. -/
+theorem not_confluent_of_confluentTest_eq_false {R : RuleList S α}
+    {hsub : SubtermProperty R.toRules} {fr : Freshening S α}
+    (h : confluentTest R hsub fr = false) : ¬ Confluent R.toRules := by
+  intro hconf
+  rw [confluentTest_eq_true_of_confluent hconf] at h
+  exact absurd h (by simp)
+
 end Test
 
 end Compute
