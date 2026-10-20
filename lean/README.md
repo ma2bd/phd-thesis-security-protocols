@@ -31,12 +31,18 @@ time, and which is the regression test for every layer at once — nor `Tool.ole
 `Audit.lean` imports. The toolchain and Mathlib version are pinned in `lean-toolchain` and
 `lake-manifest.json`.
 
-Two checks sit beside the build:
+A warning is an error here: `lakefile.toml` sets `weak.warningAsError = true`, so the
+zero-warning rule is enforced by the build and not by reading the log.
+
+Two checks sit beside it:
 
 ```sh
-lake env lean Audit.lean                       # no axiom beyond propext/choice/Quot.sound
-for f in examples/*.txt; do ./.lake/build/bin/decide-constraints "$f"; done
+lake env lean Audit.lean    # no axiom beyond propext/choice/Quot.sound
+./examples/check.sh         # every example answers as examples/expected.tsv records
 ```
+
+`check.sh --update` rewrites the expectations, which is what to run when a verdict's wording
+changes on purpose.
 
 ## Running the decision procedure
 
@@ -65,9 +71,13 @@ verdict.
 ```sh
 cd doc
 lake build
-./.lake/build/bin/doc                       # renders into _out/html-multi
+rm -rf _out && ./.lake/build/bin/doc        # renders into _out/html-multi
 lake exe verso-serve _out/html-multi        # then open http://127.0.0.1:8000/
 ```
+
+Render into a **clean** directory. The renderer writes the pages it has and does not remove the
+ones it no longer has, so an incremental render keeps serving a section that was deleted — at its
+old URL and in the search index.
 
 Serve it over HTTP rather than opening `file://`, since the search index is fetched. `doc`'s own
 options are `--output DIR` (default `_out`), `--with-html-single`, `--depth N`, `--verbose` and

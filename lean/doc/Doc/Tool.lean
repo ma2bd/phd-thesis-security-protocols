@@ -39,7 +39,8 @@ It is built in layers, each one closed before the next opens:
 
 : layer 5
 
-  the executable — a parser, a printer, a fixed signature, and two verdicts
+  the executable — a parser that reads the input's own symbol declarations, a printer, a
+  signature, and two verdicts
 
 # Deciding resolvedness
 
@@ -124,6 +125,13 @@ give. A line beginning with `#` is a comment.
 
 A line of three dashes or more separates *two* systems, and then the question is S-equivalence
 rather than satisfiability; the rewrite rules are read from either side.
+
+The `Signature` the procedure runs on does *not* depend on any of this. What the procedure asks of
+a symbol is that its publicity be decidable — it tests whether a symbol it is handed is public and
+never enumerates the public symbols — so the signature need not be small, only large enough to hold
+whatever an input declares; and it is, its symbols being a name with an arity and a kind, together
+with the two infinite supplies. So a declaration picks symbols out of one fixed signature, and the
+instances the procedure needs are built once.
 
 {docstring parseProblem}
 

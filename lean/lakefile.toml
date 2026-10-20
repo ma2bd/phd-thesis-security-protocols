@@ -7,6 +7,15 @@ defaultTargets = ["Preliminaires", "Specification", "Procedure", "Compute", "dec
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
 relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
+# The project's rule is a zero-warning build, and this is what makes it mechanical rather than a
+# matter of reading the log: every linter warning becomes an error. `weak.` so that a toolchain
+# without the option still builds.
+weak.warningAsError = true
+# …and this one linter has to go with it. `linter.hashCommand` is a Mathlib house rule against
+# `#eval`/`#check` in library files; this package uses them deliberately, as the compile-time pins
+# of `Tool/Pins.lean` and `Compute/Smoke.lean`, and with warnings as errors its message collides
+# with what `#guard_msgs` captures.
+weak.linter.hashCommand = false
 maxSynthPendingDepth = 3
 weak.linter.style.header = false
 

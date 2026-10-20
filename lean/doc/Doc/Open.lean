@@ -16,6 +16,10 @@ other half of an accurate description: the places where a *statement* is weaker 
 or carries a hypothesis the chapter discharges in prose. Each is described in full below, and the
 docstring of the declaration concerned says the same thing where the declaration is used.
 
+None of them is on the executable's side. The four verdicts ask only conditions the tool tests, as
+the previous section sets out; what follows concerns statements of the chapter inside
+`Procedure/`.
+
 # §4.6's second clause
 
 The *first* clause is proved, and with nothing assumed of the derivation. `prop:terminaison`'s
@@ -121,10 +125,3 @@ size bound `cor:taille_poly` and both small-witness clauses of `prop:resume` —
 
 `th:deduc_equiv_stc` is Abadi and Cortier's PTIME procedure for deduction and static equivalence,
 cited from the literature rather than proved, and it enters as a hypothesis where §4.6 uses it.
-
-# The executable's signature
-
-The signature the tool runs on is fixed, rather than read from the input. A signature parser would
-make the `Signature` value depend on the input, and every instance the procedure needs — the kinds,
-the decidability of being public, the fresh supply — would have to be built alongside it. That is
-engineering with no proof content, and it is deliberately left for later.

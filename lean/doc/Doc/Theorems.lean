@@ -13,9 +13,10 @@ set_option pp.rawOnError true
 Chapter 4 proves the procedure sound, complete and terminating, and joins the three into a decision
 procedure. This section states what the development has, in the order the chapter does.
 
-Eight of these statements are pinned with `#guard_msgs` in `Procedure/Contract.lean`, so a refactor
-that weakens one breaks that file rather than passing unnoticed. The termination results are
-deliberately left out of the pin: the measure is expected to change shape.
+Ten of these statements are pinned with `#guard_msgs` in `Procedure/Contract.lean`, so a refactor
+that weakens one breaks that file rather than passing unnoticed. The pinned ones are soundness,
+completeness and §4.1's criterion, together with the three statements chapter 3 contributes; the
+termination results are proved but not pinned.
 
 # Soundness
 
