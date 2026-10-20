@@ -11297,3 +11297,169 @@ each used once, inside an existence proof, where a classical choice costs nothin
 were spurious and are gone, and with them **the frame and the evaluation of a recipe in it
 compute** — and so does §4.1.1's **canonical solution** (`lv₀`, `rc₀`), whose two markers were
 asking for nothing but a decision about being a parameter (`decidableMemXPars`, finding 138).
+
+## Simplifying the algorithm (20 October 2026)
+
+*Standard derivations and the termination criteria, re-read against the formalisation. The finding
+that organises the rest: **the chapter states more structure than any proof consumes**, and three of
+the simplifications below are ones the development has already made and is quietly running on. Those
+are the safe ones, because the proofs exist. The order below is the one decided with the author; the
+designs under 3 and 4 are his.*
+
+### The order
+
+1. **1 + 5 together** — the unused priority relations, and completeness restated as a progress
+   lemma. The goal is to reduce the size of the text and of the proof.
+2. **3** — clause (3) and the `Discard` order, through the separator design below, which should make
+   *phases* emerge rather than be imposed.
+3. **4** — `Ψ` write-only, and the logging monad.
+4. **2** — the stopping condition, localised. **Last**, and after 3, which may generalise phases
+   enough to change what the condition should say.
+5. **6** — closed, see below.
+
+### 1 · Four of the ten priority relations are never used
+
+§4.4 generates `>` from nine printed lines at `procedure.tex:1919–1929`, carrying ten distinct
+relations — and **one line is duplicated verbatim**, `Fail > Discard` appearing at both 1922 and
+1923. That is a plain typo.
+
+What the development represents:
+
+| | |
+|---|---|
+| the four pre-resolution rules | `XStep` (`Procedure/Extended.lean`) — `coalesce`, `imitate`, `project`, `fail` as four **unordered** constructors |
+| a priority step | `XPrioStep` (`Procedure/Standard.lean:475`) — exactly **two** constructors, `pre` and `discard` |
+
+So `Coalesce > Project`, `Project > Fail`, `Coalesce > Imitate` and `Imitate > Fail` — four of the
+ten — are represented **nowhere**, and nothing in §4.4 or §4.5 misses them. What the chapter
+actually spends is *saturation of all four* (`lem:comp_prio`'s property (a)), which is a property of
+the pool and not of an order on it.
+
+**To do.** Restate the order as a two-level stratification — pre-resolution rules (saturated) ≫
+`Discard` ≫ main rules — delete the four relations and the duplicated line. No proof risk: the Lean
+never had them. Check the three or four places in §4.4–§4.5 that cite `>` by name.
+
+### 5 · Completeness as a progress lemma
+
+**The author's statement of the idea**: state completeness as a progress lemma — *as long as the
+system is not resolved, the current standard derivation can be extended in a way compatible with the
+working solution.*
+
+**The development is already shaped that way.** `Procedure/Progress.lean` (1,378 lines) says so in
+its own header: the lower layer is §4.4's ten per-rule lemmas and the two progression lemmas, which
+say that *a satisfied system that is not resolved admits a phase — a main rule on a pre-resolved
+system followed by pre-resolution to the end — carrying the solution along and lowering the
+measure*; the upper layer is one line of the thesis, "sachant que `>_c` est bien fondé, on conclut",
+which is that file's well-founded induction.
+
+So the restructuring is available at the level of the **text**: let §4.4 publish the progress lemma
+as its headline, and let "a derivation reaches a resolved system" be the corollary, assembled where
+the induction is in hand.
+
+**But the two measures cannot simply be swapped, and this is the finding to carry into the work.**
+
+| | hypotheses |
+|---|---|
+| completeness, `exists_resolved_of_initial` (`Procedure/Complete.lean:1169`) | subterm property, the two conversion directions, confluence, termination, no variable left-hand side, public constants, freshness, well-formedness, a solution — **no finiteness** |
+| termination, `wellFounded_xTermPhase` (`Procedure/TermPrinc.lean:2144`) | `hR : R.Finite`, subterm property, closed constants |
+
+Taking the global induction from `𝔪_t` instead of `>_c` would therefore add **`R.Finite` to
+Proposition 4.30**, which today is complete for *every* subterm-convergent system — the chapter's own
+summary at `procedure.tex:1057` is "sound for every rewrite system `R`, complete for every
+subterm-convergent system `R`, and terminating for every subterm-convergent *and* finite system
+`R`". That asymmetry is very likely the real reason the chapter keeps the two measures apart. Its
+*stated* reason understates it — the remark after Proposition 4.30 says only that "in the case of
+subterm-convergent systems, the use of the measure `>_c` is partly redundant with the proof of
+syntactic termination. We nevertheless find it more instructive to prove the completeness property
+independently of termination" (`procedure.tex:4336–4342`) — and if the asymmetry is the real reason,
+the remark is the place to say so.
+
+**First reading of where `Measure.lean`'s 1,160 lines go, to be confirmed**: the well-foundedness
+scaffolding looks *small* — `wellFounded_belowLt` (182), the multiset extension (192–206),
+`wellFounded_measLt` (1049) — and the bulk is the components (505–708), the equations still missing
+(708–893) and the count of the derivations of a value (893–1021). If that holds, swapping the
+induction saves little and costs generality, and **5's value is the restructuring of the text, not
+the deletion of `>_c`**. Finish this measurement before deciding.
+
+### 3 · Separators, and phases that emerge
+
+**The author's design.** The algorithm should *scan the initial system*, carrying one or two
+separator objects `|` inside the system to record where it has got to:
+
+```
+resolution-in-progress | pre-resolution-in-progress | not-processed-yet
+```
+
+Rule application is then restricted to the appropriate subsystem, and in some cases requires an item
+to be **not yet processed**. Two consequences the design is aiming at:
+
+* **`Discard` may disappear**, in favour of a variant of `Context-1`.
+* **Phases should emerge from the formalism rather than be imposed** — a phase ends when the
+  pre-resolution-in-progress segment is empty.
+
+This is the right frame for clause (3). What the chapter does today is impose a *global* preference
+("`Discard` applies by preference to the environment rules most recently added"), formalised by
+equipping `Φ` with a strict total order `<_Φ` recording creation time, with a footnote conceding the
+device. The development already localises it: it is spent in **one case of one lemma**,
+`lem:term_princ`'s `Context-1` case, at the cut; it is implemented as `policyAll` / `XPolicyRun`
+with `policyPrune`, and layer 6e of `PLAN-TOOL.md` *proves* that the rule such a phase adds is
+discardable, Definition 2.2's subterm property being exactly what excludes the closed right-hand
+sides that would break it.
+
+On the separator design, "most recently added" is a *position* relative to a separator rather than a
+timestamp, which is what would retire `<_Φ` and the footnote with it.
+
+### 4 · `Ψ` write-only, and a fallible logging monad
+
+**Measured**: no rule's premise reads the equations. `relate` and `discard` (`Procedure/Main.lean`)
+only **write** them. So `Ψ` is an output log, read only by §4.1's inclusion criterion
+(`prop:syst_resolus`(2)), and the sixth measure component `xQadd` — a three-clause union
+`xQaddDiscardSet ∪ XQaddContext₂ ∪ XQaddContext₁` minus what the system already carries
+(`Procedure/TermMeasure.lean:836`) — exists only to bound the writes.
+
+**The author's design for the tool.** Refactor around a generic **fallible `Ψ`-logging monad**, with
+two interesting implementations:
+
+* one **accumulating** items in `Ψ`, ideally with an efficient encoding so that the accumulation
+  stays polynomial — which is the concern §4.6 already raises, the set of generated equations being
+  of potentially exponential size in the input;
+* one **testing the new equations immediately** (when ground?) against a reference intruder
+  constraint system, so that nothing accumulates.
+
+The two implementations are the two halves of what the chapter wants: the first is what the
+*criterion* needs, the second is what a *refutation* needs, and the tool's two modes already split
+along that line.
+
+### 2 · The stopping condition, localised — last
+
+Clause (2) reads `∀ 1 ≤ i < j ≤ n, Σᵢ ≱ Σⱼ`: a condition on the whole derivation, which makes
+"standard" a global notion and forces an implementation to compare against everything it has seen.
+
+`lem:term_princ` spends it at **two systems per phase and nowhere else** —
+`measT_lt_of_phase_testedΔ_renClosureInj` at `Δ`, the pre-resolved system closing the pre-run, and
+`measT_lt_context₁_cut_renClosureInj` at `Δ` cut at the inserted rule for a `Context-1` step
+(`Compute/Decide.lean`'s header records both). The executable search tests it exactly there, prunes
+the phase when the source subsumes, and its recursion terminates on `measT` alone.
+
+So the clause can be restated per phase, and a weaker definition makes `prop:terminaison` a stronger
+theorem. One thing owed with it: completeness currently delivers the *global* no-loop property
+(`lem:comp_std`, `exists_noLoop_xSubsumes`), so §4.4 would provide more than §4.5 consumes — which
+is sound, but the statements should say which is which.
+
+**Deliberately last.** Item 3's separators may change what the condition should quantify over.
+
+### 6 · The arity layer — closed
+
+§1 of the earlier plan proposed that the list order would retire `⪯`, Definition 4.6 and Lemma 4.17
+wholesale. It did not, and the question is now closed: `xPrec` is read in **20 files, about 245
+mentions** (`Procedure/TermStep.lean` alone 107), and `Procedure/Arity.lean` carries Definition 4.6
+and all five parts of Lemma 4.17 in 658 lines. The invariant table above, filled in by measurement,
+already concluded that most of the layer stays. What did land is the seventh component: `xSar Γ = ∑ p
+∈ xVarStarFinset Γ, dedLevel Γ p` is a sum of **positions**, as the plan wanted. No new idea, no new
+attempt.
+
+### Ledger
+
+| commit | item | what changed |
+|---|---|---|
+| — | — | nothing applied yet |
