@@ -6,7 +6,7 @@ open Preliminaires Specification Procedure
 
 set_option pp.rawOnError true
 
-#doc (Manual) "Ten rules of the procedure" =>
+#doc (Manual) "Transformation rules" =>
 
 Table 4.1's four rules act on the deduction constraints; Table 4.2's six act on everything else.
 The split is not presentational: §4.4's priority order puts the first four *above* the last six, so
