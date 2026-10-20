@@ -131,7 +131,9 @@ theorem mu_lt_of_step (hsub : SubtermProperty R) {τ : S.Srt} {s t : Term S α �
 theorem terminating_of_subtermProperty (hsub : SubtermProperty R) : Terminating R :=
   fun _ => Subrelation.wf (fun h => mu_lt_of_step hsub h) (InvImage.wf (mu R) wellFounded_lt)
 
-/-- Consequently such a system is convergent as soon as it is locally confluent. -/
+/-- Consequently such a system is convergent as soon as it is locally confluent. **And that is the
+most that can be said**: the subterm property does not imply confluence, which is §2.7's remark
+after Proposition 2.8 and is `Preliminaires.SubtermNotConfluent.not_confluent`. -/
 theorem convergent_of_locallyConfluent (hsub : SubtermProperty R)
     (hloc : LocallyConfluent R) : Convergent R :=
   ⟨terminating_of_subtermProperty hsub,

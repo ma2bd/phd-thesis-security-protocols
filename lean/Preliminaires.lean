@@ -18,4 +18,5 @@ import Preliminaires.ModuloE
 import Preliminaires.SubtermConvergent
 import Preliminaires.RuleRenaming
 import Preliminaires.NoFreeSymbols
+import Preliminaires.SubtermNotConfluent
 import Preliminaires.Counterexample

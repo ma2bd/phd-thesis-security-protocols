@@ -876,19 +876,22 @@ theories and systems. The first concerns their termination.
   We show that $T \rR T'$ implies $\mu(T) > \mu(T')$.
 
   Indeed, let $p \in \pos(T)$, $l\rightarrow r \in \calR$ and
-  $\sigma$ be such that $T|_p = l\sigma$ and $T'=T[r\sigma]_p$.  If
-  $r\sigma = r \in \calF[\emptyset]$ is $\calR$-normal, then $\mu(T') \leq
-  \mu(T)-1$. Otherwise, $r\sigma$ being a proper subterm of $l\sigma$,
-  we likewise have $\mu(T') \leq \mu(T) - 1$.
+  $\sigma$ be such that $T|_p = l\sigma$ and $T'=T[r\sigma]_p$. The subterm
+  property makes $r$ a proper subterm of $l$, hence $r\sigma$ a proper subterm
+  of $l\sigma$, and we have $\mu(T') \leq \mu(T) - 1$.
 \end{dem}
 
 Note that the subterm property does not imply
 confluence, as the following example shows:
 \begin{equation*}
-  \calR_4 = \{ \ffun(\gfun(x)) \rightarrow \cst a, \quad \gfun(\ffun(x)) \rightarrow \cst b\}
+  \calR_4 = \{ \ffun(\ffun(x,y),z) \rightarrow x, \quad \ffun(x,\ffun(y,z)) \rightarrow z\}
 \end{equation*}
-satisfies $\ffun(\gfun(\ffun(\cst c))) \rightarrow_{\calR_4} \cst a$ and
-$\ffun(\gfun(\ffun(\cst c))) \rightarrow_{\calR_4} \ffun(\cst b)$.
+has for right-hand sides variables of its left-hand sides, hence proper
+subterms, and its two left-hand sides overlap at the root:
+\[\ffun(\ffun(x,y),\ffun(z,u)) \rightarrow_{\calR_4} x \qquad\text{and}\qquad
+\ffun(\ffun(x,y),\ffun(z,u)) \rightarrow_{\calR_4} u\]
+where $x$ and $u$ are two distinct variables, hence two distinct
+$\calR_4$-normal terms.
 
 Finally, propositions~\ref{prop:syst_canoniques}
 and~\ref{prop:symb_libres_syst_canoniques} of the preceding section
