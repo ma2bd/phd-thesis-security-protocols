@@ -11435,11 +11435,22 @@ middle segment is empty". That touches `Procedure/`'s 57k lines and is not start
 
 ### 4 · `Ψ` write-only, and a fallible logging monad
 
-**Measured**: no rule's premise reads the equations. `relate` and `discard` (`Procedure/Main.lean`)
-only **write** them. So `Ψ` is an output log, read only by §4.1's inclusion criterion
-(`prop:syst_resolus`(2)), and the sixth measure component `xQadd` — a three-clause union
-`xQaddDiscardSet ∪ XQaddContext₂ ∪ XQaddContext₁` minus what the system already carries
-(`Procedure/TermMeasure.lean:836`) — exists only to bound the writes.
+**Measured, and the first reading of this was wrong in a way that matters.** What holds is that
+**no rule reads `Ψ`**: across all ten rules there is not one `XEqv` in a premise, and the only `eqn`
+mentions are in the rules' *targets* — `relate` writing `eqn [] (var X₀) M₀`, `discard` writing
+`eqn [] N M`, and `Context-1` writing `eqn (d.binders Ys) …` inside its block
+(`Procedure/Decomp.lean:426`). So the procedure never branches on the log, and the sixth measure
+component `xQadd` — a three-clause union `xQaddDiscardSet ∪ XQaddContext₂ ∪ XQaddContext₁` minus
+what the system already carries (`Procedure/TermMeasure.lean:836`) — exists only to bound the writes.
+
+**But `Ψ` is not an output log, and it is emphatically not read only by the criterion.** It is read
+by the **meaning of a solution**: Definition 4.3(vi) is `XLinked`, "`θ` is related to the assignment
+by the equations of `Ψλ`", and `XSol` has it as a conjunct — so what counts as a solution quantifies
+over the accumulated equations, through the congruence closure `XEqv`. `XLinked` is consumed in
+eight files, `Correct.lean` and `Tool/Include.lean` among them; `XEqv` in **twenty**, across
+soundness, the per-rule lemmas, the semantic measure's "equations still missing", the criterion
+(`Inclusion.lean`, 28 mentions) and the computable layer (`Compute/Carry.lean`, `Compute/Strip.lean`,
+`Tool/Equiv.lean`).
 
 **The author's design for the tool.** Refactor around a generic **fallible `Ψ`-logging monad**, with
 two interesting implementations:
@@ -11453,6 +11464,20 @@ two interesting implementations:
 The two implementations are the two halves of what the chapter wants: the first is what the
 *criterion* needs, the second is what a *refutation* needs, and the tool's two modes already split
 along that line.
+
+**What the measurement says about the design.** The monad abstraction is *legitimate* exactly
+because no rule reads the log: the search's behaviour cannot depend on how `Ψ` is represented, which
+is the property a write-only effect needs. But the two implementations are **not interchangeable as
+answers**, because Definition 4.3(vi) reads the log through `XEqv`: the eager one decides a different
+question unless its test is *proved* equivalent to the congruence over the accumulated equations.
+
+And the obstruction is concrete, which is what the author's parenthetical "(if ground?)" was already
+reaching for. Two of the three writers are ground — `relate` and `discard` both write `eqn []`, and
+with empty binders `XEqv.step`'s substitution is forced to be the identity, so such an equation
+contributes only itself. The third is not: `Context-1` writes `eqn (d.binders Ys) …`, the thesis'
+`∀Z₁…Z_q. M ⋈ M'`, where the instantiation is real. So eager testing is available for the
+`relate`/`discard` equations and needs more for `Context-1`'s — which is the shape of the proof
+obligation the second implementation carries, and the place to start on it.
 
 ### 2 · The stopping condition, localised — last
 
