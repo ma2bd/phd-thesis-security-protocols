@@ -62,6 +62,26 @@ theorem confluenceTest_eq_true_iff {R₀ : List (Rule sig var)}
     confluenceTest R₀ hsub = true ↔ Confluent (RuleList.toRules R₀) :=
   confluentTest_eq_true_iff freshening_ok
 
+/-! ## And §4.1's free-symbol condition, which is not an assumption
+
+The chapter's standing convention asks that no symbol the rules mention be **free** for the theory
+they generate (procedure.tex:77) — and asks it *without loss of generality*, "on peut supposer",
+citing interreduction. Proposition 2.7 is the reason: a canonical system contains no free symbol.
+Both halves of canonical are decidable here, convergence by `confluenceTest` and interreducedness
+by `interreducedTest`, so the condition the tool carried as `hRfree` is a **consequence** of two
+tests rather than a hypothesis.
+-/
+
+/-- The variables are `ℕ` at every sort, which is what Proposition 2.7's proof needs. -/
+instance : ∀ τ : sig.Srt, Infinite (var τ) := fun _ => inferInstanceAs (Infinite ℕ)
+
+/-- **No symbol of the rules is free for the theory**, from the two tests. -/
+theorem noFree_of_tests {R₀ : List (Rule sig var)}
+    {hsub : SubtermProperty (RuleList.toRules R₀)}
+    (hconf : confluenceTest R₀ hsub = true) (hint : interreducedTest R₀ = true) :
+    ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f :=
+  fun p hp => not_freeSem_of_tests freshening_ok hconf hint p (RuleList.mem_toRules.mpr hp)
+
 /-- The two tests the rules must pass, as a message: what `verdict` reports when either fails. -/
 def rulesReport (R₀ : List (Rule sig var)) : String :=
   if hsub : subtermPropertyTest R₀ = true then

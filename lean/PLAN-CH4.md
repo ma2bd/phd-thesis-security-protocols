@@ -10406,6 +10406,58 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    right inside a *proof* that wants the renamed rule to be a rule, and `step_renClosure_iff` is
    what makes that free.
 
+196. **The free-symbol condition was never an assumption: the thesis says so, and the development
+   already had the proposition. All four verdicts now ask only tests.** I called `hRfree` "the one
+   irreducibly semantic hypothesis" in findings 186 and 193–194, and recommended investigating
+   whether something weaker would do. Both were wrong, and reading the thesis rather than the Lean
+   is what settled it.
+
+   `hRfree` says: no symbol occurring in a rule of `ℛ` is **free** for the theory `E` it generates,
+   where free is §2.5's notion — a uniform replacement of that symbol's applications preserves
+   `E`-equality, equivalently (`freeSyn_iff_freeSem`) `E` has a presentation omitting the symbol. It
+   is `procedure.tex:71–80`, the chapter's standing convention, and the thesis states it **without
+   loss of generality**: « D'après la proposition `prop:presentation_theorie_st`, on peut supposer
+   que les règles de `ℛ` ne contiennent aucun symbole libre dans E ». Where it is spent is
+   `procedure.tex:660`: a normality condition `t ∈ 𝒩` must survive `λ₀`, and a free rule symbol
+   would let the fresh-constant assignment create a redex. In Lean that is
+   `xSatisfiable_of_resolved`.
+
+   And `Preliminaires/NoFreeSymbols.lean` — which I had forgotten the development contained — is
+   **Proposition 2.7**: the rules of a *canonical* system contain no free symbol
+   (`not_occurs_of_canonical`). So the condition follows from `Canonical ℛ`, which is
+   `Convergent ℛ ∧ Interreduced ℛ`, and both halves are now decidable: convergence by
+   `confluentTest` (findings 187–195) with the subterm property, and interreducedness by
+   Definition 2.1 read as a check. `not_freeSem_of_canonical` packages Proposition 2.7 in the shape
+   the procedure wants, `interreducedTest` is the check, `canonical_of_tests` composes them and
+   `noFree_of_tests` derives `hRfree` from two `Bool`s.
+
+   One detail the test had to get right: `Interreduced R` asks `Normal (R \\ {p}) p.lhs`, and
+   `R \\ {p}` removes **every** copy of `p` from the set, so the list to normalise against is
+   `R.filter (· ≠ p)` and not `R.erase p`, which drops one. `toRules_filter_ne` is that step.
+
+   **So the accounting closes.** Six statements lose `hRfree` — `sol_of_decideTool`,
+   `canonSol_spec_decideTool`, `small_sol_of_decideTool`, `exists_small_sol_of_sol`,
+   `exists_small_sol_of_sol_poly`, `not_sEquiv_of_decideEquiv` — and all four verdict contracts now
+   ask **nothing but decidable tests**:
+
+       sol_of_decideTool : … {hwf} {hsub}, confluenceTest R₀ ⋯ = true → noPcTest R₀ = true →
+         interreducedTest R₀ = true → decideTool … = .found Λ → ∃ θ, Sol …
+
+   `verdict` runs the check and reports it, and the satisfiable message now says "assuming nothing
+   of `ℛ` that is not tested".
+
+   **And the example had to move.** `examples/nonconfluent.txt` used two rules with the *same*
+   left-hand side, which the interreducedness check now catches first — so it no longer demonstrated
+   the confluence verdict. It is now `f(f(x0,x1),x2) → x0` and `f(x3,f(x4,x5)) → x5`: interreduced,
+   since neither left-hand side can match the other anywhere (a variable is not an application), and
+   not confluent, `f(f(a,b),f(c,d))` going to `f(a,b)` and to `d`. Both checks are therefore
+   demonstrable, and the file says which one a non-interreduced system would trip instead.
+
+   The lesson is where to look. Findings 184 and 186 found two hypotheses that were consequences of
+   a test; this is the third, and in this case the thesis **said** so in its opening convention. I
+   read the Lean statement, inferred "semantic", and did not read the three lines of French that
+   named the proposition discharging it.
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice

@@ -1,14 +1,19 @@
-# **A rule set that is not confluent**, and the one verdict the tool could not give before
-# 19 October 2026: confluence was the last hypothesis it assumed rather than decided.
+# **A rule set that is interreduced but not confluent**, and the verdict the tool could not give
+# before 19 October 2026: confluence was the last hypothesis it assumed rather than decided.
 #
-# Both rules rewrite `g(g(x))`, one to `g(x)` and one to `x`, and both right-hand sides are proper
-# subterms of the left, so the subterm property holds and the system terminates (Proposition 2.8).
-# But the two rules overlap at the root, and the critical pair `(g(x), x)` is two distinct normal
-# forms — so the system is not confluent, and the procedure's correctness does not apply to it.
-# `confluenceTest` finds exactly that: one unification per overlap, and a comparison of normal
-# forms.
-fun g/1
-rule g(g(x0)) g(x0)
-rule g(g(x0)) x0
-ded x1
-eq x1 n2
+# Both right-hand sides are variables, hence proper subterms of the left, so the subterm property
+# holds and the system terminates (Proposition 2.8). Neither left-hand side is reducible by the
+# other rule — `f(f(x0,x1),x2)` cannot match `f(x3,f(x4,x5))` anywhere, a variable not being an
+# application — so the system is interreduced too. But the two rules **overlap**:
+# `f(f(a,b),f(c,d))` goes to `f(a,b)` by the first and to `d` by the second, two distinct normal
+# forms. `confluenceTest` finds exactly that, at one unification per overlap, and
+# `Tool.confluenceTest_eq_true_iff` makes the answer exact in both directions — so the verdict can
+# say the rules are *not* confluent and not merely that a comparison failed.
+#
+# A rule set that is not interreduced is caught by the earlier check instead, which is how §4.1's
+# free-symbol condition is discharged (Proposition 2.7).
+fun f/2
+rule f(f(x0,x1),x2) x0
+rule f(x3,f(x4,x5)) x5
+ded x6
+eq x6 n7

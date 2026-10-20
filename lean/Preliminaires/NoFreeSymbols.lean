@@ -286,4 +286,20 @@ theorem thesisReduct_spec {nf : Normaliser S α} (hsc : SubtermConvergent R) (hv
 
 end Main
 
+/-- **Proposition 2.7, as the procedure uses it**: no symbol a rule of a canonical system mentions
+is free for the theory it generates. This is what §4.1's standing convention asks of `ℛ`
+(procedure.tex:77, "les règles de `ℛ` ne contiennent aucun symbole libre dans E") — which the
+thesis states as *without loss of generality*, citing interreduction, and which is therefore not an
+assumption at all but a consequence of being canonical. -/
+theorem not_freeSem_of_canonical [∀ τ, Infinite (α τ)] {R : Rules S α}
+    (hcanon : Canonical R) :
+    ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem R f := by
+  classical
+  intro p hp f hocc hfree
+  obtain ⟨υ, l, r⟩ := p
+  obtain ⟨hl, hr⟩ := not_occurs_of_canonical hcanon hfree hp
+  rcases hocc with h | h
+  · exact hl h
+  · exact hr h
+
 end Preliminaires

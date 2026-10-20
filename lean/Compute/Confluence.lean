@@ -1,6 +1,7 @@
 import Compute.Rewrite
 import Compute.Unify
 import Preliminaires.Overlap
+import Preliminaires.NoFreeSymbols
 
 /-!
 # Confluence, decided
@@ -194,6 +195,57 @@ theorem not_confluent_of_confluentTest_eq_false {R : RuleList S α}
   intro hconf
   rw [confluentTest_eq_true_of_confluent hconf] at h
   exact absurd h (by simp)
+
+/-! ## Interreducedness, and the whole of §4.1's convention on `ℛ`
+
+§4.1 asks one more thing of the rules, and the thesis asks it *without loss of generality*: that no
+symbol they mention be **free** for the theory they generate (procedure.tex:77, citing
+interreduction). Proposition 2.7 is why — a *canonical* system, convergent and interreduced,
+contains no free symbol (`Preliminaires.not_freeSem_of_canonical`) — and both halves of canonical
+are now decidable: convergence by `confluentTest` above with the subterm property, and
+interreducedness by Definition 2.1 read as a check, every right-hand side normal and no left-hand
+side reducible by the **other** rules.
+
+The second is where the rule list's duplicates matter: `R \ {p}` removes *every* copy of `p`, so the
+list to normalise against is `R.filter (· ≠ p)` and not `R.erase p`, which drops one.
+-/
+
+/-- **Definition 2.1, as a check.** -/
+def interreducedTest (R : RuleList S α) : Bool :=
+  R.all fun p =>
+    (step? R p.rhs).isNone && (step? (R.filter fun q => decide (q ≠ p)) p.lhs).isNone
+
+/-- Filtering a rule out of the list is removing it from the set. -/
+theorem toRules_filter_ne (R : RuleList S α) (p : Rule S α) :
+    RuleList.toRules (R.filter fun q => decide (q ≠ p)) = R.toRules \ {p} := by
+  ext q
+  simp [RuleList.toRules, List.mem_filter]
+
+/-- **And the check is right.** -/
+theorem interreduced_of_test {R : RuleList S α} (h : interreducedTest R = true) :
+    Interreduced R.toRules := by
+  intro p hp
+  have h := List.all_eq_true.mp h p (RuleList.mem_toRules.mp hp)
+  rw [Bool.and_eq_true] at h
+  refine ⟨step?_eq_none (Option.isNone_iff_eq_none.mp h.1), ?_⟩
+  have h₂ := step?_eq_none (Option.isNone_iff_eq_none.mp h.2)
+  rwa [toRules_filter_ne] at h₂
+
+/-- **A canonical system, decided**: convergence from the subterm property and `confluentTest`,
+interreducedness from `interreducedTest`. -/
+theorem canonical_of_tests {R : RuleList S α} {hsub : SubtermProperty R.toRules}
+    {fr : Freshening S α} (hfr : fr.Ok) (hconf : confluentTest R hsub fr = true)
+    (hint : interreducedTest R = true) : Canonical R.toRules :=
+  ⟨⟨terminating_of_subtermProperty hsub, confluent_of_confluentTest hfr hconf⟩,
+    interreduced_of_test hint⟩
+
+/-- **So §4.1's free-symbol condition is decided too** — it is not an assumption but a consequence
+of being canonical, which is what the thesis' "on peut supposer" meant. -/
+theorem not_freeSem_of_tests [∀ τ, Infinite (α τ)] {R : RuleList S α}
+    {hsub : SubtermProperty R.toRules} {fr : Freshening S α} (hfr : fr.Ok)
+    (hconf : confluentTest R hsub fr = true) (hint : interreducedTest R = true) :
+    ∀ p ∈ R.toRules, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem R.toRules f :=
+  not_freeSem_of_canonical (canonical_of_tests hfr hconf hint)
 
 end Test
 

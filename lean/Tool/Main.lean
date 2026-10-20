@@ -140,8 +140,8 @@ def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem
       | none => "\nand its canonical solution does not solve the other system") ++
     "\nSo that system is not included in the other, and the two are not S-equivalent " ++
     "(Tool.exists_sol_not_sol_of_includeFind, Tool.not_sEquiv_of_decideEquiv). What is left " ++
-    "assumed of ℛ is that its rules mention no symbol free for the " ++
-    "theory; the conditions on their shape follow from the subterm property, which is checked"
+    "assumed of ℛ is nothing at all: the conditions on the rules' shape follow from the " ++
+    "subterm property, and the free-symbol condition from interreducedness by Proposition 2.7"
 
 /-- **The second verdict**: the inclusion test of `Tool/Include.lean`, run **both ways**
 (`decideEquiv`). A positive answer is S-equivalence (`Tool.sEquiv_of_decideEquiv`), a negative one
@@ -157,7 +157,10 @@ def inclusionVerdict (p : Problem) : String :=
   if hwf : sysWFTest p.system = true then
     if hwf₂ : sysWFTest p.other = true then
       if hsub : subtermPropertyTest p.rules = true then
-        if ¬ confluenceTest p.rules (subtermProperty_of_test hsub) then
+        if ¬ interreducedTest p.rules then
+          "the rewrite rules are not interreduced, which is how §4.1's free-symbol condition " ++
+            "is discharged (Proposition 2.7, Tool.noFree_of_tests)"
+        else if ¬ confluenceTest p.rules (subtermProperty_of_test hsub) then
           "the rewrite rules have the subterm property but are **not** confluent " ++
             "(Tool.not_confluent_of_confluenceTest): a critical pair of theirs does not " ++
             "join, which the critical pairs decide exactly " ++
@@ -213,6 +216,13 @@ def verdict (p : Problem) : String :=
           "invents those for the variables a derivation leaves unconstrained and needs them " ++
           "free for the theory, which asks that no rule name them; `noPcTest` decides it " ++
           "(Tool.noPc_of_test)"
+      else if ¬ interreducedTest p.rules then
+        "the rewrite rules are not interreduced: some right-hand side is reducible, or some " ++
+          "left-hand side is reducible by the other rules. §4.1 asks that no symbol of ℛ be " ++
+          "free for the theory (procedure.tex:77) and asks it *without loss of generality*, " ++
+          "citing interreduction; a canonical system contains no free symbol " ++
+          "(Preliminaires.not_freeSem_of_canonical, Proposition 2.7), so this is how that " ++
+          "condition is discharged rather than assumed (Tool.noFree_of_tests)"
       else if ¬ confluenceTest p.rules (subtermProperty_of_test hsub) then
         "the rewrite rules have the subterm property but are **not** confluent " ++
           "(Tool.not_confluent_of_confluenceTest): a critical pair of theirs does not join. " ++
@@ -224,9 +234,8 @@ def verdict (p : Problem) : String :=
       match decideTool p.rules p.system hwf hsub with
       | .found Λ =>
         "satisfiable — the system is well formed and has a solution " ++
-          "(Tool.sol_of_decideTool, assuming only that ℛ's rules mention no symbol free " ++
-          "for the theory), and a standard derivation from its encoding reaches this " ++
-          "resolved system:\n" ++
+          "(Tool.sol_of_decideTool, assuming nothing of ℛ that is not tested), and a " ++
+          "standard derivation from its encoding reaches this resolved system:\n" ++
           showSystem Λ ++
           (if h : kindsTest Λ = true then
             "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n" ++

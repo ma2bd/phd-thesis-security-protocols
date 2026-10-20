@@ -31,16 +31,20 @@ spent through `noPc_of_test`. Two more need no hypothesis at all, being conseque
 property: no rule whose left side is a variable (`lhs_ne_var_of_subtermProperty`) and no rule
 inventing a variable on its right (`rhs_varFinset_subset_of_subtermProperty`).
 
-**And confluence is decided too**, which leaves exactly one thing assumed. `Confluent ℛ` was the
+**And confluence and the free-symbol condition are decided too**, which leaves nothing
+assumed. `Confluent ℛ` was the
 hypothesis this header called decidable in principle and not decided; it is now
 `confluenceTest R₀ ⋯ = true` in the four contracts, over the critical pair lemma
 (`Preliminaires.confluent_of_overlapJoinable`) at the tool's freshening
 (`Tool/Confluence.lean`) — the subterm property gives termination by Proposition 2.8, so
 convergence is *local* confluence, and that is one unification per overlap. So
-`not_sol_of_decideTool_unsat` and the positive S-equivalence verdict ask **nothing** of `ℛ` beyond
-what is tested, and soundness asks one thing: that the rules mention no symbol free for the theory
-(`hRfree`), which quantifies over the equational theory and is the one irreducibly semantic
-hypothesis — no syntactic test can see it.
+all four verdicts ask **nothing** of `ℛ` beyond what is tested. The last one to go was the
+free-symbol condition `hRfree`, and it went the way `hRvar` and `hvars` did (finding 184): §4.1
+states it *without loss of generality* — "on peut supposer", procedure.tex:77, citing
+interreduction — and Proposition 2.7 is why, a canonical system containing no free symbol
+(`Preliminaires.not_freeSem_of_canonical`). Both halves of canonical are decidable: convergence by
+`confluenceTest`, interreducedness by `interreducedTest`, so `noFree_of_tests` derives the
+condition from two `Bool`s.
 -/
 
 namespace Tool
@@ -211,10 +215,10 @@ theorem sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem sig var 
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hpc : noPcTest R₀ = true)
-    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
-      ¬ FreeSem (RuleList.toRules R₀) f)
+    (hint : interreducedTest R₀ = true)
     {Λ : XSystem sig var Unit} (h : decideTool R₀ Γ₀ hwf hsub = .found Λ) :
     ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
+  have hRfree := noFree_of_tests hconf hint
   replace hconf := confluent_of_confluenceTest hconf
   obtain ⟨hder, hres⟩ := good_of_decideTool hconf h
   refine sol_of_resolved_stdStarW (freeConstsInfinite_sig (noPc_of_test hpc)) ?_ ?_
@@ -231,13 +235,13 @@ search (`canonSol_spec_searchFirst`). -/
 theorem canonSol_spec_decideTool {R₀ : List (Rule sig var)}
     {Γ₀ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
-    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
-      ¬ FreeSem (RuleList.toRules R₀) f)
+    (hint : interreducedTest R₀ = true)
     {Λ : XSystem sig var Unit} (h : decideTool R₀ Γ₀ hwf hsub = .found Λ)
     (hk : kindsTest Λ = true) :
     RcOk (canonSol Λ R₀ hk).1 Λ ∧
       XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) false
         (canonSol Λ R₀ hk).1 (canonSol Λ R₀ hk).2 Λ := by
+  have hRfree := noFree_of_tests hconf hint
   replace hconf := confluent_of_confluenceTest hconf
   obtain ⟨hder, hres⟩ := good_of_decideTool hconf h
   have hW := wfresh_Wof Γ₀
@@ -294,8 +298,7 @@ theorem small_sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true} {B σ P Q : ℕ}
     (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hpc : noPcTest R₀ = true)
-    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
-      ¬ FreeSem (RuleList.toRules R₀) f)
+    (hint : interreducedTest R₀ = true)
     {Λ : XSystem sig var Unit} (h : decideTool R₀ Γ₀ hwf hsub = .found Λ)
     (hB : ((xStRules (RuleList.toRules R₀)).ncard
         + 2 * xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default)
@@ -321,6 +324,7 @@ theorem small_sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
           + (xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
               + ((σ + 1) * (P + Q + P * (xStRules (RuleList.toRules R₀)).ncard) + σ))
             * (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+  have hRfree := noFree_of_tests hconf hint
   replace hconf := confluent_of_confluenceTest hconf
   obtain ⟨hder, hres⟩ := good_of_decideTool hconf h
   have hRfree' : ∀ p ∈ RuleList.toRules R₀, ∀ f,
@@ -387,8 +391,7 @@ theorem exists_small_sol_of_sol {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true} {B σ P Q : ℕ}
     (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hpc : noPcTest R₀ = true)
-    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
-      ¬ FreeSem (RuleList.toRules R₀) f)
+    (hint : interreducedTest R₀ = true)
     (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ)
     (hB : ((xStRules (RuleList.toRules R₀)).ncard
         + 2 * xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default)
@@ -414,8 +417,9 @@ theorem exists_small_sol_of_sol {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
           + (xNarr (RuleList.toRules R₀) (ofCSystemW (Wof Γ₀) Γ₀) default
               + ((σ + 1) * (P + Q + P * (xStRules (RuleList.toRules R₀)).ncard) + σ))
             * (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+  have hRfree := noFree_of_tests hconf hint
   rcases hv : decideTool R₀ Γ₀ hwf hsub with Λ | _
-  · exact small_sol_of_decideTool hconf hpc hRfree hv hB hσ hPb hQb
+  · exact small_sol_of_decideTool hconf hpc hint hv hB hσ hPb hQb
   · exact absurd hsol (not_sol_of_decideTool_unsat hconf hv)
 
 /-- **And with the polynomial given**, which is `prop:resume`'s first clause as the thesis states
@@ -428,8 +432,7 @@ theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSyst
     {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
     (hpc : noPcTest R₀ = true)
-    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
-      ¬ FreeSem (RuleList.toRules R₀) f)
+    (hint : interreducedTest R₀ = true)
     (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
     ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
       RcOk rc (ofCSystem Γ₀) ∧
@@ -442,6 +445,7 @@ theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSyst
       ∀ V : Set (Sigma var), V.Finite →
         (xLvSt lv V default).ncard
           ≤ resumeBound (2 * cSize Γ₀) (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
+  have hRfree := noFree_of_tests hconf hint
   set Γ := ofCSystemW (Wof Γ₀) Γ₀ with hΓ
   set R := RuleList.toRules R₀ with hR
   set n := xSize Γ (default : Unit) with hn
@@ -466,7 +470,7 @@ theorem exists_small_sol_of_sol_poly {R₀ : List (Rule sig var)} {Γ₀ : CSyst
     rw [resumeQ]
     omega
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
-    exists_small_sol_of_sol (hwf := hwf) (hsub := hsub) hconf hpc hRfree hsol
+    exists_small_sol_of_sol (hwf := hwf) (hsub := hsub) hconf hpc hint hsol
       hB hσ hPb hQb
   refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => ?_⟩
   refine le_trans (le_trans (hsize V hV) ?_)

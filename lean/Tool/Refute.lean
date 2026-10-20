@@ -1526,10 +1526,11 @@ theorem not_sEquiv_of_decideEquiv {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hwf₂ : sysWFTest Γ₂ = true}
     {hsub : subtermPropertyTest R₀ = true}
     (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
-    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
+    (hint : interreducedTest R₀ = true)
     (hshape : shapeTest Γ₀ Γ₂ = true)
     (h : decideEquiv R₀ Γ₀ Γ₂ hwf hwf₂ hsub = false) :
     ¬ SEquiv (RuleList.toRules R₀) Γ₀ Γ₂ := by
+  have hRfree := noFree_of_tests hconf hint
   replace hconf := confluent_of_confluenceTest hconf
   rw [decideEquiv, Bool.and_eq_false_iff] at h
   exact not_sEquiv_of_includeFind (hwf := hwf) (hwf₂ := hwf₂) (hsub := hsub) hconf hRfree hshape h
