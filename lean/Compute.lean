@@ -2,6 +2,7 @@ import Compute.DecEq
 import Compute.Finsets
 import Compute.Match
 import Compute.Rewrite
+import Compute.Confluence
 import Compute.Unify
 import Compute.Unifier
 import Compute.Splits

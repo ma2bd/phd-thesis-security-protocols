@@ -10287,6 +10287,51 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    forms give a common reduct with no confluence assumed, which finding 190 recorded as the way past
    `convDec`'s circularity. Then `confluentTest` replaces `hconf` in the four verdict contracts.
 
+193. **Confluence, decided: `confluentTest`.** Stage D, and the computation is small because stages
+   A to C did the work. `Compute/Confluence.lean` is three nested `List.all`s — over the rules, the
+   proper overlap positions of each left-hand side (`properCtxs`), and the rules again — and at each
+   overlap one `unify` against the renamed second left-hand side and a comparison of two normal
+   forms. The chain closes:
+
+       confluent_of_confluentTest :
+         fr.Ok → confluentTest R hsub fr = true → Confluent R.toRules
+
+   so the hypothesis finding 186 left as "decidable in principle and not decided" is a `Bool`.
+
+   **A clash is a pass.** `unify` failing at a position means there is no critical pair there, so
+   the position is passed vacuously — and that is not a corner case but the common one: no rule set
+   in `examples/` has a proper overlap at all, `dec(enc(x,y),y)` having no non-variable subterm that
+   unifies with another left-hand side. The soundness proof has to say why the branch is sound in
+   the other direction too: `OverlapJoinable` hands the proof an mgu, whose `unifies` field is a
+   unifier, which `unify_fail` forbids — so the clash branch is unreachable when it matters.
+
+   **Two mgus, and why that costs nothing.** The test uses the mgu `unify` computes; the condition
+   quantifies over *any* `μ` with `Mgu μ [p ≟ l₂ρ]`. Two mgus of one system are not equal, only
+   renamings of each other — and no lemma about that is needed, because `Joinable.of_mgu`
+   (finding 191) already carries joinability from an mgu to **every unifier**, and the caller's mgu
+   is one. The idempotent formulation of `Mgu` pays for a second time here.
+
+   **Why normal forms and not `convDec`.** Recorded in finding 190 and worth seeing in use:
+   `convDec_eq_true` asks `Confluent`, so deciding confluence through it would be circular. Only one
+   direction is wanted — equal normal forms are a **common reduct** — and `joinable_of_normalise_eq`
+   gets it from `normalise_normalFormOf`, which asks nothing but the subterm property `normalise`
+   already carries. The test is therefore sound; this file does not prove it **complete**, though
+   the mathematics is in place (finding 189's equivalence plus the uniqueness of normal forms a
+   confluent terminating system has). Nothing is claimed where it answers `false`.
+
+   **What the test does not choose is the freshening.** A general variable supply has no canonical
+   renaming, so `Freshening` stays a parameter here as in `Preliminaires/Overlap.lean`, and
+   `Freshening.Ok` is the obligation whoever instantiates the signature discharges. The sort match
+   between a position and a rule follows `Compute/Rewrite.lean`'s `ruleStep?` idiom exactly — a
+   `dif` on `p₂.1 = q.1` with casts inside, and an `overlapOk_mk` lemma for the matching case where
+   the casts disappear, which is the only form the proof uses.
+
+   **What is left** is the tool's side: a concrete `Freshening` at `var = fun _ => ℕ` — a shift
+   above every variable of the first rule, with subtraction undoing it and `Apart.avoid` holding
+   because the shift exceeds `l₁.varFinset.sup (·.2)` — and then `hconf` comes out of the four
+   verdict contracts and `verdict` reports the test. After that the only hypothesis the tool assumes
+   is the free-symbol condition, which no syntactic test can see (finding 186).
+
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
 The text-level findings above have been applied to the French source, in the thesis' own voice
