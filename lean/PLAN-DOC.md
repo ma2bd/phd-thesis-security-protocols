@@ -1,0 +1,149 @@
+# The Verso manual: from reference to book
+
+*Plan written 20 October 2026, after reading `doc/` end to end against the development. The manual
+is accurate and it is navigable by search; what it is not is **readable in order**, and it stops at
+chapter 4. This file is the plan for both. `PLAN-CH2.md` and `PLAN-CH4.md` are the per-file records
+of what is proved; this one is only about the document.*
+
+## What the manual is now
+
+993 lines across ten files — `doc/Doc.lean` and nine parts — carrying 152 `{docstring}` references
+to **143 distinct declarations**.
+
+| File | Covers | Entries | Lines |
+|---|---|---|---|
+| `doc/Doc.lean` | the spine: five libraries, the three build invariants, nine `{include 0 …}` | — | 94 |
+| `doc/Doc/Terms.lean` | §2.1–2.2, §2.3, dags, unification, `renClosure` | 19 | 94 |
+| `doc/Doc/Questions.lean` | **the part of chapter 3 the procedure reads** | 18 | 93 |
+| `doc/Doc/Structure.lean` | §4.1's extended systems, arities as positions, recipes and facts | 28 | 99 |
+| `doc/Doc/Rules.lean` | Tables 4.1–4.3, the priority order, standard derivations, where a derivation stops | 16 | 89 |
+| `doc/Doc/Solutions.lean` | what an item asks, the congruence `Ψ` generates, solutions assembled | 8 | 49 |
+| `doc/Doc/Invariants.lean` | well-formedness, Proposition 4.19, §4.5's four conditions | 11 | 62 |
+| `doc/Doc/Theorems.lean` | soundness, completeness, termination, §4.1's criterion | 15 | 87 |
+| `doc/Doc/Tool.lean` | the search, the two modes, input format, the verdicts | 26 | 199 |
+| `doc/Doc/Open.lean` | five things not covered, and two statements with no Lean proof | 11 | 127 |
+
+Against a development of **7,773 declarations** — `Preliminaires` 504, `Specification` 1,534,
+`Procedure` 4,221, `Compute` 1,130, `Tool` 384. The ratio is not the problem; a manual is not an
+index. The problem is the shape.
+
+## Why it does not read linearly
+
+Five things, in the order they cost a reader.
+
+1. **There is no example anywhere.** `grep -c example doc/Doc/*.lean` is zero. The manual is 143
+   definitions and theorems with connective tissue, and nothing in it *does* anything until
+   `Doc/Tool.lean`'s input format, eight parts in. A reader has no object in hand while reading
+   about the rules that act on it.
+
+2. **Reference rhythm, not prose rhythm.** Every section is heading → three to five lines → a run
+   of `{docstring}` blocks. `Doc/Rules.lean` is 89 lines carrying 16 entries: five lines of prose
+   each. And the docstrings are deliberately **self-contained** — the project's own convention,
+   which is right for lookup and is exactly what makes a linear read repetitive, each entry
+   re-establishing the context the paragraph above it just gave.
+
+3. **The order is the dependency graph.** Objects → rules → solutions → invariants → theorems →
+   tool is the order the libraries are built in. A reader wants the other order: here is the
+   question, here is one instance of it, here is the machinery, here is the answer, here is it
+   running.
+
+4. **It is flat.** Nine parts, all siblings, all at depth 0 (`{include 0 …}`). No parts, no reading
+   path, no statement of what to skip.
+
+5. **It assumes the thesis is open on the desk.** Parts open with "Table 4.1's four rules act on the
+   deduction constraints", "§4.4 needs that reading: saturation for all four is what gives
+   `lem:comp_prio` its property (a)". Each is true and none is recalled.
+
+## The work, in order
+
+### 1. A spine, and two indices
+
+Cheap, independent of everything else, and it is what makes the rest findable.
+
+* Group the nine parts into three, with `{include 1 …}` under a part heading: **The objects and the
+  questions** (Terms, Questions, Structure), **The procedure** (Rules, Solutions, Invariants,
+  Theorems), **Running it** (Tool). `Doc/Open.lean` becomes an appendix.
+* A *how to read this* after the overview: two paths, one for a reader who knows the thesis, one
+  for a reader who wants to see it run first.
+* Two or three orienting sentences at each part head — what the part is for, what it takes from the
+  part before it.
+* **A thesis-number index.** The docstrings cite **76 distinct numbered results** (Proposition 4.30,
+  Lemma 3.7, Theorem 3.17, …). A table from thesis number to Lean name is mechanically generable
+  from the sources and will be the most-used page in the manual.
+* **A notation glossary**: `Σ`, `Φ`, `𝒞`, `Ψ`, `𝒩`, `σ`, `▷`, `▷?`, `⋈` to Lean names. The glyph
+  conventions are already fixed and used consistently; they have never been written down.
+* Fold `Doc/Open.lean`'s five items back beside the material each one qualifies, leaving a short
+  index behind. An open question is easiest to understand next to what it is open about.
+
+### 2. One protocol, end to end
+
+The largest readability gain per unit of effort, and **the content is proved already** — this is a
+writing task, not a formalisation task.
+
+| Step | What it is | Where it is proved |
+|---|---|---|
+| the protocol | Handshake as a bi-process, at a concrete signature | `Specification/Handshake.lean` (789 lines) |
+| the attack | Example 3.5: `P₁* ≉diff P₂*`, the off-line dictionary attack on the shared key | same file |
+| the symbolic run | the run that reaches it, and the constraint system it leaves | `Specification/HandshakeSymb.lean` (380) |
+| the derivation | the procedure on that system | `Procedure/`, via the encoding of `Doc/Questions.lean` |
+| the verdict | the same attack, from the command line | `examples/guessing.txt`, pinned in `expected.tsv` |
+
+Placed second, directly after the overview, so that every later part has something to point back
+at. Two notes:
+
+* The thesis' own thread is the same one — Example 3.5 is §3.2.3's dictionary attack and
+  `examples/guessing.txt` is called "the thesis' own dictionary attack" in `Tool/Pins.lean`. The
+  manual is the only place the thread is missing.
+* **`examples/*.txt` is already written.** Sixteen inputs, each with a prose comment, and several of
+  those comments are better book writing than anything in `doc/` — `nonconfluent.txt`'s is a worked
+  critical-pair argument, `declared.txt`'s explains the signature discipline. None of it is visible
+  to a reader of the manual. Quoting them, or rendering them, is nearly free.
+
+### 3. Chapter 3, at the coarse density
+
+Today `Doc/Questions.lean` carries **18 entries**, of which five are chapter 4's *encoding* of a
+chapter-3 system; the overview says the rest of the library "is outside this report's subject". The
+library is 1,534 declarations in 31 files, 26,900 lines, and it proves the whole chapter.
+
+Mapped to the thesis, it falls into seven sections:
+
+| Thesis | Files |
+|---|---|
+| §3.1.1–3.1.2 syntax, small-step semantics | `Processes`, `Contexts`, `Semantics`, `Reductions`, `Renaming` |
+| §3.1.4–3.1.6 the four equivalences, **Theorem 3.4** | `Equivalences`, `Projection`, `Examples` |
+| §3.2 security properties, **Lemma 3.7** | `SecurityProperties`, `Safety` |
+| §3.2.3 dictionary attacks, **Lemma 3.11**, **Proposition 3.6** | `OpenDict`, `Handshake` |
+| §3.3 open semantics, **Theorem 3.10** | `Open`, `OpenSound`, `OpenComplete`, `OpenShape`, `Access`, `Replay`, `Publication` |
+| §3.4 symbolic semantics, **Theorem 3.17**, **Theorem 3.18** | `Constraints`, `Symbolic`, `SymbSound`, `SymbComplete`, `SymbNames`, `SymbRename`, `HandshakeSymb` |
+| §3.5 decidability, **Proposition 3.19**, **Proposition 3.21** | `Positive`, `SatReduce`, `SymbSearch`, `Bounds`, `ThreeSat` |
+
+**Coarse first**: one part, about thirty entries — the headline results in bold above, with the
+objects each is about and nothing else. Roughly the size of two existing parts. It makes the
+manual's claim about the development true without turning it into a second reference.
+
+**Full** is seven sections at the current density, about a hundred entries: it doubles the manual
+and absorbs `Doc/Questions.lean` into itself. Worth doing only if the manual is meant to be the
+development's complete reference rather than the procedure's.
+
+### 4. Full chapter-3 coverage
+
+Only after 3 has been read and found wanting.
+
+## One decision still open
+
+**What the manual is about.** Its title is *Deciding Intruder Constraint Systems, Formalised* and
+its first paragraph says it "describes a Lean 4 formalisation of the symbolic decision procedure of
+chapter 4". Item 3 contradicts that. Either
+
+* the title and overview widen to the two chapters — in which case `Doc/Questions.lean` is
+  redundant and the chapter-3 part replaces it; or
+* the manual stays the procedure's, and chapter 3 is covered as *context*, with the overview saying
+  so and the chapter-3 part placed as an appendix.
+
+The second is less work and less honest about what the development contains. Not decided.
+
+## Ledger
+
+| commit | item | what the manual now does |
+|---|---|---|
+| — | — | nothing applied yet |
