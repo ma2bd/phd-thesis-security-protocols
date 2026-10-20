@@ -1,4 +1,4 @@
-\documentclass[10pt,a4paper,french,dvips,ps2pdf]{book}
+\documentclass[10pt,a4paper,english,dvips,ps2pdf]{book}
 % \pdfpagewidth=21cm
 % \pdfpageheight=29.7cm
 
@@ -11,7 +11,11 @@
 %--------------------------- PACKAGES -------------------------------
 %\usepackage{longtable}
 \usepackage[utf8]{inputenc}
-\usepackage[english,francais]{babel} %frenchle ?
+% The main language is the LAST option. French stays loaded for the cover page, the résumé
+% and the acknowledgements, which remain in French. Use `french', not `francais': babel 26
+% rejects the old name ("Unknown language or deprecated name") and falls back to the
+% undetermined locale, which is why the French cover used to date itself in English.
+\usepackage[french,english]{babel}
 \usepackage[T1]{fontenc}
 \usepackage{pst-all}
 %\usepackage[all]{xy}
@@ -113,28 +117,29 @@
 
 % ------ description des environnements de théorème ------
 \theoremstyle{plain}
-\newtheorem{thm}{Théorème}[chapter] %numérotation des théorèmes par section
-\newtheorem{thdef}[thm]{Théorème et définition} %décompte commun avec Th
+\newtheorem{thm}{Theorem}[chapter] % numbered within the chapter
+\newtheorem{thdef}[thm]{Theorem and definition} % shares the theorem counter
 \newtheorem{prop}[thm]{Proposition}
-\newtheorem{cor}[thm]{Corollaire}
-\newtheorem{lem}[thm]{Lemme}
-\newtheorem{fait}[thm]{Fait}
+\newtheorem{cor}[thm]{Corollary}
+\newtheorem{lem}[thm]{Lemma}
+\newtheorem{fait}[thm]{Fact}
 
 \theoremstyle{definition}
-\newtheorem{defn}{Définition}[chapter]
-\newtheorem*{conv}{Convention}  % * = pas de numéro
-\newtheorem{exemple}{Exemple}[chapter]
+\newtheorem{defn}{Definition}[chapter]
+\newtheorem*{conv}{Convention}  % * = unnumbered
+\newtheorem{exemple}{Example}[chapter]
 
 \theoremstyle{remark}
-\newtheorem*{rem}{Remarque}
+\newtheorem*{rem}{Remark}
 
-%environnement des démonstrations:
-%libellé = le paramètre optionnel ou par défaut ``Démonstration''
-\newenvironment{dem}[1][Démonstration]{\begin{leftbar}\vspace*{-7pt}\begin{proof}[#1]}{\end{proof}\vspace*{-5pt}\end{leftbar}}
-\newenvironment{preuve}[1][Preuve]{\begin{dem}[#1]}{\end{dem}}
-%utiliser \qedhere ou \mbox{\qedhere} pour les fins de preuve en équation!!
+% Proof environment: the label is the optional argument, or ``Proof'' by default.
+% The environment names stay `dem' and `preuve' -- they are used throughout the chapters,
+% and renaming them would be churn with nothing to show a reader.
+\newenvironment{dem}[1][Proof]{\begin{leftbar}\vspace*{-7pt}\begin{proof}[#1]}{\end{proof}\vspace*{-5pt}\end{leftbar}}
+\newenvironment{preuve}[1][Proof]{\begin{dem}[#1]}{\end{dem}}
+% use \qedhere or \mbox{\qedhere} to end a proof on a displayed equation!!
 
-%numérotation des équations par section
+% equations numbered within the section
 \numberwithin{equation}{section}
 
 % --- index ---
@@ -152,13 +157,13 @@
 
 \include{preliminaires}
 
-\part{Sécurité logique des protocoles cryptographiques}
+\part{Logical security of cryptographic protocols}
 
 \include{specification}
 
 \include{procedure}
 
-\part{Justification cryptographique de modèles logiques}
+\part{Computational soundness of logical models}
 
 \include{cadre_justif}
 

@@ -1,3 +1,8 @@
+% The cover page is the record of the defence at the École Normale Supérieure de Cachan and
+% stays in French, so French typography is selected for it explicitly; `preambule.tex' selects
+% English again before the table of contents.
+\selectlanguage{french}
+
 \ifbrouillon
 
 \begin{titlepage}
@@ -41,7 +46,8 @@ Spécialité : & {\scshape  Informatique}
 \end{tabular}
 \hfill\null
   
-\vspace{2cm}
+% 3.5cm of rigid \vspace removed here and below: the cover overflowed onto a second page,
+% which took the rule and the address block with it. The \vfill's distribute the blocks.
 \vfill
 \vfill
 \begin{center}
@@ -49,7 +55,6 @@ Spécialité : & {\scshape  Informatique}
 Sécurité des protocoles cryptographiques: aspects logiques et calculatoires
 \end{center}
 \vfill
-\vspace{2.5cm}
 
 \begin{center}
 Thèse soutenue le 16 janvier 2007
