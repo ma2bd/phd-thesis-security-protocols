@@ -1913,20 +1913,22 @@ in the size of the systems considered: indeed, the
 values of $\rho$ are determined by $\sigma$ and
 $\sigma'$; it then suffices to check the other conditions.
 
-Consider the strict (partial) order
-between rules $>$, called the \emph{priority order} and generated
-by the following relations:
+Consider the strict (partial) order between rules $>$, called the
+\emph{priority order}, which stratifies the ten rules into three levels: the
+four pre-resolution rules of table~\ref{tab:proc_rules1} above \Discard{}, and
+\Discard{} above the five remaining rules of table~\ref{tab:proc_rules2}.
 \begin{gather*}
-  \text\Coalesce{} > \text\Project{} > \text\Fail{}\\
-  \text\Coalesce{} > \text\Imitate{} > \text\Fail{}\\
-  \text\Fail{} > \text\Discard{}\\
-  \text\Fail{} > \text\Discard{}\\
-  \text\Discard{} > \text\Narrowing{}\\
-  \text\Discard{} > \text\Constrain{}\\
-  \text\Discard{} > \text{\Contextb{1}}\\
-  \text\Discard{} > \text{\Contextb{2}}\\
-  \text\Discard{} > \text\Relate{}\\
+  \text\Coalesce{},\;\text\Project{},\;\text\Imitate{},\;\text\Fail{}
+  \;>\; \text\Discard{}\\
+  \text\Discard{} \;>\; \text\Narrowing{},\;\text\Constrain{},\;
+  \text{\Contextb{1}},\;\text{\Contextb{2}},\;\text\Relate{}
 \end{gather*}
+No order is imposed among the four pre-resolution rules, nor among the five
+rules below \Discard{}. What the proofs of sections~\ref{sec:completude}
+and~\ref{sec:terminaison} read of this order is only that a main rule applies
+to a system saturated for all five priority rules, and that \Discard{} applies
+to one saturated for the pre-resolution rules; the termination of the priority
+rules is established rule by rule below, and needs no order among them either.
 
 \newcommand{\bfR}{{\bf R}}
 
