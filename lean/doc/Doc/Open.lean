@@ -9,7 +9,7 @@ open Preliminaires Specification Procedure Tool
 
 set_option pp.rawOnError true
 
-#doc (Manual) "What is not done" =>
+#doc (Manual) "What is not covered" =>
 
 Nothing in the development is `sorry`ed, so everything stated above is proved. What follows is the
 other half of an accurate description: the places where a *statement* is weaker than the chapter's,
