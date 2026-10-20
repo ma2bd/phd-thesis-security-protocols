@@ -54,7 +54,16 @@ inductive Term (S : Signature) (α : S.Srt → Type) : S.Srt → Type where
     app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
       (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) : Term S α τ
 
-/-- A substitution: sort-preserving on variables. -/
+/-- A substitution: `∀ τ, α τ → Term S β τ`, a **total** function taking each variable of `α` to a
+term over `β` of the *same* sort.
+
+Three things follow from that shape. Totality removes §2.2's bookkeeping about domain, support and
+finiteness — a variable the substitution does not move is sent to itself, and a support is recovered
+as a predicate (`Subst.SuppIn`) where a proof needs one. The sort is carried by the type rather than
+by a side condition, so an ill-sorted substitution does not typecheck and no lemma assumes
+sort-preservation. And the two variable supplies may differ, which is what lets a substitution
+change the variable type and what makes `Term.subst_subst` compose a `Subst S α β` with a
+`Subst S β γ`. -/
 abbrev Subst (S : Signature) (α β : S.Srt → Type) := ∀ τ, α τ → Term S β τ
 
 namespace Term

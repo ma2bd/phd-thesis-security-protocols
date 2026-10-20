@@ -40,7 +40,9 @@ abbrev rhs (p : Rule S α) : Term S α p.sort := p.2.2
 
 end Rule
 
-/-- A rewriting system. -/
+/-- A rewriting system: `Set (Rule S α)`. A **set**, not a list — §2.3's rules are an unordered
+collection, and the statements about rewriting quantify over membership. Where the development has
+to *compute* with the rules it uses a list instead, and reads it back as the set of its members. -/
 abbrev Rules (S : Signature) (α : S.Srt → Type) := Set (Rule S α)
 
 /-- One rewrite step `T →_R T'`, at each sort. -/

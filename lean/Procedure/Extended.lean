@@ -531,7 +531,10 @@ end Recipe
 constraints of `𝒞`. Rather than quantify over contexts, this is the closure of the facts the
 system offers under public symbols, as chapter 3 does for `Deducible`. -/
 
-/-- A fact: the recipe `M` computes the value `t`. -/
+/-- A fact: the recipe `M` computes the value `t`, as the triple
+`(τ : S.Srt) × Term S α τ × Val S α ι τ`. The recipe is a single term and the value is one term per
+component, which is the asymmetry of §3.1.4: the attacker runs *one* computation on both sides of
+a `diff`, and a fact that held only on one side would not be one. -/
 abbrev XFact (S : Signature) (α : S.Srt → Type) (ι : Type) : Type :=
   (τ : S.Srt) × Term S α τ × Val S α ι τ
 
