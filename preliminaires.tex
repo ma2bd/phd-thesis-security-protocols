@@ -1,75 +1,75 @@
 
-\chapter[Préliminaires]{Préliminaires: logique équationnelle et
-  réécriture} \label{chap:preliminaires}
+\chapter[Preliminaries]{Preliminaries: equational logic and
+  rewriting} \label{chap:preliminaires}
 \minitoc
 
-Ce chapitre est consacré en premier lieu (sections~\ref{sec:termes}
-à~\ref{sec:problemes_eq}) à un rappel de logique équationnelle et
-de théorie de la réécriture % sur les termes du premier ordre
-en vue des parties suivantes%
+This chapter is devoted first of all (sections~\ref{sec:termes}
+to~\ref{sec:problemes_eq}) to a review of equational logic and
+rewriting theory % sur les termes du premier ordre
+in preparation for the parts that follow%
 %  destiné à fixer les
 % notations que nous utilisons dans les chapitres suivants
-. La plupart
-des définitions et des notations introduites ici sont
-standards, à l'exception (semble-t-il) des notions de domaine et de
-substitution partielle définies dans la section~\ref{sec:substitutions}.
+. Most of
+the definitions and notations introduced here are
+standard, with the exception (it seems) of the notions of domain and
+partial substitution defined in section~\ref{sec:substitutions}.
 
-Dans la section~\ref{sec:remplacements}, nous décrivons une
-caractérisation des symboles libres d'une théorie à l'aide d'une
-notion adéquate % ---~à notre connaissance originale~---
-de remplacement modulo $E$. Nous rappelons également la notion de
-système de réécriture canonique dans la
+In section~\ref{sec:remplacements}, we describe a
+characterisation of the free symbols of a theory by means of a
+suitable % ---~à notre connaissance originale~---
+notion of replacement modulo $E$. We also recall the notion of a
+canonical rewrite system in
 section~\ref{sec:syst_canoniques}.
 %
-Enfin, nous terminons ce chapitre (section~\ref{sec:theories_stc}) par
-la définition d'une famille de théories équationnelles % (ou de systèmes
+Finally, we close the chapter (section~\ref{sec:theories_stc}) with
+the definition of a family of equational theories % (ou de systèmes
 % de réécriture)
-jouant un rôle notable pour les applications cryptographiques des
-chapitres~\ref{chap:procedure} et~\ref{chap:applications_justif},
-appelées théories sous-terme-convergentes.
+that plays a notable role in the cryptographic applications of
+chapters~\ref{chap:procedure} and~\ref{chap:applications_justif},
+called subterm-convergent theories.
 
-\section{Termes du premier ordre}\label{sec:termes}
+\section{First-order terms}\label{sec:termes}
 
-Une \emph{signature du premier ordre} (ou simplement \emph{signature}
-par la suite) est la donnée d'un ensemble de \emph{sortes} (ou \emph{types}) $\calT$, d'un ensemble de \emph{symboles de fonction} $\calF$
-et % L'ensemble $\calF$ est supposé muni implicitememt
-d'une fonction, notée $\ar$, qui à tout symbole $f
-\in \calF$ associe son \emph{arité} % de la forme
-$\ar(f) = \tau_1 \times \cdots \times \tau_k \rightarrow \tau$, où
-$\tau_1, \ldots, \tau_k, \tau \in \calT$ sont des sortes et $k \geq 0$
-est le \emph{nombre d'arguments} de $f$. Une \emph{constante de sorte
-  $\tau$} est un symbole de fonction d'arité $(\rightarrow \tau)$.
+A \emph{first-order signature} (or simply a \emph{signature}
+from now on) consists of a set of \emph{sorts} (or \emph{types}) $\calT$, a set of \emph{function symbols} $\calF$
+and % L'ensemble $\calF$ est supposé muni implicitememt
+a function, written $\ar$, assigning to every symbol $f
+\in \calF$ its \emph{arity} % de la forme
+$\ar(f) = \tau_1 \times \cdots \times \tau_k \rightarrow \tau$, where
+$\tau_1, \ldots, \tau_k, \tau \in \calT$ are sorts and $k \geq 0$
+is the \emph{number of arguments} of $f$. A \emph{constant of sort
+  $\tau$} is a function symbol of arity $(\rightarrow \tau)$.
 % Par la suite, on supposera que le nombre d'arguments des symboles
 % d'une signature est toujours borné par un certain entier
 % $k_{\text{max}}%(\calF)
 % $.
 
-Soit $\calX$ un ensemble de \emph{variables}. On suppose que chaque
-variable est munie d'une sorte et qu'il existe un nombre
-infini %dénombrable ?
-de variables de chaque sorte.  L'ensemble des \emph{termes} construits
-sur la signature $(\calT,\calF)$ et sur les variables de $\calX$ est
-défini inductivement par
+Let $\calX$ be a set of \emph{variables}. We assume that every
+variable carries a sort and that there are infinitely
+many %dénombrable ?
+variables of each sort.  The set of \emph{terms} built
+over the signature $(\calT,\calF)$ and the variables of $\calX$ is
+defined inductively by
 $$\begin{array}{lcll}
-  T & ::= & & \hspace{-0.4cm} \text{terme de sorte }\tau\\
-  & | & x & \text{variable } x \in \calX \text{ de sorte }\tau\\%\in \mathcal{X}_s\\
+  T & ::= & & \hspace{-0.4cm} \text{term of sort }\tau\\
+  & | & x & \text{variable } x \in \calX \text{ of sort }\tau\\%\in \mathcal{X}_s\\
 %  & | & a & \text{name } a \text{ of sort s}\\%\in \mathcal{N}_s\\
-  & | & f(T_1,\ldots,T_k) & \text{application d'un symbole }f \in
+  & | & f(T_1,\ldots,T_k) & \text{application of a symbol }f \in
   \mathcal{F}
 \end{array}$$
-où, dans le dernier cas, étant donné $\ar(f) =  \tau_1 \times \cdots \times
-\tau_k \rightarrow \tau$, chaque $T_i$ est un terme de sorte $\tau_i$. 
-Chaque terme $T$ possède donc une unique sorte notée $\sort(T)$.
+where, in the last case, given $\ar(f) =  \tau_1 \times \cdots \times
+\tau_k \rightarrow \tau$, each $T_i$ is a term of sort $\tau_i$.
+Every term $T$ therefore has a unique sort, written $\sort(T)$.
 
-Lorsque $\calT$ et $\ar$ sont clairs, on note
-$\calF[\calX]$ l'ensemble des termes ainsi définis, muni
-de la structure de $\calF$-algèbre (multi-sortée) évidente.
+When $\calT$ and $\ar$ are clear, we write
+$\calF[\calX]$ for the set of terms so defined, equipped
+with the evident (many-sorted) $\calF$-algebra structure.
 
-Plus généralement, étant donné un sous-ensemble de symboles $\calF'
-\subseteq \calF$, et un ensemble de termes $A \subseteq \calF[\calX]$,
-on note $\calF'[A]$ la sous-$\calF'$-algèbre engendrée par $A$ dans
-$\calF[\calX]$, c'est-à-dire le plus petit ensemble contenant $A$ et
-stable par application (bien sortée) de symboles $f \in \calF'$.
+More generally, given a subset of symbols $\calF'
+\subseteq \calF$ and a set of terms $A \subseteq \calF[\calX]$,
+we write $\calF'[A]$ for the sub-$\calF'$-algebra generated by $A$ in
+$\calF[\calX]$, that is, the least set containing $A$ and
+closed under (well-sorted) application of symbols $f \in \calF'$.
 
 % Lorsque $\calT = \{\tau\}$ est un singleton, on obtient la notion
 % usuelle de $\calF$-algèbre non sortée. L'arité d'une fonction $f$ est
@@ -77,22 +77,22 @@ stable par application (bien sortée) de symboles $f \in \calF'$.
 % $k \approx \underbrace{\tau \times \ldots \times \tau}_{k \text{
 %     fois}} \rightarrow \tau = \ar(f)$.
 
-On note $\var(T)$ l'ensemble des variables contenues dans un terme $T$.
-Un terme $T$ est dit \emph{clos} si $\var(T)=\emptyset$. La notation
-$\var$ est étendue aux ensembles et $n$-uplets de termes de la manière
-évidente.
+We write $\var(T)$ for the set of variables occurring in a term $T$.
+A term $T$ is \emph{ground} if $\var(T)=\emptyset$. The notation
+$\var$ is extended to sets and $n$-tuples of terms in the obvious
+way.
 
-On note $\pos(T)$ l'ensemble des \emph{positions} d'un terme $T$, vu
-comme un arbre étiqueté. Formellement, $\pos(T)$ est un ensemble de
-mots sur l'alphabet $\{1,2,\ldots\}$, défini inductivement par
+We write $\pos(T)$ for the set of \emph{positions} of a term $T$, seen
+as a labelled tree. Formally, $\pos(T)$ is a set of
+words over the alphabet $\{1,2,\ldots\}$, defined inductively by
 \[\pos(x) \eqdef \{\epsilon\}\qquad \pos(f(T_1, \ldots, T_n)) \eqdef
-\{\epsilon\} \cup \bigcup_{i=1}^n i \cdot \pos(T_i),\] où $\epsilon$
-désigne le mot vide, et $\cdot$ la concaténation de mots.
+\{\epsilon\} \cup \bigcup_{i=1}^n i \cdot \pos(T_i),\] where $\epsilon$
+denotes the empty word and $\cdot$ the concatenation of words.
 %
-Soit $p$ une position de $T$. On note $T|_p$ le sous-terme de $T$ en
-position $p$, et $T[T']_p$ le terme obtenu en remplaçant la $p$-ième
-position de $T$ par un terme $T'$ de sorte $\sort(T') = \sort(T|_p)$.
-L'ensemble des sous-termes de $T$ est noté $\st(T)$: \[\st(T) \eqdef
+Let $p$ be a position of $T$. We write $T|_p$ for the subterm of $T$ at
+position $p$, and $T[T']_p$ for the term obtained by replacing the
+$p$-th position of $T$ with a term $T'$ of sort $\sort(T') = \sort(T|_p)$.
+The set of subterms of $T$ is written $\st(T)$: \[\st(T) \eqdef
 \{T|_p \;|\;p \in \pos(T)\}.\]
 %
 % Par extension, les positions d'un $n$-uplets de termes
@@ -101,232 +101,232 @@ L'ensemble des sous-termes de $T$ est noté $\st(T)$: \[\st(T) \eqdef
 % $\overline{T}|_p$ et $\overline{T}[T']_p$ de manière similaire. À
 % cette fin, on verra au besoin une équation (orientée) $T=^?T'$ comme le couple
 % $(T,T')$.
-Par extension, étant donné une équation (orientée) $T\eqq S$, on définit
-les notations $(T\eqq S)|_p$ et $(T\eqq S)[T']_p$ de manière similaire.
+By extension, given an (oriented) equation $T\eqq S$, we define
+the notations $(T\eqq S)|_p$ and $(T\eqq S)[T']_p$ similarly.
 
 \section{Substitutions}\label{sec:substitutions}
 
-Une \emph{substitution} est une fonction $\sigma$ de $\calX$ vers
-$\calF[\calX]$ bien sortée, c'est-à-dire telle que $\forall x \in
-\calX,\, \sort(\sigma(x))=\sort(x)$. Plus généralement, on appelle
-\emph{substitution partielle} % (ou \emph{environnement}) ??
-toute fonction
-bien sortée $\theta$ d'un ensemble de variables $\dom(\theta)
-\subseteq \calX$, appelé \emph{ensemble de départ} (ou \emph{domaine})
-de $\theta$, vers $\calF[\calX]$.
+A \emph{substitution} is a well-sorted function $\sigma$ from $\calX$ to
+$\calF[\calX]$, that is, one such that $\forall x \in
+\calX,\, \sort(\sigma(x))=\sort(x)$. More generally, we call a
+\emph{partial substitution} % (ou \emph{environnement}) ??
+any well-sorted
+function $\theta$ from a set of variables $\dom(\theta)
+\subseteq \calX$, called the \emph{source set} (or \emph{domain})
+of $\theta$, to $\calF[\calX]$.
 
-On appelle \emph{support de $\theta$} l'ensemble $\supp(\theta) \eqdef
+We call the \emph{support of $\theta$} the set $\supp(\theta) \eqdef
 \{x \in \dom(\theta) \,|\,\theta(x) \neq x\}$.\footnote{% Nous suivons
 %   ici Chevalier et
 %   Rusinowitch~\cite{Chevalier_Rusinowitch_ICALP05_Combining_intruder_theories}
 %   en appelant cette ensemble \emph{support} plutôt que \emph{domaine} de
 %   $\theta$.
-  Cette dénomination (utilisée également par Y.~Chevalier et
+  This terminology (also used by Y.~Chevalier and
   M.~Rusinowitch~\cite{Chevalier_Rusinowitch_ICALP05_Combining_intruder_theories})
-  n'est pas standard en réécriture, mais l'est en algèbre, par
-  exemple dans l'étude des permutations, où le mot domaine a déjà le
-  sens que nous lui donnons. Plus bas, nous suivons également la
-  notion habituelle d'image d'une fonction.} Par la suite, on
-considère uniquement des substitutions partielles (ou totales) à
-support fini. Si $\supp(\theta) = \{x_1, \ldots, x_n\}$%\subseteq ?
-, $\dom(\theta) = \calY$ et $\forall i,\,\theta(x_i) = T_i$, on note
+  is not standard in rewriting, but it is in algebra --- for
+  instance in the study of permutations, where the word domain already has
+  the sense we give it here. Below, we likewise follow the
+  usual notion of the image of a function.} From now on, we
+consider only partial (or total) substitutions with
+finite support. If $\supp(\theta) = \{x_1, \ldots, x_n\}$%\subseteq ?
+, $\dom(\theta) = \calY$ and $\forall i,\,\theta(x_i) = T_i$, we write
 \[\theta = \{x_1 \mapsto T_1, \ldots, x_n \mapsto T_n\}_\calY% {\calY \rightarrow \calF[\calX]}
 \]
-ou plus simplement $\theta = \{x_1 \mapsto T_1, \ldots, x_n \mapsto
-T_n\}$ lorsque l'ensemble de départ de $\theta$ est clair%  à partir du
+or simply $\theta = \{x_1 \mapsto T_1, \ldots, x_n \mapsto
+T_n\}$ when the source set of $\theta$ is clear%  à partir du
 % contexte
-. L'\emph{ensemble des valeurs} (ou \emph{image}) de $\theta$
-est défini par $\im(\theta)\eqdef\theta(\dom(\theta))$.
+. The \emph{set of values} (or \emph{image}) of $\theta$
+is defined by $\im(\theta)\eqdef\theta(\dom(\theta))$.
 %\footnote{Cette notion d'image est également celle habituelle en algèbre.}
-Une substitution partielle $\theta$ est \emph{close} si
+A partial substitution $\theta$ is \emph{ground} if
 $\var(\im(\theta))=\emptyset$.%  Plus généralement, $\theta$ est \emph{%   fermante} pour un ensemble de variables $\calY$ si $\calY \subseteq
 % \dom(\theta)$ et $\var(\theta(\calY))=\emptyset$.
 
-L'\emph{union} de deux substitutions partielles $\theta$ et $\theta'$
-de domaines disjoints est notée $\theta \uplus \theta'$: $\dom(\theta
+The \emph{union} of two partial substitutions $\theta$ and $\theta'$
+with disjoint domains is written $\theta \uplus \theta'$: $\dom(\theta
 \uplus \theta') \eqdef \dom(\theta)\,\uplus\,\dom(\theta')$, $(\theta
-\uplus \theta')(x) \eqdef \theta(x) \text{ si }x\in \dom(\theta),
-\theta'(x)\text{ sinon}$. La \emph{restriction} d'une substitution
-partielle $\theta$ à un ensemble de variables $\calY \subseteq
-\dom(\theta)$ est notée $\theta|_\calY \eqdef \{x \mapsto
-\theta(x)\}_{x \in \calY}$. Inversement, lorsque $\dom(\theta)
-\subseteq \calY$, la notation $\theta\|_\calY$ désigne le prolongement
-de $\theta$ à $\calY$, défini par $\theta\|_\calY \eqdef \theta \uplus
+\uplus \theta')(x) \eqdef \theta(x) \text{ if }x\in \dom(\theta),
+\theta'(x)\text{ otherwise}$. The \emph{restriction} of a partial
+substitution $\theta$ to a set of variables $\calY \subseteq
+\dom(\theta)$ is written $\theta|_\calY \eqdef \{x \mapsto
+\theta(x)\}_{x \in \calY}$. Conversely, when $\dom(\theta)
+\subseteq \calY$, the notation $\theta\|_\calY$ denotes the extension
+of $\theta$ to $\calY$, defined by $\theta\|_\calY \eqdef \theta \uplus
 \{x \mapsto x\}_{x \in \calY-\dom(\theta)}$.
 
-L'\emph{application} d'une substitution partielle
-$\theta$ à un terme $T$ tel que $\var(T)\subseteq \dom(\theta)$ est
-notée $T \theta$:
+The \emph{application} of a partial substitution
+$\theta$ to a term $T$ such that $\var(T)\subseteq \dom(\theta)$ is
+written $T \theta$:
 \[x \theta \eqdef \theta(x)\qquad f(T_1, \ldots, T_n)\,\theta \eqdef
-f(T_1\theta,\ldots,T_n\theta).\] Cette notation est généralisée aux
-ensembles et $n$-uplets de termes de la manière naturelle.
+f(T_1\theta,\ldots,T_n\theta).\] This notation is extended to
+sets and $n$-tuples of terms in the natural way.
 
-Étant données deux substitutions partielles $\theta$ et $\lambda$
-telles que $\var(\im(\theta)) \subseteq \dom(\lambda)$, on note
-$\theta \lambda = \lambda \circ \theta$ la \emph{composition} de $\theta$ et
-$\lambda$: $\dom(\theta\lambda) \eqdef \dom(\theta)$, et $\forall x
-\in \dom(\theta),\, x(\theta\lambda) \eqdef (x\theta)\lambda$.  Ainsi,
-pour tout $T$ tel que $\var(T)\subseteq \dom(\theta)$, on a $(T
+Given two partial substitutions $\theta$ and $\lambda$
+such that $\var(\im(\theta)) \subseteq \dom(\lambda)$, we write
+$\theta \lambda = \lambda \circ \theta$ for the \emph{composition} of $\theta$ and
+$\lambda$: $\dom(\theta\lambda) \eqdef \dom(\theta)$, and $\forall x
+\in \dom(\theta),\, x(\theta\lambda) \eqdef (x\theta)\lambda$.  Thus,
+for every $T$ such that $\var(T)\subseteq \dom(\theta)$, we have $(T
 \theta) \lambda = T (\theta \lambda)$.
 
-Une substitution $\sigma$ est \emph{idempotente} ssi $\sigma\sigma =
+A substitution $\sigma$ is \emph{idempotent} if and only if $\sigma\sigma =
 \sigma$,
-c'est-à-dire $\supp(\sigma) \cap \var(\im(\sigma)) = \emptyset$, ou encore
+that is, $\supp(\sigma) \cap \var(\im(\sigma)) = \emptyset$, or again
 $\supp(\sigma) \cap \var(\sigma(\supp(\sigma))) = \emptyset$.
 
-Un \emph{renommage} est une substitution partielle $\rho$ telle que
-$\im(\rho) \subseteq \calX$ et $\rho$ induise une bijection entre
-$\dom(\rho)$ et $\im(\rho)$. Tout renommage $\rho$ admet donc un
-renommage inverse, noté $\rho^{-1}$, vérifiant
-$\dom(\rho^{-1})=\im(\rho)$, $\im(\rho^{-1})=\dom(\rho)$ et
+A \emph{renaming} is a partial substitution $\rho$ such that
+$\im(\rho) \subseteq \calX$ and $\rho$ induces a bijection between
+$\dom(\rho)$ and $\im(\rho)$. Every renaming $\rho$ therefore has an
+inverse renaming, written $\rho^{-1}$, satisfying
+$\dom(\rho^{-1})=\im(\rho)$, $\im(\rho^{-1})=\dom(\rho)$ and
 $\supp(\rho^{-1}) = \rho(\supp(\rho))$.
 
-Un \emph{unificateur} de deux termes $T$ et $S$ est une substitution
-$\sigma$ telle que $T\sigma = S\sigma$. Un tel $\sigma$ est
-dit \emph{principal} (ou \emph{plus général}) lorsque pour tout
-unificateur $\mu$, $\sigma\mu=\mu$. On montre que si $T$ et $S$ sont
-unifiables, alors il existe un unificateur principal. De plus, si
-$\sigma$ et $\mu$ sont deux unificateurs principaux de $T$ et $S$,
-alors il existe un renommage $\rho$ allant de $\var(\im(\sigma))$ vers
-$\var(\im(\mu))$ tel que $\sigma \rho = \mu$. On note $\mgu(T,S)$ un
-unificateur principal de $T$ et de $S$ (fixé) lorsqu'il existe.
+A \emph{unifier} of two terms $T$ and $S$ is a substitution
+$\sigma$ such that $T\sigma = S\sigma$. Such a $\sigma$ is
+called \emph{principal} (or \emph{most general}) when, for every
+unifier $\mu$, $\sigma\mu=\mu$. One shows that if $T$ and $S$ are
+unifiable then a principal unifier exists. Moreover, if
+$\sigma$ and $\mu$ are two principal unifiers of $T$ and $S$,
+then there is a renaming $\rho$ from $\var(\im(\sigma))$ to
+$\var(\im(\mu))$ such that $\sigma \rho = \mu$. We write $\mgu(T,S)$ for
+a (fixed) principal unifier of $T$ and $S$ when one exists.
 
-\section{Théories équationnelles et systèmes de réécriture}
+\section{Equational theories and rewrite systems}
 \label{sec:theories_eq}
 
-Une théorie équationnelle $E$ sur une algèbre de termes $\calF[\calX]$
-est un ensemble d'équations $T\eqq S$ (où $T,S \in \calF[\calX]$ sont de même
-sorte) clos par les règles de déduction de la logique équationnelle
-(table~\ref{tab:logique_eq}) au sens où $E \vdash T\eqq S$ implique
+An equational theory $E$ over a term algebra $\calF[\calX]$
+is a set of equations $T\eqq S$ (where $T,S \in \calF[\calX]$ have the same
+sort) closed under the deduction rules of equational logic
+(table~\ref{tab:logique_eq}), in the sense that $E \vdash T\eqq S$ implies
 $(T\eqq S)\in E$.
 \begin{table}
 \begin{gather*}
-  \frac{T\eqq S \in E}{E \vdash T\eqq S}\text{ (axiome)}\\[1em]
-  \frac{}{E \vdash T\eqq T}\text{ (réflexivité)} \qquad \frac{E \vdash S\eqq T}{E \vdash T\eqq S}\text{ (symétrie)} \\[1em]
-  \frac{E \vdash S\eqq T \quad E \vdash T\eqq U}{E \vdash S\eqq U}\text{ (transitivité)}\\[1em]
+  \frac{T\eqq S \in E}{E \vdash T\eqq S}\text{ (axiom)}\\[1em]
+  \frac{}{E \vdash T\eqq T}\text{ (reflexivity)} \qquad \frac{E \vdash S\eqq T}{E \vdash T\eqq S}\text{ (symmetry)} \\[1em]
+  \frac{E \vdash S\eqq T \quad E \vdash T\eqq U}{E \vdash S\eqq U}\text{ (transitivity)}\\[1em]
   \frac{\forall 1\leq i \leq n,\;E \vdash T_i \eqq  S_i \quad f(T_1, \ldots,
     T_n), f(S_1, \ldots, S_n) \in \calF[\calX]}{E \vdash f(T_1
-   , \ldots, T_n)\eqq f(S_1, \ldots, S_n)}\text{ (contexte)}\\[1em]
+   , \ldots, T_n)\eqq f(S_1, \ldots, S_n)}\text{ (context)}\\[1em]
   \frac{E \vdash S\eqq T}{E \vdash
     S\sigma\eqq T\sigma}\text{ (substitution)} %\\
 \end{gather*}
-\caption{Déduction en logique équationnelle}
+\caption{Deduction in equational logic}
 \label{tab:logique_eq}
 \end{table}
-Par construction, la relation binaire $=_E$ sur $\calF[\calX]$,
-définie par $T=_ES$ ssi $(T\eqq S) \in E$, est donc une congruence
-(relation réflexive, symétrique, transitive, stable par application de
-contexte), qui plus est, stable par substitution. Lorsque $E$ est
-simplement un ensemble d'équations, $=_E$ désigne la relation
-équationnelle engendrée par $E$: $T=_ES$ ssi $E \vdash T\eqq S$.
+By construction, the binary relation $=_E$ on $\calF[\calX]$,
+defined by $T=_ES$ if and only if $(T\eqq S) \in E$, is therefore a congruence
+(a relation that is reflexive, symmetric, transitive and closed under
+application of a context) and is, moreover, closed under substitution. When $E$ is
+simply a set of equations, $=_E$ denotes the equational relation
+generated by $E$: $T=_ES$ if and only if $E \vdash T\eqq S$.
 
-Une sorte $\tau$ est dite \emph{dégénérée pour $E$} si pour tous termes
-$T$ et $S$ de sorte~$\tau$, $T=_E S$, ou de manière équivalente, s'il
-existe deux variables distinctes $x$ et $y$ de sorte~$\tau$ telles que
+A sort $\tau$ is said to be \emph{degenerate for $E$} if, for all terms
+$T$ and $S$ of sort~$\tau$, $T=_E S$ or, equivalently, if there
+exist two distinct variables $x$ and $y$ of sort~$\tau$ such that
 $x=_E y$.
 
-Une \emph{règle de réécriture} est une expression $l \rightarrow r$ où
-$l$ et $r$ sont deux termes de même sorte. Un \emph{système de
-  réécriture} est un ensemble $\calR$ de règles de réécriture
-(éventuellement infini). Étant donné un système de réécriture $\cal
-R$, on écrit $T \rR T'$ s'il existe une règle $l \rightarrow r \in
-{\cal R}$, une position $p$ et une substitution $\sigma$ telle que
-$T|_p=l \sigma$ et $T' = T[r \sigma]_p$. On note $\rR^*$ la clôture
-réflexive et transitive de $\rR$, et $=_{\cal R}$ sa clôture
-réflexive, symétrique et transitive. Nous utilisons également les
-notations $\rR^+$ et $\rR^{\leq 1}$ pour désigner respectivement la
-clôture transitive de $\rR$ et sa clôture réflexive.
+A \emph{rewrite rule} is an expression $l \rightarrow r$ where
+$l$ and $r$ are two terms of the same sort. A \emph{rewrite
+  system} is a set $\calR$ of rewrite rules
+(possibly infinite). Given a rewrite system $\cal
+R$, we write $T \rR T'$ if there is a rule $l \rightarrow r \in
+{\cal R}$, a position $p$ and a substitution $\sigma$ such that
+$T|_p=l \sigma$ and $T' = T[r \sigma]_p$. We write $\rR^*$ for the
+reflexive-transitive closure of $\rR$, and $=_{\cal R}$ for its
+reflexive, symmetric and transitive closure. We also use the
+notations $\rR^+$ and $\rR^{\leq 1}$ to denote respectively the
+transitive closure of $\rR$ and its reflexive closure.
 % $\cal R$ is \emph{%   terminating} iff it admits no infinite sequence of reductions $T_0
 % \rR T_1 \rR \ldots T_n \rR \ldots$.
 
-On vérifie par une récurrence immédiate sur les dérivations que $=_\calR$ est
-une congruence stable par substitution dont la théorie équationnelle
-correspondante est engendrée par $E(\calR) = \{l\eqq r \,|\,(l
-\rightarrow r) \in \calR \}$ (voir par exemple~\cite{Baader_Nipkow_1998_term_rewriting},
-chapitre~3; le théorème de Birkhoff~(1935) est, lui, le résultat de complétude de la
-logique équationnelle vis-à-vis des modèles). Autrement dit, on a l'équivalence:
-\[ T=_\calR S \Leftrightarrow E(\calR) \vdash T \eqq  S \] Inversement, on
-peut orienter tout ensemble d'équations $E$ en un système de
-réécriture $\calR(E) = \{T \rightarrow S \,|\,(T\eqq S) \in E\}$ de
-sorte que \[T=_{\calR(E)} S \Leftrightarrow E \vdash T \eqq  S.\]
+An immediate induction on derivations shows that $=_\calR$ is
+a substitution-closed congruence whose corresponding equational theory
+is generated by $E(\calR) = \{l\eqq r \,|\,(l
+\rightarrow r) \in \calR \}$ (see for instance~\cite{Baader_Nipkow_1998_term_rewriting},
+chapter~3; Birkhoff's theorem~(1935) is, for its part, the completeness result for
+equational logic with respect to models). In other words, we have the equivalence
+\[ T=_\calR S \Leftrightarrow E(\calR) \vdash T \eqq  S \] Conversely, one
+may orient any set of equations $E$ into a rewrite
+system $\calR(E) = \{T \rightarrow S \,|\,(T\eqq S) \in E\}$ in
+such a way that \[T=_{\calR(E)} S \Leftrightarrow E \vdash T \eqq  S.\]
 
-Étant donné une théorie équationnelle $E$ et un système de réécriture
-$\cal R$, $\rRE$ désigne la relation $=_E \rR =_E$. On définit les
-relations $\rRE^*$ et $=_{{\cal R}/E}$ comme ci-dessus. Un système
-$\cal R$ est \emph{$E$-terminant} (ou \emph{$E$-n\oe{}thérien}) ssi
-$\rRE$ n'a pas de suite infinie de réductions $T_0 \rRE T_1 \rRE
+Given an equational theory $E$ and a rewrite system
+$\cal R$, $\rRE$ denotes the relation $=_E \rR =_E$. The
+relations $\rRE^*$ and $=_{{\cal R}/E}$ are defined as above. A system
+$\cal R$ is \emph{$E$-terminating} (or \emph{$E$-noetherian}) if and only if
+$\rRE$ admits no infinite sequence of reductions $T_0 \rRE T_1 \rRE
 \ldots T_n \rRE \ldots$ %.
-Il est \emph{$E$-confluent} ssi pour tous $T \rRE^* T_1$ et $ T \rRE^*
-T_2$, il existe $T'_1$ et $T'_2$ tels que $T_1 \rRE^* T_1'$, $T_2
-\rRE^* T_2'$, et $T_1' =_ET_2'$. Enfin, $\cal R$ est \emph{$E$-convergent} ss'il est $E$-terminant et $E$-confluent.
+It is \emph{$E$-confluent} if and only if, for all $T \rRE^* T_1$ and $ T \rRE^*
+T_2$, there exist $T'_1$ and $T'_2$ such that $T_1 \rRE^* T_1'$, $T_2
+\rRE^* T_2'$ and $T_1' =_ET_2'$. Finally, $\cal R$ is \emph{$E$-convergent} if and only if it is $E$-terminating and $E$-confluent.
 
-Un terme $T$ est une \emph{forme $\calR/E$-normale} lorsqu'il n'existe
-pas de terme $T'$ tel que $T \rRE T'$. (On dit aussi que $T$ est \emph{$\calR/E$-normal} ou \emph{$\calR/E$-réduit}.)  Tout système de
-réécriture $E$-convergent est tel que tout terme $T$ se réduit en une forme normale
-unique modulo $E$ (la réciproque est fausse: le système $\{a \rightarrow a,\, a
-\rightarrow b\}$ a des formes normales uniques sans être terminant). La
-notation $T \downRE$ désigne alors une forme $\calR/E$-normale de $T$
-(fixée arbitrairement).
+A term $T$ is an \emph{$\calR/E$-normal form} when there is
+no term $T'$ such that $T \rRE T'$. (One also says that $T$ is \emph{$\calR/E$-normal} or \emph{$\calR/E$-reduced}.)  Every
+$E$-convergent rewrite system is such that every term $T$ reduces to a unique
+normal form modulo $E$ (the converse fails: the system $\{a \rightarrow a,\, a
+\rightarrow b\}$ has unique normal forms without being terminating). The
+notation $T \downRE$ then denotes an $\calR/E$-normal form of $T$
+(fixed arbitrarily).
 
-On sait également par le Lemme de Newman qu'un système $\calR$ est
-$E$-convergent ss'il est $E$-terminant et \emph{localement $E$-confluent}
-au sens où pour tous $T \rRE T_1$ et $ T \rRE T_2$ (en une seule
-étape), il existe $T'_1$ et $T'_2$ tels que $T_1 \rRE^* T_1'$, $T_2
-\rRE^* T_2'$, et $T_1' =_ET_2'$.
+We also know, by Newman's Lemma, that a system $\calR$ is
+$E$-convergent if and only if it is $E$-terminating and \emph{locally $E$-confluent},
+in the sense that for all $T \rRE T_1$ and $ T \rRE T_2$ (in a single
+step), there exist $T'_1$ and $T'_2$ such that $T_1 \rRE^* T_1'$, $T_2
+\rRE^* T_2'$ and $T_1' =_ET_2'$.
 
-Lorsque $=_E$ est la relation d'égalité, nous retrouvons les notions
-usuelles de terminaison, de confluence (locale), de convergence et de forme
-normale d'un système de réécriture.
+When $=_E$ is the equality relation, we recover the usual
+notions of termination, (local) confluence, convergence and normal
+form of a rewrite system.
 
-La proposition suivante caractérise simplement les sortes dégénérées
-d'un système de règles $E$-convergent.
+The following proposition gives a simple characterisation of the degenerate
+sorts of an $E$-convergent system of rules.
 \begin{prop}\label{prop:degen_conv}
-  Soit $E$ une théorie équationnelle et $\calR$ un système de
-  réécriture $E$-convergent. Notons $\calR\cup E$ la théorie
-  équationnelle engendrée par $\rRE$ \emph{et} par $=_E$, c'est-à-dire la
-  clôture réflexive, symétrique et transitive de $(\rRE) \cup (=_E)$.\footnote{La
-    clôture de $\rRE$ seule ne contient pas $=_E$ en général: pour $\calR =
-    \emptyset$, elle se réduit à l'égalité syntaxique.}
+  Let $E$ be an equational theory and $\calR$ an $E$-convergent
+  rewrite system. Write $\calR\cup E$ for the equational
+  theory generated by $\rRE$ \emph{and} by $=_E$, that is, the
+  reflexive, symmetric and transitive closure of $(\rRE) \cup (=_E)$.\footnote{The
+    closure of $\rRE$ alone does not contain $=_E$ in general: for $\calR =
+    \emptyset$, it reduces to syntactic equality.}
 
-  Une sorte~$\tau$ est dégénérée dans $\calR\cup E$ ssi elle est dégénérée
-  dans~$E$.
+  A sort~$\tau$ is degenerate in $\calR\cup E$ if and only if it is degenerate
+  in~$E$.
 \end{prop}
 \begin{dem}
-  Soit $x$, $y$ deux variables distinctes de sorte~$\tau$.  Ces variables sont en
-  forme $\calR/E$-normale: si l'on avait $x \rRE u$, alors, $\rRE$ étant stable par
-  substitution, \emph{tout} terme de sorte~$\tau$ serait réductible, et aucun terme
-  n'aurait de forme normale, ce qui contredit la $E$-terminaison de $\calR$.  Si $x$
-  et $y$ sont égales dans $\calR \cup E$, la $E$-confluence donne donc $x=_E y$, et
-  $\tau$ est dégénérée dans $E$. La réciproque est évidente du fait que
-  $(=_E)$ est inclus dans l'égalité de $\calR\cup E$.
+  Let $x$, $y$ be two distinct variables of sort~$\tau$.  These variables are in
+  $\calR/E$-normal form: if we had $x \rRE u$ then, $\rRE$ being closed under
+  substitution, \emph{every} term of sort~$\tau$ would be reducible, and no term
+  would have a normal form, which contradicts the $E$-termination of $\calR$.  If $x$
+  and $y$ are equal in $\calR \cup E$, then $E$-confluence gives $x=_E y$, and
+  $\tau$ is degenerate in $E$. The converse is immediate, since
+  $(=_E)$ is included in the equality of $\calR\cup E$.
 \end{dem}
 
-En particulier, un système de réécriture convergent $\calR$ n'a donc
-pas de sorte dégénérée. Notons toutefois qu'une sorte $\tau$ peut
-être encore % partiellement
-dégénérée en ce qui concerne les termes
-clos: pour tous $S,T \in \calF[\emptyset]$ de sorte $\tau$, $S=_\calR
-T$. (Considérer une signature contenant une seule constante.)
+In particular, a convergent rewrite system $\calR$ therefore has
+no degenerate sort. Note, however, that a sort $\tau$ may still
+be % partiellement
+degenerate as far as ground terms are
+concerned: for all $S,T \in \calF[\emptyset]$ of sort $\tau$, $S=_\calR
+T$. (Consider a signature containing a single constant.)
 
-\section{Problèmes équationnels et complexité} \label{sec:problemes_eq}
+\section{Equational problems and complexity} \label{sec:problemes_eq}
 
-Soit $E$ une théorie équationnelle sur $\calF[\calX]$. Le \emph{problème du mot} sur $E$ est le problème algorithmique consistant,
-étant donnés deux termes clos $T,S \in \calF[\emptyset]$, à décider si $T=_ES$.
+Let $E$ be an equational theory over $\calF[\calX]$. The \emph{word problem} for $E$ is the algorithmic problem of deciding,
+given two ground terms $T,S \in \calF[\emptyset]$, whether $T=_ES$.
 
-Le \emph{problème de l'unification modulo $E$} (ou encore \emph{$E$-unification}) est le problème algorithmique consistant, étant
-donnés deux termes $T,S \in \calF[\calX]$, à décider s'il existe une
-substitution $\sigma$ telle que $T\sigma=_ES\sigma$.
+The \emph{unification problem modulo $E$} (also called \emph{$E$-unification}) is the algorithmic problem of deciding,
+given two terms $T,S \in \calF[\calX]$, whether there exists a
+substitution $\sigma$ such that $T\sigma=_ES\sigma$.
 
-Pour étudier la complexité de ces deux problèmes ---~et plus
-généralement de tout problème algorithmique sur des termes~---, il est
-nécessaire % en toute rigueur 
-de spécifier une représentation concrète
-des $n$-uplets (ou ensembles) de termes sous forme de chaînes de bits. Cette
-représentation conditionne notamment la notion de taille pour une
-instance du problème.
+In order to study the complexity of these two problems ---~and more
+generally of any algorithmic problem on terms~---, it is
+necessary % en toute rigueur
+to specify a concrete representation
+of $n$-tuples (or sets) of terms as bit strings. This
+representation determines in particular the notion of size of an
+instance of the problem.
 
-Une première représentation possible est celle des $n$-uplets
-d'arbres étiquetés sans partage (voir figure~\ref{fig:termes_sans_partage}).
+A first possible representation is that of $n$-tuples
+of labelled trees without sharing (see figure~\ref{fig:termes_sans_partage}).
 \begin{figure}
   \centering
   \medskip
@@ -349,22 +349,22 @@ d'arbres étiquetés sans partage (voir figure~\ref{fig:termes_sans_partage}).
     }
   \end{minipage}
   \medskip
-  \caption{Les termes $g(x,h(x))$ et $f(g(h(x),h(x)),h(y),y)$
-    sous forme d'arbres sans partage}
+  \caption{The terms $g(x,h(x))$ and $f(g(h(x),h(x)),h(y),y)$
+    as trees without sharing}
   \label{fig:termes_sans_partage}
 \end{figure}
 %
-Lorsque la signature $(\calT,\calF)$ et l'ensemble de variables
-$\calX$ sont finis, une notion de taille de problème adaptée est alors
-la somme du nombre de noeuds et de feuilles utilisés pour représenter
-chaque terme. Étant donné un terme $T$, on note $|T| \eqdef \card(\pos(T))$
-la taille de $T$ pour cette représentation.
+When the signature $(\calT,\calF)$ and the set of variables
+$\calX$ are finite, a suitable notion of problem size is then
+the sum of the numbers of nodes and leaves used to represent
+each term. Given a term $T$, we write $|T| \eqdef \card(\pos(T))$
+for the size of $T$ under this representation.
 % \[ |x| \eqdef 1 \qquad |f(T_1, \ldots, T_n)| \eqdef 1 + \sum_{i=1}^{n} |T_i| \]
 
-Une seconde représentation est celle des graphes dirigés acycliques
-(pointés)% (DAG en Anglais)
-, c'est-à-dire des arbres avec partage
-total (figure~\ref{fig:termes_avec_partage}).
+A second representation is that of (pointed) directed acyclic
+graphs% (DAG en Anglais)
+, that is, trees with full
+sharing (figure~\ref{fig:termes_avec_partage}).
 \begin{figure}
   \centering
   \medskip
@@ -383,68 +383,68 @@ total (figure~\ref{fig:termes_avec_partage}).
   \nccurve[angleA=0,angleB=0]{E}{D}
   \nccurve[angleA=0]{F}{B}
   \medskip
-  \caption{Les termes $g(x,h(x))$ et $f(g(h(x),h(x)),h(y),y)$
-    sous forme d'arbres avec partage total}
+  \caption{The terms $g(x,h(x))$ and $f(g(h(x),h(x)),h(y),y)$
+    as trees with full sharing}
   \label{fig:termes_avec_partage}
 \end{figure}
 %
-Pour une signature et un ensemble de variables finis, une notion de
-taille acceptable pour cette représentation est le nombre de noeuds et
-de feuilles dans le graphe global, ce qui correspond au nombre de
-sous-termes distincts dans le problème en entrée.  Étant donné un
-terme $T$ (ou plus généralement un $n$-uplet ou un ensemble de
-termes), on note $|T|_{\st}$ le nombre de sous-termes distincts de
+For a finite signature and a finite set of variables, an acceptable notion of
+size for this representation is the number of nodes and
+leaves in the whole graph, which corresponds to the number of
+distinct subterms in the input problem.  Given a
+term $T$ (or more generally an $n$-tuple or a set of
+terms), we write $|T|_{\st}$ for the number of distinct subterms of
 $T$:
 \[ |T|_{\st} \eqdef \card(\st(T)) \]
 
-Dans le cas d'une signature infinie ou d'un ensemble de variables
-infini (comme nous le supposons dans le reste du document), les
-notions précédentes ne sont pas rigoureusement adaptées à leur codage
-respectif. En effet, celles-ci ne prennent pas en compte la taille des
-noms de variables ni de symboles de fonction. Toutefois dans la
-suite nous nous conformons à l'usage répandu et ignorons la taille
-des noms de symboles dans les analyses de complexité.  Ceci est
-généralement justifié par le fait que les problèmes considérés ne
-distinguent qu'un nombre fini de classes de symboles~---~les symboles
-d'une même classe pouvant être renommés arbitrairement.  Nous supposons de plus
-que l'arité des symboles des signatures considérées est bornée par un entier
-$k_{\max}$ fixé; sans cette hypothèse, le nombre de sous-termes distincts ne
-majorerait pas la taille du codage d'un graphe dirigé acyclique, dont chaque
-n{\oe}ud porte autant d'arcs que l'arité de son symbole.
+In the case of an infinite signature or an infinite set of
+variables (as we assume in the rest of the document), the
+preceding notions are not, strictly speaking, suited to their respective
+encodings. Indeed, they do not take into account the size of the
+names of variables or of function symbols. In what
+follows, however, we conform to common usage and ignore the size
+of symbol names in complexity analyses.  This is
+generally justified by the fact that the problems under consideration
+distinguish only finitely many classes of symbols~---~symbols
+of the same class being renameable arbitrarily.  We assume moreover
+that the arity of the symbols of the signatures under consideration is bounded by a fixed
+integer $k_{\max}$; without this hypothesis, the number of distinct subterms would not
+bound the size of the encoding of a directed acyclic graph, each of whose
+nodes carries as many edges as the arity of its symbol.
 %  En
 % particulier, l'arité des symboles des signatures considérées par la
 % suite est supposée bornée par un certain entier $k_{\max}$.
 
-\section{Remplacements modulo \texorpdfstring{$E$}{E} et symboles libres}
+\section{Replacements modulo \texorpdfstring{$E$}{E} and free symbols}
 \label{sec:remplacements}
 
-Nous présentons maintenant une caractérisation de la notion de
-symboles libres en termes de remplacements modulo $E$.
+We now present a characterisation of the notion of
+free symbols in terms of replacements modulo $E$.
 
-Soit $E$ une théorie équationnelle sur $\calF[\calX]$.
+Let $E$ be an equational theory over $\calF[\calX]$.
 %\begin{defn}[Remplacement modulo $E$]
-Nous appelons \emph{remplacement élémentaire modulo $E$} une expression
-\[\rho = \{ S \mapsto_E S'\}\] où $S,S'\in \calF[\calX]$ sont de même
-sorte et $S = h(U_1,\ldots,U_{m})$ n'est pas une
-variable. L'application d'un remplacement élémentaire $\rho = \{
-h(U_1,\ldots,U_{m}) \mapsto_E S'\}$ sur un terme $T$, notée $T\rho$,
-est définie inductivement par
+We call an \emph{elementary replacement modulo $E$} an expression
+\[\rho = \{ S \mapsto_E S'\}\] where $S,S'\in \calF[\calX]$ have the same
+sort and $S = h(U_1,\ldots,U_{m})$ is not a
+variable. The application of an elementary replacement $\rho = \{
+h(U_1,\ldots,U_{m}) \mapsto_E S'\}$ to a term $T$, written $T\rho$,
+is defined inductively by
 \begin{eqnarray*}
   x\rho &=& x\\
   f(T_1,\ldots, T_k)\,\rho &=& \begin{cases}
-    S' & \text{ si } f=h, k=m \text{ et } \forall i, T_i =_E U_i \\
-    f(T_1 \rho, \ldots, T_k \rho) &\text{ sinon.}
+    S' & \text{ if } f=h, k=m \text{ and } \forall i, T_i =_E U_i \\
+    f(T_1 \rho, \ldots, T_k \rho) &\text{ otherwise.}
 \end{cases}
 \end{eqnarray*}
 %\end{defn}
-Plus généralement, un \emph{remplacement modulo $E$} est une expression
-\[\rho = \{ S_1 \mapsto_E S_1',\ldots,S_n \mapsto_E S_n'\}\] où chaque
-$S_i = h_i(U^i_1,\ldots,U^i_{m_i})$ est un terme non variable de même
-sorte que $S_i'$, et pour tout $i\neq j$, $h_i = h_j$ implique
-l'existence d'un indice $1 \leq p \leq m_i$ tel que $U^i_p \neq_E
-U^j_p$. L'application d'un remplacement à un terme généralise celle
-des remplacements élémentaires de la manière attendue. (La seconde
-condition assure la non-ambiguïté de l'application.)
+More generally, a \emph{replacement modulo $E$} is an expression
+\[\rho = \{ S_1 \mapsto_E S_1',\ldots,S_n \mapsto_E S_n'\}\] where each
+$S_i = h_i(U^i_1,\ldots,U^i_{m_i})$ is a non-variable term of the same
+sort as $S_i'$, and for all $i\neq j$, $h_i = h_j$ implies
+the existence of an index $1 \leq p \leq m_i$ such that $U^i_p \neq_E
+U^j_p$. The application of a replacement to a term generalises that
+of elementary replacements in the expected way. (The second
+condition ensures that the application is unambiguous.)
 % ** problème: "domaine" v.s. "support" ? **
 %   On appelle \emph{%   domaine} d'un remplacement $\rho$ l'ensemble des termes
 % potentiellement remplacés:
@@ -453,54 +453,54 @@ condition assure la non-ambiguïté de l'application.)
 % notations précédentes.
 % On appelle \emph{support} de $\rho$ l'ensemble $\supp(\rho)=\{T \,|\,T\rho \neq T\}$
 
-Lorsque $=_E$ est l'égalité ou que les termes %sources
-$S_i$ sont des constantes, on retrouve la notion usuelle de
-remplacement (pour une stratégie de haut en bas, les positions les plus externes
-étant remplacées en premier).  Dans ce cas, on
-écrit simplement $\rho = \{S_1 \mapsto S_1',\ldots,S_n \mapsto S_n'\}$.
+When $=_E$ is equality, or when the terms %sources
+$S_i$ are constants, we recover the usual notion of
+replacement (for a top-down strategy, the outermost positions
+being replaced first).  In that case, we
+write simply $\rho = \{S_1 \mapsto S_1',\ldots,S_n \mapsto S_n'\}$.
 
 \begin{exemple}\label{ex:rho}
-  À titre d'exemple, considérons la signature non sortée $\calF$
-  comprenant un symbole binaire infixe $\xor$, une constante $0$ et un symbole
-  binaire $\ffun$, munie de la théorie équationnelle $E$ du OU exclusif pour
-  $\xor$, c'est-à-dire engendrée par
+  By way of example, consider the unsorted signature $\calF$
+  comprising a binary infix symbol $\xor$, a constant $0$ and a binary
+  symbol $\ffun$, equipped with the equational theory $E$ of exclusive or for
+  $\xor$, that is, generated by
   \begin{align*}
     x\xor y &\eqq y \xor x \qquad & x\xor (y \xor z) &\eqq (x\xor y) \xor z\\
     x\xor 0 &\eqq x \qquad & x\xor x &\eqq 0
   \end{align*}
-  Soit $\rho = \{ \ffun(x, y) \mapsto_E x \}$.
-  On a par exemple:
+  Let $\rho = \{ \ffun(x, y) \mapsto_E x \}$.
+  We have for instance:
   \begin{eqnarray*}
     \ffun(\ffun(x \xor 0,\, y),\, 0 \xor \ffun(x,\, y)) \rho &=_E& \ffun(x, \,0 \xor x)\\
     \ffun(\ffun(x \xor 0,\, y) \xor y,\, z) \rho &=_E& \ffun(x\xor y,\,z)
   \end{eqnarray*}
 \end{exemple}
 
-Comme le montre le premier exemple ci-dessus, en général, tous les
-termes égaux modulo $E$ à un élément $S_i$ du domaine de $\rho$ ne
-sont pas nécessairement remplacés: intuitivement $E$ ne s'applique
-qu'en dessous du symbole de tête de $S_i$. Cette particularité s'avère
-essentielle pour les utilisations de cette notion.  Notamment, nous
-pouvons maintenant caractériser les symboles libres de manière
-syntaxique \emph{et} sémantique.
+As the first example above shows, in general not all the
+terms equal modulo $E$ to an element $S_i$ of the domain of $\rho$
+are necessarily replaced: intuitively, $E$ applies
+only below the head symbol of $S_i$. This feature turns out to be
+essential to the uses we make of this notion.  In particular, we
+can now characterise free symbols both syntactically
+\emph{and} semantically.
 
-\begin{thdef}[Symboles libres]\label{thdef:symb_libre}
-  Soit $h \in \calF$. Les conditions suivantes sont équivalentes:
+\begin{thdef}[Free symbols]\label{thdef:symb_libre}
+  Let $h \in \calF$. The following conditions are equivalent:
   \begin{enumerate}[(1)]
-  \item Il existe un ensemble d'équations $E_0 \subseteq E$ générant
-    $E$ tel que pour toute équation $(T\eqq S) \in E_0$, $h$ n'apparaît
-    pas dans $T$ ni $S$.
-  \item Pour tous termes $T$, $S$ % de même sorte
-    et $S_1=h(U_1,\ldots,U_m)$, et toute variable $x$ de même sorte que
-    $S_1$, $T=_E S$ implique $T \{S_1 \mapsto_E x\} =_E S \{S_1
+  \item There is a set of equations $E_0 \subseteq E$ generating
+    $E$ such that, for every equation $(T\eqq S) \in E_0$, $h$ does not occur
+    in $T$ or in $S$.
+  \item For all terms $T$, $S$ % de même sorte
+    and $S_1=h(U_1,\ldots,U_m)$, and every variable $x$ of the same sort as
+    $S_1$, $T=_E S$ implies $T \{S_1 \mapsto_E x\} =_E S \{S_1
     \mapsto_E x\}$.
 %   \item Pour tous termes $T$, $S$% de même sorte
 %     , et remplacement $\rho = \{S_1 \mapsto_E S_1',\ldots, S_n \mapsto_E
 %     S_n'\}$ tel que tous les $S_i$ ont pour symbole de tête $h$, $T=_E
 %     S$ implique $T \rho =_E S \rho$.
   \end{enumerate}
-  Un symbole de fonction $h$ est dit \emph{libre} dans $E$ s'il vérifie
-  l'une des conditions ci-dessus.
+  A function symbol $h$ is said to be \emph{free} in $E$ if it satisfies
+  one of the above conditions.
 \end{thdef}
 % Notons que lorsque (1) est vérifiée et que $\rho = \{S_1 \mapsto_E x\}$ a
 % pour image une variable $x \not \in \var(T,S)$, on a
@@ -524,405 +524,404 @@ syntaxique \emph{et} sémantique.
 
 \begin{dem}
 %  Clairement, $(3) \Rightarrow (2)$.
-  Montrons que $(1) \Rightarrow (2)$. %(3)$.
-  Soit $\calR =
-  \calR(E_0)$ le système de règles associé à $E_0$. Par récurrence sur la
-  longueur de la dérivation $T =_\calR S$, il suffit de traiter le cas
-  où $T \rightarrow_\calR S$ (par exemple).
+  We show that $(1) \Rightarrow (2)$. %(3)$.
+  Let $\calR =
+  \calR(E_0)$ be the system of rules associated with $E_0$. By induction on the
+  length of the derivation $T =_\calR S$, it suffices to treat the case
+  where $T \rightarrow_\calR S$ (say).
 
-  Soit $l \rightarrow r \in \calR$ (\emph{i.e.} $l\eqq r \in E_0$), $p \in
-  \pos(T)$ et $\sigma$ tels que $T|_p = l\sigma$ et $S =
-  T[r\sigma]_p$. Si $p$ est une position strictement en dessous d'une
-  position de remplacement dans $T$, % \emph{i.e.} $p \not \in \pos(T \rho)$,
-  alors par définition des remplacements modulo $E$, $T\rho = S\rho$.
+  Let $l \rightarrow r \in \calR$ (\emph{i.e.} $l\eqq r \in E_0$), $p \in
+  \pos(T)$ and $\sigma$ be such that $T|_p = l\sigma$ and $S =
+  T[r\sigma]_p$. If $p$ is a position strictly below a
+  replacement position in $T$, % \emph{i.e.} $p \not \in \pos(T \rho)$,
+  then by definition of replacements modulo $E$, $T\rho = S\rho$.
 
-  Sinon, aucune position strictement au-dessus de $p$ dans $T$ n'est une position de
-  remplacement.\footnote{Le remplacement peut en revanche s'appliquer \emph{en} $p$,
-    lorsque $l$ est une variable; l'égalité ci-dessous reste valable, puisque $\rho$ est
-    déterminé en chaque position par le seul sous-terme qui s'y trouve.} On a alors
-  \[(T\rho)|_p = (T|_p) \rho = (l \sigma) \rho = l (\sigma \rho)\] où
-  $\sigma \rho$ désigne l'application de $\rho$ à $\sigma$ ($\forall
-  x\in\calX, x (\sigma \rho) \eqdef (x \sigma) \rho$), la dernière
-  égalité étant due au fait que $h$ n'apparaît pas dans $l$.
+  Otherwise, no position strictly above $p$ in $T$ is a replacement
+  position.\footnote{The replacement may, on the other hand, apply \emph{at} $p$,
+    when $l$ is a variable; the equality below remains valid, since $\rho$ is
+    determined at each position by the subterm found there alone.} We then have
+  \[(T\rho)|_p = (T|_p) \rho = (l \sigma) \rho = l (\sigma \rho)\] where
+  $\sigma \rho$ denotes the application of $\rho$ to $\sigma$ ($\forall
+  x\in\calX, x (\sigma \rho) \eqdef (x \sigma) \rho$), the last
+  equality being due to the fact that $h$ does not occur in $l$.
 
-  De même, $S\rho = (T\rho)[(r\sigma)\rho]_p = (T\rho)[r (\sigma
-  \rho)]_p$. Par conséquent, $T\rho =_E S\rho$.
+  Likewise, $S\rho = (T\rho)[(r\sigma)\rho]_p = (T\rho)[r (\sigma
+  \rho)]_p$. Consequently, $T\rho =_E S\rho$.
 
-  \paragraph{$(2) \Rightarrow (1)$.} Prenons pour $E_0$ l'ensemble des équations de
-  $E$ dans lesquelles $h$ n'apparaît pas:
-  \[E_0 \eqdef \{(T\eqq S) \in E \;|\; h \text{ n'apparaît ni dans } T \text{ ni
-    dans } S\}.\]
-  Montrons que $E_0$ engendre $E$, par récurrence forte sur le nombre total
-  d'occurrences de $h$ dans $T$ et $S$, pour $(T \eqq S) \in E$.
+  \paragraph{$(2) \Rightarrow (1)$.} Take for $E_0$ the set of equations of
+  $E$ in which $h$ does not occur:
+  \[E_0 \eqdef \{(T\eqq S) \in E \;|\; h \text{ occurs in neither } T \text{ nor
+    } S\}.\]
+  We show that $E_0$ generates $E$, by strong induction on the total number
+  of occurrences of $h$ in $T$ and $S$, for $(T \eqq S) \in E$.
 
-  Si $h$ n'apparaît ni dans $T$ ni dans $S$, l'équation appartient à $E_0$ par
-  définition.
+  If $h$ occurs in neither $T$ nor $S$, the equation belongs to $E_0$ by
+  definition.
 
-  Sinon, choisissons une occurrence \emph{interne} de $h$ dans $T$ ou dans $S$,
-  c'est-à-dire un sous-terme $S_1 = h(U_1,\ldots,U_m)$ dont aucun argument $U_i$ ne
-  contient $h$, ainsi qu'une variable $x$ n'apparaissant ni dans $T$ ni dans $S$.
-  Posons $\rho = \{S_1 \mapsto_E x\}$ et $\mu = \{x \mapsto S_1\}$. Par~(2),
-  l'équation $T\rho \eqq S\rho$ appartient à $E$; elle comporte strictement moins
-  d'occurrences de $h$ que $T \eqq S$, puisque le remplacement en supprime au moins
-  une et n'en introduit aucune. Par hypothèse de récurrence, $E_0 \vdash T\rho \eqq
-  S\rho$, d'où, par la règle de substitution, $E_0 \vdash (T\rho)\mu \eqq
+  Otherwise, choose an \emph{innermost} occurrence of $h$ in $T$ or in $S$,
+  that is, a subterm $S_1 = h(U_1,\ldots,U_m)$ none of whose arguments $U_i$
+  contains $h$, together with a variable $x$ occurring in neither $T$ nor $S$.
+  Put $\rho = \{S_1 \mapsto_E x\}$ and $\mu = \{x \mapsto S_1\}$. By~(2),
+  the equation $T\rho \eqq S\rho$ belongs to $E$; it has strictly fewer
+  occurrences of $h$ than $T \eqq S$, since the replacement removes at least
+  one and introduces none. By the induction hypothesis, $E_0 \vdash T\rho \eqq
+  S\rho$, whence, by the substitution rule, $E_0 \vdash (T\rho)\mu \eqq
   (S\rho)\mu$.
 
-  Il reste à relier $T$ et $(T\rho)\mu$. Ces deux termes ne diffèrent qu'aux positions
-  où $\rho$ s'est appliqué: un sous-terme $h(V_1,\ldots,V_m)$ de $T$ tel que $V_i =_E
-  U_i$ y est devenu $h(U_1,\ldots,U_m)$. Or chaque équation $V_i \eqq U_i$ appartient
-  à $E$ et comporte strictement moins d'occurrences de $h$ que $T \eqq S$~---~c'est
-  ici que le choix d'une occurrence interne est essentiel, puisqu'il garantit que les
-  $U_i$ n'en contiennent aucune. Par hypothèse de récurrence et par la règle de
-  contexte, $E_0 \vdash T \eqq (T\rho)\mu$, et de même $E_0 \vdash S \eqq
-  (S\rho)\mu$. Par transitivité, $E_0 \vdash T \eqq S$.
+  It remains to relate $T$ and $(T\rho)\mu$. These two terms differ only at the positions
+  where $\rho$ applied: a subterm $h(V_1,\ldots,V_m)$ of $T$ with $V_i =_E
+  U_i$ has become $h(U_1,\ldots,U_m)$ there. Now each equation $V_i \eqq U_i$ belongs
+  to $E$ and has strictly fewer occurrences of $h$ than $T \eqq S$~---~this is
+  where the choice of an innermost occurrence is essential, since it guarantees that the
+  $U_i$ contain none. By the induction hypothesis and by the context
+  rule, $E_0 \vdash T \eqq (T\rho)\mu$, and likewise $E_0 \vdash S \eqq
+  (S\rho)\mu$. By transitivity, $E_0 \vdash T \eqq S$.
 
-  On ne peut pas conclure plus rapidement en affirmant que $T \eqq S$ est une instance
-  de $T\rho \eqq S\rho$: le remplacement modulo $E$ remplace aussi les sous-termes
-  seulement \emph{égaux modulo $E$} à $S_1$, de sorte que $(T\rho)\mu$ n'est en
-  général égal à $T$ que modulo $E$~---~et c'est justement cette égalité qu'il s'agit
-  de dériver.
+  One cannot conclude more quickly by claiming that $T \eqq S$ is an instance
+  of $T\rho \eqq S\rho$: the replacement modulo $E$ also replaces the subterms
+  that are merely \emph{equal modulo $E$} to $S_1$, so that $(T\rho)\mu$ is in
+  general equal to $T$ only modulo $E$~---~and it is precisely that equality that has
+  to be derived.
 \end{dem}
 
-En utilisant la caractérisation précédente, nous pouvons maintenant
-établir deux propriétés attendues des symboles libres.
+Using the above characterisation, we can now
+establish two expected properties of free symbols.
 \begin{cor}\label{cor:symb_libre1}
-  Soit $h$ un symbole libre dans $E$. Soit $h(T_1, \ldots, T_n)$ et
-  $h(T_1', \ldots, T_n')$ deux termes d'une même sorte non dégénérée
-  $\tau$. On a l'équivalence suivante:
+  Let $h$ be a free symbol in $E$. Let $h(T_1, \ldots, T_n)$ and
+  $h(T_1', \ldots, T_n')$ be two terms of the same non-degenerate sort
+  $\tau$. We have the following equivalence:
   \[h(T_1, \ldots, T_n) =_E h(T_1', \ldots, T_n') \quad \Leftrightarrow
   \quad \forall i,\; T_i =_E T_i'\]
 \end{cor}
 \begin{dem}
-  L'implication $\Leftarrow$ est évidente. Pour la réciproque
-  $\Rightarrow$, supposons par contradiction qu'il existe $i_0$ tel
-  que $T_{i_0} \neq_E T'_{i_0}$ et que $h(T_1, \ldots, T_n) =_E
-  h(T_1', \ldots, T_n')$. Soient $x$ et $x'$ deux variables fraîches
-  distinctes de sorte~$\tau$. Appliquons le point~(2) de la
-  caractérisation précédente à cette égalité successivement avec
-  $\rho_1=\{h(T_1, \ldots, T_n) \mapsto_E x\}$ et
-  $\rho_2=\{h(T_1'\rho_1, \ldots, T_n'\rho_1) \mapsto_E x'\}$. On
-  obtient $x =_E x'$, si bien que la sorte $\tau$ est dégénérée;
-  contradiction.
+  The implication $\Leftarrow$ is immediate. For the converse
+  $\Rightarrow$, suppose for a contradiction that there is an $i_0$ such
+  that $T_{i_0} \neq_E T'_{i_0}$ and that $h(T_1, \ldots, T_n) =_E
+  h(T_1', \ldots, T_n')$. Let $x$ and $x'$ be two distinct fresh
+  variables of sort~$\tau$. Apply item~(2) of the
+  above characterisation to this equality, successively with
+  $\rho_1=\{h(T_1, \ldots, T_n) \mapsto_E x\}$ and
+  $\rho_2=\{h(T_1'\rho_1, \ldots, T_n'\rho_1) \mapsto_E x'\}$. We
+  obtain $x =_E x'$, so that the sort $\tau$ is degenerate;
+  a contradiction.
 \end{dem}
 % rem possible: autre interpretation de {h(T_1...) -> x} lorsque h est libre.
 
 \begin{cor}\label{cor:symb_libre2}
-  Soit $h$ un symbole libre dans $E$. Soit $T=h(T_1, \ldots, T_n)$ et
-  $T'$ deux termes d'une même sorte non dégénérée $\tau$. Si $h$ n'apparaît
-  pas dans $T'$ alors $T \neq_E T'$.
+  Let $h$ be a free symbol in $E$. Let $T=h(T_1, \ldots, T_n)$ and
+  $T'$ be two terms of the same non-degenerate sort $\tau$. If $h$ does not
+  occur in $T'$ then $T \neq_E T'$.
 \end{cor}
 \begin{dem}
-  Supposons par contradiction que $T =_E T'$. Soit $x$ une variable
-  fraîche de sorte~$\tau$. Par le théorème~\ref{thdef:symb_libre}, on
-  a $x =_E T'\{T \mapsto_E x\}$. Or, comme $h$ n'apparaît pas dans
-  $T'$, $T'\{T \mapsto_E x\} = T'$. Sachant que $x
-  \not\in\var(T')$, l'équation $x =_E T'$ implique que $\tau$ est
-  dégénérée; contradiction.
+  Suppose for a contradiction that $T =_E T'$. Let $x$ be a fresh
+  variable of sort~$\tau$. By theorem~\ref{thdef:symb_libre}, we
+  have $x =_E T'\{T \mapsto_E x\}$. Now, since $h$ does not occur in
+  $T'$, $T'\{T \mapsto_E x\} = T'$. Since $x
+  \not\in\var(T')$, the equation $x =_E T'$ implies that $\tau$ is
+  degenerate; a contradiction.
 \end{dem}
 
-Pour finir, nous décrivons un renforcement du
-théorème~\ref{thdef:symb_libre} dans le cas d'un ensemble de symboles
-libres et d'un remplacement arbitraire.
+Finally, we describe a strengthening of
+theorem~\ref{thdef:symb_libre} for a set of free
+symbols and an arbitrary replacement.
 \begin{prop}\label{prop:symb_libre}
-  Soit $\rho = \{S_1 \mapsto_E S_1',\ldots,S_n \mapsto_E S_n'\}$ un
-  remplacement modulo $E$ tel que tous les symboles de tête des $S_i$
-  soient libres dans $E$. Alors pour tous termes $T$ et $S$%  de même
+  Let $\rho = \{S_1 \mapsto_E S_1',\ldots,S_n \mapsto_E S_n'\}$ be a
+  replacement modulo $E$ such that all the head symbols of the $S_i$
+  are free in $E$. Then for all terms $T$ and $S$%  de même
 %   sorte
-  , $T=_ES$ implique $T \rho =_E S \rho$.
+  , $T=_ES$ implies $T \rho =_E S \rho$.
 \end{prop}
 \begin{dem}
-  La démonstration est celle de $(1)\Rightarrow(2)$ %(3)
-  du théorème~\ref{thdef:symb_libre}, à ceci près qu'elle demande un ensemble
-  générateur $E_0$ évitant \emph{simultanément} tous les symboles de tête des $S_i$:
-  la liberté de chacun d'eux ne fournit \emph{a priori} qu'un ensemble générateur par
-  symbole. Un tel $E_0$ existe: en reprenant la preuve de $(2)\Rightarrow(1)$ avec,
-  pour mesure, le nombre total d'occurrences de l'ensemble des symboles de tête
-  considérés, on obtient que les équations de $E$ qui les évitent tous engendrent
-  déjà $E$. La suite est inchangée: aucun de ces symboles n'apparaissant dans les
-  règles de $\calR(E_0)$, le remplacement traverse chaque étape de réécriture.
+  The proof is that of $(1)\Rightarrow(2)$ %(3)
+  in theorem~\ref{thdef:symb_libre}, except that it requires a generating
+  set $E_0$ avoiding \emph{simultaneously} all the head symbols of the $S_i$:
+  the freeness of each of them yields \emph{a priori} only one generating set per
+  symbol. Such an $E_0$ exists: repeating the proof of $(2)\Rightarrow(1)$ with,
+  as a measure, the total number of occurrences of the set of head symbols
+  under consideration, we obtain that the equations of $E$ avoiding all of them
+  already generate $E$. The rest is unchanged: none of these symbols occurring in the
+  rules of $\calR(E_0)$, the replacement passes through each rewrite step.
 \end{dem}
 
-Un cas particulier des trois énoncés précédents ---~que nous
-utiliserons abondamment dans les chapitres suivants~--- est celui des
-constantes libres. Le corollaire~\ref{cor:symb_libre2} implique que si $n$ est une constante
-libre de sorte non dégénérée, alors pour tout terme $T$ ne
-contenant pas $n$, on a $n \neq_E T$; en particulier, deux constantes libres
-distinctes de sorte non dégénérée ne sont jamais égales modulo~$E$. Enfin, la
-proposition~\ref{prop:symb_libre} signifie que $E$ %une théorie équationnelle
-est stable par remplacement (simultané) de
-constantes libres par des termes arbitraires.
+A particular case of the three preceding statements ---~which we
+use extensively in the following chapters~--- is that of free
+constants. Corollary~\ref{cor:symb_libre2} implies that if $n$ is a free
+constant of non-degenerate sort, then for every term $T$ not
+containing $n$ we have $n \neq_E T$; in particular, two distinct free
+constants of non-degenerate sort are never equal modulo~$E$. Finally,
+proposition~\ref{prop:symb_libre} means that $E$ %une théorie équationnelle
+is closed under (simultaneous) replacement of
+free constants by arbitrary terms.
 
-Finalement, notons que le point~(2) de la définition des symboles
-libres (théorème~\ref{thdef:symb_libre}) peut être vu comme une
-propriété d'interpolation: lorsque $x \not \in \var(T,S)$, prouver
-$T=_E S$ équivaut à prouver $T\{S_1 \mapsto_E x\} =_E S\{S_1 \mapsto_E
-x\}$. Nous proposons une généralisation de cette propriété à des
-symboles de certaines signatures %disjointes
-dans le
-chapitre~\ref{chap:applications_justif} %\ref{sec:appl_etude_prelim}
-(lemme~\ref{lem:interpolation}).
+Finally, note that item~(2) of the definition of free
+symbols (theorem~\ref{thdef:symb_libre}) may be read as an
+interpolation property: when $x \not \in \var(T,S)$, proving
+$T=_E S$ amounts to proving $T\{S_1 \mapsto_E x\} =_E S\{S_1 \mapsto_E
+x\}$. We give a generalisation of this property to
+symbols of certain signatures %disjointes
+in
+chapter~\ref{chap:applications_justif} %\ref{sec:appl_etude_prelim}
+(lemma~\ref{lem:interpolation}).
 
-\section{Présentation canonique d'une théorie
-  convergente}\label{sec:syst_canoniques}
+\section{Canonical presentation of a convergent
+  theory}\label{sec:syst_canoniques}
 
-Appelons \emph{théorie convergente} une théorie équationnelle
-engendrée par un système de réécriture convergent. Parmi les systèmes
-générant une théorie $E$, il est classique de distinguer les systèmes
-\emph{interréduits} et \emph{canoniques} au sens suivant.
+Let us call a \emph{convergent theory} an equational theory
+generated by a convergent rewrite system. Among the systems
+generating a theory $E$, it is standard to single out the
+\emph{interreduced} and \emph{canonical} systems, in the following sense.
 
 \begin{defn}
-Un système de réécriture $\calR$ est \emph{interréduit} lorsque pour
-toute règle $l \rightarrow r$ dans~$\calR$, $r$ est $\calR$-réduit et
-$l$ est $(\calR-\{l \rightarrow r\})$-réduit. Un système convergent et
-interréduit est dit \emph{canonique}.
+A rewrite system $\calR$ is \emph{interreduced} when, for
+every rule $l \rightarrow r$ in~$\calR$, $r$ is $\calR$-reduced and
+$l$ is $(\calR-\{l \rightarrow r\})$-reduced. A convergent and
+interreduced system is said to be \emph{canonical}.
 \end{defn}
 
-Il est bien connu % (par exemple~\cite{??})
-que toute théorie convergente est présentable sous forme d'un système
-canonique. Nous utilisons plus loin la version suivante, plus
-précise, de cette propriété.
+It is well known % (par exemple~\cite{??})
+that every convergent theory can be presented as a
+canonical system. We use below the following, more
+precise, version of this property.
 
 \begin{prop}\label{prop:syst_canoniques}
-  Soit $\calR$ un système de réécriture convergent dont deux règles distinctes n'ont
-  jamais des membres gauches variantes l'un de l'autre.\footnote{Cette hypothèse est
-    sans perte de généralité~---~de deux règles dont les membres gauches sont variantes
-    l'un de l'autre, on peut toujours n'en garder qu'une~---~mais elle est nécessaire:
-    pour $\calR = \{\cst a \rightarrow \cst b,\; \cst a \rightarrow \cst c,\;
-    \cst b \rightarrow \cst c\}$, qui est convergent, chacune des deux règles de
-    membre gauche $\cst a$ rend $\cst a$ réductible pour l'autre: toutes deux sont
-    éliminées, $\calR'$ se réduit à $\{\cst b \rightarrow \cst c\}$ et n'engendre
-    plus la même théorie, puisque $\cst a =_\calR \cst c$ mais $\cst a \neq_{\calR'}
-    \cst c$.} Le système suivant
-  $\calR'$ est convergent, interréduit et engendre la même théorie
-  équationnelle que $\calR$%  (au sens où $(=_\calR)=(=_{\calR'})$ )
+  Let $\calR$ be a convergent rewrite system no two distinct rules of which
+  ever have left-hand sides that are variants of one another.\footnote{This hypothesis is
+    without loss of generality~---~of two rules whose left-hand sides are variants
+    of one another, one may always keep just one~---~but it is necessary:
+    for $\calR = \{\cst a \rightarrow \cst b,\; \cst a \rightarrow \cst c,\;
+    \cst b \rightarrow \cst c\}$, which is convergent, each of the two rules with
+    left-hand side $\cst a$ makes $\cst a$ reducible for the other: both are
+    eliminated, $\calR'$ reduces to $\{\cst b \rightarrow \cst c\}$ and no longer
+    generates the same theory, since $\cst a =_\calR \cst c$ but $\cst a \neq_{\calR'}
+    \cst c$.} The following system
+  $\calR'$ is convergent, interreduced and generates the same equational
+  theory as $\calR$%  (au sens où $(=_\calR)=(=_{\calR'})$ )
   :
   \[ \calR' = \{ l \rightarrow (r \downR) \;|\; (l \rightarrow r) \in
-  \calR \text{ et $l$ est $(\calR - \{l \rightarrow r\})$-réduit } \} \]
+  \calR \text{ and $l$ is $(\calR - \{l \rightarrow r\})$-reduced } \} \]
 \end{prop}
 \begin{dem}
-  Montrons d'abord que tout terme réductible par $\calR$ l'est par $\calR'$, par
-  récurrence bien fondée sur le membre gauche employé, pour l'ordre d'encadrement:
-  $l \sqsupset l'$ lorsqu'un sous-terme de $l$ est une instance de $l'$ sans que $l$ et
-  $l'$ soient variantes l'une de l'autre. Cet ordre est bien fondé: si $l \sqsupset l'$,
-  alors $l'$ est de taille strictement inférieure à celle de $l$, ou bien de même taille
-  et comportant strictement plus de variables distinctes.
+  We first show that every term reducible by $\calR$ is reducible by $\calR'$, by
+  well-founded induction on the left-hand side used, for the encompassment order:
+  $l \sqsupset l'$ when a subterm of $l$ is an instance of $l'$ without $l$ and
+  $l'$ being variants of one another. This order is well founded: if $l \sqsupset l'$,
+  then $l'$ is of strictly smaller size than $l$, or else of the same size
+  and has strictly more distinct variables.
 
-  Soit donc $T$ réductible par une règle $(l \rightarrow r) \in \calR$. Si $l$ est
-  $(\calR - \{l \rightarrow r\})$-réduit, la règle $l \rightarrow (r\downR)$
-  appartient à $\calR'$ et s'applique à $T$ à la même position. Sinon, il existe une
-  règle $(l' \rightarrow r') \in \calR - \{l \rightarrow r\}$ et une position $q$ de
-  $l$ telles que $l|_q$ soit une instance de $l'$. Les membres gauches de deux règles
-  distinctes n'étant pas variantes l'un de l'autre, on a $l \sqsupset l'$; comme $T$
-  contient une instance de $l$, donc de $l'$, l'hypothèse de récurrence s'applique et
-  $T$ est réductible par $\calR'$.
+  So let $T$ be reducible by a rule $(l \rightarrow r) \in \calR$. If $l$ is
+  $(\calR - \{l \rightarrow r\})$-reduced, the rule $l \rightarrow (r\downR)$
+  belongs to $\calR'$ and applies to $T$ at the same position. Otherwise, there is a
+  rule $(l' \rightarrow r') \in \calR - \{l \rightarrow r\}$ and a position $q$ of
+  $l$ such that $l|_q$ is an instance of $l'$. Since the left-hand sides of two
+  distinct rules are not variants of one another, we have $l \sqsupset l'$; as $T$
+  contains an instance of $l$, hence of $l'$, the induction hypothesis applies and
+  $T$ is reducible by $\calR'$.
 
-  Comme $(\rightarrow_{\calR'}) \subseteq (\rightarrow_{\calR}^+)$, le système
-  $\calR'$ termine, et ce qui précède montre que $\calR$ et $\calR'$ ont les mêmes
-  formes normales. Tout terme $T$ se réduit donc par $\calR'$ en un terme
-  $\calR'$-normal, lequel est $\calR$-normal et $\calR$-égal à $T$: c'est $T\downR$.
-  La confluence de $\calR'$ et l'égalité $(=_\calR)=(=_{\calR'})$ s'ensuivent.
+  Since $(\rightarrow_{\calR'}) \subseteq (\rightarrow_{\calR}^+)$, the system
+  $\calR'$ terminates, and what precedes shows that $\calR$ and $\calR'$ have the same
+  normal forms. Every term $T$ therefore reduces by $\calR'$ to a
+  $\calR'$-normal term, which is $\calR$-normal and $\calR$-equal to $T$: it is $T\downR$.
+  The confluence of $\calR'$ and the equality $(=_\calR)=(=_{\calR'})$ follow.
 
-  Enfin, $\calR'$ est interréduit: les membres droits $r\downR$ sont $\calR$-normaux,
-  donc $\calR'$-normaux; et si le membre gauche $l$ d'une règle de $\calR'$ était
-  réductible par une autre règle de $\calR'$, il le serait par la règle correspondante
-  de $\calR$, ce qui contredirait la condition de filtrage définissant $\calR'$.
+  Finally, $\calR'$ is interreduced: the right-hand sides $r\downR$ are $\calR$-normal,
+  hence $\calR'$-normal; and if the left-hand side $l$ of a rule of $\calR'$ were
+  reducible by another rule of $\calR'$, it would be reducible by the corresponding rule
+  of $\calR$, contradicting the side condition defining $\calR'$.
 \end{dem}
 
-Enfin, le résultat technique suivant montre qu'un système de
-réécriture canonique ne comporte pas de symboles libres dans la
-théorie équationnelle associée. Grâce à la proposition précédente, ceci
-nous dispense de distinguer les notions de symbole libre dans un
-système de réécriture et dans une théorie équationnelle.
+Finally, the following technical result shows that a canonical
+rewrite system contains no symbol free in the
+associated equational theory. Thanks to the preceding proposition, this
+spares us having to distinguish the notions of a symbol free in a
+rewrite system and in an equational theory.
 
 \begin{prop}\label{prop:symb_libres_syst_canoniques}
-  Soit $E$ une théorie équationnelle engendrée par un système de
-  réécriture canonique $\calR$. Alors, les règles de
-  $\calR$ ne contiennent aucun symbole libre dans $E$.
+  Let $E$ be an equational theory generated by a canonical
+  rewrite system $\calR$. Then the rules of
+  $\calR$ contain no symbol free in $E$.
 \end{prop}
 \begin{dem}
-  Soit $(l \rightarrow r)$ une règle de $\calR$ et $\hfun$ un symbole libre dans $E$.
-  Rappelons d'abord que, $\calR$ étant interréduit, tous les sous-termes de $r$ et tous
-  les sous-termes stricts de $l$ sont $\calR$-réduits, et que, $\calR$ étant convergent,
-  deux termes normaux égaux modulo $E$ sont syntaxiquement égaux.
+  Let $(l \rightarrow r)$ be a rule of $\calR$ and $\hfun$ a free symbol in $E$.
+  Recall first that, $\calR$ being interreduced, every subterm of $r$ and every
+  proper subterm of $l$ is $\calR$-reduced, and that, $\calR$ being convergent,
+  two normal terms equal modulo $E$ are syntactically equal.
 
-  \paragraph{$\hfun$ n'apparaît pas dans $l$.} Supposons le contraire et choisissons
-  dans $l$ une occurrence interne $T_0 = \hfun(U_1,\ldots,U_n)$, c'est-à-dire dont
-  aucun argument ne contient $\hfun$; soit $x$ une variable fraîche de même sorte que
-  $T_0$, et posons $\rho = \{T_0 \mapsto_E x\}$, $l' = l\rho$, $r' = r\rho$ et
-  $\mu = \{x \mapsto T_0\}$. Les $U_i$ étant des sous-termes stricts de $l$, ils sont
-  normaux; il en va de même des sous-termes de $r$ et des sous-termes stricts de $l$ que
-  $\rho$ pourrait filtrer. Le remplacement est donc syntaxique, et $l = l'\mu$,
+  \paragraph{$\hfun$ does not occur in $l$.} Suppose the contrary and choose
+  in $l$ an innermost occurrence $T_0 = \hfun(U_1,\ldots,U_n)$, that is, one none of
+  whose arguments contains $\hfun$; let $x$ be a fresh variable of the same sort as
+  $T_0$, and put $\rho = \{T_0 \mapsto_E x\}$, $l' = l\rho$, $r' = r\rho$ and
+  $\mu = \{x \mapsto T_0\}$. The $U_i$ being proper subterms of $l$, they are
+  normal; the same holds of the subterms of $r$ and of the proper subterms of $l$ that
+  $\rho$ might match. The replacement is therefore syntactic, and $l = l'\mu$,
   $r = r'\mu$.
 
-  Par définition des symboles libres, $l' =_E r'$. Comme $r = r'\mu$ est $\calR$-réduit,
-  $r'$ l'est aussi, et la convergence donne $l' \rR^* r'$.
+  By definition of free symbols, $l' =_E r'$. As $r = r'\mu$ is $\calR$-reduced,
+  so is $r'$, and convergence gives $l' \rR^* r'$.
 
-  Si cette dérivation est vide, $l' = r'$, donc $l = r$, et la règle $l \rightarrow l$
-  contredit la terminaison de $\calR$. Sinon, soit $(l_2 \rightarrow r_2)$ la règle
-  employée à la première étape. Si $(l_2 \rightarrow r_2) \neq (l \rightarrow r)$,
-  alors $l = l'\mu$ est réductible par $\calR - \{l \rightarrow r\}$, ce qui
-  contredit l'interréduction. Si c'est la règle $(l \rightarrow r)$ elle-même, alors
-  $l'$ contient une instance de $l$; or une instance de $l$ comporte au moins autant
-  d'occurrences de $\hfun$ que $l$, tandis que $l'$ en comporte strictement moins, le
-  remplacement en ayant supprimé au moins une: contradiction.
+  If this derivation is empty, $l' = r'$, hence $l = r$, and the rule $l \rightarrow l$
+  contradicts the termination of $\calR$. Otherwise, let $(l_2 \rightarrow r_2)$ be the rule
+  used at the first step. If $(l_2 \rightarrow r_2) \neq (l \rightarrow r)$,
+  then $l = l'\mu$ is reducible by $\calR - \{l \rightarrow r\}$, which
+  contradicts interreduction. If it is the rule $(l \rightarrow r)$ itself, then
+  $l'$ contains an instance of $l$; but an instance of $l$ has at least as many
+  occurrences of $\hfun$ as $l$, whereas $l'$ has strictly fewer, the
+  replacement having removed at least one: a contradiction.
 
-  \paragraph{$\hfun$ n'apparaît pas dans $r$.} Supposons le contraire et choisissons de
-  même dans $r$ une occurrence interne $T_0$, une variable fraîche $x$ et
-  $\rho = \{T_0 \mapsto_E x\}$. D'après le point précédent, $\hfun$ n'apparaît pas
-  dans $l$, de sorte que $l\rho = l$. Par définition des symboles libres,
-  $l =_E r\rho$. Le terme $r\rho$ est normal, car $r$ l'est et $r = (r\rho)\mu$; et
-  $l \rR r$ avec $r$ normal. Ainsi $r$ et $r\rho$ sont deux formes normales de $l$,
-  donc $r = r\rho$~---~alors que le remplacement a supprimé au moins une occurrence de
-  $\hfun$ dans $r$: contradiction.
+  \paragraph{$\hfun$ does not occur in $r$.} Suppose the contrary and choose
+  likewise in $r$ an innermost occurrence $T_0$, a fresh variable $x$ and
+  $\rho = \{T_0 \mapsto_E x\}$. By the preceding point, $\hfun$ does not occur
+  in $l$, so that $l\rho = l$. By definition of free symbols,
+  $l =_E r\rho$. The term $r\rho$ is normal, since $r$ is and $r = (r\rho)\mu$; and
+  $l \rR r$ with $r$ normal. Thus $r$ and $r\rho$ are two normal forms of $l$,
+  hence $r = r\rho$~---~whereas the replacement removed at least one occurrence of
+  $\hfun$ in $r$: a contradiction.
 \end{dem}
 
 
-\section{Théories sous-terme-convergentes}
+\section{Subterm-convergent theories}
 \label{sec:theories_stc}
 
-Nous terminons ce chapitre par la définition d'une classe de théories
-équationnelles permettant de modéliser de nombreuses primitives
-cryptographiques classiques, notamment les chiffrements de type
-symétrique, asymétrique, probabiliste ou déterministe, les signatures,
-les fonctions de
-hachage~\cite{Abadi_Fournet_POPL01_mobil_values,Blanchet_SSP04_automatic_proofs_strong_secrecy,Abadi_Cortier_ICALP04_deciding_knowledge,Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks}.
-Nous proposons des exemples de telles théories dans les
-chapitres~\ref{chap:specification}
-et~\ref{chap:applications_justif}. Le chapitre~\ref{chap:procedure},
-quant à lui, est dédié à la résolution d'une classe de systèmes de
-contraintes paramétrés par une théorie sous-terme-convergente.
+We close this chapter with the definition of a class of equational
+theories that allows many classical cryptographic primitives to be
+modelled, notably symmetric, asymmetric, probabilistic and
+deterministic encryption, signatures and hash
+functions~\cite{Abadi_Fournet_POPL01_mobil_values,Blanchet_SSP04_automatic_proofs_strong_secrecy,Abadi_Cortier_ICALP04_deciding_knowledge,Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks}.
+We give examples of such theories in
+chapters~\ref{chap:specification}
+and~\ref{chap:applications_justif}. Chapter~\ref{chap:procedure},
+for its part, is devoted to solving a class of constraint
+systems parameterised by a subterm-convergent theory.
 
 \begin{defn}%[Propriété sous-terme]
   \label{def:theorie_st}
-  Un système de réécriture $\calR$ a la propriété \emph{sous-terme}
-  lorsque pour toute règle $l \rightarrow r \in \calR$, $r$ est un
-  sous-terme strict de $l$.
+  A rewrite system $\calR$ has the \emph{subterm}
+  property when, for every rule $l \rightarrow r \in \calR$, $r$ is a
+  proper subterm of $l$.
 
-  On appelle \emph{sous-terme-convergent} un système de réécriture
-  convergent ayant la propriété sous-terme.
+  We call \emph{subterm-convergent} a convergent rewrite
+  system having the subterm property.
 
-  Par extension, une théorie équationnelle $E$ est
-  \emph{sous-terme-convergente} ssi elle est engendrée par un système
-  de réécriture sous-terme-convergent.
+  By extension, an equational theory $E$ is
+  \emph{subterm-convergent} if and only if it is generated by a
+  subterm-convergent rewrite system.
 \end{defn}
 
-Cette définition est plus restrictive que celle proposée par M.~Abadi
-et V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge}, qui
-autorise également pour $r$ une constante publique, et que celle de
-notre premier article~\cite{Baudet_CCS05_deciding_security}, où $r$
-pouvait être un terme clos $\calR$-normal dont les symboles sont pris
-dans un sous-ensemble fixé $\calFpub \subseteq \calF$. Nous nous
-restreignons ici aux sous-termes stricts: c'est le cas qui porte
-l'essentiel des difficultés, et la variante à membres droits clos
-compliquerait la preuve de terminaison de la procédure du
-chapitre~\ref{chap:procedure} (section~\ref{sec:terminaison}), où la
-publicité des symboles d'un tel $r$ s'avérerait nécessaire. Les
-modélisations usuelles dont une équation a pour membre droit une
-constante de succès ---~telle $\symbfun{check}(\symbfun{sig}(x,y,z),
-\pub(y)) \eqq \ok$~--- sortent donc de la classe considérée. Elles s'y
-ramènent toutefois en remplaçant la constante par une variable de test
-rendue en cas de succès, soit $\symbfun{check}(\symbfun{sig}(x,y,z),
-\pub(y), t) \eqq t$, comme le fait la table~\ref{tab:ex_primitives1}
-du chapitre~\ref{chap:specification}.
+This definition is more restrictive than the one proposed by M.~Abadi
+and V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge}, which
+also allows $r$ to be a public constant, and than the one in
+our first paper~\cite{Baudet_CCS05_deciding_security}, where $r$
+could be a ground $\calR$-normal term whose symbols are taken
+from a fixed subset $\calFpub \subseteq \calF$. We
+restrict ourselves here to proper subterms: this is the case that carries
+the bulk of the difficulties, and the variant with ground right-hand sides
+would complicate the termination proof of the procedure of
+chapter~\ref{chap:procedure} (section~\ref{sec:terminaison}), where
+the publicity of the symbols of such an $r$ would turn out to be necessary. The
+usual models one of whose equations has as right-hand side a
+success constant ---~such as $\symbfun{check}(\symbfun{sig}(x,y,z),
+\pub(y)) \eqq \ok$~--- therefore fall outside the class considered. They
+can nevertheless be brought back into it by replacing the constant with a test
+variable returned on success, namely $\symbfun{check}(\symbfun{sig}(x,y,z),
+\pub(y), t) \eqq t$, as table~\ref{tab:ex_primitives1}
+of chapter~\ref{chap:specification} does.
 
-Une autre classe de théories équationnelles, appelées \emph{publiques-effondrantes} (\emph{public collapsing}) est proposée par S.~Delaune et
+Another class of equational theories, called \emph{public collapsing}, is proposed by S.~Delaune and
 F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}.
-Étant donné un sous-ensemble de symboles $\calFpub \subseteq \calF$,
-dits \emph{publics}, un
-système de réécriture $\calR$ est \emph{public-effondrant} ssi pour toute règle $l \rightarrow r \in \calR$, les conditions suivantes sont vérifiées:
+Given a subset of symbols $\calFpub \subseteq \calF$,
+said to be \emph{public}, a
+rewrite system $\calR$ is \emph{public collapsing} if and only if, for every rule $l \rightarrow r \in \calR$, the following conditions hold:
 \begin{enumerate}
-\item $r \neq l$ et au choix $r \in \var(l)$ ou $r \in
-  \calFpub[\emptyset]\downR$ est un terme public, clos et $\calR$-réduit;
-\item si $l = f(l_1, \ldots, l_n)$ et $f \in \calFpub$, alors pour
-  tout sous-terme strict de $l$ de la forme $g(t_1, \ldots, t_m)$ où
-  $g \in \calFpub$, on a ou bien $g(t_1, \ldots, t_m)\in
-  \calFpub[\emptyset]\downR$ ou il existe $j$ tel que $t_j=r$.
+\item $r \neq l$ and either $r \in \var(l)$ or $r \in
+  \calFpub[\emptyset]\downR$ is a public, ground, $\calR$-reduced term;
+\item if $l = f(l_1, \ldots, l_n)$ and $f \in \calFpub$, then for
+  every proper subterm of $l$ of the form $g(t_1, \ldots, t_m)$ where
+  $g \in \calFpub$, either $g(t_1, \ldots, t_m)\in
+  \calFpub[\emptyset]\downR$ or there is a $j$ such that $t_j=r$.
 \end{enumerate}
-Enfin, une théorie est \emph{publique-effondrante} ssi elle est engendrée
-par un système de réécriture convergent et public-effondrant.
+Finally, a theory is \emph{public collapsing} if and only if it is generated
+by a convergent, public collapsing rewrite system.
 
-Ces définitions impliquent que tout système de réécriture
-public-effondrant dont les membres droits sont des variables a la
-propriété sous-terme; les systèmes publics-effondrants dont une règle
-a pour membre droit un terme clos sortent en revanche de la classe des
-systèmes sous-terme-convergents au sens de la
-définition~\ref{def:theorie_st}.
+These definitions imply that every public collapsing rewrite
+system whose right-hand sides are variables has the
+subterm property; public collapsing systems one of whose rules
+has a ground term as right-hand side, on the other hand, fall outside the class of
+subterm-convergent systems in the sense of
+definition~\ref{def:theorie_st}.
 
-Inversement, certains systèmes de réécriture sous-terme-convergents
-ne sont pas publics-effondrants. C'est le cas par exemple des
-modélisations suivantes, respectivement du chiffrement
-asymétrique\footnote{Dans le cas du chiffrement asymétrique, S.~Delaune
-  et
+Conversely, certain subterm-convergent rewrite systems
+are not public collapsing. This is the case, for example, of the
+following models, respectively of asymmetric
+encryption\footnote{In the case of asymmetric encryption, S.~Delaune
+  and
   F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}
-  proposent une modélisation différente à l'aide d'un symbole privé
-  involutif $(\_)^{-1}$.} et d'un symbole idempotent~$\hfun$:
+  propose a different model using a private involutive
+  symbol $(\_)^{-1}$.} and of an idempotent symbol~$\hfun$:
 \begin{eqnarray*}
   \calR_1 &=& \{ \pdec(\penc(x, \pub(y), z), y) \rightarrow x \} \\
   \calR_3 &=& \{ \hfun(\hfun(x)) \rightarrow \hfun(x) \}
 \end{eqnarray*}
-les symboles mentionnés étant publics.
+the symbols mentioned being public.
 
-Nous établissons maintenant plusieurs propriétés utiles des théories
-ou systèmes sous-terme-convergents. La première concerne leur terminaison.
+We now establish several useful properties of subterm-convergent
+theories and systems. The first concerns their termination.
 
 \begin{prop}\label{prop:term_theorie_st}
-  Tout système de réécriture $\calR$ ayant la propriété sous-terme est
-  terminant. En particulier, un tel système est convergent ss'il est
-  localement confluent.
+  Every rewrite system $\calR$ having the subterm property is
+  terminating. In particular, such a system is convergent if and only if it is
+  locally confluent.
 \end{prop}
 \begin{dem}
-  Pour tout terme $T$, on note $\mu(T)$ le nombre de positions $p \in \pos(T)$
-  telles que $T|_p$ n'est pas en forme $\calR$-normale.
-  Montrons que $T \rR T'$ implique $\mu(T) > \mu(T')$.
+  For every term $T$, write $\mu(T)$ for the number of positions $p \in \pos(T)$
+  such that $T|_p$ is not in $\calR$-normal form.
+  We show that $T \rR T'$ implies $\mu(T) > \mu(T')$.
 
-  En effet, soit $p \in \pos(T)$, $l\rightarrow r \in \calR$ et
-  $\sigma$ tels que $T|_p = l\sigma$ et $T'=T[r\sigma]_p$.  Si
-  $r\sigma = r \in \calF[\emptyset]$ est $\calR$-normal, alors $\mu(T') \leq
-  \mu(T)-1$. Sinon, $r\sigma$ étant un sous-terme strict de $l\sigma$,
-  on a également $\mu(T') \leq \mu(T) - 1$.
+  Indeed, let $p \in \pos(T)$, $l\rightarrow r \in \calR$ and
+  $\sigma$ be such that $T|_p = l\sigma$ and $T'=T[r\sigma]_p$.  If
+  $r\sigma = r \in \calF[\emptyset]$ is $\calR$-normal, then $\mu(T') \leq
+  \mu(T)-1$. Otherwise, $r\sigma$ being a proper subterm of $l\sigma$,
+  we likewise have $\mu(T') \leq \mu(T) - 1$.
 \end{dem}
 
-Notons que la propriété sous-terme n'implique pas la
-confluence, comme le montre l'exemple suivant:
+Note that the subterm property does not imply
+confluence, as the following example shows:
 \begin{equation*}
   \calR_4 = \{ \ffun(\gfun(x)) \rightarrow \cst a, \quad \gfun(\ffun(x)) \rightarrow \cst b\}
 \end{equation*}
-vérifie $\ffun(\gfun(\ffun(\cst c))) \rightarrow_{\calR_4} \cst a$ et
+satisfies $\ffun(\gfun(\ffun(\cst c))) \rightarrow_{\calR_4} \cst a$ and
 $\ffun(\gfun(\ffun(\cst c))) \rightarrow_{\calR_4} \ffun(\cst b)$.
 
-Enfin, les propositions~\ref{prop:syst_canoniques}
-et~\ref{prop:symb_libres_syst_canoniques} de la section précédente
-s'appliquent aux théories sous-terme-convergentes de la manière
-suivante.
+Finally, propositions~\ref{prop:syst_canoniques}
+and~\ref{prop:symb_libres_syst_canoniques} of the preceding section
+apply to subterm-convergent theories as
+follows.
 
 \begin{prop}\label{prop:presentation_theorie_st}
-  Soit $E$ une théorie équationnelle engendrée par un système de
-  réécriture sous-terme-convergent $\calR$, dont deux règles distinctes n'ont jamais
-  des membres gauches variantes l'un de l'autre (\emph{cf.}
-  proposition~\ref{prop:syst_canoniques}; le système
-  $\{\ffun(x,x) \rightarrow x,\; \ffun(y,y) \rightarrow y\}$ montre que cette
-  hypothèse ne peut pas être omise ici non plus). Le système de réécriture
+  Let $E$ be an equational theory generated by a
+  subterm-convergent rewrite system $\calR$, no two distinct rules of which ever have
+  left-hand sides that are variants of one another (\emph{cf.}
+  proposition~\ref{prop:syst_canoniques}; the system
+  $\{\ffun(x,x) \rightarrow x,\; \ffun(y,y) \rightarrow y\}$ shows that this
+  hypothesis cannot be omitted here either). The rewrite system
   \begin{eqnarray*}
     \calR' &=& \{ l \rightarrow (r \downR) \;|\; (l \rightarrow r) \in
-    \calR \text{ et $l$ est $(\calR - \{l \rightarrow r\})$-réduit } \}\\
+    \calR \text{ and $l$ is $(\calR - \{l \rightarrow r\})$-reduced } \}\\
     &=& \{ (l \rightarrow r) \in
-    \calR \;|\; \text{$l$ est $(\calR - \{l \rightarrow r\})$-réduit } \}
+    \calR \;|\; \text{$l$ is $(\calR - \{l \rightarrow r\})$-reduced } \}
   \end{eqnarray*}
-  est sous-terme-convergent, interréduit et engendre $E$.
+  is subterm-convergent, interreduced and generates $E$.
 %
-  De plus, $\calR'$ ne contient aucun symbole libre de $E$.
+  Moreover, $\calR'$ contains no symbol free in $E$.
 \end{prop}
 \begin{dem}
-  D'après les propositions~\ref{prop:syst_canoniques}
-  et~\ref{prop:symb_libres_syst_canoniques}, il reste uniquement à
-  vérifier que $\calR'$ a la propriété sous-terme. Or, pour tout $l
-  \rightarrow r$ dans $\calR$, si $r$ n'est pas $\calR$-réduit, alors
-  $r$ est un sous-terme strict de $l$, qui n'est donc pas $(\calR -
-  \{l \rightarrow r\})$-réduit.
+  By propositions~\ref{prop:syst_canoniques}
+  and~\ref{prop:symb_libres_syst_canoniques}, it only remains to
+  check that $\calR'$ has the subterm property. Now, for every $l
+  \rightarrow r$ in $\calR$, if $r$ is not $\calR$-reduced, then
+  $r$ is a proper subterm of $l$, which is therefore not $(\calR -
+  \{l \rightarrow r\})$-reduced.
 \end{dem}
 
 %%% Local Variables: 
 %%% mode: latex
 %%% TeX-master: "main"
-%%% End: 
+%%% End:
