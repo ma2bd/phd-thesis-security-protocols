@@ -341,9 +341,10 @@ that has a solution has one whose **assignment**
   `|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st ≤ f(|Σ|¹_st)` (procedure.tex:7513–7517) carries it. The
   first two steps are `ncard_xLvSt_canonFrom_le` and `xStSol_subset_xStSys`, read at the size §4.5
   actually defines (and this is the one place the thesis *uses* the fact that `|Σ|¹_st` counts the
-  records). The last step is `prop:terminaison`'s second clause, which is not proved
-  (`PLAN-CH4.md`'s finding 120), which is why the system reached is returned rather than the bound
-  evaluated. -/
+  records). The last step is `prop:terminaison`'s second clause, which is proved apart from this
+  statement — along a run of phases in `Procedure/TermRefine.lean`, and as a polynomial in the
+  input's own size in `Procedure/Resume.lean` — so what this returns is the system reached, which
+  the caller composes with the bound. -/
 theorem exists_xSatBy_small_of_derivation [Subsingleton ι] [Nonempty S.Srt] {R' : Rules S α}
     {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {Λ : XSystem S α ι}
     (hinf : FreeConstsInfinite E) (hclo : R' ⊆ renClosure R)

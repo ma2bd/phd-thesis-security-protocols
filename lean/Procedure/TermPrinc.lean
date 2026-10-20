@@ -57,7 +57,7 @@ own two runs — the pre-resolution run to a pre-resolved system and the `Discar
 Not at every system the priority rules *could* reach from the target. `Imitate` may draw its fresh
 family from any name outside the system, a reserved one included, so a convention quantified over
 every priority run from the target is unsatisfiable wherever an `Imitate` is reachable, which is
-almost everywhere (`PLAN-CH4.md`'s finding 160); and what §4.5 spends is the reservation at the
+almost everywhere; and what §4.5 spends is the reservation at the
 systems the derivation actually passes through — the target and the pre-resolved system in the
 measure's drop, every system of the two runs in the branching covers.
 
@@ -1992,8 +1992,9 @@ system the priority rules could reach from the step's target; its proof tests it
 — the system the pre-resolution run reaches, and the `Discard` targets of that system, which only
 the `Context-1` reading consults (`measT_lt_of_phase_tested`). The difference decides who can
 discharge it: a condition quantified over runs the derivation never takes is not something the
-completeness construction can be asked to deliver, and finding 160 showed such a quantification can
-be outright unsatisfiable. So this is the form the phase relations carry, and the universal form
+completeness construction can be asked to deliver, and such a quantification can be outright
+unsatisfiable — `Imitate` drawing its fresh family from any name outside the system makes it
+so. So this is the form the phase relations carry, and the universal form
 implies it (`xStopTested_of_prioStar`). -/
 def XStopTested (Γ Δ : XSystem S α ι) : Prop :=
   ¬ XSubsumes Γ Δ ∧ ∀ Δ'' : XSystem S α ι, XDiscardStep Δ Δ'' → ¬ XSubsumes Γ Δ''
@@ -2113,7 +2114,8 @@ theorem xStdTermPhase_or_prioStar [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
 variable [Finite ι]
 
 /-- **And the same with the steps taken over the renaming closure**, the measure and the
-reservations staying at `ℛ`. This is finding 144's decoupling at the termination result: §4.1's
+reservations staying at `ℛ`. This is the decoupling of the two rule sets at the termination
+result: §4.1's
 rules each ask for a *fresh instance* of a rule of `ℛ`, so the relation a derivation of the
 procedure satisfies is this one, and the chapter's `ℛ` — finite, and what the measure counts — is
 the second parameter. -/

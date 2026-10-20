@@ -2476,20 +2476,20 @@ invariant's third component asks more than the rule gives (finding 158).
 the rule a `Discard` retires carried a value `Φ^𝒩` keeps, the second asks the invariant outright at
 a `Context-2` step's target, which is where its third component fails.
 
-Neither is an invariant, and the first is outright **false** in general (`PLAN-CH4.md`'s finding
-168): an initial system carries no `norm` item, so `XNormBased` collapses there to "closed and
+Neither is an invariant, and the first is outright **false** in general: an initial system carries
+no `norm` item, so `XNormBased` collapses there to "closed and
 reduced", and a frame publishing one non-ground value twice — `w₁ ▷ enc(x,k); w₂ ▷ enc(x,k)` —
 admits a `Discard` of the second rule at `w₁` whose retired value is neither. So the two clauses are
 one open end: what the criterion needs is not `XNormBased` of the derived value but that **some**
-value the frame derives the closed side to be normal *under the solution* (finding 159), and the
-restatement is what would discharge both.
+value the frame derives the closed side to be normal *under the solution*, and the restatement is
+what would discharge both.
 
 Neither clause is owed by the *chapter*, though. `prop:syst_resolus`(2) puts its witness at the
 initial `Σ₀`, where no normalisation condition stands, and the thesis' remark after the proposition
 says a witness at `Σ` does not exist in general — a `Discard` equation's sides may compute a
 reducible value. So what these two clauses stand between is `xEqnsVis_of_transStar` and the
 *stronger* reading of the forward half, not the one the chapter states
-(`exists_sol_not_sol_of_eqn`, finding 169). -/
+(`exists_sol_not_sol_of_eqn`). -/
 structure XEqnsVisOwed (R : Rules S α) (Γ Δ : XSystem S α ι) : Prop where
   /-- `Discard`: the retired rule's value is one `Φ^𝒩` keeps. -/
   disc : ∀ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (M N : Term S α τ) (t : Val S α ι τ),
@@ -2548,10 +2548,10 @@ theorem xEqnsVis_of_trans {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ)
         hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
         hqfresh hμvars hmgu hμfix)
 
-/-- **And the invariant gives the forward half exactly what it asks.** Findings 151 and 153 name
-three conditions on the witness' recipe, and two of them are this: the frame **under the solution**
-derives it (`hAded`) and the value is in normal form (`hAnorm`); the third is its legality, which
-finding 155 decides. So the syntactic invariant is the right object to carry along a derivation and
+/-- **And the invariant gives the forward half exactly what it asks.** The forward half names three
+conditions on the witness' recipe, and two of them are this: the frame **under the solution**
+derives it (`hAded`) and the value is in normal form (`hAnorm`); the third is its legality, which is
+decided separately. So the syntactic invariant is the right object to carry along a derivation, and
 this is where it is spent — the two transfers to the solution level being `xDed_inst_of_xFactsSyn`
 and `normal_isubst_of_normBased`.
 
@@ -2585,8 +2585,8 @@ theorem XSysOk.transStar {Γ Λ : XSystem S α ι} (h : XSysOk Γ) (hder : XTran
   | tail _ hstep ih => exact ih.trans hstep
 
 /-- **`Ψ`'s visibility is an invariant of a derivation**, given what each step owes: the value a
-`Discard` retires and a `Context-2` step's own equation. This is the travel finding 154's second
-piece asks for, with the two open ends named rather than assumed silently. -/
+`Discard` retires and a `Context-2` step's own equation. This is the travel the forward half's
+second piece asks for, with the two open ends named rather than assumed silently. -/
 theorem xEqnsVis_of_transStar {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (howed : ∀ Δ Θ : XSystem S α ι, XTransStar R Γ Δ → XTrans R Δ Θ → XEqnsVisOwed R Δ Θ)
     (hder : XTransStar R Γ Λ) (hvis : XEqnsVis R Γ) : XEqnsVis R Λ := by

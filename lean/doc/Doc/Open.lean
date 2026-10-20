@@ -13,8 +13,8 @@ set_option pp.rawOnError true
 
 Nothing in the development is `sorry`ed, so everything stated above is proved. What follows is the
 other half of an accurate description: the places where a *statement* is weaker than the chapter's,
-or carries a hypothesis the chapter discharges in prose. Each is recorded as a numbered finding in
-`PLAN-CH4.md`, and the source says so at the declaration concerned.
+or carries a hypothesis the chapter discharges in prose. Each is described in full below, and the
+docstring of the declaration concerned says the same thing where the declaration is used.
 
 # §4.6's second clause
 

@@ -43,8 +43,8 @@ Five libraries, in dependency order.
   Chapter 3: the applied-pi calculus, its concrete and symbolic semantics, trace equivalence and
   the safety properties, §3.5's decidability results and §3.6's 3-SAT reduction. This is the layer
   the _questions_ are asked at — satisfiability of an intruder constraint system, and
-  S-equivalence of two — and the part of it the procedure reads is described below; `README.md`
-  lays out the rest.
+  S-equivalence of two — and the part of it the procedure reads is described below. The rest of
+  that library is outside this report's subject.
 
 : `Procedure`
 

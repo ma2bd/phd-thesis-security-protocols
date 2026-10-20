@@ -15,8 +15,8 @@ system to the extended systems the procedure works on.
 
 The `Specification` library is considerably larger than this — the applied-pi calculus, its
 concrete and symbolic semantics, trace equivalence and the safety properties, the decidability
-results of §3.5 and the 3-SAT reduction of §3.6 — and `README.md` is where that is laid out. What
-is here is the interface.
+results of §3.5 and the 3-SAT reduction of §3.6 — but only the interface the procedure reads is
+described here.
 
 # Public symbols, names and values
 
