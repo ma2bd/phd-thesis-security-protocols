@@ -17,7 +17,7 @@ set_option pp.rawOnError true
 #doc (Manual) "Deciding Intruder Constraint Systems, Formalised" =>
 
 %%%
-shortTitle := "The Symbolic Procedure"
+shortTitle := "Deciding Intruder Constraint Systems"
 %%%
 
 This manual describes a Lean 4 formalisation of the symbolic decision procedure of chapter 4 of a
