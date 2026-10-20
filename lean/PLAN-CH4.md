@@ -130,6 +130,28 @@ before it"). Nothing already built is lost, and `⪯` becomes term-local again.
 | 6 | **termination** (§4.5): system DAG size, the seven-component measure, `Qadd` finiteness, priority-rule termination, `lem:term_princ`, `prop:terminaison` | ~5–7k | finitely many reachable systems + size bound |
 | 7 | **NP conclusion** (§4.6): `prop:resume` (small witnesses of polynomially bounded DAG size over the symbols of `Σ` and `R`), Abadi–Cortier as an interface hypothesis, composition with chapter 3 | ~1k | Theorem 4.1 minus the machine model |
 
+## Where this stands (19 October 2026)
+
+The three `## Status` sections below, and most of the forward-looking paragraphs inside the
+findings, were written while the work was in progress and are kept as the **record of how it got
+there**. They are not current. What is current:
+
+* **Chapter 4 is backed.** Every labelled statement of the chapter is cited from the Lean source
+  that proves it (finding 179's inventory, closed by the citation sweep), the two exceptions being
+  the ones listed under *Deliberately not formalised* just below — `th:decision`, which is about a
+  model of computation this development does not have, and `th:deduc_equiv_stc`, Abadi and
+  Cortier's PTIME procedure, which enters as a hypothesis.
+* **`prop:terminaison` is proved**, both clauses, and so is `cor:taille_poly`; the size bound is a
+  polynomial in the input's own size (`resumeBound`, finding 170).
+* **The tool decides, and assumes nothing of `ℛ` that it does not test.** All four verdict
+  contracts — `sol_of_decideTool`, `not_sol_of_decideTool_unsat`, `sEquiv_of_decideEquiv`,
+  `not_sEquiv_of_decideEquiv` — ask only `sysWFTest`, `subtermPropertyTest`, `noPcTest`,
+  `confluenceTest` and `interreducedTest`, each a `Bool`. The route there is findings 184 and 186
+  (two conditions eliminated, one tested), 187–195 (confluence decided, exactly) and 196 (the
+  free-symbol condition discharged by Proposition 2.7).
+* **What is genuinely open** is performance: finding 183's bottleneck is still unmeasured,
+  `examples/handshake.txt` taking 48 s and `examples/guessing.txt` 120 s.
+
 ## Deliberately not formalised
 
 * The complexity classes themselves (no machine model — the line already drawn for §3.5). What
@@ -150,6 +172,8 @@ Chapter 3 yielded four real corrections. Chapter 4's likely spots, in order of s
 5. the composition of polynomial bounds in `prop:resume`.
 
 ## Status
+
+*The opening record, kept for the encoding decision it documents; see "Where this stands" above.*
 
 Plan written, encoding decided (option B), prototype built: `Procedure/Extended.lean` (~880 lines,
 new `Procedure` library), containing
@@ -291,6 +315,9 @@ facts) on another, so the two sequences interleave.
   its own variables can reach.
 
 ## Status: what is next
+
+*Written mid-way through §4.5 and kept as the record of what was owed then; `prop:terminaison` and
+the bridge it calls five-sixths built are since proved. See "Where this stands" above.*
 
 **Where the chapter stands.** §4.1–§4.4 are done (soundness, the invariants, completeness) — and
 with the enumerators' re-run of §4.4 complete, the **search's** completeness rests on nothing beyond
@@ -9968,8 +9995,8 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    | no rule's left side is a variable | **not asked** — the subterm property gives it (184) |
    | no rule invents a variable | **not asked** — likewise (184) |
    | `ℛ` terminating | **not asked** — Proposition 2.8 from the subterm property |
-   | `Confluent ℛ` | assumed |
-   | no rule mentions a symbol free for the theory | assumed, soundness only |
+   | `Confluent ℛ` | assumed — **decided since finding 194** (`confluenceTest`) |
+   | no rule mentions a symbol free for the theory | assumed — **no assumption**, finding 196 |
 
    `not_sol_of_decideTool_unsat` and `sEquiv_of_decideEquiv` ask **confluence and nothing else**;
    `sol_of_decideTool` and `not_sEquiv_of_decideEquiv` ask confluence and the free-symbol condition.
@@ -9987,6 +10014,14 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    **The free-symbol condition is not decidable at all**: it quantifies over the equational theory,
    and a symbol a rule mentions may still be free for it, so no syntactic test can see it. The open
    question there is not a test but whether something weaker suffices for §4.1.1's construction.
+
+   *Both halves of that last paragraph are wrong, and later findings say how.* Confluence **is**
+   decided — findings 187–195 build the positions, the critical pair lemma, the test and its
+   completeness, so "new mathematics beside the chapter" was right about the mathematics and wrong
+   about it being out of reach. And the free-symbol condition is **not an assumption**: §4.1 states
+   it without loss of generality and Proposition 2.7 discharges it from interreducedness
+   (finding 196). What this paragraph got right is that no test can see freeness *directly*; what
+   it missed is that nothing needs to.
 
 187. **Positions, as one-hole contexts: stage A of deciding confluence.** Finding 186 left
    `Confluent ℛ` as the one hypothesis of the tool's verdicts that is decidable in principle and not
@@ -10318,6 +10353,8 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    already carries. The test is therefore sound; this file does not prove it **complete**, though
    the mathematics is in place (finding 189's equivalence plus the uniqueness of normal forms a
    confluent terminating system has). Nothing is claimed where it answers `false`.
+   *Completeness landed in finding 195*, which also records that finding 194's verdict message was
+   claiming it before it was proved.
 
    **What the test does not choose is the freshening.** A general variable supply has no canonical
    renaming, so `Freshening` stays a parameter here as in `Preliminaires/Overlap.lean`, and
@@ -10372,6 +10409,9 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    rule and **confluence** decided; termination and the two shape conditions not asked, following
    from the subterm property; and `hRfree` assumed, by soundness only. The open question there is
    not a test but whether something weaker suffices for §4.1.1's construction.
+   *That last sentence is wrong: finding 196 discharges `hRfree` from interreducedness by
+   Proposition 2.7, which is what §4.1's "on peut supposer" always meant, so all four verdict
+   contracts ask only decidable tests.*
 
 195. **The confluence test is complete too, which is what the negative verdict was already
    claiming.** Finding 193 noted that the test was proved sound and not complete, and finding 194

@@ -869,8 +869,9 @@ the **backward** half, where 'no equation of `Ψ` refutes' is inclusion only thr
 `sol_of_canonical_sol`, three of whose hypotheses are still the thesis' own assumptions", and that
 is true of `equivFind?` — but no verdict consults `equivFind?` any more. Layer 7 takes the other
 route, where the backward half is *proved* and its conditions discharged (`sol_csRead_of_test`,
-`sol_of_includeTest`), which is why `sEquiv_of_decideEquiv` answers outright and asks only that `ℛ`
-be confluent; `Tool/Main.lean` imports `Tool/Equiv.lean` and calls nothing from it.
+`sol_of_includeTest`), which is why `sEquiv_of_decideEquiv` answers outright — and, since
+findings 194–196, asks only `confluenceTest`, every hypothesis on `ℛ` being a
+test; `Tool/Main.lean` imports `Tool/Equiv.lean` and calls nothing from it.
 
 The **file** stays, and is load-bearing, because it holds two different things. Its test-pair
 machinery — `testFo`, `withTestCS`, `testW`, `encodedTest`, `maxVar_mono`, `sysWF_withTestCS`,
