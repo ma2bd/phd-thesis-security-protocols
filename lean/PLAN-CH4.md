@@ -149,8 +149,10 @@ there**. They are not current. What is current:
   `confluenceTest` and `interreducedTest`, each a `Bool`. The route there is findings 184 and 186
   (two conditions eliminated, one tested), 187–195 (confluence decided, exactly) and 196 (the
   free-symbol condition discharged by Proposition 2.7).
-* **What is genuinely open** is performance: finding 183's bottleneck is still unmeasured,
-  `examples/handshake.txt` taking 48 s and `examples/guessing.txt` 120 s.
+* **What is genuinely open** is performance. Finding 197 profiles it: the search space is small
+  (handshake reaches 1, 8, 64 systems), and 55% of the time is under `prunedExtras` in the
+  `Discard` tree with `preSat` about 26% of the total. The next step there is a *measurement* — how
+  much of `prunedExtras`' pre-saturation survives its own guard — and it belongs in `--stats`.
 
 ## Deliberately not formalised
 
@@ -10497,6 +10499,64 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    a test; this is the third, and in this case the thesis **said** so in its opening convention. I
    read the Lean statement, inferred "semantic", and did not read the three lines of French that
    named the proposition discharging it.
+
+197. **The tool profiled, and one null result.** Finding 183 left the bottleneck unmeasured and
+   named candidates: the per-step work (the unifier, `Context₂Ok`, building the substituted system)
+   and the oracle, multiplied over the systems the search visits. Measured, **all of those are
+   wrong**, and so is the assumption that the search visits many systems.
+
+   **The space is small.** `--stats` on `examples/handshake.txt` gives 1, 8, 64 systems at levels 0,
+   1 and 2 — the stopping condition and the `Discard` saturation kill about nine tenths of the 592
+   steps the level-1 systems admit. `examples/handshake-nokey.txt` has level 1 **empty**, which is
+   the whole reason it answers in 0.34 s where `handshake` takes 48 s: not a cheaper search, a
+   search that stops at once.
+
+   **The time is per-step, and in one place.** `sample` on the running verdict (12 s, 9102 samples)
+   puts 55% under
+
+       inclFind? → findSys? → findLeaf? → findFour? → discardTree → prunedExtras
+
+   and within that `preSat → preSteps` is about 26% of the total. Self time is ~24% allocator and
+   refcounting (`mi_malloc`, `mi_free`, `lean_del_core_other`, `lean_dec_ref_cold`) and ~21%
+   closure application (the `findSome?`/`flatMap` spine); the hottest *named* Lean function is
+   `List.elem` inside `Multiset.ndunion` inside `Procedure.xValVarsFinset` inside `Tool.kindsTest`,
+   at 337/9102 = 3.7%. So the cost is building and traversing `Finset`-as-deduplicated-`List`
+   structures, not any arithmetic kernel.
+
+   **And then I made finding 183's mistake again, at smaller cost.** `discardTree` reads
+
+       (Δ, P ++ prunedExtras R₀ Δ) ::
+         (stepDiscard Δ).attach.flatMap fun x => discardTree R₀ (P ++ prunedExtras R₀ Δ) x.1
+
+   where the second `prunedExtras R₀ Δ` sits **inside the lambda** and is therefore evaluated once
+   per child rather than once per node — and `prunedExtras` is the expensive thing. Naming it with a
+   `let` is a one-line change that cannot alter the value. **It gained nothing**: 48.5 s against
+   48.3 s, and 119 s against 120 s. The reason is that `Discard` runs are short, so `stepDiscard Δ`
+   has nearly always zero or one child and there was almost nothing to share. Reverted: a
+   performance change with no performance effect is churn, and this one was not free — a `let` in
+   the body makes `discardTree.induct` expose the let-bound value as a **leading argument** of the
+   induction case, so the three functional-induction proofs needed an extra binder, and `rw
+   [discardTree]` needed replacing by a hand-proved let-free `discardTree_eq`.
+
+   The lesson is sharper than 183's. There I optimised before measuring. Here I *did* measure, and
+   then fixed the first plausible thing the profile pointed at without measuring whether the
+   duplication it suggested was real. A profile says where time is spent; it does not say why, and
+   the why is what a fix needs.
+
+   **What the measurement licenses next, and what it does not.** `prunedExtras z` enumerates every
+   main step at `z`, pre-saturates each (`preSat`), and then keeps only those its `subNTest z Δ₁`
+   guard says were *pruned*. The number to know is the ratio of kept to computed: if most
+   pre-saturations are discarded, the guard wants to come earlier or the work wants sharing with the
+   search's own expansion at the same system; if most are kept, the work is irreducible and the
+   target is the `Finset` representation instead. That ratio is **not** readable from a profile, and
+   two attempts to measure it in a scratch file failed on instance resolution — it belongs in
+   `--stats` (`Tool/Stats.lean`), which already has the instances and exists for exactly this.
+   That is the next piece of work, and it is a measurement, not a fix.
+
+   One more thing the profile showed and which is *not* worth doing yet: `kindsTest` is computed at
+   every leaf (`Tool/Include.lean`'s `leafIncl`) although `kindsTest_leafSys` **proves** it holds at
+   every leaf. Replacing the computation by the theorem needs the leaf's invariants as data inside
+   the search's recursion, which is invasive, and the profile prices the whole check at under 4%.
 
 ## Thesis repairs applied to `procedure.tex` (15 October 2026)
 
