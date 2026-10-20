@@ -270,8 +270,8 @@ def xBound (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XIt
 
 /-- The variables an item **introduces**: the one it binds, or, for an equation, the ones it binds
 in its recipes. A well-formed system introduces each variable once; for the equations that is the
-thesis' "quitte à renommer les variables de `β`", read as a condition on the system rather than as a
-renaming. -/
+thesis' "renaming the variables of `β` if necessary", read as a condition on the system rather
+than as a renaming. -/
 def XItem.intro : XItem S α ι → Set (Sigma α)
   | .eqn Zs _ _ => {p | p ∈ Zs}
   | it => {p | XItem.bound it = some p}
@@ -280,8 +280,9 @@ def XItem.intro : XItem S α ι → Set (Sigma α)
 def xIntro (Γ : XSystem S α ι) : Set (Sigma α) := ⋃ it ∈ Γ, XItem.intro it
 
 /-- **Every variable a system mentions**: in a value, in a recipe, or as one it introduces. This is
-the thesis' `var(Σ)`, and what §4.1's "variable fraîche" is fresh for — "une variable de sorte
-appropriée, n'apparaissant pas dans les variables `var(Σ)` du système de départ". A rule that
+the thesis' `var(Σ)`, and what §4.1's "fresh variable" is fresh for — "of the appropriate sort
+(here always fixed by the context), not appearing among the variables `var(Σ)` of the system the
+rule under consideration starts from". A rule that
 invents a variable needs that much: freshness for the variables the system *binds* would let its
 new variable be a first-order variable of some value, and the three kinds of §4.1 would mix. -/
 def xVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
@@ -1735,9 +1736,9 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
     constraint's position — the thesis' `maxpar(M), maxar(M) ≤ ar(X)` — and `μ` unifying the two
     terms. The bindings of `μ`, on its support `xs`, are recorded in `σ`, and both its support and
     the variables of its images stay inside the variables of the two terms unified: that is §4.1's
-    convention that the unification algorithm "ne crée jamais de variables", of which the support
-    half is `Preliminaires.exists_unifier_suppIn`. §4.3's invariants need both halves — the support
-    one for Proposition 4.16, the image one for Lemma 4.24. -/
+    convention that the unification algorithm is chosen "never to create variables", of which
+    the support half is `Preliminaires.exists_unifier_suppIn`. §4.3's invariants need both
+    halves — the support one for Proposition 4.16, the image one for Lemma 4.24. -/
     project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ}
       {f : S.Op} (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
       {μ : Subst S α α} {xs : List (Sigma α)}

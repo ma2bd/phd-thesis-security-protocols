@@ -7,10 +7,10 @@ import Procedure.TermSize
 /-!
 # The procedure's criterion (§4.6's first paragraph)
 
-"Les résultats obtenus (propositions 4.12, 4.30 et 4.33) fournissent d'ores et déjà un algorithme de
-décision […] consistant à parcourir les systèmes de contraintes accessibles par une dérivation
-standard à partir de chaque système initial, et à appliquer le critère du lemme 4.5"
-(procedure.tex:7408–7414). This file states that criterion at the systems §4.1–§4.5 work with:
+"The results obtained (propositions 4.12, 4.30 and 4.33) already provide a decision algorithm […]
+consisting in traversing the constraint systems reachable by a standard derivation from each initial
+system, and in applying the criterion of lemma 4.5"
+(procedure.tex:8123–8129). This file states that criterion at the systems §4.1–§4.5 work with:
 
 * **if the system has a solution, a standard derivation reaches a resolved one** — Proposition 4.30,
   read at an extended system with the invariants (`exists_resolved_of_cases`);

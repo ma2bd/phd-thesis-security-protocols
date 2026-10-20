@@ -629,7 +629,7 @@ section Variant
 
 variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α}
 
-/-- **§4.1's "quitte à renommer les variables de la règle", discharged.** If `R` is closed under
+/-- **§4.1's "fresh rule drawn from `R`", discharged.** If `R` is closed under
 renaming its rules' variables — which is what taking the rules *up to renaming* means — then every
 match of a rule of `R` is a match of a rule of `R` whose variables avoid any finite set. This is the
 hypothesis `exists_fresh_match` and the progression lemma's third case take; what it costs is an
@@ -703,7 +703,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The fresh rule the redex matches, and the assignment that matches it.** `hfresh` is §4.1's
-"quitte à renommer les variables de la règle", read where it is used: every match of a rule of `R`
+"fresh rule drawn from `R`", read where it is used: every match of a rule of `R`
 is a match of a rule of `R` whose left-hand side avoids the system's variables. -/
 theorem exists_fresh_match {Γ : XSystem S α ι} (i₀ : ι) {f : S.Op}
     {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}

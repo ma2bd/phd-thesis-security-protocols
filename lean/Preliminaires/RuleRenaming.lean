@@ -6,12 +6,12 @@ import Preliminaires.SubtermConvergent
 # Fresh rules issued from a rewriting system
 
 §4.1.2's three rewriting rules — `Narrowing`, `Context-1` and `Context-2` — do not read a rule of
-`R`. Each has the premise "`l → r` **règle fraîche issue de `R`**", and §4.1.2 says what that is:
-"une règle de la forme `lρ → rρ` où `(l → r) ∈ R` [et] `ρ` est un renommage frais". So the set of
+`R`. Each has the premise "`l → r` **fresh rule drawn from `R`**", and §4.1.2 says what that is:
+"a rule of the form `lρ → rρ` where `(l → r) ∈ R` and `ρ` is a fresh renaming". So the set of
 rules the procedure reads is not `R` but its **closure under renaming**, and `R` itself may
 perfectly well be finite: the thesis asks finiteness of §4.5's termination and §4.6's conclusion,
-never of §4.4's completeness ("complète pour tout système `R` sous-terme-convergent, et termine
-pour tout système `R` sous-terme-convergent *et* fini").
+never of §4.4's completeness ("complete for every subterm-convergent system `R`, and terminating
+for every subterm-convergent *and* finite system `R`").
 
 This file builds that closure, `renClosure R`, and shows it costs nothing: `→_{renClosure R}` is
 *literally* `→_R`, as relations. So every property the chapter asks of the rules — normality, the
@@ -21,7 +21,7 @@ that is not a variable, a right-hand side whose variables are the left-hand side
 construction. That closure is what discharges §4.1's renaming convention outright.
 
 One remark on the convention, for the record: §4.1.2 asks `ρ` to have domain
-"`var(l,r) = var(r)` (`R` étant convergent)". The parenthesis is right and the equation is a slip
+"`var(l,r) = var(r)` (`R` being convergent)". The parenthesis is right and the equation is a slip
 for `var(l,r) = var(l)` — it is `var(r) ⊆ var(l)` that convergence gives, a rule creating a
 variable on the right being non-terminating.
 -/
@@ -33,7 +33,7 @@ variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
 /-! ## Renamings -/
 
 /-- **A renaming**: a substitution that sends every variable to a variable of its own sort. The
-thesis' "renommage bien formé"; freshness and injectivity are not asked here, because the closure
+thesis' "well-formed renaming"; freshness and injectivity are not asked here, because the closure
 below quantifies over all of them and the fresh injective one is chosen where it is needed. -/
 def IsRen (ρ : Subst S α α) : Prop := ∀ (τ : S.Srt) (x : α τ), ∃ y : α τ, ρ τ x = Term.var y
 

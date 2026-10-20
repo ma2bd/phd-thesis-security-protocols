@@ -2236,7 +2236,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, I
   {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The data the two `Context` rules are guessed from, read on the system.** `hfresh` is §4.1's
-"quitte à renommer les variables de la règle" read where it is used — the same hypothesis
+"fresh rule drawn from `R`" read where it is used — the same hypothesis
 `exists_fresh_match` takes for case 3(c) — and `Decomp.varFinset_subset_of_mem_pars` carries it from
 the rule to every hole of the decomposition, which is the freshness the two rules' premises ask of
 the `lᵢ`, the `yⱼ` and the `z_k`. -/

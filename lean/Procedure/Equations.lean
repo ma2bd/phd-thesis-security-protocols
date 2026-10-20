@@ -461,7 +461,7 @@ def XItem.binderList : XItem S α ι → Option (List (Sigma α))
     exact ⟨τ, M.subst rc, N.subst rc, List.mem_map.mpr ⟨_, hmem, rfl⟩⟩
 
 /-- A substitution avoiding a list of bound variables: it fixes them, and does not introduce
-them. This is the thesis' "quitte à renommer les variables de `β`". -/
+them. This is the thesis' "renaming the variables of `β` if necessary". -/
 def SoAvoids [DecidableEq (Sigma α)] (ρ : Subst S α α) (Zs : List (Sigma α)) : Prop :=
   (∀ p ∈ Zs, ρ p.1 p.2 = .var p.2) ∧
     ∀ (υ : S.Srt) (y : α υ), (⟨υ, y⟩ : Sigma α) ∉ Zs → ∀ p ∈ (ρ υ y).varFinset, p ∉ Zs

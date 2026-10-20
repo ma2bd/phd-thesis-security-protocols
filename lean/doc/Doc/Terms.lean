@@ -87,7 +87,7 @@ is what lets §4.5's bound `|Σμ|¹_st ≤ |Σ|¹_st` be read at whichever unif
 
 {docstring Preliminaires.renClosure}
 
-§4.1's rules each ask for a "règle fraîche issue de `ℛ`" — a rule of `ℛ` with its variables renamed
+§4.1's rules each ask for a "fresh rule drawn from `ℛ`" — a rule of `ℛ` with its variables renamed
 fresh for the system. Reading that as a *rule set* rather than as a side condition makes the
 renaming convention a theorem, and it costs nothing: `Step (renClosure R)` is literally `Step R` as
 a relation, so normality, the theory, confluence, termination and the subterm property all transfer

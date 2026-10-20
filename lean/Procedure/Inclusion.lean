@@ -1146,8 +1146,8 @@ theorem exists_sol_not_sol_of_eqn {Γ₁ Γ₂ : CSystem S α ι} {τ : S.Srt} {
 /-- **And at an equation of another sort, which is the one place condition `(*)` is spent.** The
 test pair has a single sort and `Ψ`'s equations are sorted, so an equation of another sort has to be
 carried over: §4.6's convention provides a free public `h_υ : υ → τ*₀` for every other sort and
-remarks that these symbols "n'interviennent pas au cours de la procédure mais uniquement dans la
-preuve" — this is that place. The congruence takes the equality in `Φ₀λ⁰` across (`conv_congr`) and
+remarks that these symbols "play no part in the procedure but only in the proof" — this is that
+place. The congruence takes the equality in `Φ₀λ⁰` across (`conv_congr`) and
 the symbol's **freeness** brings the inequality back (`conv_args_of_conv_app`, `cor:symb_libre1`),
 the pair's sort not being degenerate. Stated at the symbol's whole argument tuple, the unary `h_υ`
 being the case where the tuple is the equation's two sides alone. -/

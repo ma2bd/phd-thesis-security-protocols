@@ -632,8 +632,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     point is the split `Γ₁ ++ Γ₂`, and `Examples.lean` says why that freedom is load-bearing.
 
     Two of §4.1's conventions are premises here, as they are on `Project`: the rewrite rule's own
-    variables are fresh for the system — the thesis' "quitte à renommer les variables de la
-    règle" — and the unifier creates no variables, its support *and* its images staying inside the
+    variables are fresh for the system — the thesis' "fresh rule drawn from `R`" — and the
+    unifier creates no variables, its support *and* its images staying inside the
     terms it unifies. §4.3.5 needs both (Corollary 4.26). -/
     context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)

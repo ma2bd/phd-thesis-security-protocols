@@ -149,8 +149,8 @@ def XRulesFresh (R : Rules S α) (Γ : XSystem S α ι) : Prop :=
       l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
       ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α))
 
-/-- **And it is a theorem of the fresh rules issued from `R`.** §4.1.2's `Narrowing` and `Context`
-rules do not read a rule of `R`: each asks for a "règle fraîche issue de `R`", a renaming `lρ → rρ`
+/-- **And it is a theorem of the fresh rules drawn from `R`.** §4.1.2's `Narrowing` and `Context`
+rules do not read a rule of `R`: each asks for a "fresh rule drawn from `R`", a renaming `lρ → rρ`
 of a rule of `R` whose variables are fresh for the system. So the set the rules read is
 `renClosure R`, and over *that* set the convention needs no hypothesis — the closure is closed
 under renaming (`mem_renClosure_subst`), and a finite set of variables can be renamed off the

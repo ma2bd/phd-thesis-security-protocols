@@ -10,9 +10,9 @@ derivation to a *resolved* one that the same solution satisfies. This file is th
 thesis' Proposition 4.30 opens with — an **initial** system, that is one of chapter 3's intruder
 constraint systems read as an extended one (`ofCSystem`) — and the statement that follows.
 
-The thesis gets there by running `Discard` first: "étant donné un système initial (et donc
-pré-résolu) `Σ₀`, la seule règle prioritaire pouvant s'appliquer est `Discard`"
-(`procedure.tex:5913`). Since the split of the `pub` item this encoding's frame holds exactly the
+The thesis gets there by running `Discard` first: "given an initial (and therefore pre-resolved)
+system `Σ₀`, the only priority rule that can apply is `Discard`"
+(`procedure.tex:6172`). Since the split of the `pub` item this encoding's frame holds exactly the
 rules the thesis' `Φ` does — a published value is a `know` item standing *beside* the parameter it
 declares, not inside it — so `Discard` can reach them, and that opening run is taken here too: it is
 `XStdStar`'s own base case (`XStdStar.start`), §4.4's priority order putting the priority rules
@@ -1207,8 +1207,8 @@ set_option linter.unusedFintypeInType false in
 /-- **Proposition 4.30 with §4.1's renaming convention discharged**, and so with no hypothesis left
 about `R` beyond subterm-convergence — in particular **`R` may be finite**.
 
-§4.1.2's `Narrowing` and `Context` rules do not read a rule of `R`: each asks for a "règle fraîche
-issue de `R`", a renaming of a rule of `R` with fresh variables. So the system the rules read is
+§4.1.2's `Narrowing` and `Context` rules do not read a rule of `R`: each asks for a "fresh rule
+drawn from `R`", a renaming of a rule of `R` with fresh variables. So the system the rules read is
 `renClosure R`, and a derivation over it is exactly the thesis' derivation over `R`. Over the
 closure the convention is a theorem (`xRulesFresh_renClosure_of_subtermProperty`), and the closure
 costs nothing: `→_{renClosure R}` is literally `→_R`, so each hypothesis below is asked of `R`
@@ -1218,8 +1218,8 @@ Read against `R` the convention was not merely unproved but **false** for a fini
 that has a variable — a derivation plants a renamed copy of that rule's variables into the system
 it reaches, after which no rule of `R` is fresh for it. That is why the thesis puts the renaming in
 the rules and asks finiteness only of §4.5's termination and §4.6's conclusion, never of §4.4:
-"correcte pour tout système `R`, complète pour tout système `R` sous-terme-convergent, et termine
-pour tout système `R` sous-terme-convergent *et* fini".
+"sound for every rewrite system `R`, complete for every subterm-convergent system `R`, and
+terminating for every subterm-convergent *and* finite system `R`".
 
 **Nothing is left beside the solution**: property (a) comes from the opening `Discard` run, the
 separation of the kinds of variable from the two names, and the renaming convention from the

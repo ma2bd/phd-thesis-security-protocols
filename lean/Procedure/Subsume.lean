@@ -222,9 +222,9 @@ theorem transStar_of_chain : ∀ (L : List (XSystem S α ι)) (Γ Δ : XSystem S
     · rw [List.isChain_cons_cons] at hchain
       exact (ih b Δ hchain.2 rfl (by simpa using hlast)).head hchain.1
 
-/-- **The remark §4.1.3 makes of the stopping condition**: "toute dérivation `Σ₀ ⟹* Σ₁` vérifiant
-`θ ⊨ Σ₀` et `θ ⊨ Σ₁` peut être transformée en une dérivation vérifiant ces mêmes hypothèses et dans
-laquelle, si `Σ` apparaît avant `Σ'`, alors `Σ ≱ Σ'`" (`procedure.tex:1706–1713`). The thesis makes
+/-- **The remark §4.1.3 makes of the stopping condition**: "every derivation `Σ₀ ⟹* Σ₁` satisfying
+`θ ⊨ Σ₀` and `θ ⊨ Σ₁` can be transformed into a derivation satisfying the same hypotheses and in
+which, if `Σ` appears before `Σ'`, then `Σ ≱ Σ'`" (`procedure.tex:1902–1908`). The thesis makes
 it before standardness is defined, of *any* derivation, and that is the form here: whatever the end
 of the derivation carries and the subsumption order transports — being resolved, and satisfying
 `θ` — is carried by the end of a derivation of no greater length that loops nowhere. -/

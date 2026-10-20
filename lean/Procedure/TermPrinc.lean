@@ -29,7 +29,7 @@ Two of §4.5's inputs are not consequences of the rules, and the thesis does not
 premises either: they are its conventions. The first is that the unifier a step applies is a *most
 general* one, in the only reading that makes `|Σμ|¹_st ≤ |Σ|¹_st` true — Table 4.1
 does not say it, and `Procedure/TermStep.lean` records why the obvious reading is false. The second
-is "quitte à renommer les variables de la règle": the variables of the rewrite rules are not the
+is the rules' premise "fresh rule drawn from `R`": the variables of the rewrite rules are not the
 system's. §4.5 needs that of **every** rule of `R`, not only of the one a step fires at, because
 its sixth component counts a block's offered recipe at a witness variable per hole, over all the
 decompositions of all the rules; the same goes for the witnesses `Z` themselves.

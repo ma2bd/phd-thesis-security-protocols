@@ -3,12 +3,12 @@
 This directory holds a Lean 4 + Mathlib formalisation of three chapters of the thesis, and an
 executable built on the last of them.
 
-* **Chapter 2** (Préliminaires) — complete: terms, rewriting, equational theories, replacement and
+* **Chapter 2** (Preliminaries) — complete: terms, rewriting, equational theories, replacement and
   free symbols, subterm-convergent systems.
-* **Chapter 3** (Spécification de protocoles cryptographiques) — §3.1 and the provable content of
+* **Chapter 3** (Specification of cryptographic protocols) — §3.1 and the provable content of
   §3.2, together with everything §3.5's decidability results rest on. The complexity *statements*
   are out of scope: there is no model of computation here.
-* **Chapter 4** (la procédure de décision) — the rules, soundness, the invariants, completeness,
+* **Chapter 4** (the decision procedure) — the rules, soundness, the invariants, completeness,
   termination and §4.6's size bound, and on top of them a **decision procedure that runs**.
 
 Nothing is `sorry`ed, and no declaration depends on an axiom beyond `propext`, `Classical.choice`

@@ -1081,10 +1081,10 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
     exact inner (eqnSize eqs) eqs hcard le_rfl hu
 
 /-- **A unifiable problem has an idempotent most general unifier**, whose support lies inside the
-variables of the problem. This is the `mgu` of §2.2 — except that §2.2 fixes *which* most general
-unifier it means, by an orientation convention ("l'algorithme substitue en priorité les variables de
-son second argument"): a proof that needs that convention will have to add it, since a most general
-unifier is unique only up to a renaming. -/
+variables of the problem. This is the `mgu` of §2.2 — except that §4.1 fixes *which* most general
+unifier it means, by an orientation convention ("this algorithm substitutes the variables of its
+second argument by preference", `procedure.tex:1235`): a proof that needs that convention will have
+to add it, since a most general unifier is unique only up to a renaming. -/
 theorem exists_mgu {eqs : List (Rule S α)} (h : ∃ θ : Subst S α α, UnifiesAll θ eqs) :
     ∃ σ : Subst S α α, Mgu σ eqs ∧ σ.SuppIn (eqnVars eqs) ∧ σ.ImgIn (eqnVars eqs) ∧
       MguClosed σ eqs ∧
@@ -1302,12 +1302,12 @@ theorem Mgu.exists_var_of_mem_subst [DecidableEq (Sigma α)] (hμ : Mgu μ eqs) 
 
 end Unique
 
-/-! ## §2.2's orientation convention, and what it gives at a simultaneous problem
+/-! ## §4.1's orientation convention, and what it gives at a simultaneous problem
 
-`exists_mgu` fixes no orientation, and §2.2 does: "l'algorithme substitue en priorité les variables
-de son second argument", stated per equation (procedure.tex:1069–1073). §4.5 spends that convention
-at a *simultaneous* problem, where its support form is false and its **image** form is what the
-measure argument needs. This section proves the image form.
+`exists_mgu` fixes no orientation, and §4.1 does: "this algorithm substitutes the variables of its
+second argument by preference", stated per equation (procedure.tex:1235–1243). §4.5 spends that
+convention at a *simultaneous* problem, where its support form is false and its **image** form is
+what the measure argument needs. This section proves the image form.
 -/
 
 section Orient

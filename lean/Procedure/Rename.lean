@@ -1920,7 +1920,7 @@ A replacement renames by renaming its arguments and its target. That the *matchi
 if** the term matches the replacement", which is false for a non-injective `ρ`.
 
 And the replayed step reduces by the **renamed rule**, which must therefore be in `R`. That is no
-new assumption: §4.1 reads the rules "quitte à renommer les variables de la règle", which
+new assumption: §4.1 reads the rules as a "fresh rule drawn from `R`", which
 `Preliminaires/RuleRenaming.lean` turns into the closure `renClosure R`, and the development already
 runs over that closure. `RulesRenClosed` is the property the replay needs and
 `rulesRenClosed_renClosure` discharges it — so the cost is nil, but it has to be *stated*: the
@@ -4455,7 +4455,7 @@ end WFRen
 /-! ## Two fresh copies of a rule
 
 §4.1 asks the rules that read a rewrite rule — `Narrowing`, `Project` and the two `Context`
-rules — to read a *fresh instance* of one, "quitte à renommer les variables de la règle". A
+rules — to read a *fresh instance* of one, a "fresh rule drawn from `R`". A
 derivation picks one copy and an enumerator mints another, so their steps are the same step only up
 to the renaming **between the two copies** — and that renaming has to leave the system alone, or the
 rest of the derivation would not replay under it.
