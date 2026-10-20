@@ -11411,7 +11411,27 @@ discardable, Definition 2.2's subterm property being exactly what excludes the c
 sides that would break it.
 
 On the separator design, "most recently added" is a *position* relative to a separator rather than a
-timestamp, which is what would retire `<_Φ` and the footnote with it.
+timestamp, which is what retires `<_Φ`.
+
+**Done, the narrow half** (`c28e659`): clause (3) now names the rule a `Context-1` step adds, by the
+position at which the step inserts it, and `Φ` carries no creation order. All three citations of the
+clause wanted exactly that local form, and the chapter had already said so in the sentence after the
+global one. Two refinements came from the development: the clause is asked at a **cut**, and only of
+a rule whose **recipe is not a variable** (`lem:comp_discard`'s side condition, which the added rule
+always satisfies).
+
+**And one separator already exists, in all but name** — which is where the redesign should start.
+`XItem.isFrame` picks out "a parameter, an environment rule, or an equality or disequality
+constraint: the items no pre-resolution rule creates or removes, **so a position among them is
+stable along a pre-resolution run**", `xFrameList` is that spine, and `XPolicyRun k` takes a position
+in it. The hard part of making positions meaningful under rewriting — proving they survive a
+pre-resolution run — is therefore already done for one cut, and the measure is already read at it
+(`measT_lt_context₁_cut_renClosureInj`). Generalising to the three segments is extending those
+stability lemmas from the frame spine to the whole list, not inventing the notion.
+
+What remains of this item is the redesign proper: segments in the state type, rule premises
+restricted per segment, `Discard` folded into a `Context-1` variant, and phases emerging from "the
+middle segment is empty". That touches `Procedure/`'s 57k lines and is not started.
 
 ### 4 · `Ψ` write-only, and a fallible logging monad
 
@@ -11466,4 +11486,5 @@ attempt.
 
 | commit | item | what changed |
 |---|---|---|
+| `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
 | `e60f9d0` | 1 | §4.4's priority order is a **two-level stratification** — the four pre-resolution rules above `Discard`, `Discard` above the five main rules — in place of nine printed lines generating ten relations, one of them printed twice. The four dropped (`Coalesce > Project`, `Project > Fail`, `Coalesce > Imitate`, `Imitate > Fail`) are read by nothing: the chapter's proofs ask for *saturation* of the pool, the priority rules' termination is argued rule by rule, and `Fail`'s own premises are self-contained, so it does not rely on `Project` and `Imitate` having been tried. The text now says what the order is for and what it deliberately does not fix. `doc/Doc/Rules.lean` said "the order in full — `Coalesce > Project > Fail` …"; it now says two levels, which is what `XStep` and `XPrioStep` have always encoded. Weakening the order *admits more* standard derivations, so termination becomes a stronger claim — and the one already proved, the Lean's `XPrioStep` having only `pre` and `discard`; the thesis' completeness, by the same token, no longer claims a refinement nothing establishes. |
