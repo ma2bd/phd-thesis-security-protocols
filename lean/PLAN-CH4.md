@@ -12512,11 +12512,40 @@ the main-rule branching when the question is satisfiability — is worth it.
 the oracle at every leaf and *does* read `Ψ`, so neither the sink nor dropping `Context-2` is sound
 for them. Whatever is built should be switched on the question asked, not on the input.
 
+## Where the plan stands (21 October 2026)
+
+Item 4's optimisation of satisfiability — the sink, the writer, and dropping `Context-2` — is
+**parked** at the user's direction. What it leaves settled is in §4 and §4a: the sink is sound
+(`xSatisfiable_eqn_iff`), `Ψ` is small (one item on the two `Context-1` examples, none on the seven
+pinned ones), and `Context-2` is nearly half the main-rule branching while firing on no path that
+reaches a verdict. The experiment that would settle the last point is written down in §4a.
+
+| item | state |
+|---|---|
+| 1 · unused priorities | **done**, text and Lean (`e60f9d0`) |
+| 2 · the stopping condition | **done**, text and Lean (`f449fc9`) |
+| 3 · separators | **done**: the scan, its rules, its phases, its termination, soundness into `XPreStar`, and completeness in the form that matters (§3a–§3q) |
+| 4 · the Ψ writer | **parked**: soundness of the sink proved, `Ψ`'s size measured, the `Context-2` conjecture evidenced but not settled |
+| 5 · completeness as progress | **closed** by decision, residual done (`0c5cf68`) |
+| 6 · — | closed with reasons recorded |
+
+Item 5's residual was the last text debt: the remark after Proposition 4.30 said that proving
+completeness independently of termination is "more instructive", a matter of taste. It is a property
+of the result — `R.Finite` appears **zero** times in `Procedure/Complete.lean` and every
+`measT_lt_*` lemma of `Procedure/TermPrinc.lean` takes it — so completeness holds whether `ℛ` is
+finite or not, where §4.5 assumes it. The remark now says so.
+
+What is left outside this plan: `PLAN-DOC.md`'s four items (the manual's spine and two indices, the
+Handshake running example, chapter 3's coverage, and the open title-scope decision), and the French
+that does not render — 143 quoted passages in 57 Lean files and 181 lines in the `PLAN-*.md`
+ledgers.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `0c5cf68` | 5 | **Item 5's residual.** The remark after Proposition 4.30 called the independence of completeness from termination "more instructive"; it is a property of the result — `R.Finite` appears zero times in `Procedure/Complete.lean` and every `measT_lt_*` takes it — so completeness holds whether `ℛ` is finite or not. Two rewrites: the first ran a rendered line longer and surfaced an overfull `\\vbox` two hundred pages later. |
 | `2ea1822` | 4 | `Tool/Stats.lean` reports `psiSize` beside the item count, so what a sink saves is measurable. On `decrypt` and `declared-key` — the two examples needing `Context-1` — **Ψ reaches one item** against 13 and 15, and the seven pinned examples carry none at all. |
 | `f720041` | 4 | **Satisfiability is blind to Ψ**, which is what makes a sink sound. `XItemOk` on an `.eqn` is `True`, and `xSatisfiable_iff` discharges Definition 4.3(vi) by reflexivity, so `xSatisfiable_eqn_iff`: an equation may be dropped or put back without changing satisfiability. Unsound the moment a *solution* is wanted. |
 | `f449fc9` | 2 | **The stopping condition, localised.** Clause (2) asked `Σᵢ ≱ Σⱼ` at every pair and `lem:term_princ` at every intermediate system; the proofs consult two places per phase, which the Lean had encoded as `XStopTested` all along. Both passages now say it, the universal form implying the localised one. With items 1 and 3, **all three clauses of §4.4's standard derivations are reduced to what the proofs use.** |
