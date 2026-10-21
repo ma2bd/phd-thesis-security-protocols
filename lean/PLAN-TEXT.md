@@ -1,0 +1,93 @@
+# Rewriting chapter 4 to describe the scan
+
+*Plan written 21 October 2026, after the user authorised the algorithm to diverge from the thesis'
+rules and asked for the text to be brought onto the new algorithm. `PLAN-CH4.md` records what the
+algorithm now **is** and carries the table of departures; this file is the plan for saying so in
+`procedure.tex`.*
+
+## The obstacle, and why it is smaller than it looks
+
+The scan needs **positions**: "the item in hand" is the head of `fresh`, and `Coalesce`'s partner
+stands *behind the frontier*. The thesis has no positions. Definition 4.1 makes a system a
+**quintuple of finite sets**,
+
+```
+Σ = Φ ; Ψ ; 𝒞 ; 𝒩 ; σ
+```
+
+and the only order it carries is the *arity* of a constraint's variable — which is a number, so it
+orders constraints only partially. The Lean, by contrast, has used an **ordered list of items** from
+the start: one list, nine kinds of item (`pub`, `ded`, `eq`, `neq`, `know`, `eqn`, `norm`, `solFo`,
+`solSo`), with `Φ`, `Ψ`, `𝒞`, `𝒩` and `σ` read off it as *projections* — `xFactsSyn`, `xEqv`,
+`xDed`, `xNorms`, `xSolved`. So the representation the text would move to is not new: it is the one
+the development's 4,221 `Procedure/` declarations are already phrased over, and the text is the only
+place the quintuple survives.
+
+The raw footprint looks forbidding — across 7,884 non-comment lines, `\Phi` 672, `\Psi` 383,
+`\calC` 510, `\calN` 332, spread evenly over the five sections:
+
+| section | lines | Φ | Ψ | 𝒞 | 𝒩 | total |
+|---|---|---|---|---|---|---|
+| 4.1 Decision procedure | 2025 | 176 | 113 | 115 | 75 | 479 |
+| 4.2 Soundness | 2149 | 178 | 109 | 203 | 117 | 607 |
+| 4.3 Completeness | 1896 | 120 | 111 | 46 | 30 | 307 |
+| 4.4 Termination | 1936 | 183 | 46 | 140 | 107 | 476 |
+| 4.5 NP algorithm | 402 | 15 | 4 | 6 | 3 | 28 |
+
+**But almost none of those occurrences has to change.** If `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` are *defined as
+projections* of the ordered list, then every sentence that reads a component — "`(M ▷ t) ∈ Φ`",
+"`var¹(𝒞)`", "`t ∈ 𝒩`" — keeps its meaning verbatim. What has to change is only where a system is
+**constructed** from five independent sets, or where their independence is used:
+
+| site | count |
+|---|---|
+| the quintuple spelled out `Φ;\,Ψ;\,𝒞;\,𝒩;\,σ` | **53** |
+| definitions | 15 |
+| "finite set" of a component | 5 |
+
+That is the real size of the job.
+
+## Stages
+
+Each is one commit, built and checked (294 pages, 0 errors, 0 overfull `\vbox`, 0 undefined refs,
+overfull `\hbox` at 58), in this order.
+
+1. **The system is an ordered list of items.** Rewrite Definition 4.1: one list, the nine kinds, and
+   `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` as projections. State that the order is what gives a constraint its
+   arity — which §4.1 already needs and currently gets from a separate `ar(·)`. Sweep the 53
+   spelled-out quintuples.
+2. **The scan.** A new subsubsection of §4.1, after "Principle of the procedure": the three
+   segments, what each claims, the moves, and the reading that `Σ` is their concatenation. The
+   newness criterion — a new instance of a rule must read something new — with the census of §3c as
+   its justification.
+3. **The rules, with one position.** In "Transformation rules": each pre-resolution rule's principal
+   item is the item in hand, `Coalesce`'s partner behind the frontier. The *which-item* search
+   disappears from the statements rather than being forbidden by a side condition.
+4. **Phases and the algorithm.** Rewrite "Standard derivations": saturation is "nothing new in
+   hand"; a phase ends when the middle segment empties; the two-phase shape — apply rules while any
+   applies, then drain from a frontier reset — and the frontier reset is where every main rule is
+   safe, `Narrowing` being safe nowhere else.
+5. **What the frontier costs.** The three ways a rule can reach behind the frontier and the bound on
+   each; and the remark that `Discard`'s clause (3) is fusable into `Context-1`.
+
+Stages 1–2 are the ones everything else refers to. Stages 3–5 are local to §4.1's rule and
+derivation material and do not touch §4.2–§4.5.
+
+## What this plan does *not* do
+
+It does not re-prove anything in §4.2–§4.5 over the new representation. Those sections read the
+components through the projections and are left as they stand; where a proof uses that the
+components are *independent sets* rather than parts of one list, that is a place the stage-1 sweep
+has to find, and the five "finite set" sites are where to start looking.
+
+Nor does it state the completeness of the scan: `PLAN-CH4.md`'s §3f settled that the statement is
+**semantic** — the scan reaches the same solutions, not the same systems — and §3q settled the
+algorithm, but the theorem itself is not proved. The text should say what is proved (soundness into
+the chapter's own relation, the phases, the termination) and name the rest as open, in the manner of
+`doc/Doc/Open.lean`.
+
+## Ledger
+
+| commit | stage | what the text now says |
+|---|---|---|
+| — | — | nothing applied yet |
