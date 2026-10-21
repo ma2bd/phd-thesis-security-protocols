@@ -41,7 +41,9 @@ projections* of the ordered list, then every sentence that reads a component —
 
 | site | count |
 |---|---|
-| the quintuple spelled out `Φ;\,Ψ;\,𝒞;\,𝒩;\,σ` | 53 — of which **50 need no change**, being openings the new definition licenses |
+| openings binding a system to its components | **56**, swept to `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` |
+| `\var(Φ;Ψ;𝒞₀;𝒩;σ)` — `var` of a list of components, sometimes modified ones | 9, left alone: not the projections of any system |
+| sites that **construct** a system from components | **7**, the substantive remainder: the ordered representation leaves them owing an order |
 | definitions | 15 |
 | "finite set" of a component | 5 |
 
@@ -53,9 +55,11 @@ Each is one commit, built and checked (294 pages, 0 errors, 0 overfull `\vbox`, 
 overfull `\hbox` at 58), in this order.
 
 1. **The system is an ordered list of items.** Rewrite Definition 4.1: one list, the nine kinds, and
-   `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` as projections. State that the order is what gives a constraint its
-   arity — which §4.1 already needs and currently gets from a separate `ar(·)`. Sweep the 53
-   spelled-out quintuples.
+   `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` as projections, named by `comp(·)`. State that the order is what gives a
+   constraint its arity — agreeing with chapter 3's intrinsic `ar(X)`, not redefining it. Sweep the
+   openings. **Done** (`db5733d`, `4522ef3`). The seven construction sites remain: a system built
+   from five components does not determine the order, and each has to say where its new items go.
+   That is where stage 3 will meet them, since they are mostly rule statements.
 2. **The scan.** A new subsubsection of §4.1, after "Principle of the procedure": the three
    segments, what each claims, the moves, and the reading that `Σ` is their concatenation. The
    newness criterion — a new instance of a rule must read something new — with the census of §3c as
@@ -90,4 +94,5 @@ the chapter's own relation, the phases, the termination) and name the rest as op
 
 | commit | stage | what the text now says |
 |---|---|---|
+| `4522ef3` | 1 | **The openings name the projection.** Definition 4.1 introduces `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` outright, and the 56 openings that used the `Σ = Φ;Ψ;𝒞;𝒩;σ` abbreviation say so. Two reworded by hand where the sentence had become a long inline run. The nine `var(…)`-of-components sites are a different idiom and left alone. Overfull `\hbox` 58 → 60: the clause is wider than the abbreviation. The tuple sits to the **right** of the operator, which typesets six hboxes better than the left. |
 | `db5733d` | 1 | **A system is an ordered sequence of items**, nine kinds, with `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` named as its projections — which is what the Lean has always had. The order carries the arities: each parameter published once in index order, a constraint `X ▷? t` standing after exactly `ar(X)` of them, so chapter 3's intrinsic `ar(X)` is *agreed with* rather than redefined. The projection reading is what makes it cheap: every sentence that reads a component keeps its meaning, and so do the fifty remaining "let `Σ = Φ; Ψ; 𝒞; 𝒩; σ`" openings. New macro `\pubit`. |
