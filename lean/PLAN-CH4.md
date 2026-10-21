@@ -11692,29 +11692,40 @@ That is the honest statement of what the segmentation needs, and deriving it fro
 flattened system splits along `xVars Γ = xValVars Γ ∪ (⋃ it ∈ Γ, recipeVars it) ∪ xIntro Γ` into
 three obligations:
 
-| disjunct | what is needed | status |
+| disjunct | what settles it | status |
 |---|---|---|
-| `xValVars` | a well-formed system mentions no introduced variable in a value | an **input**: `Twin.lean`'s `not_mem_xVars_of_mem_xSolved_xExtras` takes exactly this as a separate hypothesis `hsep` rather than deriving it from `XSysWF` |
-| `recipeVars` | `not_mem_varFinset_of_xRecipeOpen` (`Procedure/Strat.lean:822`), for a recipe standing in `seen` and legal at its own prefix | available; needs the positional reading `XSysWF.at_pos` to supply the legality |
-| `xIntro` | each variable is introduced once — `XSysWF.intro_ne` | available |
+| `xIntro` | `not_mem_xIntro_of_intro`: what an item introduces is introduced neither before nor after it | **done** |
+| `recipeVars` | `exists_intro_of_mem_recipeVars` sends a variable of a recipe of the prefix back to an item of the prefix that introduces it, `XSysWF.append_inv` supplying the prefix's well-formedness — so this disjunct collapses into the first | **done** |
+| `xValVars` | that a second-order variable never occurs in a value — the separation of §4.1's three kinds | a **hypothesis** |
 
-So the bridge is two-thirds done in the existing material and one-third a side condition that the
-development already treats as an input elsewhere. Worth settling before the segmented rules are
-written, since every one of them will want it.
+Settled in `d98ee5e` as `not_mem_xVars_of_ded_later`, and the chain closes in
+`flatten_substSoFresh_head`: principal item the head of `fresh`, system well formed, and the recipe
+the step records is the identity behind the frontier.
+
+The third disjunct stays a hypothesis on purpose. `XSysWF` constrains an item's `ruleVars` and its
+recipes — `XItem.RecipesOk Γ₁ it` at each position — and says nothing about the variables of a
+*constraint's own value*, so "no second-order variable occurs in a value" is not a consequence of
+stratification. It is §4.1's three kinds of variable, which this encoding does not carry in the
+types (all three live in `α τ`). `Twin.lean`'s `not_mem_xVars_of_mem_xSolved_xExtras` takes exactly
+the same condition as its own separate hypothesis `hsep`, which is the development's existing
+verdict on it: an input, not a theorem. Whether to promote it to a standing invariant alongside
+`XSysWF` is a question the segmented rules will force, since every one of them wants it; so far two
+callers want it and both take it as a hypothesis, which is the weaker and more honest arrangement.
 
 `Segments.lean` accordingly imports `Procedure.Deduc` as well as `Procedure.Covering`
 (`xSubstSo_eq_self_of_fix` lives in `Deduc`, a sibling of `Covering` rather than an ancestor).
 
-Still owed on item 3, in order: the freshness bridge above; the rules restated on `XSeg` with
-`Coalesce` one-directional (principal item the head of `fresh`, partner a resolved constraint in
-`seen`); the rewind target computed per main rule, bounded by `eq_of_synReplaces`; and the theorem
-that a scan's phases are the chapter's.
+Still owed on item 3, in order: the rules restated on `XSeg` with `Coalesce` one-directional
+(principal item the head of `fresh`, partner a resolved constraint in `seen`); the rewind target
+computed per main rule, bounded by `eq_of_synReplaces`; and the theorem that a scan's phases are the
+chapter's.
 
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `d98ee5e` | 3 (separators) | The freshness bridge, two of three disjuncts proved: `not_mem_xVars_of_ded_later` derives `X ∉ xVars seen` from `XSysWF` of the flattened system plus `X ∉ xValVars seen`, the `xIntro` disjunct by `not_mem_xIntro_of_intro` and the `recipeVars` one by `exists_intro_of_mem_recipeVars` collapsing into it. `flatten_substSoFresh_head` closes the chain from "principal item is the head of `fresh`" to "`seen` is untouched". `xValVars` stays a hypothesis, as it already is at its other caller in `Twin.lean` — see §3d for why it is not a consequence of stratification. |
 | `e69db5c` | 3 (separators) | Pre-resolution is **segment-local**: the `oneSubst X M` a `Coalesce`, `Imitate` or `Project` step records fixes `seen` pointwise when the constraint resolved is the one in hand, since `X` is then a variable `fresh` introduces. `substSoFresh`, `flatten_substSoFresh`, `flatten_substSoFresh_oneSubst`, `saturated_substSoFresh_iff`; `Fail` produces no system, so the four rules are covered and **pre-resolution never rewinds**. The freshness `X ∉ xVars seen` is a hypothesis; §3d tables the three obligations deriving it from `XSysWF` and which of them the development already treats as an input. |
 | `a8c2608` | 3 (separators) | The frontier is sound by **newness**, not permanence: a rule instance that reads only unchanged items was applicable before, so each instance is considered once, at the step making its last ingredient new. Checked by counting the negative premises — 22 on the system across the ten rules, twenty freshness (immaterial up to renaming; `xIntro`, `xSolved` only grow), two genuine: `Fail`'s `hnorule`, protected by `lem:inv_deduc_local`, and `Narrowing`'s `hnorm`, by `xNormVals_mono`. `Discard` has none. Segments renamed `seen | fresh | todo`; `rewind` added with `flatten_rewind`, `rewind_length_seen`, `saturated_rewind_iff`, its reach bounded by `eq_of_synReplaces`. |
 | `e60f9d0` | 1 | §4.4's priority order is a **two-level stratification** — the four pre-resolution rules above `Discard`, `Discard` above the five main rules — in place of nine printed lines generating ten relations, one of them printed twice. The four dropped (`Coalesce > Project`, `Project > Fail`, `Coalesce > Imitate`, `Imitate > Fail`) are read by nothing: the chapter's proofs ask for *saturation* of the pool, the priority rules' termination is argued rule by rule, and `Fail`'s own premises are self-contained, so it does not rely on `Project` and `Imitate` having been tried. The text now says what the order is for and what it deliberately does not fix. `doc/Doc/Rules.lean` said "the order in full — `Coalesce > Project > Fail` …"; it now says two levels, which is what `XStep` and `XPrioStep` have always encoded. Weakening the order *admits more* standard derivations, so termination becomes a stronger claim — and the one already proved, the Lean's `XPrioStep` having only `pre` and `discard`; the thesis' completeness, by the same token, no longer claims a refinement nothing establishes. |
