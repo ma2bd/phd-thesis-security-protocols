@@ -568,8 +568,8 @@ distinguish the \emph{pre-resolved}, \emph{resolved} and \emph{standard{}} syste
   \item for every term $t \in \calN$, $t$ is in $\calR$-normal form.
   \end{enumerate}
 
-  Finally, a system $\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ is
-  \emph{standard} (still for $X^*$ and $Y^*$ fixed of arity~$k_0$)
+  Finally, a system $\Sigma$ with $\components(\Sigma) =
+  (\Phi,\Psi,\calC,\calN,\sigma)$ is \emph{standard} (still for $X^*$ and $Y^*$ fixed of arity~$k_0$)
   if and only if one of the following conditions holds:
   \begin{enumerate}[(a)]
   \item $\calC$ is of the form
@@ -1351,10 +1351,10 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         f(t_1, \ldots, t_n)) \\
         X \not\in \var(M)\qquad \maxpar(M), \maxar(M) \leq \ar(X)
     \end{array}
-  }{\Phi;\, \Psi;\, \calC \uplus \{X \cded f(t_1, \ldots,
-    t_n)\};\,\calN;\, \sigma \Longrightarrow (\,\Phi;\, \Psi;\,
-    \calC;\, \calN ;\,\sigma\,)\, \{X \mapsto
-    M \} \mu}\\[0.3cm]
+  }{\begin{array}{l} \Gamma_1 \, (X \cded f(t_1, \ldots, t_n)) \, \Gamma_2 \\
+      \Longrightarrow \bigl(\Gamma_1 \, (X \mapsto M) \, \Gamma_2\bigr)
+      \{X \mapsto M\}\, \mu \;\recsof{\mu}
+    \end{array}}\\[0.3cm]
 % ancienne version:
 %     &\text{\Project{}}\\
 %     &\frac{\begin{array}{l}
@@ -1377,21 +1377,21 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
 %       \} \mu}\\[0.3cm]
     &\text{\Imitate{}}\\
     &\frac{f \in \mathcal{F}_\text{pub} \qquad X_1, \ldots, X_n \text{
-        fresh variables of arity } \ar(X_i) = \ar(X)
-    }{\begin{array}{l} \Phi;\, \Psi;\, \calC \uplus \{X \cded f(t_1,
-        \ldots, t_n)\};\, \calN;\,\sigma \\ \Longrightarrow (\,\Phi;\, \Psi;\,
-        \calC \cup \{ X_1 \cded t_1, \ldots, X_n \cded t_n\};\, \calN;\,
-        \sigma\,)\, \{X \mapsto f(X_1, \ldots, X_n)\}
+        fresh variables}
+    }{\begin{array}{l} \Gamma_1 \, (X \cded f(t_1, \ldots, t_n)) \, \Gamma_2 \\
+        \Longrightarrow \bigl(\Gamma_1 \, (X_1 \cded t_1) \cdots (X_n \cded t_n) \,
+        (X \mapsto f(X_1, \ldots, X_n)) \, \Gamma_2\bigr)
+        \{X \mapsto f(X_1, \ldots, X_n)\}
       \end{array}}\\[0.3cm]
     &\text{\Coalesce{}}\\
-    &\frac{\ar(X_1) \leq \ar(X_2)}{\Phi;\, \Psi;\, \calC \uplus
-      \{X_1 \cded t,\,X_2 \cded t\};
-      \, \calN;\, \sigma \Longrightarrow
-      (\,\Phi;\, \Psi;\, \calC \cup \{ X_1 \cded
-      t\};\, \calN;\, \sigma\,)\, \{X_2 \mapsto X_1\}}\\[0.3cm]
+    &\frac{X_1 \neq X_2}{\begin{array}{l}
+        \Gamma_1 \, (X_1 \cded t) \, \Gamma_2 \, (X_2 \cded t) \, \Gamma_3 \\
+        \Longrightarrow \bigl(\Gamma_1 \, (X_1 \cded t) \, \Gamma_2 \,
+        (X_2 \mapsto X_1) \, \Gamma_3\bigr) \{X_2 \mapsto X_1\}
+      \end{array}}\\[0.3cm]
     &\text{\Fail{}}\\
     &\frac{\begin{array}{l}
-        (X \cded t_0)\in \calC \qquad t_0=f(t_1,\ldots,t_n) \qquad f \not\in\calFpub \\
+        t_0=f(t_1,\ldots,t_n) \qquad f \not\in\calFpub \\
         \text{for every } (M \ded t)\in \Phi,\;\text{ if }\begin{cases}
           &X \not\in \var(M)\\
           &\maxpar(M) \leq \ar(X)\\
@@ -1399,7 +1399,7 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         \end{cases}
         \text{ then } \mgu(t,t_0)=\bot
     \end{array}}
-    {\Phi;\, \Psi;\, \calC;\, \calN;\, \sigma \Longrightarrow \bot}
+    {\Gamma_1 \, (X \cded t_0) \, \Gamma_2 \Longrightarrow \bot}
 % --- règles optionnelles ---
 %    &\text{\textbf{Check-1}}\\
 %     &\frac{t_1 =_E t_2}
@@ -1426,12 +1426,12 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         t_0 = f(t_1,\ldots,t_n) \in \st^1(\Phi,\calC) - \st(\calN) - \calX
         \qquad \mu = \mgu(t_0, l)
       \end{array}}
-    {\Phi;\, \Psi;\, \calC;\,\calN;\, \sigma
-      \Longrightarrow (\,\Phi \{t_0 \mapsto r\}{};\, \Psi;\, \calC  \{t_0 \mapsto r\}{};\,\calN \cup\{t_1,\ldots,t_n\};\, \sigma\,)\, \mu}\\[0.3cm]
+    {\Sigma \Longrightarrow \bigl(\Sigma \{t_0 \mapsto r\}{} \,
+      (t_1 \in \calN) \cdots (t_n \in \calN)\bigr)\, \mu \;\recsof{\mu}}\\[0.3cm]
     &\text{\Constrain{}}\\
-    &\frac{\mu = \mgu(t, t')} {\Phi;\, \Psi;\, \calC \uplus \{t \ceqE
-      t'\};\,\calN;\, \sigma
-      \Longrightarrow (\,\Phi ;\, \Psi;\, \calC;\,\calN \cup \{t\};\, \sigma\,)\, \mu}\\[0.3cm]
+    &\frac{\mu = \mgu(t, t')}
+    {\Gamma_1 \, (t \ceqE t') \, \Gamma_2 \Longrightarrow
+      \bigl(\Gamma_1 \, \Gamma_2 \, (t \in \calN)\bigr)\, \mu \;\recsof{\mu}}\\[0.3cm]
     &\text{\Contextb{1}}\\
     &\frac{\begin{array}{l}
         l \rightarrow r \text{ fresh rule drawn from }\calR\\
@@ -1440,16 +1440,16 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         r \in \sst(l_1,\ldots,l_n)\\
         (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Phi \qquad
         \mu = \mgu(\,(t_1,\ldots,t_n),\,(l_1,\ldots,l_n)\,)\\
-        Y_1,\ldots,Y_p,\, Z_1,\ldots,Z_q \text{ fresh variables
-          of arity } k \in \{0,1,\ldots,k_0\} \\
+        Y_1,\ldots,Y_p,\, Z_1,\ldots,Z_q \text{ fresh variables} \\
         M = D[M_1,\ldots, M_n,Y_1,\ldots,Y_p, Z_1,\ldots, Z_q] \\
         M'= M\{Z_j \mapsto \cst c_{\sort(Z_j)}\}_{1 \leq j \leq q}
     \end{array}
   } {\begin{array}{l}
-      \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma\\
-      \Longrightarrow
-      (\Phi \cup \{M' \ded r\};\, \Psi \cup \{\forall Z_1,\ldots,Z_q. M \qded M'\} ;\\
-      \qquad \calC \cup \{Y_1 \cded y_1,\ldots,Y_p \cded y_p\};\, \calN \cup \{l_1,\ldots,l_n\};\, \sigma) \mu
+      \Gamma_1 \, \Gamma_2 \Longrightarrow
+      \bigl(\Gamma_1 \, (Y_1 \cded y_1) \cdots (Y_p \cded y_p) \,
+      (l_1 \in \calN) \cdots (l_n \in \calN) \\
+      \qquad (M' \ded r) \, (\forall Z_1,\ldots,Z_q.\, M \qded M') \,
+      \Gamma_2\bigr)\, \mu \;\recsof{\mu}
     \end{array}}
   \\[0.3cm]
     &\text{\Contextb{2}}\\
@@ -1459,34 +1459,58 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         \qquad \text{ such that } r = D'[l_1,\ldots,l_n,y_1,\ldots,y_p,z_1,\ldots,z_q]\\
         (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Phi \qquad
         \mu = \mgu(\,(t_1,\ldots,t_n),\,(l_1,\ldots,l_n)\,)\\
-        Y_1,\ldots,Y_p,\, Z_1,\ldots,Z_q \text{ fresh variables
-          of arity } k \in \{0,1,\ldots,k_0\} \\
+        Y_1,\ldots,Y_p,\, Z_1,\ldots,Z_q \text{ fresh variables} \\
         M = D[M_1,\ldots, M_n,Y_1,\ldots,Y_p, Z_1,\ldots, Z_q] \\
         M' = D'[M_1,\ldots, M_n,Y_1,\ldots,Y_p, Z_1,\ldots, Z_q]
     \end{array}
   } {\begin{array}{l}
-      \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma\\
-      \Longrightarrow
-      (\Phi;\, \Psi \cup \{\forall Z_1,\ldots,Z_q. M \qded M'\} ;\\
-      \qquad \calC \cup \{Y_1 \cded y_1,\ldots,Y_p \cded y_p\};\, \calN \cup \{l_1,\ldots,l_n\};\, \sigma) \mu
+      \Gamma_1 \, \Gamma_2 \Longrightarrow
+      \bigl(\Gamma_1 \, (Y_1 \cded y_1) \cdots (Y_p \cded y_p) \,
+      (l_1 \in \calN) \cdots (l_n \in \calN) \\
+      \qquad (\forall Z_1,\ldots,Z_q.\, M \qded M') \, \Gamma_2\bigr)\,
+      \mu \;\recsof{\mu}
     \end{array}}
   \\[0.3cm]
   &\text{\Relate{}}\\
   &\frac{(M \ded t) \in \Phi % \qquad t \not\in \calX
     \qquad X \text{ fresh variable of arity } % \ar(X)=
     k_0
-  } {\Phi;\, \Psi;\, \calC ;\,\calN ;\, \sigma
-    \Longrightarrow \Phi;\, \Psi \cup \{X \qded M \};\, \calC \cup \{X \cded t\};\,\calN \cup \{t\};\, \sigma}\\[0.3cm]
+  } {\Sigma \Longrightarrow \Sigma \, (X \cded t) \, (X \qded M) \, (t \in \calN)}\\[0.3cm]
   &\text{\Discard{}}\\
   &\frac{
     N \ded_{\Phi,\calC} t \qquad N\preceq M
-  }{\Phi
-    \uplus \{M \ded t\};\, \Psi;\, \calC;\,\calN;\, \sigma
-    \Longrightarrow \Phi ;\, \Psi \cup \{ N \qded M \};\, \calC;\,\calN;\, \sigma}
+  }{\Gamma_1 \, (M \ded t) \, \Gamma_2 \Longrightarrow
+    \Gamma_1 \, (N \qded M) \, \Gamma_2}
   \end{align*}
   \caption{Main rules}
   \label{tab:proc_rules2}
 \end{table}
+
+The rules are read on a \emph{decomposition} of the system: $\Gamma_1 \, it \,
+\Gamma_2$ is the sequence with the item $it$ between the two parts, so that
+each rule says where the items it inserts go. Three conventions of §4.1 become
+positional in this reading and are therefore no longer premises.
+\Coalesce{} needed $\ar(X_1) \leq \ar(X_2)$ to say which of the two
+constraints it keeps; the one it keeps is now simply the one that comes first.
+\Imitate{} needed its fresh variables to be ``of arity $\ar(X)$''; they
+inherit that arity from the position of the constraint they replace.
+And \Contextb{\{1,2\}} needed theirs to be ``of arity $k \in
+\{0,\ldots,k_0\}$'': that free arity is the \emph{insertion point}, the
+choice of the split $\Gamma_1 \, \Gamma_2$. We write $\recsof{\mu}$ for the
+records $x \mapsto x\mu$ of a unifier's support, appended at the end of the
+system, and $\Sigma\{t_0 \mapsto r\}$ for the replacement of $t_0$ by $r$ in
+the environment rules and the constraints of $\Sigma$ ---~its normalisation
+conditions, equations and records are left alone.
+
+Two abbreviations are used in the proofs that follow, and both are
+licensed by the components being projections
+(definition~\ref{def:SCE}). Where a proof writes $(\Phi;\,\Psi;\,\calC;\,
+\calN;\,\sigma)\,\rho$, it means the system those components are the
+projections of, with $\rho$ applied: a substitution acts on a sequence item by
+item, so no order is in question. And where it names a component with an item
+removed or added ---~$\calC_0$ for the constraints but one, $\Phi \uplus \{M
+\ded t\}$ for the rules with one singled out~--- it means the system with that
+item removed from, or singled out at, its own position.
 
 Formally, by a \emph{fresh variable} we mean a variable
 of the appropriate sort (here always fixed by the context),
@@ -1796,12 +1820,11 @@ We now comment on the role of each rule more precisely.
   \begin{eqnarray*}
     \Sigma
     &\Longrightarrow_{\text{\Relate}}&
-    \Phi;\, \Psi \cup\{ X \qded M_1\};\, \calC \cup \{ X \cded \pub(s_1) \};\\
-    && \quad \calN \cup \{ \pub(s_1) \};\, \sigma \\[0.1cm]
+    \Sigma \, (X \cded \pub(s_1)) \, (X \qded M_1) \,
+    (\pub(s_1) \in \calN) \\[0.1cm]
     &\Longrightarrow_{\text{\Imitate}}&
-    \Phi;\, \Psi \cup\{ \pub(Y) \qded M_1\};\,
-    \calC \cup \{Y \cded s_1) \};\\
-    && \quad \calN \cup \{ \pub(s_1) \};\, \sigma \{ X \mapsto \pub(Y)\}
+    \Sigma \, (Y \cded s_1) \, (X \mapsto \pub(Y)) \,
+    (\pub(Y) \qded M_1) \, (\pub(s_1) \in \calN)
   \end{eqnarray*}
 \end{exemple}
 
@@ -1955,9 +1978,9 @@ notions of equivalence and subsumption between systems.
   $\Sigma \equiv \Sigma'$, if and only if there is a substitution $\rho$ such
   that $\rho|_{\var^*(\Sigma)}$ is an invertible well-formed renaming,
   such that
-  \[ (\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma|_{\calY}) \rho
+  \[ (\Phi,\Psi,\calC,\calN,\sigma|_{\calY})\, \rho
   \;=\;
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'|_{\calY} \] and
+  (\Phi',\Psi',\calC',\calN',\sigma'|_{\calY}) \] and
   such that if $\Sigma$ or $\Sigma'$ is standard then
   $\{X^*,Y^*\}\cap \supp(\rho) = \emptyset$.
 % (où $X^*, Y^*
