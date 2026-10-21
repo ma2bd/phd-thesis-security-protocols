@@ -16,9 +16,18 @@ The full enumerator offers `n` steps there, one per constraint, and `preSat` acc
 same pre-resolved system, and nothing in the relation prefers one order. The scan offers **one**
 step, and returns one system. The `n!` was the choice of which item to work on, and nothing else.
 
-The pin below is the regression test for that claim. The columns are: the full enumerator's
-branching, the scan's, the leaves `preSat` returns, how many of those `showSystem` can tell apart,
-and the leaves the scan returns.
+The pins below are the regression test for that claim, on three families.
+
+* `indep n` — `n` independent constraints. `n!` leaves, one distinct; the scan returns one.
+* `dup n` — `n` constraints on the **same** term, so `Coalesce` applies to every pair and `Project`
+  to every one. Worse than `n!`: 3, 18, 180 leaves for `n = 2, 3, 4`, all identical. The scan
+  returns one.
+* `ambig k` — one constraint and `k` environment rules that each meet it. This is branching the
+  problem really has, the `k` leaves differing in `σ`, and the scan **keeps all `k`**.
+
+In every case the scan reaches, up to `showSystem`, exactly the distinct pre-resolved systems the
+full search reaches — the last column of `segCompare`. That is the empirical content of the
+completeness statement item 3 still owes; it is evidence for it, not a proof of it.
 -/
 
 namespace Tool
@@ -45,19 +54,55 @@ def scanAll : ℕ → ℕ → XSystem sig var Unit → List (XSystem sig var Uni
       | [] => scanAll fuel (k + 1) Γ
       | opts => opts.flatMap (scanAll fuel k)
 
-/-- The five numbers of the module docstring, at one `n`. The scan is started at the first
-constraint, the frame being behind the frontier. -/
-def segMeasure (n : ℕ) : ℕ × ℕ × ℕ × ℕ × ℕ :=
+/-- **One constraint and `k` environment rules that each meet it**: `k` parameters all known to be
+the same name. `Project` can use any of the `k` rules, and the `k` results differ in `σ`, so this is
+branching the problem really has and nothing may prune it. -/
+def ambig (k : ℕ) : XSystem sig var Unit :=
+  (List.range k).flatMap
+      (fun i => [XItem.pub (τ := ()) i, XItem.know (Term.var (τ := ()) i) (fun _ => nmT 0)])
+    ++ [XItem.ded (τ := ()) (k + 1) (fun _ => nmT 0)]
+
+/-- **`n` constraints on the same term**, met by one environment rule: `Coalesce` applies to every
+pair and `Project` to every one, which is the worst case for the full enumerator's two position
+loops. -/
+def dup (n : ℕ) : XSystem sig var Unit :=
+  [XItem.pub (τ := ()) 0, XItem.know (Term.var (τ := ()) 0) (fun _ => nmT 0)]
+    ++ (List.range n).map (fun i => XItem.ded (τ := ()) (i + 1) (fun _ => nmT 0))
+
+/-- The full enumerator's branching against the scan's, at the first constraint of `indep n`. -/
+def segBranching (n : ℕ) : ℕ × ℕ :=
   let Γ := indep n
   ((preSteps Γ).length,
-    (segPreSteps (⟨Γ.take (2 * n), Γ.drop (2 * n), []⟩ : XSeg sig var Unit)).length,
-    (preSat Γ).length,
-    ((preSat Γ).map showSystem).eraseDups.length,
-    (scanAll 64 0 Γ).length)
+    (segPreSteps (⟨Γ.take (2 * n), Γ.drop (2 * n), []⟩ : XSeg sig var Unit)).length)
 
--- **The `n!` is the choice of which item to work on, and nothing else.**
-/-- info: [(2, 1, 2, 1, 1), (3, 1, 6, 1, 1), (4, 1, 24, 1, 1), (5, 1, 120, 1, 1)] -/
+/-- The leaves the full pre-resolution search returns, how many `showSystem` can tell apart, the
+same two for the scan, and whether the two **distinct** sets coincide. -/
+def segCompare (Γ : XSystem sig var Unit) : ℕ × ℕ × ℕ × ℕ × Bool :=
+  let full := preSat Γ
+  let fullD := (full.map showSystem).eraseDups
+  let scan := scanAll 256 0 Γ
+  let scanD := (scan.map showSystem).eraseDups
+  (full.length, fullD.length, scan.length, scanD.length,
+    scan.all preResolvedTest && scanD.all (· ∈ fullD) && fullD.all (· ∈ scanD))
+
+-- **The full enumerator offers one step per constraint; the scan offers one.**
+/-- info: [(2, 1), (3, 1), (4, 1), (5, 1)] -/
 #guard_msgs in
-#eval [2, 3, 4, 5].map segMeasure
+#eval [2, 3, 4, 5].map segBranching
+
+-- **So the `n!` is the choice of which item to work on, and nothing else.**
+/-- info: [(2, 1, 1, 1, true), (6, 1, 1, 1, true), (24, 1, 1, 1, true), (120, 1, 1, 1, true)] -/
+#guard_msgs in
+#eval [2, 3, 4, 5].map (fun n => segCompare (indep n))
+
+-- **Constraints on the same term are the worse case, and collapse the same way.**
+/-- info: [(3, 1, 1, 1, true), (18, 1, 1, 1, true), (180, 1, 1, 1, true)] -/
+#guard_msgs in
+#eval [2, 3, 4].map (fun n => segCompare (dup n))
+
+-- **And genuine branching survives**: `k` rules meeting one constraint give `k` leaves either way.
+/-- info: [(1, 1, 1, 1, true), (2, 2, 2, 2, true), (3, 3, 3, 3, true)] -/
+#guard_msgs in
+#eval [1, 2, 3].map (fun k => segCompare (ambig k))
 
 end Tool
