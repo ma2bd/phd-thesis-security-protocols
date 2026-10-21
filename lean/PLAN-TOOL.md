@@ -837,9 +837,10 @@ included.
 **Two things the first attempt got wrong, and both are facts about the criterion rather than about
 the code.** `searchFind?` returns the *first* resolved system on the list, and a system with no
 constraints is resolved as it stands — so on a pair of frames it returned the input and the mode saw
-no equations at all. `Discard` and `Relate` are the rules that *collect* the equations, so the scan
-has to be over every system the search reaches, not over the first resolved one (any of them will
-do: the criterion's forward half reads the equation off **a** system a standard derivation reaches).
+no equations at all. `Discard` and `Relate` are the rules that *collect* the equations, so the
+collection has to run over every system the search reaches, not over the first resolved one (any of
+them will do: the criterion's forward half reads the equation off **a** system a standard
+derivation reaches).
 And the **test** §4.6 appends is not decoration: it is what gives the procedure anything to do at a
 pair of frames. So the mode appends it, and what it appends really is Definition 4.7's form (a) —
 `xStdA_withTest`, over the fresh supply, which gives the four names pairwise distinct and outside
