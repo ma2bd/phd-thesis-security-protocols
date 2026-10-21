@@ -11745,7 +11745,7 @@ Pinned in `Tool/SegPins.lean` on `indep n`, the system that isolates the effect:
 each known to be a distinct name, and `n` constraints asking for those names, pairwise independent
 and each met by exactly one environment rule, so there is nothing to decide except an order.
 
-| `n` | `|preSteps|` | `|segPreSteps|` | `|preSat|` | distinct | scan leaves |
+| `n` | `preSteps` options | `segPreSteps` options | `preSat` leaves | distinct among them | scan leaves |
 |---|---|---|---|---|---|
 | 2 | 2 | **1** | 2 | 1 | **1** |
 | 3 | 3 | **1** | 6 | 1 | **1** |
