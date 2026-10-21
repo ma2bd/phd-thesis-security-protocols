@@ -36,6 +36,12 @@ def dagSizeNarrow (Γ : XSystem sig var Unit) : ℕ :=
     (fun (q : (τ : sig.Srt) × Val sig var Unit τ) (acc : Finset (STerm sig var)) =>
       acc ∪ Term.subtermsFinset (q.2 ())) ∅).card
 
+/-- **The size of `Ψ`**: how many recipe equations the system carries. A *sink* for `Ψ` — sound
+when satisfiability is the question, by `Procedure.xSatisfiable_eqn_iff` — saves exactly these
+items, so this is what the saving is measured in. -/
+def psiSize (Γ : XSystem sig var Unit) : ℕ :=
+  (Γ.filter fun it => match it with | .eqn _ _ _ => true | _ => false).length
+
 /-- The first-order variables of the values. -/
 def foVars (Γ : XSystem sig var Unit) : Finset (Sigma var) :=
   (Γ.flatMap XItem.sysVals).foldr
@@ -128,7 +134,8 @@ def levelReport (R₀ : List (Rule sig var)) (cap k : ℕ) (L : List (XSystem si
   let c := sample.foldr (fun Γ acc => (stepCounts R₀ Γ).add acc) {}
   s!"phases {k}: systems {L.length}, max dag {maxOf dagSize}, max narrow dag " ++
     s!"{maxOf dagSizeNarrow}, max rules {maxOf xKnowSize}, " ++
-    s!"max fo-vars {maxOf fun Γ => (foVars Γ).card}" ++
+    s!"max fo-vars {maxOf fun Γ => (foVars Γ).card}, " ++
+    s!"max items {maxOf List.length}, max Ψ {maxOf psiSize}" ++
     (if L.length > cap then s!"\n  steps (over the first {cap} systems): " else "\n  steps: ") ++
     s!"narrowing {c.narrowing} (refining {c.narrowingRef}), constrain {c.constrain}, " ++
     s!"relate {c.relate}, context-1 {c.ctx₁} (refining {c.ctx₁Ref}), " ++
