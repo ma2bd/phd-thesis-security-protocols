@@ -16,7 +16,7 @@ The full enumerator offers `n` steps there, one per constraint, and `preSat` acc
 same pre-resolved system, and nothing in the relation prefers one order. The scan offers **one**
 step, and returns one system. The `n!` was the choice of which item to work on, and nothing else.
 
-The pins below are the regression test for that claim, on three families.
+The pins below are the regression test for that claim, on four families.
 
 * `indep n` — `n` independent constraints. `n!` leaves, one distinct; the scan returns one.
 * `dup n` — `n` constraints on the **same** term, so `Coalesce` applies to every pair and `Project`
@@ -25,9 +25,24 @@ The pins below are the regression test for that claim, on three families.
 * `ambig k` — one constraint and `k` environment rules that each meet it. This is branching the
   problem really has, the `k` leaves differing in `σ`, and the scan **keeps all `k`**.
 
-In every case the scan reaches, up to `showSystem`, exactly the distinct pre-resolved systems the
-full search reaches — the last column of `segCompare`. That is the empirical content of the
-completeness statement item 3 still owes; it is evidence for it, not a proof of it.
+In each of those three the scan reaches, up to `showSystem`, exactly the distinct pre-resolved
+systems the full search reaches — the last column of `segCompare`. A fourth family shows that this
+is **not** the general shape of the claim.
+
+* `recs n` — a mid-run shape: one environment rule whose value is `f(n0)`, and `n` constraints each
+  asking for `f(yᵢ)`. Each constraint can be met two ways, by `Imitate` or by `Project`, and a
+  `Project` here **records** `yᵢ := n0`; records are appended at the *end* of the system, so they
+  accumulate in the order the steps fired. Here the scan reaches strictly fewer systems than the
+  full search, and no amount of bookkeeping closes the gap: measured outside the build, neither
+  canonically renaming the invented variables nor sorting the record block makes the leaf sets
+  agree at `n = 3` (8 against 14). What differs besides is the **position** of the items `Imitate`
+  inserted, which depends on the order of the steps.
+
+The **solutions**, on the other hand, agree exactly: `2ⁿ` of them — one per constraint's two ways,
+independently — reached by both. So completeness of the restriction is **semantic, not syntactic**,
+which is also the form §4.1's criterion needs, since it reads the solutions and not the list. And
+the scan's leaves number exactly `2ⁿ` where the full search's distinct leaves number `(n+1)!`: the
+scan does not merely explore less, it explores one system per answer.
 -/
 
 namespace Tool
@@ -104,5 +119,51 @@ def segCompare (Γ : XSystem sig var Unit) : ℕ × ℕ × ℕ × ℕ × Bool :=
 /-- info: [(1, 1, 1, 1, true), (2, 2, 2, 2, true), (3, 3, 3, 3, true)] -/
 #guard_msgs in
 #eval [1, 2, 3].map (fun k => segCompare (ambig k))
+
+/-! ## Where the restriction loses systems, and keeps solutions -/
+
+/-- **A mid-run shape**: one environment rule whose value is `f(n0)`, and `n` constraints each
+asking for `f(yᵢ)`. Each can be met by `Imitate` or by `Project`, and a `Project` records
+`yᵢ := n0` — and records are appended at the end of the system, so they accumulate in the order the
+steps fired. A constraint on a bare variable is already pre-resolved, so this shape is the one a
+main rule produces and not one an input can write: it is why the sixteen examples exercise none of
+this. -/
+def recs (n : ℕ) : XSystem sig var Unit :=
+  [XItem.pub (τ := ()) 0,
+   XItem.know (Term.var (τ := ()) 0) (fun _ => userT "f" true [nmT 0])]
+    ++ (List.range n).map (fun i => XItem.ded (τ := ()) (100 + i)
+        (fun _ => userT "f" true [(Term.var (200 + i) : Term sig var ())]))
+
+/-- **The canonical solution read at the original variables only**: the `n` second-order variables
+of the constraints and the `n` first-order variables of their values. Those names are the same in
+every leaf, so this comparison is not confounded by the names a rule invented. -/
+def solAt (n : ℕ) (Γ : XSystem sig var Unit) : String :=
+  if h : kindsTest Γ = true then
+    let q := canonSol Γ [] h
+    String.intercalate "; "
+      ((List.range n).map (fun i => s!"X{i}↦{showTerm (q.1 () (100 + i))}")
+        ++ (List.range n).map (fun i => s!"y{i}↦{showTerm (q.2 () (200 + i) ())}"))
+  else "kinds fail"
+
+/-- The distinct leaves of the full search and of the scan, then the distinct **solutions** of
+each, then whether the scan's leaves are among the full search's, and whether the two solution sets
+coincide. -/
+def segSolCompare (n : ℕ) : ℕ × ℕ × ℕ × ℕ × Bool × Bool :=
+  let Γ := recs n
+  let full := preSat Γ
+  let scan := scanAll 256 0 Γ
+  let fullD := (full.map showSystem).eraseDups
+  let scanD := (scan.map showSystem).eraseDups
+  let fullS := (full.map (solAt n)).eraseDups
+  let scanS := (scan.map (solAt n)).eraseDups
+  (fullD.length, scanD.length, fullS.length, scanS.length,
+    scan.all preResolvedTest && scanD.all (· ∈ fullD),
+    scanS.all (· ∈ fullS) && fullS.all (· ∈ scanS))
+
+-- **Fewer systems, the same solutions.** The full search's distinct leaves are `(n+1)!` and the
+-- scan's are `2ⁿ` — exactly the number of solutions, which the two reach alike.
+/-- info: [(6, 4, 4, 4, true, true), (24, 8, 8, 8, true, true), (120, 16, 16, 16, true, true)] -/
+#guard_msgs in
+#eval [2, 3, 4].map segSolCompare
 
 end Tool
