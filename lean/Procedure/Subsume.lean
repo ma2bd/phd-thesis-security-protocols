@@ -7,9 +7,19 @@ import Procedure.Complete
 The thesis' definition of a *standard* derivation asks for one thing more, and `lem:comp_std` is
 the step that supplies it. The definition has three points:
 
-* **(1)** a rule fires only on a system saturated for the rules above it;
-* **(2)** the **stopping condition**: for `1 ≤ i < j ≤ n`, `Σᵢ ≱ Σⱼ`;
-* **(3)** `Discard` is applied to the environment rules most recently added.
+* **(1)** a rule fires only on a system saturated for the rules above it — the order being the
+  two-level stratification of the four pre-resolution rules above `Discard` above the five main
+  rules;
+* **(2)** the **stopping condition**, which the thesis now states at the pairs its proofs consult:
+  for each main rule step, the system it starts from against the first system after it saturated for
+  the priority rules, and against that system's `Discard` successors. `XStopTested` is that form;
+* **(3)** `Discard` removes the rule a `Context-1` step added, named by the position at which that
+  step inserted it.
+
+What this file proves is the **universal** form — `Σᵢ ≱ Σⱼ` for every `1 ≤ i < j ≤ n` — which
+implies the localised one (`xStopTested_of_prioStar`). So the argument below delivers more than the
+definition now asks, and nothing in it has to change for the weakening; what the weakening buys is
+on the other side, where termination consults the condition.
 
 Points (1) and (3) are conditions on a *step* — on the pair `(Σᵢ₋₁, Σᵢ)` and the rule — and
 "respecte les priorités entre règles" is exactly (1) and (3). So they belong in the step relation,
@@ -18,7 +28,8 @@ relation that already carries them. (`XStdStar` reads the same thing as *phases*
 §4.3.5 and §4.4 want; the list is the shape this argument wants, because its induction is on the
 derivation's **length** and its hypothesis is about two systems that are not adjacent.)
 
-Point (2) is the only one that is not about a step, and it is the content of this file. A derivation
+Point (2) is the only one that is not about a step, and the universal form of it is the content of
+this file. A derivation
 is written as the list of systems it passes through — `List.IsChain Step L` with
 `L.head? = some Σ₀` and `L.getLast? = some Σ`, so the number of steps is `L.length - 1` — and the
 stopping condition is read on that list in the development's usual idiom for "two positions, in
