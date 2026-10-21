@@ -929,12 +929,14 @@ search would reach enters into it. Proposition 4.30 asks for a resolved system p
 solution, so whatever derivation the chapter's own progress argument builds, the scan follows it
 step for step, and the solution is preserved because the systems are the same ones. -/
 theorem exists_scanStar_of_preStar : ∀ {Γ Δ : XSystem S α ι}, XPreStar Γ Δ →
-    ∃ t : XSeg S α ι, XScanStar (XSeg.ofSystem Γ) t ∧ t.flatten = Δ := by
+    ∀ {s : XSeg S α ι}, s.flatten = Γ →
+    ∃ t : XSeg S α ι, XScanStar s t ∧ t.flatten = Δ := by
   intro Γ Δ h
   induction h with
-  | refl => exact ⟨XSeg.ofSystem Γ, .refl _, by simp⟩
+  | refl => exact fun {s} hs => ⟨s, .refl _, hs⟩
   | @tail Δ₀ Θ hrun hstep ih =>
-    obtain ⟨t, hscan, hfl⟩ := ih
+    intro s hs
+    obtain ⟨t, hscan, hfl⟩ := ih hs
     -- stand at the very start of the system the run has reached
     have hpos : XScanStar t ⟨[], Δ₀, []⟩ := by
       have := XScanStar.toSplit' t 0
@@ -945,6 +947,11 @@ theorem exists_scanStar_of_preStar : ∀ {Γ Δ : XSystem S α ι}, XPreStar Γ 
       refine ⟨⟨[], Θ, []⟩, (hscan.trans hpos).tail (XScanStep.atHand (A := []) (F := F)
         (T := []) ?_), by simp [XSeg.flatten]⟩
       simpa using hstep
+
+/-- **The same from the start of a scan**, which is the form Proposition 4.30 wants. -/
+theorem exists_scanStar_of_preStar_ofSystem {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
+    ∃ t : XSeg S α ι, XScanStar (XSeg.ofSystem Γ) t ∧ t.flatten = Δ :=
+  exists_scanStar_of_preStar h (by simp)
 
 /-- **A run of the scan is a run of the pre-resolution rules.** So everything §4.3 and §4.4 prove
 about such a run — the invariants, the measure, the termination — applies to a scan, without being
@@ -958,6 +965,85 @@ theorem XScanStar.toPreStar {s t : XSeg S α ι} (h : XScanStar s t) :
     rcases hstep.sound with heq | hst
     · rw [heq]; exact ih
     · exact ih.tail hst
+
+/-! ### A whole derivation
+
+`XScanStar` carries the pre-resolution rules and the bookkeeping. A standard derivation also takes
+**main** rules — one per phase, and `Discard` runs besides — and the scan applies those at the
+frontier reset that ends a phase, which `e01f7aa`'s lemmas are what make safe. `XScanDeriv` is the
+scan with those moves, and `exists_scanDeriv_of_stdStar` is the statement completeness wants: the
+scan follows **any** standard derivation, so Proposition 4.30 transfers to it unchanged — for every
+solution of the initial system, the derivation the chapter's progress argument builds is one the
+scan can take, and it ends at the same resolved system.
+-/
+
+/-- **A derivation of the scan**: runs of scan moves, with a main rule applied at a frontier reset
+between them. -/
+inductive XScanDeriv (R : Rules S α) : XSeg S α ι → XSeg S α ι → Prop
+  | /-- A run of scan moves. -/
+    pre {s t : XSeg S α ι} (h : XScanStar s t) : XScanDeriv R s t
+  | /-- A main rule, at the frontier reset that ends a phase. -/
+    main {s t : XSeg S α ι} {Δ : XSystem S α ι} (h : XScanDeriv R s t)
+      (hmain : XMainStep R t.flatten Δ) : XScanDeriv R s ⟨[], Δ, []⟩
+  | /-- And more scan moves after it. -/
+    run {s t u : XSeg S α ι} (h : XScanDeriv R s t) (h' : XScanStar t u) : XScanDeriv R s u
+
+/-- **Such a derivation is a derivation of the chapter's own relation.** -/
+theorem XScanDeriv.toTransStar {s t : XSeg S α ι} (h : XScanDeriv R s t) :
+    XTransStar R s.flatten t.flatten := by
+  induction h with
+  | pre h => exact h.toPreStar.toTransStar
+  | main _ hmain ih => exact ih.tail (.main (by simpa [XSeg.flatten] using hmain))
+  | run _ h' ih => exact ih.trans h'.toPreStar.toTransStar
+
+/-- Derivations compose. -/
+theorem XScanDeriv.trans {s t v : XSeg S α ι} (h : XScanDeriv R s t) (h' : XScanDeriv R t v) :
+    XScanDeriv R s v := by
+  induction h' with
+  | pre h' => exact h.run h'
+  | main _ hmain ih => exact ih.main hmain
+  | run _ h' ih => exact ih.run h'
+
+/-- **A `Discard` step is a main rule**, which is how the scan takes one. -/
+theorem xMainStep_of_discardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+    XMainStep R Γ Δ := by
+  cases h with
+  | mk hded hN hprec => exact .discard hded hN hprec
+
+/-- **And so the scan follows a `Discard` run.** -/
+theorem XScanDeriv.ofDiscardStar : ∀ {Γ Λ : XSystem S α ι}, XDiscardStar Γ Λ →
+    ∀ {s : XSeg S α ι}, s.flatten = Γ → ∃ t : XSeg S α ι, XScanDeriv R s t ∧ t.flatten = Λ := by
+  intro Γ Λ h
+  induction h with
+  | refl => exact fun {s} hs => ⟨s, .pre (.refl _), hs⟩
+  | @tail Δ Θ hrun hstep ih =>
+    intro s hs
+    obtain ⟨t, hd, hfl⟩ := ih hs
+    refine ⟨⟨[], Θ, []⟩, hd.main ?_, by simp [XSeg.flatten]⟩
+    rw [hfl]
+    exact xMainStep_of_discardStep hstep
+
+/-- **The scan follows any standard derivation.** So Proposition 4.30 transfers without being
+re-proved: the resolved system the chapter's completeness produces for a given solution is one the
+scan reaches, and it preserves that solution because it *is* the same system. -/
+theorem exists_scanDeriv_of_stdStar : ∀ {Γ Λ : XSystem S α ι}, XStdStar R Γ Λ →
+    ∃ t : XSeg S α ι, XScanDeriv R (XSeg.ofSystem Γ) t ∧ t.flatten = Λ := by
+  intro Γ Λ h
+  induction h with
+  | start hdisc => exact XScanDeriv.ofDiscardStar hdisc (by simp)
+  | @phase Δ Θ Λ₁ Λ hrun hpre hstep hpar hres hdisc ih =>
+    obtain ⟨t, hd, hfl⟩ := ih
+    -- the main rule, at the reset
+    have hmain : XScanDeriv R (XSeg.ofSystem Γ) ⟨[], Θ, []⟩ := by
+      refine hd.main ?_
+      rw [hfl]
+      exact hstep
+    -- then the phase's pre-resolution run
+    obtain ⟨u, hscan, hu⟩ :=
+      exists_scanStar_of_preStar hpar (s := (⟨[], Θ, []⟩ : XSeg S α ι)) (by simp [XSeg.flatten])
+    -- then its closing `Discard` run
+    obtain ⟨v, hdv, hv⟩ := XScanDeriv.ofDiscardStar hdisc (s := u) hu
+    exact ⟨v, (hmain.run hscan).trans hdv, hv⟩
 
 end Scan
 
