@@ -12010,11 +12010,71 @@ only when a rule changes something behind it*, and no bookkeeping move ever does
 narrower than the other two, since the step itself chooses where to insert: the position is the
 step's own datum, not something to be searched for.
 
+### 3j · The scan, and the phase as its own state
+
+`Procedure/Segments.lean` now carries the algorithm.
+
+**The one-position rules.** `inHand` is the state all four pre-resolution rules start from, and
+`flatten_inHand` puts the constraint exactly where the chapter's rules expect their principal item,
+so each one-position rule *is* the chapter's rule at that one split. `coalesceTo`, `imitateTo`,
+`projectTo` are the states after, with `seen_*To` saying the frontier does not move and
+`xStep_coalesceSeg`, `xStep_imitateSeg`, `xStep_projectSeg` saying none of them is a new rule.
+`Imitate`'s arguments land at the head of `fresh`, not in `todo`, so the chapter's depth-first order
+is read off the state. `Project`'s thirteen premises are **transported**, not restated:
+`xStep_projectSeg` takes the step as a hypothesis, so the one-position form cannot drift out of step
+with `XStep.project`.
+
+**The scan.** `XScanStep` has six moves — `push`, `retire`, `rewind`, the three rules — and `fail`.
+`XScanStep.sound` says each either leaves the system alone or is a step of Table 4.1, so
+`XScanStar.toPreStar`: **a run of the scan is a run of the pre-resolution rules**, and §4.3's
+invariants, §4.4's measure and the termination apply to a scan without being reproved for it. That
+is the point of keeping the scan sound *into* `XStep` rather than giving the segmented rules a
+semantics of their own — and it is what makes the divergence cheap.
+
+**The phase.** `XScanRun` is the run with its `retire` guarded: an item goes behind the frontier
+only once what is there stays pre-resolved with it added. `XScanRun.seenResolved` carries that as an
+invariant, and `XScanRun.preResolved` concludes — nothing in hand and nothing unreached means the
+system *is* what lies behind the frontier, so **Definition 4.4 is reached rather than checked**.
+
+This is the item the user asked for: *"Phases should emerge from this formalism (e.g. a phase ends
+when pre-resolution-in-progress is empty)."* They do. `Saturated` is decidable, the guard is
+decidable (`xNps_eq_empty_iff` makes `XPreResolved` structural, `Compute.preResolvedTest` computes
+it), and `rewind` is deliberately **not** a move of `XScanRun`: a run of it is *within* a phase, and
+a rewind is what ends one.
+
+The algorithm's two obligations, stated plainly:
+
+1. **Before retiring**, check that what is behind the frontier stays pre-resolved with this item
+   added. Local, and decidable.
+2. **A rule move must not move the frontier.** When one would, rewind first — and the three cases
+   where one would are `Narrowing`'s redex, `Project`'s unifier and a `Context` rule's insertion
+   lying behind it, with `XSeg.seen_eq_of_narrows_free` and `flatten_projectTo`'s `hfo` saying when
+   they do not.
+
+Departures from the text, updated:
+
+| departure | status |
+|---|---|
+| the priority order is two levels, not ten relations | applied to the text (`e60f9d0`) |
+| clause (3) is localised; `Φ`'s creation order `<_Φ` is gone | applied to the text (`c28e659`) |
+| the system carries the scan's position: `seen \| fresh \| todo` | in Lean |
+| all four pre-resolution rules have **one** position | in Lean (`c1036cc`, `76f6b62`) |
+| a rule instance must read something new; saturation is `fresh = []` | in Lean |
+| a phase ends when `fresh` empties; the retire is guarded | in Lean (`d74666f`) |
+| the frontier moves only when a rule changes something behind it | in Lean, 2 of 3 cases bounded |
+
+Still owed on item 3: semantic completeness as a theorem; the `Context` rules' insertion as the
+third rewind bound; and `Discard` folded into a `Context-1` variant, which was in the original
+sketch and has not been looked at.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `d74666f` | 3 (separators) | **The phase, as the scan's own state.** `XScanRun` is the run with its `retire` guarded; `XScanRun.seenResolved` carries the invariant that what is behind the frontier is pre-resolved, and `XScanRun.preResolved` concludes that a scan which runs out has reached Definition 4.4 — **reached rather than checked**. `rewind` is deliberately not a move of `XScanRun`: a run of it is within a phase and a rewind is what ends one. Answers the user's "phases should emerge from this formalism". |
+| `ce7f461` | 3 (separators) | **The scan as a relation.** `XScanStep` with six moves; `XScanStep.sound` (each leaves the system alone or is a step of Table 4.1) and `XScanStar.toPreStar` (**a run of the scan is a run of the pre-resolution rules**), so §4.3's invariants and §4.4's termination apply to a scan unreproved. |
+| `76f6b62` | 3 (separators) | **`Imitate` and `Project` with one position**, on the shared `inHand` state whose `flatten_inHand` puts the constraint where the chapter's rules expect their principal item. `Imitate`'s arguments land in `fresh`, not `todo`. `Project`'s thirteen premises are transported by `xStep_projectSeg` rather than restated. |
 | `8db5fb4` | 3 (separators) | **Correction.** §3b's "the rules never read ahead of the scan" is false: the arity discipline bounds the *recipe*, not the rule's **position**, so `Project`'s `hrule`, `Fail`'s `hnorule`, `Discard`'s `hded` and the `Context` rules' `hrules` all read the whole system. The scan localises the principal item and the legality check and cannot localise which environment rules exist. `Compute.segPreSteps` was already written that way, so the code was right and the justification was not. §3i has the corrected table. That section's own first draft then over-corrected, positing a retire as a third source of rewind; measured false — a retire changes nothing and the scan's `Project` already searches `todo`. The third source is `Context-1`/`Context-2` inserting their block behind the frontier. |
 | `0c6ef33` | 3 (separators) | **Correction.** "Pre-resolution never rewinds" holds of `Coalesce` and `Imitate`, which do nothing but record a second-order recipe, and **not** of `Project`, whose first-order unifier acts on values everywhere and whose support is confined only to the two values it unifies. Measured: `norm g(y)` behind the frontier becomes `norm g(n)`. Bounded by `xSubstFo_eq_self_of_fix`: `substFoFresh`, `seen_substFoFresh`, `saturated_substFoFresh_iff`, `flatten_substFoFresh`, records to `todo`. |
 | `c1036cc` | 3 (separators) | **`Coalesce` with one position**: `coalesceFrom`, `coalesceTo`, `seen_coalesceTo` (the frontier does not move) and `xStep_coalesceSeg` (the one-directional step is, after flattening, exactly a step of `XStep.coalesce`). First use of §3d's freshness bridge. |
