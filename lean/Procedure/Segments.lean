@@ -852,6 +852,65 @@ theorem XScanStar.toPreStar {s t : XSeg S α ι} (h : XScanStar s t) :
 
 end Scan
 
+/-! ## A step that unifies and inserts, and the third source of rewind
+
+`Project`, `Context-1` and `Context-2` all have the same shape: the result is
+`xSubstFo μ (Γ₁ ++ … ++ Γ₂) ++ records`, with a first-order unifier applied to the whole system,
+possibly a block inserted at the step's own position, and the unifier's records appended past
+everything. `flatten_unifyInsert` is the one fact the segmentation needs of all three.
+
+For a `Context` rule the position is the step's **own datum** — it chooses where to insert — so
+whether the frontier moves is settled by that choice and nothing has to be searched for. Inserting
+at or beyond the frontier leaves it alone; inserting before it is the third source of rewind, and
+then the rewind target is the insertion point itself, exactly.
+
+That completes the account: **the frontier moves only when a rule changes something behind it**, in
+exactly three ways — `Narrowing`'s redex lies behind it (`XSeg.seen_eq_of_narrows_free`),
+`Project`'s unifier moves a value behind it (`flatten_projectTo`'s `hfo`), or a `Context` rule
+inserts behind it (`flatten_contextSeg`'s `Γ₁ = A ++ P`). No bookkeeping move ever does, and
+`Coalesce`, `Imitate`, `Relate` and `Discard` never do.
+-/
+
+section UnifyInsert
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The segmentation of a step that unifies.** All three rules that carry a first-order unifier
+produce `xSubstFo μ (A ++ R) ++ records` with `A` the frontier's prefix. When `μ` moves nothing
+among `seen`'s values, that is the flattening of the segmentation which keeps the frontier, puts
+what the step made of the rest in hand, and sends the records to `todo`. -/
+theorem flatten_unifyInsert (A R recs : XSystem S α ι) (μ : Subst S α α)
+    (hfo : ∀ p ∈ xValVars A, μ p.1 p.2 = Term.var p.2) :
+    (⟨A, xSubstFo μ R, recs⟩ : XSeg S α ι).flatten = xSubstFo μ (A ++ R) ++ recs := by
+  have hs : List.map (XItem.substFo μ) A = A := xSubstFo_eq_self_of_fix hfo
+  simp only [XSeg.flatten, xSubstFo, List.map_append, hs, List.append_assoc]
+
+/-- **A `Context` rule inserting at or beyond the frontier does not move it.** The rule goes from
+`Γ₁ ++ Γ₂` to `xSubstFo μ (Γ₁ ++ block ++ Γ₂) ++ records`. "At or beyond the frontier" is
+`Γ₁ = A ++ P` with `A` the frontier's prefix, so the inserted block and everything from the
+insertion point onwards is what the scan now has in hand, and what stood after the insertion point
+stays ahead of it. -/
+theorem flatten_contextSeg (A P block Q recs : XSystem S α ι) (μ : Subst S α α)
+    (hfo : ∀ p ∈ xValVars A, μ p.1 p.2 = Term.var p.2) :
+    (⟨A, xSubstFo μ (P ++ block), xSubstFo μ Q ++ recs⟩ : XSeg S α ι).flatten
+      = xSubstFo μ (A ++ P ++ block ++ Q) ++ recs := by
+  have hs : List.map (XItem.substFo μ) A = A := xSubstFo_eq_self_of_fix hfo
+  simp only [XSeg.flatten, xSubstFo, List.map_append, hs, List.append_assoc]
+
+/-- **And one inserting *before* the frontier moves it to the insertion point, exactly.** The scan
+rewinds to where the block went and no further: everything the step left in front of that point is
+untouched by the insertion, and by `hfo` untouched by the unifier too. -/
+theorem rewind_contextSeg (A P block Q recs : XSystem S α ι) (μ : Subst S α α)
+    (hfo : ∀ p ∈ xValVars A, μ p.1 p.2 = Term.var p.2) :
+    (XSeg.rewind A.length
+        (⟨A ++ xSubstFo μ (P ++ block), xSubstFo μ Q, recs⟩ : XSeg S α ι)).flatten
+      = xSubstFo μ (A ++ P ++ block ++ Q) ++ recs := by
+  rw [XSeg.flatten_rewind]
+  have hs : List.map (XItem.substFo μ) A = A := xSubstFo_eq_self_of_fix hfo
+  simp only [XSeg.flatten, xSubstFo, List.map_append, hs, List.append_assoc]
+
+end UnifyInsert
+
 /-! ## The phase, as the scan's own state
 
 The chapter imposes saturation on a derivation **from outside**: a standard derivation is one in
