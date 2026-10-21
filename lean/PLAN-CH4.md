@@ -11475,6 +11475,52 @@ theorem that a scan's phases are the chapter's phases. Those touch `Procedure/`'
 nothing above commits to them — `XSeg` is beside the flat `XSystem`, not in place of it, so the
 design can be tried at the examples before anything is migrated.
 
+### 3a · What the three segments hold, and why it is one rule instance at a time
+
+The author's criterion for the design: **each (possibly branching) instance of a rule should be
+considered at most once.** That fixes what the segments are.
+
+| segment | holds | property |
+|---|---|---|
+| `done` | parameters, frame rules, equations, normality conditions, records, and **resolved** constraints | no pre-resolution rule has its principal item here; arities here are fixed (`dedLevel_flatten_of_mem_done`) |
+| `work` | a **stack** of unresolved `ded` constraints, head first | fed by `push` from `todo`, by `Imitate` (the arguments it creates), and by the main rules (`Relate`'s constraint, `Context`'s block) |
+| `todo` | the items the phase has not examined | read only by `push` |
+
+**The determinism is in one choice**: the principal item is `work`'s **head**, not "somewhere in
+`work`". Branching in a pre-resolution run has two independent sources today — *which item* to act
+on, and *which rule instance* to apply to it — and fixing the item to the head removes the first
+entirely. What is left is the genuine non-determinism the enumerators are for: which frame rule to
+`Project` with, which public symbol to `Imitate`.
+
+**The cost of not doing it, measured.** `preSteps Γ = stepCoalesce Γ ++ stepImitate Γ ++
+stepProject Γ` enumerates every applicable instance at every position, `preSat` recurses over all of
+them collecting every reachable pre-resolved system, and nothing deduplicates. On a frame publishing
+`n` names with `n` independent constraints, each met by projecting its own rule:
+
+| constraints | systems `preSat` returns | distinct among them |
+|---|---|---|
+| 2 | 2 | **1** |
+| 3 | 6 | **1** |
+| 4 | 24 | **1** |
+
+`n!` copies of a single pre-resolved system — the run explores every interleaving of `n` independent
+`Project` steps and keeps every one. That factor sits inside *every* phase, under the phase-level
+branching `PLAN-TOOL.md` measures as 1, 55, 8560 on `examples/equiv-decrypt.txt`.
+
+**And `Coalesce` falls out one-directional**, which is what the earlier design question was stuck on.
+Its principal item is `work`'s head, `X₂ ▷? x`; its partner is a resolved constraint in `done` with
+the same value. "Keep the one that comes first" becomes structural — which is what
+`Procedure/Extended.lean`'s `coalesce` docstring already says it intends — and the symmetric
+two-constraints-anywhere form, with its duplicate consideration of the pair in both orders, goes.
+
+**The caveat, which is the next thing to measure.** All of this is within a phase. `Narrowing`
+substitutes throughout the system and `Context-1` inserts a block at a chosen position, so `done` is
+**not** permanent across phases: after a main rule, items behind the frontier may need re-examining.
+Whether the frontier survives each main rule — and so whether "at most once" is a per-phase or a
+global property — is what to settle before the segmented rules are written.
+
+### 3b · The old design question, now answered
+
 **One design question the measurement raises, to settle before writing the rules.** `Coalesce` is
 stated over *three* sub-lists, `Γ₁ ++ ded X₁ t :: Γ₂ ++ ded X₂ t :: Γ₃`: it relates two constraints.
 If both had to lie in `work`, the segmented rule would be *incomplete*, because one of the pair may
