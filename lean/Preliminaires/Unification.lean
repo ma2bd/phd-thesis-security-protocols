@@ -24,8 +24,11 @@ This file proves what the chapter asks:
 An *equation* is a `Rule S α`: a pair of terms of one sort, which is the type the development
 already has for that.
 
-Two of the thesis' substitution lemmas are here: `lem:comp_idempot`, that a composition of
-idempotent substitutions with disjoint supports is idempotent, and `lem:var_idempot`.
+One of the thesis' substitution lemmas is here: `lem:comp_idempot`, that a composition of
+idempotent substitutions with disjoint supports is idempotent. The development also proves the
+`var(μ)` statement the thesis once carried as `lem:var_idempot`, which is **commented out** of
+procedure.tex --- an "ancienne version « générale »" --- so there is no numbered result to cite
+for it.
 -/
 
 namespace Preliminaires

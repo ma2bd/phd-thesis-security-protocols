@@ -8,7 +8,7 @@ algorithm now **is** and carries the table of departures; this file is the plan 
 ## The obstacle, and why it is smaller than it looks
 
 The procedure needs **positions**: "the item in hand" is the head of `fresh`, and `Coalesce`'s
-partner stands *behind the frontier*. The thesis has no positions. Definition 4.1 makes a system a
+partner stands *behind the frontier*. The thesis has no positions. `def:SCE` makes a system a
 **quintuple of finite sets**,
 
 ```
@@ -61,7 +61,7 @@ That is the real size of the job.
 Each is one commit, built and checked (294 pages, 0 errors, 0 overfull `\vbox`, 0 undefined refs,
 overfull `\hbox` at 58), in this order.
 
-1. **The system is an ordered list of items.** Rewrite Definition 4.1: one list, the nine kinds, and
+1. **The system is an ordered list of items.** Rewrite `def:SCE`: one list, the nine kinds, and
    `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` as projections, named by `comp(·)`. State that the order is what gives a
    constraint its arity — agreeing with chapter 3's intrinsic `ar(X)`, not redefining it. Sweep the
    openings. **Done** (`db5733d`, `4522ef3`). The seven construction sites remain: a system built
@@ -93,7 +93,7 @@ the one-position restriction, the two-phase algorithm and the fusion that retire
 replaced.
 
 What stage 3 chose, and why it matters for the rest: the rules were **restricted, not
-restated**. Tables 4.1 and 4.2 still define `⟹`, and a step at the item in hand is a step of it by
+restated**. `tab:proc_rules1` and `tab:proc_rules2` still define `⟹`, and a step at the item in hand is a step of it by
 construction, which is why §4.2–§4.5 needed no revision at all — the same arrangement the
 formalisation uses, where `XStep` is the chapter's relation and the one-position forms are
 shown to be steps of it. Had the tables been rewritten into the positional form instead, every later
@@ -107,10 +107,10 @@ components are *independent sets* rather than parts of one list, that is a place
 has to find, and the five "finite set" sites are where to start looking.
 
 Nor did it originally state completeness, §3f having framed it as a comparison of leaf sets. That
-framing was the user's correction: what matters is Proposition 4.30, the *algorithm's*
+framing was the user's correction: what matters is `prop:completude`, the *algorithm's*
 completeness, and against that question the restriction costs nothing, because `retire` carries no
 guard during the rules. `PLAN-CH4.md`'s §3r records the correction and §3s the proof
-(`exists_inHandDeriv_of_stdStar`), and the text's remark after Proposition 4.30 now says so. So
+(`exists_inHandDeriv_of_stdStar`), and the text's remark after `prop:completude` now says so. So
 there is nothing here to name as open: the chapter states soundness into its own relation, the
 phases, the termination, and completeness as **inherited**.
 
@@ -142,12 +142,12 @@ Three things the build caught rather than the author:
 
 | commit | stage | what the text now says |
 |---|---|---|
-| (this) | 6 | **The quintuple-shaped proof displays are licensed, and the correction to saying otherwise.** The previous commit's message said twelve of them "assert that the result is determined by its five components, which Definition 4.1 no longer supports" --- wrong: §4.1's own abbreviations paragraph licenses exactly them, reading `(Φ;Ψ;𝒞;𝒩;σ)ρ` as the system those components project from. There are **61**, not 32, a first count having used a regex that stopped at a line break. What the rewrite *did* break is narrower and real: the rule tables now write `Coalesce`'s record `(X₂ ↦ X₁)` **in place of** the constraint, where the thesis' old table and its §4.3–§4.5 proofs both wrote `σ` unchanged --- internally consistent before, disagreeing after. One clause in the abbreviations paragraph covers all 61 sites instead of editing them, and `σ'` is what the proofs name where it matters. 298 pages, overfull `\hbox` unchanged at 64. |
+| (this) | 6 | **The quintuple-shaped proof displays are licensed, and the correction to saying otherwise.** The previous commit's message said twelve of them "assert that the result is determined by its five components, which `def:SCE` no longer supports" --- wrong: §4.1's own abbreviations paragraph licenses exactly them, reading `(Φ;Ψ;𝒞;𝒩;σ)ρ` as the system those components project from. There are **61**, not 32, a first count having used a regex that stopped at a line break. What the rewrite *did* break is narrower and real: the rule tables now write `Coalesce`'s record `(X₂ ↦ X₁)` **in place of** the constraint, where the thesis' old table and its §4.3–§4.5 proofs both wrote `σ` unchanged --- internally consistent before, disagreeing after. One clause in the abbreviations paragraph covers all 61 sites instead of editing them, and `σ'` is what the proofs name where it matters. 298 pages, overfull `\hbox` unchanged at 64. |
 | `8080c88` | 6 | **The separators now carry the algorithm.** `\segs{}` had four occurrences in the chapter: introduced, named, then unused, with everything that happens to the segments described in prose that said "behind the frontier" and never showed where the frontier was. Now 21. The four pre-resolution rules are **displayed** in segmented form, which is what makes the restriction legible rather than asserted; the three frontier moves get a display of their own, the point being that each leaves `S F T` alone; both phases name their states; the drain's check reads "`u` retires only if `S u` is still pre-resolved"; and the no-rewind argument says what it is about — *rewind* is used only at a phase boundary, where it empties `S` outright. Also fixed an imprecision the prose had hidden: the remark on `Narrowing` called two different states "a phase boundary", one with `S = ∅` and one with `S = Σ`. 298 pages, overfull `\hbox` unchanged at 64. |
 | `c5f5754` | 5 | **Clause (3) is an ordering obligation.** Comparing the two `Context` rules' blocks shows it: `Context-1` is `Context-2` plus the rule it derives, `Discard` the converse. The text gives the fused rule `Context-1'`, sound because a step of it is `Context-1` then `Discard`, which leaves item (3) nothing to require. `Discard` stays. The rewind bounds this stage was also to carry are **deliberately not** in the text: the algorithm never returns the frontier, so they are not load-bearing. |
 | `f6c0cc9` | 4 | **The algorithm, in two phases.** Run the rules while any applies, the frontier advancing and nothing claimed of the seen part; then drain from the frontier returned to the start, each item passing behind it once the check succeeds. The check asks nothing of a non-constraint and two local things of a constraint, both of which "no rule applies" gives — so in the drain every check succeeds and what it leaves is pre-resolved. Whence the procedure never returns the frontier, and the main rules go at the reset, where `Narrowing` is safe nowhere else. 296 → 298 pages. |
 | `21041e2` | 3 | **The rules with one position, as a restriction.** `def:step_inhand` applies a rule of table 4.1 with the first item of `F` for the constraint it acts on, rather than restating the tables — which mirrors the formalisation, where `XStep` stays the chapter's relation. A step at the item in hand is a step of `⟹` by construction, so §4.2–§4.4 are untouched. The arity premises become positional. A remark separates `Coalesce`'s restriction (loses nothing) from `Project`'s rule search (cannot be restricted). |
 | `d998c2e` | 2 | **The procedure.** The state is a triple `S \| F \| T` whose concatenation is a constraint system; `T` is unreached, `F` is new since the algorithm last passed, and `S` claims only that every instance of a rule reading it alone has been considered — not that its items are settled. None of the three moves changes the system. A remark carries the justification: of the 22 negative premises mentioning the system, 20 constrain a *name* and are immaterial up to renaming, and the two that remain are protected (`lem:inv_deduc_local`; `𝒩` only grows); `Discard` has none. Whence saturation as "`F` is empty". New macro `\segs`. 294 → 296 pages. |
 | `89cf1eb` | 1 | **The rest of the bindings.** The first sweep matched only the bare shape; 24 further sites — specific component values, bindings embedded in a derivation chain, mixed separators — now name the projection too, seven reworded by hand. Fixed a pre-existing separator typo at line 686. What stays quintuple-shaped: 10 constructions (stage 3) and 8 `var(…)`-of-components. Overfull `\hbox` 58 → 62 across 87 reworded sentences. |
-| `4522ef3` | 1 | **The openings name the projection.** Definition 4.1 introduces `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` outright, and the 56 openings that used the `Σ = Φ;Ψ;𝒞;𝒩;σ` abbreviation say so. Two reworded by hand where the sentence had become a long inline run. The nine `var(…)`-of-components sites are a different idiom and left alone. Overfull `\hbox` 58 → 60: the clause is wider than the abbreviation. The tuple sits to the **right** of the operator, which typesets six hboxes better than the left. |
+| `4522ef3` | 1 | **The openings name the projection.** `def:SCE` introduces `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` outright, and the 56 openings that used the `Σ = Φ;Ψ;𝒞;𝒩;σ` abbreviation say so. Two reworded by hand where the sentence had become a long inline run. The nine `var(…)`-of-components sites are a different idiom and left alone. Overfull `\hbox` 58 → 60: the clause is wider than the abbreviation. The tuple sits to the **right** of the operator, which typesets six hboxes better than the left. |
 | `db5733d` | 1 | **A system is an ordered sequence of items**, nine kinds, with `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` named as its projections — which is what the Lean has always had. The order carries the arities: each parameter published once in index order, a constraint `X ▷? t` standing after exactly `ar(X)` of them, so chapter 3's intrinsic `ar(X)` is *agreed with* rather than redefined. The projection reading is what makes it cheap: every sentence that reads a component keeps its meaning, and so do the fifty remaining "let `Σ = Φ; Ψ; 𝒞; 𝒩; σ`" openings. New macro `\pubit`. |

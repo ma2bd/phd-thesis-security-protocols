@@ -57,9 +57,9 @@ property (a), that no environment rule asks for a bare variable.
 {docstring XPrioStar}
 
 A phase runs the pre-resolution rules to saturation and *then* `Discard`, in that order, which is
-why `Discard` also has a run of its own: it removes a rule, so the transfer that `cor:appl_relate` to
-`cor:appl_narrowing` rest on — every rule of the new system is the image of an old one — is not
-available across it.
+why `Discard` also has a run of its own: it removes a rule, so the transfer that
+`cor:appl_relate` to `cor:appl_narrowing` rest on — every rule of the new system is the image of
+an old one — is not available across it.
 
 {docstring XDiscardStep}
 

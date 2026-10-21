@@ -14,18 +14,18 @@ project's short front page. This is the per-file inventory, the status and the d
 | `Preliminaires/Rewriting.lean` | §2.3, §2.6 | the rewrite relation `Step`, stability under substitution, congruence and inversion lemmas, `Interreduced`, `Canonical`, the thesis' `R'`, encompassment, `VariantFree` |
 | `Preliminaires/Size.lean` | — | term size, variable sets, and the measure that makes strict encompassment well founded |
 | `Preliminaires/Subterms.lean` | — | the **dag** of a term: its distinct subterms, how substitution moves them (`subterms_subst`), and the bridge to the variables. Read in three places far apart — §3.5's resource bounds, §4.5's first and fourth components, and §2.2's unifier, whose images are made of *instances* of the problem's nodes (finding 89) — so it sits upstream of all three |
-| `Preliminaires/Interreduction.lean` | §2.6 | **the corrected Proposition 2.6** |
-| `Preliminaires/Equational.lean` | Table 2.1, l.243 | equational logic and its equivalence with `=_E` |
+| `Preliminaires/Interreduction.lean` | §2.6 | **the corrected `prop:syst_canoniques`** |
+| `Preliminaires/Equational.lean` | `tab:logique_eq`, l.243 | equational logic and its equivalence with `=_E` |
 | `Preliminaires/Replacement.lean` | §2.5 | replacement modulo `E`, free symbols, (1) ⇒ (2) |
 | `Preliminaires/FreeSymbols.lean` | §2.5 | **(2) ⇒ (1)**, the other gap found in the review |
 | `Preliminaires/JointFree.lean` | §2.5 | families of free symbols, and replacement of free constants |
-| `Preliminaires/SubtermConvergent.lean` | §2.7 | subterm property (every right-hand side a proper subterm of its left-hand side), **Proposition 2.8**, most of **Proposition 2.9** |
+| `Preliminaires/SubtermConvergent.lean` | §2.7 | subterm property (every right-hand side a proper subterm of its left-hand side), **`prop:term_theorie_st`**, most of **`prop:presentation_theorie_st`** |
 | `Preliminaires/RuleRenaming.lean` | §4.1.2 | **the fresh rules issued from a system** (`renClosure`): every renaming of every rule, which is the set §4.1.2's `Narrowing` and `Context` rules actually read — each asks for a "règle fraîche issue de `ℛ`", not a rule of `ℛ`. The closure costs nothing: `Step (renClosure R)` is **literally** `Step R` as a relation, applying a renamed rule under `σ` being applying the rule under `ρσ`, so normality, the equational theory, confluence, termination, the subterm property, a left-hand side that is no variable and `var(r) ⊆ var(l)` all transfer both ways — and the closure is closed under renaming, which is what makes §4.1's renaming convention a theorem (finding 83) · **And a renaming does not enlarge a dag** (18 October 2026): every node of `tρ` is the image of a node of `t` (`subterms_subst_of_isRen`, `ncard_subterms_subst_of_isRen`) — `Term.subterms_subst`'s second half collapses because a renaming's values are variables and a variable of `t` is already a node of it — which is what lets §4.5's and §4.6's per-phase bounds stay at the finite `ℛ` while the step fires at a copy taken from the closure |
-| `Preliminaires/MultiReplacement.lean` | §2.5 | **Proposition 2.5** in full: simultaneous replacements |
-| `Preliminaires/Degenerate.lean` | §2.3, §2.5 | degenerate sorts, **Corollaries 2.3 and 2.4** |
-| `Preliminaires/ModuloE.lean` | §2.3 | rewriting modulo `E`, Church–Rosser modulo `E`, **Proposition 2.1** |
-| `Preliminaires/NoFreeSymbols.lean` | §2.6–2.7 | **Proposition 2.7**, and **Proposition 2.9 in full** |
-| `Preliminaires/Counterexample.lean` | §2.6 | counterexample to Proposition 2.6 as stated |
+| `Preliminaires/MultiReplacement.lean` | §2.5 | **`prop:symb_libre`** in full: simultaneous replacements |
+| `Preliminaires/Degenerate.lean` | §2.3, §2.5 | degenerate sorts, **`cor:symb_libre1` and `cor:symb_libre2`** |
+| `Preliminaires/ModuloE.lean` | §2.3 | rewriting modulo `E`, Church–Rosser modulo `E`, **`prop:degen_conv`** |
+| `Preliminaires/NoFreeSymbols.lean` | §2.6–2.7 | **`prop:symb_libres_syst_canoniques`**, and **`prop:presentation_theorie_st` in full** |
+| `Preliminaires/Counterexample.lean` | §2.6 | counterexample to `prop:syst_canoniques` as stated |
 
 ## Status
 
@@ -46,7 +46,7 @@ encompassment. (Note that `WellFounded StrictlyEncompasses` is *false* as I firs
 it: `a`, `f(a)`, `f(f(a))`, … is an infinite chain. The order has to be taken the other
 way round, and the measure sidesteps the issue.)
 
-**Corrected Proposition 2.6** (`Interreduction.lean`): `thesisReduct_correct` states that
+**Corrected `prop:syst_canoniques`** (`Interreduction.lean`): `thesisReduct_correct` states that
 for a convergent, `VariantFree` `R`, the system `R'` is convergent, interreduced, and
 generates the same equational theory. The proof is not the thesis': the thesis inducts on
 `→_R` from the term being reduced and applies the induction hypothesis to `l[r'σ']_q`,
@@ -65,7 +65,7 @@ Two by-products worth recording:
 `a =_R₀ c`, and `a ≠_R' c`; `thesisReduct_R₀` proves `R' = {b → c}`; and
 `R₀_not_variantFree` proves `R₀` is precisely what the corrected hypothesis excludes.
 
-**Equational logic** (`Equational.lean`): the rules of Table 2.1 as an inductive
+**Equational logic** (`Equational.lean`): the rules of `tab:logique_eq` as an inductive
 `Derives`, and `derives_iff_conv : Derives E s t ↔ Conv E s t`. This is the step the thesis
 calls Birkhoff's theorem (l.243); the proof is a pair of inductions and uses no semantics,
 which is the point of the review remark. The context rule needs the arguments to be
@@ -93,25 +93,25 @@ That is exactly the thesis' assumption of infinitely many variables of each sort
 and the formalisation shows it is needed only in (2) ⇒ (1), to pick a fresh `x`.
 
 **Families of free symbols** (`JointFree.lean`): the review's third finding was that
-Proposition 2.5's "la démonstration est identique" needs a *single* generating set avoiding
+`prop:symb_libre`'s "la démonstration est identique" needs a *single* generating set avoiding
 all the head symbols, which freeness of each symbol separately does not give.
 `freeSynAny_of_forall_freeSem` supplies it: the whole argument of `FreeSymbols.lean`
 generalises from one symbol to a family `P`, counting occurrences of all its symbols
-together. `conv_replaceConsts` then proves what the thesis states after Proposition 2.5 and
+together. `conv_replaceConsts` then proves what the thesis states after `prop:symb_libre` and
 what later chapters actually use: `E`-equality survives the simultaneous replacement of free
 constants by arbitrary terms.
 
 **§2.7 subterm-convergent theories** (`SubtermConvergent.lean`):
 
-* `terminating_of_subtermProperty` — **Proposition 2.8**, with the thesis' measure (the
+* `terminating_of_subtermProperty` — **`prop:term_theorie_st`**, with the thesis' measure (the
   number of non-normal positions) written structurally, since there are no positions here.
-* `subtermConvergent_thesisReduct` — **Proposition 2.9** apart from its last clause, which
-  depends on Proposition 2.7. Like Proposition 2.6 it needs `VariantFree`; the same
+* `subtermConvergent_thesisReduct` — **`prop:presentation_theorie_st`** apart from its last clause, which
+  depends on `prop:symb_libres_syst_canoniques`. Like `prop:syst_canoniques` it needs `VariantFree`; the same
   counterexample applies, since `{f(x,x) → x, f(y,y) → y}` is subterm-convergent.
 * `normal_rhs_of_kept` — the thesis' remark that the two descriptions of `R'` in
-  Proposition 2.9 agree: a kept rule already has a normal right-hand side.
+  `prop:presentation_theorie_st` agree: a kept rule already has a normal right-hand side.
 
-**Proposition 2.7** (`NoFreeSymbols.lean`): `not_occurs_of_canonical` — the rules of a
+**`prop:symb_libres_syst_canoniques`** (`NoFreeSymbols.lean`): `not_occurs_of_canonical` — the rules of a
 canonical system contain no symbol free in the theory. The review found two gaps in the
 thesis' proof, and both are avoided rather than patched:
 
@@ -129,7 +129,7 @@ reducible), and the proper subterms of a left-hand side are normal in an interre
 (`normal_of_isProperSubterm_lhs`). `replaces_subst_back` is the thesis' "il est donc
 syntaxique": between normal terms, matching modulo the theory *is* syntactic matching.
 
-`thesisReduct_spec` then states Proposition 2.9 in full, final clause included: `R'` is
+`thesisReduct_spec` then states `prop:presentation_theorie_st` in full, final clause included: `R'` is
 subterm-convergent, interreduced, generates the same theory, and contains no free symbol.
 `FreeSem.of_conv_iff` supplies the missing step — freeness depends on the theory, not on
 the presentation that generates it.
@@ -176,18 +176,18 @@ the presentation that generates it.
 
 | Thesis | Lean |
 |---|---|
-| Proposition 2.1 | `forall_convModE_iff_degenerate` |
+| `prop:degen_conv` | `forall_convModE_iff_degenerate` |
 | Theorem-definition 2.2 | `freeSyn_iff_freeSem` (both directions) |
-| Corollary 2.3 | `conv_args_of_conv_app` |
-| Corollary 2.4 | `not_conv_app_of_not_occurs` |
-| Proposition 2.5 | `conv_multiReplaces` |
-| Proposition 2.6 | `thesisReduct_correct` (corrected; counterexample to the original) |
-| Proposition 2.7 | `not_occurs_of_canonical` |
-| Definition 2.2, Proposition 2.8 | `SubtermProperty`, `terminating_of_subtermProperty` |
-| Proposition 2.9 | `thesisReduct_spec` |
+| `cor:symb_libre1` | `conv_args_of_conv_app` |
+| `cor:symb_libre2` | `not_conv_app_of_not_occurs` |
+| `prop:symb_libre` | `conv_multiReplaces` |
+| `prop:syst_canoniques` | `thesisReduct_correct` (corrected; counterexample to the original) |
+| `prop:symb_libres_syst_canoniques` | `not_occurs_of_canonical` |
+| `def:theorie_st`, `prop:term_theorie_st` | `SubtermProperty`, `terminating_of_subtermProperty` |
+| `prop:presentation_theorie_st` | `thesisReduct_spec` |
 
 Plus the unnumbered material: Newman's lemma, Church–Rosser (both plain and modulo `E`),
-uniqueness of normal forms, the "Birkhoff" equivalence of Table 2.1 with `=_R`, replacement
+uniqueness of normal forms, the "Birkhoff" equivalence of `tab:logique_eq` with `=_R`, replacement
 modulo `E`, joint freeness, and stability under replacement of free constants.
 
 ## What is deliberately not formalised
@@ -198,5 +198,5 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
   `supp σ ∩ im σ = ∅` does not typecheck when substitutions are total functions.
 * **§2.4's complexity discussion** — `Term.size` exists as a measure, but the DAG encoding
   and the size-of-representation argument are about encodings, not statements about terms.
-* **The examples** — Example 2.1, the systems `R₁`–`R₄`, and the comparison with
+* **The examples** — `ex:rho`, the systems `R₁`–`R₄`, and the comparison with
   public-collapsing theories.

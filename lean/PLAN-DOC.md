@@ -7,20 +7,21 @@ of what is proved; this one is only about the document.*
 
 ## What the manual is now
 
-1,297 lines across twelve files — `doc/Doc.lean` and eleven parts — carrying 191 `{docstring}`
+1,458 lines across thirteen files — `doc/Doc.lean` and twelve parts — carrying 191 `{docstring}`
 references to **186 distinct declarations**, plus 28 names the *Notation* part cites in prose and
 guards by name resolution.
 
 | File | Covers | Entries | Lines |
 |---|---|---|---|
-| `doc/Doc.lean` | the spine: five libraries, the three build invariants, eleven `{include 0 …}` | — | 104 |
+| `doc/Doc.lean` | the spine: five libraries, the three build invariants, twelve `{include 0 …}` | — | 108 |
+| `doc/Doc/Numbers.lean` | **the label-to-number index**, generated; 124 labels with their result, page and citation count | — | 160 |
 | `doc/Doc/Notation.lean` | **the glyph glossary**: `Σ`, `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ`, `▷`, `▷?`, `⋈`, `⊨` against the Lean names, plus the two naming conventions | — | 88 |
 | `doc/Doc/Terms.lean` | §2.1–2.2, §2.3, dags, unification, `renClosure` | 19 | 94 |
 | `doc/Doc/Questions.lean` | **the part of chapter 3 the procedure reads** | 18 | 93 |
 | `doc/Doc/Structure.lean` | §4.1's extended systems, arities as positions, recipes and facts | 28 | 99 |
-| `doc/Doc/Rules.lean` | Tables 4.1–4.3, the priority order, standard derivations, where a derivation stops | 16 | 89 |
+| `doc/Doc/Rules.lean` | `tab:proc_rules1` and `tab:proc_rules2`, the priority order, standard derivations, where a derivation stops | 16 | 89 |
 | `doc/Doc/Solutions.lean` | what an item asks, the congruence `Ψ` generates, solutions assembled | 8 | 49 |
-| `doc/Doc/Invariants.lean` | well-formedness, Proposition 4.19, §4.5's four conditions | 11 | 62 |
+| `doc/Doc/Invariants.lean` | well-formedness, `prop:inv_strat`, §4.5's four conditions | 11 | 62 |
 | `doc/Doc/Theorems.lean` | soundness, completeness, termination, §4.1's criterion | 15 | 87 |
 | `doc/Doc/InHand.lean` | **the algorithm**: the three segments, the rules at one position, the two phases, the drain, why completeness is inherited | 39 | 198 |
 | `doc/Doc/Tool.lean` | the search, the two modes, input format, the verdicts | 26 | 199 |
@@ -53,7 +54,7 @@ Five things, in the order they cost a reader.
 4. **It is flat.** Ten parts, all siblings, all at depth 0 (`{include 0 …}`). No parts, no reading
    path, no statement of what to skip.
 
-5. **It assumes the thesis is open on the desk.** Parts open with "Table 4.1's four rules act on the
+5. **It assumes the thesis is open on the desk.** Parts open with "`tab:proc_rules1`'s four rules act on the
    deduction constraints", "§4.4 needs that reading: saturation for all four is what gives
    `lem:comp_prio` its property (a)". Each is true and none is recalled.
 
@@ -70,9 +71,11 @@ Cheap, independent of everything else, and it is what makes the rest findable.
   for a reader who wants to see it run first.
 * Two or three orienting sentences at each part head — what the part is for, what it takes from the
   part before it.
-* **A thesis-number index.** The docstrings cite **76 distinct numbered results** (Proposition 4.30,
-  Lemma 3.7, Theorem 3.17, …). A table from thesis number to Lean name is mechanically generable
-  from the sources and will be the most-used page in the manual.
+* ~~**A thesis-number index**~~ **done**, in the other direction: the docstrings now cite the
+  thesis by **label**, so what a reader with the PDF needs is label to number.
+  `doc/gen-numbers.py` writes `doc/Doc/Numbers.lean` from `these/build/*.aux` and the `.tex`
+  sources — all 124 labels the development cites, with the result each names, its page and its
+  citation count.
 * ~~**A notation glossary**~~ **done**: `doc/Doc/Notation.lean`, the first part, nine item kinds
   with the projection that collects each, the four relations, and the `x`-prefix and
   capitalisation conventions. It cites names in prose rather than in `{docstring}` blocks, so a
@@ -89,7 +92,7 @@ writing task, not a formalisation task.
 | Step | What it is | Where it is proved |
 |---|---|---|
 | the protocol | Handshake as a bi-process, at a concrete signature | `Specification/Handshake.lean` (789 lines) |
-| the attack | Example 3.5: `P₁* ≉diff P₂*`, the off-line dictionary attack on the shared key | same file |
+| the attack | `ex:handshake_guessing`: `P₁* ≉diff P₂*`, the off-line dictionary attack on the shared key | same file |
 | the symbolic run | the run that reaches it, and the constraint system it leaves | `Specification/HandshakeSymb.lean` (380) |
 | the derivation | the procedure on that system | `Procedure/`, via the encoding of `Doc/Questions.lean` |
 | the verdict | the same attack, from the command line | `examples/guessing.txt`, pinned in `expected.tsv` |
@@ -97,7 +100,7 @@ writing task, not a formalisation task.
 Placed second, directly after the overview, so that every later part has something to point back
 at. Two notes:
 
-* The thesis' own thread is the same one — Example 3.5 is §3.2.3's dictionary attack and
+* The thesis' own thread is the same one — `ex:handshake_guessing` is §3.2.3's dictionary attack and
   `examples/guessing.txt` is called "the thesis' own dictionary attack" in `Tool/Pins.lean`. The
   manual is the only place the thread is missing.
 * **`examples/*.txt` is already written.** Sixteen inputs, each with a prose comment, and several of
@@ -116,12 +119,12 @@ Mapped to the thesis, it falls into seven sections:
 | Thesis | Files |
 |---|---|
 | §3.1.1–3.1.2 syntax, small-step semantics | `Processes`, `Contexts`, `Semantics`, `Reductions`, `Renaming` |
-| §3.1.4–3.1.6 the four equivalences, **Theorem 3.4** | `Equivalences`, `Projection`, `Examples` |
-| §3.2 security properties, **Lemma 3.7** | `SecurityProperties`, `Safety` |
-| §3.2.3 dictionary attacks, **Lemma 3.11**, **Proposition 3.6** | `OpenDict`, `Handshake` |
-| §3.3 open semantics, **Theorem 3.10** | `Open`, `OpenSound`, `OpenComplete`, `OpenShape`, `Access`, `Replay`, `Publication` |
-| §3.4 symbolic semantics, **Theorem 3.17**, **Theorem 3.18** | `Constraints`, `Symbolic`, `SymbSound`, `SymbComplete`, `SymbNames`, `SymbRename`, `HandshakeSymb` |
-| §3.5 decidability, **Proposition 3.19**, **Proposition 3.21** | `Positive`, `SatReduce`, `SymbSearch`, `Bounds`, `ThreeSat` |
+| §3.1.4–3.1.6 the four equivalences, **`th:equiv_incl`** | `Equivalences`, `Projection`, `Examples` |
+| §3.2 security properties, **`lem:codage_surete`** | `SecurityProperties`, `Safety` |
+| §3.2.3 dictionary attacks, **`lem:att_dict`**, **`prop:equiv_att_dict`** | `OpenDict`, `Handshake` |
+| §3.3 open semantics, **`th:cc_sem_ouv`** | `Open`, `OpenSound`, `OpenComplete`, `OpenShape`, `Access`, `Replay`, `Publication` |
+| §3.4 symbolic semantics, **`th:dec_sem_symb`**, **`th:dec_access`** | `Constraints`, `Symbolic`, `SymbSound`, `SymbComplete`, `SymbNames`, `SymbRename`, `HandshakeSymb` |
+| §3.5 decidability, **`prop:sat_reduc_access`**, **`prop:3sat`** | `Positive`, `SatReduce`, `SymbSearch`, `Bounds`, `ThreeSat` |
 
 **Coarse first**: one part, about thirty entries — the headline results in bold above, with the
 objects each is about and nothing else. Roughly the size of two existing parts. It makes the
@@ -152,5 +155,6 @@ The second is less work and less honest about what the development contains. Not
 
 | commit | item | what the manual now does |
 |---|---|---|
+| (this) | 1 (part) | **The thesis-number index, inverted.** Citations name a label now, so the table a reader needs is label to number: `doc/Doc/Numbers.lean`, generated by `doc/gen-numbers.py` from the `.aux` and the `.tex` sources — 124 labels with the result each names, its page and its citation count. One page rather than a heading per chapter, because an index is read with the browser's find. `doc/check-citations.py` is the companion that keeps the policy true. |
 | (this) | 1 (part) | **The glyphs are written down.** `doc/Doc/Notation.lean`, placed first, maps the thesis' notation to the names the sources use: the nine item kinds with the projection that collects each, `⟹`/`⊨` to `XStep`/`XSatBy`, the three segments to `XSeg`'s fields, and the two conventions nobody states — an `x` prefix marks the extended-system counterpart of a chapter-3 notion, and a capitalised name is the `Prop`/`Set` whose lowercase twin is the computable `Bool`/`Option`/`List`. The glossary names things in prose, where `{docstring}` would be too heavy and would duplicate *Data structure*, so a `notationGuard` list holds all 28 names and the build resolves them. Two things the writing turned up: Verso registers neither `{lean}` nor `{name}` here (it is `{InlineLean.lean}`), and its markup inverts markdown's — `*` is bold, `_` is emphasis. |
 | (this) | — | **It covers the algorithm.** Not one of the four items above: a gap this file did not record, because it was written while the item-3 work was still landing. A grep of `doc/Doc/*.lean` for `InHand`, `Segments`, "item in hand" or "frontier" returned **zero** — the manual described the relation `XStep` and everything proved along it, and said nothing about the thing that applies the rules. `Doc/InHand.lean` is 198 lines and 39 entries, placed between *Results* and *Executable*, which is also the reading order: here is what is proved of the relation, here is the algorithm that walks it, here is the executable. Two things it is careful to say rather than assume: that each restricted rule is a step of `XStep`, so nothing earlier is restated, and that completeness is **inherited** — `retire` is unguarded during the rules, so the algorithm can follow any standard derivation — rather than re-proved. 143 → 186 distinct declarations. |
