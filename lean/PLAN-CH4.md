@@ -12124,11 +12124,54 @@ of the simplification plan was "localise the stopping condition per phase"; if t
 (2) goes the same way and the definition of a standard derivation reduces to the priority order
 alone. Worth noting before item 2 is started.
 
+### 3l · What the retire guard asks, and what is left of completeness
+
+The guard is the algorithm's one obligation, so what it costs decides whether this is
+implementable. It is cheap.
+
+`XPreResolved` is **structural**: every deduction constraint's value is a variable
+(`XItem.VarRhs`), and distinct items cover disjoint sets of first-order variables
+(`XItem.covered`, which is `Val.vars t` for a constraint and `∅` for every other kind). So
+`xPreResolved_append` says appending an item keeps the property exactly when two things hold of
+the item: its right-hand side is a variable, and its covered variables are disjoint from every
+earlier item's.
+
+Both are **free for every kind of item but a constraint** — `covered` is empty and `VarRhs` is
+`True` — which is `xPreResolved_append_of_covered_empty`: retiring a parameter, an equation, a
+norm, a record or an environment rule is discharged by the item's shape alone. And
+`xPreResolved_append_ded` is the constraint case:
+
+| the guard asks | which rule not applying gives it |
+|---|---|
+| the value is a variable | no `Imitate` (public head), no `Project`, no `Fail` — the three rules for a constraint whose value is an application |
+| no item behind the frontier covers that variable | no `Coalesce` — two constraints on one term is what it fires on |
+
+So the guard is two local, decidable checks, and only ever on a constraint. The scan's obligation
+is the conjunction of "nothing applies at the item in hand" with nothing else.
+
+**What is left of completeness.** The two implications in the right-hand column above are the
+remaining content, and they are the two halves of Lemma 4.8 localised to one position:
+
+1. a constraint whose value is an application admits `Imitate`, `Project` or `Fail` — needing a
+   fresh family for `Imitate` (hence `[∀ τ, Infinite (α τ)]`) and a classical case split on
+   `Fail`'s premise for the other two; and
+2. a constraint whose value a constraint behind the frontier already covers admits `Coalesce` — for
+   which `Procedure/Resolved.lean`'s `eq_of_ded_of_preResolved` is the matching fact, read in the
+   other direction.
+
+With those, a greedy scan never gets stuck: it pushes while `todo` is non-empty, applies a rule
+while one applies, and otherwise retires with the guard discharged — and `XScanStar.toPreStar` plus
+the chapter's termination says it stops. That is **existence** of a scan reaching a pre-resolved
+system, which is what the tool needs, and it is weaker and much more tractable than the
+leaf-by-leaf semantic completeness of §3f. Worth doing in that order: existence first, then the
+comparison with the full search.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `dff94ac` | 3 (separators) | **The retire guard decomposed.** `xPreResolved_append`: appending an item keeps pre-resolvedness exactly when its right-hand side is a variable and its covered variables are new. `xPreResolved_append_of_covered_empty` — free for every kind but a constraint. `xPreResolved_append_ded` — the constraint case asks the two local things, one given by no `Imitate`/`Project`/`Fail`, the other by no `Coalesce`. Both decidable. §3l has what remains, and notes that **existence** of a scan reaching a pre-resolved system is both what the tool needs and far more tractable than leaf-by-leaf completeness. |
 | `baa458a` | 3 (separators) | **`Discard` folded into a `Context-1` variant.** `Context-1` is `Context-2` plus the rule it derives, and `Discard` is the converse move, so `Decomp.block₁'` fuses a `Context-1` whose derived rule is already derivable with the `Discard` that would remove it: the same constraints, norms and equation, plus the equation recording the redundancy, and not the rule. `xDiscardStep_block₁` checks the fused block is what a `Discard` makes of `block₁`. **Clause (3) of §4.4 then has nothing left to require.** `Discard` itself stays, for rules that become redundant later. |
 | `d74666f` | 3 (separators) | **The phase, as the scan's own state.** `XScanRun` is the run with its `retire` guarded; `XScanRun.seenResolved` carries the invariant that what is behind the frontier is pre-resolved, and `XScanRun.preResolved` concludes that a scan which runs out has reached Definition 4.4 — **reached rather than checked**. `rewind` is deliberately not a move of `XScanRun`: a run of it is within a phase and a rewind is what ends one. Answers the user's "phases should emerge from this formalism". |
 | `ce7f461` | 3 (separators) | **The scan as a relation.** `XScanStep` with six moves; `XScanStep.sound` (each leaves the system alone or is a step of Table 4.1) and `XScanStar.toPreStar` (**a run of the scan is a run of the pre-resolution rules**), so §4.3's invariants and §4.4's termination apply to a scan unreproved. |
