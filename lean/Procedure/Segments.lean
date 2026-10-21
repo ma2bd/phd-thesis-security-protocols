@@ -489,6 +489,29 @@ end XSeg
 
 end Narrowing
 
+/-! ## The scan with a constraint in hand
+
+The state every one-position rule starts from. The constraint at the head of `fresh` is the
+principal item, and `flatten_inHand` puts it where the chapter's rules expect theirs: after the
+prefix they read their side conditions in, before everything else. So each one-position rule is the
+chapter's rule at that one split, and the *which-item* search is gone from all four.
+-/
+
+/-- **The scan with a constraint in hand**: the state every one-position rule starts from, the
+constraint at the head of `fresh` being the principal item none of them searches for. -/
+def inHand (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ) : XSeg S α ι :=
+  ⟨A, XItem.ded X t :: F, T⟩
+
+@[simp] theorem seen_inHand (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ) :
+    (inHand A F T X t).seen = A := rfl
+
+/-- **The system it carries**, with the constraint in hand where the chapter's rules expect their
+principal item: after the prefix, before everything else. -/
+@[simp] theorem flatten_inHand (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ) :
+    (inHand A F T X t).flatten = A ++ XItem.ded X t :: (F ++ T) := by
+  simp [inHand, XSeg.flatten]
+
+
 /-! ## `Coalesce`, one-directional
 
 `XStep.coalesce` is stated at **two** positions: it finds `ded X₁ t` and, somewhere after it,
@@ -514,7 +537,7 @@ variable [DecidableEq (Sigma α)]
 /-- **The scan in hand of a constraint whose partner it has already seen.** -/
 def coalesceFrom (A B F T : XSystem S α ι) {τ : S.Srt} (X₁ X₂ : α τ) (t : Val S α ι τ) :
     XSeg S α ι :=
-  ⟨A ++ XItem.ded X₁ t :: B, XItem.ded X₂ t :: F, T⟩
+  inHand (A ++ XItem.ded X₁ t :: B) F T X₂ t
 
 /-- **And after the step**: `seen` untouched, the constraint in hand replaced by the record of the
 recipe that resolves it, and the recipe substituted through what is still ahead. -/
@@ -548,7 +571,7 @@ theorem xStep_coalesceSeg (A B F T : XSystem S α ι) {τ : S.Srt} (X₁ X₂ : 
       oneSubst_of_ne X₂ (Term.var X₁) p.2 fun hc => hfree (by rw [← hc]; exact hp)
   have hfrom : (coalesceFrom A B F T X₁ X₂ t).flatten
       = A ++ XItem.ded X₁ t :: (B ++ XItem.ded X₂ t :: (F ++ T)) := by
-    simp [coalesceFrom, XSeg.flatten]
+    simp [coalesceFrom]
   have hto : (coalesceTo A B F T X₁ X₂ t).flatten
       = xSubstSo (oneSubst X₂ (Term.var X₁))
           (A ++ XItem.ded X₁ t :: (B ++ XItem.solSo X₂ (Term.var X₁) :: (F ++ T))) := by
@@ -561,5 +584,148 @@ theorem xStep_coalesceSeg (A B F T : XSystem S α ι) {τ : S.Srt} (X₁ X₂ : 
 end Sound
 
 end Coalesce
+
+/-! ## `Imitate`, with one position
+
+`XStep.imitate` has one position already — it acts on a single constraint. What the segmentation
+adds is that the position is not searched for: it is the head of `fresh`. And it says where the
+arguments the attacker must now build should go. The rule inserts them *at* the principal item's
+position, so in the segmentation they land at the head of what is **in hand**, not in `todo`: they
+are what the scan works on next. The chapter's depth-first order is thereby read off the state
+rather than imposed on derivations from outside.
+
+`Imitate` records a recipe and does nothing else, so by `flatten_substSoFresh_oneSubst` it never
+moves the frontier.
+-/
+
+section Imitate
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The scan after an `Imitate`**: `seen` untouched, the arguments the attacker must now build at
+the head of what is in hand, then the record of the recipe that resolves the constraint. -/
+def imitateTo (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) {f : S.Op} (hf : S.resSort f = τ)
+    (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) : XSeg S α ι :=
+  ⟨A,
+    xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
+      ((List.ofFn fun i => XItem.ded (Xs i) (ts i))
+        ++ XItem.solSo X (.app f hf fun i => .var (Xs i)) :: F),
+    xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i))) T⟩
+
+/-- **The step does not move the frontier.** -/
+@[simp] theorem seen_imitateTo (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) {f : S.Op}
+    (hf : S.resSort f = τ) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) :
+    (imitateTo A F T X hf Xs ts).seen = A := rfl
+
+section Sound
+
+variable [Kinds S]
+
+/-- **The one-position step is an `Imitate` step.** Its hypotheses are the rule's own — the head is
+public, the variables invented are fresh and distinct — plus the freshness that makes the recorded
+recipe the identity on `seen`, which `not_mem_xVars_of_ded_later` supplies for a well-formed
+system. -/
+theorem xStep_imitateSeg (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) {f : S.Op}
+    (hf : S.resSort f = τ) (hpub : Kinds.Pub f)
+    (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (A ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: (F ++ T)))
+    (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j)
+    (hfree : (⟨τ, X⟩ : Sigma α) ∉ xVars A) :
+    XStep (inHand A F T X (fun j => .app f hf fun i => ts i j)).flatten
+      (some (imitateTo A F T X hf Xs ts).flatten) := by
+  have hseen : xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i))) A = A :=
+    xSubstSo_eq_self_of_fix fun p hp =>
+      oneSubst_of_ne X _ p.2 fun hc => hfree (by rw [← hc]; exact hp)
+  have hto : (imitateTo A F T X hf Xs ts).flatten
+      = xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
+          (A ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i))
+            ++ XItem.solSo X (.app f hf fun i => .var (Xs i)) :: (F ++ T)) := by
+    simp only [imitateTo, XSeg.flatten]
+    conv_lhs => rw [← hseen]
+    simp [xSubstSo]
+  rw [flatten_inHand, hto]
+  exact XStep.imitate hf hpub Xs ts hXs hXsnd
+
+end Sound
+
+end Imitate
+
+/-! ## `Project`, with one position
+
+The rule that does all three things: it records a recipe for the constraint in hand, applies a
+first-order unifier `μ` to the whole system, and appends `μ`'s records past everything. In the
+segmentation the recipe and the unifier act on what is in hand and ahead, and the records go to
+`todo` — which is where appending past everything puts them.
+
+`Project` is the one pre-resolution rule that can move the frontier, because `μ` acts on values and
+its support is confined only to the variables of the two values it unifies (§3h of `PLAN-CH4.md`).
+So `flatten_projectTo` asks for two things, not one: that the recipe recorded is fresh for `seen`,
+and that the unifier moves nothing among `seen`'s values. Under both, the segmentation is a reading
+of the step and the frontier stays put.
+
+The rule's own thirteen premises are not restated. `xStep_projectSeg` transports instead: whoever
+has a `Project` step at the one split the scan allows gets a step to the segmented state. That is
+all soundness needs, and it keeps the one-position form from drifting out of step with the rule.
+-/
+
+section Project
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The scan after a `Project`**: the recipe recorded where the constraint stood, the unifier
+applied to what is in hand and to what is ahead, and the unifier's records appended past
+everything — so, in the segmentation, into `todo`. -/
+def projectTo (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (M : Term S α τ)
+    (μ : Subst S α α) (recs : XSystem S α ι) : XSeg S α ι :=
+  ⟨A,
+    xSubstFo μ (xSubstSo (oneSubst X M) (XItem.solSo X M :: F)),
+    xSubstFo μ (xSubstSo (oneSubst X M) T) ++ recs⟩
+
+/-- **The step does not move the frontier**, under the hypotheses of `flatten_projectTo`. -/
+@[simp] theorem seen_projectTo (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (M : Term S α τ)
+    (μ : Subst S α α) (recs : XSystem S α ι) : (projectTo A F T X M μ recs).seen = A := rfl
+
+/-- **The segmented state flattens to the rule's own result.** Two hypotheses, one per substitution
+the rule makes: the recipe recorded is fresh for `seen`, and the unifier moves nothing among
+`seen`'s values. The first `not_mem_xVars_of_ded_later` supplies for a well-formed system; the
+second is a genuine condition on the step, and the reason `Project` is the rule that rewinds. -/
+theorem flatten_projectTo (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (M : Term S α τ)
+    (μ : Subst S α α) (recs : XSystem S α ι) (hso : (⟨τ, X⟩ : Sigma α) ∉ xVars A)
+    (hfo : ∀ p ∈ xValVars A, μ p.1 p.2 = Term.var p.2) :
+    (projectTo A F T X M μ recs).flatten
+      = xSubstFo μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: (F ++ T))) ++ recs := by
+  have hsso : xSubstSo (oneSubst X M) A = A :=
+    xSubstSo_eq_self_of_fix fun p hp =>
+      oneSubst_of_ne X M p.2 fun hc => hso (by rw [← hc]; exact hp)
+  have hsfo : xSubstFo μ A = A := xSubstFo_eq_self_of_fix hfo
+  have hA : xSubstFo μ (xSubstSo (oneSubst X M) A) = A := by rw [hsso, hsfo]
+  simp only [projectTo, XSeg.flatten]
+  conv_lhs => rw [← hA]
+  simp [xSubstSo, xSubstFo]
+
+section Sound
+
+variable [Kinds S]
+
+/-- **A `Project` step at the one split the scan allows is a step to the segmented state.** The
+rule's premises travel in `hstep` rather than being restated, so this cannot fall out of step with
+`XStep.project`. -/
+theorem xStep_projectSeg (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ)
+    (M : Term S α τ) (μ : Subst S α α) (recs : XSystem S α ι)
+    (hso : (⟨τ, X⟩ : Sigma α) ∉ xVars A)
+    (hfo : ∀ p ∈ xValVars A, μ p.1 p.2 = Term.var p.2)
+    (hstep : XStep (inHand A F T X t).flatten
+      (some (xSubstFo μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: (F ++ T))) ++ recs))) :
+    XStep (inHand A F T X t).flatten (some (projectTo A F T X M μ recs).flatten) := by
+  rw [flatten_projectTo A F T X M μ recs hso hfo]
+  exact hstep
+
+end Sound
+
+end Project
 
 end Procedure
