@@ -11458,10 +11458,31 @@ What the first file establishes, all proved:
   is already proved — which is the measurement that says the design is affordable: the arity
   readings were *already* local to the prefix, and the frontier only names where the prefix ends.
 
+**And the rules already never read ahead of the scan**, which is the second measurement the design
+needed and the better of the two. Across the ten rules there are **eleven** side conditions scoped
+to the prefix — `XRecipeOpen Γ₁ _`, `xCovered Γ₁`, `XRule Γ₁ _ _` — and **not one** scoped to the
+suffix `Γ₂`. It is definitional rather than a theorem: `XRecipeOpen Γ M` is
+`RecipeIn (xPars Γ ∪ xDed Γ) M`, a predicate on `Γ` alone. And the reason is the chapter's own arity
+discipline — a constraint of arity `k` is met only by a recipe over the first `k` parameters, hence
+only by a rule standing before it — which is why `Fail` can conclude from the prefix at all.
+
+So `Γ₁` *is* the `done` segment at the point of a step, and the triplet turns an existential into a
+field. What the scan needs beyond that is that the prefix's verdicts survive the frontier moving,
+which is `xRecipeOpen_flatten_of_done` and `xRecipeOpen_flatten_of_work`.
+
 What remains: the rules restricted per segment, `Discard` folded into a `Context-1` variant, and the
 theorem that a scan's phases are the chapter's phases. Those touch `Procedure/`'s 57k lines, and
 nothing above commits to them — `XSeg` is beside the flat `XSystem`, not in place of it, so the
 design can be tried at the examples before anything is migrated.
+
+**One design question the measurement raises, to settle before writing the rules.** `Coalesce` is
+stated over *three* sub-lists, `Γ₁ ++ ded X₁ t :: Γ₂ ++ ded X₂ t :: Γ₃`: it relates two constraints.
+If both had to lie in `work`, the segmented rule would be *incomplete*, because one of the pair may
+already be behind the frontier — `done` holding pre-resolved constraints does not stop a later one
+from coalescing with an earlier one. So the discipline cannot be "the rule reads `work` only". It is:
+the item a rule **consumes or rewrites** lies in `work` (for `Discard`, in `done`), while the data it
+**reads** may lie anywhere at or before the frontier. That is exactly the prefix-scoping the
+measurement found, and it is the form the segmented rules should take.
 
 ### 4 · `Ψ` write-only, and a fallible logging monad
 

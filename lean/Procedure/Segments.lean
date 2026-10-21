@@ -159,6 +159,40 @@ theorem dedLevel_flatten_of_mem_work (s : XSeg S α ι) (p : Sigma α) (h : p �
   rw [flatten]
   exact dedLevel_append_of_mem (s.done ++ s.work) s.todo p hmem
 
+/-! ### A recipe legal at the frontier stays legal
+
+The rules' side conditions are scoped to the **prefix** and never to the suffix: across the ten
+rules there are eleven conditions of the form `XRecipeOpen Γ₁ _`, `xCovered Γ₁` or `XRule Γ₁ _ _`
+and **not one** mentioning `Γ₂`. That is definitional rather than a theorem — `XRecipeOpen Γ M` is
+`RecipeIn (xPars Γ ∪ xDed Γ) M`, a predicate on `Γ` alone — and it is the chapter's arity discipline
+doing the work: a constraint of arity `k` can only be met by a recipe over the first `k` parameters,
+so by a rule standing before it. `Fail` can therefore conclude from the prefix alone.
+
+What is left to prove is the consequence the scan needs: what the prefix established stays
+established as the frontier advances.
+-/
+
+section Recipes
+
+variable [Kinds S]
+
+theorem xRecipeOpen_flatten_of_done {s : XSeg S α ι} {τ : S.Srt} {M : Term S α τ}
+    (h : XRecipeOpen s.done M) : XRecipeOpen s.flatten M := by
+  refine RecipeIn.mono (fun p hp => ?_) h
+  rcases hp with hp | hp
+  · exact Or.inl (by rw [flatten, xPars_append, xPars_append]; exact Or.inl (Or.inl hp))
+  · exact Or.inr (by rw [flatten, xDed_append, xDed_append]; exact Or.inl (Or.inl hp))
+
+/-- **And one legal in hand likewise.** -/
+theorem xRecipeOpen_flatten_of_work {s : XSeg S α ι} {τ : S.Srt} {M : Term S α τ}
+    (h : XRecipeOpen (s.done ++ s.work) M) : XRecipeOpen s.flatten M := by
+  refine RecipeIn.mono (fun p hp => ?_) h
+  rcases hp with hp | hp
+  · exact Or.inl (by rw [flatten, xPars_append]; exact Or.inl hp)
+  · exact Or.inr (by rw [flatten, xDed_append]; exact Or.inl hp)
+
+end Recipes
+
 end Levels
 
 end XSeg
