@@ -728,4 +728,107 @@ end Sound
 
 end Project
 
+/-! ## The scan
+
+The algorithm, as a relation on segmentations. Six moves: three that change only the scan's
+position, and three that change the system — each at the one position the scan allows, the
+constraint in hand.
+
+What the relation is **not** is a restatement of Table 4.1. The three rules carry their own
+premises, but `project` carries them as a single `XStep` hypothesis rather than as thirteen
+restated ones, so the one-position form cannot drift out of step with the rule it restricts. And the
+*which-item* choice is absent from all three by construction: there is no split to quantify over,
+because the state says where the scan is.
+
+`XScanStep.sound` is what makes this usable: every move either leaves the system alone — the three
+bookkeeping ones — or is a step of Table 4.1 on the flattening. So `XScanStar.toPreStar` says a run
+of the scan **is** a run of the pre-resolution rules, and everything §4.3 and §4.4 prove about such
+a run applies to a scan without being reproved. Completeness is the converse and is not here; §3f of
+`PLAN-CH4.md` fixes its statement, which is semantic.
+-/
+
+section Scan
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **One move of the scan.** `push`, `retire` and `rewind` move the frontiers and leave the system
+alone; `coalesce`, `imitate` and `project` act on the constraint in hand; `fail` is the verdict that
+the system has no solution. -/
+inductive XScanStep : XSeg S α ι → Option (XSeg S α ι) → Prop
+  | /-- Take the next unreached item in hand. -/
+    push {s t : XSeg S α ι} (h : XSeg.push s = some t) : XScanStep s (some t)
+  | /-- Put the item in hand behind the frontier, every instance reading it having been
+    considered. -/
+    retire {s t : XSeg S α ι} (h : XSeg.retire s = some t) : XScanStep s (some t)
+  | /-- Bring the frontier back, after a rule has changed something behind it. -/
+    rewind (k : ℕ) (s : XSeg S α ι) : XScanStep s (some (XSeg.rewind k s))
+  | /-- **`Coalesce`**, one-directional: the constraint in hand is resolved to a partner behind the
+    frontier. -/
+    coalesce {A B F T : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+      (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
+      (hfree : (⟨τ, X₂⟩ : Sigma α) ∉ xVars (A ++ XItem.ded X₁ t :: B)) :
+      XScanStep (coalesceFrom A B F T X₁ X₂ t) (some (coalesceTo A B F T X₁ X₂ t))
+  | /-- **`Imitate`**: the attacker applies a public symbol, and the arguments it must now build go
+    to the head of what is in hand. -/
+    imitate {A F T : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} (hf : S.resSort f = τ)
+      (hpub : Kinds.Pub f) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+      (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+      (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+        xVars (A ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: (F ++ T)))
+      (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j)
+      (hfree : (⟨τ, X⟩ : Sigma α) ∉ xVars A) :
+      XScanStep (inHand A F T X (fun j => .app f hf fun i => ts i j))
+        (some (imitateTo A F T X hf Xs ts))
+  | /-- **`Project`**: an environment rule meets the constraint in hand. The rule's own premises
+    travel in `h`; `hso` and `hfo` are what the segmentation adds, one per substitution the rule
+    makes. -/
+    project {A F T : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ}
+      {μ : Subst S α α} {recs : XSystem S α ι} (hso : (⟨τ, X⟩ : Sigma α) ∉ xVars A)
+      (hfo : ∀ p ∈ xValVars A, μ p.1 p.2 = Term.var p.2)
+      (h : XStep (inHand A F T X t).flatten
+        (some (xSubstFo μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: (F ++ T))) ++ recs))) :
+      XScanStep (inHand A F T X t) (some (projectTo A F T X M μ recs))
+  | /-- **`Fail`**: the system has no solution, and the scan stops. -/
+    fail {s : XSeg S α ι} (h : XStep s.flatten none) : XScanStep s none
+
+/-- **Every move is sound**: the three bookkeeping moves leave the system alone, and the three rules
+are steps of Table 4.1 on the flattening. -/
+theorem XScanStep.sound {s t : XSeg S α ι} (h : XScanStep s (some t)) :
+    t.flatten = s.flatten ∨ XStep s.flatten (some t.flatten) := by
+  cases h with
+  | push h => exact Or.inl (XSeg.flatten_push h)
+  | retire h => exact Or.inl (XSeg.flatten_retire h)
+  | rewind k s => exact Or.inl (XSeg.flatten_rewind k s)
+  | coalesce hne hfree => exact Or.inr (xStep_coalesceSeg _ _ _ _ _ _ _ hne hfree)
+  | imitate hf hpub Xs ts hXs hXsnd hfree =>
+      exact Or.inr (xStep_imitateSeg _ _ _ _ hf hpub Xs ts hXs hXsnd hfree)
+  | project hso hfo hst => exact Or.inr (xStep_projectSeg _ _ _ _ _ _ _ _ hso hfo hst)
+
+/-- **And a `fail` is the rule's own `Fail`.** -/
+theorem XScanStep.sound_none {s : XSeg S α ι} (h : XScanStep s none) : XStep s.flatten none := by
+  cases h with
+  | fail h => exact h
+
+/-- **A run of the scan.** -/
+inductive XScanStar : XSeg S α ι → XSeg S α ι → Prop
+  | /-- The empty run. -/
+    refl (s : XSeg S α ι) : XScanStar s s
+  | /-- One move more, at the run's end. -/
+    tail {s u v : XSeg S α ι} (h : XScanStar s u) (hstep : XScanStep u (some v)) : XScanStar s v
+
+/-- **A run of the scan is a run of the pre-resolution rules.** So everything §4.3 and §4.4 prove
+about such a run — the invariants, the measure, the termination — applies to a scan, without being
+reproved for it. This is the whole point of keeping the scan's moves sound into `XStep` rather than
+giving the segmented rules a semantics of their own. -/
+theorem XScanStar.toPreStar {s t : XSeg S α ι} (h : XScanStar s t) :
+    XPreStar s.flatten t.flatten := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ hstep ih =>
+    rcases hstep.sound with heq | hst
+    · rw [heq]; exact ih
+    · exact ih.tail hst
+
+end Scan
+
 end Procedure
