@@ -38,8 +38,8 @@ structure Signature where
   is all the development ever needs of that assumption — much less than §3.1.1 grants — and it is a
   field rather than a hypothesis because a rule cannot name what a hypothesis chooses: a rule free
   to pick its own closed public recipe each time would branch infinitely. Publicness is *not*
-  required here: it is a `Kinds` matter, and the signature of Proposition 3.21 has no public
-  constant at all. -/
+  required here: it is a `Kinds` matter, and the signature of `prop:3sat` has no public constant at
+  all. -/
   cst : Srt → Op
   /-- `c_τ` is a constant. -/
   cst_arity : ∀ τ : Srt, arity (cst τ) = 0

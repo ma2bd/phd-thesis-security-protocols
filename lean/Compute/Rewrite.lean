@@ -16,16 +16,17 @@ Three steps, each with the statement that ties it to `Preliminaires.Step`:
 * `rootStep?` applies the first rule of the list that matches at the root;
 * `step?` rewrites innermost-first — an argument if one can be rewritten, the root otherwise — and
   returns `none` exactly on the terms the relation calls `Normal`;
-* `normalise` iterates `step?` to a normal form, by well-founded recursion on Proposition 2.8's
-  measure `μ` under the subterm property, and `conv_iff_normalise_eq` reads two normal forms as a
-  decision of `Conv`.
+* `normalise` iterates `step?` to a normal form, by well-founded recursion on
+  `prop:term_theorie_st`'s measure `μ` under the subterm property, and `conv_iff_normalise_eq` reads
+  two normal forms as a decision of `Conv`.
 
 The subterm property is the one hypothesis the normaliser carries, and it is exactly what the
-chapter's class gives: Definition 2.2 asks every right-hand side to be a proper subterm of its
-left-hand side, Proposition 2.8 (`terminating_of_subtermProperty`) is that such a system terminates
-— every step lowers `μ`, the number of positions carrying a reducible subterm (`mu_lt_of_step`) —
-and a tool decides the property on its input (`subtermPropertyTest`). So the oracle is **total**,
-with no fuel anywhere, and the only hypothesis left for its *correctness* is confluence.
+chapter's class gives: `def:theorie_st` asks every right-hand side to be a proper subterm of its
+left-hand side, `prop:term_theorie_st` (`terminating_of_subtermProperty`) is that such a system
+terminates — every step lowers `μ`, the number of positions carrying a reducible subterm
+(`mu_lt_of_step`) — and a tool decides the property on its input (`subtermPropertyTest`). So the
+oracle is **total**, with no fuel anywhere, and the only hypothesis left for its *correctness* is
+confluence.
 -/
 
 namespace Compute
@@ -186,9 +187,9 @@ theorem step?_eq_none {R : RuleList S α} : ∀ {τ : S.Srt} {t : Term S α τ},
 
 /-! ## Normalisation
 
-Under the subterm property every step lowers Proposition 2.8's measure `μ`, so normalisation is a
-well-founded recursion on it and needs no fuel. The property is a hypothesis of the function — a
-proof, erased at run time — and `normalise.induct` is the induction every statement about the
+Under the subterm property every step lowers `prop:term_theorie_st`'s measure `μ`, so normalisation
+is a well-founded recursion on it and needs no fuel. The property is a hypothesis of the function —
+a proof, erased at run time — and `normalise.induct` is the induction every statement about the
 function uses.
 -/
 

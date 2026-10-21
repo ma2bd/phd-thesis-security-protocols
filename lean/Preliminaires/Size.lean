@@ -4,10 +4,10 @@ import Mathlib.Data.Finset.Card
 import Mathlib.Data.Finset.Union
 
 /-!
-# Size, variables, and the measure behind the corrected Proposition 2.6
+# Size, variables, and the measure behind the corrected `prop:syst_canoniques`
 
-The corrected proof of Proposition 2.6 needs strict encompassment to be well founded.
-Instead of developing that order abstractly, we exhibit the standard measure directly:
+The corrected proof of `prop:syst_canoniques` needs strict encompassment to be well founded. Instead
+of developing that order abstractly, we exhibit the standard measure directly:
 
   `measure t = size t * size t + (size t - numVars t)`
 

@@ -3,23 +3,23 @@ import Specification.Processes
 /-!
 # Configurations and the small-step semantics (§3.1.2 and §3.1.4)
 
-Tables 3.1 and 3.2 of the thesis are *one* relation here: `Transition` is stated for
-`ι`-indexed values, so `ι = Unit` is Table 3.1 and `ι = Bool` Table 3.2. The rules (comm),
-(test-1) and (test-2) use `Val.Eqv` and `Val.Neqv`, which are `=_E` and `≠_E` when there is
-one component and the double `=_E` and `≠_E` of §3.1.4 when there are two. The conservativity
-of the extension (§3.1.4: a single configuration steps in Table 3.2 exactly as in Table 3.1)
-is `Transition.map` below, applied to the two projections.
+`tab:sem` and `tab:ex_session` of the thesis are *one* relation here: `Transition` is stated for
+`ι`-indexed values, so `ι = Unit` is `tab:sem` and `ι = Bool` `tab:ex_session`. The rules (comm),
+(test-1) and (test-2) use `Val.Eqv` and `Val.Neqv`, which are `=_E` and `≠_E` when there is one
+component and the double `=_E` and `≠_E` of §3.1.4 when there are two. The conservativity of the
+extension (§3.1.4: a single configuration steps in `tab:ex_session` exactly as in `tab:sem`) is
+`Transition.map` below, applied to the two projections.
 
-Table 3.3 becomes `Diverges`. Divergence needs two components that disagree, so it is
-impossible as soon as `ι` is a subsingleton (`not_diverges`): the single semantics of
-Table 3.1 never diverges, as the thesis notes.
+`tab:ex_primitives1` becomes `Diverges`. Divergence needs two components that disagree, so it is
+impossible as soon as `ι` is a subsingleton (`not_diverges`): the single semantics of `tab:sem`
+never diverges, as the thesis notes.
 
 **Names.** A double configuration of §3.1.4 restricts a finite set of *double* names, which
-the thesis requires to be a partial injection so that `fst` and `snd` of that set make sense.
-Here each component carries its own finite set of names (`names : ι → Finset S.Op`) and a
-projection just reads off a component, so the pairing — the only thing the injectivity
-condition is used for — is not needed. The rule (new) picks a name fresh for *every*
-component and adds it to all of them, as (new) of Table 3.2 does.
+the thesis requires to be a partial injection so that `fst` and `snd` of that set make sense. Here
+each component carries its own finite set of names (`names : ι → Finset S.Op`) and a projection just
+reads off a component, so the pairing — the only thing the injectivity condition is used for — is
+not needed. The rule (new) picks a name fresh for *every* component and adds it to all of them, as
+(new) of `tab:ex_session` does.
 -/
 
 namespace Specification
@@ -30,8 +30,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι ι' ι'' : Type}
 
 /-! ## Configurations -/
 
-/-- A pre-configuration `𝒦 = ℰ; 𝒫e; 𝒫a` (Definition 3.1): the restricted names, the
-processes currently running, and the processes waiting for the next phase. -/
+/-- A pre-configuration `𝒦 = ℰ; 𝒫e; 𝒫a` (`def:config`): the restricted names, the processes
+currently running, and the processes waiting for the next phase. -/
 structure PreConfig (S : Signature) (α : S.Srt → Type) (ι : Type) where
   /-- The restricted names `ℰ`, one finite set per component. -/
   names : ι → Finset S.Op
@@ -155,8 +155,8 @@ section Closed
 
 variable [DecidableEq (Sigma α)]
 
-/-- A *configuration* (Definition 3.1): the processes are closed and their names are among
-the restricted ones. -/
+/-- A *configuration* (`def:config`): the processes are closed and their names are among the
+restricted ones. -/
 structure WellFormed (K : PreConfig S α ι) : Prop where
   /-- The running processes are closed. -/
   running_closed : ∀ P ∈ K.running, P.Closed
@@ -194,11 +194,11 @@ theorem cons_swap₂ (B A₁ A₂ : Proc S α ι) (cs : Multiset (Proc S α ι))
     B ::ₘ A₁ ::ₘ A₂ ::ₘ cs = A₁ ::ₘ A₂ ::ₘ B ::ₘ cs :=
   (Multiset.cons_swap B A₁ _).trans (congrArg (Multiset.cons A₁) (Multiset.cons_swap B A₂ cs))
 
-/-! ## Divergence (Table 3.3) -/
+/-! ## Divergence (`tab:ex_primitives1`) -/
 
-/-- The divergent double configurations of Table 3.3: a communication or a test whose
-components disagree on the equality of the two values. With one component this is
-impossible (`not_diverges`). -/
+/-- The divergent double configurations of `tab:ex_primitives1`: a communication or a test whose
+components disagree on the equality of the two values. With one component this is impossible
+(`not_diverges`). -/
 inductive Diverges (E : Rules S α) : PreConfig S α ι → Prop
   | /-- (div-comm): the channels of a possible communication disagree. -/
     comm {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {τ υ : S.Srt}
@@ -210,8 +210,8 @@ inductive Diverges (E : Rules S α) : PreConfig S α ι → Prop
       {u v : Val S α ι τ} {P Q : Proc S α ι} (h : Val.Div E u v) :
       Diverges E ⟨N, .ite u v P Q ::ₘ Pe, Pa⟩
 
-/-- Divergence needs two components that disagree, so the single semantics of Table 3.1
-never diverges. -/
+/-- Divergence needs two components that disagree, so the single semantics of `tab:sem` never
+diverges. -/
 theorem not_diverges [Subsingleton ι] {E : Rules S α} (K : PreConfig S α ι) :
     ¬ Diverges E K := by
   intro h
@@ -219,14 +219,14 @@ theorem not_diverges [Subsingleton ι] {E : Rules S α} (K : PreConfig S α ι) 
   | comm h => exact Val.not_div _ _ h
   | test h => exact Val.not_div _ _ h
 
-/-! ## Transitions (Tables 3.1 and 3.2) -/
+/-! ## Transitions (`tab:sem` and `tab:ex_session`) -/
 
 section Transition
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
 
-/-- The small-step transition relation of Table 3.1 (`ι = Unit`) and of Table 3.2
-(`ι = Bool`). -/
+/-- The small-step transition relation of `tab:sem` (`ι = Unit`) and of `tab:ex_session` (`ι =
+Bool`). -/
 inductive Transition (E : Rules S α) : PreConfig S α ι → PreConfig S α ι → Prop
   | /-- (nil): a process terminates. -/
     nil {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} :
@@ -272,9 +272,9 @@ abbrev Transitions (E : Rules S α) : PreConfig S α ι → PreConfig S α ι �
 def DivergesStar (E : Rules S α) (K : PreConfig S α ι) : Prop :=
   ∃ K', Transitions E K K' ∧ Diverges E K'
 
-/-- **Transitions survive reindexing**, and in particular projection: this is the
-conservativity of Table 3.2 over Table 3.1 announced in §3.1.4. The rules (comm), (test-1)
-and (test-2) survive because `Val.Eqv` and `Val.Neqv` are conditions on *every* component. -/
+/-- **Transitions survive reindexing**, and in particular projection: this is the conservativity of
+`tab:ex_session` over `tab:sem` announced in §3.1.4. The rules (comm), (test-1) and (test-2) survive
+because `Val.Eqv` and `Val.Neqv` are conditions on *every* component. -/
 theorem Transition.map {E : Rules S α} {K K' : PreConfig S α ι} (h : Transition E K K')
     (f : ι' → ι) : Transition E (K.map f) (K'.map f) := by
   induction h with
@@ -527,7 +527,7 @@ theorem transitions_unwrap_wait {E : Rules S α} (N : ι → Finset S.Op)
     · have := ih (Q ::ₘ Pa)
       rwa [show Qs + (Q ::ₘ Pa) = Q ::ₘ Qs + Pa from by simp [Multiset.add_cons]] at this
 
-/-! ## Closedness is preserved (the first half of Definition 3.1) -/
+/-! ## Closedness is preserved (the first half of `def:config`) -/
 
 /-- Every process of the configuration is closed. -/
 def PreConfig.AllClosed (K : PreConfig S α ι) : Prop :=
@@ -594,9 +594,9 @@ theorem Transition.allClosed {E : Rules S α} {K K' : PreConfig S α ι}
 def PreConfig.AllNamesIn (K : PreConfig S α ι) : Prop :=
   (∀ P ∈ K.running, P.NamesIn K.names) ∧ ∀ P ∈ K.waiting, P.NamesIn K.names
 
-/-- **The semantics keeps the names restricted.** This is the other half of Definition 3.1:
-the rule (comm) substitutes a value whose names are already restricted, and (new) adds its
-name to the restricted ones. -/
+/-- **The semantics keeps the names restricted.** This is the other half of `def:config`: the rule
+(comm) substitutes a value whose names are already restricted, and (new) adds its name to the
+restricted ones. -/
 theorem Transition.allNamesIn {E : Rules S α} {K K' : PreConfig S α ι}
     (h : Transition E K K') (hK : K.AllNamesIn) : K'.AllNamesIn := by
   obtain ⟨hrun, hwait⟩ := hK
@@ -656,7 +656,7 @@ theorem Transition.allNamesIn {E : Rules S α} {K K' : PreConfig S α ι}
     · exact hwait R hR
   | @next N Pe Pa hPa => exact ⟨hwait, by simp⟩
 
-/-- **Definition 3.1 is preserved by the semantics**, both halves together. -/
+/-- **`def:config` is preserved by the semantics**, both halves together. -/
 theorem Transition.wellFormed {E : Rules S α} {K K' : PreConfig S α ι}
     (h : Transition E K K') (hK : K.WellFormed) : K'.WellFormed := by
   have hcl := h.allClosed ⟨hK.running_closed, hK.waiting_closed⟩

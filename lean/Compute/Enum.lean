@@ -516,9 +516,9 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 the enumeration lists it (`exists_context_data_canon`), the unifier §2.2's algorithm computes
 (`exists_unify_context_fix`), and the block at the **end of the constraint's arity zone**, where the
 enumerator takes its cuts: the construction's step, which puts the block immediately before the
-constraint it works at, is moved there with everything it proves of its target
-(`XContext₂Prem.move` and the readings that move with the block). Together these are the three
-choices those rules leave free — so the step is one the enumerator makes. -/
+constraint it works at, is moved there with everything it proves of its target (`XContext₂Prem.move`
+and the readings that move with the block). Together these are the three choices those rules leave
+free — so the step is one the enumerator makes. -/
 theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i₀ : ι)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hRR₀ : R = renClosureInj R₀.toRules)
@@ -977,7 +977,7 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
 
 end ContextPhase
 
-/-! ## Proposition 4.30 at the enumerators' data
+/-! ## `prop:completude` at the enumerators' data
 
 The re-run's conclusion: an initial system with a solution admits a **resolved** system reachable
 from it by a standard derivation **the enumerators make**. Every
@@ -993,10 +993,10 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι] [Inhabited ι]
   [∀ τ : S.Srt, Infinite (α τ)] [Fresh S α] {E : Rules S α} {θ : Subst S α α}
 
-/-- **Proposition 4.30 with the derivation enumerable**: the same statement as
+/-- **`prop:completude` with the derivation enumerable**: the same statement as
 `exists_resolved_of_initial_renClosureInj`, with `XStdEnum` beside `XStdStar` — the derivation is
-one the enumerators produce. The `Context` branch is `xContextPhase_covered` and
-everything else `xStdSpec_enum`. -/
+one the enumerators produce. The `Context` branch is `xContextPhase_covered` and everything else
+`xStdSpec_enum`. -/
 theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem S α ι}
     {W : ∀ τ : S.Srt, α τ → α τ}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
@@ -1024,7 +1024,7 @@ theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem
           hemptyΘ)
   exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink, hinvΛ⟩
 
-/-- **And the leaf is one the input's own solution solves** (Definition 4.3, clause (vi)
+/-- **And the leaf is one the input's own solution solves** (`def:solutions_sce`, clause (vi)
 included): the solution's recipes, read at the encoded system's two names, solve the resolved leaf
 the enumerators reach, on every second-order variable the encoded system introduces. This is the
 form the inclusion verdict of §4.4's equivalence criterion reads completeness in. -/

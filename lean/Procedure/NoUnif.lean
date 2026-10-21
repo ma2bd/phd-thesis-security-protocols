@@ -525,9 +525,9 @@ theorem not_mem_ded_coalesce {Δ₁ Δ₂ Δ₃ : XSystem S α ι} {τ : S.Srt} 
         · exact absurd heq (by simp)
         · exact hB (List.mem_map.mpr ⟨_, hd', rfl⟩)
 
-/-- **The record such a step applies satisfies Lemma 4.17(3)'s second condition**, which is what
-bounds the arity of what it puts at a constraint by that constraint's own. Each rule has it
-already; collecting them here is what makes `ar(Yρ) ≤ ar(Y)` available along a whole run. -/
+/-- **The record such a step applies satisfies `lem:ordering`(3)'s second condition**, which is what
+bounds the arity of what it puts at a constraint by that constraint's own. Each rule has it already;
+collecting them here is what makes `ar(Yρ) ≤ ar(Y)` available along a whole run. -/
 theorem XNoUnifStep.recordOk {Δ Θ : XSystem S α ι} {ρ' : Subst S α α} (hwf : XSysWF Δ)
     (h : XNoUnifStep Δ ρ' Θ) : XRecordOk Δ Θ ρ' := by
   cases h with
@@ -1130,10 +1130,10 @@ end DedOrder
 
 The induction carries all five at once, so they are one structure. Its last three fields are
 `lem:preres_nounif`'s (iv) taken apart: `𝒞₀ρ` is pre-resolved, `𝒞₁'` meets the start's variables
-only inside `𝒞₁`, and `𝒞₁'` avoids the image of what lies outside `𝒞₁`. The third is the clause
-that makes the induction go through at `Coalesce`, whose record is **not** injective — it sends one
-constraint variable to another that is already there — and the clause is what says the one it
-moves was in `𝒞₁` to begin with.
+only inside `𝒞₁`, and `𝒞₁'` avoids the image of what lies outside `𝒞₁`. The third is the clause that
+makes the induction go through at `Coalesce`, whose record is **not** injective — it sends one
+constraint variable to another that is already there — and the clause is what says the one it moves
+was in `𝒞₁` to begin with.
 -/
 
 section NoUnifOk
@@ -1162,9 +1162,9 @@ structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α
   variable. -/
   pre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →
     (⟨τ, X⟩ : Sigma α) ∉ V' → ∃ x : α τ, t = fun _ => Term.var x
-  /-- **(iv)**, first part again, the other half of Definition 4.4: two distinct constraints
-  outside `V'` do not ask for the same value. This is the half `Coalesce` needs — it is what says
-  the constraint that rule resolves was in `𝒞₁` to begin with. -/
+  /-- **(iv)**, first part again, the other half of `def:syst_particuliers`: two distinct
+  constraints outside `V'` do not ask for the same value. This is the half `Coalesce` needs — it is
+  what says the constraint that rule resolves was in `𝒞₁` to begin with. -/
   nodup : ∀ (τ : S.Srt) (X X' : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →
     XItem.ded X' t ∈ Δ → (⟨τ, X⟩ : Sigma α) ∉ V' → (⟨τ, X'⟩ : Sigma α) ∉ V' → X = X'
   /-- **(iv)**, second part: `V'` meets the start's variables only inside `V`. -/
@@ -1922,9 +1922,9 @@ theorem XNoUnifOk.stepCoalesceNew [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
 **no unifier** applies a single second-order record, and that record is a renaming away from the
 constraints that were not pre-resolved to begin with.
 
-The hypotheses are Definition 4.4's two halves read at `𝒞₀` — the thesis' "`𝒞 = 𝒞₀ ⊎ 𝒞₁` pour un
-certain ensemble pré-résolu `𝒞₀`", with `V` naming `var²(𝒞₁)` — and well-formedness, which the
-`Coalesce` case needs and which §4.1 gives for free along a derivation. -/
+The hypotheses are `def:syst_particuliers`'s two halves read at `𝒞₀` — the thesis' "`𝒞 = 𝒞₀ ⊎ 𝒞₁`
+pour un certain ensemble pré-résolu `𝒞₀`", with `V` naming `var²(𝒞₁)` — and well-formedness, which
+the `Coalesce` case needs and which §4.1 gives for free along a derivation. -/
 theorem exists_noUnifOk [Kinds S] [Nonempty ι] {V : Set (Sigma α)}
     {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
     (hwf : XSysWF Γ) (hrun : XNoUnifStar Γ ρ Δ)
@@ -1952,8 +1952,8 @@ theorem exists_noUnifOk [Kinds S] [Nonempty ι] {V : Set (Sigma α)}
 
 /-- **And the hypotheses it asks for are the old system's**, read through the step's own reading of
 its constraints: a constraint of the step's target outside `𝒞₁` is a constraint of the system the
-step started from (`hded0`, one of the five readings), so Definition 4.4's two halves travel from
-there. This is what discharges the endgame cases' `hok` where they are applied. -/
+step started from (`hded0`, one of the five readings), so `def:syst_particuliers`'s two halves
+travel from there. This is what discharges the endgame cases' `hok` where they are applied. -/
 theorem exists_noUnifOk_of_step [Kinds S] [Nonempty ι] {V : Set (Sigma α)}
     {Γ₀ Λ Δ : XSystem S α ι} {ρ₀ : Subst S α α}
     (hwfΛ : XSysWF Λ) (hrun : XNoUnifStar Λ ρ₀ Δ)
@@ -2037,13 +2037,13 @@ section NoUnifData
 
 variable [DecidableEq (Sigma α)]
 
-/-- **The endgame's data, got in one call from the branch the cascade reaches.** In the branch
-where the fifth component has not moved, the phase of pre-resolution rules **is** a unification-free
-run (`exists_noUnifStar_of_preStar`), it carries `lem:preres_nounif`'s conclusions
-(`exists_noUnifOk_of_step`, whose two halves of Definition 4.4 come from the pre-resolvedness of
-the system the step started from), and its record is an invertible renaming agreeing with it
-(`exists_ren_of_noUnifOk`). Each case of `lem:term_princ` needs all four, and needs them only in
-that branch. -/
+/-- **The endgame's data, got in one call from the branch the cascade reaches.** In the branch where
+the fifth component has not moved, the phase of pre-resolution rules **is** a unification-free run
+(`exists_noUnifStar_of_preStar`), it carries `lem:preres_nounif`'s conclusions
+(`exists_noUnifOk_of_step`, whose two halves of `def:syst_particuliers` come from the
+pre-resolvedness of the system the step started from), and its record is an invertible renaming
+agreeing with it (`exists_ren_of_noUnifOk`). Each case of `lem:term_princ` needs all four, and needs
+them only in that branch. -/
 theorem exists_noUnif_data [Kinds S] [Nonempty ι] [Subsingleton ι] {V : Set (Sigma α)}
     {Γ₀ Λ Δ : XSystem S α ι} (i : ι) (hwfΛ : XSysWF Λ) (hphase : XPreStar Λ Δ)
     (hnres : xNres Δ = xNres Λ)
@@ -4331,8 +4331,8 @@ theorem lev_of_arity_eq_relate [Kinds S] [Fintype ι] {Γ Δ Δ' : XSystem S α 
 
 /-- **`lem:term_princ`'s `Relate` case** (procedure.tex:6982–7040): either the measure drops across
 the step and its priority phase, or the system the phase first makes pre-resolved is **subsumed** by
-the one the step started from — which the stopping condition of a standard derivation forbids, so
-in a standard derivation the measure drops.
+the one the step started from — which the stopping condition of a standard derivation forbids, so in
+a standard derivation the measure drops.
 
 The seven components, in order: the first five are the step's own bundle composed with the tail's
 (`xTermPreStep_relate`, `xTermPreStep_of_prioStar`), the sixth is `xQadd_le_relate`, and the seventh
@@ -4953,9 +4953,9 @@ theorem exists_xRule_of_prioStar (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α 
 
 /-- **A pre-resolution step maps the frame list**: the parameters, the rules and the equality and
 disequality constraints are the old ones, their recipes substituted by the step's record and their
-values by its unifier — the constraints and records the step inserts and deletes are not frame
-items — and, the first component not having moved, a rule's value norm-based after the step was
-norm-based before (`xNormBased_of_substFo_of_xNarr_eq`, `lem:subst_phiN`'s second half). -/
+values by its unifier — the constraints and records the step inserts and deletes are not frame items
+— and, the first component not having moved, a rule's value norm-based after the step was norm-based
+before (`xNormBased_of_substFo_of_xNarr_eq`, `lem:subst_phiN`'s second half). -/
 theorem xFrameList_of_xStep (i : ι) {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ))
     (heq : xNarr R Δ i = xNarr R Γ i) :
     ∃ ρ ν : Subst S α α, xFrameList Δ = xSubstFo ν (xSubstSo ρ (xFrameList Γ)) ∧

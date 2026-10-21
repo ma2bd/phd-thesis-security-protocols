@@ -10,7 +10,8 @@ import Procedure.Diagonal
 /-!
 # The enumerators
 
-Layer 3 of `PLAN-TOOL.md`, one rule at a time. Each rule of Tables 4.1 and 4.2 is a relation that
+Layer 3 of `PLAN-TOOL.md`, one rule at a time. Each rule of `tab:proc_rules1` and `tab:proc_rules2`
+is a relation that
 *guesses*: a decomposition of the system, and then whatever the rule's own side conditions name. An
 enumerator turns the guess into a list, and two statements tie it to the relation:
 

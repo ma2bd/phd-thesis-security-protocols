@@ -85,8 +85,8 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 
 omit [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] in
 /-- **The invariants travel along an enumerated derivation**: the bundle, total stratification
-(Proposition 4.28, restored at the pre-resolved system by every main rule) and the parameter-free
-invariant, which every rule keeps. -/
+(`prop:total_strat_regles`, restored at the pre-resolved system by every main rule) and the
+parameter-free invariant, which every rule keeps. -/
 theorem XStdEnum.inv {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ) (h : XStdEnum E R₀ Γ Λ) :
     XSysOk Λ ∧ XTotStratSys Λ ∧ XParFreePub (renClosureInj R₀.toRules) Λ := by
@@ -147,9 +147,9 @@ theorem ncard_xStSys_le_of_stdEnum (i : ι) (hsubt : SubtermProperty R₀.toRule
 
 omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] [Fintype ι] in
 /-- **`prop:resume`'s first clause, at any signature.** An initial system that has a solution has
-one whose assignment uses only symbols the system or the rules have together with public
-constants, and whose dag is bounded by an explicit polynomial in the encoding's own — with
-**nothing assumed of the derivation**: Proposition 4.30 at the enumerators' data produces one
+one whose assignment uses only symbols the system or the rules have together with public constants,
+and whose dag is bounded by an explicit polynomial in the encoding's own — with
+**nothing assumed of the derivation**: `prop:completude` at the enumerators' data produces one
 (`exists_resolved_enum`), its phases are the phases §4.6's count reads
 (`exists_sizePhases_of_stdEnum`), so the size bound applies to the system it reaches, and §4.1.1's
 construction there is the witness (`exists_xSatBy_small_of_derivation`). -/

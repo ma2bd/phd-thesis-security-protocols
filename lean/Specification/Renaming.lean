@@ -1,7 +1,7 @@
 import Specification.Equivalences
 
 /-!
-# Renaming names (§3.1.1), Proposition 3.2 and Lemma 3.3
+# Renaming names (§3.1.1), `prop:renom_diff` and `lem:renom_sem2`
 
 A renaming is a bijective replacement of names by names (§3.1.1). Here it is a permutation of
 the function symbols that maps names to names of the same sort and fixes everything else: the
@@ -14,11 +14,11 @@ names are free in `E` (`FreeNames`). Everything else in this file is bookkeeping
 commutes with substitution (names are closed terms), with reindexing, and with composition,
 it fixes public configurations (they contain no name), and hence
 
-* **Lemma 3.3**: `→` and `↑` are compatible with renaming (`Transition.rename`,
+* **`lem:renom_sem2`**: `→` and `↑` are compatible with renaming (`Transition.rename`,
   `Diverges.rename`, and the `iff` forms);
-* **Proposition 3.2**: diff-equivalence is stable under renaming (`DiffEquiv.rename`).
+* **`prop:renom_diff`**: diff-equivalence is stable under renaming (`DiffEquiv.rename`).
 
-The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, which relates configurations restricting
+The thesis states `prop:renom_diff` as `≈nam ⊆ ≈sel`, which relates configurations restricting
 *different* sets of names; under the convention of §3.1.4 adopted here — a double
 configuration restricts simple names — `≈sel` relates the two projections of one such
 configuration, so the statement it can express is that `≈sel` is preserved by renaming both
@@ -97,7 +97,7 @@ def comp (ρ σ : Renaming S) : Renaming S where
   fix f hf := by rw [Equiv.trans_apply, ρ.fix f hf, σ.fix f hf]
 
 /-- The renaming that swaps two names of the same sort. A family of these is what
-Proposition 3.6 uses to replace the names a run created by the ones the attacker creates
+`prop:equiv_att_dict` uses to replace the names a run created by the ones the attacker creates
 itself. -/
 def swap [DecidableEq S.Op] {m n : S.Op} (hm : Kinds.Nm m) (hn : Kinds.Nm n)
     (hsort : S.resSort m = S.resSort n) : Renaming S where
@@ -432,7 +432,7 @@ theorem PreConfig.SimpleNames.rename (ρ : Renaming S) {K : PreConfig S α ι}
 
 end Config
 
-/-! ## Lemma 3.3 and Proposition 3.2 -/
+/-! ## `lem:renom_sem2` and `prop:renom_diff` -/
 
 section Semantics
 
@@ -460,14 +460,14 @@ section Config
 
 variable [DecidableEq S.Op]
 
-/-- **Lemma 3.3.** Divergence survives a renaming. -/
+/-- **`lem:renom_sem2`.** Divergence survives a renaming. -/
 theorem Diverges.rename (ρ : Renaming S) (hfree : FreeNames E) {K : PreConfig S α ι}
     (h : Diverges E K) : Diverges E (K.rename ρ) := by
   cases h with
   | comm h => simpa [PreConfig.rename] using Diverges.comm (h.rename ρ hfree)
   | test h => simpa [PreConfig.rename] using Diverges.test (h.rename ρ hfree)
 
-/-- **Lemma 3.3**, in the `iff` form. -/
+/-- **`lem:renom_sem2`**, in the `iff` form. -/
 theorem diverges_rename_iff (ρ : Renaming S) (hfree : FreeNames E) {K : PreConfig S α ι} :
     Diverges E (K.rename ρ) ↔ Diverges E K := by
   refine ⟨fun h => ?_, Diverges.rename ρ hfree⟩
@@ -478,7 +478,7 @@ section Steps
 
 variable [DecidableEq (Sigma α)]
 
-/-- **Lemma 3.3.** A transition survives a renaming. -/
+/-- **`lem:renom_sem2`.** A transition survives a renaming. -/
 theorem Transition.rename (ρ : Renaming S) (hfree : FreeNames E)
     {K K' : PreConfig S α ι} (h : Transition E K K') :
     Transition E (K.rename ρ) (K'.rename ρ) := by
@@ -505,7 +505,7 @@ theorem Transition.rename (ρ : Renaming S) (hfree : FreeNames E)
   | wait => simpa [PreConfig.rename] using Transition.wait
   | next h => exact Transition.next (by simpa [PreConfig.rename] using h)
 
-/-- **Lemma 3.3.** Several transitions survive a renaming. -/
+/-- **`lem:renom_sem2`.** Several transitions survive a renaming. -/
 theorem Transitions.rename (ρ : Renaming S) (hfree : FreeNames E)
     {K K' : PreConfig S α ι} (h : Transitions E K K') :
     Transitions E (K.rename ρ) (K'.rename ρ) := by
@@ -513,8 +513,8 @@ theorem Transitions.rename (ρ : Renaming S) (hfree : FreeNames E)
   | refl => exact .refl
   | tail _ hstep ih => exact ih.tail (hstep.rename ρ hfree)
 
-/-- **Lemma 3.3**, in the `iff` form the thesis states: renaming changes neither `→` nor
-`↑`. -/
+/-- **`lem:renom_sem2`**, in the `iff` form the thesis states: renaming changes neither `→` nor `↑`.
+-/
 theorem transition_rename_iff (ρ : Renaming S) (hfree : FreeNames E)
     {K K' : PreConfig S α ι} :
     Transition E (K.rename ρ) (K'.rename ρ) ↔ Transition E K K' := by
@@ -528,7 +528,7 @@ theorem DivergesStar.rename (ρ : Renaming S) (hfree : FreeNames E) {K : PreConf
   obtain ⟨K', hstep, hdiv⟩ := h
   exact ⟨K'.rename ρ, hstep.rename ρ hfree, hdiv.rename ρ hfree⟩
 
-/-- **Proposition 3.2.** Diff-equivalence is stable under renaming. -/
+/-- **`prop:renom_diff`.** Diff-equivalence is stable under renaming. -/
 theorem DiffEquiv.rename (ρ : Renaming S) (hfree : FreeNames E)
     {K₁ K₂ : PreConfig S α Unit} (h : DiffEquiv E K₁ K₂) :
     DiffEquiv E (K₁.rename ρ) (K₂.rename ρ) := by

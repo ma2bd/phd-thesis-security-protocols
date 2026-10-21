@@ -4,8 +4,8 @@ import Procedure.TermMeasure
 /-!
 # How §4.5's measure moves along a step
 
-`Procedure/TermMeasure.lean` defines the seven components of `𝔪_t` and shows each is a number.
-This file is the other half of §4.5: what the rules do to them. The thesis' per-rule analysis
+`Procedure/TermMeasure.lean` defines the seven components of `𝔪_t` and shows each is a number. This
+file is the other half of §4.5: what the rules do to them. The thesis' per-rule analysis
 (`lem:term_princ`, procedure.tex:6873–7307) rests on a handful of lemmas about the components
 themselves, and the first of them is `lem:subst_phiN` (procedure.tex:6276–6310): **what a
 first-order substitution does to the narrowable terms**.
@@ -1229,10 +1229,9 @@ section SubstNarr
 
 variable [DecidableEq (Sigma α)] {R : Rules S α}
 
-/-- **`lem:subst_phiN`** (procedure.tex:6276–6310), the half the per-rule lemmas use:
-`Narr(Σ₁) ⊆ Narr(Σ)μ`. The hypotheses are the thesis': the terms of `Σ₁` are those of `Σμ`, the
-conditions of `𝒩` survive the substitution into `𝒩₁`, and whatever `μ` moves it moves into
-`st(𝒩₁)`. -/
+/-- **`lem:subst_phiN`** (procedure.tex:6276–6310), the half the per-rule lemmas use: `Narr(Σ₁) ⊆
+Narr(Σ)μ`. The hypotheses are the thesis': the terms of `Σ₁` are those of `Σμ`, the conditions of
+`𝒩` survive the substitution into `𝒩₁`, and whatever `μ` moves it moves into `st(𝒩₁)`. -/
 theorem xNarrSet_substFo_subset {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
     (hst : ∀ q ∈ xSt Δ i,
       q ∈ xSt (xSubstFo μ Γ) i ∨ q ∈ xStNorm Δ i ∨ ClosedRed R q)
@@ -1377,12 +1376,11 @@ end SubstNarr
 /-! ### `lem:subst_phiN`'s second half, read at the values `Φ^𝒩` keeps
 
 Hypothesis (4) of `lem:secrets` and the fourth component's bound ask the same thing of a step that
-substitutes: **`Φ'^𝒩' ⊆ (Φ^𝒩)μ`** — every rule the output keeps is a rule of the input,
-substituted ("étant donné la définition de la règle, on a `Φ'^𝒩' ⊆ (Φ^𝒩)μ`",
-procedure.tex:6679–6682). For `Σ' = Σμ` the rules themselves come back by inverting the map; what
-needs an argument is the **normality** side — that a value `Σμ` keeps was already kept by `Σ` —
-and that is exactly `lem:subst_phiN`'s second half, available once `narr` is known not to have
-moved.
+substitutes: **`Φ'^𝒩' ⊆ (Φ^𝒩)μ`** — every rule the output keeps is a rule of the input, substituted
+("étant donné la définition de la règle, on a `Φ'^𝒩' ⊆ (Φ^𝒩)μ`", procedure.tex:6679–6682). For `Σ' =
+Σμ` the rules themselves come back by inverting the map; what needs an argument is the **normality**
+side — that a value `Σμ` keeps was already kept by `Σ` — and that is exactly `lem:subst_phiN`'s
+second half, available once `narr` is known not to have moved.
 -/
 
 section SubstNormBased
@@ -1412,8 +1410,8 @@ theorem xNormBased_iff {Γ : XSystem S α ι} (i : ι) {τ : S.Srt} {t : Val S �
     · exact Or.inr ⟨fun j => by rw [Subsingleton.elim j i]; exact hcl,
         fun j => by rw [Subsingleton.elim j i]; exact hnf⟩
 
-/-- **`lem:subst_phiN`'s second half at a value of `Φ^𝒩`**: if the first component did not move,
-a value the substituted system keeps was already kept. -/
+/-- **`lem:subst_phiN`'s second half at a value of `Φ^𝒩`**: if the first component did not move, a
+value the substituted system keeps was already kept. -/
 theorem xNormBased_of_substFo_of_xNarr_eq {μ : Subst S α α} {Γ Δ : XSystem S α ι} (i : ι)
     (hsub : xNarrSet R Δ i ⊆
       (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
@@ -1425,8 +1423,8 @@ theorem xNormBased_of_substFo_of_xNarr_eq {μ : Subst S α α} {Γ Δ : XSystem 
   rw [isubst_diag_apply] at h
   exact mem_xStNorm_of_subst_of_xNarr_eq hsub heq hst h
 
-/-- **Hypothesis (4) of `lem:secrets` at `Σ' = Σμ`**: every rule of `(Φμ)^{𝒩μ}` is a rule of
-`Φ^𝒩` substituted, once `narr` is known not to have moved. -/
+/-- **Hypothesis (4) of `lem:secrets` at `Σ' = Σμ`**: every rule of `(Φμ)^{𝒩μ}` is a rule of `Φ^𝒩`
+substituted, once `narr` is known not to have moved. -/
 theorem exists_xRule_of_substFo_of_xNarr_eq [Kinds S] {μ : Subst S α α} {Γ : XSystem S α ι}
     (i : ι)
     (hsub : xNarrSet R (xSubstFo μ Γ) i ⊆
@@ -1581,13 +1579,13 @@ end NarrowReplay
 
 /-! ## `lem:nres_idempot`: the unresolved variables under an idempotent unifier
 
-The fifth component counts the first-order variables of `Φ` and `𝒞`. A unifier the procedure
-applies is **idempotent** and creates no variables — its support and its images' variables are
-already among those it is read over — and that is exactly what makes the count drop: the variables
-it puts there are outside its own support, so the support's variables are gone and nothing new has
-come in. The thesis' second half is what `lem:term_preres` turns into "if the fifth component did
-not move, the unifier was the identity", and with it `Project` either resolves something or changes
-nothing at all.
+The fifth component counts the first-order variables of `Φ` and `𝒞`. A unifier the procedure applies
+is **idempotent** and creates no variables — its support and its images' variables are already among
+those it is read over — and that is exactly what makes the count drop: the variables it puts there
+are outside its own support, so the support's variables are gone and nothing new has come in. The
+thesis' second half is what `lem:term_preres` turns into "if the fifth component did not move, the
+unifier was the identity", and with it `Project` either resolves something or changes nothing at
+all.
 -/
 
 section Nres
@@ -1668,9 +1666,9 @@ end Nres
 `lem:term_preres` (procedure.tex:6633–6690) lists six conclusions for a derivation by pre-resolution
 rules. Four of them are read off the system's own terms and need nothing else: the number of those
 terms, the narrowable ones among them, the equality constraints, and the unresolved variables.
-`XTermPre` bundles them, and the two general lemmas below cover the two shapes a pre-resolution
-step comes in — one that only loses values (`Coalesce`, `Imitate`) and one that also applies a
-unifier (`Project`).
+`XTermPre` bundles them, and the two general lemmas below cover the two shapes a pre-resolution step
+comes in — one that only loses values (`Coalesce`, `Imitate`) and one that also applies a unifier
+(`Project`).
 
 The two remaining conclusions, on `ℓ` and `nmatch`, hold *conditionally on the first component not
 moving* and read the secrets, so they wait for `lem:secrets`.
@@ -2236,8 +2234,8 @@ theorem xTermPre_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
 
 /-- **`lem:term_discard`, for the same four components** (procedure.tex:6691–6717). `Discard` turns
 a rule of `Φ` into an equation of `Ψ`, and an equation carries no value at all: the terms of the
-system can only go. The thesis says as much — "la seule propriété non évidente au vu des
-définitions est `ℓ(Σ) ≥ ℓ(Σ')`" — and that one is `lem:comp_ell`. -/
+system can only go. The thesis says as much — "la seule propriété non évidente au vu des définitions
+est `ℓ(Σ) ≥ ℓ(Σ')`" — and that one is `lem:comp_ell`. -/
 theorem xTermPre_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
     {t : Val S α ι τ} :
     XTermPre R i (Γ₁ ++ XItem.know M t :: Γ₂)
@@ -2258,8 +2256,8 @@ theorem xTermPre_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
 
 /-- **`lem:term_preres` for its four unconditional conclusions, one step.** The hypothesis is
 `XMguClosed` of whatever unifier the step applies — the one thing §4.5 takes from the unification
-algorithm rather than from the system; it is vacuous for `Coalesce` and `Imitate`, which apply
-none. -/
+algorithm rather than from the system; it is vacuous for `Coalesce` and `Imitate`, which apply none.
+-/
 theorem xTermPre_of_xStep [Kinds S] {Γ Δ : XSystem S α ι} {i : ι}
     (hstep : XStep Γ (some Δ)) : XTermPre R i Γ Δ := by
   cases hstep with
@@ -2534,9 +2532,9 @@ theorem exists_measVals_of_forall₂_narrows {e : ElemRepl S α} :
   obtain ⟨w, hw, hall⟩ := measVals_narrows hrel w' hw'it
   exact ⟨w, List.mem_flatMap.mpr ⟨it, hit, hw⟩, hall⟩
 
-/-- **`Narrowing` adds at most `st(ℛ)`-many terms**, which is `lem:term_princ`'s third conclusion
-at that rule: a node of a replaced term is either the replacement of a node of the old term — and
-the replacement is a *function*, `SynReplaces` being total and deterministic — or a node of what the
+/-- **`Narrowing` adds at most `st(ℛ)`-many terms**, which is `lem:term_princ`'s third conclusion at
+that rule: a node of a replaced term is either the replacement of a node of the old term — and the
+replacement is a *function*, `SynReplaces` being total and deterministic — or a node of what the
 replacement puts in, which is the rewrite rule's right-hand side; and the unifier adds only nodes of
 the rule's **left**-hand side, substituted.
 
@@ -3070,8 +3068,8 @@ the `tᵢ` are values of rules the system already has, so neither contributes a 
 What the bound asks for is `himg`, `lem:nres_idempot`'s hypothesis read here: the unifier's images
 mention only variables the component already counts, and the unifier fixes those. That is **not**
 free from the rule's own premises — `hμvars` puts the images inside `var(tᵢ) ∪ var(lᵢ)` and the
-`var(lᵢ)` are fresh for the system — which is exactly why the thesis derives the bound in the
-branch where `tᵢ` is an instance of `lᵢ` and the convention gives `supp(μ) ⊆ var(l₁,…,lₙ)`
+`var(lᵢ)` are fresh for the system — which is exactly why the thesis derives the bound in the branch
+where `tᵢ` is an instance of `lᵢ` and the convention gives `supp(μ) ⊆ var(l₁,…,lₙ)`
 (procedure.tex:7206–7212). So it stays a hypothesis here.
 -/
 
@@ -3695,8 +3693,8 @@ end Context
 
 Nothing: a `Context` block holds constraints, normality conditions, an equation and — for
 `Context-1` — an environment rule, and **no equality constraint**. So `c` is unmoved, which is the
-one line `lem:term_princ`'s `Context` cases open with ("on a naturellement
-`cfun(Σ₁) = cfun(Σ)`", procedure.tex:7062).
+one line `lem:term_princ`'s `Context` cases open with ("on a naturellement `cfun(Σ₁) = cfun(Σ)`",
+procedure.tex:7062).
 -/
 
 section ContextC
@@ -3798,8 +3796,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
   {Γ : XSystem S α ι} {μ : Subst S α α}
 
 /-- **And the fourth component does not rise at `Σ' = Σμ`** once the first has not moved: the pairs
-are read through the same inclusion `(Φμ)^{𝒩μ} ⊆ (Φ^𝒩)μ` that `lem:secrets` wanted, so one
-discharge serves both. -/
+are read through the same inclusion `(Φμ)^{𝒩μ} ⊆ (Φ^𝒩)μ` that `lem:secrets` wanted, so one discharge
+serves both. -/
 theorem xNmatch_le_substFo_of_xNarr_eq (i : ι) (hR : R.Finite)
     (hsub : xNarrSet R (xSubstFo μ Γ) i ⊆
       (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
@@ -3815,18 +3813,18 @@ end NmatchSubst
 /-! ## What the first and the fourth components say about a `Context` step's own rules
 
 The thesis' `Nmatch(Σ)` is read over the **overreduced** frame `Φ^ℱ` (procedure.tex:6150–6153) while
-the two `Context` rules take their `Mᵢ ▷ tᵢ` from plain `Φ` (Table 4.2), so the step on its own says
-nothing about where its `tᵢ` sit — and the sentence the fifth component's convention is conditional
-on, "étant donné la définition de `μ`, cela signifie que pour tout `i`, `tᵢ` est une instance `lᵢ`"
-(procedure.tex:7262–7264), does not follow from the fourth component's equality alone.
+the two `Context` rules take their `Mᵢ ▷ tᵢ` from plain `Φ` (`tab:proc_rules2`), so the step on its
+own says nothing about where its `tᵢ` sit — and the sentence the fifth component's convention is
+conditional on, "étant donné la définition de `μ`, cela signifie que pour tout `i`, `tᵢ` est une
+instance `lᵢ`" (procedure.tex:7262–7264), does not follow from the fourth component's equality
+alone.
 
 The two components together do give it. The **first**'s equality puts each `tᵢ` in `Φ^ℱ`: the step
 marks `lᵢμ = tᵢμ` normal, and `lem:subst_phiN`'s second half carries that back
 (`mem_xStNorm_of_subst_of_xNarr_eq`). The **fourth**'s then makes `tᵢ` an instance of `lᵢ`, by the
-counting the thesis itself gives: the inclusion `Nmatch(Σ') ⊆ {(tμ, l') | (t,l') ∈ Nmatch(Σ)}`
-lands in the *image* of `Nmatch(Σ)`, so equal cardinals make it an equality, and a non-instance
-`tᵢ` would put a pair into `Nmatch(Σ)` whose image cannot be in `Nmatch(Σ')`, `lᵢμ` being an
-instance of `lᵢ`.
+counting the thesis itself gives: the inclusion `Nmatch(Σ') ⊆ {(tμ, l') | (t,l') ∈ Nmatch(Σ)}` lands
+in the *image* of `Nmatch(Σ)`, so equal cardinals make it an equality, and a non-instance `tᵢ` would
+put a pair into `Nmatch(Σ)` whose image cannot be in `Nmatch(Σ')`, `lᵢμ` being an instance of `lᵢ`.
 -/
 
 section ContextNmatch
@@ -4110,11 +4108,11 @@ theorem xLevelSum_le_add_of_map [Finite ι] {Γ Δ : XSystem S α ι}
 
 /-- **`lem:comp_ell`'s last clause** (procedure.tex:6615–6617), and one thing more: when the third
 component has not moved, every secret keeps its level **and no secret is lost**. The sum over the
-new secrets is at most the sum over the image of the old ones, which is at most the sum over the
-old ones of their new levels, which is at most the old sum; equality of the two ends makes each step
-an equality — pointwise for the last (`Finset.sum_eq_sum_iff_of_le`), and for the first because a
-level is never `0` (`xLevel_pos`), so a term dropped from the sum would lower it. The second
-conclusion is what repairs the thesis' `Context-1` case (`PLAN-CH4.md`, finding 162). -/
+new secrets is at most the sum over the image of the old ones, which is at most the sum over the old
+ones of their new levels, which is at most the old sum; equality of the two ends makes each step an
+equality — pointwise for the last (`Finset.sum_eq_sum_iff_of_le`), and for the first because a level
+is never `0` (`xLevel_pos`), so a term dropped from the sum would lower it. The second conclusion is
+what repairs the thesis' `Context-1` case (`PLAN-CH4.md`, finding 162). -/
 theorem xLevel_eq_of_xLevelSum_eq [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι}
     (hsecr : xSecrSet R Δ ⊆
       (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ)
@@ -4250,9 +4248,9 @@ each comes from.
 
 `hfo`, that the renaming fixes the variables the *values* mention, is free at the renaming
 `lem:preres_nounif` produces: that one moves nothing but the `ded` variables, which are second-order
-(`fix_xValVars_of_noUnifOk`). This is the conjunct the pullback cannot do without —
-`var({l̄, ȳ}μ) ⊆ var(Σ)` is a statement about `Σ` and a renaming moves its variables — and reading
-it at `xValVarsFinset` rather than at `xVars` is what makes it go through.
+(`fix_xValVars_of_noUnifOk`). This is the conjunct the pullback cannot do without — `var({l̄, ȳ}μ) ⊆
+var(Σ)` is a statement about `Σ` and a renaming moves its variables — and reading it at
+`xValVarsFinset` rather than at `xVars` is what makes it go through.
 
 `hZ`, that the inverse fixes the names the binders are drawn from, is the thesis' reservation of
 `𝒴`; `supp_subset_xVars_of_noUnifStar` reduces it to the side condition `⟨q.1, Z q⟩ ∉ var*(Σ)`. -/
@@ -4533,9 +4531,9 @@ end QaddRenCtx
 
 What the *counting* needs of `qadd` is not what the endgame needed. `xQaddSet_ren` pulls the set
 back along a renaming that fixes the system's **own** value variables, which is what
-`lem:preres_nounif` produces and what the thesis' `Σ₂'` carries; a renaming comparing two
-successors moves them freely. So the clause is proved **forwards** here, under the two reservations
-alone — and then the inclusion read at `ρ⁻¹` gives its own converse, as everywhere in this layer.
+`lem:preres_nounif` produces and what the thesis' `Σ₂'` carries; a renaming comparing two successors
+moves them freely. So the clause is proved **forwards** here, under the two reservations alone — and
+then the inclusion read at `ρ⁻¹` gives its own converse, as everywhere in this layer.
 
 The reservations are what makes it go: `ρ` fixing the rule's variables fixes what sits at every
 hole of a proper decomposition of its left-hand side, so the decomposition is *untouched* and the
@@ -4944,10 +4942,10 @@ end PrioMeasRenDec
 
 `lem:secrets` (procedure.tex:6363–6580) is proved by induction on the **recipe**, under the
 pre-order `M ≺ N` ⟺ `M ∈ sst(N)` or `max(maxpar(M), maxar(M)) < maxpar(N)`
-(procedure.tex:6399–6402). The thesis notes that it is transitive and inside `⪯`; what the
-induction needs of it is that it is **well founded**, and it is, by the lexicographic measure
-`(maxpar(N), |N|)`: a strict subterm cannot raise `maxpar` and drops the size, and the second
-clause drops `maxpar` outright.
+(procedure.tex:6399–6402). The thesis notes that it is transitive and inside `⪯`; what the induction
+needs of it is that it is **well founded**, and it is, by the lexicographic measure `(maxpar(N),
+|N|)`: a strict subterm cannot raise `maxpar` and drops the size, and the second clause drops
+`maxpar` outright.
 -/
 
 section PrecS
@@ -5022,7 +5020,7 @@ theorem XPrecS.trans_xPrecSEq {Γ : XSystem S α ι} {M N P : STerm S α} (h : X
   · exact h
   · exact h.trans h'
 
-/-- **And `≺` is inside `⪯`**, which is the thesis' own remark: both clauses give Definition 4.6's
+/-- **And `≺` is inside `⪯`**, which is the thesis' own remark: both clauses give `def:ordering`'s
 order. -/
 theorem xPrec_of_xPrecS {Γ : XSystem S α ι} {M N : STerm S α} (h : XPrecS Γ M N) :
     XPrec Γ M.2 N.2 := by
@@ -5053,7 +5051,7 @@ theorem wellFounded_xPrecS (Γ : XSystem S α ι) : WellFounded (XPrecS Γ) := b
     · exact Or.inr ⟨heq, Term.size_lt_of_isProperSubterm h⟩
   · exact Prod.Lex.toLex_lt_toLex.mpr (Or.inl (lt_of_le_of_lt (le_max_left _ _) h))
 
-/-- **A subterm comes before the term it sits in**, for Definition 4.6's order. -/
+/-- **A subterm comes before the term it sits in**, for `def:ordering`'s order. -/
 theorem XPrec.of_mem_subterms {Γ : XSystem S α ι} {τ : S.Srt} {t : Term S α τ}
     {q : STerm S α} (hq : q ∈ t.subterms) : XPrec Γ q.2 t :=
   ⟨maxpar_le_of_mem_subterms hq,
@@ -5071,8 +5069,8 @@ end PrecS
 
 `lem:secrets`' transport step needs exactly one thing of `σ'`: that it does not raise `≺`
 (procedure.tex:6480–6486). The thesis gets it from "`σ'` est bien formée", and at this encoding the
-conditions that say so are already in the development — they are **Lemma 4.17(3)'s** `XLevelsOk` and
-`XRecordOk`, the pair every pre-resolution step is proved to satisfy (`xLevelsOk_imitate`,
+conditions that say so are already in the development — they are **`lem:ordering`(3)'s** `XLevelsOk`
+and `XRecordOk`, the pair every pre-resolution step is proved to satisfy (`xLevelsOk_imitate`,
 `xRecordOk_coalesce`, `xRecordOk_imitate`, `xRecordOk_project`):
 
 * `XLevelsOk Γ Γ'` — no parameter moves, and no constraint the system already had gains arity;
@@ -5244,11 +5242,11 @@ theorem xPrecS_of_xRule {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStra
     ∃ p, XCovers Γ p x ∧ XPrecS Γ (⟨p.1, Term.var p.2⟩ : STerm S α) ⟨τ, M⟩ :=
   xPrecS_of_xRuleOk hwf (xRuleOk_of_xRule hstrat hr) hx
 
-/-- **A recipe that derives from `Φ^𝒩, 𝒞` is legal in the system**: its variables are the
-parameters and the variables the constraints introduce. The leaves are a constraint's own variable
-or a rule's recipe, which well-formedness makes legal; the nodes are public symbols. This is what
-`lem:secrets`' order transport needs of the recipes it compares, and what the thesis has for free,
-its `≺` comparing recipes of the system. -/
+/-- **A recipe that derives from `Φ^𝒩, 𝒞` is legal in the system**: its variables are the parameters
+and the variables the constraints introduce. The leaves are a constraint's own variable or a rule's
+recipe, which well-formedness makes legal; the nodes are public symbols. This is what `lem:secrets`'
+order transport needs of the recipes it compares, and what the thesis has for free, its `≺`
+comparing recipes of the system. -/
 theorem varFinset_subset_of_xDedNorm {R : Rules S α} {Γ : XSystem S α ι} (hwf : XSysWF Γ) :
     ∀ {τ : S.Srt} {N : Term S α τ} {w : Val S α ι τ}, XDed (xFactsNorm R Γ) N w →
       ↑N.varFinset ⊆ xPars Γ ∪ xDed Γ := by
@@ -5300,10 +5298,10 @@ end Strat
 
 /-! ## The context decomposition at the heart of `lem:secrets`
 
-Property (P) of `lem:secrets` (procedure.tex:6404–6424) rests on a decomposition: a derivation
-`N₀ ⊢_{Φ^𝒩,𝒞} t₀` exhibits a **public context** `C` with rules of `Φ^𝒩` and constraints of `𝒞` at
-its leaves, `N₀ = C[M̄, X̄]` and `t₀ = C[t̄, s̄]`, and the thesis then reads off where a subterm of
-`t₀` can sit: in the context part, inside one of the `s̄`, or inside one of the `t̄`.
+Property (P) of `lem:secrets` (procedure.tex:6404–6424) rests on a decomposition: a derivation `N₀
+⊢_{Φ^𝒩,𝒞} t₀` exhibits a **public context** `C` with rules of `Φ^𝒩` and constraints of `𝒞` at its
+leaves, `N₀ = C[M̄, X̄]` and `t₀ = C[t̄, s̄]`, and the thesis then reads off where a subterm of `t₀`
+can sit: in the context part, inside one of the `s̄`, or inside one of the `t̄`.
 
 In this encoding the decomposition **is** the derivation: `XDed`'s `app` constructor builds the
 context and its `fact` constructor sits at the leaves, so the case analysis the thesis performs on
@@ -5522,9 +5520,9 @@ theorem XSecrCases.trans_xPrecS {i : ι} {P₀ P₁ : STerm S α} {υ : S.Srt} {
   · exact Or.inr (Or.inr ⟨N, hN, hpN.trans hp⟩)
 
 /-- **A derivation of `Σ` replays in `Σμ` on the substituted value**, which is `lem:secrets`'
-hypothesis (3a) for the case `Σ' = Σμ`. The facts carry across one by one: a constraint
-`X ▷? s` becomes `X ▷? sμ` on the nose, and a rule `M ▷ t` becomes `M ▷ tμ` because the
-normality conditions travel with the substitution (`valImg_xNormVals_substFo`). -/
+hypothesis (3a) for the case `Σ' = Σμ`. The facts carry across one by one: a constraint `X ▷? s`
+becomes `X ▷? sμ` on the nose, and a rule `M ▷ t` becomes `M ▷ tμ` because the normality conditions
+travel with the substitution (`valImg_xNormVals_substFo`). -/
 theorem xDed_substFo_of_xFactsNorm {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ)
     (h : XDed (xFactsNorm R Γ) M t) :
     XDed (xFactsNorm R (xSubstFo μ Γ)) M (Val.isubst (diag μ) t) := by
@@ -5534,8 +5532,8 @@ theorem xDed_substFo_of_xFactsNorm {τ : S.Srt} (M : Term S α τ) (t : Val S α
   · exact XDed.fact (Or.inr ⟨List.mem_map.mpr ⟨XItem.know N v, hrule, rfl⟩,
       hnb.map (valImg_xNormVals_substFo μ Γ)⟩)
 
-/-- **The visibility replay at `Σ' = Σμ`**: a recipe that made `t` visible at `k` makes `tμ`
-visible at `k`. This is what `lem:comp_ell` takes from `lem:inv_deduc_local`, read for a step that
+/-- **The visibility replay at `Σ' = Σμ`**: a recipe that made `t` visible at `k` makes `tμ` visible
+at `k`. This is what `lem:comp_ell` takes from `lem:inv_deduc_local`, read for a step that
 substitutes: the derivation replays and neither `maxar` nor `maxpar` moves, the arities being
 positions the substitution does not touch. -/
 theorem xVisibleAt_substFo {q : STerm S α} {k : ℕ} (h : XVisibleAt R Γ q k) :
@@ -5851,10 +5849,9 @@ theorem xSecrSet_subset_image_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat 
     · exact absurd hprop (hno₂ τ₂ X s hit hpx i)
     · exact absurd hN (hno₃ N hpN)
 
-/-- **`lem:secrets` with `σ'`'s well-formedness supplied by the record conditions**
-(`xPrecS_subst`, `xPrec_subst`), which is the form a rule that moves recipes uses: `XLevelsOk` and
-`XRecordOk` are Lemma 4.17(3)'s pair, and every pre-resolution step is already proved to satisfy
-them. -/
+/-- **`lem:secrets` with `σ'`'s well-formedness supplied by the record conditions** (`xPrecS_subst`,
+`xPrec_subst`), which is the form a rule that moves recipes uses: `XLevelsOk` and `XRecordOk` are
+`lem:ordering`(3)'s pair, and every pre-resolution step is already proved to satisfy them. -/
 theorem xSecrSet_subset_image_subst_of_record (i : ι) (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hstrat : XStrat Γ) (hlv : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
@@ -5891,8 +5888,8 @@ theorem xLevelSum_le_of_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
   exact xLevelSum_le (xSecrSet_subset_image_subst i hwf hstrat hprec hlev hrep hrules)
     fun q _ => xLevel_le_of_visible_mono hpars (hvis q)
 
-/-- **`lem:secrets` at `Σ' = Σμ`**, where `σ'` moves no recipe: the order's transport is then
-free, so the hypotheses come down to the replay (3a) and the inclusion (4). -/
+/-- **`lem:secrets` at `Σ' = Σμ`**, where `σ'` moves no recipe: the order's transport is then free,
+so the hypotheses come down to the replay (3a) and the inclusion (4). -/
 theorem xSecrSet_subset_image_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'), XPrec Γ M N → XPrec Γ' M N)
     (hprecS : ∀ {M N : STerm S α}, XPrecS Γ M N → XPrecS Γ' M N)
@@ -5928,9 +5925,9 @@ theorem xLevelSum_le_of_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
 recipes and the levels do not move, so condition (2) and the pre-order's transport are free, the
 replay is `xDed_substFo_of_xFactsNorm`, and hypothesis (4) is now trivial — `Secr` being read over
 `Φ`, what has to come across is only that a rule of `Φμ` is a rule of `Φ` substituted
-(`mem_know_of_mem_xSubstFo`), where the old reading over `Φ^𝒩` needed `lem:subst_phiN`'s second
-half and with it the condition that `narr` had not moved. What is left to supply is the visibility
-replay of `lem:inv_deduc_local`. -/
+(`mem_know_of_mem_xSubstFo`), where the old reading over `Φ^𝒩` needed `lem:subst_phiN`'s second half
+and with it the condition that `narr` had not moved. What is left to supply is the visibility replay
+of `lem:inv_deduc_local`. -/
 theorem xLevelSum_le_substFo_of_vis (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hvis : ∀ (q : STerm S α) (k : ℕ), XVisibleAt R Γ q k →
       XVisibleAt R (xSubstFo μ Γ) (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
@@ -5945,15 +5942,15 @@ first dividend of reading `Secr` over `Φ`: the thesis has this inequality only 
 `narr(Σ')=narr(Σ)` … les lemmes `lem:secrets` et `lem:subst_phiN` s'appliquent alors"
 (procedure.tex:6676–6688), and the condition is no longer needed. `Narrowing` is **not** an instance
 of it: its target rewrites the values it substitutes, so a rule of it is not a rule of the source
-substituted, and the nodes its reduct creates are exactly what the remaining count has to pay
-for. -/
+substituted, and the nodes its reduct creates are exactly what the remaining count has to pay for.
+-/
 theorem xLevelSum_le_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ) :
     xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
   xLevelSum_le_substFo_of_vis i hwf hstrat fun _ _ hv => xVisibleAt_substFo hv
 
 /-- **The third component does not rise at a rule that moves recipes**: `lem:secrets` and
 `lem:comp_ell` composed, with the order's transport and the visibility replay both read off
-Lemma 4.17(3)'s pair. What each rule supplies is its own `XLevelsOk`/`XRecordOk` (all three
+`lem:ordering`(3)'s pair. What each rule supplies is its own `XLevelsOk`/`XRecordOk` (all three
 pre-resolution rules have them), the replay, and the inclusion `Φ'^𝒩' ⊆ (Φ^𝒩)σ'`. -/
 theorem xLevelSum_le_of_record (i : ι) (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hstrat : XStrat Γ) (hlv : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
@@ -5975,11 +5972,11 @@ end Secrets
 /-! ## `lem:inv_deduc_local`(1) at the two rules that only move recipes
 
 `Coalesce` and `Imitate` apply a record and no unifier, so what `lem:term_preres` needs of them is
-`lem:secrets` with `μ` the identity and `ρ` the record. The replay is the thesis'
-`M ▷_{Φ^𝒩,𝒞} t ⟹ Mρ ▷_{Φ'^𝒩',𝒞'} t`, and `xDedNorm_resolve` reduces it to one check at the
-constraint the rule resolves: `Coalesce` sends its variable to the one of smaller arity, which asks
-for the **same value**, and `Imitate` sends it to a public symbol over its fresh constraints, which
-ask for the arguments.
+`lem:secrets` with `μ` the identity and `ρ` the record. The replay is the thesis' `M ▷_{Φ^𝒩,𝒞} t ⟹
+Mρ ▷_{Φ'^𝒩',𝒞'} t`, and `xDedNorm_resolve` reduces it to one check at the constraint the rule
+resolves: `Coalesce` sends its variable to the one of smaller arity, which asks for the **same
+value**, and `Imitate` sends it to a public symbol over its fresh constraints, which ask for the
+arguments.
 -/
 
 section PreShapes
@@ -6347,11 +6344,11 @@ end PreReplay
 /-! ## What a rule that inserts a **rule-free** block does to the third component
 
 Both `Context` rules insert a block and unify; `Context-2`'s block holds constraints, normality
-conditions and an equation, and `Context-1`'s holds one environment rule besides. The rule-free
-case is the one `lem:secrets` applies to on the nose: every rule of the new system is an old rule
-substituted, which is `lem:subst_phiN`'s hypothesis (4), and the block's own items only *add*
-facts and normality conditions. `Context-1` then reduces to it by `xLevelSum_le_of_rule_node`,
-which is exactly the thesis' detour through `Σ₁'` (procedure.tex:7065–7108).
+conditions and an equation, and `Context-1`'s holds one environment rule besides. The rule-free case
+is the one `lem:secrets` applies to on the nose: every rule of the new system is an old rule
+substituted, which is `lem:subst_phiN`'s hypothesis (4), and the block's own items only *add* facts
+and normality conditions. `Context-1` then reduces to it by `xLevelSum_le_of_rule_node`, which is
+exactly the thesis' detour through `Σ₁'` (procedure.tex:7065–7108).
 -/
 
 section Block
@@ -6506,9 +6503,9 @@ theorem mem_know_of_mem_block {Γ₁ Γ₂ B : XSystem S α ι}
     exact absurd heq (by simp)
 
 /-- **And a rule of a `Context-1` step's target is an old rule, substituted, or the one the step
-adds** — the block's only `know`. This is the exclusion `lem:term_princ`'s fourth component needs
-at that rule, and it needs nothing of the unifier: the old part of the target is the old system's
-items substituted, whatever the unifier does to them. -/
+adds** — the block's only `know`. This is the exclusion `lem:term_princ`'s fourth component needs at
+that rule, and it needs nothing of the unifier: the old part of the target is the old system's items
+substituted, whatever the unifier does to them. -/
 theorem mem_know_of_mem_block₁ [Kinds S] [DecidableEq (Sigma α)] {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ : XSystem S α ι} {r : Term S α τ₀} {Ys : (q : Sigma (Hole S α)) → α q.1}
@@ -6558,8 +6555,8 @@ variable [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α} {μ : Subst
   {xs : List (Sigma α)}
 
 /-- **Hypothesis (4) of `lem:subst_phiN` at a rule-free block step**: every rule of what the step
-leaves is an old rule substituted. Both the third and the fourth component read it, so it is
-stated once. -/
+leaves is an old rule substituted. Both the third and the fourth component read it, so it is stated
+once. -/
 theorem exists_xRule_of_block (i : ι) {Γ₁ Γ₂ B : XSystem S α ι}
     (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)
     (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
@@ -6662,8 +6659,8 @@ theorem xNmatch_le_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Term
       ≤ xNmatch R (Γ₁ ++ Γ₂) i :=
   xNmatch_le_of_blockFree i hR d Ys _ _ _ hsupp heq
 
-/-- **`Context-2` does not raise the third component** once the first has not moved: its block
-holds no environment rule, so every rule of what it leaves is an old rule substituted — which is
+/-- **`Context-2` does not raise the third component** once the first has not moved: its block holds
+no environment rule, so every rule of what it leaves is an old rule substituted — which is
 `lem:subst_phiN`'s hypothesis (4) — and `lem:secrets` applies with the record the identity. -/
 theorem xLevelSum_le_context₂ (i : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
@@ -6904,13 +6901,13 @@ end RelateLevel
 
 /-! ## `lem:term_preres`: the six conclusions of one pre-resolution step
 
-`lem:term_preres` (procedure.tex:6633–6690) lists six conclusions, four unconditional and two
-under "si `narr(Σ)=narr(Σ')`". `XTermPreStep` bundles them, and `xTermPreStep_of_xStep` proves the
-bundle for one step of `Coalesce`, `Imitate` or `Project` — the three rules the lemma is about,
-`Fail` producing no system.
+`lem:term_preres` (procedure.tex:6633–6690) lists six conclusions, four unconditional and two under
+"si `narr(Σ)=narr(Σ')`". `XTermPreStep` bundles them, and `xTermPreStep_of_xStep` proves the bundle
+for one step of `Coalesce`, `Imitate` or `Project` — the three rules the lemma is about, `Fail`
+producing no system.
 
 The hypotheses are the invariants §4.3 maintains along a derivation: well-formedness of both
-systems, stratification and Proposition 4.16 of the first, and §4.1's convention on the unifier. The
+systems, stratification and `prop:inv_calN` of the first, and §4.1's convention on the unifier. The
 thesis has all of them from "`Σ` accessible".
 -/
 
@@ -6953,7 +6950,7 @@ theorem XTermPreStep.trans [Finite ι] {i : ι} {Γ Δ Θ : XSystem S α ι}
   refine ⟨h₁.pre.trans h₂.pre, le_trans h₂.level h₁.level, fun heq => ?_⟩
   exact le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1)
 
-/-- **Proposition 4.16 along a priority step**, and along a run of them. -/
+/-- **`prop:inv_calN` along a priority step**, and along a run of them. -/
 theorem xNpsOk_of_prioStep {Γ Δ : XSystem S α ι} (hok : XNpsOk Γ) (hstep : XPrioStep Γ Δ) :
     XNpsOk Δ := by
   cases hstep with
@@ -7066,10 +7063,10 @@ section ReplayVisible
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
 
-/-- **`lem:comp_ell`'s own computation** (procedure.tex:6604–6610): a recipe `⪯` another is
-visible no higher. It needs no more parameters, and the second-order variables it brings in have
-their constraints before that one's last parameter — so both numbers stay under `k`. This is the
-form `lem:comp_ell` takes when the replay **lowers** the recipe rather than substituting it. -/
+/-- **`lem:comp_ell`'s own computation** (procedure.tex:6604–6610): a recipe `⪯` another is visible
+no higher. It needs no more parameters, and the second-order variables it brings in have their
+constraints before that one's last parameter — so both numbers stay under `k`. This is the form
+`lem:comp_ell` takes when the replay **lowers** the recipe rather than substituting it. -/
 theorem xVisibleAt_of_replay (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
     (hdedl : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
@@ -7172,9 +7169,9 @@ theorem dedLevel_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
 
 
 
-/-- **And `Discard` keeps the last component**, which is `lem:term_discard`'s `sar(Σ) = sar(Σ')`:
-it moves no arity, and a first-order variable contributes `0` to the sum, so what `var*(Σ)` does
-with the removed rule's value does not matter. -/
+/-- **And `Discard` keeps the last component**, which is `lem:term_discard`'s `sar(Σ) = sar(Σ')`: it
+moves no arity, and a first-order variable contributes `0` to the sum, so what `var*(Σ)` does with
+the removed rule's value does not matter. -/
 theorem xSar_discard [Fintype ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
     {t : Val S α ι τ} :
     xSar (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂) = xSar (Γ₁ ++ XItem.know M t :: Γ₂) :=
@@ -7343,8 +7340,8 @@ theorem xSecrSet_subset_of_replay (i : ι)
 
 
 
-/-- **The third component does not rise at a replay that lowers the recipe**: `lem:secrets` (3b)
-and `lem:comp_ell` composed. This is `lem:term_discard`'s one non-obvious conclusion — "la seule
+/-- **The third component does not rise at a replay that lowers the recipe**: `lem:secrets` (3b) and
+`lem:comp_ell` composed. This is `lem:term_discard`'s one non-obvious conclusion — "la seule
 propriété non évidente au vu des définitions est `ℓ(Σ) ≥ ℓ(Σ')`" (procedure.tex:6700). -/
 theorem xLevelSum_le_of_replay [Finite ι] (i : ι)
     (hpars : nPars Γ' ≤ nPars Γ)
@@ -7459,9 +7456,9 @@ end TermDiscard
 
 /-! ## `lem:term_princ`'s tail: the priority rules raise no component
 
-A case of `lem:term_princ` is `Σ ⟹_R Σ₁ ⟹* Σ'` where the tail is made of **priority** rules —
-the three pre-resolution ones and `Discard`. `lem:term_preres` and `lem:term_discard` together say
-that tail raises nothing, which is the one thing every case of the lemma quotes them for.
+A case of `lem:term_princ` is `Σ ⟹_R Σ₁ ⟹* Σ'` where the tail is made of **priority** rules — the
+three pre-resolution ones and `Discard`. `lem:term_preres` and `lem:term_discard` together say that
+tail raises nothing, which is the one thing every case of the lemma quotes them for.
 -/
 
 section PrioTail
@@ -7514,8 +7511,8 @@ end PrioTail
 
 Each case of `lem:term_princ` (procedure.tex:6873–7130) has the shape `Σ ⟹_R Σ₁ ⟹* Σ'`, the tail
 being priority rules, and closes by: the step drops some component, the tail raises none, so the
-measure drops. The two shapes below are the ones the `Narrowing` and `Constrain` cases take — a
-drop at the first component, and a drop at the second with the first unmoved. The per-rule drops
+measure drops. The two shapes below are the ones the `Narrowing` and `Constrain` cases take — a drop
+at the first component, and a drop at the second with the first unmoved. The per-rule drops
 themselves are `xNarr_lt_of_narrowing` and `cCount_constrain`.
 -/
 
@@ -7552,9 +7549,9 @@ theorem measT_lt_or_eq_of_main (i : ι) {Γ Δ : XSystem S α ι} (h : XTermMain
 
 /-- **A case of `lem:term_princ`, in the shape they all have.** The five main components bounded
 across the step and its priority phase; the sixth bounded once those five agree; and, once the fifth
-agrees, the endgame's alternative — either the system the phase first makes pre-resolved is
-subsumed by the one the case started from, or the seventh component drops. Then either the measure
-drops or the subsumption holds, and a standard derivation's stopping condition forbids the second.
+agrees, the endgame's alternative — either the system the phase first makes pre-resolved is subsumed
+by the one the case started from, or the seventh component drops. Then either the measure drops or
+the subsumption holds, and a standard derivation's stopping condition forbids the second.
 
 The later hypotheses are conditional because the thesis' own order of business makes them so: the
 sixth component and the endgame both rest on the phase being unification-free, and that is read off
@@ -7645,13 +7642,13 @@ end TermPrinc
 
 /-! ## A rule a step adds contributes no secret of its own
 
-The `Context` cases of `lem:term_princ` need one step the thesis marks as wanting detail
-("d'où `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`. `% ** détailler...`", procedure.tex:7108): the step
-adds the rule `M' ▷ rμ`, so `Φ₁^𝒩₁` is `(Φμ)^{𝒩₁}` plus that one rule, and the secrets could in
-principle grow by the strict nodes of `rμ`. They do not, and the reason is general: `rμ` is already
-a **node of the value of a rule the system has**, by a recipe `⪯ M'`, so a strict node of `rμ` is a
-strict node of that value too — and a secret's two negative conditions, being stated at a recipe,
-hold a fortiori at the smaller one.
+The `Context` cases of `lem:term_princ` need one step the thesis marks as wanting detail ("d'où
+`Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`. `% ** détailler...`", procedure.tex:7108): the step adds the rule
+`M' ▷ rμ`, so `Φ₁^𝒩₁` is `(Φμ)^{𝒩₁}` plus that one rule, and the secrets could in principle grow by
+the strict nodes of `rμ`. They do not, and the reason is general: `rμ` is already a **node of the
+value of a rule the system has**, by a recipe `⪯ M'`, so a strict node of `rμ` is a strict node of
+that value too — and a secret's two negative conditions, being stated at a recipe, hold a fortiori
+at the smaller one.
 
 The thesis flags this step itself.
 -/
@@ -7790,9 +7787,9 @@ theorem xFactsNorm_insert_eq {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} (u v :
     simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hr' ⊢
     exact hr'
 
-/-- **So dropping it moves neither the secrets nor the third component.** With `Secr` read over
-`Φ`, the hypotheses of `lem:secrets` (3b) are all trivial here: the rules of the shortened system
-are rules of the longer one, its constraints are the same, and a derivation replays with the same
+/-- **So dropping it moves neither the secrets nor the third component.** With `Secr` read over `Φ`,
+the hypotheses of `lem:secrets` (3b) are all trivial here: the rules of the shortened system are
+rules of the longer one, its constraints are the same, and a derivation replays with the same
 recipe. -/
 theorem xLevelSum_le_insert_eq [Finite ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
     (u v : Val S α ι τ) :
@@ -8259,8 +8256,8 @@ theorem xSecrSet_subset_of_rule_node (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {�
   xSecrSet_subset_of_rule_sub i ⟨τ, M, w, hrule, hnode, hprec⟩
 
 /-- **So such a rule does not raise the third component either.** This is the other half of
-`lem:term_princ`'s `Context` step "d'où `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`" (procedure.tex:7108):
-the secrets do not grow, by `xSecrSet_subset_of_rule_node`, and the levels do not rise, because the
+`lem:term_princ`'s `Context` step "d'où `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`" (procedure.tex:7108): the
+secrets do not grow, by `xSecrSet_subset_of_rule_node`, and the levels do not rise, because the
 inserted rule only *adds* a way to build things. -/
 theorem xLevelSum_le_of_rule_sub [Finite ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι}
     {τ' : S.Srt} {M' : Term S α τ'} {v : Val S α ι τ'}
@@ -8377,8 +8374,9 @@ end SecrInsert
 /-! ## `lem:secrets` at a pre-resolved system: the second condition is vacuous
 
 A secret's second negative condition is "no constraint `X ▷? s` with `X ⪯ M₀` has `t` **strictly
-inside** `s`". At a **pre-resolved** system every constraint asks for a variable (Definition 4.4),
-and nothing sits strictly inside a variable — so the condition holds for free.
+inside** `s`". At a **pre-resolved** system every constraint asks for a variable
+(`def:syst_particuliers`), and nothing sits strictly inside a variable — so the condition holds for
+free.
 
 That matters out of proportion to its triviality, because the endgame's `(ii)` step is the **only**
 consumer of the minimality of `M₁σ'`: discharging it by pre-resolvedness removes `XSecrWit`,
@@ -8494,11 +8492,11 @@ system alone. -/
 structure XSysOk (Γ : XSystem S α ι) : Prop where
   /-- The system is well formed, which is §4.3's stratification invariant. -/
   wf : XSysWF Γ
-  /-- And stratified in the sense of Proposition 4.19. -/
+  /-- And stratified in the sense of `prop:inv_strat`. -/
   strat : XStrat Γ
   /-- §4.1's kinds of variable are separated. -/
   sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
-  /-- And what the system leaves not pre-resolved sits inside what it normalises (Lemma 4.15). -/
+  /-- And what the system leaves not pre-resolved sits inside what it normalises (`lem:nps`). -/
   nps : XNpsOk Γ
 
 /-- **The phase's invariant gives it**, which is how a system a standard derivation reaches comes
@@ -8612,7 +8610,7 @@ theorem XSysOk.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
     xNpsOk_constrain hunif hsupp hxs h.nps⟩
 
 /-- **A `Narrowing` step keeps it**: the replacement changes no constraint's term, which is
-Proposition 4.16 at that rule, and the rule's own variables are fresh. -/
+`prop:inv_calN` at that rule, and the rule's own variables are fresh. -/
 theorem XSysOk.narrowing {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk Γ)
     (hstep : XNarrowStep R Γ Δ) : XSysOk Δ := by
   cases hstep with

@@ -9,8 +9,8 @@ set_option pp.rawOnError true
 
 /-!
 The glossary below names declarations in running prose rather than in `{docstring}` blocks, so the
-build would not otherwise check them. This list is the check: the double-backquote syntax resolves a name at elaboration time, so
-renaming any of them fails this file.
+build would not otherwise check them. This list is the check: the double-backquote syntax resolves a
+name at elaboration time, so renaming any of them fails this file.
 -/
 private def notationGuard : List Lean.Name :=
   [``XSystem, ``XItem, ``XSeg, ``XSeg.flatten,

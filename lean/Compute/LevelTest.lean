@@ -11,8 +11,8 @@ constraint below the rule asks for and no recipe below the rule derives, and the
 the least `k` some recipe `N` derives it at from `Φ^𝒩, 𝒞` with `maxar(N) < k` and `maxpar(N) ≤ k`,
 `k₀ + 1` when none does (`xSecrSet`, `xLevel`, `xLevelSum`). The decision needs the number: the
 `Context-1` case of `lem:term_princ` asks its two further readings only when the first three
-components have not moved across the phase, and on `examples/decrypt.txt` it is this one that
-drops — `n1` was a secret and the rule `dec(w0,w1) ▷ n1` makes it visible.
+components have not moved across the phase, and on `examples/decrypt.txt` it is this one that drops
+— `n1` was a secret and the rule `dec(w0,w1) ▷ n1` makes it visible.
 
 Everything here is finite and decidable. The recipes `deduce` lists for a value from a list of facts
 are **all** of them (`deduce_complete`), so a level is a minimum over that list and the two
@@ -30,7 +30,7 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 /-! ## The subterm property, decided
 
-The chapter assumes it of `ℛ` (Definition 2.2); a tool can check it, each right-hand side being
+The chapter assumes it of `ℛ` (`def:theorie_st`); a tool can check it, each right-hand side being
 either a node of the left-hand side's dag other than the root, or closed and irreducible. -/
 
 section SubtermLemmas

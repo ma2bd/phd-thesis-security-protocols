@@ -7,7 +7,8 @@ Three lemmas of §4.4 carry the measure's third component through a step. The fi
 available: `lem:phi_strat` — a totally stratified recipe stays totally stratified under a
 well-formed substitution, since such a substitution can only add parameters and never raises the
 arity of what a recipe mentions — is `Procedure/TotStrat.lean`'s `xTotStrat_subst`, proved there for
-the record's own data (`XLevelsOk`, `XRecordOk`) because Proposition 4.28 needs it in that form.
+the record's own data (`XLevelsOk`, `XRecordOk`) because `prop:total_strat_regles` needs it in that
+form.
 
 This file has the other two:
 
@@ -232,7 +233,7 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableE
 /-- **A value the frame computes is built from the frame's own values**, so two assignments that
 agree on the variables those values mention agree on it. This is what `Narrowing` needs of
 `lem:rfun`: its step *moves* the assignment, and the restricted frame is exactly the part of the
-system where it does not (Corollary 4.27). -/
+system where it does not (`cor:appl_narrowing`). -/
 theorem isubst_congr_of_xDed {F : Set (XFact S α ι)} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
     (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) :
     ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
@@ -419,8 +420,8 @@ theorem compSo_of_not_mem_binders {Zs : List (Sigma α)} {σ : Subst S α α}
 
 /-- **`⋈_{Ψ₂λ}` is contained in `⋈_{Ψ₂λ' ∪ Ψ₀λ'}`** when the two assignments are related by the
 equations of `Ψ₀` variable by variable, and both avoid the bound variables of `Ψ₂`'s equations. This
-is the step of `lem:rfun`'s second case that the thesis reads off "du fait que pour tout `X`,
-`Xλ' ⋈_{Ψ₀λ'} Xλ`". -/
+is the step of `lem:rfun`'s second case that the thesis reads off "du fait que pour tout `X`, `Xλ'
+⋈_{Ψ₀λ'} Xλ`". -/
 theorem xEqv_of_xEqv_of_vars {Ψ₀ Ψ₂ : XSystem S α ι}
     (hvars : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),
@@ -690,7 +691,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 /-- **And the frame may be restricted to the rules whose recipes are nodes of the one being
 derived**, which is the other half of the `Φ₁` refinement: it is what rules out the recipe a
-`Context-1` step has just published, no node of a constraint's recipe being it (Lemma 4.17(5)). -/
+`Context-1` step has just published, no node of a constraint's recipe being it (`lem:ordering`(5)).
+-/
 theorem xDed_restrict_sub [Kinds S] {F : Set (XFact S α ι)} {τ₀ : S.Srt} {Q : Term S α τ₀} :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed F P v →
       (⟨τ, P⟩ : (υ : S.Srt) × Term S α υ) ∈ Q.subterms →
@@ -1156,7 +1158,7 @@ theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} {F F' : Set 
 
 /-- **And the same when the assignment moves**, which is `Discard`'s case: the new assignment is
 related to the old one by the equations `Ψ₀` the step records, needs no more parameters, and has
-moved only where those equations reach — Lemma 4.18's conclusions, which are `lem:rfun`'s
+moved only where those equations reach — `lem:so_unif`'s conclusions, which are `lem:rfun`'s
 hypotheses. -/
 theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
     (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv') (hrc' : compSo ρ rc' = rc')

@@ -501,10 +501,10 @@ theorem exists_ne_of_not_sEquiv {Γ : CSystem S α Bool}
   · have := hiff.mpr ⟨hx.1, hx.2.2.2⟩
     exact ⟨this.1, hRM, hRN, this.2⟩
 
-/-- **The choice the corrected proof of Theorem 3.17(2) makes.** If the two projections of a
-system are not S-equivalent, then neither are those of a system obtained by turning each of
-its disequalities either into the corresponding equality or into nothing — and the predicate
-that decides which is read off the solution that separates the two projections. -/
+/-- **The choice the corrected proof of `th:dec_sem_symb`(2) makes.** If the two projections of a
+system are not S-equivalent, then neither are those of a system obtained by turning each of its
+disequalities either into the corresponding equality or into nothing — and the predicate that
+decides which is read off the solution that separates the two projections. -/
 theorem exists_csFlip_not_sEquiv {Γ : CSystem S α Bool}
     (hdiv : ¬ SEquiv E (csFst Γ) (csSnd Γ)) :
     ∃ p, ¬ SEquiv E (csFst (csFlip p Γ)) (csSnd (csFlip p Γ)) := by

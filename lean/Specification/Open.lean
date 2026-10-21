@@ -3,11 +3,11 @@ import Specification.Equivalences
 /-!
 # The open semantics (§3.3)
 
-The security properties of §3.1–3.2 all quantify over the *public configurations* running
-alongside the process under study. §3.3 removes that quantifier: a configuration is augmented
-with the set `𝒮` of messages the attacker knows, and the attacker's moves become rules of the
-transition relation itself. What used to be "for some public `ℒ`, `ℒ | 𝒦 ⇑`" becomes the
-reachability of a divergent *extended* configuration (Theorem 3.10).
+The security properties of §3.1–3.2 all quantify over the *public configurations* running alongside
+the process under study. §3.3 removes that quantifier: a configuration is augmented with the set `𝒮`
+of messages the attacker knows, and the attacker's moves become rules of the transition relation
+itself. What used to be "for some public `ℒ`, `ℒ | 𝒦 ⇑`" becomes the reachability of a divergent
+*extended* configuration (`th:cc_sem_ouv`).
 
 This file sets up the machinery:
 
@@ -15,12 +15,12 @@ This file sets up the machinery:
   by applying public symbols. Its two basic properties are monotonicity and a cut rule
   (`Deducible.mono`, `Deducible.bind`).
 * `ExtConfig` is an extended double configuration `𝒦; 𝒮`, and `ExtConfig.of` is `ℐ(𝒦)`.
-* `OpenTransition` is Table 3.4 and `OpenDiverges` is Table 3.5.
+* `OpenTransition` is `tab:ex_primitives2` and `OpenDiverges` is `tab:sem2`.
 * `Proc.exprs` is `expr(P)`, the set of values a process mentions, and `Proc.ExprsIn` is the
   condition `expr(P) ⊆ ℱpub[𝒳¹ ∪ 𝒮]` under which a process is one the attacker could have
   written.
 * `dsubst` instantiates a *simple* process or term by a substitution with *double* values —
-  the operation the thesis writes `Pσ` in Lemma 3.9, where `P` is simple and `σ` double, so
+  the operation the thesis writes `Pσ` in `lem:corr_loc`, where `P` is simple and `σ` double, so
   that `Pσ` is a bi-process and `P` itself is what the attacker runs once `σ` is empty.
   `deducible_img_iff` identifies `ℱpub[im(σ)]` with the values of that form.
 -/
@@ -236,9 +236,9 @@ theorem Proc.boundVars_substVar {υ : S.Srt} (y : α υ) (t : Val S α ι υ) (P
 
 end BoundVars
 
-/-- `Pσ`: a *simple* process instantiated by a substitution with double values. This is the
-thesis' `Pσ` of Lemma 3.9: `P` is what the attacker runs, `σ` records the messages it has
-received, and `Pσ` is the bi-process actually alongside `𝒦`. -/
+/-- `Pσ`: a *simple* process instantiated by a substitution with double values. This is the thesis'
+`Pσ` of `lem:corr_loc`: `P` is what the attacker runs, `σ` records the messages it has received, and
+`Pσ` is the bi-process actually alongside `𝒦`. -/
 def Proc.dinst (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α Unit) : Proc S α ι :=
   P.vmap fun _ u => dsubst σ (u ())
 
@@ -289,8 +289,8 @@ theorem dsubst_substVar (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) {υ : S.
   funext i
   simp only [Val.substVar, dsubst, extend, Term.subst_subst]
 
-/-- **Letting the semantics substitute the received message is the same as extending the
-history**: this is what makes the (send) case of Lemma 3.9 compose. -/
+/-- **Letting the semantics substitute the received message is the same as extending the history**:
+this is what makes the (send) case of `lem:corr_loc` compose. -/
 theorem Proc.substVar_dinst (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) {υ : S.Srt} {y : α υ}
     (t : Val S α ι υ) {P : Proc S α Unit} (hP : (⟨υ, y⟩ : Sigma α) ∉ P.boundVars) :
     (P.dinst σ).substVar y t = P.dinst (extend σ y t) := by
@@ -450,10 +450,10 @@ section Transitions
 
 variable [DecidableEq (Sigma α)] [DecidableEq S.Op]
 
-/-! ## Table 3.4: the open transitions -/
+/-! ## `tab:ex_primitives2`: the open transitions -/
 
-/-- The open semantics `→o` of Table 3.4: the ordinary transitions, plus the attacker sending
-a message it can build on a channel it knows, and receiving one on a channel it knows. -/
+/-- The open semantics `→o` of `tab:ex_primitives2`: the ordinary transitions, plus the attacker
+sending a message it can build on a channel it knows, and receiving one on a channel it knows. -/
 inductive OpenTransition (E : Rules S α) : ExtConfig S α ι → ExtConfig S α ι → Prop
   | /-- (→): an ordinary transition. -/
     step {K K' : PreConfig S α ι} {D : Set (Know S α ι)} (h : Transition E K K') :
@@ -477,10 +477,10 @@ abbrev OpenTransitions (E : Rules S α) : ExtConfig S α ι → ExtConfig S α �
 
 end Transitions
 
-/-! ## Table 3.5: the divergent extended configurations -/
+/-! ## `tab:sem2`: the divergent extended configurations -/
 
-/-- The divergences `↑o` of Table 3.5: those of Table 3.3, those due to a communication with
-the attacker, and those the attacker can produce off-line from what it knows. -/
+/-- The divergences `↑o` of `tab:sem2`: those of `tab:ex_primitives1`, those due to a communication
+with the attacker, and those the attacker can produce off-line from what it knows. -/
 inductive OpenDiverges (E : Rules S α) : ExtConfig S α ι → Prop
   | /-- (div-comm) and (div-test): the configuration diverges on its own. -/
     inner {K : PreConfig S α ι} {D : Set (Know S α ι)} (h : Diverges E K) :

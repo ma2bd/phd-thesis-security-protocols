@@ -3,27 +3,27 @@ import Preliminaires.RuleRenaming
 /-!
 # The subterm property does not imply confluence
 
-§2.7 remarks, right after Proposition 2.8, that the subterm property gives termination but **not**
-confluence, and exhibits a system. This file is that remark, machine-checked. The thesis, this file
-and `examples/nonconfluent.txt` all exhibit the **same** system, so that the claim, its proof and
-the tool's own verdict on it cannot drift apart:
+§2.7 remarks, right after `prop:term_theorie_st`, that the subterm property gives termination but
+**not** confluence, and exhibits a system. This file is that remark, machine-checked. The thesis,
+this file and `examples/nonconfluent.txt` all exhibit the **same** system, so that the claim, its
+proof and the tool's own verdict on it cannot drift apart:
 
     f(f(x,y),z) → x        f(x,f(y,z)) → z
 
-Both right-hand sides are variables, hence proper subterms of their left-hand sides, so Definition
-2.2 holds and Proposition 2.8 gives termination. The two left-hand sides overlap at the root, and
-the overlap does not join:
+Both right-hand sides are variables, hence proper subterms of their left-hand sides, so
+`def:theorie_st` holds and `prop:term_theorie_st` gives termination. The two left-hand sides overlap
+at the root, and the overlap does not join:
 
     f(f(x,y),f(z,u)) → x        f(f(x,y),f(z,u)) → u
 
 `x` and `u` being distinct variables, and a variable being normal under the subterm property
-(`normal_var`). So `SubtermProperty` does not imply `Confluent`, and Proposition 2.8's "convergent
-if and only if locally confluent" is the most that can be said.
+(`normal_var`). So `SubtermProperty` does not imply `Confluent`, and `prop:term_theorie_st`'s
+"convergent if and only if locally confluent" is the most that can be said.
 
 The thesis' earlier counterexample, `f(g(x)) → a` and `g(f(x)) → b`, belonged to the *broader*
-Definition 2.2 that let a right-hand side be a ground normal term — the one the remark after
-Definition 2.2 says this thesis does not take. Under the definition as it stands those two rules do
-not have the subterm property at all, a constant being a subterm of nothing, so they witness
+`def:theorie_st` that let a right-hand side be a ground normal term — the one the remark after
+`def:theorie_st` says this thesis does not take. Under the definition as it stands those two rules
+do not have the subterm property at all, a constant being a subterm of nothing, so they witness
 nothing; these two do.
 
 The one general lemma this needs is that **a variable is normal** as soon as the rules have the
@@ -53,7 +53,7 @@ def IsAppT : ∀ {τ : S.Srt}, Term S α τ → Prop
     IsAppT (Term.app f hf ts) := trivial
 
 /-- **Every step rewrites an application.** At the root because no left-hand side is a variable
-(Definition 2.2), and under a context because a context is one. -/
+(`def:theorie_st`), and under a context because a context is one. -/
 theorem isAppT_of_step (hsub : SubtermProperty R) {τ : S.Srt} {t u : Term S α τ}
     (h : Step R t u) : IsAppT t := by
   induction h with
@@ -128,7 +128,7 @@ def R : Rules sig var :=
 /-! ## The subterm property -/
 
 /-- **Both right-hand sides are variables of the left-hand side**, hence proper subterms, so
-Definition 2.2 holds as it stands. -/
+`def:theorie_st` holds as it stands. -/
 theorem subtermProperty : SubtermProperty R := by
   intro p hp
   rcases hp with rfl | rfl

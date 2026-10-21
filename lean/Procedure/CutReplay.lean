@@ -11,15 +11,14 @@ added rule kept out on both sides. The rule stands at a fixed index of the **fra
 pre-resolution rules substitute the frame list item by item (`XResolveData`) — so "the facts without
 it" is `xFactsCut Γ k`: the constraints, and the rules standing at the other indices.
 
-What makes the replay possible is Corollary 4.26's second conclusion, which the phase carries as
+What makes the replay possible is `cor:appl_context`'s second conclusion, which the phase carries as
 `XAwayOk`: every constraint the run resolves is `⪯` the added recipe. `Project` resolves a
 constraint by a rule legal at its position and not mentioning it, which no recipe `⪰` the
 constraint's variable is — so `Project` never uses the added rule, and the one fact a step replaces
-is replaced by a derivation that avoids it (`xDed_cut_of_resolveData`), over the facts of `Φ, 𝒞`
-and over those of `Φ^𝒩, 𝒞` alike (`xFactsNormCut`, `xDedNorm_cut_of_resolveData`). `XCutRun` is the
+is replaced by a derivation that avoids it (`xDed_cut_of_resolveData`), over the facts of `Φ, 𝒞` and
+over those of `Φ^𝒩, 𝒞` alike (`xFactsNormCut`, `xDedNorm_cut_of_resolveData`). `XCutRun` is the
 bundle a whole run then carries: the frame equation, the record's bounds, the order's transport, the
-two replays, the normality conditions and their pullback — composed along the run
-(`exists_cutRun`).
+two replays, the normality conditions and their pullback — composed along the run (`exists_cutRun`).
 -/
 
 namespace Procedure
@@ -205,7 +204,7 @@ section Cut
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **The rule `Project` resolves a constraint by stands at another index than the cut**, when the
-constraint is `⪯` the recipe at the cut (Corollary 4.26, `XAwayOk`): that recipe is `⪰` the
+constraint is `⪯` the recipe at the cut (`cor:appl_context`, `XAwayOk`): that recipe is `⪰` the
 constraint's variable, while a recipe legal at the constraint's position needs no parameter
 published after it and does not mention its variable. -/
 theorem project_rule_mem_eraseIdx {Γ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
@@ -247,8 +246,8 @@ theorem project_rule_mem_eraseIdx {Γ : XSystem S α ι} {k : ℕ} {τ₀ : S.Sr
     omega
 
 /-- **A pre-resolution step replays the derivations that avoid the rule at index `k`**, when the
-constraint it resolves is `⪯` that rule's recipe (Corollary 4.26, `XAwayOk`): the rules at the other
-indices go to the other indices, the other constraints travel, and the resolved constraint is
+constraint it resolves is `⪯` that rule's recipe (`cor:appl_context`, `XAwayOk`): the rules at the
+other indices go to the other indices, the other constraints travel, and the resolved constraint is
 replaced by a derivation from constraints or by a rule legal at its position — which is not the rule
 at `k` (`project_rule_mem_eraseIdx`). -/
 theorem xDed_cut_of_resolveData {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α} {k : ℕ}

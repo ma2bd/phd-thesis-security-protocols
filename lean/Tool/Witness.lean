@@ -7,8 +7,8 @@ import Procedure.Resolved
 /-!
 # The canonical solution, concretely
 
-Proposition 4.5(1) builds a resolved system's solution out of **fresh free public constants**, one
-per unresolved variable, and the development packages what the construction needs as
+`prop:syst_resolus`(1) builds a resolved system's solution out of **fresh free public constants**,
+one per unresolved variable, and the development packages what the construction needs as
 `FreshConsts E Γ` — fifteen fields, of which `exists_freshConsts` proves the existence classically.
 A tool cannot print a witness from a `Nonempty`, so this is the construction as *data*, at the
 tool's signature.

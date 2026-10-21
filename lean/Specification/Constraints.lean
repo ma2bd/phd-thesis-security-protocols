@@ -5,10 +5,10 @@ import Specification.Open
 /-!
 # Intruder constraint systems (§3.4.1)
 
-The symbolic semantics of §3.4 replaces the attacker's messages by variables and records, as
-a *constraint system*, what the run demands of them. This file defines those systems, their
-solutions, and the four relations §3.4.1 puts on them: satisfiability, universality,
-equivalence and S-equivalence (Definitions 3.12 and 3.13, Proposition 3.12).
+The symbolic semantics of §3.4 replaces the attacker's messages by variables and records, as a
+*constraint system*, what the run demands of them. This file defines those systems, their solutions,
+and the four relations §3.4.1 puts on them: satisfiability, universality, equivalence and
+S-equivalence (`def:sci` and `def:sat`, `prop:rel_sat_equiv`).
 
 ## The encoding
 
@@ -57,7 +57,7 @@ variable {S : Signature} {α : S.Srt → Type} {ι ι' : Type}
 
 /-! ## Systems -/
 
-/-- One line of an intruder constraint system (Definition 3.12), in chronological order. -/
+/-- One line of an intruder constraint system (`def:sci`), in chronological order. -/
 inductive Item (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
   | /-- `wₖ ▷ t`: the message `t` is published, and named by the parameter `w`. -/
     pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) : Item S α ι
@@ -484,9 +484,9 @@ end Mono
 
 /-! ## Well-formed systems
 
-The regularity conditions of Definition 3.12 say that a system is the chronological record of
-a run: each item binds a variable that is new, and mentions only variables bound before it by
-a `ded`. That is what makes the first-order solution well defined, and what identifies the
+The regularity conditions of `def:sci` say that a system is the chronological record of a run: each
+item binds a variable that is new, and mentions only variables bound before it by a `ded`. That is
+what makes the first-order solution well defined, and what identifies the
 instantiated frame with the attacker's knowledge (`frameKnows_eq_img`). -/
 
 theorem csDed_subset_csBound (Γ : CSystem S α ι) : csDed Γ ⊆ csBound Γ := fun p hp => by
@@ -508,7 +508,7 @@ section WF
 
 variable [DecidableEq (Sigma α)]
 
-/-- The regularity conditions of Definition 3.12. -/
+/-- The regularity conditions of `def:sci`. -/
 inductive SysWF : CSystem S α ι → Prop
   | /-- The empty system. -/
     nil : SysWF []
@@ -773,7 +773,7 @@ theorem Sol_iff_forall_proj [Nonempty ι] {Γ : CSystem S α ι} :
 
 end Components
 
-/-! ## Equivalence and S-equivalence (Definition 3.13) -/
+/-! ## Equivalence and S-equivalence (`def:sat`) -/
 
 section Dsubst
 
@@ -893,7 +893,7 @@ theorem updRecipe_of_ne (θ : Subst S α α) {υ₀ υ : S.Srt} (x : α υ₀) (
 /-- **Appending it keeps a system well formed**, the two variables being fresh and distinct: each
 constraint binds a variable the earlier items do not, and the equality mentions only the two they
 ask for. So the question S-equivalence poses is a question about a *well-formed* system, which is
-what Definition 3.12 and §4.6's criterion both read. -/
+what `def:sci` and §4.6's criterion both read. -/
 theorem sysWF_append_sTest [Nonempty ι] {Γ : CSystem S α ι} {τ : S.Srt}
     {x y : α τ} (hwf : SysWF Γ) (hx : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ)
     (hy : (⟨τ, y⟩ : Sigma α) ∉ csBound Γ) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) :
@@ -1170,21 +1170,21 @@ theorem app_eq_cast {τ₀ : S.Srt} {h : S.Op} (hres : S.resSort h = τ₀)
 
 end Cast
 
-/-! ## Proposition 3.12 -/
+/-! ## `prop:rel_sat_equiv` -/
 
 section Prop312Basic
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α}
 
-/-- Proposition 3.12(2): `Σ` is universal exactly when it is equivalent to `⊤(Σ)`, and
-exactly when it is S-equivalent to it. -/
+/-- `prop:rel_sat_equiv`(2): `Σ` is universal exactly when it is equivalent to `⊤(Σ)`, and exactly
+when it is S-equivalent to it. -/
 theorem universal_iff_cEquiv_csTop {Γ : CSystem S α ι} :
     Universal E Γ ↔ CEquiv E Γ (csTop Γ) :=
   ⟨fun h θ => ⟨Sol.csTop, h θ⟩, fun h θ hθ => (h θ).mpr hθ⟩
 
-/-- Proposition 3.12(3): `Σ` is satisfiable exactly when it is *not* equivalent to the
-unsatisfiable `⊥(Σ)`, and exactly when it is not S-equivalent to it. Here `⊥(Σ)` adds a
-constraint between two closed values the theory keeps apart. -/
+/-- `prop:rel_sat_equiv`(3): `Σ` is satisfiable exactly when it is *not* equivalent to the
+unsatisfiable `⊥(Σ)`, and exactly when it is not S-equivalent to it. Here `⊥(Σ)` adds a constraint
+between two closed values the theory keeps apart. -/
 theorem satisfiable_iff_not_cEquiv_csBot [Nonempty ι] {Γ : CSystem S α ι} {τ : S.Srt}
     {u v : Val S α ι τ} (hu : Val.Closed u) (hv : Val.Closed v) (huv : ¬ Val.Eqv E u v) :
     Satisfiable E Γ ↔ ¬ CEquiv E Γ (Γ ++ [Item.eq u v]) := by
@@ -1205,7 +1205,7 @@ section Prop312
 
 variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
 
-/-- Proposition 3.12(1): S-equivalent systems are equivalent. -/
+/-- `prop:rel_sat_equiv`(1): S-equivalent systems are equivalent. -/
 theorem SEquiv.cEquiv [Nonempty S.Srt] (hinf : FreeConstsInfinite E) {Γ₁ Γ₂ : CSystem S α ι}
     (h : SEquiv E Γ₁ Γ₂) : CEquiv E Γ₁ Γ₂ := by
   obtain ⟨c, hcpub, hcar, hcsort, -, -⟩ :=
@@ -1249,14 +1249,14 @@ theorem satisfiable_iff_not_sEquiv_csBot [Nonempty ι] [Nonempty S.Srt]
 
 end Prop312
 
-/-! ### Proposition 3.12(4): one sort is enough -/
+/-! ### `prop:rel_sat_equiv`(4): one sort is enough -/
 
 section Collapse
 
 variable [Kinds S] {E : Rules S α}
 
-/-- The hypothesis of Proposition 3.12(4): a sort `τ₀` the theory does not collapse, into
-which every other sort is carried by a free public symbol. -/
+/-- The hypothesis of `prop:rel_sat_equiv`(4): a sort `τ₀` the theory does not collapse, into which
+every other sort is carried by a free public symbol. -/
 structure Collapsing (E : Rules S α) (τ₀ : S.Srt) : Prop where
   /-- The sort is not degenerate. -/
   nonDeg : ¬ Degenerate E τ₀
@@ -1322,7 +1322,7 @@ section CollapseMain
 
 variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
 
-/-- **Proposition 3.12(4)**: under `Collapsing`, S-equivalence is decided at the single sort
+/-- **`prop:rel_sat_equiv`(4)**: under `Collapsing`, S-equivalence is decided at the single sort
 `τ₀` — testing the two systems with two recipes of that sort is enough. -/
 theorem sEquiv_iff_sort {τ₀ : S.Srt} (hcol : Collapsing E τ₀)
     {Γ₁ Γ₂ : CSystem S α ι} : SEquiv E Γ₁ Γ₂ ↔ SEquivAt E τ₀ Γ₁ Γ₂ := by

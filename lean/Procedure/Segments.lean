@@ -767,19 +767,17 @@ The algorithm, as a relation on segmentations. Six moves: three that change only
 position, and three that change the system — each at the one position the procedure allows, the
 constraint in hand.
 
-What the relation is **not** is a restatement of Table 4.1. The three rules carry their own
-premises, but `project` carries them as a single `XStep` hypothesis rather than as thirteen
-restated ones, so the one-position form cannot drift out of step with the rule it restricts. And the
+What the relation is **not** is a restatement of `tab:proc_rules1`. The three rules carry their own
+premises, but `project` carries them as a single `XStep` hypothesis rather than as thirteen restated
+ones, so the one-position form cannot drift out of step with the rule it restricts. And the
 *which-item* choice is absent from all three by construction: there is no split to quantify over,
 because the state says where the procedure is.
 
 `XInHandStep.sound` is what makes this usable: every move either leaves the system alone — the three
-bookkeeping ones — or is a step of Table 4.1 on the flattening. So `XInHandStar.toPreStar` says
-a run
-of the procedure **is** a run of the pre-resolution rules, and everything §4.3 and §4.4 prove
-about such
-a run applies to a run without being reproved. Completeness is the converse and is not here; §3f of
-`PLAN-CH4.md` fixes its statement, which is semantic.
+bookkeeping ones — or is a step of `tab:proc_rules1` on the flattening. So `XInHandStar.toPreStar`
+says a run of the procedure **is** a run of the pre-resolution rules, and everything §4.3 and §4.4
+prove about such a run applies to a run without being reproved. Completeness is the converse and is
+not here; §3f of `PLAN-CH4.md` fixes its statement, which is semantic.
 -/
 
 section InHand
@@ -841,7 +839,7 @@ inductive XInHandStep : XSeg S α ι → Option (XSeg S α ι) → Prop
     fail {s : XSeg S α ι} (h : XStep s.flatten none) : XInHandStep s none
 
 /-- **Every move is sound**: the three bookkeeping moves leave the system alone, and the three rules
-are steps of Table 4.1 on the flattening. -/
+are steps of `tab:proc_rules1` on the flattening. -/
 theorem XInHandStep.sound {s t : XSeg S α ι} (h : XInHandStep s (some t)) :
     t.flatten = s.flatten ∨ XStep s.flatten (some t.flatten) := by
   cases h with
@@ -909,13 +907,12 @@ after the
 split at the head of what it holds.
 
 It is also what settles in which sense the procedure is *complete*. The question is not whether the
-procedure reaches the same systems as an unrestricted search — nothing needs that — but Proposition
-4.30: that for every solution of the initial system the procedure reaches a resolved system
-preserving it. Since the chapter's own progress argument produces, at each stage, a step at *some*
-position, and the procedure can stand at any position, the procedure can follow such a
-derivation step for
-step. What the one-position restriction removes is the redundant paths to a system already
-reachable, not the systems. -/
+procedure reaches the same systems as an unrestricted search — nothing needs that — but
+`prop:completude`: that for every solution of the initial system the procedure reaches a resolved
+system preserving it. Since the chapter's own progress argument produces, at each stage, a step at
+*some* position, and the procedure can stand at any position, the procedure can follow such a
+derivation step for step. What the one-position restriction removes is the redundant paths to a
+system already reachable, not the systems. -/
 theorem XInHandStar.toSplit (Γ : XSystem S α ι) (k : ℕ) :
     XInHandStar (XSeg.ofSystem Γ) ⟨Γ.take k, Γ.drop k, []⟩ := by
   have h₁ : XInHandStar (XSeg.ofSystem Γ) ⟨[], Γ, []⟩ := by
@@ -945,14 +942,12 @@ theorem not_xStep_nil {r : Option (XSystem S α ι)} : ¬ XStep ([] : XSystem S 
   fun h => xStep_source_ne_nil h rfl
 
 /-- **The procedure follows any run of the pre-resolution rules.** This is the direction
-completeness
-needs, and it is where the freedom of the frontier is spent: at each step the procedure stands
-at the
-split the step wants — `toSplit'` — and takes it. Nothing about *which* systems an unrestricted
-search would reach enters into it. Proposition 4.30 asks for a resolved system preserving a given
-solution, so whatever derivation the chapter's own progress argument builds, the procedure
-follows it
-step for step, and the solution is preserved because the systems are the same ones. -/
+completeness needs, and it is where the freedom of the frontier is spent: at each step the procedure
+stands at the split the step wants — `toSplit'` — and takes it. Nothing about *which* systems an
+unrestricted search would reach enters into it. `prop:completude` asks for a resolved system
+preserving a given solution, so whatever derivation the chapter's own progress argument builds, the
+procedure follows it step for step, and the solution is preserved because the systems are the same
+ones. -/
 theorem exists_inHandStar_of_preStar : ∀ {Γ Δ : XSystem S α ι}, XPreStar Γ Δ →
     ∀ {s : XSeg S α ι}, s.flatten = Γ →
     ∃ t : XSeg S α ι, XInHandStar s t ∧ t.flatten = Δ := by
@@ -973,7 +968,7 @@ theorem exists_inHandStar_of_preStar : ∀ {Γ Δ : XSystem S α ι}, XPreStar �
         (T := []) ?_), by simp [XSeg.flatten]⟩
       simpa using hstep
 
-/-- **The same from the start of a run**, which is the form Proposition 4.30 wants. -/
+/-- **The same from the start of a run**, which is the form `prop:completude` wants. -/
 theorem exists_inHandStar_of_preStar_ofSystem {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
     ∃ t : XSeg S α ι, XInHandStar (XSeg.ofSystem Γ) t ∧ t.flatten = Δ :=
   exists_inHandStar_of_preStar h (by simp)
@@ -998,12 +993,10 @@ theorem XInHandStar.toPreStar {s t : XSeg S α ι} (h : XInHandStar s t) :
 `XInHandStar` carries the pre-resolution rules and the bookkeeping. A standard derivation also takes
 **main** rules — one per phase, and `Discard` runs besides — and the procedure applies those at the
 frontier reset that ends a phase, which `e01f7aa`'s lemmas are what make safe. `XInHandDeriv` is the
-procedure with those moves, and `exists_inHandDeriv_of_stdStar` is the statement completeness
-wants: the
-procedure follows **any** standard derivation, so Proposition 4.30 transfers to it unchanged —
-for every
-solution of the initial system, the derivation the chapter's progress argument builds is one the
-procedure can take, and it ends at the same resolved system.
+procedure with those moves, and `exists_inHandDeriv_of_stdStar` is the statement completeness wants:
+the procedure follows **any** standard derivation, so `prop:completude` transfers to it unchanged —
+for every solution of the initial system, the derivation the chapter's progress argument builds is
+one the procedure can take, and it ends at the same resolved system.
 -/
 
 /-- **A derivation of the procedure**: runs of moves, with a main rule applied at a frontier reset
@@ -1052,7 +1045,7 @@ theorem XInHandDeriv.ofDiscardStar : ∀ {Γ Λ : XSystem S α ι}, XDiscardStar
     rw [hfl]
     exact xMainStep_of_discardStep hstep
 
-/-- **The procedure follows any standard derivation.** So Proposition 4.30 transfers without being
+/-- **The procedure follows any standard derivation.** So `prop:completude` transfers without being
 re-proved: the resolved system the chapter's completeness produces for a given solution is one the
 procedure reaches, and it preserves that solution because it *is* the same system. -/
 theorem exists_inHandDeriv_of_stdStar : ∀ {Γ Λ : XSystem S α ι}, XStdStar R Γ Λ →
@@ -1222,8 +1215,9 @@ theorem XInHandRun.seenResolved : ∀ {s t : XSeg S α ι}, XInHandRun s t →
 
 /-- **A guarded run that runs out has reached a pre-resolved system.** Nothing in hand and nothing
 unreached means the system *is* what lies behind the frontier, and the invariant says that is
-pre-resolved. So Definition 4.4 is **reached** rather than checked, and the chapter's "saturated for
-the pre-resolution rules" is the procedure's `Saturated` together with an exhausted `todo`. -/
+pre-resolved. So `def:syst_particuliers` is **reached** rather than checked, and the chapter's
+"saturated for the pre-resolution rules" is the procedure's `Saturated` together with an exhausted
+`todo`. -/
 theorem XInHandRun.preResolved {Γ : XSystem S α ι} {t : XSeg S α ι}
     (h : XInHandRun (XSeg.ofSystem Γ) t) (hsat : XSeg.Saturated t) (htodo : t.todo = []) :
     XPreResolved t.flatten := by
@@ -1307,7 +1301,7 @@ theorem xPreResolved_append_ded {Γ : XSystem S α ι} (hpre : XPreResolved Γ) 
 
 end Guard
 
-/-! ## Lemma 4.8's `Coalesce` half, localised
+/-! ## `lem:preres_sat`'s `Coalesce` half, localised
 
 §3l reduced the retire guard to two conditions on the constraint in hand, and said which rule not
 applying gives each. This proves the second: if a constraint **behind the frontier** covers the
@@ -1492,7 +1486,7 @@ theorem XSeg.meas_lt_of_prioStep [Kinds S] [Nonempty ι] {s t : XSeg S α ι}
 
 end Terminates
 
-/-! ## Lemma 4.8's other half, localised, and the guard discharged
+/-! ## `lem:preres_sat`'s other half, localised, and the guard discharged
 
 The remaining obligation from §3l: a constraint whose value is **not** a variable is acted on. This
 turns out to be already proved. `Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` says a system to

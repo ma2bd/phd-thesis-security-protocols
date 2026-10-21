@@ -12,7 +12,7 @@ Three of §4.4's ten lemmas build their `λ'` rather than inherit it: `Coalesce`
 X₁ =? C₁[M₁,…,M_m]   …   X_n =? C_n[M₁,…,M_m]
 ```
 where the `Cᵢ` are *public contexts* and the `Mⱼ` are the recipes of the environment rules the
-deduction of each constraint used. That system is what Lemma 4.18 (`Procedure/SoUnif.lean`) asks
+deduction of each constraint used. That system is what `lem:so_unif` (`Procedure/SoUnif.lean`) asks
 for, and it is nothing but the derivation `λ(Xᵢ) ▷_{Φλ} sᵢλ` read off as a term: `XDed`'s `app` case
 is the context, its `fact` case the rules.
 
@@ -297,7 +297,7 @@ theorem xRecipeOpen_of_xDed (hwf : XSysWF Γ) :
 
 /-- **The value a derivation computes is a public context over the values of the rules it uses**,
 and each of those rules' recipes sits inside the recipe it builds. This is the value side of
-`exists_ctx_of_xDed`, and it is what Lemma 4.20 reads the dependency between the constraints off:
+`exists_ctx_of_xDed`, and it is what `lem:rank` reads the dependency between the constraints off:
 the dependency is on the values, the comparison it concludes on the recipes. -/
 theorem exists_symb_of_xDed (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
@@ -339,8 +339,8 @@ solver asks for: the value reduces as soon as the values it is built from do.
 
 This is `exists_ctx_of_xDed'` and `exists_symb_of_xDed` in one induction, which is what the two
 `Context` rules need of every constraint: the recipe side feeds the system of second-order equations
-Lemma 4.18 moves, the value side feeds the first-order problem `exists_lv_of_symb` solves, and the
-derivation clause is what ties the two together. At the constraints the step does not touch the
+`lem:so_unif` moves, the value side feeds the first-order problem `exists_lv_of_symb` solves, and
+the derivation clause is what ties the two together. At the constraints the step does not touch the
 replacement is the identity.
 
 What it asks of the system is only `XRulesLegal` — each rule's recipe legal where it stands, and not
@@ -436,7 +436,7 @@ term whose *variables* stand for the rules — one fresh variable per use — wi
 one's recipe and `vv` its value, which is the form `Procedure/Decomp.lean`'s
 `exists_decomp_of_rules_redex` takes. It differs from `exists_symb_ctx_of_xDed` exactly there: that
 one substitutes the rules into the context, this one keeps them at its leaves, which is what lets
-Lemma 4.6 cut a rewrite rule along the context.
+`lem:decomp` cut a rewrite rule along the context.
 
 The variables are chosen fresh for whatever finite set the caller names — the avoid-set is
 quantified *inside* the statement, so that the arguments of an application can be given pairwise
@@ -872,7 +872,7 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
 
 /-- **A derivation, read as a public context over the system's own recipes**, with nothing left
 open. This is the reading `Coalesce` and `Narrowing` need — there the constraints' recipes are the
-system of equations, and the variable Lemma 4.18 replaces is one the system already has. -/
+system of equations, and the variable `lem:so_unif` replaces is one the system already has. -/
 theorem exists_ctx_of_xDed' {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →

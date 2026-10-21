@@ -3,10 +3,10 @@ import Specification.Renaming
 /-!
 # Publishing names (the relation `≼pub_n` of §3.3.2)
 
-The completeness half of Theorem 3.10 has to turn the *attacker's* own restricted names into
-free public constants: the attacker of the ordinary semantics may execute `new x`, while the
-attacker of the open semantics has no such rule and can only use what lies in `ℱpub[𝒮]`. The
-thesis' relation `𝒦₁ ≼pub_n 𝒦₂` performs that replacement.
+The completeness half of `th:cc_sem_ouv` has to turn the *attacker's* own restricted names into free
+public constants: the attacker of the ordinary semantics may execute `new x`, while the attacker of
+the open semantics has no such rule and can only use what lies in `ℱpub[𝒮]`. The thesis' relation
+`𝒦₁ ≼pub_n 𝒦₂` performs that replacement.
 
 A `Publication` is the data of the thesis' `ρ`: a finite set of names, each sent injectively to
 a free public constant. `publish` is the replacement, `unpublish` the inverse one, and
@@ -261,8 +261,8 @@ section Cons
 
 variable [DecidableEq S.Op]
 
-/-- The publication extended by sending one more name `n` to a fresh public constant `c`. This
-is the step of Lemma 3.8 that deals with a `new` executed by the attacker. -/
+/-- The publication extended by sending one more name `n` to a fresh public constant `c`. This is
+the step of `lem:compl_loc` that deals with a `new` executed by the attacker. -/
 def Publication.cons (ρ : Publication S) {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
     (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n) (hnd : n ∉ ρ.dom)
     (hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c) : Publication S where

@@ -27,9 +27,9 @@ and then the verdict is one of two:
   infinitely many free public constants, and `Tool.freeConstsInfinite_sig` proves it;
 * **unsatisfiable**: every standard derivation was followed to its end or pruned by the stopping
   condition, and none reaches a resolved system. The system then has no solution
-  (`Tool.not_sol_of_decideTool_unsat`): a solution would give an enumerated standard derivation
-  to a resolved system (Proposition 4.30 at the enumerators' data, `Compute.exists_resolved_enum`),
-  and the pruning loses none — `lem:comp_std` at the search (`Compute.decideSys_unsat`,
+  (`Tool.not_sol_of_decideTool_unsat`): a solution would give an enumerated standard derivation to a
+  resolved system (`prop:completude` at the enumerators' data, `Compute.exists_resolved_enum`), and
+  the pruning loses none — `lem:comp_std` at the search (`Compute.decideSys_unsat`,
   `Compute/Prune.lean`) — and **unconditionally**, since 19 October 2026. Confluence was the last
   hypothesis about `ℛ` that the tool assumed rather than decided, and `confluenceTest` decides it
   (`Tool.confluent_of_confluenceTest`): termination follows from the subterm property, so
@@ -41,7 +41,7 @@ There is no third verdict. The `Context-1` phases used to leave one (`stuck`) wh
 termination argument asked, with the measure's first three components unmoved, that the rule the
 step added be discardable at the block's cut — a claim the thesis makes under a convention on the
 unifier (`PLAN-CH4.md`, finding 163) — and which would be false if a closed right-hand side could
-carry a private symbol, which is why Definition 2.2 asks every right-hand side to be a proper
+carry a private symbol, which is why `def:theorie_st` asks every right-hand side to be a proper
 subterm of its left-hand side (finding 164). The development proves it without the convention
 (`Procedure/Discardable.lean`), and the search's reading of clause (3) at the cut (`policyCut`,
 `Compute/Decide.lean`) then always names the rule.

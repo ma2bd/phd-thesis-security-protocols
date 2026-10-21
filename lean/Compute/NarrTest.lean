@@ -6,11 +6,11 @@ import Procedure.TermMeasure
 # The first component of §4.5's measure, computed
 
 `narr(Σ)` counts the narrowable terms of a system: the first-order subterms of its rules and
-constraints that are not under a normality condition and are not closed and `R`-reduced
-(`xNarrSet`, procedure.tex:6065–6071). The decision needs the number itself, because
-`lem:term_princ`'s `Context-1` case asks for two readings only when that component has **not**
-moved across the phase — that the rule the step added is gone by the phase's end, and that the
-source does not subsume the pre-resolved system cut at that rule (`Procedure/TermPrinc.lean`,
+constraints that are not under a normality condition and are not closed and `R`-reduced (`xNarrSet`,
+procedure.tex:6065–6071). The decision needs the number itself, because `lem:term_princ`'s
+`Context-1` case asks for two readings only when that component has **not** moved across the phase —
+that the rule the step added is gone by the phase's end, and that the source does not subsume the
+pre-resolved system cut at that rule (`Procedure/TermPrinc.lean`,
 `measT_lt_context₁_cut_renClosureInj`) — so a search that can see the component drop asks nothing
 more there. The set is finite and every one of its three conditions is decidable: the subterms are
 `xStList`'s, the normality conditions' subterms a list, and closed reducedness is the rewriting

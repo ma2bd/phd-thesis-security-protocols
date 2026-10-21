@@ -17,16 +17,16 @@ it earlier gives it less — even though the *facts* it may use are the whole fr
 (`XItemOk` quantifies over all of `Γ`), because a recipe reaches a rule of `Φ` only by naming its
 parameter. Arity is not bookkeeping: it is the constraint's content.
 
-The witness is over the signature of Proposition 3.21 (`Specification.ThreeSat`): one binary
-public symbol `#`, private constants `nᵖ`, no equations and no rewriting. Two systems carry *the
-same three items in a different order* — the attacker is asked for `#(n¹, n²)`, once after both
-names are published, once before the second one is. The first is satisfiable
-(`satisfiable_sysLate`), the second is not (`not_satisfiable_sysEarly`).
+The witness is over the signature of `prop:3sat` (`Specification.ThreeSat`): one binary public
+symbol `#`, private constants `nᵖ`, no equations and no rewriting. Two systems carry *the same three
+items in a different order* — the attacker is asked for `#(n¹, n²)`, once after both names are
+published, once before the second one is. The first is satisfiable (`satisfiable_sysLate`), the
+second is not (`not_satisfiable_sysEarly`).
 
-What the second needs is `not_occurs_of_xDed` — *a recipe produces no symbol that is neither
-public nor carried by a fact its own variables can reach* — which is general enough to live beside
-the other statements about deducibility, in `Extended.lean`; §4.5 will want it for `Fail`
-(Lemma 4.37), where a constraint must be shown to have no solution at all.
+What the second needs is `not_occurs_of_xDed` — *a recipe produces no symbol that is neither public
+nor carried by a fact its own variables can reach* — which is general enough to live beside the
+other statements about deducibility, in `Extended.lean`; §4.5 will want it for `Fail`
+(`lem:comp_fail`), where a constraint must be shown to have no solution at all.
 -/
 
 namespace Procedure
@@ -196,11 +196,11 @@ end Position
 
 /-! ## A derivation, run by hand
 
-The other half of the `R = ∅` study: the rules of Table 4.1, applied. The frame publishes `#(n,n)`
-and the attacker is asked for `#(#(n,n), #(n,n))`; three steps — `Imitate`, then `Coalesce`, then
-`Project` — take the system to a resolved one whose records of `σ` read
-`X ↦ #(w₀,w₀)`, which is the recipe the attacker wanted. The soundness theorems then carry the
-solution of the resolved system back to the initial one, which is Proposition 4.12 in miniature.
+The other half of the `R = ∅` study: the rules of `tab:proc_rules1`, applied. The frame publishes
+`#(n,n)` and the attacker is asked for `#(#(n,n), #(n,n))`; three steps — `Imitate`, then
+`Coalesce`, then `Project` — take the system to a resolved one whose records of `σ` read `X ↦
+#(w₀,w₀)`, which is the recipe the attacker wanted. The soundness theorems then carry the solution
+of the resolved system back to the initial one, which is `prop:correction` in miniature.
 -/
 
 section Derivation
@@ -404,7 +404,7 @@ def rcRun : Subst sig vars vars := fun _ v =>
 @[simp] theorem rcRun_w0 : rcRun () Var.w0 = .var Var.w0 := by simp [rcRun]
 
 /-- The resolved system is satisfied by the assignment its own records dictate — which is
-Proposition 4.5(1) on this example, with the construction's freshness not needed because the
+`prop:syst_resolus`(1) on this example, with the construction's freshness not needed because the
 values are closed. -/
 theorem xSatBy_run3 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId run3 :=
   ⟨trivial, trivial, by simp [XItemOk], by simp [XItemOk], by simp [XItemOk], trivial⟩
@@ -423,9 +423,9 @@ theorem rcOk_run2 : RcOk rcRun run2 := by
   cases hp
   rfl
 
-/-- **The solution climbs back up the derivation.** Each rule's soundness theorem takes the
-solution of the system it produced to a solution of the system it fired on, and the assignment does
-not change: this is the shape of Proposition 4.12's proof, on three steps. -/
+/-- **The solution climbs back up the derivation.** Each rule's soundness theorem takes the solution
+of the system it produced to a solution of the system it fired on, and the assignment does not
+change: this is the shape of `prop:correction`'s proof, on three steps. -/
 theorem xSatBy_run0 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId run0 := by
   have h3 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId
       (xSubstFo idSubst (xSubstSo (oneSubst (Var.y 0) (Term.var Var.w0 : Tm))
@@ -490,8 +490,8 @@ end Derivation
 legal recipe, every well-formed finitely-supported unifier — so it is the one whose statement is
 worth trying. Here the frame publishes `n¹` and the attacker is asked for the unpublished `n²`:
 `Fail` fires (`step_fail`), and the system is indeed unsatisfiable (`not_satisfiable_failSys`), by
-the argument of the first section. Lemma 4.37, which §4.4 owes, is exactly the bridge between those
-two statements.
+the argument of the first section. `lem:comp_fail`, which §4.4 owes, is exactly the bridge between
+those two statements.
 -/
 
 section Fail

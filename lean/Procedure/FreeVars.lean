@@ -6,7 +6,7 @@ import Procedure.Context
 `lem:comp_norm_free_vars` is the one lemma of §4.4 that is not about a rule: the system does not
 move at all (`Σ' = Σ`), only the assignment does. A variable `x₀` the system mentions in an equation
 or a disequation but that **no deduction constraint asks for** is one the stratification invariant
-keeps out of the environment rules too (Proposition 4.19 — `xRuleOk_of_xRule`), so nothing the facts
+keeps out of the environment rules too (`prop:inv_strat` — `xRuleOk_of_xRule`), so nothing the facts
 or the constraints read depends on it: replacing `x₀λ` by its `R`-normal form leaves every item
 satisfied, and strictly lowers the measure's first component, which counts the reducible terms of
 `Σλ`.
@@ -20,8 +20,8 @@ constraints do not either (`x₀` is not one of their variables), and the strict
 the one item that mentions `x₀`.
 
 This is the entry point of `lem:comp_prio`'s third case, sub-case (a) — and the reason the
-progression lemma concludes with `Σ ⟹* Σ'` rather than with a step: here the derivation is empty
-and it is `λ` that progresses.
+progression lemma concludes with `Σ ⟹* Σ'` rather than with a step: here the derivation is empty and
+it is `λ` that progresses.
 -/
 
 namespace Procedure

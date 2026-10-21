@@ -3,12 +3,12 @@ import Specification.SecurityProperties
 import Mathlib.GroupTheory.SpecificGroups.Dihedral
 
 /-!
-# The dictionary attack of Example 3.5
+# The dictionary attack of `ex:handshake_guessing`
 
-Example 3.5 claims that the Handshake protocol admits an off-line dictionary attack on the
-shared keys, in the sense of Definition 3.9: `P₁* ≉diff P₂*`. After one honest session the
-attacker holds `m₁ = {N}ₖ` and `m₂ = {f(N)}ₖ`, and it can tell the true key `k` from any other
-value `y` by testing
+`ex:handshake_guessing` claims that the Handshake protocol admits an off-line dictionary attack on
+the shared keys, in the sense of `def:att_dict`: `P₁* ≉diff P₂*`. After one honest session the
+attacker holds `m₁ = {N}ₖ` and `m₂ = {f(N)}ₖ`, and it can tell the true key `k` from any other value
+`y` by testing
 
   `f(dec(m₁,y)) = dec(m₂,y)`,
 
@@ -16,9 +16,9 @@ which holds for `y = k` and fails for a fresh name. This file carries that attac
 
 **A concrete model.** Everything before this point in the formalisation of chapter 3 is
 parametric in the signature and the theory `E`; the attack is the first statement that needs a
-*specific* one. The signature here is the fragment of Example 3.1 that the attack uses —
+*specific* one. The signature here is the fragment of `ex:handshake0` that the attack uses —
 symmetric encryption `enc`, its decryption `dec`, the function `f`, the public channel `c` and a
-countable supply of names — and `E` is the theory `E₀` of Example 3.1 in full, both equations of
+countable supply of names — and `E` is the theory `E₀` of `ex:handshake0` in full, both equations of
 a deterministic surjective cipher:
 
   `dec(enc(x,y),y) ≐ x` and `enc(dec(x,y),y) ≐ x`.
@@ -34,14 +34,14 @@ separation in the algebra into a non-convertibility. The algebra is a non-abelia
 is exactly what "deterministic surjective cipher" says — and the test's two sides `κ · φ` and
 `φ · κ`.
 
-**What is formalised.** `not_hiddenOffline` is the statement of Definition 3.9, negated:
+**What is formalised.** `not_hiddenOffline` is the statement of `def:att_dict`, negated:
 taking `C` to be one finished session of the protocol, `Q` to be `0` and the secret to be the
 shared key, the property `HiddenOffline (≈diff)` fails. The witness is refutable because a
 diff-equivalence between two configurations that run a single process has only one candidate
 witness (`PreConfig.eq_of_proj_singleton`), so it is enough to make *that* one diverge.
 
-The processes `P₁*` and `P₂*` of Example 3.5 itself are bigger: the roles `P_A`, `P_B`, the key
-function `k(·,·)`, the intruder's own sessions and the replications are all there so that
+The processes `P₁*` and `P₂*` of `ex:handshake_guessing` itself are bigger: the roles `P_A`, `P_B`,
+the key function `k(·,·)`, the intruder's own sessions and the replications are all there so that
 *some* run hands `m₁` and `m₂` to the attacker. They contribute nothing to the refutation, and
 what takes their place here is a context that publishes those two messages directly. The
 attack — the equational facts, the phase change, the forced witness and the divergence — is
@@ -205,7 +205,7 @@ theorem conv_fT {E : Rules sig var} {a b : Term sig var ()} (h : Conv E a b) :
     (Term.app Op.ffun rfl (args₁ (f := Op.ffun) b))
   exact conv_congr fun _ => h
 
-/-! ## The theory `E₀` of Example 3.1 -/
+/-! ## The theory `E₀` of `ex:handshake0` -/
 
 /-- `dec(enc(x,y),y) ≐ x`. -/
 def eqn₁ : Rule sig var := ⟨(), decT (encT (.var 0) (.var 1)) (.var 1), .var 0⟩
@@ -213,7 +213,7 @@ def eqn₁ : Rule sig var := ⟨(), decT (encT (.var 0) (.var 1)) (.var 1), .var
 /-- `enc(dec(x,y),y) ≐ x`: the cipher is surjective. -/
 def eqn₂ : Rule sig var := ⟨(), encT (decT (.var 0) (.var 1)) (.var 1), .var 0⟩
 
-/-- The theory `E₀` of Example 3.1: a deterministic surjective symmetric cipher. -/
+/-- The theory `E₀` of `ex:handshake0`: a deterministic surjective symmetric cipher. -/
 def E : Rules sig var := {eqn₁, eqn₂}
 
 /-- The substitution sending the two variables of the equations to `a` and `b`. -/
@@ -471,12 +471,12 @@ abbrev chanVal : Val sig var ι () := constVal chanT
 /-- `diff[k, x]`: the shared key on the first component, the created name on the second. -/
 def diffVal : Val sig var Bool () := fun b => cond b key (.var vx)
 
-/-- The context of Definition 3.9 for this example: the protocol publishes the two messages
-of one session of the Handshake protocol and leaves a hole behind them. -/
+/-- The context of `def:att_dict` for this example: the protocol publishes the two messages of one
+session of the Handshake protocol and leaves a hole behind them. -/
 def dictCtx : Ctx sig var Unit :=
   .output chanVal (constVal msg₁) (.output chanVal (constVal msg₂) .hole)
 
-/-- `C[0 | wait. new x. c̄⟨t⟩]`, the process Definition 3.9 forms out of `dictCtx`: after one
+/-- `C[0 | wait. new x. c̄⟨t⟩]`, the process `def:att_dict` forms out of `dictCtx`: after one
 session of the protocol, `t` is revealed under a freshly created name. -/
 def protoProc (t : Val sig var ι ()) : Proc sig var ι :=
   .output chanVal (constVal msg₁)
@@ -494,9 +494,9 @@ def listenProc (a b : Val sig var ι ()) : Proc sig var ι :=
 /-- The attacker once it holds the two messages: it waits for the phase change. -/
 def waitProc (a b : Val sig var ι ()) : Proc sig var ι := .wait (listenProc a b)
 
-/-- The attacker: it records the two messages of the session, waits for the phase change, and
-then tests the value the protocol reveals. This is the shape the proof of Proposition 3.6
-produces: sends and receives, a `wait`, then a receive and a test. -/
+/-- The attacker: it records the two messages of the session, waits for the phase change, and then
+tests the value the protocol reveals. This is the shape the proof of `prop:equiv_att_dict` produces:
+sends and receives, a `wait`, then a receive and a test. -/
 def attackProc : Proc sig var ι :=
   .input chanVal vy₁
     (.input chanVal vy₂ (waitProc (constVal (.var vy₁)) (constVal (.var vy₂))))
@@ -719,10 +719,10 @@ theorem div_test :
   ⟨fun heq => not_conv_test_name (i := 2) (by decide) (heq false),
     fun hne => hne true conv_test_key⟩
 
-/-- **The attack of Example 3.5.** The attacker records the two messages of the session; after
-the phase change it receives the revealed value and tests `f(dec(m₁,y)) = dec(m₂,y)`. The test
-succeeds on the component that reveals the key and fails on the one that reveals a fresh name,
-so the double configuration diverges. -/
+/-- **The attack of `ex:handshake_guessing`.** The attacker records the two messages of the session;
+after the phase change it receives the revealed value and tests `f(dec(m₁,y)) = dec(m₂,y)`. The test
+succeeds on the component that reveals the key and fails on the one that reveals a fresh name, so
+the double configuration diverges. -/
 theorem divergesStar_attack : DivergesStar E ((diag attackConfig).comp bigConfig) := by
   rw [comp_eq]
   set N : Bool → Finset sig.Op := fun _ => protoNames with hN
@@ -754,7 +754,8 @@ theorem divergesStar_attack : DivergesStar E ((diag attackConfig).comp bigConfig
   exact ⟨_, .head h₁ (.head h₂ (.head h₃ (.head h₄ (.head h₅ (.head h₆
     (.head h₇ (.head h₈ (.head h₉ .refl)))))))), Diverges.test div_test⟩
 
-/-- **Example 3.5.** The two configurations of the dictionary attack are not diff-equivalent.
+/-- **`ex:handshake_guessing`.** The two configurations of the dictionary attack are not
+diff-equivalent.
 
 A diff-equivalence between two configurations running a single process has only one possible
 witness (`PreConfig.eq_of_proj_singleton`), namely the bi-process pairing the two, and that one
@@ -774,10 +775,10 @@ theorem not_diffEquiv_config : ¬ DiffEquiv E config₁ config₂ := by
   subst hK
   exact hnd attackConfig attackConfig_public attackConfig_allClosed divergesStar_attack
 
-/-- **Example 3.5**, as the failure of the property of Definition 3.9: the shared key of the
-Handshake protocol is *not* hidden off-line from the point where one session has finished. The
-context is the session that publishes `m₁` and `m₂`, the observation point is `0`, and the
-secret is the key. -/
+/-- **`ex:handshake_guessing`**, as the failure of the property of `def:att_dict`: the shared key of
+the Handshake protocol is *not* hidden off-line from the point where one session has finished. The
+context is the session that publishes `m₁` and `m₂`, the observation point is `0`, and the secret is
+the key. -/
 theorem not_hiddenOffline :
     ¬ HiddenOffline (DiffEquiv E) (c := Op.chan) rfl dictCtx .nil (constVal key) vx :=
   not_diffEquiv_config

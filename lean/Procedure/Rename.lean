@@ -12,8 +12,8 @@ import Procedure.Strat
 §4.1.3's subsumption order is defined modulo a renaming: `Σ ≥ Σ'` when some substitution `ρ`, whose
 restriction to `var*(Σ)` is "un renommage bien formé inversible", carries `Φ, Ψ, 𝒞, σ` onto `Φ', Ψ',
 𝒞', σ'` and `𝒩` into `𝒩'` (procedure.tex:1652–1660). It is used in exactly two places — as the
-stopping condition `lem:comp_std` delivers, and as the hypothesis `lem:term_princ` contradicts —
-and both need the renaming to act on a *whole system*, binders included.
+stopping condition `lem:comp_std` delivers, and as the hypothesis `lem:term_princ` contradicts — and
+both need the renaming to act on a *whole system*, binders included.
 
 The development has never needed that. Every substitution it applies to a system so far substitutes
 *into* it — `xSubstFo` at the values, `xSubstSo` at the recipes — and leaves the binders alone,
@@ -1077,8 +1077,8 @@ theorem maxar_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) (Γ : XSystem S α ι
   rw [maxar, maxar, Term.varFinset_ren', Finset.sup_image]
   exact Finset.sup_congr rfl fun p _ => dedLevel_xRen hρ Γ p
 
-/-- **And Definition 4.6's order survives it**, which is the thesis' `N ⪯ M` on both sides of a
-renaming — the premise `Discard` carries for Proposition 4.29. -/
+/-- **And `def:ordering`'s order survives it**, which is the thesis' `N ⪯ M` on both sides of a
+renaming — the premise `Discard` carries for `prop:total_strat_equations`. -/
 theorem xPrec_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) {Γ : XSystem S α ι} {τ τ' : S.Srt}
     {M : Term S α τ} {N : Term S α τ'} (h : XPrec Γ M N) :
     XPrec (xRen ρ Γ) (M.subst ρ.toSubst) (N.subst ρ.toSubst) := by
@@ -1583,9 +1583,9 @@ theorem xRunsFrom_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {r
     have hih := ih (pre ++ [it]) hrun.2
     rwa [xRen_append] at hih
 
-/-- **`prop:syst_equiv_sub` (5), in the direction the transport is defined**: a solution of `Σ`
-is a solution of `Σρ`, with the assignments read through the inverse. The clause the thesis states
-is the other direction, and it is this one applied at `σ`, since `Σρσ = Σ`. -/
+/-- **`prop:syst_equiv_sub` (5), in the direction the transport is defined**: a solution of `Σ` is a
+solution of `Σρ`, with the assignments read through the inverse. The clause the thesis states is the
+other direction, and it is this one applied at `σ`, since `Σρσ = Σ`. -/
 theorem xSatBy_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
     (hsat : XSatBy E R weak rc lv Γ) :
@@ -1910,9 +1910,9 @@ end Drop2
 
 /-! ## Renaming an elementary replacement
 
-`Narrowing` is the one rule of Table 4.2 whose data is not a substitution but §2.5's elementary
-replacement `{t₀ ↦ r}`, and the one whose rewrite rule comes from `R` rather than from the frame.
-Both need a word.
+`Narrowing` is the one rule of `tab:proc_rules2` whose data is not a substitution but §2.5's
+elementary replacement `{t₀ ↦ r}`, and the one whose rewrite rule comes from `R` rather than from
+the frame. Both need a word.
 
 A replacement renames by renaming its arguments and its target. That the *matching* renames in
 **both** directions is where invertibility is used: `Replaces` has a `miss` constructor carrying a
@@ -2349,11 +2349,11 @@ end StRen
 
 /-! ## Renaming a decomposition
 
-The two `Context` rules cut a rewrite rule by a decomposition (Definition 4.5), whose context is a
+The two `Context` rules cut a rewrite rule by a decomposition (`def:decomp`), whose context is a
 term **over holes that hold the terms they stand for**. So a renaming acts on it twice over: on the
 holes, which are terms, and through them on the context. `holeRen` is that induced renaming, and
-`Decomp.ren` carries a decomposition of `l` to one of `lρ` — Definition 4.5's nine clauses, each
-from the clause it renames. Two of them need the renaming to be *invertible* rather than merely
+`Decomp.ren` carries a decomposition of `l` to one of `lρ` — `def:decomp`'s nine clauses, each from
+the clause it renames. Two of them need the renaming to be *invertible* rather than merely
 sort-preserving: `nodup`, because the holes must stay distinct, and `zsVar`, whose "`z_j` is a
 variable of none of the `lᵢ`" is a negative statement.
 -/
@@ -2389,7 +2389,7 @@ theorem holeIn_subst_ren_iff {β : S.Srt → Type} (ν : Ren S β) {q : Sigma β
       exact ⟨i, (ih i).mpr ⟨q₀, hi, hqe⟩⟩
 
 /-- **Reading a renamed context's holes as their terms is reading them and then renaming** —
-Definition 4.5's `l = D[l₁,…]` on both sides of a renaming. -/
+`def:decomp`'s `l = D[l₁,…]` on both sides of a renaming. -/
 theorem subst_holes_ren (ρ : Ren S α) {τ : S.Srt} (D : Term S (Hole S α) τ) :
     (D.subst (holeRen ρ).toSubst).subst (fun _ m => m)
       = (D.subst (fun _ m => m)).subst ρ.toSubst := by
@@ -2433,7 +2433,7 @@ section Decomp
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **Definition 4.5 renames.** -/
+/-- **`def:decomp` renames.** -/
 def Decomp.ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) : Decomp (l.subst ρ.toSubst) where
   ctx := d.ctx.subst (holeRen ρ).toSubst
@@ -3274,7 +3274,7 @@ theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} 
     rw [← isubst_diag_app, Val.vars_ren, Val.vars_ren, ← Set.image_union]
     exact Set.mem_image_of_mem _ (hμvars p₀ hp₀ r hr)
 
-/-- **So a pre-resolution step replays**, which is `prop:syst_equiv_sub` (6) for Table 4.1.
+/-- **So a pre-resolution step replays**, which is `prop:syst_equiv_sub` (6) for `tab:proc_rules1`.
 `Fail` is not a case: it concludes at `none`, so it cannot be a step of a derivation and `cases`
 discards it. -/
 theorem xStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ)) :
@@ -3286,7 +3286,7 @@ theorem xStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (hstep : XStep
     exact xStep_project_ren hinv hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
       hμimg hμvars hmgu
 
-/-! ### Table 4.2's rules -/
+/-! ### `tab:proc_rules2`'s rules -/
 
 variable {R : Rules S α}
 
@@ -3709,8 +3709,8 @@ theorem exists_xDiscardStep_of_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α �
 
 /-! ### Every rule replays -/
 
-/-- **The six rules of Table 4.2 replay under a renaming**, over a rule set closed under renaming
-its rules. -/
+/-- **The six rules of `tab:proc_rules2` replay under a renaming**, over a rule set closed under
+renaming its rules. -/
 theorem xMainStep_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hRren : ∀ (υ : S.Srt) (a b : Term S α υ), (⟨υ, a, b⟩ : Rule S α) ∈ R →
       (⟨υ, a.subst ρ.toSubst, b.subst ρ.toSubst⟩ : Rule S α) ∈ R)
@@ -3910,8 +3910,8 @@ theorem XItem.covered_eq_empty_of_isSlack {it : XItem S α ι} (h : XItem.isSlac
 
 /-- **`prop:syst_equiv_sub` (1), the pre-resolved clause**: a system subsuming a pre-resolved one is
 pre-resolved. Read through `xPreResolved_iff_pairwise`, the two halves are the two readings a
-renaming transports — whether a constraint asks for a variable, and which variables it covers —
-and the items the order carries slack at are harmless, covering nothing. -/
+renaming transports — whether a constraint asks for a variable, and which variables it covers — and
+the items the order carries slack at are harmless, covering nothing. -/
 theorem XSubsumes.preResolved {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
     (hpre : XPreResolved Γ') : XPreResolved Γ := by
   obtain ⟨ρ, σ, hinv, heq, -⟩ := h
@@ -3955,8 +3955,8 @@ theorem XSubsumes.resolved {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XS
   · exact normal_of_normal_subst (hres.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i)
 
 /-- **And a resolved poorer system makes the richer one resolved**, when the richer is pre-resolved
-and its normality conditions hold: the two agree on their equality and disequality constraints up
-to the renaming, which is all that is left of Definition 4.4. -/
+and its normality conditions hold: the two agree on their equality and disequality constraints up to
+the renaming, which is all that is left of `def:syst_particuliers`. -/
 theorem XSubsumes.resolved_rev {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
     (hpre : XPreResolved Γ')
     (hnorm : ∀ {τ : S.Srt} {t : Val S α ι τ}, XItem.norm t ∈ Γ' → ∀ i, Normal R (t i))
@@ -4358,9 +4358,9 @@ theorem xCovers_ren (ρ : Ren S α) {Γ : XSystem S α ι} {p x : Sigma α} (h :
   · rw [XItem.covered_ren]
     exact ⟨x, hx, rfl⟩
 
-/-- **And so does Proposition 4.19's condition on an environment rule.** Its first clause needs
-that a renaming does not turn a non-variable into a variable; its second is the covering above,
-plus `dedLevel` and `maxpar` being unchanged. -/
+/-- **And so does `prop:inv_strat`'s condition on an environment rule.** Its first clause needs that
+a renaming does not turn a non-variable into a variable; its second is the covering above, plus
+`dedLevel` and `maxpar` being unchanged. -/
 theorem xRuleOk_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
     {t : Val S α ι τ} (h : XRuleOk Γ M t) :
     XRuleOk (xRen ρ Γ) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) := by
@@ -4389,7 +4389,7 @@ theorem XItem.stratOk_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} {it : XIte
   case know M t => exact xRuleOk_ren hρ h
   all_goals exact trivial
 
-/-- **And at the whole system**, which is Proposition 4.19's invariant renamed. -/
+/-- **And at the whole system**, which is `prop:inv_strat`'s invariant renamed. -/
 theorem xStrat_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} (h : XStrat Γ) :
     XStrat (xRen ρ Γ) := by
   intro it hit

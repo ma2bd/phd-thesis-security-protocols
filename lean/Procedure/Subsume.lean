@@ -3,9 +3,9 @@ import Procedure.Complete
 /-!
 # §4.4's stopping condition: `lem:comp_std`
 
-`Procedure/Complete.lean` proves Proposition 4.30 for derivations **respecting the priorities**.
-The thesis' definition of a *standard* derivation asks for one thing more, and `lem:comp_std` is
-the step that supplies it. The definition has three points:
+`Procedure/Complete.lean` proves `prop:completude` for derivations **respecting the priorities**.
+The thesis' definition of a *standard* derivation asks for one thing more, and `lem:comp_std` is the
+step that supplies it. The definition has three points:
 
 * **(1)** a rule fires only on a system saturated for the rules above it — the order being the
   two-level stratification of the four pre-resolution rules above `Discard` above the five main
@@ -39,22 +39,21 @@ The argument asks only two things of the subsumption relation, and nothing at al
 it is proved for an abstract `Step` and an abstract `Sub`:
 
 * `Sub` transports backwards whatever the conclusion claims of the end of the derivation — which is
-  `prop:syst_equiv_sub` (4) and (5) together: if `Σ ≥ Σ'` and `Σ'` is resolved then `Σ` is
-  resolved, and every solution of `Σ'` is a solution of `Σ`;
+  `prop:syst_equiv_sub` (4) and (5) together: if `Σ ≥ Σ'` and `Σ'` is resolved then `Σ` is resolved,
+  and every solution of `Σ'` is a solution of `Σ`;
 * a step taken by a subsumed system is **replayed** by the system subsuming it, by the same rule —
   `prop:syst_equiv_sub` (6).
 
 **Note on the text.** `prop:syst_equiv_sub` (6) **had its inequality the wrong way round**, and
-the thesis has been corrected: it read "assume `Σ ≥ Σ'`; if `Σ' ⟹ Σ₁'` by a rule `R`, then there
-is `Σ₁` with `Σ₁' ≥ Σ₁` and `Σ ⟹ Σ₁` by the same rule", where it must be `Σ₁ ≥ Σ₁'`. The system
-that subsumes steps to a system that subsumes: `Σ'` is `Σ` renamed with extra normality conditions
-and extra records, a rule reading `Φ', Ψ', 𝒞'` reads `Φ, Ψ, 𝒞` renamed, and what it leaves behind
-still carries the extra bookkeeping on the primed side. The thesis' own proof of `lem:comp_std`
-already used the corrected form — it concludes `Σ' ≥ Σ` from `Σ₁ ≥ Σ₂` and `Σ₂ ⟹* Σ`, which is the
-subsumer stepping to a subsumer, iterated — so it was a typo rather than a gap; but read as printed
-the induction cannot even be stated, since `Σ₁' ≥ Σ₁` hands the next step a hypothesis pointing the
-other way. `XReplays` is (6) as corrected, and (4) and (5) are what the first hypothesis
-transports.
+the thesis has been corrected: it read "assume `Σ ≥ Σ'`; if `Σ' ⟹ Σ₁'` by a rule `R`, then there is
+`Σ₁` with `Σ₁' ≥ Σ₁` and `Σ ⟹ Σ₁` by the same rule", where it must be `Σ₁ ≥ Σ₁'`. The system that
+subsumes steps to a system that subsumes: `Σ'` is `Σ` renamed with extra normality conditions and
+extra records, a rule reading `Φ', Ψ', 𝒞'` reads `Φ, Ψ, 𝒞` renamed, and what it leaves behind still
+carries the extra bookkeeping on the primed side. The thesis' own proof of `lem:comp_std` already
+used the corrected form — it concludes `Σ' ≥ Σ` from `Σ₁ ≥ Σ₂` and `Σ₂ ⟹* Σ`, which is the subsumer
+stepping to a subsumer, iterated — so it was a typo rather than a gap; but read as printed the
+induction cannot even be stated, since `Σ₁' ≥ Σ₁` hands the next step a hypothesis pointing the
+other way. `XReplays` is (6) as corrected, and (4) and (5) are what the first hypothesis transports.
 
 One gain over the thesis' statement comes free. Point (2) is asked only from `Σ₁` on, the initial
 system excluded. The argument does not need the exclusion — replaying from `Σ₀` is replaying from
@@ -127,10 +126,10 @@ condition**.
 
 The derivation is the list of systems it passes through, so the number of steps is `L.length - 1`,
 and `Step` is whatever each step is asked to respect — points (1) and (3) of the definition of a
-standard derivation being conditions on a step, they belong there. `Good` is what the thesis
-carries along: that the end is resolved and that `θ` satisfies it. What is asked of the subsumption
-relation is that it transport `Good` backwards (`prop:syst_equiv_sub` (4) and (5)) and that it
-replay a step (`prop:syst_equiv_sub` (6)).
+standard derivation being conditions on a step, they belong there. `Good` is what the thesis carries
+along: that the end is resolved and that `θ` satisfies it. What is asked of the subsumption relation
+is that it transport `Good` backwards (`prop:syst_equiv_sub` (4) and (5)) and that it replay a step
+(`prop:syst_equiv_sub` (6)).
 
 The induction is the thesis' own, on the length: a derivation failing the stopping condition reads
 `Σ₀ ⟹* Σ₁ ⟹⁺ Σ₂ ⟹* Σ` with `Σ₁ ≥ Σ₂`, the tail from `Σ₂` is replayed from `Σ₁`, and what comes

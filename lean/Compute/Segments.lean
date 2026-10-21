@@ -87,7 +87,7 @@ theorem segPreSteps_subset {s : XSeg S α ι} {Δ : XSystem S α ι} (h : Δ ∈
       rw [stepProject, List.mem_flatMap]
       exact ⟨(A, it, B ++ C), by rw [hΓ]; exact mem_splits_of_eq .., h⟩
 
-/-- **And so every step it offers is a step of Table 4.1.** -/
+/-- **And so every step it offers is a step of `tab:proc_rules1`.** -/
 theorem segPreSteps_sound [Subsingleton ι] {s : XSeg S α ι} {Δ : XSystem S α ι}
     (h : Δ ∈ segPreSteps s) : XStep s.flatten (some Δ) :=
   preSteps_sound (segPreSteps_subset h)

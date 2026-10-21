@@ -12,12 +12,12 @@ consisting in traversing the constraint systems reachable by a standard derivati
 system, and in applying the criterion of lemma 4.5"
 (procedure.tex:8123–8129). This file states that criterion at the systems §4.1–§4.5 work with:
 
-* **if the system has a solution, a standard derivation reaches a resolved one** — Proposition 4.30,
-  read at an extended system with the invariants (`exists_resolved_of_cases`);
-* **if a standard derivation reaches a resolved one, the system has a solution** — Proposition
-  4.5(1) at the system reached (`xSatisfiable_of_resolved'`, whose constants exist because the
-  invariants travel, `xSysWF_of_derivation'` and `xKindsOk_of_transStar`), carried back by
-  Proposition 4.12 (`XReach.sound`).
+* **if the system has a solution, a standard derivation reaches a resolved one** —
+  `prop:completude`, read at an extended system with the invariants (`exists_resolved_of_cases`);
+* **if a standard derivation reaches a resolved one, the system has a solution** —
+  `prop:syst_resolus`(1) at the system reached (`xSatisfiable_of_resolved'`, whose constants exist
+  because the invariants travel, `xSysWF_of_derivation'` and `xKindsOk_of_transStar`), carried back
+  by `prop:correction` (`XReach.sound`).
 
 The two are not quite converse, and the gap is the thesis': what the construction needs is a
 solution, and what the backward half gives is a **weak** one (`XSatBy … true`), the rules being
@@ -190,7 +190,7 @@ variable [Kinds S] [Finite ι] [Nonempty ι]
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The procedure answers "satisfiable" whenever it should**: from a system the invariants hold of
-and a solution, a standard derivation reaches a resolved system. This is Proposition 4.30 with the
+and a solution, a standard derivation reaches a resolved system. This is `prop:completude` with the
 data it produces beside the derivation dropped. -/
 theorem exists_resolved_of_xSatBy [Subsingleton ι] (i₀ : ι) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
@@ -231,7 +231,7 @@ theorem xSatBy_of_resolved_stdStar [Nonempty S.Srt] (hinf : FreeConstsInfinite E
 of `Σ₀` — the one the completeness construction runs on, with a fresh second-order name at each
 constraint (`ofCSystemW`) — that reaches a **resolved** system says `Σ₀` has a solution, in chapter
 3's sense. With `exists_resolved_of_initial` the other way round, this is the criterion §4.6 opens
-with, read at the systems Theorem 4.1 is about.
+with, read at the systems `th:decision` is about.
 
 The solution is read back at the constraints' own names: what answers `W x ▷? x` in the encoding
 answers `x ▷? x` in `Σ₀`, so the recipes are `rc' ∘ W` where the constraints are and the identity at
@@ -263,10 +263,10 @@ theorem sol_of_resolved_stdStarW [Nonempty S.Srt] {W : ∀ τ : S.Srt, α τ →
 
 /-- **The criterion, both ways** (§4.6's first paragraph): an initial system has a solution exactly
 when a standard derivation from its encoding reaches a **resolved** system. The forward half is
-Proposition 4.30 (`exists_resolved_of_initial_renClosure`), the backward one Propositions 4.5(1) and
-4.12 (`sol_of_resolved_stdStarW`), and both are read over `renClosure ℛ`, the rules the procedure
-actually fires at: §4.1's rules each ask for a *fresh instance* of a rule of `ℛ`, so a derivation
-over the closure is the thesis' derivation over `ℛ`.
+`prop:completude` (`exists_resolved_of_initial_renClosure`), the backward one `prop:syst_resolus`(1)
+and `prop:correction` (`sol_of_resolved_stdStarW`), and both are read over `renClosure ℛ`, the rules
+the procedure actually fires at: §4.1's rules each ask for a *fresh instance* of a rule of `ℛ`, so a
+derivation over the closure is the thesis' derivation over `ℛ`.
 
 This is the decision procedure of §4.6's first paragraph, in the only form this development states:
 the search space is the systems a standard derivation reaches and the test is resolvedness. That
@@ -329,8 +329,8 @@ theorem sol_iff_exists_resolved_renClosureInj [Subsingleton ι] [Nonempty S.Srt]
         exact hRfree q hq f hfq)
       (conv_of_mem_renClosureInj hRE) hwf hW hrun hres
 
-/-- **`prop:resume`'s first clause, bar `prop:terminaison`'s second clause.** An initial system
-that has a solution has one whose **assignment**
+/-- **`prop:resume`'s first clause, bar `prop:terminaison`'s second clause.** An initial system that
+has a solution has one whose **assignment**
 
 * uses only symbols the system or the rewrite rules have, together with public constants — the ones
   §4.1.1's construction invents for the variables the derivation leaves unconstrained, which are
@@ -413,8 +413,8 @@ theorem exists_xSatBy_small_of_derivation [Subsingleton ι] [Nonempty S.Srt] {R'
   · exact ((xReach_of_derivation' (fun p hp => conv_of_mem_renClosure hRE p (hclo hp))
       (xReach_ofCSystemW hwf) hd).sound _ _ hrcΛ hsatΛ.weaken)
 
-/-- **`prop:resume`'s first clause, bar `prop:terminaison`'s second clause.** An initial system
-that has a solution has one whose **assignment**
+/-- **`prop:resume`'s first clause, bar `prop:terminaison`'s second clause.** An initial system that
+has a solution has one whose **assignment**
 
 * uses only symbols the system or the rewrite rules have, together with public constants — the ones
   §4.1.1's construction invents for the variables the derivation leaves unconstrained, which are
@@ -484,8 +484,8 @@ theorem exists_xSatBy_small_renClosureInj [Subsingleton ι] [Nonempty S.Srt] (i�
       hder hres
   exact ⟨rc, lv, Λ, hrc, hsat, hsym, hder, hsize⟩
 
-/-- **The alphabet half on its own**, which is how `prop:resume`'s third condition reads without
-the size bookkeeping. -/
+/-- **The alphabet half on its own**, which is how `prop:resume`'s third condition reads without the
+size bookkeeping. -/
 theorem exists_xSatBy_symbols [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
     (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)

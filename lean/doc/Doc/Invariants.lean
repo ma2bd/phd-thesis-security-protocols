@@ -21,7 +21,7 @@ them become conditions on the order, which is where the positional encoding pays
 The relation is built by `snoc` rather than `cons`, matching the order the conditions are read in:
 an item is well formed in the system that *precedes* it.
 
-# Proposition 4.19
+# `prop:inv_strat`
 
 {docstring XRuleOk}
 
@@ -38,7 +38,7 @@ the sharp one is what §4.3.5 and §4.4 use.
 
 {docstring XNpsOk}
 
-# Definition 4.1's condition on `σ`
+# `def:SCE`'s condition on `σ`
 
 {docstring XSigmaOk}
 

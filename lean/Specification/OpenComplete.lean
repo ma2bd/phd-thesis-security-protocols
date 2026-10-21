@@ -3,17 +3,17 @@ import Specification.OpenSound
 import Specification.Publication
 
 /-!
-# Local completeness of the open semantics (Lemma 3.8), and Theorem 3.10
+# Local completeness of the open semantics (`lem:compl_loc`), and `th:cc_sem_ouv`
 
-Lemma 3.8 is the direction that shows the open semantics does not *miss* anything: whatever a
+`lem:compl_loc` is the direction that shows the open semantics does not *miss* anything: whatever a
 public configuration alongside `𝒦` can do, the open semantics on `𝒦; 𝒮` can follow. The
 configuration reached along the run is decomposed, after publishing the attacker's own names
 (`Specification.Publication`), into the part `𝒦₁` that the open semantics tracks and an attacker
 part `𝒦₂` restricting no name and built only out of what the attacker knows.
 
-This file collects what the case analysis needs — inverting a multiset sum at a `cons`, the
-symbols of a configuration as a finite set, and two closure properties of `Deducible` — and then
-proves Lemma 3.8 and Theorem 3.10.
+This file collects what the case analysis needs — inverting a multiset sum at a `cons`, the symbols
+of a configuration as a finite set, and two closure properties of `Deducible` — and then proves
+`lem:compl_loc` and `th:cc_sem_ouv`.
 -/
 
 namespace Specification
@@ -371,16 +371,16 @@ end NoImgCons
 
 /-! ## An exhausted protocol part
 
-The rule (next) is the one case of Lemma 3.8(2) that the thesis' case analysis omits, and it is
-the one case where the open semantics genuinely *cannot* follow: (next) drops every running
+The rule (next) is the one case of `lem:compl_loc`(2) that the thesis' case analysis omits, and it
+is the one case where the open semantics genuinely *cannot* follow: (next) drops every running
 process, the protocol's included, and replaces them by the waiting ones. If all the waiting
 processes happen to be the attacker's, the part `𝒦₁` that the open semantics tracks is left with
 nothing running and nothing waiting, and there is no open transition taking it there.
 
-Nothing is lost, though: such a `𝒦₁` is *stuck*, and the only divergence it admits is
-(div-static), which depends on `𝒮` alone and was therefore already available before the step.
-That is what `openDivergesStar_of_empty` records, and it is how the proof of Theorem 3.10 gets
-past the omission.
+Nothing is lost, though: such a `𝒦₁` is *stuck*, and the only divergence it admits is (div-static),
+which depends on `𝒮` alone and was therefore already available before the step. That is what
+`openDivergesStar_of_empty` records, and it is how the proof of `th:cc_sem_ouv` gets past the
+omission.
 -/
 
 theorem not_diverges_empty {K : PreConfig S α ι} (h : Diverges E K) {N : ι → Finset S.Op}
@@ -417,7 +417,7 @@ theorem not_openTransition_empty {I I' : ExtConfig S α ι} (h : OpenTransition 
   | recv => simp only [ExtConfig.mk.injEq, PreConfig.mk.injEq] at hI; simp at hI
   | send => simp only [ExtConfig.mk.injEq, PreConfig.mk.injEq] at hI; simp at hI
 
-/-- **The one case Lemma 3.8(2) omits.** When (next) leaves the tracked part with nothing
+/-- **The one case `lem:compl_loc`(2) omits.** When (next) leaves the tracked part with nothing
 running and nothing waiting, any divergence it later reaches is a static one, and a static
 divergence depends only on what the attacker knows — so it was available before the step. -/
 theorem openDivergesStar_of_empty {N : ι → Finset S.Op} {D : Set (Know S α ι)}
@@ -436,7 +436,7 @@ section PubExprs
 
 variable [Kinds S]
 
-/-! ## Theorem 3.10 -/
+/-! ## `th:cc_sem_ouv` -/
 
 /-- A public configuration read diagonally builds all its values out of nothing: they are the
 diagonals of public terms. -/
@@ -490,7 +490,7 @@ theorem PreConfig.exprsIn_empty_of_public {L : PreConfig S α Unit} (hL : L.Publ
 
 end PubExprs
 
-/-! ## The invariant of Lemma 3.8 -/
+/-! ## The invariant of `lem:compl_loc` -/
 
 section LocComplete
 
@@ -498,7 +498,7 @@ section Inv
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- The invariant of Lemma 3.8: once the attacker's own names are published, the configuration
+/-- The invariant of `lem:compl_loc`: once the attacker's own names are published, the configuration
 `𝒦` splits into the part `𝒦₁` that the open semantics tracks and an attacker part `𝒦₂` which
 restricts no name and whose values the attacker can build from what it knows. -/
 structure Decomp (E : Rules S α) (ρ : Publication S) (D : Set (Know S α ι))
@@ -562,9 +562,9 @@ end Channels
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [Nonempty ι] {E : Rules S α}
 
-/-! ## Lemma 3.8(1): a divergence is seen by the open semantics -/
+/-! ## `lem:compl_loc`(1): a divergence is seen by the open semantics -/
 
-/-- The case analysis of Lemma 3.8(1), with the composed configuration generalised so that
+/-- The case analysis of `lem:compl_loc`(1), with the composed configuration generalised so that
 `Diverges` can be inverted. -/
 theorem locComplete_diverges_aux {D : Set (Know S α ι)} {M Kp Ka : PreConfig S α ι}
     (hex : Ka.ExprsIn D) (hcla : Ka.AllClosed) (h : Diverges E M) (hM : M = Kp.comp Ka) :
@@ -604,9 +604,9 @@ theorem locComplete_diverges_aux {D : Set (Know S α ι)} {M Kp Ka : PreConfig S
 
 variable [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **Lemma 3.8(1).** Whether the divergence sits inside `𝒦₁`, across the two, or inside the
-attacker, the open semantics accounts for it: by (div-comm)/(div-test), by (div-recv) or
-(div-send), or by (div-static). -/
+/-- **`lem:compl_loc`(1).** Whether the divergence sits inside `𝒦₁`, across the two, or inside the
+attacker, the open semantics accounts for it: by (div-comm)/(div-test), by (div-recv) or (div-send),
+or by (div-static). -/
 theorem locComplete_diverges {ρ : Publication S} {D : Set (Know S α ι)}
     {K Kp Ka : PreConfig S α ι} (hs : Decomp E ρ D K Kp Ka) (h : Diverges E K) :
     OpenDiverges E ⟨Kp, D⟩ := by
@@ -616,7 +616,7 @@ theorem locComplete_diverges {ρ : Publication S} {D : Set (Know S α ι)}
       fun P hP => hclp.2 P (Multiset.mem_add.mpr (Or.inr hP))⟩
     (Diverges.publish ρ hs.free hs.noImg h) hs.eq
 
-/-! ## Lemma 3.8(2): whatever the configuration does, the open semantics accounts for it
+/-! ## `lem:compl_loc`(2): whatever the configuration does, the open semantics accounts for it
 
 The conclusion is the implication `𝒦₁'; 𝒮' ⇑o → 𝒦₁; 𝒮 ⇑o`, not `𝒦₁; 𝒮 →o* 𝒦₁'; 𝒮'`: the latter
 is false for the rule (next), see `openDivergesStar_of_empty` above.
@@ -902,7 +902,7 @@ theorem locComplete_step [Finite ι] (hinf : FreeConstsInfinite E) (hfreenm : Fr
         rw [hKp]
         exact .next hKw
 
-/-- The induction of Theorem 3.10: along the run, the open semantics keeps up. -/
+/-- The induction of `th:cc_sem_ouv`: along the run, the open semantics keeps up. -/
 theorem openDivergesStar_of_decomp [Finite ι] (hinf : FreeConstsInfinite E)
     (hfreenm : FreeNames E)
     {K₀ M : PreConfig S α ι} (hsteps : Transitions E K₀ M) (hdiv : Diverges E M) :
@@ -915,7 +915,7 @@ theorem openDivergesStar_of_decomp [Finite ι] (hinf : FreeConstsInfinite E)
     obtain ⟨ρ', D', Kp', Ka', hs', hpull⟩ := locComplete_step hinf hfreenm hs hstep
     exact hpull (ih ρ' D' Kp' Ka' hs')
 
-/-- **Theorem 3.10, (i) ⇒ (ii).** If some public configuration makes `𝒦` diverge, then the
+/-- **`th:cc_sem_ouv`, (i) ⇒ (ii).** If some public configuration makes `𝒦` diverge, then the
 extended configuration `ℐ(𝒦)` reaches a divergent one. -/
 theorem openDivergesStar_of_divergesStar [Finite ι] (hinf : FreeConstsInfinite E)
     (hfreenm : FreeNames E)
@@ -942,10 +942,10 @@ theorem openDivergesStar_of_divergesStar [Finite ι] (hinf : FreeConstsInfinite 
       · exact Proc.NamesIn.mono (fun i => Finset.subset_union_right)
           (by first | exact hnm.1 P h | exact hnm.2 P h)
 
-/-- **Theorem 3.10.** For a double configuration `𝒦`, some public configuration makes it
-diverge exactly when the extended configuration `ℐ(𝒦) = 𝒦; ∅` reaches a divergent one. This is
-what removes the quantifier over the attacker: the safety properties of §3.2 become reachability
-for the open semantics. -/
+/-- **`th:cc_sem_ouv`.** For a double configuration `𝒦`, some public configuration makes it diverge
+exactly when the extended configuration `ℐ(𝒦) = 𝒦; ∅` reaches a divergent one. This is what removes
+the quantifier over the attacker: the safety properties of §3.2 become reachability for the open
+semantics. -/
 theorem divergesStar_iff_openDivergesStar [Finite ι] (hinf : FreeConstsInfinite E)
     (hfreenm : FreeNames E)
     {K : PreConfig S α ι} (hsimple : K.SimpleNames) (hcl : K.AllClosed) (hnm : K.AllNamesIn) :

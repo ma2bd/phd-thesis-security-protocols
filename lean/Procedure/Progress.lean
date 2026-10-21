@@ -3,7 +3,7 @@ import Procedure.PrePhase
 import Procedure.RuleFresh
 
 /-!
-# §4.4's conclusion: Proposition 4.30 by well-founded induction on `>_c`
+# §4.4's conclusion: `prop:completude` by well-founded induction on `>_c`
 
 The chapter's completeness proof has two layers. The lower one is §4.4's ten per-rule lemmas and the
 two progression lemmas, which say that a satisfied system that is not resolved admits a **phase** —
@@ -14,7 +14,7 @@ fondé, on conclut". That line is this file.
 What it takes as a hypothesis is exactly the progression lemma's conclusion, with the invariants the
 cases need left abstract (`Inv`): from a pre-resolved satisfied system that is not resolved, a
 standard derivation to a pre-resolved satisfied system of strictly smaller measure. What it returns
-is Proposition 4.30 for derivations respecting the priorities, which in this encoding is what
+is `prop:completude` for derivations respecting the priorities, which in this encoding is what
 `XStdStar` records (`Procedure/Vnps.lean` says why the rest of §4.4's order belongs with §4.5): a
 **resolved** system, reachable by a standard derivation, that the solution still satisfies. The
 stopping condition — the thesis' `lem:comp_std` — is what turns that into a derivation standard in
@@ -51,8 +51,8 @@ end Standard
 
 A term of the system still reduces and it is no variable, so it occurs in an environment rule or in
 an equality constraint, and `Narrowing` guesses the reduction. The invariant comes through by the
-`*_narrowing` lemmas of §4.3; `Narrowing` records no equation, so Proposition 4.29 travels with the
-rest of it.
+`*_narrowing` lemmas of §4.3; `Narrowing` records no equation, so `prop:total_strat_equations`
+travels with the rest of it.
 -/
 
 section Narrowing
@@ -252,14 +252,14 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
 
 end Cases
 
-/-! ## Proposition 4.30, modulo the progression lemma -/
+/-! ## `prop:completude`, modulo the progression lemma -/
 
 section Complete
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **Proposition 4.30 for derivations respecting the priorities**: a solution of a pre-resolved
+/-- **`prop:completude` for derivations respecting the priorities**: a solution of a pre-resolved
 system is a solution of a *resolved* one reachable from it by a standard derivation. The content is
 the hypothesis — one phase, lowering the measure, which is `lem:comp_prio` — and what this adds is
 the induction that iterates it, `>_c` being well founded. `Inv` stands for whatever the cases of
@@ -473,7 +473,7 @@ theorem exists_phase_of_main_of_step
   · exact MeasLe.trans_lt hleΛ hlt
   · exact measLt_of_t (MultiLe.trans_lt htΛ hlt)
 
-/-- **Proposition 4.30 for derivations respecting the priorities, from the two steps**: a solution
+/-- **`prop:completude` for derivations respecting the priorities, from the two steps**: a solution
 of a pre-resolved system is a solution of a resolved one a standard derivation reaches. -/
 theorem exists_resolved_of_main_of_step
     {Inv Data : XSystem S α ι → Subst S α α → (∀ τ : S.Srt, α τ → Val S α ι τ) → Prop}
@@ -511,12 +511,12 @@ theorem exists_resolved_of_main_of_step
     hinv hpre hrc hsat
   ⟨Λ, rc', lv', h₁, h₂, h₃, h₄, h₅, h₆⟩
 
-/-- **Proposition 4.30 for derivations respecting the priorities, from the main rule alone.** The
+/-- **`prop:completude` for derivations respecting the priorities, from the main rule alone.** The
 phase after the step is a theorem (`exists_prioResolved_seq_of_preData`), so what the induction
-still asks for is one main step on a system saturated for the four priority rules: it must carry
-the invariant the four lemmas read (`XPhaseOk`), hand the phase a **class** of values with no
-quadruple missing an equation and holding of everything the system leaves not pre-resolved
-(`SubClosed`, `XPreData`), and lower the measure, outright or on the first component.
+still asks for is one main step on a system saturated for the four priority rules: it must carry the
+invariant the four lemmas read (`XPhaseOk`), hand the phase a **class** of values with no quadruple
+missing an equation and holding of everything the system leaves not pre-resolved (`SubClosed`,
+`XPreData`), and lower the measure, outright or on the first component.
 
 Which class is what separates `lem:comp_prio`'s cases: the `R`-reduced values where `Relate` has
 been run to exhaustion, and `sst(t₀)` where it has just fired. -/
@@ -571,11 +571,11 @@ theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt,
 A reduced value misses an equation, `Relate` retires it, and the priority phase that follows runs
 inside `sst(t₀)`. Every piece of that is now a theorem: the step and the minimality
 (`exists_relate_of_rSet_nonempty`), what the step leaves (`single_of_relate`), the invariant bar
-Proposition 4.29 and the equations it inherits (`XPhaseOkBut.relate`, `xEqnsOk_relate`), the phase
-itself (`exists_prioResolved_seq_of_single`), and Proposition 4.29 at the pre-resolved end
-(`xTotStratEqns_relate`). Property (a) is read at *every* rule of the frame, one index at a time,
-which since the split of the `pub` item is `XPrioResolved.rules` with the index quantified inside
-the inequality instead of outside — and `ι` is a subsingleton.
+`prop:total_strat_equations` and the equations it inherits (`XPhaseOkBut.relate`, `xEqnsOk_relate`),
+the phase itself (`exists_prioResolved_seq_of_single`), and `prop:total_strat_equations` at the
+pre-resolved end (`xTotStratEqns_relate`). Property (a) is read at *every* rule of the frame, one
+index at a time, which since the split of the `pub` item is `XPrioResolved.rules` with the index
+quantified inside the inequality instead of outside — and `ι` is a subsingleton.
 -/
 
 section Relate
@@ -638,8 +638,8 @@ end Relate
 Every first-order term of the system is reduced, so what a satisfied but unresolved system still
 owes is an equality constraint; `Constrain` solves it by syntactic unification, and the phase that
 follows runs on the whole class of `R`-reduced values — the class the complement of the first case
-hands over. `Constrain` records no equation, so Proposition 4.29 travels with the rest of the
-invariant and the phase needs nothing extra (`XPhaseOk.constrain`).
+hands over. `Constrain` records no equation, so `prop:total_strat_equations` travels with the rest
+of the invariant and the phase needs nothing extra (`XPhaseOk.constrain`).
 -/
 
 section Constrain
@@ -717,8 +717,8 @@ end Constrain
 A term of the system still reduces and is not a variable, so it occurs in an environment rule or in
 an equality constraint and `Narrowing` guesses the reduction. What the phase that follows runs on is
 the **restricted** frame: the step rewrites the values, so a rule whose value held the redex is no
-longer the image of the rule it came from, and Corollary 4.27 is what keeps those rules out. Its
-three conclusions are `xNps_of_narrowing`, `sup_dedLevel_lt_maxpar_narrowing` and
+longer the image of the rule it came from, and `cor:appl_narrowing` is what keeps those rules out.
+Its three conclusions are `xNps_of_narrowing`, `sup_dedLevel_lt_maxpar_narrowing` and
 `rStar_eq_empty_narrowing`, and the one new thing the step costs is that the assignment *moves*: the
 restricted frame is exactly the part of the system where it does not.
 -/
@@ -838,10 +838,10 @@ end FreeVars
 The step is taken, and what the phase after it runs on is the frame cut at the **designated
 constraint's own arity** — the thesis' `Φ₁ = {(M ▷ t) ∈ Φ | maxpar(M) ≤ ar(X₀)}`. Everything the
 pre-resolution run then needs of the step is what `exists_context_step` hands out with it: the two
-conditions of the invariant that read the pair, Corollary 4.26's bound at the cut, and the `Rfun*`
-transfer, which for this branch is a *congruence* and so closes at the equations the system already
-carried. Proposition 4.29 comes back at the pre-resolved end, where the constraint the step created
-is resolved.
+conditions of the invariant that read the pair, `cor:appl_context`'s bound at the cut, and the
+`Rfun*` transfer, which for this branch is a *congruence* and so closes at the equations the system
+already carried. `prop:total_strat_equations` comes back at the pre-resolved end, where the
+constraint the step created is resolved.
 -/
 
 section ContextPhase
@@ -905,10 +905,10 @@ theorem exists_phase_of_context₂ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
     hrc₂, hsat₂, MeasLe.trans_lt (hmeas₂ trivial).1 (measLt_of_t hlt), hlink.trans hlink₂⟩
 
 /-- **The progression lemma's third case, in the `Context-1` branch**: the same statement, with the
-rule the step publishes excused throughout the phase. Its hypotheses are the `Context-2` ones
-with that rule named: Proposition 4.28 holds of the system the step builds only with the recipe it
-published left out (`xTotStratBut_context₁`), what Corollary 4.25 says about that recipe comes with
-it (`xAwayOk_context₁`), and the `Rfun*` transfer is read over the frame that leaves it out
+rule the step publishes excused throughout the phase. Its hypotheses are the `Context-2` ones with
+that rule named: `prop:total_strat_regles` holds of the system the step builds only with the recipe
+it published left out (`xTotStratBut_context₁`), what `cor:appl_relate` says about that recipe comes
+with it (`xAwayOk_context₁`), and the `Rfun*` transfer is read over the frame that leaves it out
 (`rStar_eq_empty_context₁_of_move`). Both propositions come back at the pre-resolved end
 (`XContext₁Step.totStratSys`, `.totStratEqns`).
 
@@ -1091,7 +1091,7 @@ The three questions the lemma opens on — a reduced value **missing an equation
 terms are all **reduced**, or a term that still reduces — are now three theorems and one hypothesis,
 the `Context` branch. One condition is carried beside the invariant: §4.1's renaming convention,
 which is a statement about the system reached rather than about a single step, so the induction of
-Proposition 4.30 carries it as a hypothesis on the derivation. Property (a) is no longer among them
+`prop:completude` carries it as a hypothesis on the derivation. Property (a) is no longer among them
 — since the split of the `pub` item a rule of the frame is a `know` item, so the condition is
 `XPrioResolved.rules`, which every phase re-establishes.
 -/
@@ -1241,8 +1241,8 @@ theorem exists_phase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : Sub
       hspec.covNarrow (hcontext hempty hopen) hz
 
 /-- **`lem:comp_prio`, assembled**: the same statement with nothing reported, which is the chapter's
-own reading — the `Context` branch is `xContextPhase_of_data` and the bundle is
-`xStdSpec_trivial`. -/
+own reading — the `Context` branch is `xContextPhase_of_data` and the bundle is `xStdSpec_trivial`.
+-/
 theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -1265,7 +1265,7 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
   exact ⟨Λ, rc', lv', hrun, hinv', hres', hrc', hsat', hlt, hlink⟩
 
 set_option linter.unusedFintypeInType false in
-/-- **Proposition 4.30 for derivations respecting the priorities, with what each phase reports**:
+/-- **`prop:completude` for derivations respecting the priorities, with what each phase reports**:
 the induction of `exists_resolved_of_phase` run at `exists_phase_of_cases_cov`, so that the
 derivation it builds carries whatever the bundle says a phase buys. The `Context` branch is a
 hypothesis here as it is there, and it is read at every system the derivation reaches — which is
@@ -1307,7 +1307,7 @@ theorem exists_resolved_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : 
   ⟨Λ, rc', lv', h₁, h₂, h₃, h₄, h₅, h₆, hinvΛ.1⟩
 
 set_option linter.unusedFintypeInType false in
-/-- **Proposition 4.30 for derivations respecting the priorities**: a solution of a system
+/-- **`prop:completude` for derivations respecting the priorities**: a solution of a system
 saturated for the four priority rules is a solution of a *resolved* one reachable from it by a
 standard derivation. One condition is left beside the invariant, §4.1's renaming convention, and it
 is read at every system the derivation reaches, which is what makes it a hypothesis about the
@@ -1338,7 +1338,7 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
   exact ⟨Λ, rc', lv', hrun, hres, hrc', hsat', hlink⟩
 
 set_option linter.unusedFintypeInType false in
-/-- **Proposition 4.30 with no phase taking `Discard` as its main rule** — §4.5's own condition on
+/-- **`prop:completude` with no phase taking `Discard` as its main rule** — §4.5's own condition on
 the derivations `lem:term_princ` is iterated along, read off `exists_resolved_of_cases_cov` at
 `xStdSpec_noDisc`. The five rules `lem:comp_prio` fires are told apart from `Discard` by §4.1.3's
 own measure for it: `Discard` turns an environment rule into an equation and so drops `xKnowSize`,

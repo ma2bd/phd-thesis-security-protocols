@@ -3,10 +3,10 @@ import Specification.Positive
 /-!
 # The reductions of §3.5.2
 
-Proposition 3.20: an `E`-unification problem between public terms is solvable exactly when the
+`prop:reduc_unif`: an `E`-unification problem between public terms is solvable exactly when the
 intruder constraint system it becomes is satisfiable. The system has an empty frame, one
-deducibility constraint per variable — all of arity `0`, so their recipes are *closed* public
-terms — and the equation itself.
+deducibility constraint per variable — all of arity `0`, so their recipes are *closed* public terms
+— and the equation itself.
 
 The thesis reads the problem as one of `E`-unification over the public symbols, and says that
 a solution may then be taken with closed public values "par renommage": the variables left in
@@ -97,8 +97,8 @@ theorem Sol_dedList_iff {xs : List (Sigma α)} :
       exact ⟨fun r hr => h r (by simp [hr]), (h q (by simp)).1,
         by simpa using (h q (by simp)).2⟩
 
-/-- **Proposition 3.20**: an `E`-unification problem between public terms is solvable by a
-public substitution exactly when the system it becomes is satisfiable. -/
+/-- **`prop:reduc_unif`**: an `E`-unification problem between public terms is solvable by a public
+substitution exactly when the system it becomes is satisfiable. -/
 theorem satisfiable_unifSystem_iff (hinf : FreeConstsInfinite E) {τ : S.Srt}
     {u v : Term S α τ} {xs : List (Sigma α)}
     (hu : ∀ q ∈ u.varFinset, q ∈ xs) (hv : ∀ q ∈ v.varFinset, q ∈ xs) :

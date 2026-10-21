@@ -157,7 +157,7 @@ infinitely many *free* constants of each sort. It is not a field of `Kinds` beca
 signatures of the examples need not satisfy it.
 
 Freeness is part of the assumption, exactly as §3.1.1 states it: the constants the proofs choose
-fresh stand in for values they must be able to replace, which is Proposition 2.5, and that asks
+fresh stand in for values they must be able to replace, which is `prop:symb_libre`, and that asks
 those constants to be free. Nothing asks the *other* public constants to be free. -/
 def FreeConstsInfinite (E : Rules S α) : Prop :=
   ∀ τ : S.Srt,
@@ -552,9 +552,9 @@ theorem varFinset_substVar_subset {υ₀ : S.Srt} {x : α υ₀} {s : Term S α 
     · exact absurd h hwx
     · exact h
 
-/-- **Substituting a closed value removes its variable from the free ones.** This is the
-half of Definition 3.1 that the rules (comm) and (new) need: a configuration whose processes
-are closed stays that way. -/
+/-- **Substituting a closed value removes its variable from the free ones.** This is the half of
+`def:config` that the rules (comm) and (new) need: a configuration whose processes are closed stays
+that way. -/
 theorem ClosedIn.substVar {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀} (ht : t.Closed)
     {P : Proc S α ι} {V : Set (Sigma α)}
     (h : P.ClosedIn (insert (⟨υ₀, x⟩ : Sigma α) V)) : (P.substVar x t).ClosedIn V := by
@@ -617,7 +617,7 @@ end ClosedIn
 
 /-! ### Avoiding a symbol
 
-The may-test of Proposition 3.6 signals on a constant chosen fresh, and what makes that signal
+The may-test of `prop:equiv_att_dict` signals on a constant chosen fresh, and what makes that signal
 recognisable is that the rest of the system avoids the constant altogether.
 -/
 

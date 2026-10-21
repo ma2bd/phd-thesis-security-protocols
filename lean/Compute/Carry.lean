@@ -3,13 +3,13 @@ import Compute.Leaves
 /-!
 # Completeness walked through the pruned search, the solution carried
 
-`exists_ne_unsat_of_lit` (`Compute/Prune.lean`) walks a literal chain through the decision: a
-pruned phase is replayed from an end of the pruning node's `Discard` run, and the rest descends. The
+`exists_ne_unsat_of_lit` (`Compute/Prune.lean`) walks a literal chain through the decision: a pruned
+phase is replayed from an end of the pruning node's `Discard` run, and the rest descends. The
 inclusion verdict (`PLAN-TOOL.md`, layer 7, fact 3) needs the same walk to **carry the input's
-solution** — Definition 4.3's `θ ⊨ Σ`, clause (vi) included — to the leaf it ends at, read together
-with that leaf's pending equations. The predicate `CarryAt` is what it carries: an assignment
-solving the leaf and avoiding its binders, and α-variants of the pending equations, binders avoided
-too, through which `θ` is linked.
+solution** — `def:solutions_sce`'s `θ ⊨ Σ`, clause (vi) included — to the leaf it ends at, read
+together with that leaf's pending equations. The predicate `CarryAt` is what it carries: an
+assignment solving the leaf and avoiding its binders, and α-variants of the pending equations,
+binders avoided too, through which `θ` is linked.
 
 Two lemmas move it. Across a replay (`CarryAt.repl`): the assignment is read through the renaming
 (`xSatBy_of_subN_ren`), the richer leaf's equations are the poorer's or read as pruned equations —
@@ -168,9 +168,9 @@ section Carry
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **`θ` solves the leaf with its pending equations** (Definition 4.3): an assignment `rc`
+/-- **`θ` solves the leaf with its pending equations** (`def:solutions_sce`): an assignment `rc`
 satisfying the leaf — its recipe at each constraint legal at the constraint's position, which is
-Definition 4.3's well-formed `λ`, being part of `XSatBy` — leaving its parameters alone and
+`def:solutions_sce`'s well-formed `λ`, being part of `XSatBy` — leaving its parameters alone and
 avoiding its equations' binders, and α-variants `P'` of the pending equations `P`, whose binders
 `rc` avoids too, such that `θ` and `rc` are identified on `V` by the equations of the leaf and the
 variants. -/

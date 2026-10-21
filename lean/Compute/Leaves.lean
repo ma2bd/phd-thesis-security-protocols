@@ -4,22 +4,22 @@ import Procedure.Pending
 /-!
 # The leaves of the pruned search, with their pending equations
 
-The inclusion verdict of §4.4's equivalence criterion (`PLAN-TOOL.md`, layer 7) tests every
-resolved leaf a standard derivation can reach. The decision (`Compute/Decide.lean`) explores the
-same tree but **prunes** a phase whose pre-resolved end the source subsumes with the renaming taken
-out (`XSubN`), and a pruned end may carry equations the source has not. Those are **pending
-equations**: collected at the pruning (`prunedExtras`), carried down every `Discard` run below the
-pruning node (`discardTree`, `policyTree`: the ends of the run with the equations accumulated along
-the path to each) and every branch below, and handed over with the leaf (`leavesFrom`). Nothing
-else changes in the search's shape: the recursion is §4.5's measure, dropping along every phase that
-is not pruned (`measT_lt_of_mainSteps₄N`, `measT_lt_of_context₁DataN`), and every leaf comes with
-its claim (`LeafGood`): a standard derivation to it (`Good`) and, for each pending equation, that it
-is an equation whose recipes are legal over the variables the leaf keeps (`PendOk`) — which is what
+The inclusion verdict of §4.4's equivalence criterion (`PLAN-TOOL.md`, layer 7) tests every resolved
+leaf a standard derivation can reach. The decision (`Compute/Decide.lean`) explores the same tree
+but **prunes** a phase whose pre-resolved end the source subsumes with the renaming taken out
+(`XSubN`), and a pruned end may carry equations the source has not. Those are **pending equations**:
+collected at the pruning (`prunedExtras`), carried down every `Discard` run below the pruning node
+(`discardTree`, `policyTree`: the ends of the run with the equations accumulated along the path to
+each) and every branch below, and handed over with the leaf (`leavesFrom`). Nothing else changes in
+the search's shape: the recursion is §4.5's measure, dropping along every phase that is not pruned
+(`measT_lt_of_mainSteps₄N`, `measT_lt_of_context₁DataN`), and every leaf comes with its claim
+(`LeafGood`): a standard derivation to it (`Good`) and, for each pending equation, that it is an
+equation whose recipes are legal over the variables the leaf keeps (`PendOk`) — which is what
 reading it at the leaf needs — and, unless it was inherited from above the subtree, where it came
-from (`PendTwin`): a node `z` of the subtree, below which the leaf lies, and the pruned twin `Δ₁`
-of a phase from `z`, which the equation is an equation of, with the names the phase minted. That
-is what refuting the inclusion at a failing pending equation reads (`Tool/Refute.lean`): the leaf's
-solution is a solution of `z`, hence of `Δ₁` (`Procedure/Twin.lean`), where Proposition 4.12 makes
+from (`PendTwin`): a node `z` of the subtree, below which the leaf lies, and the pruned twin `Δ₁` of
+a phase from `z`, which the equation is an equation of, with the names the phase minted. That is
+what refuting the inclusion at a failing pending equation reads (`Tool/Refute.lean`): the leaf's
+solution is a solution of `z`, hence of `Δ₁` (`Procedure/Twin.lean`), where `prop:correction` makes
 the equation `Φ₀`-correct.
 
 A pending equation is carried only *below* the node it was pruned at, not to that node's siblings
@@ -455,7 +455,7 @@ below `Γ` and above the leaf `Λ`, both by standard derivations, and the pruned
 from `z` — a system a standard derivation from `z` reaches, which `z` subsumes with the renaming
 taken out and which the equation is an equation of — whose variables are `z`'s or minted. The
 refutation at a failing pending equation (`Tool/Refute.lean`) reads the leaf's solution as a
-solution of `z` (`xStdStar_sound`), then of `Δ₁` (`exists_weak_of_subN`), where Proposition 4.12
+solution of `z` (`xStdStar_sound`), then of `Δ₁` (`exists_weak_of_subN`), where `prop:correction`
 makes the equation `Φ₀`-correct. -/
 def PendTwin (R₀ : RuleList S α) (Γ Λ : XSystem S α ι) (e : XItem S α ι) : Prop :=
   ∃ z Δ₁ : XSystem S α ι, XStdStar (renClosureInj R₀.toRules) Γ z ∧

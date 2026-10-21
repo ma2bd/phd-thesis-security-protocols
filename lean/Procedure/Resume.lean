@@ -56,11 +56,11 @@ theorem xStdTermStar_of_reflTransGen {Γ Λ : XSystem S α ι} {i : ι}
 omit [Finite ι] [Nonempty ι] in
 /-- **The plank the count actually needs**: a standard derivation over `renClosureInj ℛ` is an
 opening run of `Discard` followed by phases of `XSizePhase`, given what the two `Context` rules owe
-and that no phase takes `Discard` as its main rule. §4.1's reservations and the stopping condition
-— the other two of the four conditions `prop:terminaison`(1) assumes — are **not** asked: they are
+and that no phase takes `Discard` as its main rule. §4.1's reservations and the stopping condition —
+the other two of the four conditions `prop:terminaison`(1) assumes — are **not** asked: they are
 what the measure's drop is proved from, and the count does not drop the measure. What is asked of a
-`Context` phase is the count's own reading (`XCtxSideOwedW`), weaker than
-`prop:terminaison`(1)'s. -/
+`Context` phase is the count's own reading (`XCtxSideOwedW`), weaker than `prop:terminaison`(1)'s.
+-/
 theorem exists_sizePhases_of_stdStar_renClosureInj [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hsubt : SubtermProperty R)
     {Γ Λ : XSystem S α ι}
@@ -277,9 +277,9 @@ vertex per variable read. The bound above says what that system's dag is, so the
 the clause as the thesis states it — a bound read at the input alone.
 -/
 
-/-- **`prop:resume`'s first clause.** An initial constraint system that has a solution has one
-whose assignment uses only symbols the system or the rewrite rules have together with public
-constants, and whose **dag is bounded by an explicit polynomial in the input's own dag**:
+/-- **`prop:resume`'s first clause.** An initial constraint system that has a solution has one whose
+assignment uses only symbols the system or the rewrite rules have together with public constants,
+and whose **dag is bounded by an explicit polynomial in the input's own dag**:
 
 ```
 |var¹(Σ₀)λ|_st ≤ |Σ₀|¹_st + (narr(Σ₀) + (σ+1)·(P + Q + P·|ℛ|_st) + σ)·|ℛ|_st + card(var¹(Σ₀))
@@ -466,8 +466,8 @@ theorem xSize_le (Γ : XSystem S α ι) (i : ι) :
 /-! ### The size of the encoding, at the size of the input
 
 §4.6's quantities are read at `ofCSystemW W Σ₀`, and `prop:resume`(1) is a statement about `Σ₀`. The
-encoding charges at most twice: a publication becomes two items, and the value of a constraint
-`X ▷? x` is the variable `x`, which the input's dag need not have a node for.
+encoding charges at most twice: a publication becomes two items, and the value of a constraint `X ▷?
+x` is the variable `x`, which the input's dag need not have a node for.
 -/
 
 omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] in

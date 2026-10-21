@@ -22,11 +22,11 @@ This file builds the components, starting with the two that are purely syntactic
 constraint, which is not already a subterm of a normality condition and not a closed `R`-reduced
 term (procedure.tex:6065–6071). It is what a `Narrowing` step consumes.
 
-`Procedure/Reduce.lean`'s `xSt` **is** the thesis' `st¹(Φ; 𝒞)`, not its `st(Σ)`: it reads the
-items' `measVals`, which are a constraint's value, a rule's value and both sides of an equality or
-a disequality, and *not* a normality condition's term nor a record's. For `lem:comp_prio`'s third
-case the difference does not show — the dispatch looks at `Φ` and `𝒞` — but here it is exactly
-what is wanted, `Narr(Σ)` being cut out of `st¹(Φ; 𝒞)` and not out of `st(Σ)`.
+`Procedure/Reduce.lean`'s `xSt` **is** the thesis' `st¹(Φ; 𝒞)`, not its `st(Σ)`: it reads the items'
+`measVals`, which are a constraint's value, a rule's value and both sides of an equality or a
+disequality, and *not* a normality condition's term nor a record's. For `lem:comp_prio`'s third case
+the difference does not show — the dispatch looks at `Φ` and `𝒞` — but here it is exactly what is
+wanted, `Narr(Σ)` being cut out of `st¹(Φ; 𝒞)` and not out of `st(Σ)`.
 
 **Second component, `c(Σ)`** — the number of equality constraints. The thesis says outright that
 this is the one the semantic measure already uses ("le cardinal de `𝒞_=` est notée `c(Σ)` comme
@@ -1007,8 +1007,8 @@ theorem xSar_lt_of_ren {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
 `var*(Σ)`, carries it onto `var*(Σ')` and raises no arity either **keeps every arity** — and is then
 an invertible well-formed renaming, so that `Σ ≥ Σ'` and the derivation's stopping condition is
 contradicted — **or lowers one, and then `sar` strictly drops**. The thesis states it as "si le
-renommage `ρ|var*(Σ)` est bien formé inversible … ; sinon, il existe `Y ∈ var*(Σ)` tel que
-`ar(Yρ) < ar(Y)`" (procedure.tex:7290–7297); here it is a consequence of `ar(Yρ) ≤ ar(Y)`, which
+renommage `ρ|var*(Σ)` est bien formé inversible … ; sinon, il existe `Y ∈ var*(Σ)` tel que `ar(Yρ) <
+ar(Y)`" (procedure.tex:7290–7297); here it is a consequence of `ar(Yρ) ≤ ar(Y)`, which
 `lem:preres_nounif` now carries. -/
 theorem arity_eq_or_xSar_lt {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
@@ -1196,9 +1196,9 @@ section Main
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
 /-- **The five components a *main* step has to bound**, which is `XTermPreStep` without the
-auxiliary count of terms: the `Context` rules **raise** that count — the thesis' own
-`|Σ₁|¹_st ≤ |Σ|¹_st + |𝒳|_st` (procedure.tex:7076–7077) — and it is not one of the seven. So this is
-the bundle every case of `lem:term_princ` composes: the step's five and the priority tail's. -/
+auxiliary count of terms: the `Context` rules **raise** that count — the thesis' own `|Σ₁|¹_st ≤
+|Σ|¹_st + |𝒳|_st` (procedure.tex:7076–7077) — and it is not one of the seven. So this is the bundle
+every case of `lem:term_princ` composes: the step's five and the priority tail's. -/
 structure XTermMain (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
   /-- `narr(Σ') ≤ narr(Σ)`. -/
   narr : xNarr R Δ i ≤ xNarr R Γ i
@@ -1247,9 +1247,9 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
 /-! ### The cascade the per-rule proofs run
 
 Every per-rule proof of `lem:term_princ` reads the components in order: a bound on the next one
-given equality on all the earlier ones, and either the bound is strict — and the measure drops
-there — or it is an equality and the proof moves on. These seven say exactly that, one component
-each, so a per-rule proof is the seven of them chained and the endgame at the end.
+given equality on all the earlier ones, and either the bound is strict — and the measure drops there
+— or it is an equality and the proof moves on. These seven say exactly that, one component each, so
+a per-rule proof is the seven of them chained and the endgame at the end.
 -/
 
 /-- **The cascade at the first component**, the narrowable terms. -/

@@ -10,20 +10,19 @@ standard derivations at the pre-resolved system `Δ` the phase reaches: the rule
 step added, standing at the block's cut, must be discardable there once the first three components
 of the measure have not moved. The thesis claims this under §4.1's convention on the unifier, which
 is not in hand where the claim is spent (`PLAN-CH4.md`, finding 163), and the claim is false as
-stated
-when a closed right-hand side of `ℛ` carries a private symbol (finding 164) — which is why
-Definition 2.2 asks every right-hand side to be a proper subterm of its left-hand side. This file
+stated when a closed right-hand side of `ℛ` carries a private symbol (finding 164) — which is why
+`def:theorie_st` asks every right-hand side to be a proper subterm of its left-hand side. This file
 proves it without the convention, by the argument `PLAN-TOOL.md` (layer 6e) records:
 
 * when `M'ρ` mentions no parameter, `u` is a closed public term in normal form (`XParFreePub`), and
   the recipe `u` itself discards `A`;
 * otherwise `u = rμν` sits strictly inside the value of the matched rule's image `Mᵢρ ▷ tᵢμν`, a
-  rule of `Δ⁻`, the system without `A`. If `u` is not a secret of `Δ⁻`, clause (iii) of `Secr`
-  hands a recipe `N ⪯ Mᵢρ ⪯ M'ρ` deriving `u` there. If it is one, `lem:secrets` from the source
-  to `Δ⁻` — along the `A`-free replay `XCutRun` carries — makes it the image of a secret `q₀` of
-  the source, the equality of `ℓ` makes the image exact (`xLevel_eq_of_xLevelSum_eq`), `A` itself
-  is totally stratified at `Δ` (`XTotStratSys`) so `u` is visible there below `maxpar(M'ρ)`, hence
-  `q₀` is visible at the source below it, and the `A`-free replay of that recipe discards `A`.
+  rule of `Δ⁻`, the system without `A`. If `u` is not a secret of `Δ⁻`, clause (iii) of `Secr` hands
+  a recipe `N ⪯ Mᵢρ ⪯ M'ρ` deriving `u` there. If it is one, `lem:secrets` from the source to `Δ⁻` —
+  along the `A`-free replay `XCutRun` carries — makes it the image of a secret `q₀` of the source,
+  the equality of `ℓ` makes the image exact (`xLevel_eq_of_xLevelSum_eq`), `A` itself is totally
+  stratified at `Δ` (`XTotStratSys`) so `u` is visible there below `maxpar(M'ρ)`, hence `q₀` is
+  visible at the source below it, and the `A`-free replay of that recipe discards `A`.
 
 In every case the recipe found is open at the cut (`xRecipeOpen_cut_of_xPrec`): `⪯ M'ρ` puts its
 parameters within those of the prefix and its constraint variables either among `M'ρ`'s or at
@@ -315,14 +314,14 @@ section Discardable
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
 
 /-- **The rule a `Context-1` step adds can be discarded at the pre-resolved system the phase
-reaches**, once the first component has not moved along the phase and the third has not moved
-across it — the thesis' claim at the `Context-1` case of `lem:term_princ`, proved here without
-§4.1's convention on the unifier (`PLAN-CH4.md`, findings 163 and 164). The
-hypotheses are the step's premises (`XMainStep.context₁`), the invariants at the source and at the
-step's target, Corollary 4.26's bound at the target (`XAwayOk`, from `xAwayOk_context₁`), the
-phase, and at its end pre-resolvedness, total stratification (`xTotStratSys_context₁`) and the
-parameter-free invariant (`XParFreePub.preStar`); the conclusion is clause (3)'s premise at the
-cut, for whatever rule stands there. -/
+reaches**, once the first component has not moved along the phase and the third has not moved across
+it — the thesis' claim at the `Context-1` case of `lem:term_princ`, proved here without §4.1's
+convention on the unifier (`PLAN-CH4.md`, findings 163 and 164). The hypotheses are the step's
+premises (`XMainStep.context₁`), the invariants at the source and at the step's target,
+`cor:appl_context`'s bound at the target (`XAwayOk`, from `xAwayOk_context₁`), the phase, and at its
+end pre-resolvedness, total stratification (`xTotStratSys_context₁`) and the parameter-free
+invariant (`XParFreePub.preStar`); the conclusion is clause (3)'s premise at the cut, for whatever
+rule stands there. -/
 theorem exists_xDiscardable_context₁ (i : ι) (hR : R.Finite)
     {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) {Γ₁ Γ₂ Δ : XSystem S α ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}

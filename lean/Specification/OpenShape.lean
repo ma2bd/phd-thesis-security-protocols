@@ -2,21 +2,20 @@ import Specification.OpenComplete
 import Specification.SecurityProperties
 
 /-!
-# The shape of the attacker (Lemma 3.11)
+# The shape of the attacker (`lem:att_dict`)
 
-Lemma 3.11 refines Theorem 3.10: the attacker it produces is not just *some* simple public
-closed configuration, but a single sequential process
-`C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` whose context `C_L` is built from the
-instructions `u(x)` and `ū⟨v⟩` alone. The thesis proves it in one sentence — *"étant donné la
-forme de `P` et la sémantique du `wait`, la preuve de (ii) ⇒ (i), à l'aide du
-lemme 3.9, montre l'existence d'un contexte `L` de la forme voulue"*. This file separates the
-two halves of that sentence.
+`lem:att_dict` refines `th:cc_sem_ouv`: the attacker it produces is not just *some* simple public
+closed configuration, but a single sequential process `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0
+else 0]` whose context `C_L` is built from the instructions `u(x)` and `ū⟨v⟩` alone. The thesis
+proves it in one sentence — *"étant donné la forme de `P` et la sémantique du `wait`, la preuve de
+(ii) ⇒ (i), à l'aide du lemme 3.9, montre l'existence d'un contexte `L` de la forme voulue"*. This
+file separates the two halves of that sentence.
 
-* The part that holds for **every** configuration is the shape `AttackerShape` that Lemma 3.9
+* The part that holds for **every** configuration is the shape `AttackerShape` that `lem:corr_loc`
   builds into the attacker, carried through `Attacks` in `Specification.OpenSound`: a chain of
-  `ū⟨v⟩`, `u(x)` and `\pwait` prefixes ending in `0`, in a test `if u = v then 0 else 0`, or in
-  the broadcast `new y. ū⟨y⟩` of a fresh name. `exists_shaped_attacker` is Theorem 3.10 read
-  with that extra conclusion.
+  `ū⟨v⟩`, `u(x)` and `\pwait` prefixes ending in `0`, in a test `if u = v then 0 else 0`, or in the
+  broadcast `new y. ū⟨y⟩` of a fresh name. `exists_shaped_attacker` is `th:cc_sem_ouv` read with
+  that extra conclusion.
 
 * The part that uses **the form of `P`** is the `\pwait`. It comes from the observation that as
   long as every value in sight is *diagonal* — all its components equal, which is what a
@@ -27,8 +26,8 @@ two halves of that sentence.
   simple attacker must pass through a phase change (`exists_next_of_divergesStar`,
   `exists_next_of_openDivergesStar`), which is what puts a `\pwait` in the attacker.
 
-**What the thesis claims and this file does not.** Lemma 3.11 states the base case to be a
-*test*, and the receptions to come after the `\pwait`. The construction of Lemma 3.9 also
+**What the thesis claims and this file does not.** `lem:att_dict` states the base case to be a
+*test*, and the receptions to come after the `\pwait`. The construction of `lem:corr_loc` also
 produces the two other base cases, from the rules (div-recv) and (div-send), so the claim is not
 the shape the construction gives; for the particular `P*` it is nonetheless true, because after
 the phase change the only processes left are the emissions `c̄⟨diff[tᵢ,xᵢ]⟩` on the *public
@@ -36,18 +35,17 @@ constant* `c` — there is no reception left, so (div-recv) cannot fire, and the
 emission is deducible, so (div-send) collapses to (div-static). Making that formal needs an
 invariant on the processes a phase change can promote, which is not developed here.
 
-**One further gap, in the statement rather than the proof.** Theorem 3.10 needs the attacker
-configuration *closed*, as Definition 3.1 asks of a configuration; `NoDiv`, which is where the
-hypothesis `fst(P*) ≉diff snd(P*)` of Lemma 3.11 leads, quantifies over the public
-pre-configurations without asking for closedness, so it hands out an attacker with free
-variables. The two agree, because substituting for the free variables of the attacker distinct
-free public constants that occur nowhere else changes nothing: `Preliminaires.conv_replaceConsts`
-sends the substituted configuration back to the original, so the substitution both preserves and
-reflects `=ᴱ`, hence preserves `≠ᴱ` and `↑` as well. This is §3.1.1's assumption that `ℱpub`
-contains infinitely many free constants of each sort, used a second time. That closing
-substitution is not formalised here, which is why `exists_shaped_attacker` takes a closed
-attacker as its hypothesis and `exists_next_of_not_hiddenOffline`, which starts from `NoDiv`,
-concludes only the phase change.
+**One further gap, in the statement rather than the proof.** `th:cc_sem_ouv` needs the attacker
+configuration *closed*, as `def:config` asks of a configuration; `NoDiv`, which is where the
+hypothesis `fst(P*) ≉diff snd(P*)` of `lem:att_dict` leads, quantifies over the public
+pre-configurations without asking for closedness, so it hands out an attacker with free variables.
+The two agree, because substituting for the free variables of the attacker distinct free public
+constants that occur nowhere else changes nothing: `Preliminaires.conv_replaceConsts` sends the
+substituted configuration back to the original, so the substitution both preserves and reflects
+`=ᴱ`, hence preserves `≠ᴱ` and `↑` as well. This is §3.1.1's assumption that `ℱpub` contains
+infinitely many free constants of each sort, used a second time. That closing substitution is not
+formalised here, which is why `exists_shaped_attacker` takes a closed attacker as its hypothesis and
+`exists_next_of_not_hiddenOffline`, which starts from `NoDiv`, concludes only the phase change.
 -/
 
 namespace Specification
@@ -73,9 +71,9 @@ theorem Val.Diag.substVar [DecidableEq (Sigma α)] {τ υ : S.Srt} {u : Val S α
     Val.Diag (Val.substVar u x t) := fun i j => by
   simp only [Val.substVar, hu i j, ht i j]
 
-/-- A process all of whose values are diagonal — *except* those behind a `\pwait`, which the
-current phase cannot reach. The processes of `P*` in Lemma 3.11 are diagonal in this sense: the
-only `diff` of `P*` sits behind its `\pwait`. -/
+/-- A process all of whose values are diagonal — *except* those behind a `\pwait`, which the current
+phase cannot reach. The processes of `P*` in `lem:att_dict` are diagonal in this sense: the only
+`diff` of `P*` sits behind its `\pwait`. -/
 def Proc.Diag : Proc S α ι → Prop
   | .nil => True
   | .par P Q => P.Diag ∧ Q.Diag
@@ -131,8 +129,8 @@ def Ctx.Diag : Ctx S α ι → Prop
   | .new _ C => C.Diag
   | .wait _ => True
 
-/-- Filling a diagonal context with a diagonal process. A `\pwait` in the context makes the
-filling diagonal whatever is put in the hole, which is what Definition 3.9's `P*` uses. -/
+/-- Filling a diagonal context with a diagonal process. A `\pwait` in the context makes the filling
+diagonal whatever is put in the hole, which is what `def:att_dict`'s `P*` uses. -/
 theorem Ctx.Diag.fill {C : Ctx S α ι} (hC : C.Diag) {P : Proc S α ι} (hP : P.Diag) :
     (C.fill P).Diag := by
   induction C with
@@ -180,7 +178,7 @@ theorem PreConfig.Diag.comp [DecidableEq S.Op] {K L : PreConfig S α ι} (hK : K
   · exact hL P hP
 
 /-- **The processes of `P*` are diagonal.** In `P* = C[Q | \pwait. new x. c̄⟨diff[t,x]⟩]` of
-Definition 3.9 the context `C` and the observation point `Q` are `diff`-free and the only `diff`
+`def:att_dict` the context `C` and the observation point `Q` are `diff`-free and the only `diff`
 sits behind the `\pwait`, so `P*` is diagonal in the sense of `Proc.Diag` whatever the emission
 behind the `\pwait` is. -/
 theorem diag_fill_wait {C : Ctx S α ι} (hC : C.Diag) {Q : Proc S α ι} (hQ : Q.Diag)
@@ -277,8 +275,8 @@ theorem Transition.diag {K K' : PreConfig S α ι} (hK : K.Diag) (h : Transition
   | wait => exact .inl fun P hP => hK P (Multiset.mem_cons_of_mem hP)
   | next hne => exact .inr ⟨hne, rfl⟩
 
-/-- **A divergence of a diagonal configuration has to pass through a phase change.** This is
-the observation Lemma 3.11 needs about the form of `P*`: nothing the attacker does before the
+/-- **A divergence of a diagonal configuration has to pass through a phase change.** This is the
+observation `lem:att_dict` needs about the form of `P*`: nothing the attacker does before the
 `\pwait` can make the two components disagree, so the attacker it exhibits contains a `\pwait`.
 -/
 theorem exists_next_of_divergesStar [Nonempty ι] {K K' : PreConfig S α ι}
@@ -395,18 +393,18 @@ end Steps
 
 end OpenDiag
 
-/-! ## Lemma 3.11 -/
+/-! ## `lem:att_dict` -/
 
 section Shape
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [Nonempty ι] {E : Rules S α}
   [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **Lemma 3.11.** Whatever public closed configuration `ℒ` makes the double configuration
-`𝒦` diverge, a *single sequential* public closed process `M` does too, and `M` is a chain of
-`ū⟨v⟩`, `u(x)` and `\pwait` prefixes ending in `0`, in a test, or in the broadcast of a fresh
-name. Together with `exists_next_of_divergesStar` — which forces one of those prefixes to be a
-`\pwait` when `𝒦` is `P*` — this is the shape Lemma 3.11 asks for. -/
+/-- **`lem:att_dict`.** Whatever public closed configuration `ℒ` makes the double configuration `𝒦`
+diverge, a *single sequential* public closed process `M` does too, and `M` is a chain of `ū⟨v⟩`,
+`u(x)` and `\pwait` prefixes ending in `0`, in a test, or in the broadcast of a fresh name. Together
+with `exists_next_of_divergesStar` — which forces one of those prefixes to be a `\pwait` when `𝒦` is
+`P*` — this is the shape `lem:att_dict` asks for. -/
 theorem exists_shaped_attacker [Finite ι] (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
     {K : PreConfig S α ι} (hsimple : K.SimpleNames) (hcl : K.AllClosed) (hnm : K.AllNamesIn)
     {L : PreConfig S α Unit} (hL : L.Public) (hLcl : (L.map fun _ : ι => ()).AllClosed)
@@ -421,10 +419,10 @@ end Shape
 
 /-! ## `P*` and the phase change
 
-The two processes Definition 3.9 compares are the projections of a single bi-process `P*`, and
-the double configuration of `P*` witnesses `≈diff` between them — provided its two projections
-mention the same names, which they do as soon as the secret's names occur in the protocol, and
-which the convention of §3.1.4 that the double configuration restricts *simple* names demands.
+The two processes `def:att_dict` compares are the projections of a single bi-process `P*`, and the
+double configuration of `P*` witnesses `≈diff` between them — provided its two projections mention
+the same names, which they do as soon as the secret's names occur in the protocol, and which the
+convention of §3.1.4 that the double configuration restricts *simple* names demands.
 -/
 
 section Star
@@ -436,7 +434,7 @@ def diffVal {τ : S.Srt} (u v : Term S α τ) : Val S α Bool τ := fun b => con
 
 @[simp] theorem diffVal_false {τ : S.Srt} (u v : Term S α τ) : diffVal u v false = v := rfl
 
-/-- `P* = C[Q | \pwait. new x. c̄⟨diff[t,x]⟩]` of Definition 3.9, as a bi-process. -/
+/-- `P* = C[Q | \pwait. new x. c̄⟨diff[t,x]⟩]` of `def:att_dict`, as a bi-process. -/
 noncomputable def starProc {c : S.Op} (hc : S.arity c = 0) (C : Ctx S α Unit)
     (Q : Proc S α Unit) {τ : S.Srt} (t : Val S α Unit τ) (x : α τ) : Proc S α Bool :=
   (C.map fun _ => ()).fill (.par (Q.map fun _ => ())
@@ -495,8 +493,8 @@ section Div
 
 variable [DecidableEq (Sigma α)] {E : Rules S α}
 
-/-- The double configuration of `P*` witnesses the diff-equivalence of Definition 3.9, so a
-secret that is not hidden off-line gives a divergence of `𝒦(P*)`. -/
+/-- The double configuration of `P*` witnesses the diff-equivalence of `def:att_dict`, so a secret
+that is not hidden off-line gives a divergence of `𝒦(P*)`. -/
 theorem not_noDiv_starConfig
     (hnames : procNames (starProc hc C Q t x).fst = procNames (starProc hc C Q t x).snd)
     (h : ¬ HiddenOffline (DiffEquiv E) hc C Q t x) : ¬ NoDiv E (starConfig hc C Q t x) := by
@@ -507,11 +505,11 @@ theorem not_noDiv_starConfig
   · simp only [starConfig, configOf, PreConfig.map, Function.comp_def, Multiset.map_singleton,
       Multiset.map_zero, hnames, snd_starProc]
 
-/-- **Lemma 3.11, the `\pwait`.** A secret that is not hidden off-line gives a simple attacker
-`ℒ` and a divergence of `ℒ | 𝒦(P*)` that passes through a *phase change*: up to that point
-every value in sight is diagonal, so nothing can diverge. This is the step the thesis justifies
-by "étant donné la forme de `P` et la sémantique du `\pwait`", and it is what puts the `\pwait`
-into the attacker Lemma 3.9 builds. -/
+/-- **`lem:att_dict`, the `\pwait`.** A secret that is not hidden off-line gives a simple attacker
+`ℒ` and a divergence of `ℒ | 𝒦(P*)` that passes through a *phase change*: up to that point every
+value in sight is diagonal, so nothing can diverge. This is the step the thesis justifies by "étant
+donné la forme de `P` et la sémantique du `\pwait`", and it is what puts the `\pwait` into the
+attacker `lem:corr_loc` builds. -/
 theorem exists_next_of_not_hiddenOffline
     (hnames : procNames (starProc hc C Q t x).fst = procNames (starProc hc C Q t x).snd)
     (h : ¬ HiddenOffline (DiffEquiv E) hc C Q t x) :

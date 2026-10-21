@@ -13,7 +13,8 @@ What makes a sink sound is that the question being decided does not read `Ψ`, a
 does not**. Two facts, both already in the development:
 
 * `XItemOk` on an `.eqn` item is `True` — an equation asks *nothing* of an assignment; and
-* `xSatisfiable_iff` discharges Definition 4.3(vi) — the `XLinked` conjunct, the one condition of a
+* `xSatisfiable_iff` discharges `def:solutions_sce`(vi) — the `XLinked` conjunct, the one condition
+  of a
   *solution* that reads `Ψ` through `XEqv` — by taking the solution to be the assignment's own
   recipes, the equations then relating them by reflexivity.
 
@@ -82,10 +83,10 @@ theorem xSatBy_eqn_iff {Γ₁ Γ₂ : XSystem S α ι} (Zs : List (Sigma α)) {�
   · intro h
     exact XSatBy.insert_one trivial h
 
-/-- **Satisfiability is blind to `Ψ`.** An equation may be dropped from a system or put back
-without changing whether the system is satisfiable — so a writer that *forgets* the equations is
-sound when satisfiability is the question. It is unsound the moment a solution is wanted:
-Definition 4.3(vi) reads `Ψ` through `XEqv`, and only `xSatisfiable_iff`'s reflexive choice of
+/-- **Satisfiability is blind to `Ψ`.** An equation may be dropped from a system or put back without
+changing whether the system is satisfiable — so a writer that *forgets* the equations is sound when
+satisfiability is the question. It is unsound the moment a solution is wanted:
+`def:solutions_sce`(vi) reads `Ψ` through `XEqv`, and only `xSatisfiable_iff`'s reflexive choice of
 solution makes that conjunct free. -/
 theorem xSatisfiable_eqn_iff {Y : Set (Sigma α)} {Γ₁ Γ₂ : XSystem S α ι}
     (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) :

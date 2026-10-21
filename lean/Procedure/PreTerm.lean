@@ -4,7 +4,7 @@ import Procedure.KindsInv
 /-!
 # §4.1.3's termination of the priority rules
 
-The pre-resolution rules of Table 4.1 terminate, and the thesis says why in three lines:
+The pre-resolution rules of `tab:proc_rules1` terminate, and the thesis says why in three lines:
 **`Coalesce` and `Imitate` decrease the total size of the right-hand sides of the constraints**
 without creating first-order variables, and **`Project` decreases the number of unresolved
 first-order variables** when its unifier moves anything and that same size otherwise. So the
@@ -353,13 +353,13 @@ end Project
 
 /-! ## `Discard` is a priority rule too
 
-§4.1.3 reads "les règles prioritaires" as the pre-resolution rules of Table 4.1 **and `Discard`**
-(Table 4.2), and gives `Discard` its own line: it "fait décroître strictement le cardinal de `Φ`,
-tout en laissant le système pré-résolu". So the priority phase runs four rules, and the measure is
-the number of environment rules before §4.1.3's pair — the pre-resolution rules leaving that number
-alone, since none of them adds or removes a rule. Why this matters for §4.4: `lem:comp_prio`'s
-property (a), that no environment rule has a variable for its value, is exactly what `Discard`'s
-saturation gives.
+§4.1.3 reads "les règles prioritaires" as the pre-resolution rules of `tab:proc_rules1` **and
+`Discard`** (`tab:proc_rules2`), and gives `Discard` its own line: it "fait décroître strictement le
+cardinal de `Φ`, tout en laissant le système pré-résolu". So the priority phase runs four rules, and
+the measure is the number of environment rules before §4.1.3's pair — the pre-resolution rules
+leaving that number alone, since none of them adds or removes a rule. Why this matters for §4.4:
+`lem:comp_prio`'s property (a), that no environment rule has a variable for its value, is exactly
+what `Discard`'s saturation gives.
 -/
 
 section Rules

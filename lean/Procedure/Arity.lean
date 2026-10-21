@@ -4,7 +4,7 @@ import Procedure.Extended
 # The arities the list carries
 
 §4.3.2 and §4.4 are written in the arity arithmetic: `ar(X)` for a second-order variable,
-`maxpar(M)` and `maxar(M)` for a recipe, and the pre-order `M ⪯ N` of Definition 4.6. In this
+`maxpar(M)` and `maxar(M)` for a recipe, and the pre-order `M ⪯ N` of `def:ordering`. In this
 encoding a system is a list and those numbers are *positions*: `ar(X)` is the number of `pub` items
 before `X`'s constraint, `maxpar(M)` the least number of published parameters that covers `M`, and
 `maxar(M)` the greatest arity of a second-order variable `M` mentions.
@@ -173,7 +173,7 @@ theorem parLevel_le_maxpar {τ : S.Srt} {M : Term S α τ} {p : Sigma α} (hp : 
 theorem dedLevel_le_maxar {τ : S.Srt} {M : Term S α τ} {p : Sigma α} (hp : p ∈ M.varFinset) :
     dedLevel Γ p ≤ maxar Γ M := Finset.le_sup hp
 
-/-- **Definition 4.6**: the stratification pre-order on recipes, read on the list. `M ⪯ N` when `M`
+/-- **`def:ordering`**: the stratification pre-order on recipes, read on the list. `M ⪯ N` when `M`
 needs no more parameters than `N` and every second-order variable it mentions is one of `N`'s or has
 its constraint before `N`'s last parameter. -/
 def XPrec (Γ : XSystem S α ι) {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ') : Prop :=
@@ -527,7 +527,7 @@ theorem dedLevel_eq_nPars : ∀ (Γ₁ : XSystem S α ι) {Γ₂ : XSystem S α 
 
 end Ar
 
-/-! ## Lemma 4.17: what the pre-order survives -/
+/-! ## `lem:ordering`: what the pre-order survives -/
 
 section Ordering
 
@@ -578,7 +578,7 @@ theorem maxpar_le_of_mem_subterms {τ : S.Srt} {t : Term S α τ}
     {q : (υ : S.Srt) × Term S α υ} (hq : q ∈ t.subterms) : maxpar Γ q.2 ≤ maxpar Γ t :=
   Finset.sup_mono (Term.varFinset_subset_of_mem_subterms hq)
 
-/-- **Lemma 4.17(2)**: the pre-order survives a public context, which here is an application. -/
+/-- **`lem:ordering`(2)**: the pre-order survives a public context, which here is an application. -/
 theorem XPrec.app {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
     {Ms Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     (h : ∀ i, XPrec Γ (Ms i) (Ns i)) :
@@ -598,7 +598,7 @@ theorem XPrec.app {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
       rw [maxpar_app]
       omega
 
-/-- **Lemma 4.17(3)**: and a well-formed substitution — one that leaves the parameters alone and
+/-- **`lem:ordering`(3)**: and a well-formed substitution — one that leaves the parameters alone and
 gives every *second-order* variable a recipe legal at that variable's own arity. A parameter needs
 no clause of its own: its image being itself, the first half of `M₁ ⪯ M₂` already bounds the
 parameters `M₁` names by what `M₂` asks for. The thesis states the condition for every variable of
@@ -639,7 +639,7 @@ theorem XPrec.subst {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term 
         have h2 : maxar Γ (σ p.1 p.2) ≤ dedLevel Γ p := harity p hp hppar
         omega
 
-/-- **Lemma 4.17(4)(i)**: what `X ⪯ M` says. -/
+/-- **`lem:ordering`(4)(i)**: what `X ⪯ M` says. -/
 theorem xPrec_var_iff {τ : S.Srt} {x : α τ} {τ' : S.Srt} {M : Term S α τ'} :
     XPrec Γ (Term.var x) M ↔
       ((⟨τ, x⟩ : Sigma α) ∈ M.varFinset ∨ dedLevel Γ ⟨τ, x⟩ < maxpar Γ M) ∧

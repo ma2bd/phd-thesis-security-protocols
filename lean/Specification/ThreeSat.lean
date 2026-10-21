@@ -2,7 +2,7 @@ import Specification.Bounds
 import Specification.Reductions
 
 /-!
-# Proposition 3.21: satisfiability encodes 3-SAT
+# `prop:3sat`: satisfiability encodes 3-SAT
 
 The last result of §3.5.2: over the *empty* theory, with an untyped signature containing one
 binary public symbol `#` and one private constant `k`, satisfiability of intruder constraint
@@ -71,8 +71,8 @@ inductive Op where
     nm (p : ℕ)
   deriving DecidableEq
 
-/-- The untyped signature of Proposition 3.21. It is reducible, so that the generic lemmas
-about terms, systems and solutions apply to it without unfolding by hand. -/
+/-- The untyped signature of `prop:3sat`. It is reducible, so that the generic lemmas about terms,
+systems and solutions apply to it without unfolding by hand. -/
 @[reducible] def sig : Signature where
   Srt := Unit
   Op := Op
@@ -1322,7 +1322,7 @@ theorem sol_sysUpto (hb : Bounded cls n m)
       rw [ItemOk, isubst_var, isubst_val_closed (by simp), hval]
       exact fun _ => .refl _
 
-/-- **Proposition 3.21, the other direction**: a satisfying valuation gives a solution. -/
+/-- **`prop:3sat`, the other direction**: a satisfying valuation gives a solution. -/
 theorem satisfiable_of_sat3 (hb : Bounded cls n m) (h : Sat3 cls m) :
     Satisfiable (∅ : Rules sig vars) (sys cls n m) := by
   obtain ⟨w, hw⟩ := h
@@ -1336,9 +1336,9 @@ section Sound
 
 variable (cls : ℕ → Clause) {n m : ℕ}
 
-/-- **Proposition 3.21, one direction**: a solution of the system satisfies the 3-SAT instance.
-The valuation is read off the values the propositional variables take: a variable is *true* when
-it takes the value `c₁`. -/
+/-- **`prop:3sat`, one direction**: a solution of the system satisfies the 3-SAT instance. The
+valuation is read off the values the propositional variables take: a variable is *true* when it
+takes the value `c₁`. -/
 theorem sat3_of_satisfiable (hb : Bounded cls n m)
     (h : Satisfiable (∅ : Rules sig vars) (sys cls n m)) : Sat3 cls m := by
   classical
@@ -1386,10 +1386,10 @@ end Sound
 
 end Encoding
 
-/-! ## Proposition 3.21 -/
+/-! ## `prop:3sat` -/
 
-/-- **Proposition 3.21**: over the empty theory, in a signature with one binary public symbol
-and one private constant, satisfiability of intruder constraint systems encodes 3-SAT.
+/-- **`prop:3sat`**: over the empty theory, in a signature with one binary public symbol and one
+private constant, satisfiability of intruder constraint systems encodes 3-SAT.
 
 The system is built from the instance in an obviously polynomial way — two items for the truth
 values, one per propositional variable, three per clause for its gadget and two per clause for

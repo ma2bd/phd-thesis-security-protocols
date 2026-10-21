@@ -2,28 +2,29 @@ import Specification.Symbolic
 import Specification.Renaming
 
 /-!
-# Renaming names in the symbolic semantics: the name half of Lemma 3.16
+# Renaming names in the symbolic semantics: the name half of `lem:renom_sem_symb`
 
-`Specification/SymbRename.lean` proves the *variable* half of Lemma 3.16 — a bijection of the
-variables acts on everything and the symbolic semantics is compatible with it. This file does the
-same for the *names*, with `Renaming S` of §3.1.1, the permutation of symbols that maps names to
+`Specification/SymbRename.lean` proves the *variable* half of `lem:renom_sem_symb` — a bijection of
+the variables acts on everything and the symbolic semantics is compatible with it. This file does
+the same for the *names*, with `Renaming S` of §3.1.1, the permutation of symbols that maps names to
 names of the same sort and fixes everything else, whose action on terms is chapter 2's replacement
 of free constants.
 
-Names behave better than variables here, for two reasons. A *recipe* is a public term, and names
-are not public, so a renaming leaves the recipes of a solution alone; and the side conditions of
-(recv) and (send) are about variables, so a renaming of names does not touch them. What has to be
-transported is the freshness condition of (new), exactly as in Lemma 3.3
+Names behave better than variables here, for two reasons. A *recipe* is a public term, and names are
+not public, so a renaming leaves the recipes of a solution alone; and the side conditions of (recv)
+and (send) are about variables, so a renaming of names does not touch them. What has to be
+transported is the freshness condition of (new), exactly as in `lem:renom_sem2`
 (`Transition.rename`).
 
-Together with `Specification/Replay.lean`, which shows the variables (recv) and (send) choose to
-be immaterial up to renaming, this closes the third counting fact behind Theorems 3.17 and 3.18 at
-the level of the *choices*. The payoff is at the end of the file: `SymbConfig.NamesIn` is
-Definition 3.1's name invariant extended to the constraint system, `SymbTransition.namesIn` shows
-the semantics keeps it, and under it `exists_rename_new` says two (new) steps on the same process
-reach configurations that differ by a renaming — hence `symbDivergesStar_new_iff`, the two lead to
-a divergent configuration along the same runs, so the search may fix one fresh name per (new).
-Counting the successors themselves would still need to enumerate them and quotient.
+Together with `Specification/Replay.lean`, which shows the variables (recv) and (send) choose to be
+immaterial up to renaming, this closes the third counting fact behind `th:dec_sem_symb` and
+`th:dec_access` at the level of the *choices*. The payoff is at the end of the file:
+`SymbConfig.NamesIn` is `def:config`'s name invariant extended to the constraint system,
+`SymbTransition.namesIn` shows the semantics keeps it, and under it `exists_rename_new` says two
+(new) steps on the same process reach configurations that differ by a renaming — hence
+`symbDivergesStar_new_iff`, the two lead to a divergent configuration along the same runs, so the
+search may fix one fresh name per (new). Counting the successors themselves would still need to
+enumerate them and quotient.
 -/
 
 namespace Specification
@@ -526,7 +527,7 @@ section Steps
 
 variable [DecidableEq (Sigma α)] {E : Rules S α}
 
-/-- **Lemma 3.16, the name half**: a symbolic transition survives a renaming of names. -/
+/-- **`lem:renom_sem_symb`, the name half**: a symbolic transition survives a renaming of names. -/
 theorem SymbTransition.rename (ρ : Renaming S) {J J' : SymbConfig S α ι}
     (h : SymbTransition J J') : SymbTransition (J.rename ρ) (J'.rename ρ) := by
   cases h with
@@ -640,8 +641,8 @@ section Choice
 
 variable [DecidableEq (Sigma α)]
 
-/-- **Definition 3.1's name invariant for symbolic configurations**: the processes and the
-constraint system the run has built mention only recorded names. -/
+/-- **`def:config`'s name invariant for symbolic configurations**: the processes and the constraint
+system the run has built mention only recorded names. -/
 def SymbConfig.NamesIn (J : SymbConfig S α ι) : Prop :=
   J.config.AllNamesIn ∧ csNamesIn J.config.names J.sys
 

@@ -2,18 +2,18 @@ import Preliminaires.Degenerate
 import Specification.Equivalences
 
 /-!
-# Safety properties as diff-equivalence (§3.2, Lemma 3.7)
+# Safety properties as diff-equivalence (§3.2, `lem:codage_surete`)
 
-The safety properties of §3.2 — simple secrecy, authentication, and the rest — all say that
-no public context makes the protocol emit a signal on a private constant `bad`. Lemma 3.7
-turns that into a statement about *divergence*: replacing `bad` by `diff[c₀,c₁]`, for two
-public constants that `E` keeps apart, yields a double configuration which a public context
-can make diverge exactly when some public context makes the original emit on `bad`.
+The safety properties of §3.2 — simple secrecy, authentication, and the rest — all say that no
+public context makes the protocol emit a signal on a private constant `bad`. `lem:codage_surete`
+turns that into a statement about *divergence*: replacing `bad` by `diff[c₀,c₁]`, for two public
+constants that `E` keeps apart, yields a double configuration which a public context can make
+diverge exactly when some public context makes the original emit on `bad`.
 
 The data of the lemma is bundled as `Split`: the private free constant `bad`, the two public
 constants, and the hypothesis `¬ c₀ =_E c₁`. That hypothesis also does the work of the
 non-degeneracy assumption of §3.2: a degenerate sort would identify `c₀` and `c₁`
-(`Split.not_degenerate`), so chapter 2's Corollary 2.4 applies and no `bad`-free channel can
+(`Split.not_degenerate`), so chapter 2's `cor:symb_libre2` applies and no `bad`-free channel can
 match the signal (`Split.not_conv_badTerm`). That is what keeps the signal from being consumed
 inside the configuration, and what makes the divergence detectable.
 
@@ -34,8 +34,8 @@ section Safety
 
 variable [Kinds S] {E : Rules S α}
 
-/-- The data of Lemma 3.7: the private free signal constant `bad`, and two public constants
-of the same sort that `E` does not identify. -/
+/-- The data of `lem:codage_surete`: the private free signal constant `bad`, and two public
+constants of the same sort that `E` does not identify. -/
 structure Split (E : Rules S α) where
   /-- The signal constant. -/
   bad : S.Op
@@ -104,7 +104,7 @@ section Infinite
 
 variable [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **No `bad`-free term is `E`-equal to the signal**, by Corollary 2.4: `bad` is free and its
+/-- **No `bad`-free term is `E`-equal to the signal**, by `cor:symb_libre2`: `bad` is free and its
 sort is not degenerate. This is why the signal cannot be consumed inside the configuration. -/
 theorem not_conv_badTerm {t : Term S α (S.resSort D.bad)} (ht : D.BadFree t) :
     ¬ Conv E t D.badTerm := fun hc =>
@@ -118,10 +118,10 @@ end Infinite
 def IsBadConst {τ : S.Srt} (t : Term S α τ) : Prop :=
   ∃ hτ : S.resSort D.bad = τ, t = constTerm D.bad_arity hτ
 
-/-- Condition (*) of Lemma 3.7: `bad` occurs in the process only as the channel of the signal
-`bad⟨bad⟩`. Tests and input channels avoid it, and an output either avoids it altogether or
-is an emission on `bad` — whose message is then unconstrained, the signal never being
-consumed (`not_conv_badTerm`). -/
+/-- Condition (*) of `lem:codage_surete`: `bad` occurs in the process only as the channel of the
+signal `bad⟨bad⟩`. Tests and input channels avoid it, and an output either avoids it altogether or
+is an emission on `bad` — whose message is then unconstrained, the signal never being consumed
+(`not_conv_badTerm`). -/
 def SignalOnly : Proc S α Unit → Prop
   | .nil => True
   | .par P Q => SignalOnly P ∧ SignalOnly Q
@@ -618,7 +618,7 @@ theorem transition_of_config {K₀ M : PreConfig S α Bool} (h : Transition E K�
 
 end Backward
 
-/-! ## Lemma 3.7 -/
+/-! ## `lem:codage_surete` -/
 
 section Main
 
@@ -761,7 +761,7 @@ theorem not_noDiv_of_emits {K : PreConfig S α Unit} (hK : D.SignalOnlyConfig K)
     · exact D.not_conv_cTerm (hc false)
     · exact hc true (Relation.EqvGen.refl _)
 
-/-! ### Lemma 3.7 -/
+/-! ### `lem:codage_surete` -/
 
 /-- Reaching the signal makes the split divergent under a public context. -/
 theorem not_noDiv_of_transitions {K M : PreConfig S α Unit} (hstep : Transitions E K M)
@@ -786,7 +786,7 @@ theorem barb_of_transitions {K₀ M : PreConfig S α Bool} (hstep : Transitions 
     exact Barb.of_transitions (.single hstep'')
       (ih K' rfl (D.signalOnlyConfig_transition hK hstep''))
 
-/-- **Lemma 3.7.** Some public context makes `𝒦` signal on `bad` exactly when some public
+/-- **`lem:codage_surete`.** Some public context makes `𝒦` signal on `bad` exactly when some public
 context makes `𝒦{bad ↦ diff[c₀,c₁]}` diverge. -/
 theorem codage_surete {K : PreConfig S α Unit} (hK : D.SignalOnlyConfig K) :
     (∃ L : PreConfig S α Unit, L.Public ∧ L.AllClosed ∧

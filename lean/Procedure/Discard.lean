@@ -8,16 +8,16 @@ import Procedure.Survive
 
 `Discard` replaces an environment rule `M₀ ▷ t₀` by the equation `N ⋈ M₀` between its recipe and a
 more general one that deduces the same value without it. The assignment cannot stay: a constraint's
-recipe may have used the rule, and the rule is gone. The thesis rebuilds it with Lemma 4.18 — read
-the constraints as a system of second-order equations `Xᵢ =? Cᵢ[M₁,…,M_m,M₀]`, where the `Cᵢ` are
-the public contexts the derivations are, and replace `M₀` by `N` in the right-hand sides.
+recipe may have used the rule, and the rule is gone. The thesis rebuilds it with `lem:so_unif` —
+read the constraints as a system of second-order equations `Xᵢ =? Cᵢ[M₁,…,M_m,M₀]`, where the `Cᵢ`
+are the public contexts the derivations are, and replace `M₀` by `N` in the right-hand sides.
 
 This file carries that out. `Procedure/Witness.lean` supplies the contexts, with the uses of the
-discarded rule left open at a fresh variable `X₀`; this file builds the system, checks Lemma 4.18's
-two hypotheses, and reads its conclusions back as `θ, λ' ⊨ Σ'`. On the way it collects the machinery
-the *other* two rules that rebuild their assignment need as well — the binding discipline of a
-well-formed system, and `exists_xSatBy_of_constraints`, which turns "every constraint's recipe
-derives its value" into satisfaction of the whole system.
+discarded rule left open at a fresh variable `X₀`; this file builds the system, checks
+`lem:so_unif`'s two hypotheses, and reads its conclusions back as `θ, λ' ⊨ Σ'`. On the way it
+collects the machinery the *other* two rules that rebuild their assignment need as well — the
+binding discipline of a well-formed system, and `exists_xSatBy_of_constraints`, which turns "every
+constraint's recipe derives its value" into satisfaction of the whole system.
 
 Everything here is the **strong** semantics (`weak = false`): §4.4 is written on `⊨`, and the
 weak one — which allows a constraint to be met up to `=ᴱ` — would make the collapse of `▷_{Φλ,𝒞λ}`
@@ -485,8 +485,8 @@ section Shape
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι]
 
-/-- **Why a system fails to be pre-resolved**, in the shape the rules read: either a constraint
-asks for an application, or two constraints ask for the same variable. This is Lemma 4.8's hard
+/-- **Why a system fails to be pre-resolved**, in the shape the rules read: either a constraint asks
+for an application, or two constraints ask for the same variable. This is `lem:preres_sat`'s hard
 half (`xVarRhs_of_not_xStep`, `xDisj_of_not_xStep`) read forwards — there the conclusion was that
 some rule applies, here it is the data the rule applies to, because the rule the *solution* dictates
 is not the one the syntax offers. -/
@@ -558,8 +558,8 @@ theorem exists_dec_of_not_preResolved {Γ : XSystem S α ι} (hwf : XSysWF Γ)
     | _ => exact absurd trivial hnv
 
 /-- **And then it has a constraint on something it leaves unresolved.** This is what makes
-Corollary 4.27's bound on the arities say anything: on a *pre-resolved* system `vnps` is empty and
-the bound is vacuous, which is why the restricted frame's emptiness is asked only of a system a
+`cor:appl_narrowing`'s bound on the arities say anything: on a *pre-resolved* system `vnps` is empty
+and the bound is vacuous, which is why the restricted frame's emptiness is asked only of a system a
 pre-resolution rule can still fire on. -/
 theorem xVnps_nonempty_of_not_preResolved {Γ : XSystem S α ι} (hwf : XSysWF Γ)
     (hres : ¬ XPreResolved Γ) : (xVnps Γ).Nonempty := by
@@ -1120,7 +1120,7 @@ end Transfer
 /-! ## The assignment a `Discard` step leaves
 
 Everything is in place. The constraints of the system are a system of second-order equations with
-the discarded rule at a hole (`exists_soSys_discard`); Lemma 4.18 solves the system with the
+the discarded rule at a hole (`exists_soSys_discard`); `lem:so_unif` solves the system with the
 replacing recipe at the hole instead, and its conclusions say the new assignment agrees with the old
 away from the constraints, leaves the two recipes alone, asks for no more parameters and invents no
 variable. What is left is to read that back as satisfaction: each constraint's recipe derives its
@@ -1183,7 +1183,7 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
       exact Or.inl h
     · rw [hdedeq, xDed_append]
       exact Or.inl h
-  -- so the assignment is legal at its variables, in both readings Lemma 4.17 asks for
+  -- so the assignment is legal at its variables, in both readings `lem:ordering` asks for
   have hlevelN : ∀ p ∈ N.varFinset, p ∉ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
       maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2)
         ≤ dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) p := fun p hp hppar =>
@@ -1194,7 +1194,7 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
     intro p hp hppar
     rw [maxar_eq_zero_of_xSatBy hwf hsat (hdedN p hp hppar)]
     exact Nat.zero_le _
-  -- Lemma 4.17: the replacing recipe needs no more parameters, and the discarded one's value is
+  -- `lem:ordering`: the replacing recipe needs no more parameters, and the discarded one's value is
   -- outside the images of its variables
   have hprec' : XPrec (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (N.subst rc) (M₀.subst rc) :=
     hprec.subst hrc hlevelN harityN
@@ -1203,7 +1203,7 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
     not_mem_subterms_subst_of_xPrec hprec hM₀
       (fun y hy => (hstrat _ (List.mem_append_right _ (List.mem_cons_self ..))).1 y hy)
       hrc hlevelN
-  -- the system of equations, and the assignment Lemma 4.18 builds
+  -- the system of equations, and the assignment `lem:so_unif` builds
   obtain ⟨U₀, hvars, hsol, hnv, hlegrhs, hreinst⟩ := exists_soSys_discard hwf hstrat hrc hX₀ hsat
   obtain ⟨rc₁, hsol₁, hoff, hM₀eq, hNeq, hchange, hEqv, hmaxle, -⟩ :=
     SoSys.exists_solves_substRhs (X₀ := (⟨τ₀, X₀⟩ : Sigma α)) hsol hnv hMN
@@ -1489,9 +1489,9 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
 
 `Procedure/Reduce.lean` compares the measure for an assignment that does not move, which is what the
 other priority rules have. `Discard`'s does move, and the third component is the one that notices:
-`lem:rfun` in its general form (`rFun_le_of_step'`) takes exactly the three conclusions Lemma 4.18
-gives — the two assignments related by the recorded equation, the new one needing no more
-parameters, and it having moved only where the equation reaches.
+`lem:rfun` in its general form (`rFun_le_of_step'`) takes exactly the three conclusions
+`lem:so_unif` gives — the two assignments related by the recorded equation, the new one needing no
+more parameters, and it having moved only where the equation reaches.
 -/
 
 /-- **A rule of `Φ^S` mentions only parameters and constraint variables.** -/
@@ -1666,13 +1666,12 @@ theorem measLe_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N 
       hchange).1
     (le_of_eq (cCount_replace rfl))
 
-/-- **Lemma 4.43 (`lem:comp_discard`), the thesis' `Discard` lemma**, in the three conclusions
-this development has: the step applies, the assignment survives it, and the measure does not
-rise. The two side conditions of the
-rule are the thesis' — a recipe `N` that deduces the discarded rule's value from the others, and
-`N ⪯ M₀` — and what the lemma asks beyond them is the invariants a reachable system has: it is well
-formed and stratified, the assignment is legal and avoids the equations' binders, and the third
-component is finite. -/
+/-- **`lem:comp_discard`, the thesis' `Discard` lemma**, in the three conclusions this development
+has: the step applies, the assignment survives it, and the measure does not rise. The two side
+conditions of the rule are the thesis' — a recipe `N` that deduces the discarded rule's value from
+the others, and `N ⪯ M₀` — and what the lemma asks beyond them is the invariants a reachable system
+has: it is well formed and stratified, the assignment is legal and avoids the equations' binders,
+and the third component is finite. -/
 theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : Term S α τ₀}
     {t₀ : Val S α ι τ₀} {X₀ : α τ₀}
     (hwf : XSysWF (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))

@@ -5,10 +5,10 @@ import Procedure.LinkStep
 # §4.4's `Coalesce`: the assignment rebuilt
 
 `Coalesce` resolves one of two constraints on the same value to the other, keeping the one of
-smaller arity: `X₂ := X₁`. The assignment has to follow, since nothing says `X₁λ = X₂λ`; the
-thesis builds `λ'` by a case analysis on the two recipes, and in each case by Lemma 4.18 — read
-the *other* constraints as a system of second-order equations in which `X₂` occurs (a rule of `Φ`
-may name it), and replace `X₂` by `X₁`'s own recipe.
+smaller arity: `X₂ := X₁`. The assignment has to follow, since nothing says `X₁λ = X₂λ`; the thesis
+builds `λ'` by a case analysis on the two recipes, and in each case by `lem:so_unif` — read the
+*other* constraints as a system of second-order equations in which `X₂` occurs (a rule of `Φ` may
+name it), and replace `X₂` by `X₁`'s own recipe.
 
 This file carries out the case where `maxpar(X₁λ) ≤ maxpar(X₂λ)` and `X₂λ` is not a subterm of
 `X₁λ` — the thesis' case 2, whose two inputs are the hypotheses here. The case `X₁λ = X₂λ` needs
@@ -16,7 +16,7 @@ no construction (`XSatBy.coalesce` applies to `λ` itself), and the third case i
 roles of the two recipes exchanged.
 
 The machinery is `Procedure/Discard.lean`'s: the contexts a derivation is
-(`Procedure/Witness.lean`), Lemma 4.18, and `exists_xSatBy_of_constraints` to read the
+(`Procedure/Witness.lean`), `lem:so_unif`, and `exists_xSatBy_of_constraints` to read the
 constraints' conditions back as satisfaction of the whole system.
 -/
 
@@ -32,7 +32,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
   {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The constraints of a system, read as a system of second-order equations.** The variables the
-system constrains, less two — the pair `Coalesce` acts on, which Lemma 4.18 needs outside the
+system constrains, less two — the pair `Coalesce` acts on, which `lem:so_unif` needs outside the
 system it solves — are sent to the contexts their derivations are. -/
 theorem exists_soSys_coalesce {Γ : XSystem S α ι} {τ₀ : S.Srt} {Y₁ Y₂ : α τ₀}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
@@ -77,12 +77,12 @@ theorem exists_soSys_coalesce {Γ : XSystem S α ι} {τ₀ : S.Srt} {Y₁ Y₂ 
   · rw [List.mem_filter, mem_xDedList, decide_eq_true_eq]
   · exact (hC τ x (List.mem_map.mpr ⟨_, hit, rfl⟩)).2.2.2.2 s hit rc' hrc'
 
-/-- **The same, with one right-hand side given.** The two `Context` rules do not read the
-designated constraint's context off its own derivation: the step's premise names it — the public
-context with the redex at a position, abstracted at a fresh variable `W` (the thesis' `C₀[W]_p`) —
-and it is that context the system must carry, `W` being the variable Lemma 4.18 then substitutes at.
-So the system is `exists_soSys_coalesce`'s, overridden at that one constraint; nothing is excluded
-from its variables, the hole being fresh. -/
+/-- **The same, with one right-hand side given.** The two `Context` rules do not read the designated
+constraint's context off its own derivation: the step's premise names it — the public context with
+the redex at a position, abstracted at a fresh variable `W` (the thesis' `C₀[W]_p`) — and it is that
+context the system must carry, `W` being the variable `lem:so_unif` then substitutes at. So the
+system is `exists_soSys_coalesce`'s, overridden at that one constraint; nothing is excluded from its
+variables, the hole being fresh. -/
 theorem exists_soSys_override {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α}
     (A : Term S α τ₀) (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hWd : W ∉ xDed Γ) :
@@ -238,9 +238,9 @@ theorem xRecordOk_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {
   rw [hassoc (XItem.ded X₂ t), hassoc (XItem.solSo X₂ (Term.var X₁))]
   exact xRecordOk_coalesce hwf hlev
 
-/-- **And so is the excused form of Proposition 4.28 that the step carries**, at the same shape:
-this is `xTotStratBut_coalesce` with the two constraints' positions written as the rule writes them,
-which is how the dispatch of the three lemmas hands the step in. -/
+/-- **And so is the excused form of `prop:total_strat_regles` that the step carries**, at the same
+shape: this is `xTotStratBut_coalesce` with the two constraints' positions written as the rule
+writes them, which is how the dispatch of the three lemmas hands the step in. -/
 theorem xTotStratBut_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
     (hwf' : XSysWF (xSubstSo (oneSubst X₂ (Term.var X₁))
@@ -260,7 +260,7 @@ theorem xTotStratBut_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt
   exact xTotStratBut_coalesce hwf hwf' hlev htot
 
 /-- **And so is what the phase carries about the excused rule itself**, at the same shape: the
-record's own reading of Corollary 4.25's second conclusion (`xAwayOk_of_record`), with the
+record's own reading of `cor:appl_relate`'s second conclusion (`xAwayOk_of_record`), with the
 re-association `xPrecOf_xVnps_coalesce` is stated up to. -/
 theorem xAwayOk_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
@@ -313,7 +313,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 
 /-- **The construction both cases of the thesis' proof use**: the recipe of one of the two
 constraints — `Xa`'s, the one that needs *more* parameters and does not sit inside the other — is
-replaced by the other's, and the remaining constraints follow it by Lemma 4.18. The assignment it
+replaced by the other's, and the remaining constraints follow it by `lem:so_unif`. The assignment it
 builds identifies the two recipes, which is what the record `X₂ := X₁` asks. -/
 theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : α τ}
     {t : Val S α ι τ} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
@@ -338,7 +338,7 @@ theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb 
     exists_soSys_coalesce (Y₁ := Xa) (Y₂ := Xb) hwf hstrat hrc hsat
   have hXanot : (⟨τ, Xa⟩ : Sigma α) ∉ U₀.vars := fun hc => ((hvars _).mp hc).2.1 rfl
   have hXbnot : (⟨τ, Xb⟩ : Sigma α) ∉ U₀.vars := fun hc => ((hvars _).mp hc).2.2 rfl
-  -- Lemma 4.18's hypotheses
+  -- `lem:so_unif`'s hypotheses
   have hsc : SoClosed (oneSubst Xa (C τ Xa)) rc := soClosed_oneSubst (hCsubst _ hXad).symm
   have hsol : (U₀.substRhs (oneSubst Xa (C τ Xa))).Solves rc := by
     intro p hp
@@ -364,7 +364,7 @@ theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb 
       mem_subterms_of_mem_varFinset hq
     rw [hCsubst _ hXbd] at h1
     exact Term.subterms_subset h1 hcon
-  -- the assignment Lemma 4.18 builds, read through the record
+  -- the assignment `lem:so_unif` builds, read through the record
   obtain ⟨lam1, hsol₁, hoff, hMeq, hNeq, hchange, hEqv, hmax₁, hvarinc⟩ :=
     SoSys.exists_solves_substRhs (X₀ := (⟨τ, Xa⟩ : Sigma α)) (M := C τ Xa) (N := C τ Xb)
       hsol hnv hMN
@@ -645,8 +645,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 
 /-- **A satisfied constraint's derivation, read over the system's own totally stratified rules.**
 This is the global reading of what the thesis' `cor:appl_*` give in restricted form: the third
-conclusion of Corollaries 4.25 to 4.27 says the derivation can be read over a *subset* of the frame,
-which is what `exists_eqns_replace_recipe` is stated over. -/
+conclusion of `cor:appl_relate` to `cor:appl_narrowing` says the derivation can be read over a
+*subset* of the frame, which is what `exists_eqns_replace_recipe` is stated over. -/
 theorem exists_syn_strat_of_sat {Γ : XSystem S α ι} (hstrat : XTotStratSys Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {Y : α τ} {u : Val S α ι τ}
     (hit : XItem.ded Y u ∈ Γ) :
@@ -1079,8 +1079,8 @@ variable [DecidableEq (Sigma α)]
 
 /-- **The equations a phase carries**: a list of equations of the system, each one totally
 stratified. This is the thesis' `Ψ` in `Rfun*(λ, Φ₁, Ψ, t)` — the equations the system had *before*
-the main rule that opened the phase, which are the ones Proposition 4.29 covers, the one that rule
-records being in flight until the constraint it created is resolved. -/
+the main rule that opened the phase, which are the ones `prop:total_strat_equations` covers, the one
+that rule records being in flight until the constraint it created is resolved. -/
 structure XEqnsOk (Ψ Γ : XSystem S α ι) : Prop where
   /-- Every item of it is an equation. -/
   isEqn : ∀ it ∈ Ψ, XItem.isEqn it

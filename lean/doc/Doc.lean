@@ -1,6 +1,7 @@
 import VersoManual
 
 import Doc.Notation
+import Doc.Numbers
 import Doc.Terms
 import Doc.Questions
 import Doc.Structure
@@ -31,9 +32,10 @@ It describes the code *as it is*. Every declaration named here is a reference th
 rename a definition and this manual stops compiling. Every description of a declaration is its own
 docstring, pulled from the source, so the two cannot drift apart.
 
-The first part is the *notation*, which is the quickest way in: the thesis' glyphs against the
-names the sources use. A reader who knows the thesis can start there and then go wherever its
-section numbers point.
+The first two parts are for looking things up: the *notation*, the thesis' glyphs against the names
+the sources use, and the *thesis numbers*, which every citation below needs. Citations name a
+result by its label — `prop:completude` rather than Proposition 4.30 — because a number moves
+whenever a chapter gains a result and a label does not; the second part is the table back.
 
 # What the development contains
 
@@ -82,6 +84,8 @@ reading.
   included.
 
 {include 0 Doc.Notation}
+
+{include 0 Doc.Numbers}
 
 {include 0 Doc.Terms}
 

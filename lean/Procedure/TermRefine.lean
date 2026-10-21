@@ -38,8 +38,8 @@ the size bound is still waiting on, and the thesis' remark says what would bound
 The bound this count establishes is `cor:taille_poly`.
 
 The `*_of_phaseAt` family below is `lem:term_comp`, *Composantes le long d'une phase*: the
-component-by-component statements about a single phase that §4.5.5's count spends — the first
-two never growing, what one phase adds to `ℓ`, and the fourth and fifth along a segment.
+component-by-component statements about a single phase that §4.5.5's count spends — the first two
+never growing, what one phase adds to `ℓ`, and the fourth and fifth along a segment.
 -/
 
 namespace Procedure
@@ -596,9 +596,9 @@ omit [Nonempty ι] in
 /-- **The fifth component does not rise at a phase that refines nothing.** With the first two
 components standing still the step is a `Relate` or a `Context` rule, and a `Context` step that
 records no variable of the system has its unifier fixing the system's values, so each `tᵢ` is an
-instance of `lᵢ` (`ls_subst_eq_of_fix`); finding 130's dichotomy then gives either the
-support inside the `lᵢ`, and with it `lem:subst_phiN`'s own bound
-(`xNres_le_context₂`/`₁`), or a strict drop. -/
+instance of `lᵢ` (`ls_subst_eq_of_fix`); finding 130's dichotomy then gives either the support
+inside the `lᵢ`, and with it `lem:subst_phiN`'s own bound (`xNres_le_context₂`/`₁`), or a strict
+drop. -/
 theorem xNres_le_of_phaseAt_keep (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
     (h : XTermPhaseAt R i Γ Θ Δ Δ') (hnar : xNarr R Δ' i = xNarr R Γ i)
     (hc : cCount Δ' = cCount Γ) (href : ¬ XRefines Γ Θ) : xNres Δ' ≤ xNres Γ := by

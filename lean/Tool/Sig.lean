@@ -4,9 +4,9 @@ import Preliminaires.FreeSymbols
 /-!
 # The tool's signature
 
-§3.1.1 makes one standing assumption about the signature that the rest of the specification does
-not use and that §4.1 *spends*: there are **infinitely many free public constants of each sort**.
-Proposition 4.5(1) builds a resolved system's solution out of them — a fresh one per unresolved
+§3.1.1 makes one standing assumption about the signature that the rest of the specification does not
+use and that §4.1 *spends*: there are **infinitely many free public constants of each sort**.
+`prop:syst_resolus`(1) builds a resolved system's solution out of them — a fresh one per unresolved
 variable — so "resolved" means "satisfiable" only at a signature that has them.
 
 §3.6's handshake signature does not: its public symbols are `enc`, `dec`, `f` and the channel `c`,

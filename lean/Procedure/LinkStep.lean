@@ -2,15 +2,15 @@ import Procedure.SoUnif
 import Procedure.Strat
 
 /-!
-# The link survives a step (Definition 4.3(vi) along a derivation)
+# The link survives a step (`def:solutions_sce`(vi) along a derivation)
 
-Completeness (Proposition 4.30) is proved for *assignments*: the rules' completeness lemmas take an
+Completeness (`prop:completude`) is proved for *assignments*: the rules' completeness lemmas take an
 assignment `rc` satisfying the system and produce one, `rc'`, satisfying the system the step
-reaches. A solution `θ ⊨ Σ` of Definition 4.3 is more than that — it is a substitution of the fixed
-variables `𝒴` of the initial problem, related to the assignment through the equations of `Ψ`
+reaches. A solution `θ ⊨ Σ` of `def:solutions_sce` is more than that — it is a substitution of the
+fixed variables `𝒴` of the initial problem, related to the assignment through the equations of `Ψ`
 (`XLinked`) — and the equivalence verdict of §4.4 needs the solution, not the assignment: it asks
-whether every solution of one problem is a solution of the other, and the resolved system the
-search reaches has to be one the *same* `θ` solves.
+whether every solution of one problem is a solution of the other, and the resolved system the search
+reaches has to be one the *same* `θ` solves.
 
 What a step has to hand over for the link to be carried is `XLinkStep`: whatever the equations of
 the system identified, those of the new system still identify — the equations are carried, and
@@ -113,9 +113,9 @@ theorem XLinkStep.trans {rc rc' rc'' : Subst S α α} {Γ Δ Λ : XSystem S α �
     fun p hp => (h₂.eqv (h₁.rc p hp)).trans (h₂.rc p (h₁.dom hp)),
     fun _ hp => h₂.dom (h₁.dom hp)⟩
 
-/-- **Definition 4.3(vi) is carried along a step**, for any set of second-order variables the
-system has introduced: `θ` was identified with the old recipe, which is identified with the new
-one. -/
+/-- **`def:solutions_sce`(vi) is carried along a step**, for any set of second-order variables the
+system has introduced: `θ` was identified with the old recipe, which is identified with the new one.
+-/
 theorem XLinkStep.linked [Kinds S] {Y : Set (Sigma α)}
     {θ rc rc' : Subst S α α} {Γ Δ : XSystem S α ι} (h : XLinkStep rc Γ rc' Δ)
     (hY : Y ⊆ xSoDom Γ) (hl : XLinked Y θ rc Γ) : XLinked Y θ rc' Δ :=
@@ -125,8 +125,8 @@ theorem XLinkStep.linked [Kinds S] {Y : Set (Sigma α)}
 theorem xLinked_self [Kinds S] (Y : Set (Sigma α)) (rc : Subst S α α) (Γ : XSystem S α ι) :
     XLinked Y rc rc Γ := fun _ _ => .refl _
 
-/-- **The solution a run keeps** (Definition 4.3): a `θ` linked to the assignment at the start is
-a solution of the system the run reaches, with the assignment the run arrives at. -/
+/-- **The solution a run keeps** (`def:solutions_sce`): a `θ` linked to the assignment at the start
+is a solution of the system the run reaches, with the assignment the run arrives at. -/
 theorem XLinkStep.xSol [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {Y : Set (Sigma α)}
     {θ rc rc' : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ Δ : XSystem S α ι} (h : XLinkStep rc Γ rc' Δ)
@@ -636,11 +636,11 @@ end SoDomMono
 
 /-! ## The records an assignment absorbs
 
-Definition 4.3 reads `σ` as equations the assignment satisfies: `XItemOk` asks `rc X = M rc` of a
-record `X ↦ M`. Along a derivation the records are substituted by the later ones, and an assignment
-satisfying the later system's records satisfies the earlier one's as they stood — the record
-`X ↦ M` becomes `X ↦ Mσ` and `rc X = (Mσ) rc = M rc` once `rc` absorbs `σ`. This is what lets an
-equation an earlier system recorded be read, under the leaf's assignment, with its later images:
+`def:solutions_sce` reads `σ` as equations the assignment satisfies: `XItemOk` asks `rc X = M rc` of
+a record `X ↦ M`. Along a derivation the records are substituted by the later ones, and an
+assignment satisfying the later system's records satisfies the earlier one's as they stood — the
+record `X ↦ M` becomes `X ↦ Mσ` and `rc X = (Mσ) rc = M rc` once `rc` absorbs `σ`. This is what lets
+an equation an earlier system recorded be read, under the leaf's assignment, with its later images:
 the two substitute to the same item (`XItem.substSo_substSo` with `compSo_oneSubst_eq`). -/
 
 section Absorbs

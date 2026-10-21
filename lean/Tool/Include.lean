@@ -11,8 +11,8 @@ import Specification.SatReduce
 `Tool/Equiv.lean` refutes inclusion: an equation a resolved system has collected fails in the other
 system's frame. This file is the other half — what a run of the pruned equivalence search
 (`Compute/Leaves.lean`) that finds **no** failure says: every solution of the first system with
-Definition 4.7's test appended is a solution of the second with the test appended, which is one of
-the two inclusions S-equivalence consists of (`Tool.sol_of_includeTest`, layer 7c of
+`def:step_inhand`'s test appended is a solution of the second with the test appended, which is one
+of the two inclusions S-equivalence consists of (`Tool.sol_of_includeTest`, layer 7c of
 `PLAN-TOOL.md`).
 
 The leaf the verdict tests is the leaf the search reaches with its equations stripped (`xCore`), and
@@ -859,11 +859,11 @@ def inclLeaves (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ =
     (subtermProperty_of_test hsub) (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
     (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf) (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _)
 
-/-- **The size bound at a leaf of the equivalence search, as a polynomial in the input's size.**
-The leaves carry the derivation as §4.6's count reads it (`LeafGood` over `GoodT`), so the bound
-applies to every one of them, and with the size bounds of `Procedure/Resume.lean` it reads as the
-polynomial `prop:resume` names — in the size of the first system **with the test appended**, which
-is what the search is run on. -/
+/-- **The size bound at a leaf of the equivalence search, as a polynomial in the input's size.** The
+leaves carry the derivation as §4.6's count reads it (`LeafGood` over `GoodT`), so the bound applies
+to every one of them, and with the size bounds of `Procedure/Resume.lean` it reads as the polynomial
+`prop:resume` names — in the size of the first system **with the test appended**, which is what the
+search is run on. -/
 theorem ncard_xStSys_le_poly_of_leafGood [Fresh sig var]
     {hsubR : SubtermProperty (RuleList.toRules R₀)}
     {x : XSystem sig var Unit × XSystem sig var Unit}
@@ -904,11 +904,11 @@ theorem ncard_xStSys_le_poly_of_leafGood [Fresh sig var]
     (Nat.mul_le_mul_right _ (Nat.add_le_add_right hnarr _))
 
 /-- **A leaf of the equivalence search carries a small solution of the first system** —
-`prop:resume`(2)'s first three bullets at that leaf: the assignment is a weak solution of `Σ₁`
-with the test appended, its dag is at most the polynomial of finding 170 in that system's size
-plus one vertex per variable read, and its symbols are the input's, the rules' or public
-constants. It is the size bound at the leaf (`ncard_xStSys_le_poly_of_leafGood`, which the leaves'
-own claim now supports) and §4.1.1's construction there (`exists_xSatBy_small_of_derivation`). -/
+`prop:resume`(2)'s first three bullets at that leaf: the assignment is a weak solution of `Σ₁` with
+the test appended, its dag is at most the polynomial of finding 170 in that system's size plus one
+vertex per variable read, and its symbols are the input's, the rules' or public constants. It is the
+size bound at the leaf (`ncard_xStSys_le_poly_of_leafGood`, which the leaves' own claim now
+supports) and §4.1.1's construction there (`exists_xSatBy_small_of_derivation`). -/
 theorem small_sol_of_leafGood [Fresh sig var] {hsubR : SubtermProperty (RuleList.toRules R₀)}
     {x : XSystem sig var Unit × XSystem sig var Unit} (hwf : sysWFTest Γ₀ = true)
     (hconf : Confluent (RuleList.toRules R₀))
@@ -1105,7 +1105,7 @@ theorem sol_of_includeTest {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem s
     (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = true) {θ : Subst sig var var}
     (hsol : Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ) :
     Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ := by
-  -- the two conditions on the rules' shape are Definition 2.2's, which `hsub` decides
+  -- the two conditions on the rules' shape are `def:theorie_st`'s, which `hsub` decides
   have hRvar := lhs_ne_var_of_subtermProperty (subtermProperty_of_test hsub)
   have hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset := fun p hp =>
     rhs_varFinset_subset_of_subtermProperty (subtermProperty_of_test hsub) p

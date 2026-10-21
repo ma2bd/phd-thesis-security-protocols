@@ -13,10 +13,10 @@ nps(𝒞) = { t | ∃ (X ▷? t) ∈ 𝒞 with t ∉ 𝒳, or ∃ (X' ▷? t) �
 for the terms of the deduction constraints that are **not pre-resolved** — those a constraint asks
 for that are not a variable, and those two different constraints share — so that a system is
 pre-resolved exactly when `nps(Σ) = ∅`, and the pre-resolution rules are the ones that shrink this
-set. Lemma 4.14 says a substitution creates no non-pre-resolved term outside its own image,
-Lemma 4.15 that a pre-resolution step replaces `nps` by subterms of itself, and Proposition 4.16
-that along any derivation `nps(Σ)` stays inside the subterms of the normalisation constraints `𝒩` —
-which is what tells §4.4 that `Narrowing`'s replacement never touches a deduction constraint.
+set. `lem:subst_nps` says a substitution creates no non-pre-resolved term outside its own image,
+`lem:nps` that a pre-resolution step replaces `nps` by subterms of itself, and `prop:inv_calN` that
+along any derivation `nps(Σ)` stays inside the subterms of the normalisation constraints `𝒩` — which
+is what tells §4.4 that `Narrowing`'s replacement never touches a deduction constraint.
 
 Two encoding points. A value here is a family of terms indexed by `ι`, so "the subterm at a
 position" only makes sense when the family is headed by the same symbol in every component; that is
@@ -226,7 +226,7 @@ theorem ValsIn.subst {T T' : Set (XVal S α ι)} (h : ValsIn T T') (μ : Subst S
 theorem isubst_diag_apply (μ : Subst S α α) {τ : S.Srt} (v : Val S α ι τ) (i : ι) :
     Val.isubst (diag μ) v i = (v i).subst μ := rfl
 
-/-! ## Lemma 4.14: substituting creates nothing new outside the substitution's image -/
+/-! ## `lem:subst_nps`: substituting creates nothing new outside the substitution's image -/
 
 section Subst
 
@@ -248,7 +248,7 @@ theorem mem_xSubstFo_ded {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {v : Va
     · exact (eq_of_heq h3).symm
   | _ => exact absurd heq (by simp [XItem.substFo])
 
-/-- **Lemma 4.14.** A first-order substitution creates no non-pre-resolved term beyond the
+/-- **`lem:subst_nps`.** A first-order substitution creates no non-pre-resolved term beyond the
 instances of what was already one and the images of the variables it moves: if `tμ` is not
 pre-resolved in `Σμ` while `t` was pre-resolved in `Σ`, then `t` is a variable the substitution
 moves. -/
@@ -305,7 +305,7 @@ theorem xNps_xSubstFo {Γ : XSystem S α ι} {xs : List (Sigma α)}
 
 end Subst
 
-/-! ## Lemma 4.15: a pre-resolution step leaves only subterms of what was there
+/-! ## `lem:nps`: a pre-resolution step leaves only subterms of what was there
 
 `Coalesce` removes a constraint and touches no value, `Imitate` replaces a constraint by the ones
 asking for its arguments, and `Project` removes one and applies the unifier — whose support, by
@@ -318,7 +318,7 @@ section Lemma415
 
 variable [DecidableEq (Sigma α)] {μ : Subst S α α}
 
-/-- **Coalesce** (Lemma 4.15(i)): its constraints are among the old ones, so its non-pre-resolved
+/-- **Coalesce** (`lem:nps`(i)): its constraints are among the old ones, so its non-pre-resolved
 terms are literally the old ones — no `st`, no instance. -/
 theorem xNps_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ} :
     xNps (xSubstSo (oneSubst X₂ (Term.var X₁))
@@ -337,7 +337,7 @@ theorem xNps_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X
         · exact absurd heq (by simp)
         · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h3))
 
-/-- **Imitate** (Lemma 4.15(i)): the constraints it creates ask for the arguments of the one it
+/-- **Imitate** (`lem:nps`(i)): the constraints it creates ask for the arguments of the one it
 removed, which was not a variable — so they are strict sub-values of a non-pre-resolved term. -/
 theorem xNps_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
@@ -408,8 +408,8 @@ theorem valsIn_varImg {τ : S.Srt} {u v : Val S α ι τ} {xs : List (Sigma α)}
     rw [isubst_diag_apply]
     exact mem_subterms_of_mem_varFinset (Finset.mem_coe.mp hj)
 
-/-- **Project** (Lemma 4.15(i)): what is left is the old constraints instantiated, plus the
-unifier's own images, which are subterms of the constraint's instantiated term. -/
+/-- **Project** (`lem:nps`(i)): what is left is the old constraints instantiated, plus the unifier's
+own images, which are subterms of the constraint's instantiated term. -/
 theorem xNps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
     {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {xs : List (Sigma α)}
@@ -454,7 +454,7 @@ theorem xNps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t
 
 end Lemma415
 
-/-! ## `nps` measures the distance to Definition 4.4 -/
+/-! ## `nps` measures the distance to `def:syst_particuliers` -/
 
 section PreResolved
 
@@ -481,8 +481,9 @@ theorem exists_split {β : Type*} : ∀ {l : List β} {a b : β}, a ∈ l → b 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ : XSystem S α ι}
 
 /-- **A system is pre-resolved exactly when nothing in it is not pre-resolved**, which is the remark
-§4.3.1 opens with: `nps` measures the distance to Definition 4.4. Well-formedness is what rules out
-the one system the thesis' sets rule out by themselves — the same constraint listed twice. -/
+§4.3.1 opens with: `nps` measures the distance to `def:syst_particuliers`. Well-formedness is what
+rules out the one system the thesis' sets rule out by themselves — the same constraint listed twice.
+-/
 theorem xNps_eq_empty_iff (hwf : XSysWF Γ) : xNps Γ = ∅ ↔ XPreResolved Γ := by
   constructor
   · intro hnps

@@ -3,8 +3,8 @@ import Specification.Projection
 /-!
 # Observational equivalences (§3.1.3, §3.1.4 and §3.1.5)
 
-May-equivalence `≈may`, barbed congruence `≈b`, strong barbed congruence `≈bf` and
-diff-equivalence `≈sel`, with Lemma 3.1 on barbed pre-congruences and Theorem 3.4:
+May-equivalence `≈may`, barbed congruence `≈b`, strong barbed congruence `≈bf` and diff-equivalence
+`≈sel`, with `lem:precongb` on barbed pre-congruences and `th:equiv_incl`:
 
   `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`.
 
@@ -12,7 +12,7 @@ The four relations compare *simple* configurations, that is configurations with 
 component (`ι = Unit`); diff-equivalence is witnessed by a double configuration
 (`ι = Bool`), and the projections of `Specification.Projection` relate the two.
 
-**On the proof of Theorem 3.4.** Showing that `≈sel` is a strong barbed pre-congruence needs
+**On the proof of `th:equiv_incl`.** Showing that `≈sel` is a strong barbed pre-congruence needs
 one step the thesis states without proof: "comme 𝒦 est sans divergence, 𝒦' l'est également".
 For every rule but (next) this is immediate, because `ℒ | 𝒦 → ℒ | 𝒦'`. The rule (next),
 however, drops the *attacker's* running processes as well, so `ℒ | 𝒦'` is in general not
@@ -131,27 +131,27 @@ theorem IsStrongBarbedPrecong.isBarbedPrecong {E : Rules S α}
     exact ⟨K₂', .single hstep', hR'⟩
   comp := h.comp
 
-/-! ### Lemma 3.1 -/
+/-! ### `lem:precongb` -/
 
 section Precong
 
 variable {E : Rules S α} {R R₁ R₂ : PreConfig S α ι → PreConfig S α ι → Prop}
 
-/-- **Lemma 3.1 (i).** The empty relation is a barbed pre-congruence. -/
+/-- **`lem:precongb` (i).** The empty relation is a barbed pre-congruence. -/
 theorem isBarbedPrecong_bot : IsBarbedPrecong E (fun _ _ : PreConfig S α ι => False) where
   symm h := h.elim
   barb h := h.elim
   step h := h.elim
   comp h := h.elim
 
-/-- **Lemma 3.1 (i).** Equality is a barbed pre-congruence. -/
+/-- **`lem:precongb` (i).** Equality is a barbed pre-congruence. -/
 theorem isBarbedPrecong_eq : IsBarbedPrecong E (fun K₁ K₂ : PreConfig S α ι => K₁ = K₂) where
   symm h := h.symm
   barb h _ _ hem := h ▸ hem.barb
   step h hstep := ⟨_, .single (h ▸ hstep), rfl⟩
   comp h _ _ _ := by rw [h]
 
-/-- **Lemma 3.1 (ii).** A union of barbed pre-congruences is a barbed pre-congruence. -/
+/-- **`lem:precongb` (ii).** A union of barbed pre-congruences is a barbed pre-congruence. -/
 theorem isBarbedPrecong_sUnion
     {Rs : Set (PreConfig S α ι → PreConfig S α ι → Prop)}
     (h : ∀ R ∈ Rs, IsBarbedPrecong E R) :
@@ -181,7 +181,7 @@ theorem IsBarbedPrecong.barb_of_barb (h : IsBarbedPrecong E R) {K₁ K₂ : PreC
   obtain ⟨K₂', hstep', hR'⟩ := h.step_star hR hstep
   exact Barb.of_transitions hstep' (h.barb hR' c hc hem)
 
-/-- **Lemma 3.1 (iii).** -/
+/-- **`lem:precongb` (iii).** -/
 theorem IsBarbedPrecong.comp_precong (h₁ : IsBarbedPrecong E R₁)
     (h₂ : IsBarbedPrecong E R₂) :
     IsBarbedPrecong E (fun K₁ K₂ => (∃ K, R₁ K₁ K ∧ R₂ K K₂) ∨ ∃ K, R₂ K₁ K ∧ R₁ K K₂) where
@@ -206,7 +206,7 @@ theorem IsBarbedPrecong.comp_precong (h₁ : IsBarbedPrecong E R₁)
     · exact Or.inl ⟨L.comp K, h₁.comp hac L hL hLcl, h₂.comp hb L hL hLcl⟩
     · exact Or.inr ⟨L.comp K, h₂.comp hac L hL hLcl, h₁.comp hb L hL hLcl⟩
 
-/-- **Lemma 3.1 (iv).** The reflexive closure of a barbed pre-congruence. -/
+/-- **`lem:precongb` (iv).** The reflexive closure of a barbed pre-congruence. -/
 theorem IsBarbedPrecong.reflGen (h : IsBarbedPrecong E R) :
     IsBarbedPrecong E (Relation.ReflGen R) where
   symm := by
@@ -227,7 +227,7 @@ theorem IsBarbedPrecong.reflGen (h : IsBarbedPrecong E R) :
     · exact .refl
     · exact .single (h.comp hR L hL hLcl)
 
-/-- **Lemma 3.1 (iv).** The transitive closure of a barbed pre-congruence. -/
+/-- **`lem:precongb` (iv).** The transitive closure of a barbed pre-congruence. -/
 theorem IsBarbedPrecong.transGen (h : IsBarbedPrecong E R) :
     IsBarbedPrecong E (Relation.TransGen R) where
   symm := by
@@ -256,9 +256,9 @@ theorem IsBarbedPrecong.transGen (h : IsBarbedPrecong E R) :
     | single hab => exact .single (h.comp hab L hL hLcl)
     | tail _ hbc ih => exact ih.tail (h.comp hbc L hL hLcl)
 
-/-! ### Lemma 3.1 for strong barbed pre-congruences -/
+/-! ### `lem:precongb` for strong barbed pre-congruences -/
 
-/-- **Lemma 3.1 (i), strong.** -/
+/-- **`lem:precongb` (i), strong.** -/
 theorem isStrongBarbedPrecong_bot :
     IsStrongBarbedPrecong E (fun _ _ : PreConfig S α ι => False) where
   symm h := h.elim
@@ -266,7 +266,7 @@ theorem isStrongBarbedPrecong_bot :
   step h := h.elim
   comp h := h.elim
 
-/-- **Lemma 3.1 (i), strong.** -/
+/-- **`lem:precongb` (i), strong.** -/
 theorem isStrongBarbedPrecong_eq :
     IsStrongBarbedPrecong E (fun K₁ K₂ : PreConfig S α ι => K₁ = K₂) where
   symm h := h.symm
@@ -274,7 +274,7 @@ theorem isStrongBarbedPrecong_eq :
   step h hstep := ⟨_, h ▸ hstep, rfl⟩
   comp h _ _ _ := by rw [h]
 
-/-- **Lemma 3.1 (ii), strong.** -/
+/-- **`lem:precongb` (ii), strong.** -/
 theorem isStrongBarbedPrecong_sUnion
     {Rs : Set (PreConfig S α ι → PreConfig S α ι → Prop)}
     (h : ∀ R ∈ Rs, IsStrongBarbedPrecong E R) :
@@ -286,7 +286,7 @@ theorem isStrongBarbedPrecong_sUnion
     exact ⟨K₂', hstep', R, hR, hK'⟩
   comp := fun ⟨R, hR, hK⟩ L hL hLcl => ⟨R, hR, (h R hR).comp hK L hL hLcl⟩
 
-/-- **Lemma 3.1 (iii), strong.** -/
+/-- **`lem:precongb` (iii), strong.** -/
 theorem IsStrongBarbedPrecong.comp_precong (h₁ : IsStrongBarbedPrecong E R₁)
     (h₂ : IsStrongBarbedPrecong E R₂) :
     IsStrongBarbedPrecong E
@@ -312,7 +312,7 @@ theorem IsStrongBarbedPrecong.comp_precong (h₁ : IsStrongBarbedPrecong E R₁)
     · exact Or.inl ⟨L.comp K, h₁.comp hac L hL hLcl, h₂.comp hb L hL hLcl⟩
     · exact Or.inr ⟨L.comp K, h₂.comp hac L hL hLcl, h₁.comp hb L hL hLcl⟩
 
-/-- **Lemma 3.1 (iv), strong.** -/
+/-- **`lem:precongb` (iv), strong.** -/
 theorem IsStrongBarbedPrecong.reflGen (h : IsStrongBarbedPrecong E R) :
     IsStrongBarbedPrecong E (Relation.ReflGen R) where
   symm := by
@@ -333,7 +333,7 @@ theorem IsStrongBarbedPrecong.reflGen (h : IsStrongBarbedPrecong E R) :
     · exact .refl
     · exact .single (h.comp hR L hL hLcl)
 
-/-- **Lemma 3.1 (iv), strong.** -/
+/-- **`lem:precongb` (iv), strong.** -/
 theorem IsStrongBarbedPrecong.transGen (h : IsStrongBarbedPrecong E R) :
     IsStrongBarbedPrecong E (Relation.TransGen R) where
   symm := by
@@ -386,8 +386,7 @@ theorem IsBarbedPrecong.le_barbedCong (h : IsBarbedPrecong E R) {K₁ K₂ : Pre
 theorem IsStrongBarbedPrecong.le_strongBarbedCong (h : IsStrongBarbedPrecong E R)
     {K₁ K₂ : PreConfig S α ι} (hR : R K₁ K₂) : StrongBarbedCong E K₁ K₂ := ⟨R, h, hR⟩
 
-/-- `≈b` is itself a barbed pre-congruence, by Lemma 3.1 (ii): it is the union of them
-all. -/
+/-- `≈b` is itself a barbed pre-congruence, by `lem:precongb` (ii): it is the union of them all. -/
 theorem isBarbedPrecong_barbedCong : IsBarbedPrecong E (BarbedCong E (ι := ι)) := by
   have h := isBarbedPrecong_sUnion (E := E) (ι := ι)
     (Rs := {R | IsBarbedPrecong E R}) fun _ hR => hR
@@ -400,7 +399,7 @@ theorem isStrongBarbedPrecong_strongBarbedCong :
     (Rs := {R | IsStrongBarbedPrecong E R}) fun _ hR => hR
   exact h
 
-/-- `≈b` is reflexive, by Lemma 3.1 (i). -/
+/-- `≈b` is reflexive, by `lem:precongb` (i). -/
 theorem barbedCong_refl (K : PreConfig S α ι) : BarbedCong E K K :=
   isBarbedPrecong_eq.le_barbedCong rfl
 
@@ -408,7 +407,7 @@ theorem barbedCong_refl (K : PreConfig S α ι) : BarbedCong E K K :=
 theorem BarbedCong.symm {K₁ K₂ : PreConfig S α ι} (h : BarbedCong E K₁ K₂) :
     BarbedCong E K₂ K₁ := isBarbedPrecong_barbedCong.symm h
 
-/-- `≈b` is transitive, by Lemma 3.1 (iii). -/
+/-- `≈b` is transitive, by `lem:precongb` (iii). -/
 theorem BarbedCong.trans {K₁ K₂ K₃ : PreConfig S α ι} (h₁ : BarbedCong E K₁ K₂)
     (h₂ : BarbedCong E K₂ K₃) : BarbedCong E K₁ K₃ :=
   (isBarbedPrecong_barbedCong.comp_precong isBarbedPrecong_barbedCong).le_barbedCong
@@ -430,13 +429,13 @@ theorem StrongBarbedCong.trans {K₁ K₂ K₃ : PreConfig S α ι} (h₁ : Stro
 
 /-! ### `≈bf ⊆ ≈b ⊆ ≈may` -/
 
-/-- **Theorem 3.4, second inclusion.** -/
+/-- **`th:equiv_incl`, second inclusion.** -/
 theorem StrongBarbedCong.barbedCong {K₁ K₂ : PreConfig S α ι}
     (h : StrongBarbedCong E K₁ K₂) : BarbedCong E K₁ K₂ := by
   obtain ⟨R, hR, hK⟩ := h
   exact hR.isBarbedPrecong.le_barbedCong hK
 
-/-- **Theorem 3.4, third inclusion.** -/
+/-- **`th:equiv_incl`, third inclusion.** -/
 theorem BarbedCong.mayEquiv {K₁ K₂ : PreConfig S α ι} (h : BarbedCong E K₁ K₂) :
     MayEquiv E K₁ K₂ := by
   intro L hL hLcl c hc
@@ -475,12 +474,11 @@ configuration restricts simple names. -/
 def DiffEquiv (E : Rules S α) (K₁ K₂ : PreConfig S α Unit) : Prop :=
   ∃ K : PreConfig S α Bool, K.SimpleNames ∧ NoDiv E K ∧ K.fst = K₁ ∧ K.snd = K₂
 
-/-- **No divergence survives a transition.** The thesis disposes of this in one line inside
-the proof of Theorem 3.4. For every rule but (next) it is immediate, since `ℒ | 𝒦 → ℒ | 𝒦'`.
-The rule (next) also drops the attacker's running processes, so `ℒ | 𝒦'` need not be
-reachable from `ℒ | 𝒦`; the attacker is repackaged instead, its running processes moved to
-the waiting multiset and its waiting processes put behind a `wait`, so that the phase change
-hands both back. -/
+/-- **No divergence survives a transition.** The thesis disposes of this in one line inside the
+proof of `th:equiv_incl`. For every rule but (next) it is immediate, since `ℒ | 𝒦 → ℒ | 𝒦'`. The
+rule (next) also drops the attacker's running processes, so `ℒ | 𝒦'` need not be reachable from `ℒ |
+𝒦`; the attacker is repackaged instead, its running processes moved to the waiting multiset and its
+waiting processes put behind a `wait`, so that the phase change hands both back. -/
 theorem NoDiv.transition {K K' : PreConfig S α Bool} (h : NoDiv E K)
     (hstep : Transition E K K') : NoDiv E K' := by
   intro L hL hLcl hdiv
@@ -519,7 +517,7 @@ theorem NoDiv.transition {K K' : PreConfig S α Bool} (h : NoDiv E K)
       exact hun
 
 /-- **Diff-equivalence is a strong barbed pre-congruence.** This is the substance of
-Theorem 3.4. -/
+`th:equiv_incl`. -/
 theorem isStrongBarbedPrecong_diffEquiv [∀ τ : S.Srt, Nonempty (α τ)] :
     IsStrongBarbedPrecong E (DiffEquiv E) where
   symm := by
@@ -600,12 +598,12 @@ theorem isStrongBarbedPrecong_diffEquiv [∀ τ : S.Srt, Nonempty (α τ)] :
     · simp [PreConfig.comp_map]
     · simp [PreConfig.comp_map]
 
-/-- **Theorem 3.4, first inclusion.** -/
+/-- **`th:equiv_incl`, first inclusion.** -/
 theorem DiffEquiv.strongBarbedCong [∀ τ : S.Srt, Nonempty (α τ)]
     {K₁ K₂ : PreConfig S α Unit} (h : DiffEquiv E K₁ K₂) : StrongBarbedCong E K₁ K₂ :=
   isStrongBarbedPrecong_diffEquiv.le_strongBarbedCong h
 
-/-- **Theorem 3.4.** `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. -/
+/-- **`th:equiv_incl`.** `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. -/
 theorem equiv_incl [∀ τ : S.Srt, Nonempty (α τ)] {K₁ K₂ : PreConfig S α Unit} :
     (DiffEquiv E K₁ K₂ → StrongBarbedCong E K₁ K₂) ∧
       (StrongBarbedCong E K₁ K₂ → BarbedCong E K₁ K₂) ∧

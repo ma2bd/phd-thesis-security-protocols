@@ -1,19 +1,18 @@
 import Procedure.Nps
 
 /-!
-# Proposition 4.16: what the normalisation constraints bound
+# `prop:inv_calN`: what the normalisation constraints bound
 
-The second half of §4.3.1. Lemma 4.15 says a pre-resolution step replaces the non-pre-resolved
-terms by subterms of themselves; this file says what they are subterms *of*, all along a
-derivation:
+The second half of §4.3.1. `lem:nps` says a pre-resolution step replaces the non-pre-resolved terms
+by subterms of themselves; this file says what they are subterms *of*, all along a derivation:
 
 ```
 nps(Σ) ⊆ st(𝒩)     and     xσ ∈ st(𝒩) for every x ∈ supp(σ)
 ```
 
-which is the thesis' Proposition 4.16 (`prop:inv_calN`). Both halves are needed: the rules that
-unify apply `μ` to the whole system, and the second half is what keeps the records of `σ` inside
-the bound the first one gives.
+which is the thesis' `prop:inv_calN`. Both halves are needed: the rules that unify apply `μ` to the
+whole system, and the second half is what keeps the records of `σ` inside the bound the first one
+gives.
 
 The proof is one induction over a derivation, with nine cases. Two shapes carry all of them:
 
@@ -21,15 +20,15 @@ The proof is one induction over a derivation, with nine cases. Two shapes carry 
   `Imitate`, `Relate`, `Discard`): what it must show is that the constraints it *adds* ask for
   terms already inside `st(𝒩)`.
 * `xNpsOk_substFo` — a rule that unifies (`Project`, `Constrain`, `Narrowing`, `Context-1`,
-  `Context-2`): the same, plus the unifier's own bindings, which Lemma 4.15's `valsIn_varImg`
-  places inside `st(𝒩')` as soon as one of the two terms it unified is normalised by the rule.
+  `Context-2`): the same, plus the unifier's own bindings, which `lem:nps`'s `valsIn_varImg` places
+  inside `st(𝒩')` as soon as one of the two terms it unified is normalised by the rule.
 
-Three side conditions of Table 4.2 earn their place here, and this file is why they are stated in
-`XMainStep`: `Narrowing` asks that the term it rewrites is *not* in `st(𝒩)` — otherwise the
-replacement would move the very terms the invariant bounds — and that the rule's left-hand side is
-not a variable; and the rules that unify ask that the unifier creates no variables (§4.1's
-convention). The `Context` rules need no freshness assumption: Definition 4.5 already asks that
-each `yᵢ` be a variable of one of the `lᵢ`, and the `lᵢ` are exactly what the step adds to `𝒩`.
+Three side conditions of `tab:proc_rules2` earn their place here, and this file is why they are
+stated in `XMainStep`: `Narrowing` asks that the term it rewrites is *not* in `st(𝒩)` — otherwise
+the replacement would move the very terms the invariant bounds — and that the rule's left-hand side
+is not a variable; and the rules that unify ask that the unifier creates no variables (§4.1's
+convention). The `Context` rules need no freshness assumption: `def:decomp` already asks that each
+`yᵢ` be a variable of one of the `lᵢ`, and the `lᵢ` are exactly what the step adds to `𝒩`.
 -/
 
 namespace Procedure
@@ -195,9 +194,9 @@ theorem valsIn_xSolVals_substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α} {
   exact (hok.sol.subst μ).mono_right ((valImg_mono hnorm).trans xNormVals_substFo)
 
 /-- **A rule that unifies.** On top of the same reading of its block, the unifier's own bindings
-must land inside what the new system normalises — which is `valsIn_varImg`.
-This is `lem:subst_nps`, read at the extended systems: the thesis states it of `nps(𝒞μ)` for a
-first-order `μ`, which is what a unifying rule applies. -/
+must land inside what the new system normalises — which is `valsIn_varImg`. This is `lem:subst_nps`,
+read at the extended systems: the thesis states it of `nps(𝒞μ)` for a first-order `μ`, which is what
+a unifying rule applies. -/
 theorem xNpsOk_substFo {Γ Δ : XSystem S α ι} {T : Set (XVal S α ι)} {μ : Subst S α α}
     {xs : List (Sigma α)} (hok : XNpsOk Γ)
     (hded : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →
@@ -319,9 +318,9 @@ theorem xSolVals_ofCSystem (Γ : CSystem S α ι) : xSolVals (ofCSystem Γ) = �
   obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp hx
   cases it <;> exact absurd heq (by simp [ofItem])
 
-/-- **Proposition 4.16, the base case.** An initial system has no non-pre-resolved term — each of
-its constraints asks for the variable it binds, so none asks for a term that is not a variable and
-no two ask for the same one — and no record. -/
+/-- **`prop:inv_calN`, the base case.** An initial system has no non-pre-resolved term — each of its
+constraints asks for the variable it binds, so none asks for a term that is not a variable and no
+two ask for the same one — and no record. -/
 theorem xNpsOk_ofCSystem (Γ : CSystem S α ι) : XNpsOk (ofCSystem Γ) := by
   refine ⟨?_, ?_⟩
   · intro p hp i
@@ -366,7 +365,7 @@ theorem xNpsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁
   exact ⟨x, mem_cons_of_mem_append (mem_append_of_ne hx (by simp))⟩
 
 /-- **Imitate** preserves it: the constraints it creates ask for the arguments of the one it
-removed, which Lemma 4.15 places inside the subterms of the old ones. -/
+removed, which `lem:nps` places inside the subterms of the old ones. -/
 theorem xNpsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
@@ -703,8 +702,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sig
 /-- **The `Context` rules preserve the invariant.** Both insert the same two lists — a constraint
 `Yᵢ ▷? yᵢ` for each variable hole of the decomposition and a normalisation condition for each
 matched subterm `lᵢ` — followed by a block that carries neither a constraint nor a record.
-Definition 4.5 asks that each `yᵢ` be a variable of one of the `lᵢ`, and the `lᵢ` are exactly what
-the step normalises: that is why no freshness assumption is needed here. -/
+`def:decomp` asks that each `yᵢ` be a variable of one of the `lᵢ`, and the `lᵢ` are exactly what the
+step normalises: that is why no freshness assumption is needed here. -/
 theorem xNpsOk_context {Γ₁ Γ₂ B : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     (hBded : ∀ (υ : S.Srt) (Y : α υ) (w : Val S α ι υ), XItem.ded Y w ∉ B)
@@ -810,9 +809,9 @@ theorem xNpsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : T
 
 end Context
 
-/-! ## Proposition 4.16 -/
+/-! ## `prop:inv_calN` -/
 
-/-- **Proposition 4.16.** Along any derivation from an initial system — following no strategy — the
+/-- **`prop:inv_calN`.** Along any derivation from an initial system — following no strategy — the
 terms that are not pre-resolved and the bindings the records of `σ` carry stay inside the subterms
 of the normalisation constraints. -/
 theorem xNpsOk_of_derivation' [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}

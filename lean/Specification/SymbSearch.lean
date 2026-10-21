@@ -5,25 +5,24 @@ import Specification.Bounds
 /-!
 # §3.5.1: the search is finite
 
-After Lemma 3.16 the thesis writes: "Ce lemme nous permet de considérer les configurations
-symboliques modulo `≅nam`. Dans ces conditions, la sémantique symbolique devient à branchement
-fini. Par le lemme de König et le théorème 3.15, la décision de la diff-équivalence se ramène
-donc à un nombre fini de problèmes de S-équivalence."
+After `lem:renom_sem_symb` the thesis writes: "Ce lemme nous permet de considérer les configurations
+symboliques modulo `≅nam`. Dans ces conditions, la sémantique symbolique devient à branchement fini.
+Par le lemme de König et le théorème 3.15, la décision de la diff-équivalence se ramène donc à un
+nombre fini de problèmes de S-équivalence."
 
 This file proves that sentence. Rather than quotient by `≅nam`, it exhibits *representatives*:
 `succs J` is a finite list of successors of `J` — one per rule and per choice of the processes the
-rule consumes, the fresh symbols taken canonically — and every successor of `J` is `≅nam` to one
-of them (`exists_mem_succs`). Since divergence is invariant under `≅nam` (Lemma 3.16, both halves)
-and every rule drops the measure of a finite configuration, iterating `succs` for `J.measure`
-steps collects a finite list of constraint systems, one of which fails S-equivalence exactly when
-`J` diverges: `symbDivergesStar_iff_exists_mem_sysList`.
+rule consumes, the fresh symbols taken canonically — and every successor of `J` is `≅nam` to one of
+them (`exists_mem_succs`). Since divergence is invariant under `≅nam` (`lem:renom_sem_symb`, both
+halves) and every rule drops the measure of a finite configuration, iterating `succs` for
+`J.measure` steps collects a finite list of constraint systems, one of which fails S-equivalence
+exactly when `J` diverges: `symbDivergesStar_iff_exists_mem_sysList`.
 
-The list `succs J` is not merely finite: its length is quadratic in the number of running
-processes (`length_succs_le`), hence in the measure and so in the size of `J`
-(`length_succs_le_measure`). That is the polynomial bound on the branching that the NP argument of
-Theorem 3.17(1) needs, over and above the finiteness that the König sentence needs. The *whole*
-collected list is of course exponential in the measure, which is why that argument guesses one
-branch rather than enumerating.
+The list `succs J` is not merely finite: its length is quadratic in the number of running processes
+(`length_succs_le`), hence in the measure and so in the size of `J` (`length_succs_le_measure`).
+That is the polynomial bound on the branching that the NP argument of `th:dec_sem_symb`(1) needs,
+over and above the finiteness that the König sentence needs. The *whole* collected list is of course
+exponential in the measure, which is why that argument guesses one branch rather than enumerating.
 
 The lists are noncomputable — the fresh symbols are chosen from the infinite supplies of §3.1.1 —
 so this is the thesis' reduction to finitely many S-equivalence problems, not an algorithm.
@@ -366,9 +365,9 @@ end Succ
 
 /-! ## The branching is bounded, not merely finite
 
-Theorem 3.17(1) needs more than the finiteness of `succs J`: "le nombre de transitions possibles à
-partir d'une configuration symbolique est borné polynomialement par sa taille: choisir une
-transition, c'est choisir la règle et le (ou les deux) processus concernés". That is exactly how
+`th:dec_sem_symb`(1) needs more than the finiteness of `succs J`: "le nombre de transitions
+possibles à partir d'une configuration symbolique est borné polynomialement par sa taille: choisir
+une transition, c'est choisir la règle et le (ou les deux) processus concernés". That is exactly how
 `succs` is built, so the bound is a count of its three parts: at most one (next) step, at most two
 successors per running process, and at most one per ordered pair of them. What is *not* polynomial
 is the whole list `sysListUpto` collects — the search tree is exponential, which is why the NP
@@ -443,7 +442,7 @@ theorem CongNam.of_rename (ρ : Renaming S) (J : SymbConfig S α ι) : CongNam J
 
 variable [DecidableEq (Sigma α)]
 
-/-- **Divergence is invariant under `≅nam`**: Lemma 3.16, its two halves together. -/
+/-- **Divergence is invariant under `≅nam`**: `lem:renom_sem_symb`, its two halves together. -/
 theorem symbDivergesStar_congNam [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
     (hfree : FreeNames E) {J₁ J₂ : SymbConfig S α Bool} (h : CongNam J₁ J₂) :
     SymbDivergesStar E J₂ ↔ SymbDivergesStar E J₁ := by
@@ -601,10 +600,10 @@ theorem exists_transitions_of_mem_sysListUpto : ∀ {n : ℕ} {J : SymbConfig S 
 
 variable {E : Rules S α}
 
-/-- **A divergent run is found within the budget**: if `J` is finite, well-formed, records its
-names and has measure at most `n`, then one of the systems collected with budget `n` already has
+/-- **A divergent run is found within the budget**: if `J` is finite, well-formed, records its names
+and has measure at most `n`, then one of the systems collected with budget `n` already has
 non-S-equivalent projections. Each step of the run is replaced by the canonical successor it is
-`≅nam` to, which changes neither divergence (Lemma 3.16) nor the invariants, and drops the
+`≅nam` to, which changes neither divergence (`lem:renom_sem_symb`) nor the invariants, and drops the
 measure. -/
 theorem exists_mem_sysListUpto : ∀ {n : ℕ} {J : SymbConfig S α Bool}, FreeNames E →
     J.config.NoRepl → J.WF → J.NamesIn → J.measure ≤ n → SymbDivergesStar E J →
@@ -628,11 +627,11 @@ theorem exists_mem_sysListUpto : ∀ {n : ℕ} {J : SymbConfig S α Bool}, FreeN
       rw [sysListUpto]
       exact List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨J', hmem, hΓmem⟩)
 
-/-- **Deciding divergence comes down to finitely many S-equivalence problems.** This is the
-sentence §3.5.1 draws from Lemma 3.16 and König's lemma: for a finite, well-formed configuration
-whose names are recorded, `sysListUpto J.measure J` is a finite list of constraint systems, and
-`J` reaches a divergent configuration exactly when one of them has non-S-equivalent projections.
-With Theorem 3.15 (`symbDivergesStar_iff_divergesStar`) this decides the diff-equivalence of the
+/-- **Deciding divergence comes down to finitely many S-equivalence problems.** This is the sentence
+§3.5.1 draws from `lem:renom_sem_symb` and König's lemma: for a finite, well-formed configuration
+whose names are recorded, `sysListUpto J.measure J` is a finite list of constraint systems, and `J`
+reaches a divergent configuration exactly when one of them has non-S-equivalent projections. With
+`th:cc_sem_symb` (`symbDivergesStar_iff_divergesStar`) this decides the diff-equivalence of the
 configuration the run starts from, given an oracle for S-equivalence. -/
 theorem symbDivergesStar_iff_exists_mem_sysList (hfree : FreeNames E) {J : SymbConfig S α Bool}
     (hnr : J.config.NoRepl) (hwf : J.WF) (hnm : J.NamesIn) :
@@ -644,7 +643,7 @@ theorem symbDivergesStar_iff_exists_mem_sysList (hfree : FreeNames E) {J : SymbC
 
 /-- **The thesis' sentence, end to end.** Whether a finite bi-configuration diverges under some
 public context — the diff-equivalence of §3.1.4 — is decided by the finitely many S-equivalence
-problems that `sysListUpto` collects from `𝒥(𝒦)`. The left-hand side is Theorem 3.15's, the
+problems that `sysListUpto` collects from `𝒥(𝒦)`. The left-hand side is `th:cc_sem_symb`'s, the
 passage to the symbolic semantics; the right-hand side is a finite list. -/
 theorem divergesStar_iff_exists_mem_sysList [Nonempty S.Srt] (hinf : FreeConstsInfinite E)
     (hfree : FreeNames E)

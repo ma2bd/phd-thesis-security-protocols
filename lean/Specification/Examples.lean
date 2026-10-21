@@ -3,13 +3,13 @@ import Specification.Equivalences
 /-!
 # The equivalences have content (§3.1.5)
 
-Theorem 3.4 orders the four observational equivalences, but says nothing about any of them
-being inhabited or proper: it would read the same if `≈diff` were empty, or `≈bf` everything.
-The remarks that follow it in §3.1.5 are what pins this down, and this file proves them.
+`th:equiv_incl` orders the four observational equivalences, but says nothing about any of them being
+inhabited or proper: it would read the same if `≈diff` were empty, or `≈bf` everything. The remarks
+that follow it in §3.1.5 are what pins this down, and this file proves them.
 
-* `≈diff` is reflexive — the thesis' remark after Definition 3.5 — witnessed by the diagonal
-  double configuration, which never diverges (`noDiv_diag`). So the chain of Theorem 3.4
-  relates something.
+* `≈diff` is reflexive — the thesis' remark after `def:diff_equiv` — witnessed by the diagonal
+  double configuration, which never diverges (`noDiv_diag`). So the chain of `th:equiv_incl` relates
+  something.
 * `0 | 0 ≉bf 0` and `!0 ≉bf 0` (§3.1.5): the number of transitions is observable. Both come
   from one observation, that a configuration with nothing running and nothing waiting is stuck
   (`not_transition_empty`), and they are why `≈bf` deserves to be called *strong*.
@@ -90,8 +90,8 @@ theorem noDiv_diag (X : PreConfig S α Unit) : NoDiv E (diag X) := by
   obtain ⟨Y, rfl⟩ := exists_diag_of_transitions hstep _ rfl
   exact not_diverges_diag hdivM rfl
 
-/-- **`≈diff` is reflexive**, as the thesis remarks after Definition 3.5, so the chain of
-inclusions of Theorem 3.4 is not vacuous. -/
+/-- **`≈diff` is reflexive**, as the thesis remarks after `def:diff_equiv`, so the chain of
+inclusions of `th:equiv_incl` is not vacuous. -/
 theorem diffEquiv_refl (K : PreConfig S α Unit) : DiffEquiv E K K :=
   ⟨diag K, fun _ _ => rfl, noDiv_diag K, by simp, by simp⟩
 
@@ -181,9 +181,9 @@ theorem not_strongBarbedCong_repl_nil {N : ι → Finset S.Op} :
   obtain ⟨K₃', hstep₃, -⟩ := hR.step hR₂ (Transition.nil (Pe := {Proc.repl .nil}))
   exact not_transition_empty hstep₃ rfl
 
-/-- **`P | Q ≈bf Q | P`** (§3.1.5): parallel composition commutes for the strong barbed
-congruence, because after the (par) rule the two running multisets are equal. With
-`not_diffEquiv_par_comm` this makes the first inclusion of Theorem 3.4 strict. -/
+/-- **`P | Q ≈bf Q | P`** (§3.1.5): parallel composition commutes for the strong barbed congruence,
+because after the (par) rule the two running multisets are equal. With `not_diffEquiv_par_comm` this
+makes the first inclusion of `th:equiv_incl` strict. -/
 theorem strongBarbedCong_par_comm (P Q : Proc S α ι) (N : ι → Finset S.Op) :
     StrongBarbedCong E (⟨N, {Proc.par P Q}, 0⟩ : PreConfig S α ι) ⟨N, {Proc.par Q P}, 0⟩ := by
   -- the two configurations, up to one swapped parallel composition
@@ -253,11 +253,11 @@ def emitProc {f : S.Op} (h0 : S.arity f = 0) {τ : S.Srt} (hτ : S.resSort f = �
     Proc S α Unit :=
   .output (fun _ => constTerm h0 hτ) (fun _ => constTerm h0 hτ) .nil
 
-/-- **`P | Q ≉diff Q | P`** (§3.1.5): diff-equivalence sees the structure of a configuration,
-not only the values in it. Here `P` and `Q` emit on two public constants that `E` keeps apart:
-a double configuration projecting to both orders has to pair the two emissions the wrong way
-round, and a listener on the first constant then makes it diverge. With
-`strongBarbedCong_par_comm` this makes the inclusion `≈diff ⊆ ≈bf` of Theorem 3.4 strict. -/
+/-- **`P | Q ≉diff Q | P`** (§3.1.5): diff-equivalence sees the structure of a configuration, not
+only the values in it. Here `P` and `Q` emit on two public constants that `E` keeps apart: a double
+configuration projecting to both orders has to pair the two emissions the wrong way round, and a
+listener on the first constant then makes it diverge. With `strongBarbedCong_par_comm` this makes
+the inclusion `≈diff ⊆ ≈bf` of `th:equiv_incl` strict. -/
 theorem not_diffEquiv_par_comm {a b : S.Op} (ha : S.arity a = 0) (hb : S.arity b = 0)
     (hab : S.resSort b = S.resSort a) (hpub : Kinds.Pub a)
     (hdist : ¬ Conv E (constTerm ha rfl : Term S α (S.resSort a)) (constTerm hb hab))

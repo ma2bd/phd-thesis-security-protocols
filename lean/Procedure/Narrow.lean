@@ -15,7 +15,7 @@ x₁ =? C₁[t₁{t₀ ↦ r},…,t_m{t₀ ↦ r}]   …   x_n =? C_n[t₁{t₀ 
 ```
 
 where the `Cᵢ` are the public contexts the old derivations are and the `tⱼ` the values of the rules
-they used. That problem is in DAG-solved form — Lemma 4.20, whose second half
+they used. That problem is in DAG-solved form — `lem:rank`, whose second half
 (`Procedure/Rank.lean`) is the measure that says so — and `Procedure/SoUnif.lean`'s unfolding solves
 it. A value here is an `ι`-indexed family, so the problem splits into one problem over *terms* per
 index, the variables being shared, and the unfolding applies index by index.
@@ -25,12 +25,11 @@ the *whole* system across the step. The assignment it builds is free off the var
 constraints ask for: the step's own rewrite rule has variables of its own, and what they are worth
 is the caller's business (the thesis' `μ₀`).
 
-What the other items need is the one property the construction gives besides the constraints:
-every value only grows by *reduction*, `xᵢλ ⟶*_R xᵢλ'`. The equations and disequations follow
-because a reduction is an `E`-equality as soon as `R` is sound for `E`; the normalisation conditions
-and the records follow because what they constrain is normal already, so the reduction there is
-empty — which is where Proposition 4.16 comes in, the records of `σ` being subterms of the
-normalised terms.
+What the other items need is the one property the construction gives besides the constraints: every
+value only grows by *reduction*, `xᵢλ ⟶*_R xᵢλ'`. The equations and disequations follow because a
+reduction is an `E`-equality as soon as `R` is sound for `E`; the normalisation conditions and the
+records follow because what they constrain is normal already, so the reduction there is empty —
+which is where `prop:inv_calN` comes in, the records of `σ` being subterms of the normalised terms.
 -/
 
 namespace Procedure
@@ -62,7 +61,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α} {rc
 
 /-- **The first-order problem a pre-resolved system describes, solved.** Each constraint asks for a
 variable and its derivation says what that variable is — a value built from the values of the rules
-the derivation uses, which other constraints ask for. Lemma 4.20's second half ranks those below the
+the derivation uses, which other constraints ask for. `lem:rank`'s second half ranks those below the
 constraint's own recipe (`covering_lt_of_uses`), so the problem is acyclic and can be *unfolded*:
 index by index it is a first-order system, which `Procedure/SoUnif.lean`'s machinery solves.
 
@@ -370,7 +369,7 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
         simpa using h1
       · intro i
         rw [hw, isubst_var]
-      · -- Lemma 4.20's second half, at the variables the value is built from
+      · -- `lem:rank`'s second half, at the variables the value is built from
         intro z hz Y hitY
         obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hrc hlevel
           (fun ν M t hrule => (xRuleOk_of_xRule hstrat hrule).on) hused z hz
@@ -749,7 +748,7 @@ theorem exists_fresh_match {Γ : XSystem S α ι} (i₀ : ι) {f : S.Op}
 
 end Redex
 
-/-! ## Corollary 4.27's third conclusion -/
+/-! ## `cor:appl_narrowing`'s third conclusion -/
 
 section RFun
 
@@ -832,7 +831,7 @@ theorem xFrameVars_closed {Γ : XSystem S α ι} {k : ℕ}
 
 variable [Kinds S]
 
-/-- **Corollary 4.27's second conclusion, as the cut the restricted frame is taken at.** The
+/-- **`cor:appl_narrowing`'s second conclusion, as the cut the restricted frame is taken at.** The
 corollary bounds the arity of every constraint a further pre-resolution step could touch by the
 `maxpar` of *any* rule whose value held the redex; so the largest of those arities is below it, and
 **strictly** — the rule being totally stratified, both readings of `X ⪯ M` give a strict bound. The
@@ -872,11 +871,11 @@ theorem sup_dedLevel_lt_maxpar_narrowing [Nonempty ι] [Subsingleton ι] {Γ Γ'
   rw [← maxpar_congr_levels (xLevelsOk_narrowing hnar) M]
   exact (Finset.sup_lt_iff (lt_of_le_of_lt (Nat.zero_le _) (hbound Y hY))).mpr hbound
 
-/-- **Corollary 4.27's third conclusion, in the form the phase reads it**: the quadruples the system
-a `Narrowing` step leaves owes over the restricted frame are the images of those it owed before, so
-if there were none there are none. Three things make it work: the cut at `k` keeps only the rules
-the replacement did not touch (`xFactsBelow_subset_narrowing`), the step records no equation
-(`mem_eqn_narrowing`), and the assignment does not move where the frame's values are read
+/-- **`cor:appl_narrowing`'s third conclusion, in the form the phase reads it**: the quadruples the
+system a `Narrowing` step leaves owes over the restricted frame are the images of those it owed
+before, so if there were none there are none. Three things make it work: the cut at `k` keeps only
+the rules the replacement did not touch (`xFactsBelow_subset_narrowing`), the step records no
+equation (`mem_eqn_narrowing`), and the assignment does not move where the frame's values are read
 (`hagree`). -/
 theorem rStar_eq_empty_narrowing {Γ Γ'' : XSystem S α ι} {μ : Subst S α α}
     {xs : List (Sigma α)} {k : ℕ} {Ψ : XSystem S α ι}
@@ -910,7 +909,7 @@ theorem rStar_eq_empty_narrowing {Γ Γ'' : XSystem S α ι} {μ : Subst S α α
 
 end RFun
 
-/-! ## `Narrowing`'s half of Proposition 4.30 -/
+/-! ## `Narrowing`'s half of `prop:completude` -/
 
 section Sat
 
@@ -919,7 +918,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α} {rc
 
 /-- **A `Narrowing` step keeps the system satisfied.** The recipes are untouched — the step moves
 the values, not the derivations — and the assignment is the one the constraints' first-order problem
-gives, which only grows the values by reduction. The last hypothesis is what Proposition 4.16 buys:
+gives, which only grows the values by reduction. The last hypothesis is what `prop:inv_calN` buys:
 what the records of `σ` bind is already normal, so the reduction leaves them where they were
 (`normal_of_mem_solFo` derives it from `XNpsOk`). -/
 theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSysWF Γ)
@@ -1243,7 +1242,7 @@ theorem exists_narrowing_of_unifier {Γ : XSystem S α ι} {it : XItem S α ι} 
       = xPars (Γ₁ ++ it :: Γ₂) := by
     rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
       xPars_xNorms, Set.union_empty, xPars_forall₂ hnar]
-  -- the invariants of the system the step leaves, which Corollary 4.27's bound is read on
+  -- the invariants of the system the step leaves, which `cor:appl_narrowing`'s bound is read on
   have hwf' : XSysWF (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ) ++ xRecordsFo xs μ) :=
     xSysWF_narrowing (Finset.coe_subset.mp hrvarsS) hunif hnar hnormN hnd hxsfresh hnps hwf
   have htot' := xTotStratSys_narrowing hnar hwf hwf' htot

@@ -10,13 +10,12 @@ set_option pp.rawOnError true
 #doc (Manual) "The item in hand" =>
 
 Everything so far has been about the relation `XStep` and what holds along it. This part is about
-the *algorithm*, which is a different thing: the rules of Table 4.1 are stated as _patterns_ on a
-system — `Coalesce` reads it as two constraints on one term, `Project` as a constraint preceded by
-the rules that may meet it.
-Every component of such a pattern is an existential — there is _some_ way of cutting the system
-here — and anything enumerating a system's successors has to try them all. Here the existentials
-go away: the algorithm carries its own position in the system, and every rule acts at that
-position.
+the *algorithm*, which is a different thing: the rules of `tab:proc_rules1` are stated as _patterns_
+on a system — `Coalesce` reads it as two constraints on one term, `Project` as a constraint preceded
+by the rules that may meet it. Every component of such a pattern is an existential — there is _some_
+way of cutting the system here — and anything enumerating a system's successors has to try them all.
+Here the existentials go away: the algorithm carries its own position in the system, and every rule
+acts at that position.
 
 Nothing in this part is a new relation. Each restricted rule is shown to be a step of `XStep`, so
 everything the earlier parts prove of that relation holds of the algorithm without restatement —
@@ -68,8 +67,8 @@ pre-resolution rules is then not a quantification over the rules but a property 
 
 # The rules, with one position
 
-A step at the item in hand applies one of Table 4.1's rules with the first item of `fresh` for the
-constraint it acts on.
+A step at the item in hand applies one of `tab:proc_rules1`'s rules with the first item of `fresh`
+for the constraint it acts on.
 
 {docstring inHand}
 
@@ -108,7 +107,7 @@ That is the whole of soundness: a run of the algorithm _is_ a run of the pre-res
 
 ## Why completeness is inherited rather than re-proved
 
-The question §4.1's criterion asks is Proposition 4.30's: that for every solution of the initial
+The question §4.1's criterion asks is `prop:completude`'s: that for every solution of the initial
 system the algorithm reaches a resolved system preserving it. Against _that_ question the
 restriction costs nothing, and for a reason already in the relation — during the rules `retire`
 carries no guard, so any item can be brought into hand, and the algorithm can follow any standard
@@ -139,7 +138,8 @@ was unguarded. So the algorithm rewinds to the start and walks through once with
 The guard asks nothing at all of an item other than a deduction constraint — no other kind has a
 right-hand side or covers a variable — and of a constraint `X ▷? t` exactly two local, decidable
 things: that `t` be a variable, and that no constraint of `seen` ask for that same variable. Both
-are what "no rule applies" gives, which is Lemma 4.8's two halves localised to the item in hand.
+are what "no rule applies" gives, which is `lem:preres_sat`'s two halves localised to the item in
+hand.
 
 {docstring varRhs_of_no_xStep_at}
 

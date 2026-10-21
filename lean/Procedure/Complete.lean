@@ -2,12 +2,12 @@ import Procedure.Progress
 import Procedure.Initial
 
 /-!
-# Proposition 4.30, from an initial system
+# `prop:completude`, from an initial system
 
 `Procedure/Progress.lean` proves `lem:comp_prio` and the induction above it
 (`exists_resolved_of_cases`): from a system saturated for the four priority rules, a standard
 derivation to a *resolved* one that the same solution satisfies. This file is the entry point the
-thesis' Proposition 4.30 opens with — an **initial** system, that is one of chapter 3's intruder
+thesis' `prop:completude` opens with — an **initial** system, that is one of chapter 3's intruder
 constraint systems read as an extended one (`ofCSystem`) — and the statement that follows.
 
 The thesis gets there by running `Discard` first: "given an initial (and therefore pre-resolved)
@@ -35,7 +35,7 @@ to state because it has one kind of variable where the thesis has three are each
   and the variable that constraint introduces. Discharged in `exists_resolved_of_initial` by reading
   the initial system with the thesis' **two** names (`ofCSystemW`), which is what §4.1 gives.
 
-Proposition 4.30 is `prop:completude`.
+`prop:completude` is `prop:completude`.
 -/
 
 namespace Procedure
@@ -293,7 +293,7 @@ theorem mem_ofCSystem_of_mem_ofCSystemW {Γ : CSystem S α ι} {it : XItem S α 
 
 /-- **So the encoding mentions the system's own variables and the names it gives the constraints,
 and nothing else.** This is what the freshness §4.1 asks of a name is read against, and what a
-caller choosing the test pair of Definition 4.7 has to beat. -/
+caller choosing the test pair of `def:step_inhand` has to beat. -/
 theorem xVars_ofCSystemW_subset [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
     xVars (ofCSystemW W Γ) ⊆
       xVars (ofCSystem Γ) ∪ {p : Sigma α | ∃ q ∈ csDed Γ, p = ⟨q.1, W q.1 q.2⟩} := by
@@ -529,7 +529,7 @@ theorem xSysWF_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : W
     · rw [xCovered_ofCSystemW]
       exact hv
 
-/-- **And stratified**, Proposition 4.19's base case: a published value's variables are asked for by
+/-- **And stratified**, `prop:inv_strat`'s base case: a published value's variables are asked for by
 constraints standing *before* the item that publishes them, so their arity is below the parameter's
 level. -/
 theorem xStrat_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : WFresh W Γ)
@@ -811,7 +811,7 @@ theorem xSatBy_ofCSystem_of_W [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
     (by simpa [XSatBy] using hsat)
   simpa [XSatBy] using h
 
-/-- **The encoding with the fresh names meets Proposition 4.12's invariant**, which is the base the
+/-- **The encoding with the fresh names meets `prop:correction`'s invariant**, which is the base the
 criterion's backward half runs from: its rules are the frame's, computed in itself, and it has no
 equation. Both halves come from the plain encoding's (`xReach_ofCSystem`), the facts and the frame
 of the two being the same (`xFacts_ofCSystemW`, `xFrame_ofCSystemW`). -/
@@ -1047,7 +1047,7 @@ theorem xPhaseOk_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ)
 
 end Initial
 
-/-! ## Proposition 4.30 -/
+/-! ## `prop:completude` -/
 
 section Completeness
 
@@ -1056,9 +1056,9 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingl
 
 set_option linter.unusedFintypeInType false in
 
-/-- **Proposition 4.30 (completeness of standard derivations)**: let `R` be subterm-convergent,
-`Σ₀` an initial system and `θ` a solution of it; then there is a **resolved** system `Σ` with
-`θ ⊨ Σ` and `Σ₀ ⟹* Σ` by a standard derivation.
+/-- **`prop:completude` (completeness of standard derivations)**: let `R` be subterm-convergent,
+`Σ₀` an initial system and `θ` a solution of it; then there is a **resolved** system `Σ` with `θ ⊨
+Σ` and `Σ₀ ⟹* Σ` by a standard derivation.
 
 Standard is read as §4.3.5 and §4.4 need it — a main rule on a pre-resolved system, then the
 priority rules to the end (`XStdStar`). The thesis' `lem:comp_std`, which adds the *stopping
@@ -1094,7 +1094,7 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink⟩
 
 set_option linter.unusedFintypeInType false in
-/-- **Proposition 4.30 from an initial system, with what the derivation reports**: the same
+/-- **`prop:completude` from an initial system, with what the derivation reports**: the same
 statement as below, run at `exists_resolved_of_cases_cov` so that the derivation it builds carries
 whatever the bundle says a phase buys. The opening `Discard` run is reported by `stdStart` and the
 rest by the induction, so the two compose by `stdTrans`.
@@ -1149,9 +1149,9 @@ theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
     hspec.stdTrans (hspec.stdStart hdisc) hstd, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink, hinvΛ⟩
 
 set_option linter.unusedFintypeInType false in
-/-- **Proposition 4.30 (completeness of standard derivations)**: let `R` be subterm-convergent,
-`Σ₀` an initial system and `θ` a solution of it; then there is a **resolved** system `Σ` with
-`θ ⊨ Σ` and `Σ₀ ⟹* Σ` by a standard derivation.
+/-- **`prop:completude` (completeness of standard derivations)**: let `R` be subterm-convergent,
+`Σ₀` an initial system and `θ` a solution of it; then there is a **resolved** system `Σ` with `θ ⊨
+Σ` and `Σ₀ ⟹* Σ` by a standard derivation.
 
 The initial system is read with the thesis' two names (`ofCSystemW`), `W` being the second-order
 variables its constraints carry — fresh for the system and distinct from one another, which is what
@@ -1204,7 +1204,7 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
 
 set_option linter.unusedFintypeInType false in
 
-/-- **Proposition 4.30 with §4.1's renaming convention discharged**, and so with no hypothesis left
+/-- **`prop:completude` with §4.1's renaming convention discharged**, and so with no hypothesis left
 about `R` beyond subterm-convergence — in particular **`R` may be finite**.
 
 §4.1.2's `Narrowing` and `Context` rules do not read a rule of `R`: each asks for a "fresh rule

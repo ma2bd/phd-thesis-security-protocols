@@ -7,7 +7,7 @@ import Procedure.TotStrat
 /-!
 # §4.4's semantic termination measure
 
-Proposition 4.30 (completeness of standard derivations) is proved against a well-founded measure on
+`prop:completude` (completeness of standard derivations) is proved against a well-founded measure on
 the pairs `(λ, Σ)` with `θ, λ ⊨ Σ`. The thesis' measure has four components, controlling in turn
 
 * the reductions still possible in the first-order terms of `Σ` (`tMulti`),
@@ -21,13 +21,13 @@ fourth, with the order theory the first one needs.
 ## The order on the terms
 
 The thesis compares first-order terms by `→*_R ⪰_st`: `t` is above `t'` when some reduct of `t` has
-`t'` as a subterm. It is a preorder because a reduction may be pushed below a subterm
-(`⪰_st →_R ⊆ →_R ⪰_st`), and the strict part `(>_st) ∪ (→⁺_R ⪰_st)` is well founded. Rather than
-Dershowitz's general lemma, the proof here reads a pair off each term — the number of reducible
-positions of §2.7's `μ`, then the size — which decreases lexicographically: a reduction step
-decreases `μ` (Proposition 2.8's measure) and taking a subterm does not increase it, while a proper
-subterm is smaller. The multiset extension is then well founded by the same transport, over
-mathlib's Dershowitz–Manna ordering on `Multiset (ℕ ×ₗ ℕ)`.
+`t'` as a subterm. It is a preorder because a reduction may be pushed below a subterm (`⪰_st →_R ⊆
+→_R ⪰_st`), and the strict part `(>_st) ∪ (→⁺_R ⪰_st)` is well founded. Rather than Dershowitz's
+general lemma, the proof here reads a pair off each term — the number of reducible positions of
+§2.7's `μ`, then the size — which decreases lexicographically: a reduction step decreases `μ`
+(`prop:term_theorie_st`'s measure) and taking a subterm does not increase it, while a proper subterm
+is smaller. The multiset extension is then well founded by the same transport, over mathlib's
+Dershowitz–Manna ordering on `Multiset (ℕ ×ₗ ℕ)`.
 -/
 
 namespace Procedure
@@ -687,14 +687,14 @@ variable [DecidableEq (Sigma α)]
 
 open Classical in
 /-- **The thesis' `s(Σ)`**: the number of environment rules that are *not* totally stratified — the
-cardinal of `Φ - Φ^S`. Proposition 4.28 says it is `0` or `1` on a system a standard derivation
-reaches. -/
+cardinal of `Φ - Φ^S`. `prop:total_strat_regles` says it is `0` or `1` on a system a standard
+derivation reaches. -/
 noncomputable def sCount (Γ : XSystem S α ι) : ℕ :=
   Γ.countP fun it => !decide (XItem.TotStratOk Γ it)
 
 /-- **A system whose environment rules are all totally stratified has nothing to count**: with
-Proposition 4.28, this is how the second component is read on a system a standard derivation
-reaches. -/
+`prop:total_strat_regles`, this is how the second component is read on a system a standard
+derivation reaches. -/
 theorem sCount_eq_zero_of_totStratSys {Γ : XSystem S α ι} (h : XTotStratSys Γ) : sCount Γ = 0 := by
   classical
   refine List.countP_eq_zero.mpr fun it hit => ?_
@@ -795,18 +795,19 @@ reads `Rfun*` over is the cut *minus the rule that step created*. Keeping it out
 rather than out of the cut by an arity side condition, is forced: this development reconstructs the
 frame from the system (`xFactsStrat`), where the thesis' `Φ₁σ′` is the image of a fixed subset of
 `Φ`, and the two readings part company exactly at a rule that is not totally stratified in the old
-system while its image is in the new one — which Proposition 4.28(ii) permits. With the exclusion
-inside the frame the inclusion `lem:rfun` rests on is clean and needs no arity condition at all. -/
+system while its image is in the new one — which `prop:total_strat_regles`(ii) permits. With the
+exclusion inside the frame the inclusion `lem:rfun` rests on is clean and needs no arity condition
+at all. -/
 def xFactsAway (Γ : XSystem S α ι) (k : ℕ) (e : Option ((τ : S.Srt) × Term S α τ)) :
     Set (XFact S α ι) :=
   {q | q ∈ xFactsStrat Γ ∧ maxpar Γ q.2.1 ≤ k ∧
     some (⟨q.1, q.2.1⟩ : (τ : S.Srt) × Term S α τ) ≠ e}
 
-/-- **The thesis' `Φ₁`**: the rules of `Φ^S` whose recipes need at most `k` parameters. This is
-the frame the phase of `lem:comp_prio`'s third case reads `Rfun*` over, `k` being the bound
-Corollaries 4.26 and 4.27 put on the arity of what the step leaves unresolved. Restricting the
-frame only makes more quadruples missing, so the emptiness it asks for is stronger than
-`R(λ,Σ,t) = ∅` — which is why the first two cases, where the frame is unrestricted, can hand it
+/-- **The thesis' `Φ₁`**: the rules of `Φ^S` whose recipes need at most `k` parameters. This is the
+frame the phase of `lem:comp_prio`'s third case reads `Rfun*` over, `k` being the bound
+`cor:appl_context` and `cor:appl_narrowing` put on the arity of what the step leaves unresolved.
+Restricting the frame only makes more quadruples missing, so the emptiness it asks for is stronger
+than `R(λ,Σ,t) = ∅` — which is why the first two cases, where the frame is unrestricted, can hand it
 over (`rStar_mono_facts`). -/
 abbrev xFactsBelow (Γ : XSystem S α ι) (k : ℕ) : Set (XFact S α ι) := xFactsAway Γ k none
 
