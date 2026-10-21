@@ -1945,8 +1945,13 @@ rules is established rule by rule below, and needs no order among them either.
     \Longrightarrow_{\bfR_i'} \Sigma_i'$ then $\bfR_i' \not>
     \bfR_{i}$; in other words, a rule is applicable only to
     the systems saturated by the rules of higher priority;
-  \item for every $1 \leq i < j \leq n$, $\Sigma_i \not\geq
-    \Sigma_j$ (\emph{stopping condition});
+  \item for every main rule step $\Sigma_{i-1} \Longrightarrow_{\bfR_i} \Sigma_i$ of
+    table~\ref{tab:proc_rules2}, writing $\Sigma_j$ for the first system after
+    $\Sigma_i$ saturated for the priority rules,
+    \[\Sigma_{i-1} \not\geq \Sigma_j\qquad\text{and}\qquad
+      \Sigma_{i-1} \not\geq \Sigma_j'' \text{ whenever } \Sigma_j
+      \Longrightarrow_{\Discard{}} \Sigma_j''\]
+    (\emph{stopping condition});
   \item when the main rule applied is \Contextb{1} and the environment rule
     it adds ---~whose recipe is not a variable~--- is still eliminable by
     \Discard{} once the pre-resolution rules are saturated, the first
@@ -1961,6 +1966,14 @@ rules is established rule by rule below, and needs no order among them either.
   rules (table~\ref{tab:proc_rules2}) apply only to
   pre-resolved constraint systems, by lemma~\ref{lem:preres_sat}.
 \end{defn}
+
+Item~(2) is stated at the pairs the proofs consult, and only those: the system
+a main rule starts from, against the first system after it saturated for the
+priority rules, and against the \Discard{} successors of that system. The proof
+of lemma~\ref{lem:term_princ} reads no other pair. Stating it so admits more
+derivations as standard, which costs the termination argument nothing and leaves
+the completeness of standard derivations (lemma~\ref{lem:comp_std}) less to
+establish; the universal form over all pairs $i<j$ implies it.
 
 The last item~(3) turns out to be technically necessary for the termination
 of the rules in general, and it is stated above in the only form the
@@ -7191,11 +7204,10 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   .
   % 
   Let $\Sigma \Longrightarrow^+ \Sigma'$ be a derivation respecting
-  the priorities between rules and such that for every intermediate system
-  $\Sigma''$, $\Sigma \not\geq \Sigma''$.
-
-  Suppose $\Sigma'$ is the first system after $\Sigma$ to be
-  saturated for the priority rules.
+  the priorities between rules, with $\Sigma'$ the first system after $\Sigma$
+  to be saturated for the priority rules, and such that $\Sigma \not\geq
+  \Sigma'$ and $\Sigma \not\geq \Sigma''$ whenever $\Sigma'
+  \Longrightarrow_{\Discard{}} \Sigma''$.
   % 
   Then $\Sigma >_t \Sigma'$.
 
