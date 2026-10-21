@@ -1666,8 +1666,9 @@ theorem measLe_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N 
       hchange).1
     (le_of_eq (cCount_replace rfl))
 
-/-- **The thesis' `Discard` lemma**, in the three conclusions this development has: the step
-applies, the assignment survives it, and the measure does not rise. The two side conditions of the
+/-- **Lemma 4.43 (`lem:comp_discard`), the thesis' `Discard` lemma**, in the three conclusions
+this development has: the step applies, the assignment survives it, and the measure does not
+rise. The two side conditions of the
 rule are the thesis' — a recipe `N` that deduces the discarded rule's value from the others, and
 `N ⪯ M₀` — and what the lemma asks beyond them is the invariants a reachable system has: it is well
 formed and stratified, the assignment is legal and avoids the equations' binders, and the third
