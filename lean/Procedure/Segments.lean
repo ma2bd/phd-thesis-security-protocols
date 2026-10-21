@@ -1205,6 +1205,57 @@ theorem XSeg.meas_lt_of_prioStep [Kinds S] [Nonempty ι] {s t : XSeg S α ι}
 
 end Terminates
 
+/-! ## Lemma 4.8's other half, localised, and the guard discharged
+
+The remaining obligation from §3l: a constraint whose value is **not** a variable is acted on. This
+turns out to be already proved. `Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` says a system to
+which no rule applies has a variable on the right of every constraint, and — this is what makes it
+usable here — its proof only ever builds steps whose principal item is the constraint in question:
+`Imitate` at that position if the head is public, else `Project` with some environment rule, else
+`Fail`. So the one-position restriction loses nothing, and the localised form is a contraposition.
+
+With both halves in hand the guard discharges. `xPreResolved_append_of_no_step` is the statement the
+scan uses: with what is behind the frontier pre-resolved, no rule applying to the constraint in
+hand, and nothing behind the frontier covering what it asks for, the constraint may be retired. The
+third hypothesis is what `exists_coalesce_of_covered` converts from "no `Coalesce` applies", so all
+three are the scan's own checks.
+-/
+
+section OtherHalf
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **A constraint whose value is not a variable admits a step at its own position** — `Imitate` if
+its head is public, else `Project` with some environment rule, else `Fail`, which is the `none`
+case the existential covers. -/
+theorem exists_xStep_at_of_not_varRhs {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {t : Val S α ι τ} (hnv : ¬ XItem.VarRhs (XItem.ded X t)) :
+    ∃ r, XStep (Γ₁ ++ XItem.ded X t :: Γ₂) r := by
+  by_contra hc
+  simp only [not_exists] at hc
+  exact hnv (xVarRhs_of_not_xStep hc _ (List.mem_append_right _ (List.mem_cons_self ..)))
+
+/-- **So nothing applying to the constraint in hand makes its value a variable.** -/
+theorem varRhs_of_no_xStep_at {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    (h : ∀ r, ¬ XStep (Γ₁ ++ XItem.ded X t :: Γ₂) r) : XItem.VarRhs (XItem.ded X t) :=
+  xVarRhs_of_not_xStep h _ (List.mem_append_right _ (List.mem_cons_self ..))
+
+/-- **The guard, discharged by the scan's own checks.** What is behind the frontier is pre-resolved,
+no rule applies to the constraint in hand, and nothing behind the frontier covers what it asks for —
+the last being what no `Coalesce` applying gives, by `exists_coalesce_of_covered`. Then the
+constraint may be retired, and `XScanRun`'s guard is met. -/
+theorem xPreResolved_append_of_no_xStep {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {t : Val S α ι τ} (hpre : XPreResolved Γ₁)
+    (h : ∀ r, ¬ XStep (Γ₁ ++ XItem.ded X t :: Γ₂) r)
+    (hcov : ∀ jt ∈ Γ₁, ∀ p ∈ XItem.covered (XItem.ded X t : XItem S α ι),
+      p ∉ XItem.covered jt) :
+    XPreResolved (Γ₁ ++ [XItem.ded X t]) :=
+  xPreResolved_append hpre (varRhs_of_no_xStep_at h)
+    fun jt hjt => Set.disjoint_right.mpr fun p hp => hcov jt hjt p hp
+
+end OtherHalf
+
 /-! ## `Discard`, folded into a `Context-1` variant
 
 The last piece of the original sketch. Read off `Procedure/Decomp.lean`'s two blocks, the three
