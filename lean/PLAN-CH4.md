@@ -11604,6 +11604,75 @@ already concluded that most of the layer stays. What did land is the seventh com
 ∈ xVarStarFinset Γ, dedLevel Γ p` is a sum of **positions**, as the plan wanted. No new idea, no new
 attempt.
 
+### 3c · What makes the frontier sound: a new instance reads something new
+
+`seen` cannot be a *permanent* prefix. `Narrowing` substitutes throughout, `Context-1` inserts a
+block before a chosen position, so an item behind the frontier can change after a main rule. The
+frontier does not need permanence. It needs only this:
+
+> every rule instance reading `seen` alone has been considered already,
+
+which is sound as long as **a rule instance that is applicable now, and reads only items that were
+already there unchanged, was applicable before**. Then re-examining the old items buys nothing: each
+instance is considered once, at the step that makes its last ingredient new. This is semi-naive
+evaluation, and it is also what the user asked for — "a new instance of a rule should at least use
+one thing that is new".
+
+The one way it could fail is a side condition turning from false to true with nothing new: a
+*negative* premise, satisfied now because something was **removed**. So the premises were counted.
+Across the ten rules there are **22 negative premises mentioning the system** (`∉`, `¬` or `≠`
+against `Γ`), distributed
+
+| rule | negative on `Γ` | of which freshness | genuine |
+|---|---|---|---|
+| `Coalesce` | 0 | — | — |
+| `Imitate` | 1 | `hXs` | 0 |
+| `Project` | 2 | `hxsfresh`, `hμimg` | 0 |
+| `Fail` | 1 | — | **`hnorule`** |
+| `Narrowing` | 5 | `hxsfresh`, `hμimg`, `hvfo`, `hlfresh` | **`hnorm`** |
+| `Constrain` | 2 | `hxsfresh`, `hμimg` | 0 |
+| `Context-1` | 5 | `hYnew`, `hxsfresh`, `hμimg`, `hqfo`, `hqfresh` | 0 |
+| `Context-2` | 5 | the same five | 0 |
+| `Relate` | 1 | `hX₀` | 0 |
+| `Discard` | **0** | — | — |
+
+Twenty of the twenty-two are **freshness**: `∉ xVars`, `∉ xIntro`, `∉ xSolved`, constraining the
+name the rule gives what it introduces. They are anti-monotone, but they bear on the choice of a
+name and not on the existence of the instance, so they are immaterial up to renaming — and `xIntro`
+and `xSolved` only grow, which makes `hxsfresh`, `hμimg`, `hvfo` and `hqfo` turn true to false and
+never back.
+
+The two genuine ones are both protected, and by lemmas the development already has:
+
+* **`Fail`'s `hnorule`** — "no environment rule meets this constraint" — by `lem:inv_deduc_local`
+  (`Procedure/Deduc.lean:1102`, `:1136`): no fact is ever lost. Its clause (3), the `Discard` case,
+  replays the lost derivation by a `⪰`-**smaller** recipe, which is still legal at the position
+  because `Discard`'s own `XRecipeOpen Γ₁ N` premise says so. Clauses (1) and (2) replay under the
+  step's `σ'`.
+* **`Narrowing`'s `hnorm`** — "the redex is a subterm of no normalised term" — by `xNormVals_mono`
+  (`Procedure/Invariant.lean`, applied there at four sites): `𝒩` only grows.
+
+And `Discard`, which was the rule to suspect since it *removes* an environment rule, has no negative
+premise at all: `XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t`, `XRecipeOpen Γ₁ N` and `XPrec … N M` are three
+positive conditions. It is `Discard` that carries the burden of its own soundness here, by
+exhibiting the replacement recipe rather than by asserting an absence.
+
+**The design consequence.** The scan **rewinds**, it does not reset. `Procedure/Segments.lean` now
+carries `rewind k`, with `flatten_rewind` (the system is unchanged), `rewind_length_seen` (a rewind
+reaching no further than the frontier is no rewind) and `saturated_rewind_iff` (rewinding is exactly
+what reopens a phase). How far a `Narrowing` rewinds is bounded by `eq_of_synReplaces`
+(`Procedure/Invariant.lean:544`), "a syntactic replacement that finds nothing changes nothing": the
+rewind goes to the first item of `seen` whose value contains the redex, and to nowhere at all when no
+item of `seen` does. `XItem.Narrows` is a `List.Forall₂`, so it preserves length and position and the
+segmentation survives it pointwise.
+
+The segments are accordingly renamed `seen | fresh | todo` — `done` claimed a permanence the design
+does not have and does not need.
+
+What is still owed: the rules restricted to the segments, with `Coalesce` one-directional (principal
+item the head of `fresh`, partner a resolved constraint in `seen`); the rewind target computed per
+main rule; and the theorem that a scan's phases are the chapter's.
+
 ### Ledger
 
 | commit | item | what changed |

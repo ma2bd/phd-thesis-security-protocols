@@ -7,23 +7,48 @@ A reading of §4.1's systems in which the algorithm's **position in its own scan
 state. A system is carried as three lists rather than one,
 
 ```
-done | work | todo
+seen | fresh | todo
 ```
 
-the thesis' `Σ` being their concatenation: `done` is what the scan has brought to pre-resolved form,
-`work` is what it is working on, and `todo` is what it has not reached. The two frontiers replace
-the two devices §4.1 and §4.5 use to say the same things by hand — a creation order on `Φ`, and a
-cut index into the frame — and they are **data** rather than side conditions, so a rule restricted
-to a segment cannot be applied outside it: there is nothing to check.
+the thesis' `Σ` being their concatenation: `seen` is what the scan has already worked over, `fresh`
+is what is new since it last passed, and `todo` is what it has not reached. The two frontiers
+replace the two devices §4.1 and §4.5 use to say the same things by hand — a creation order on `Φ`,
+and a cut index into the frame — and they are **data** rather than side conditions, so a rule
+restricted to a segment cannot be applied outside it: there is nothing to check.
 
 **What the reading is for.** Three things the chapter states extensionally become structural.
 
-* *Saturation for the pre-resolution rules* is `work = []` (`Saturated`), so a **phase** is "scan
+* *Saturation for the pre-resolution rules* is `fresh = []` (`Saturated`), so a **phase** is "scan
   until the middle segment empties" and need not be imposed on derivations from outside.
 * *"The rule most recently added"*, which clause (3) needed a creation order on `Φ` to name, is the
   item at a frontier.
-* *The arity of a constraint* is read in `done` alone (`dedLevel_flatten_of_mem_done`), so fixing a
+* *The arity of a constraint* is read in `seen` alone (`dedLevel_flatten_of_mem_seen`), so fixing a
   constraint's arity and then moving the frontier cannot disturb it.
+
+**What `seen` claims, and what it does not.** Not that its items are finished: a main rule can
+substitute into them (`Narrowing`) or insert before them (`Context-1`). Only that *every rule
+instance reading `seen` alone has been considered already*. So the frontier is sound for the weaker
+and sufficient reason that a **new instance of a rule must read something new** — the discipline of
+semi-naive evaluation rather than of a permanent prefix. What makes that discipline available here
+is that the rules' side conditions cannot turn from false to true on their own. Across the ten
+rules there are **22 negative premises mentioning the system**, and twenty of them are freshness:
+`∉ xVars`, `∉ xIntro`, `∉ xSolved`, constraining the *choice of name* for what the rule introduces
+and so immaterial up to renaming (and `xIntro`, `xSolved` only grow, so those turn true to false,
+never back). The two that are genuine facts about the system are
+
+* `Fail`'s "no environment rule meets this constraint", which `lem:inv_deduc_local` protects: no
+  fact is ever lost, `Discard`'s replay being by a `⪰`-smaller recipe, still legal at the position
+  by its own `XRecipeOpen` premise; and
+* `Narrowing`'s "the redex is a subterm of no normalised term", which `xNormVals_mono` protects:
+  `𝒩` only grows.
+
+`Discard` has **no** negative premise at all — `XDed`, `XRecipeOpen` and `XPrec` are all positive.
+
+**So the scan rewinds rather than resets.** When a main rule does change an item behind the
+frontier, the frontier moves back to it (`rewind`), and `Invariant.lean`'s `eq_of_synReplaces` — a
+syntactic replacement that finds nothing changes nothing — bounds how far: a `Narrowing` whose redex
+occurs in no item of `seen` moves the frontier not at all, and `XItem.Narrows` is a `List.Forall₂`,
+so positions survive it pointwise.
 
 **Why a triplet and not a separator item.** A separator inside the list would have to be kept
 unique, kept in order, and excluded from every quantification over items — three invariants to carry
@@ -31,9 +56,10 @@ and to preserve through every rule. Three fields carry none: the segmentation is
 type.
 
 **What is here.** The type, the flattening, and the facts that make the bookkeeping sound: moving a
-frontier does not change the system (`flatten_push`, `flatten_retire`), and the readings §4.1 needs
-are local to the prefix. The rules restricted to segments, and the theorem that a scan's phases are
-the chapter's phases, are not here yet; `PLAN-CH4.md`'s item 3 records what they are to be.
+frontier either way does not change the system (`flatten_push`, `flatten_retire`, `flatten_rewind`),
+and the readings §4.1 needs are local to the prefix. The rules restricted to segments, and the
+theorem that a scan's phases are the chapter's phases, are not here yet; `PLAN-CH4.md`'s item 3
+records what they are to be.
 -/
 
 namespace Procedure
@@ -42,52 +68,54 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-- **A system together with the scan's position in it**: what has been brought to pre-resolved
-form, what is being worked on, and what has not been reached. -/
+/-- **A system together with the scan's position in it**: what the scan has worked over, what is
+new since it last passed, and what it has not reached. -/
 structure XSeg (S : Signature) (α : S.Srt → Type) (ι : Type) where
-  /-- Brought to pre-resolved form. -/
-  done : XSystem S α ι
-  /-- Being worked on by the pre-resolution rules. -/
-  work : XSystem S α ι
+  /-- Worked over: every rule instance reading these alone has been considered. -/
+  seen : XSystem S α ι
+  /-- New since the scan last passed — what a rule instance must read at least one of. -/
+  fresh : XSystem S α ι
   /-- Not reached yet. -/
   todo : XSystem S α ι
 
 namespace XSeg
 
 /-- The system the three segments carry: the thesis' `Σ`. -/
-def flatten (s : XSeg S α ι) : XSystem S α ι := s.done ++ s.work ++ s.todo
+def flatten (s : XSeg S α ι) : XSystem S α ι := s.seen ++ s.fresh ++ s.todo
 
-/-- **The scan at its start**: nothing done, nothing in hand, everything to come. -/
+/-- **The scan at its start**: nothing seen, nothing in hand, everything to come. -/
 def ofSystem (Γ : XSystem S α ι) : XSeg S α ι := ⟨[], [], Γ⟩
 
-/-- **And at its end**: everything done. -/
-def allDone (Γ : XSystem S α ι) : XSeg S α ι := ⟨Γ, [], []⟩
+/-- **And at its end**: everything seen. -/
+def allSeen (Γ : XSystem S α ι) : XSeg S α ι := ⟨Γ, [], []⟩
 
 @[simp] theorem flatten_ofSystem (Γ : XSystem S α ι) : (ofSystem Γ).flatten = Γ := by
   simp [flatten, ofSystem]
 
-@[simp] theorem flatten_allDone (Γ : XSystem S α ι) : (allDone Γ).flatten = Γ := by
-  simp [flatten, allDone]
+@[simp] theorem flatten_allSeen (Γ : XSystem S α ι) : (allSeen Γ).flatten = Γ := by
+  simp [flatten, allSeen]
 
-/-- **A phase has run its course** when the middle segment is empty: nothing is in hand, so no
-pre-resolution rule has anything to act on. This is the chapter's "saturated for the pre-resolution
-rules", read off the state instead of quantified over the rules. -/
-def Saturated (s : XSeg S α ι) : Prop := s.work = []
+/-- **A phase has run its course** when the middle segment is empty: nothing is new, so by the
+newness discipline no pre-resolution rule has an instance left to consider. This is the chapter's
+"saturated for the pre-resolution rules", read off the state rather than quantified over the
+rules. -/
+def Saturated (s : XSeg S α ι) : Prop := s.fresh = []
 
 instance (s : XSeg S α ι) : Decidable (Saturated s) :=
-  match h : s.work with
+  match h : s.fresh with
   | [] => isTrue h
   | _ :: _ => isFalse (by simp [Saturated, h])
 
 @[simp] theorem saturated_ofSystem (Γ : XSystem S α ι) : Saturated (ofSystem Γ) := rfl
 
-@[simp] theorem saturated_allDone (Γ : XSystem S α ι) : Saturated (allDone Γ) := rfl
+@[simp] theorem saturated_allSeen (Γ : XSystem S α ι) : Saturated (allSeen Γ) := rfl
 
 /-! ## Moving the frontiers does not change the system
 
-The two moves of the scan. `push` takes the next unreached item into the working segment; `retire`
-puts a worked item behind the frontier. Both leave `flatten` alone, which is what makes the
-segmentation bookkeeping rather than content: the algorithm's position moves, the system does not.
+The three moves of the scan. `push` takes the next unreached item into the working segment;
+`retire` puts a worked item behind the frontier; `rewind` brings the frontier back to a position a
+main rule has disturbed. All three leave `flatten` alone, which is what makes the segmentation
+bookkeeping rather than content: the algorithm's position moves, the system does not.
 -/
 
 /-- Take the next unreached item in hand. -/
@@ -95,10 +123,17 @@ def push : XSeg S α ι → Option (XSeg S α ι)
   | ⟨_, _, []⟩ => none
   | ⟨A, B, it :: C⟩ => some ⟨A, B ++ [it], C⟩
 
-/-- Put the first worked item behind the frontier. -/
+/-- Put the first new item behind the frontier: every instance reading it and `seen` has been
+considered. -/
 def retire : XSeg S α ι → Option (XSeg S α ι)
   | ⟨_, [], _⟩ => none
   | ⟨A, it :: B, C⟩ => some ⟨A ++ [it], B, C⟩
+
+/-- **Bring the frontier back to position `k`**, making everything from there on new again. This is
+what a main rule costs when it changes an item the scan had already worked over: not a reset, a
+rewind to the first item it touched. -/
+def rewind (k : ℕ) (s : XSeg S α ι) : XSeg S α ι :=
+  ⟨s.seen.take k, s.seen.drop k ++ s.fresh, s.todo⟩
 
 theorem flatten_push {s t : XSeg S α ι} (h : push s = some t) : t.flatten = s.flatten := by
   obtain ⟨A, B, C⟩ := s
@@ -118,6 +153,9 @@ theorem flatten_retire {s t : XSeg S α ι} (h : retire s = some t) : t.flatten 
     subst h
     simp [flatten]
 
+@[simp] theorem flatten_rewind (k : ℕ) (s : XSeg S α ι) : (rewind k s).flatten = s.flatten := by
+  simp only [flatten, rewind, ← List.append_assoc, List.take_append_drop]
+
 /-- **`push` is available exactly while something is unreached.** -/
 theorem push_isSome_iff {s : XSeg S α ι} : (push s).isSome ↔ s.todo ≠ [] := by
   obtain ⟨A, B, C⟩ := s
@@ -128,36 +166,53 @@ theorem retire_isSome_iff {s : XSeg S α ι} : (retire s).isSome ↔ ¬ Saturate
   obtain ⟨A, B, C⟩ := s
   cases B <;> simp [retire, Saturated]
 
+/-- **A rewind that reaches no further than the frontier is no rewind**: the main rule that changed
+nothing behind it leaves the scan where it was. -/
+@[simp] theorem rewind_length_seen (s : XSeg S α ι) : rewind s.seen.length s = s := by
+  obtain ⟨A, B, C⟩ := s
+  simp [rewind]
+
+/-- **And one to the start puts the whole system back in hand.** -/
+@[simp] theorem rewind_zero (s : XSeg S α ι) :
+    rewind 0 s = ⟨[], s.seen ++ s.fresh, s.todo⟩ := by
+  simp [rewind]
+
+/-- **A rewound scan is saturated only if it did not move and was saturated**: rewinding is exactly
+what reopens a phase. -/
+theorem saturated_rewind_iff {k : ℕ} {s : XSeg S α ι} :
+    Saturated (rewind k s) ↔ s.seen.length ≤ k ∧ Saturated s := by
+  simp [Saturated, rewind, List.drop_eq_nil_iff]
+
 /-! ## The readings §4.1 needs are local to the prefix
 
 What makes the frontier meaningful: a constraint's arity is the number of parameters published
-before it, so once the constraint is behind the frontier its arity is fixed by `done` alone and no
+before it, so once the constraint is behind the frontier its arity is fixed by `seen` alone and no
 later move can disturb it. This is the property clause (3) and §4.5's cut were reaching for by hand.
 -/
 
 @[simp] theorem nPars_flatten (s : XSeg S α ι) :
-    nPars s.flatten = nPars s.done + nPars s.work + nPars s.todo := by
+    nPars s.flatten = nPars s.seen + nPars s.fresh + nPars s.todo := by
   simp [flatten, Nat.add_assoc]
 
 section Levels
 
 variable [DecidableEq (Sigma α)]
 
-/-- **A constraint behind the frontier has the arity `done` gives it**, whatever is scanned
+/-- **A constraint behind the frontier has the arity `seen` gives it**, whatever is scanned
 later. -/
-theorem dedLevel_flatten_of_mem_done (s : XSeg S α ι) (p : Sigma α) (h : p ∈ xDed s.done) :
-    dedLevel s.flatten p = dedLevel s.done p := by
+theorem dedLevel_flatten_of_mem_seen (s : XSeg S α ι) (p : Sigma α) (h : p ∈ xDed s.seen) :
+    dedLevel s.flatten p = dedLevel s.seen p := by
   rw [flatten, List.append_assoc]
-  exact dedLevel_append_of_mem s.done _ p h
+  exact dedLevel_append_of_mem s.seen _ p h
 
-/-- **And one in hand has the arity the prefix up to it gives**, likewise. -/
-theorem dedLevel_flatten_of_mem_work (s : XSeg S α ι) (p : Sigma α) (h : p ∈ xDed s.work) :
-    dedLevel s.flatten p = dedLevel (s.done ++ s.work) p := by
-  have hmem : p ∈ xDed (s.done ++ s.work) := by
+/-- **And a new one has the arity the prefix up to it gives**, likewise. -/
+theorem dedLevel_flatten_of_mem_fresh (s : XSeg S α ι) (p : Sigma α) (h : p ∈ xDed s.fresh) :
+    dedLevel s.flatten p = dedLevel (s.seen ++ s.fresh) p := by
+  have hmem : p ∈ xDed (s.seen ++ s.fresh) := by
     simp only [xDed, List.map_append, List.mem_append, Set.mem_ofPred_eq] at h ⊢
     exact Or.inr h
   rw [flatten]
-  exact dedLevel_append_of_mem (s.done ++ s.work) s.todo p hmem
+  exact dedLevel_append_of_mem (s.seen ++ s.fresh) s.todo p hmem
 
 /-! ### A recipe legal at the frontier stays legal
 
@@ -176,16 +231,16 @@ section Recipes
 
 variable [Kinds S]
 
-theorem xRecipeOpen_flatten_of_done {s : XSeg S α ι} {τ : S.Srt} {M : Term S α τ}
-    (h : XRecipeOpen s.done M) : XRecipeOpen s.flatten M := by
+theorem xRecipeOpen_flatten_of_seen {s : XSeg S α ι} {τ : S.Srt} {M : Term S α τ}
+    (h : XRecipeOpen s.seen M) : XRecipeOpen s.flatten M := by
   refine RecipeIn.mono (fun p hp => ?_) h
   rcases hp with hp | hp
   · exact Or.inl (by rw [flatten, xPars_append, xPars_append]; exact Or.inl (Or.inl hp))
   · exact Or.inr (by rw [flatten, xDed_append, xDed_append]; exact Or.inl (Or.inl hp))
 
 /-- **And one legal in hand likewise.** -/
-theorem xRecipeOpen_flatten_of_work {s : XSeg S α ι} {τ : S.Srt} {M : Term S α τ}
-    (h : XRecipeOpen (s.done ++ s.work) M) : XRecipeOpen s.flatten M := by
+theorem xRecipeOpen_flatten_of_fresh {s : XSeg S α ι} {τ : S.Srt} {M : Term S α τ}
+    (h : XRecipeOpen (s.seen ++ s.fresh) M) : XRecipeOpen s.flatten M := by
   refine RecipeIn.mono (fun p hp => ?_) h
   rcases hp with hp | hp
   · exact Or.inl (by rw [flatten, xPars_append]; exact Or.inl hp)
