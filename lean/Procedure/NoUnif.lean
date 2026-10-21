@@ -23,7 +23,9 @@ per sort, and the roles are already separated by an invariant (`XPhaseOkBut.sep`
 `supp(ρ) ⊆ 𝒳²` is read as "`ρ` moves only a constraint's variable or one the system does not have",
 and the partition `𝒞 = 𝒞₀ ⊎ 𝒞₁` as a set of constraint variables.
 
-`lem:unif_preres` is the same run read for its unifier.
+The thesis once stated this as `lem:unif_preres`, a property of the substitutions a
+pre-resolution phase produces; that lemma is **commented out** of procedure.tex, so what is proved
+here has no numbered result to cite. The live statement it serves is `lem:preres_nounif`.
 -/
 
 open Preliminaires Specification

@@ -1,7 +1,7 @@
 # From the formalisation to a tool
 
 The development proves the procedure correct, complete and terminating, and §4.1's inclusion
-criterion — Proposition 4.5(2) — as a biconditional. None of that is *executable*: the rules are inductive **relations**, the readings are
+criterion — `prop:syst_resolus`(2) — as a biconditional. None of that is *executable*: the rules are inductive **relations**, the readings are
 `Set`-valued, and the one existence theorem that looks like an algorithm — `exists_mgu` — is a
 strong induction on the number of variables with classical choice inside. This file is the plan for
 an executable procedure and a command-line tool, and for the refinement proof that ties the
@@ -135,12 +135,12 @@ in exactly the situation `exists_rule_of_not_normal` inverts, the lemma the two 
 read from. Then `normalise_normalFormOf` and the oracle itself:
 `conv_iff_normalise_eq (hsub) (hconf) : Conv R.toRules u v ↔ normalise R hsub u = normalise R hsub v`.
 
-**The normaliser is total, by well-founded recursion on Proposition 2.8's measure.** Under the
+**The normaliser is total, by well-founded recursion on `prop:term_theorie_st`'s measure.** Under the
 subterm property every step lowers `μ`, the number of positions carrying a reducible subterm
 (`mu_lt_of_step`), so `normalise R hsub t` recurses on `mu R.toRules t` and needs no fuel; the
 property is a hypothesis of the function, a proof erased at run time, and `normalise.induct` is the
 induction every statement about the function uses (`normalise_normalFormOf`, `normalise_ren`). The
-hypothesis is exactly the chapter's: Definition 2.2's class, decided on the input by
+hypothesis is exactly the chapter's: `def:theorie_st`'s class, decided on the input by
 `subtermPropertyTest`, with `Terminating ℛ` following from it (`terminating_of_subtermProperty`).
 Confluence is then what makes two normal forms a decision — `convDec` is a `Bool`, exact under
 confluence (`convDec_eq_true`, `convDec_eq_false`). The normaliser was fuelled first (`normalise R
@@ -306,9 +306,9 @@ of `supp(σ)σ` — that the record list is the support and not a padded one —
 `Constrain`'s completeness already takes.
 
 **With those four, `XStep` is covered**: `Coalesce`, `Imitate`, `Project`, `Fail` are the whole of
-Table 4.1 as the development states it.
+`tab:proc_rules1` as the development states it.
 
-**`Discard` is done** (soundness), and with it the **priority phase**, which is Table 4.1 together
+**`Discard` is done** (soundness), and with it the **priority phase**, which is `tab:proc_rules1` together
 with `Discard` (`XPrioStep`). It is the one rule that guesses a *recipe*, so it is the one rule that
 needs the deduction relation **searched** rather than tested — `Compute/Deduce.lean`. What makes the
 search finite is the shape of `XDed`: its `app` rule applies a public symbol to recipes for the
@@ -324,7 +324,7 @@ they are different questions because this one has more than one answer — the f
 for one of the recipe's subterms, and taking that rule instead of evaluating the subterm gives
 another value. That is exactly what `examples/handshake.txt` turns on: the equation it reports has
 a first side whose evaluation is *reducible*, while the rule `Context-1` made available for one of
-its subterms gives it a normal value, and Definition 4.3(i) asks for a derivation and not an
+its subterms gives it a normal value, and `def:solutions_sce`(i) asks for a derivation and not an
 evaluation. The recursion is `deduceTerm`'s and finite for the same reason; `piList` serves again.
 `Tool/Equiv.lean` wraps it as `dedNormTest?`, the first value in normal form, and that is what lets
 the S-equivalence verdict stop assuming anything about the witness it reports.
@@ -363,7 +363,7 @@ variables of a rule, so both readings had to be lists from the start (`Compute/L
 
 ### 3b · `Compute/Context.lean` — the heaviest two — **both are in**
 
-The two `Context` rules read Definition 4.5's decompositions and are, with twenty-odd premises each,
+The two `Context` rules read `def:decomp`'s decompositions and are, with twenty-odd premises each,
 the heaviest of the ten by a wide margin. Both are enumerated and sound (`stepContext₂_sound`,
 `stepContext₁_sound`), and the search takes them, so **all ten rules are enumerated** — the two
 `Context` enumerators over every cut of the system, since the position a block goes at is data the
@@ -418,7 +418,7 @@ Two pieces, and both are in. (This heading read "the sound half is done" until 1
 completeness half was finished long before, `search_complete` and `exists_searchFirst_of_sol`, and
 the "what is **not** done" list below is kept for the history of how it got there.)
 
-**The stopping condition.** Definition 4.4's `XResolved` has four clauses, and they divide as every
+**The stopping condition.** `def:syst_particuliers`'s `XResolved` has four clauses, and they divide as every
 rule's premises do: two are finite checks on the list — the constraints' right-hand sides are
 variables, pairwise disjoint in what they cover, and no equality constraint is left — and two are
 the **oracles** of layer 1, the normality conditions being `step? = none` and the disequalities a
@@ -644,7 +644,7 @@ lines pick the symbols out of this one signature and nothing about it depends on
 follows is why the signature is not §3.6's, which is the part that
 has not changed. §3.1.1 makes a standing
 assumption the rest of the specification never uses and that §4.1 **spends**: infinitely many free
-public constants of each sort, out of which Proposition 4.5(1) builds a resolved system's solution.
+public constants of each sort, out of which `prop:syst_resolus`(1) builds a resolved system's solution.
 The handshake signature does not have them — its public symbols are `enc`, `dec`, `f` and the
 channel, of which only the channel is a constant — so at that signature "resolved" does not mean
 "satisfiable", and a tool whose verdict is about satisfiability needs another. `Tool/Sig.lean` is
@@ -670,7 +670,7 @@ which `sysWFTest` decides.
 **And the claim the other way round is proved too**, at the same signature and about the same
 function: `exists_searchFirst_of_sol` says that if the system the user wrote has a solution then
 `searchFirst?` *finds* a resolved system, at some depth and number of phases — and it now
-rests on **nothing beyond the chapter's own hypotheses about `ℛ`**. The derivation Proposition 4.30
+rests on **nothing beyond the chapter's own hypotheses about `ℛ`**. The derivation `prop:completude`
 builds is one the enumerators make (`exists_resolved_enum`), so every choice the ten rules leave
 free is settled the enumeration's way: the record list each of the six rules that unify keeps is
 §2.2's own answer (finding 140), the decomposition the two `Context` rules read is the one
@@ -732,7 +732,7 @@ finding 138, anywhere the search branches.
 
 One example comes with the constants: `examples/freeconst.txt` asks for `p7` and is answered by
 `Imitate` alone at a nullary public symbol, with no rule of the frame at all — the attacker builds a
-public constant itself, which is exactly what makes Proposition 4.5(1)'s construction work.
+public constant itself, which is exactly what makes `prop:syst_resolus`(1)'s construction work.
 
 **Two of the thesis' own worked examples come out of the tool, which is the best check there is
 that the rules were read right.**
@@ -806,7 +806,7 @@ unifier, the equality oracle, the phase structure and §4.1.1's construction at 
 they are the pinned ones.
 
 **And the solution is printed with it.** The resolved system is the derivation's endpoint; the
-*witness* is the assignment Proposition 4.5(1) builds out of it, and `Tool/canonSol` is that
+*witness* is the assignment `prop:syst_resolus`(1) builds out of it, and `Tool/canonSol` is that
 assignment as data, with `canonSol_spec` — `xSatBy_canonFrom` at this signature — saying it solves
 the system. The three conditions the construction asks of the system are the **separation of the
 two kinds** read where it needs them, and the tool *decides* them rather than assuming them
@@ -820,7 +820,7 @@ and `x3`.
 ### 5b · `Tool/Equiv.lean` — the second question — **it answers; superseded by layer 7**
 
 A file with **two** systems, separated by a line of dashes, asks S-equivalence instead of
-satisfiability. The question is Proposition 4.5(2)'s: a standard derivation from `Σ` collects a set
+satisfiability. The question is `prop:syst_resolus`(2)'s: a standard derivation from `Σ` collects a set
 `Ψ` of visible equations between recipes — equations that hold in `Σ`'s own frame — and inclusion
 fails exactly when one of them **fails in `Σ'`'s**. So the mode runs the search on `Σ`, closes each
 equation off with the canonical solution (which keeps a parameter and gives everything else a public
@@ -831,7 +831,7 @@ What it answers positively is the half that carries a **witness**: *here is a pa
 compute the same value in `Σ` and different values in `Σ'`*, which is a refutation of inclusion by
 `exists_xSol_not_sol_of_eqn`, the criterion's forward half and proved. The equation's *failing*
 side is the mode's own business and is the oracle's (`equivTest?_sound`); its *holding* side is
-Proposition 4.5(1)'s, the canonical solution satisfying every item of a resolved system, equations
+`prop:syst_resolus`(1)'s, the canonical solution satisfying every item of a resolved system, equations
 included.
 
 **Two things the first attempt got wrong, and both are facts about the criterion rather than about
@@ -842,7 +842,7 @@ collection has to run over every system the search reaches, not over the first r
 them will do: the criterion's forward half reads the equation off **a** system a standard
 derivation reaches).
 And the **test** §4.6 appends is not decoration: it is what gives the procedure anything to do at a
-pair of frames. So the mode appends it, and what it appends really is Definition 4.7's form (a) —
+pair of frames. So the mode appends it, and what it appends really is `def:step_inhand`'s form (a) —
 `xStdA_withTest`, over the fresh supply, which gives the four names pairwise distinct and outside
 the system's variables in one step, and those are exactly the conditions
 `prop:syst_resolus`(2) asks of the test pair.
@@ -896,7 +896,7 @@ it is for.
 **The verdict is two-valued**: `found Λ | unsat`. It was three-valued first — the oracle ran on a
 fuel no tool can bound, a normalisation under a terminating `ℛ` having a length but not a computable
 one, so the test could run dry and the search had to say so (`outOfFuel`) — until the normaliser
-became a well-founded recursion on Proposition 2.8's measure under the subterm property (layer 1),
+became a well-founded recursion on `prop:term_theorie_st`'s measure under the subterm property (layer 1),
 the unifier already being one on §2.2's (layer 2). The two theorems are then `found → Sol`
 (soundness, in hand) and `unsat → ¬ Sol` (the new one), and completeness is `Sol → ≠ unsat`
 (from `exists_resolved_enum`).
@@ -1024,7 +1024,7 @@ step is moved to the zone end at the level of its **premise bundle** (`XContext�
 moved past a `pub`-free stretch, and everything `exists_context_step_of_data` proves of its target
 is invariant under that move — the levels (`parLevel_move_block`, `dedLevel_move_block`), the
 solution (`xSatBy_move_block`), the stratified facts and the `Rfun*` emptiness (`rStar_move_block`),
-the multiset measure (`tMulti_perm`) and Proposition 4.28's bundle (`xTotStratBut_congr_of_levels`)
+the multiset measure (`tMulti_perm`) and `prop:total_strat_regles`'s bundle (`xTotStratBut_congr_of_levels`)
 — so `exists_context_step_covered` hands the phase construction the moved step with the same
 conclusions as before, and its covering by the restricted enumerator (`Procedure/ContextMove.lean`,
 `Compute/Enum.lean`). The data lemma gained one covering per branch for it, each read inside its
@@ -1128,7 +1128,7 @@ where no component moved the added rule **is** discardable, by a recipe built fr
 compared, where neither finding 162's unification-free pre-run nor §4.1's convention on the unifier
 is in hand (finding 163); and the claim would be **false** with a closed right-hand side carrying a
 private symbol, which gives a `Context-1` phase where the added rule is not discardable and the
-measure rises (finding 164). Definition 2.2 now asks every right-hand side to be a proper subterm of
+measure rises (finding 164). `def:theorie_st` now asks every right-hand side to be a proper subterm of
 its left-hand side (the former closed variant, and with it the `PubRhs` hypothesis the development
 first took back from the first paper, are gone), and the claim is proved without the convention
 (`exists_xDiscardable_context₁`, `Procedure/Discardable.lean`), by the following
@@ -1166,7 +1166,7 @@ descent along the `Discard` run (`exists_xDiscardable_of_context₁Prem`).
   before the cut, the rule being legal at its position (`XSysWF`) — or at arity `< k'`, hence before
   the cut; and `N` is public, as every derived recipe is (`pubTerm_of_xDed`).
 * *The `A`-free replay* (`Procedure/CutReplay.lean`). `Project` never uses the added rule during
-  the phase: `XAwayOk`, the phase's record of Corollary 4.26's second conclusion
+  the phase: `XAwayOk`, the phase's record of `cor:appl_context`'s second conclusion
   (`xAwayOk_context₁`, `xAwayOk_of_record`), puts every constraint the run resolves `⪯ M'ρ`, while
   `Project`'s rule is open at the constraint's position and does not mention it, which no recipe
   `⪰` the constraint's variable is (`project_rule_mem_eraseIdx`). So the derivations over the facts
@@ -1223,7 +1223,7 @@ S-equivalence of two systems being the two inclusions. Reading `prop:syst_resolu
 takes.
 
 **What inclusion needs.** Take `θ ⊨ Σ₀ ∪ test`. Completeness gives a standard derivation to a
-resolved leaf `Λ` **that `θ` satisfies in Definition 4.3's sense** — `XSol … Y θ Λ`, clause (vi)
+resolved leaf `Λ` **that `θ` satisfies in `def:solutions_sce`'s sense** — `XSol … Y θ Λ`, clause (vi)
 `XLinked` included — and the criterion's backward half (`sol_of_canonical_sol_avoiding`, every piece
 proved) says that if the leaf's canonical solution satisfies `Σ'` and every equation of the leaf
 holds in `Σ'`'s frame, then every such `θ` is a solution of `Σ'`. So a search that reaches every
@@ -1232,8 +1232,7 @@ forward half (5b) refutes it. Four facts this reading settled:
 
 1. *Legality is the solution's own.* Chapter 3's `Runs.ded` carries `Recipe Γ (θ x)`, so the
    backward half's `hrec` is not a hypothesis once the two systems' constraints have the same
-   arities at the variables `Σ'` reads — the test's two variables of maximal arity by Definition
-   4.7 (`XStdArity`), and `𝒞₀`'s at their positions. **The half to instantiate is not
+   arities at the variables `Σ'` reads — the test's two variables of maximal arity by `def:step_inhand` (`XStdArity`), and `𝒞₀`'s at their positions. **The half to instantiate is not
    `sol_of_canonical_sol`** (`PLAN-CH4.md`, finding 165): its `hlink` asks the equations under the
    solution's `λ` to hold in `Σ'`'s canonical frame, where the test gives their canonical
    instances, and its `hlevel` cannot be met. The half at the test is `sol_csRead_of_test`
@@ -1247,8 +1246,7 @@ forward half (5b) refutes it. Four facts this reading settled:
 2. *Completeness has to keep `θ`.* The thesis' lemmas keep `θ` and change `λ` (`lem:comp_coalesce`:
    "il existe `λ'` … `θ, λ' ⊨ Σ'`"); the development's keep only `XSatBy rc' lv'`, the second-order
    assignment `rc'` being existential and unrelated to the one it started from — enough for
-   satisfiability, not for inclusion. The invariant to add is `XLinked Y θ rc Θ` (Definition
-   4.3(vi)) with `Y` the input's second-order variables, through every per-rule completeness lemma
+   satisfiability, not for inclusion. The invariant to add is `XLinked Y θ rc Θ` (`def:solutions_sce`(vi)) with `Y` the input's second-order variables, through every per-rule completeness lemma
    (`Procedure/PrePhase.lean`, `Procedure/Progress.lean`, `Procedure/ContextStep.lean`,
    `Procedure/Complete.lean`, `Compute/Enum.lean`). **Done** (`Procedure/LinkStep.lean`): the
    conjunct is `XLinkStep rc Γ rc' Δ` — the equations' identifications are carried, the new
@@ -1384,8 +1382,7 @@ discharged (fact 1): `Tool/Include.lean`, `sol_of_includeTest`. **7d** (done) th
 equations fails there, refutes the inclusion (`exists_sol_not_sol_of_includeTest`,
 `not_sEquiv_of_includeTest`), through the soundness of the procedure read at the leaf
 (`XReach.sound`) and the `Φ₀`-correctness of the collected equations (`XReach.phiOk`) — finding
-154's worry was the *normal-form* witness the forward half spends, not validity, which Proposition
-4.12 carries. A **pending** equation is an equation of a pruned twin `Δ₁` of a node `z` above the
+154's worry was the *normal-form* witness the forward half spends, not validity, which `prop:correction` carries. A **pending** equation is an equation of a pruned twin `Δ₁` of a node `z` above the
 leaf, not of the leaf, so `phiOk` is read at `Δ₁` — without any replay: the leaf's claim names `z`
 and `Δ₁` (`PendTwin`, `Compute/Leaves.lean`), the canonical solution is a weak solution of `z`
 (`xStdStar_sound`, the `sound` half of `XReach.trans` relative to `z`) and, once the records `Δ₁`
@@ -1592,7 +1589,7 @@ nodes that are not refinement pieces — the nodes of `Σ₀` and those the `nar
 instantiation and rewriting never splitting a node in two.
 * A kept `Context-1` rule `M' ▷ rσ₂` lowers the **level of its own value**: were `rσ₂` visible at
   level `maxpar(M'σ₂)` in the system without the rule, the recipe showing it would be `⪯ M'σ₂` by
-  Definition 4.6, and `Discard` would apply — clause (3) then removes the rule first. Levels of nodes
+  `def:ordering`, and `Discard` would apply — clause (3) then removes the rule first. Levels of nodes
   never rise along a derivation (`lem:inv_deduc_local` replays every deduction with a smaller
   recipe), so each kept rule spends one unit of a budget of `(k₀ + 1)` levels per node whose level
   can move.
@@ -1789,7 +1786,7 @@ clause allows and whose dag is bounded by an explicit polynomial
 (`exists_small_sol_of_sol_enum`): the construction's derivations have the count's phases too, since
 a `Context-1` step now *reports* what the count needs (`XCtxOwed₁`, handed over by
 `exists_context_step_covered` with the cut it made its block at and carried by
-`XStdEnum.phaseCtx₁`), so finding 167 is closed and §4.6's first clause rests on Proposition 4.30,
+`XStdEnum.phaseCtx₁`), so finding 167 is closed and §4.6's first clause rests on `prop:completude`,
 the size bound and §4.1.1's construction alone.
 
 Clause (ii) of `Secr` and this lemma are the chapter's version of the replacement argument of
@@ -1832,7 +1829,7 @@ propositions below, all of them earlier in the chapter.
 
 `sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and
 isn't: it formalises §4.6's *opening sentence*, and its proof calls completeness and
-`sol_of_resolved_stdStarW` — Propositions 4.30, 4.5(1) and 4.12. It is a convenient statement to
+`sol_of_resolved_stdStarW` — `prop:completude`, `prop:syst_resolus`(1) and `prop:correction`. It is a convenient statement to
 specify the tool against, never an ingredient.
 
 So the **inclusion criterion the S-equivalence mode needs is `prop:syst_resolus`(2) = Prop 4.5(2)**,
@@ -1855,8 +1852,7 @@ per enumerator (6c, done). The **stopping condition** is something the search *i
 `lem:comp_std` keeping it complete (6b, done). "No phase takes `Discard` as its main rule" holds because
 the search never does. The `Context` rules' positional condition is the enumerators' cuts (6d,
 done). `Context-1`'s `Discard` order is imposed as the thesis' clause (3) asks, the measure lemmas
-spend it, and its claim that the rule such a phase adds is then discardable is proved, Definition
-2.2's subterm property excluding the closed right-hand sides that would break it (6e, done).
+spend it, and its claim that the rule such a phase adds is then discardable is proved, `def:theorie_st`'s subterm property excluding the closed right-hand sides that would break it (6e, done).
 
 ## The decisions taken
 

@@ -33,7 +33,7 @@ docstring, pulled from the source, so the two cannot drift apart.
 
 The first two parts are for looking things up: the *notation*, the thesis' glyphs against the names
 the sources use, and the *thesis numbers*, which every citation below needs. Citations name a
-result by its label — `prop:completude` rather than Proposition 4.30 — because a number moves
+result by its label — `prop:completude` rather than a number — because a number moves
 whenever a chapter gains a result and a label does not; the second part is the table back.
 
 # What the development contains

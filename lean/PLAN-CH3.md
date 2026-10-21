@@ -11,69 +11,69 @@ the reader-facing account is the Verso manual in `doc/`.*
 
 | File | Thesis | Contents |
 |---|---|---|
-| `Specification/Processes.lean` | §3.1.1, §3.1.4 | the signature partition (`Kinds`), names as free constants, values, the process syntax, reindexing, substitution, closedness, public processes. §4.1's fixed constant reads here as `cstTerm S α τ`, closed over any variables; that it is **public** is a `Kinds` matter and stays a hypothesis (`pubTerm_cstTerm`), the signature of Proposition 3.21 having no public constant |
-| `Specification/Semantics.lean` | §3.1.2, §3.1.4 | configurations, composition, the transition relation of Tables 3.1 and 3.2, divergence (Table 3.3), `ℰ ⊆ ℰ'`, and the transitions that survive composition |
+| `Specification/Processes.lean` | §3.1.1, §3.1.4 | the signature partition (`Kinds`), names as free constants, values, the process syntax, reindexing, substitution, closedness, public processes. §4.1's fixed constant reads here as `cstTerm S α τ`, closed over any variables; that it is **public** is a `Kinds` matter and stays a hypothesis (`pubTerm_cstTerm`), the signature of `prop:3sat` having no public constant |
+| `Specification/Semantics.lean` | §3.1.2, §3.1.4 | configurations, composition, the transition relation of `tab:sem` and `tab:ex_session`, divergence (`tab:ex_primitives1`), `ℰ ⊆ ℰ'`, and the transitions that survive composition |
 | `Specification/Projection.lean` | §3.1.4 | inverting a projection, and **lifting a transition of one component** to the whole configuration |
-| `Specification/Equivalences.lean` | §3.1.3–§3.1.5 | barbs, `≈may`, barbed and strong barbed (pre-)congruences, **Lemma 3.1**, `≈sel`, and **Theorem 3.4** |
-| `Specification/Renaming.lean` | §3.1.1, §3.1.4 | renamings of names, the stability of `=_E` under them, **Proposition 3.2** and **Lemma 3.3** |
-| `Specification/Contexts.lean` | §3.2 | process contexts, `scope`, free variables, **Lemma 3.5** |
-| `Specification/Safety.lean` | §3.2 | replacing the signal `bad` by `diff[c₀,c₁]`, and **Lemma 3.7** |
-| `Specification/SecurityProperties.lean` | §3.2 | simple secrecy, off-line hiding, strong secrecy (Definitions 3.7, 3.9, 3.10) |
+| `Specification/Equivalences.lean` | §3.1.3–§3.1.5 | barbs, `≈may`, barbed and strong barbed (pre-)congruences, **`lem:precongb`**, `≈sel`, and **`th:equiv_incl`** |
+| `Specification/Renaming.lean` | §3.1.1, §3.1.4 | renamings of names, the stability of `=_E` under them, **`prop:renom_diff`** and **`lem:renom_sem2`** |
+| `Specification/Contexts.lean` | §3.2 | process contexts, `scope`, free variables, **`lem:vars_fill`** |
+| `Specification/Safety.lean` | §3.2 | replacing the signal `bad` by `diff[c₀,c₁]`, and **`lem:codage_surete`** |
+| `Specification/SecurityProperties.lean` | §3.2 | simple secrecy, off-line hiding, strong secrecy (`def:simple_secrecy`, 3.9, 3.10) |
 | `Specification/Examples.lean` | §3.1.5 | the equivalences have content: `≈diff` is reflexive, `0 \| 0 ≉bf 0`, `!0 ≉bf 0`, and `≈diff ⊊ ≈bf` |
-| `Specification/Handshake.lean` | §3.1.1, §3.2, Example 3.5 | a concrete signature and theory, a model of it, and **the dictionary attack on the Handshake keys** |
-| `Specification/HandshakeSymb.lean` | §3.4.1, Examples 3.6–3.8 | the constraint system of the main session, the two systems the dictionary attack separates, and S-equivalence as static equivalence |
-| `Specification/Open.lean` | §3.3.1 | deducibility from the attacker's knowledge, extended configurations, the open semantics of Tables 3.4 and 3.5, and instantiation of a simple process by a history |
-| `Specification/OpenSound.lean` | §3.3.2 | **Lemma 3.9** (local soundness) and **Theorem 3.10, (ii) ⇒ (i)** |
+| `Specification/Handshake.lean` | §3.1.1, §3.2, `ex:handshake_guessing` | a concrete signature and theory, a model of it, and **the dictionary attack on the Handshake keys** |
+| `Specification/HandshakeSymb.lean` | §3.4.1, `ex:handshake_sys` to `ex:handshake_passive` | the constraint system of the main session, the two systems the dictionary attack separates, and S-equivalence as static equivalence |
+| `Specification/Open.lean` | §3.3.1 | deducibility from the attacker's knowledge, extended configurations, the open semantics of `tab:ex_primitives2` and `tab:sem2`, and instantiation of a simple process by a history |
+| `Specification/OpenSound.lean` | §3.3.2 | **`lem:corr_loc`** (local soundness) and **`th:cc_sem_ouv`, (ii) ⇒ (i)** |
 | `Specification/Publication.lean` | §3.3.2 | the relation `≼pub_n`: replacing the attacker's names by free public constants, and the transfer of `→` and `↑` along it |
-| `Specification/OpenComplete.lean` | §3.3.2 | **Lemma 3.8** (local completeness) and **Theorem 3.10** |
+| `Specification/OpenComplete.lean` | §3.3.2 | **`lem:compl_loc`** (local completeness) and **`th:cc_sem_ouv`** |
 | `Specification/OpenShape.lean` | §3.3.2 | the diagonal configurations that cannot diverge, and the phase change a divergence of `P*` has to cross |
-| `Specification/OpenDict.lean` | §3.2, §3.3.2 | **Lemma 3.11** and **Proposition 3.6** in full |
-| `Specification/Constraints.lean` | §3.4.1 | intruder constraint systems, solutions, equivalence and S-equivalence, and **Proposition 3.12** |
-| `Specification/Symbolic.lean` | §3.4.2 | symbolic configurations, Tables 3.9 and 3.10, and the instantiation relation `≼` |
-| `Specification/SymbComplete.lean` | §3.4.3 | recipes as deducibility, incoherence as divergence, and **Lemma 3.13** |
-| `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14** and **Theorem 3.15** |
-| `Specification/SymbRename.lean` | §3.5.1 | **Lemma 3.16** for variables: renaming preserves solutions, S-equivalence, divergence and every transition |
-| `Specification/SymbNames.lean` | §3.5.1 | **Lemma 3.16** for names, and the immateriality of the name (new) chooses |
+| `Specification/OpenDict.lean` | §3.2, §3.3.2 | **`lem:att_dict`** and **`prop:equiv_att_dict`** in full |
+| `Specification/Constraints.lean` | §3.4.1 | intruder constraint systems, solutions, equivalence and S-equivalence, and **`prop:rel_sat_equiv`** |
+| `Specification/Symbolic.lean` | §3.4.2 | symbolic configurations, `tab:sem_symb` and `tab:div_symb`, and the instantiation relation `≼` |
+| `Specification/SymbComplete.lean` | §3.4.3 | recipes as deducibility, incoherence as divergence, and **`lem:compl_loc_symb`** |
+| `Specification/SymbSound.lean` | §3.4.3 | **`lem:corr_loc_symb`** and **`th:cc_sem_symb`** |
+| `Specification/SymbRename.lean` | §3.5.1 | **`lem:renom_sem_symb`** for variables: renaming preserves solutions, S-equivalence, divergence and every transition |
+| `Specification/SymbNames.lean` | §3.5.1 | **`lem:renom_sem_symb`** for names, and the immateriality of the name (new) chooses |
 | `Specification/SymbSearch.lean` | §3.5.1 | the canonical successors, the finite branching modulo `≅nam`, and the reduction of divergence to finitely many S-equivalence problems |
 | `Specification/Positive.lean` | §3.5.1 | positive configurations and the choice of disequalities the corrected proof of (*) makes |
-| `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, **the statement (*)** of Theorem 3.17(2), and the immateriality of the variables a rule chooses |
-| `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected, and the shape invariant its proof reads off the rules |
+| `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, **the statement (*)** of `th:dec_sem_symb`(2), and the immateriality of the variables a rule chooses |
+| `Specification/Access.lean` | §3.5.1 | the characterisation inside **`th:dec_access`**, corrected, and the shape invariant its proof reads off the rules |
 | `Specification/Bounds.lean` | §3.5 | what a symbolic run costs: the measure it decreases, and the dag a configuration is |
-| `Specification/SatReduce.lean` | §3.5.2 | **Proposition 3.19**: satisfiability into reachability |
-| `Specification/Reductions.lean` | §3.5.2 | **Proposition 3.20**: `E`-unification into satisfiability |
-| `Specification/ThreeSat.lean` | §3.5.2 | **Proposition 3.21**: 3-SAT into satisfiability, over the empty theory |
+| `Specification/SatReduce.lean` | §3.5.2 | **`prop:sat_reduc_access`**: satisfiability into reachability |
+| `Specification/Reductions.lean` | §3.5.2 | **`prop:reduc_unif`**: `E`-unification into satisfiability |
+| `Specification/ThreeSat.lean` | §3.5.2 | **`prop:3sat`**: 3-SAT into satisfiability, over the empty theory |
 
 ## Status
 
 All of §3.1 and the provable content of §3.2 are formalised, with no `sorry` and only Lean's
 standard axioms.
 
-**Theorem 3.4** (`equiv_incl`): `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. The last two inclusions follow
-from Lemma 3.1 and maximality; the first is `isStrongBarbedPrecong_diffEquiv`, which shows
+**`th:equiv_incl`** (`equiv_incl`): `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. The last two inclusions follow
+from `lem:precongb` and maximality; the first is `isStrongBarbedPrecong_diffEquiv`, which shows
 diff-equivalence is a strong barbed pre-congruence.
 
-**Lemma 3.1** on barbed pre-congruences, in both the weak and the strong form: the empty
+**`lem:precongb`** on barbed pre-congruences, in both the weak and the strong form: the empty
 relation and equality are pre-congruences, unions of them are, `(∼₁∼₂) ∪ (∼₂∼₁)` is, and so
 are the reflexive and transitive closures. Hence `≈b` and `≈bf` are equivalence relations
 (`barbedCong_refl`, `BarbedCong.symm`, `BarbedCong.trans`, and their strong counterparts).
 
-**Theorem 3.10** (`divergesStar_iff_openDivergesStar`): for a double configuration `𝒦`, some
+**`th:cc_sem_ouv`** (`divergesStar_iff_openDivergesStar`): for a double configuration `𝒦`, some
 public configuration makes it diverge exactly when the extended configuration `ℐ(𝒦) = 𝒦; ∅`
-reaches a divergent one. Both directions, from **Lemma 3.9** (local soundness) and **Lemma 3.8**
+reaches a divergent one. Both directions, from **`lem:corr_loc`** (local soundness) and **`lem:compl_loc`**
 (local completeness). This is what removes the quantifier over the attacker. See "The open
 semantics" below.
 
-**Definition 3.1** (`Transition.wellFormed`): the semantics keeps a configuration well formed.
+**`def:config`** (`Transition.wellFormed`): the semantics keeps a configuration well formed.
 Both halves: the processes stay closed, the rules (comm) and (new) substituting a *closed* value
 (`Transition.allClosed`), and their names stay restricted, (new) adding its name to `ℰ`
 (`Transition.allNamesIn`).
 
-**Example 3.5** (`not_hiddenOffline`, `Specification/Handshake.lean`): the shared key of the
+**`ex:handshake_guessing`** (`not_hiddenOffline`, `Specification/Handshake.lean`): the shared key of the
 Handshake protocol is not hidden from an off-line dictionary attack — the property of
-Definition 3.9 fails for `≈diff`. See "The dictionary attack" below.
+`def:att_dict` fails for `≈diff`. See "The dictionary attack" below.
 
-**Lemma 3.3** (`transition_rename_iff`, `diverges_rename_iff`): renaming names changes
-neither `→` nor `↑`. **Proposition 3.2** (`DiffEquiv.rename`): diff-equivalence is stable
+**`lem:renom_sem2`** (`transition_rename_iff`, `diverges_rename_iff`): renaming names changes
+neither `→` nor `↑`. **`prop:renom_diff`** (`DiffEquiv.rename`): diff-equivalence is stable
 under renaming. Renaming a term *is* chapter 2's replacement of free constants, so the
 stability of `=_E` is `conv_replaceConsts` applied to the thesis' hypothesis that the names
 are free in `E` (`FreeNames`) — this is the one place where chapter 3 uses the hard part of
@@ -86,7 +86,7 @@ names extend to such a permutation, there being infinitely many names of each so
 * **One syntax for processes and bi-processes.** A process carries an `ι`-indexed family of
   terms per syntactic position: `ι = Unit` gives the processes of §3.1.1 and `ι = Bool` the
   bi-processes of §3.1.4. The projections `fst` and `snd` are the two reindexings along
-  `Unit → Bool`, so Tables 3.1 and 3.2 are *one* relation (`Transition`), the conditions
+  `Unit → Bool`, so `tab:sem` and `tab:ex_session` are *one* relation (`Transition`), the conditions
   `u =ᴱ v` and `u ≠ᴱ v` being "in every component". Consequences:
 
   - the conservativity of the double semantics over the single one is one lemma,
@@ -115,18 +115,18 @@ names extend to such a permutation, there being infinitely many names of each so
   sets agree, and it is exactly what the lifting lemma needs.
 
 * **Pre-configurations, and composition without a side condition.** `Transition` is defined
-  on pre-configurations; `PreConfig.WellFormed` is Definition 3.1 (closed processes, names
+  on pre-configurations; `PreConfig.WellFormed` is `def:config` (closed processes, names
   restricted). Composition asks nothing of the two name sets: every composition used in
   §3.1 is with a *public* configuration, which restricts no name.
 
 ## Two points the thesis leaves out
 
-* **Lifting a transition needs the simple-name convention.** In the proof of Theorem 3.4,
+* **Lifting a transition needs the simple-name convention.** In the proof of `th:equiv_incl`,
   "par inspection des règles" produces, from a transition of `fst(𝒦)`, a transition of `𝒦`.
   Besides the absence of divergence, this needs the components to restrict the *same* names
   (`Transition.of_map`): otherwise the rule (new) cannot be lifted, since a name fresh for
   one component need not be fresh for another. The thesis reduces to that case first, by
-  Proposition 3.2, and the convention that follows it.
+  `prop:renom_diff`, and the convention that follows it.
 
 * **"Comme 𝒦 est sans divergence, 𝒦' l'est également."** For every rule but (next) this is
   immediate, because `ℒ | 𝒦 → ℒ | 𝒦'`. The rule (next) drops the *attacker's* running
@@ -135,20 +135,20 @@ names extend to such a permutation, there being infinitely many names of each so
   processes behind a `wait`, so that the phase change hands both back
   (`NoDiv.transition`, using `transitions_unwrap_wait`).
 
-**Lemma 3.5** (`Ctx.freeVars_fill`): `var(C[Q]) = var(C) ∪ (var(Q) - scope(C))`, with the
+**`lem:vars_fill`** (`Ctx.freeVars_fill`): `var(C[Q]) = var(C) ∪ (var(Q) - scope(C))`, with the
 closedness criterion the thesis draws from it (`Ctx.closed_fill_iff`).
 
-**Lemma 3.7** (`Split.codage_surete`): for a private free constant `bad` occurring only in the
+**`lem:codage_surete`** (`Split.codage_surete`): for a private free constant `bad` occurring only in the
 signal, and two public constants that `E` keeps apart, some public context makes `𝒦` emit on
 `bad` exactly when some public context makes `𝒦{bad ↦ diff[c₀,c₁]}` diverge. This is what lets
 the safety properties of §3.2 be read as diff-equivalence problems, and it is where chapter 2
-is used a second time: **Corollary 2.4** is what shows the signal is never consumed *inside*
+is used a second time: **`cor:symb_libre2`** is what shows the signal is never consumed *inside*
 the configuration, since no `bad`-free channel is `E`-equal to `bad`.
 
-Three things the formalisation of Lemma 3.7 turned up:
+Three things the formalisation of `lem:codage_surete` turned up:
 
 * The non-degeneracy assumption that §3.2 attaches to the sort of `bad` need not be assumed
-  in Lemma 3.7: it follows from `¬ c₀ =_E c₁`, since a degenerate sort would identify the two
+  in `lem:codage_surete`: it follows from `¬ c₀ =_E c₁`, since a degenerate sort would identify the two
   public constants (`Split.not_degenerate`).
 * Condition (*) can be weakened. The proof never uses that the signal's *message* is `bad`, nor
   that its continuation is `0`; it only needs every occurrence of `bad` to be the channel of an
@@ -156,15 +156,15 @@ Three things the formalisation of Lemma 3.7 turned up:
   is never consumed, so its message and continuation are irrelevant.
 * The two directions do not need the same hypotheses. Recovering a transition of `𝒦` from one
   of `𝒦{bad ↦ diff[c₀,c₁]}` (`Split.transition_of_config`, the direction (ii) ⇒ (i)) uses only
-  that `E` keeps `c₀` and `c₁` apart; the freeness of `bad` and Corollary 2.4 are needed for
+  that `E` keeps `c₀` and `c₁` apart; the freeness of `bad` and `cor:symb_libre2` are needed for
   (i) ⇒ (ii) alone.
 
-## The dictionary attack (Example 3.5)
+## The dictionary attack (`ex:handshake_guessing`)
 
 `Specification/Handshake.lean` is the first file that needs a *concrete* signature: everything
-before it is parametric in `S` and `E`. The symbols are the fragment of Example 3.1 the attack
+before it is parametric in `S` and `E`. The symbols are the fragment of `ex:handshake0` the attack
 uses — symmetric encryption `enc`, its decryption `dec`, the function `f`, the public channel `c`
-and a countable family of names — and `E` is Example 3.1's theory `E₀` in full, both equations of
+and a countable family of names — and `E` is `ex:handshake0`'s theory `E₀` in full, both equations of
 a deterministic surjective cipher: `dec(enc(x,y),y) ≐ x` and `enc(dec(x,y),y) ≐ x`. (The shared
 key is a restricted name rather than `k(a,b)` for a private binary symbol; all the attack uses of
 it is that the attacker cannot build it.)
@@ -185,7 +185,7 @@ as `u · φ`, the two sides of the test become `κ · φ` and `φ · κ`, which 
 tells apart (`DihedralGroup 3` here). This is a cheap and reusable way to get negative equational
 facts in a position-free formalisation, and it is the argument now written out in the thesis.
 
-`not_hiddenOffline` is the negation of Definition 3.9 instantiated at that protocol: the context
+`not_hiddenOffline` is the negation of `def:att_dict` instantiated at that protocol: the context
 is one finished session, publishing `m₁` and `m₂`, the observation point is `0`, and the secret
 is the shared key. What makes it provable at all is that a diff-equivalence between two
 configurations running a *single* process has only one candidate witness — the bi-process
@@ -195,7 +195,7 @@ receives the revealed value `y` and tests `f(dec(m₁,y)) = dec(m₂,y)`; nine t
 test succeeds on the component that revealed the key and fails on the one that revealed a fresh
 name, which is divergence.
 
-What is *not* formalised is the size of `P₁*` and `P₂*` as Example 3.5 writes them: the roles
+What is *not* formalised is the size of `P₁*` and `P₂*` as `ex:handshake_guessing` writes them: the roles
 `P_A` and `P_B`, the key function `k(·,·)`, the intruder's own sessions and the replications are
 all there so that *some* run hands `m₁` and `m₂` to the attacker, and a context that publishes
 the two messages directly takes their place. The equational facts, the phase change, the forced
@@ -206,28 +206,28 @@ witness and the divergence are the same.
 The point of §3.3 is to remove the quantifier over public configurations: a configuration carries
 the set `𝒮` of messages the attacker knows, and the attacker's moves become rules of the
 transition relation. `Deducible` is `ℱpub[𝒮]`, `ExtConfig` is `𝒦; 𝒮`, `OpenTransition` is
-Table 3.4 and `OpenDiverges` Table 3.5.
+`tab:ex_primitives2` and `OpenDiverges` `tab:sem2`.
 
-**Lemma 3.9** (local soundness) is the direction that turns the open semantics back into the
+**`lem:corr_loc`** (local soundness) is the direction that turns the open semantics back into the
 ordinary one. The attacker it builds is a *simple* process `P` whose variables name the messages
 received so far; `Proc.dinst σ P` instantiates them, and `extend σ y t` is what a reception does
 to the history. `Attacks E σ Dv I` packages the conclusion. Unwinding an open run back to its
 start leaves the history empty, where `Proc.dinst_dsubstVars` says `Pσ` is just `P` read
-diagonally — so `P` is the simple public closed process Theorem 3.10 asks for.
+diagonally — so `P` is the simple public closed process `th:cc_sem_ouv` asks for.
 
 Two things the thesis leaves out, both found while formalising it:
 
-* The hypothesis `𝒮 ⊆ ℱpub[im(σ)]` of Lemma 3.9 is not enough. The conclusion
+* The hypothesis `𝒮 ⊆ ℱpub[im(σ)]` of `lem:corr_loc` is not enough. The conclusion
   `expr(Pσ) ⊆ ℱpub[𝒳¹ ∪ 𝒮]` needs the *other* inclusion as well, since `P` is built out of the
   variables that `σ` sends into `𝒮`. The `Names` structure carries both. (In the formalisation
   the conclusion is strengthened to `P.Public`, which is what makes the invariant compose and is
-  also what Theorem 3.10 actually needs.)
+  also what `th:cc_sem_ouv` actually needs.)
 * The case analysis on the rule assigns `P = wait.P'` to the rule (wait) and `P = P'` to
   everything else. **It is the other way round.** For (wait) the attacker is untouched:
   `𝒦 | Pσ → 𝒦' | Pσ` directly. It is (next) that needs the `wait`, because it drops the running
   processes — the attacker's included — so `𝒦 | Pσ` does not reach `𝒦' | Pσ`; with `P = wait.P'`
   the attacker steps into the waiting multiset first and the phase change hands it back. This is
-  the same gap as in the proof of Theorem 3.4 (`NoDiv.transition`), in the same place.
+  the same gap as in the proof of `th:equiv_incl` (`NoDiv.transition`), in the same place.
 
 ### Local completeness and the relation `≼pub_n`
 
@@ -245,10 +245,10 @@ assumption §3.1.1 makes "pour des raisons techniques" and nothing before §3.3.
 contains infinitely many *free* constants of each sort, with `exists_fresh_freeConst` the freshness
 it buys. Freeness is part of that assumption and not asked of the other public constants: every
 proof that needs a free constant picks one fresh, so it can take the freeness from the supply. (The cut-down signature of `Handshake.lean` does not satisfy it — it has the one public
-constant `c` — where Example 3.1 supplies the family `ℱ_c`; nothing in the dictionary attack
+constant `c` — where `ex:handshake0` supplies the family `ℱ_c`; nothing in the dictionary attack
 depends on it.)
 
-**Lemma 3.8(1)** is proved (`locComplete_diverges`): whether the divergence sits inside `𝒦₁`,
+**`lem:compl_loc`(1)** is proved (`locComplete_diverges`): whether the divergence sits inside `𝒦₁`,
 across the two parts, or inside the attacker, the open semantics accounts for it — by
 (div-comm)/(div-test), by (div-recv)/(div-send), or by (div-static). `Decomp` is the invariant
 (`𝒦 ≼pub_n 𝒦₁ | 𝒦₂`, the attacker restricting no name and building its values out of `𝒮`), and
@@ -259,7 +259,7 @@ needs no variable.
 
 ### A third finding about the rule (next)
 
-**The thesis' case analysis for Lemma 3.8(2) omits the rule (next), and for (next) the lemma is
+**The thesis' case analysis for `lem:compl_loc`(2) omits the rule (next), and for (next) the lemma is
 false as stated.** The listed cases are "a transition inside `𝒦₁`", "inside `𝒦₂` other than
 (new)", "(new) inside `𝒦₂`" and "(comm) between the two"; (next) is in none of them, acting on the
 configuration as a whole. And it cannot be repaired by adding a case: (next) drops every running
@@ -271,18 +271,18 @@ process.
 Nothing is lost, and the formalisation records why (`openDivergesStar_of_empty`): such a `𝒦₁` is
 *stuck* in the open semantics (`not_openTransition_empty`), and the only divergence it admits is
 (div-static) (`openDiverges_empty_static`), which depends on `𝒮` alone — so it was already
-available before the step. The repair is therefore to state Lemma 3.8(2) with its conclusion
+available before the step. The repair is therefore to state `lem:compl_loc`(2) with its conclusion
 turned round, as the implication `𝒦₁'; 𝒮' ⇑o → 𝒦₁; 𝒮 ⇑o` rather than `𝒦₁; 𝒮 →o* 𝒦₁'; 𝒮'`; that
-is what the induction of Theorem 3.10 uses anyway, and it is how Lemma 3.9(2) is stated here.
+is what the induction of `th:cc_sem_ouv` uses anyway, and it is how `lem:corr_loc`(2) is stated here.
 
 This is the third time the rule (next) is the gap, in the same shape each time: the proof of
-Theorem 3.4 ("comme 𝒦 est sans divergence, 𝒦' l'est également"), the case analysis of Lemma 3.9,
-and now Lemma 3.8. In each the culprit is that (next) discards the *attacker's* running processes
+`th:equiv_incl` ("comme 𝒦 est sans divergence, 𝒦' l'est également"), the case analysis of `lem:corr_loc`,
+and now `lem:compl_loc`. In each the culprit is that (next) discards the *attacker's* running processes
 along with the protocol's.
 
-### Lemma 3.8(2) and Theorem 3.10
+### `lem:compl_loc`(2) and `th:cc_sem_ouv`
 
-`locComplete_step` is Lemma 3.8(2), by the case analysis `Transition.comp_inv` supplies: a
+`locComplete_step` is `lem:compl_loc`(2), by the case analysis `Transition.comp_inv` supplies: a
 transition of `𝒦₁ | 𝒦₂` happens inside one of the two, creates a name there, is a (comm) across
 them, or is the phase change (`CompStep`). The two interesting cases:
 
@@ -298,25 +298,25 @@ them, or is the phase change (`CompStep`). The two interesting cases:
   records the asymmetry: every rule *but* (new) keeps the attacker's values deducible, (new) being
   the exception because it puts a *name* into the process, which the attacker cannot build.
 
-`divergesStar_iff_openDivergesStar` is Theorem 3.10. Its hypotheses are the ones §3.1.1 and §3.3.2
+`divergesStar_iff_openDivergesStar` is `th:cc_sem_ouv`. Its hypotheses are the ones §3.1.1 and §3.3.2
 ask for: the names free in `E` (`FreeNames`), infinitely many free public constants of each sort
 (`FreeConstsInfinite`), and the configuration well formed with simple names.
 
-Definition 3.1 had to be proved preserved along the way, both halves (`Transition.wellFormed`):
-the (new) case of Lemma 3.8(2) needs to know that a name fresh for `ℰ` really occurs nowhere.
+`def:config` had to be proved preserved along the way, both halves (`Transition.wellFormed`):
+the (new) case of `lem:compl_loc`(2) needs to know that a name fresh for `ℰ` really occurs nowhere.
 
-### Lemma 3.11: the shape of the attacker
+### `lem:att_dict`: the shape of the attacker
 
-Lemma 3.11 says the attacker of Theorem 3.10 can be taken to be a *single sequential* process
+`lem:att_dict` says the attacker of `th:cc_sem_ouv` can be taken to be a *single sequential* process
 `C_L[wait. c(x₁) … c(xₙ). if u = v then 0 else 0]`, `C_L` built from `u(x)` and `ū⟨v⟩`
 instructions only, with `n ≥ 1`. The thesis proves it in one sentence, *"étant donné la forme de
 `P` et la sémantique du `wait`, la preuve de (ii) ⇒ (i), à l'aide du lemme 3.9, montre l'existence
 d'un contexte `L` de la forme voulue"*. It is `exists_waitShape_of_not_hiddenOffline`, stated from
-Definition 3.9's own hypothesis, and it comes out of four ingredients.
+`def:att_dict`'s own hypothesis, and it comes out of four ingredients.
 
-* **The shape Lemma 3.9 builds.** `AttackerShape` records it: a chain of `ū⟨v⟩`, `u(x)` and `wait`
+* **The shape `lem:corr_loc` builds.** `AttackerShape` records it: a chain of `ū⟨v⟩`, `u(x)` and `wait`
   prefixes ending in `0`, in a test, or in the broadcast `new y. ū⟨y⟩` of a fresh name — one base
-  case per divergence rule of Table 3.5, one prefix per transition rule. Lemma 3.9(2) is stated so
+  case per divergence rule of `tab:sem2`, one prefix per transition rule. `lem:corr_loc`(2) is stated so
   that the shape is *not* fixed: `locSound_step` says the new attacker is the old one or the old
   one under one prefix (`Prefixes`), and which prefix depends only on the rule, so a caller can
   carry whatever shape it likes through it. `attacksData_wait` is the one case that matters
@@ -332,7 +332,7 @@ Definition 3.9's own hypothesis, and it comes out of four ingredients.
   (`Transition.waiting_le_or_next` is what identifies it), before which the attacker only collects
   prefixes.
 
-* **What the phase change promotes.** Since `C[Q]` has no `wait` — Definition 3.9's hypothesis,
+* **What the phase change promotes.** Since `C[Q]` has no `wait` — `def:att_dict`'s hypothesis,
   `Ctx.NoWait` — the only thing behind `P*`'s `wait` is `new x. c̄⟨diff[t,x]⟩`, and `StarInv` says
   so of every configuration reachable before the phase change, through the substitutions that
   instantiate `t` along the run (`IsStarBody.substVar`, `WaitsStar.substVar`).
@@ -346,12 +346,12 @@ Definition 3.9's own hypothesis, and it comes out of four ingredients.
   `n ≥ 1`, because with no reception the attacker would be testing what it knew before the phase
   change, and that is diagonal (`attacksIn1_of_openTransitions`).
 
-### Proposition 3.6
+### `prop:equiv_att_dict`
 
-By Theorem 3.4 only `≈may ⊆ ≈diff` is at issue, and it is proved by contraposition. The thesis
-proves it in §3.2 from Lemma 3.11, then recovers from `L | P* ⇑` a normal form of the run; the
+By `th:equiv_incl` only `≈may ⊆ ≈diff` is at issue, and it is proved by contraposition. The thesis
+proves it in §3.2 from `lem:att_dict`, then recovers from `L | P* ⇑` a normal form of the run; the
 formalisation does it in §3.3 instead, as a corollary of the local-soundness construction, which
-is what Lemma 3.9 is for — so that normal form never has to be recovered. The pieces:
+is what `lem:corr_loc` is for — so that normal form never has to be recovered. The pieces:
 
 * *A lighter may-test than the thesis'.* Where the thesis writes `new y₁ … new yₙ` to get values it
   can be sure the protocol did not choose, the attacker can simply write down **fresh public
@@ -362,20 +362,20 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
   creation at all, so no binders to fold over and no extra steps in the run.
 
 * *That it fires on `P₁*`* — proved, `exists_barb_of_openDivergesStar`. `not_conv_subst_fresh`:
-  undoing the substitution sends the inner test back to the second component of Lemma 3.11's
+  undoing the substitution sends the inner test back to the second component of `lem:att_dict`'s
   divergence, where the test fails, so the inner test fails; the outer one succeeds because the
   divergence is oriented that way (`conv_true_and_not_conv_false`); and `barb_dictTest` runs the two
   tests and leaves the signal. Since the attacker creates nothing, the run in the double semantics is
   empty and everything happens in the first projection.
 
-* *The machinery it is built on.* What the run of Lemma 3.9 ends in is a parameter (`AttacksTo`),
-  so the construction that yields Theorem 3.10's diverging attacker yields the may-test and its
+* *The machinery it is built on.* What the run of `lem:corr_loc` ends in is a parameter (`AttacksTo`),
+  so the construction that yields `th:cc_sem_ouv`'s diverging attacker yields the may-test and its
   run; the shape it carries is a parameter too (`ShapeSpec`); and the iterations thread an arbitrary
   invariant on the history and the configuration, which is how the emitting phase's description
   reaches the base case (`PreHist`, `EmitHist`, `emitHist_of_preHist`). The construction is stated
   as a **transport** — "any attacker for the end of the run becomes one for its start" — with the
   endpoint quantified *inside*, so that what the base case writes down may depend on the run. That
-  is what lets Proposition 3.6 take its signal fresh for the prefixes (see below).
+  is what lets `prop:equiv_att_dict` take its signal fresh for the prefixes (see below).
 
 * *That it does not fire on `P₂*`* — proved, `DictRun.not_barb` and `dictPre_of_dictShW`, assembled
   in `exists_barb_and_not_barb`. The invariant of the run has two phases. `DictPreInv` says that
@@ -413,7 +413,7 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
     same goes for the messages it sends. Since the prefixes' terms come from the open run's
     deducibility derivations, which may use `d` freely, the construction hands back a bound on its
     emissions *before* the signal is chosen (`ShapeSpec.out` accumulates it) and
-    `attacksIn_dictTest` takes `d` fresh for it. This is the thesis' own order of proof — Lemma 3.11
+    `attacksIn_dictTest` takes `d` fresh for it. This is the thesis' own order of proof — `lem:att_dict`
     first, `d` afterwards.
 
 * *The description of the emitting phase.* `StarEmitting` says each process after the phase change
@@ -426,18 +426,18 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
 
 ## What §3.1 and §3.2 do not cover yet
 
-* The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, relating configurations that restrict
+* The thesis states `prop:renom_diff` as `≈nam ⊆ ≈sel`, relating configurations that restrict
   *different* sets of names. Under the convention of §3.1.4 adopted here — a double
   configuration restricts simple names — `≈sel` relates the two projections of one such
   configuration, so what the statement expresses is that `≈sel` is preserved by renaming both
   sides, which is what "la diff-équivalence est stable par renommage" says. The general form
   would need the double names of §3.1.4 with their partial-injection condition.
-* **The strictness of the inclusions of Theorem 3.4**, partly. `Specification/Examples.lean`
+* **The strictness of the inclusions of `th:equiv_incl`**, partly. `Specification/Examples.lean`
   proves that the chain is not vacuous and not trivial: `≈diff` is reflexive, witnessed by the
   diagonal double configuration, which never diverges (`noDiv_diag`, `diffEquiv_refl`); and
   `0 | 0 ≉bf 0`, `!0 ≉bf 0`, because a configuration with nothing running and nothing waiting is
   stuck while the left-hand sides still move (`not_strongBarbedCong_par_nil`,
-  `not_strongBarbedCong_repl_nil`). By Theorem 3.4 the same two pairs separate `≈diff` as well.
+  `not_strongBarbedCong_repl_nil`). By `th:equiv_incl` the same two pairs separate `≈diff` as well.
 
   The **first inclusion is strict**, with both halves proved: `P | Q ≈bf Q | P` for arbitrary
   `P` and `Q` (`strongBarbedCong_par_comm`, the relation being equality up to one swapped
@@ -452,37 +452,36 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
   non-deterministic choice. The first needs a weak bisimulation up to "junk" processes — a
   multiset-level version of `Transition.cons_inv` with overlapping cases for (next); the second
   needs a may-testing argument over all public contexts.
-* Of the eight examples of the chapter, four are formalised: Example 3.5 (see above) and the
+* Of the eight examples of the chapter, four are formalised: `ex:handshake_guessing` (see above) and the
   three of §3.4.1 (see below). What is left is the modelling of the Handshake protocol in
-  Examples 3.1–3.2 — the signature and the theory *are* formalised, in
+  `ex:handshake0` and `ex:handshake` — the signature and the theory *are* formalised, in
   `Specification/Handshake.lean`, but not the processes `P_A`, `P_B`, `P` — the simple-secrecy
-  variant `P₀*` of Example 3.3, whose claim that simple secrecy *holds* is the chapter's only
+  variant `P₀*` of `ex:handshake_secrecy`, whose claim that simple secrecy *holds* is the chapter's only
   positive protocol statement and is attributed to ProVerif, the authentication variant of
-  Example 3.4, which depends on Definition 3.8, and the primitive tables of §3.1.3.
-* **Definition 3.8** (authentication). It quantifies over monitor processes `T_inj` and
+  `ex:handshake_auth`, which depends on `def:auth`, and the primitive tables of §3.1.3.
+* **`def:auth`** (authentication). It quantifies over monitor processes `T_inj` and
   `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
 
 ## Next steps
 
-**Proposition 3.6 is proved** (`hiddenOffline_iff`): on Definition 3.9's configurations the four
+**`prop:equiv_att_dict` is proved** (`hiddenOffline_iff`): on `def:att_dict`'s configurations the four
 equivalences of §3.1.3 coincide. Three implications are `equiv_incl`; the fourth is
 `hiddenOffline_diffEquiv_of_mayEquiv`, which turns a failure of the diff-equivalence into a
 may-test that separates the two projections (`exists_barb_and_not_barb`).
 
-**The write-up is done** (`these/specification.tex`, rebuilt with `make` in `these/`). Proposition
-3.6's proof in §3.2 is now three lines — it cites the may-test — and the construction of that
-may-test has moved to §3.3, where it is the second item of Lemma 3.11, sharing its induction. Both
+**The write-up is done** (`these/specification.tex`, rebuilt with `make` in `these/`). `prop:equiv_att_dict`'s proof in §3.2 is now three lines — it cites the may-test — and the construction of that
+may-test has moved to §3.3, where it is the second item of `lem:att_dict`, sharing its induction. Both
 normal-form displays of the old sketch are gone, and with them the `new y₁ … new yₙ`: fresh public
 constants do its work. The signal's two conditions are stated and justified where the constant is
 chosen — its sort is the sort of the test, and it is fresh for `C_L` and the constants `e_z` as well
 as for `P`, with the counterexample that shows why — as are the two points the negative half rests
 on, the pairwise distinctness of the published names and the restriction of `θ` to the values
-published since the phase change. Nothing downstream renumbers: Lemma 3.11 is still 3.11.
+published since the phase change. Nothing downstream renumbers: `lem:att_dict` is still 3.11.
 
 ## The symbolic semantics (§3.4)
 
 **§3.4.1 is done** (`Specification/Constraints.lean`). An intruder constraint system
-(Definition 3.12) is the chronological list of its items — `pub w t` for `w ▷ t`, `ded x` for
+(`def:sci`) is the chronological list of its items — `pub w t` for `w ▷ t`, `ded x` for
 `X ▷? x`, `eq`/`neq` for the two kinds of test. (Throughout, `▷` is the thesis' `\ded`, a fact
 of the frame; `▷?` is `\cded`, a constraint; `⋈` is `\qded`, an equation between recipes; and `≐`
 is `\eqq`, an equation of `E`.) That list *is* the thesis' regularity conditions:
@@ -499,13 +498,13 @@ that λ, so it is unique (`Runs.unique`) and commutes with the projections (`fo_
 `Sol E Γ θ ↔ ∀ i, Sol E (csProj i Γ) θ` (`Sol_iff_forall_proj`), which is what lets a double system
 be handled through its two projections, as §3.4.2 needs.
 
-**Proposition 3.12** is proved, all four items: S-equivalent systems are equivalent
+**`prop:rel_sat_equiv`** is proved, all four items: S-equivalent systems are equivalent
 (`SEquiv.cEquiv`, which needs a public constant, so `FreeConstsInfinite E`); `Σ` is universal iff
 it is equivalent — iff S-equivalent — to `⊤(Σ)` (`universal_iff_cEquiv_csTop`,
 `universal_iff_sEquiv_csTop`); `Σ` is satisfiable iff it is *not* equivalent, and not S-equivalent,
 to `⊥(Σ)` (`satisfiable_iff_not_cEquiv_csBot`, `satisfiable_iff_not_sEquiv_csBot`); and, when one
 non-degenerate sort receives every other by a free public symbol (`Collapsing`), S-equivalence is
-decided at that sort alone (`sEquiv_iff_sort`), by Corollary 2.3 on free symbols.
+decided at that sort alone (`sEquiv_iff_sort`), by `cor:symb_libre1` on free symbols.
 
 `sEquivAt_iff` is worth singling out: S-equivalence at a sort, with the two added constraints
 unfolded, says that for all recipes `M`, `N` of that sort over the frame, `θ` solves one system
@@ -514,21 +513,21 @@ not depend on the variables chosen for the test — the thesis' parenthetical re
 theorem — and `SEquiv` is that, at every sort.
 
 **§3.4.2 is done** (`Specification/Symbolic.lean`): symbolic configurations, the transitions of
-Table 3.9 (`SymbTransition`, which takes no `Rules S α` — a symbolic test is recorded, not
-performed), the rule (div-Σ) of Table 3.10 (`SymbDiverges`), and the instantiation relation `≼`
+`tab:sem_symb` (`SymbTransition`, which takes no `Rules S α` — a symbolic test is recorded, not
+performed), the rule (div-Σ) of `tab:div_symb` (`SymbDiverges`), and the instantiation relation `≼`
 (`Inst`). Arities being positions in the list, the *order* in which (send) appends its items is the
 thesis' condition `ar(Z) = |Φ|`: the `ded` for the channel comes before the published message.
 
-**Lemma 3.13 is proved** (`Specification/SymbComplete.lean`), both halves. Two tools carry it.
+**`lem:compl_loc_symb` is proved** (`Specification/SymbComplete.lean`), both halves. Two tools carry it.
 The instantiated frame is exactly what the attacker knows, so recipes and deducibility coincide
 (`deducible_frameKnows_iff`) — this is `exists_dsubst_of_deducible` of §3.3 read through the
 frame. And a constraint the two components disagree on makes the two projections have *different
-solutions*, hence not S-equivalent by Proposition 3.12(1), so that (div-Σ) applies
+solutions*, hence not S-equivalent by `prop:rel_sat_equiv`(1), so that (div-Σ) applies
 (`not_cEquiv_append_eq`, `symbDiverges_of_not_cEquiv`); when the disagreement is between two
 recipes, (div-Σ) applies at once (`symbDiverges_of_recipe_div`), which is the (div-static) case.
 `symbComplete_diverges` is part (1) and `symbComplete_step` part (2), rule by rule.
 
-**Lemma 3.14 is proved** (`Specification/SymbSound.lean`), both halves. Part (1)
+**`lem:corr_loc_symb` is proved** (`Specification/SymbSound.lean`), both halves. Part (1)
 (`symbSound_diverges`): on a coherent system the failure of S-equivalence yields a solution and
 two recipes the components disagree on (`exists_recipe_div_of_symbDiverges`), and the instance
 they define diverges by (div-static). Part (2) (`symbSound_step`) is the thesis' alternative: a
@@ -537,11 +536,11 @@ step from a coherent configuration either leaves an incoherent system, and then 
 the *source*, or leaves a coherent one, and then every instance of the target is reached from an
 instance of the source by the open rule of the same name.
 
-**Theorem 3.15 is proved** (`divergesStar_iff_symbDivergesStar`): a public configuration makes
+**`th:cc_sem_symb` is proved** (`divergesStar_iff_symbDivergesStar`): a public configuration makes
 `𝒦` diverge exactly when `ℐ(𝒦) ⇑o`, and exactly when `𝒥(𝒦) ⇑s`. The first equivalence is
-Theorem 3.10; the second is `openDivergesStar_iff_symbDivergesStar`, by induction along the run
+`th:cc_sem_ouv`; the second is `openDivergesStar_iff_symbDivergesStar`, by induction along the run
 in both directions, with `SymbConfig.WF` carried along by `SymbTransition.wf`. The hypotheses are
-those of Theorem 3.10 plus the closedness of `𝒦`, which is what makes `𝒥(𝒦)` well formed: its
+those of `th:cc_sem_ouv` plus the closedness of `𝒦`, which is what makes `𝒥(𝒦)` well formed: its
 system is empty, so no process may have a free variable.
 
 **Where the formalisation departs from the thesis' convention.** §3.1.1 takes processes up to
@@ -558,28 +557,28 @@ solution reaches inside a binder. With them, instantiation commutes with the sub
 rule performs (`Proc.inst_substVar`), which is what the (recv) case of both local lemmas turns on.
 
 **Six slips in §3.4 of the write-up**, found by formalising it and now fixed: the spurious index
-in Definition 3.12's conditions (ii)–(iii) (`s_j λ` for `s λ`); `⊤(Σ) et λ` for `⊤(Σ) et Σ` in
-Proposition 3.12(2), with the sentence it broke; the arity `maxar(𝒞)` for `|Φ|` in Lemma 3.14(1);
-the restriction `λ'|var²(𝒞)` for `λ'|var¹(𝒞)` in Lemma 3.14(2), `λ` being first-order; `𝒥(𝒦) =
-∅; {𝒦}; ∅; ∅; ∅` for `𝒦; ∅; ∅` in Theorem 3.15; and a doubled *alors* in Lemma 3.14's statement.
+in `def:sci`'s conditions (ii)–(iii) (`s_j λ` for `s λ`); `⊤(Σ) et λ` for `⊤(Σ) et Σ` in
+`prop:rel_sat_equiv`(2), with the sentence it broke; the arity `maxar(𝒞)` for `|Φ|` in `lem:corr_loc_symb`(1);
+the restriction `λ'|var²(𝒞)` for `λ'|var¹(𝒞)` in `lem:corr_loc_symb`(2), `λ` being first-order; `𝒥(𝒦) =
+∅; {𝒦}; ∅; ∅; ∅` for `𝒦; ∅; ∅` in `th:cc_sem_symb`; and a doubled *alors* in `lem:corr_loc_symb`'s statement.
 None of them affects a proof.
 
-**§3.4 is complete**: Definitions 3.12 and 3.13, Proposition 3.12, Tables 3.9 and 3.10,
-Lemmas 3.13 and 3.14, Theorem 3.15.
+**§3.4 is complete**: `def:sci` and `def:sat`, `prop:rel_sat_equiv`, `tab:sem_symb` and `tab:div_symb`,
+`lem:compl_loc_symb` and `lem:corr_loc_symb`, `th:cc_sem_symb`.
 
 # Chapter 3, §3.5: decidability
 
 **What is out of reach here.** The headline results of §3.5 are *complexity* statements —
-Theorems 3.17 and 3.18 read "résoluble en temps polynomial non-déterministe avec oracle pour la
-S-équivalence", and Propositions 3.19 and 3.21 are polynomial-time reductions. This development
+`th:dec_sem_symb` and `th:dec_access` read "résoluble en temps polynomial non-déterministe avec oracle pour la
+S-équivalence", and `prop:sat_reduc_access` and `prop:3sat` are polynomial-time reductions. This development
 has no model of computation, so the words "temps polynomial non-déterministe" are not formalised.
-Everything they rest on is: Lemma 3.16 for variables and for names, the finiteness of the search
+Everything they rest on is: `lem:renom_sem_symb` for variables and for names, the finiteness of the search
 and the reduction of divergence to finitely many S-equivalence problems, the bounds on the length
-of a run and on the size of the systems it builds, the statement (*) inside Theorem 3.17(2), the
-characterisation inside Theorem 3.18, and the three reductions of Propositions 3.19, 3.20 and 3.21
+of a run and on the size of the systems it builds, the statement (*) inside `th:dec_sem_symb`(2), the
+characterisation inside `th:dec_access`, and the three reductions of `prop:sat_reduc_access`, `prop:reduc_unif` and `prop:3sat`
 with the size of what they build.
 
-**Two errors in the proof of Theorem 3.17(2)**, found by trying to formalise it, and now
+**Two errors in the proof of `th:dec_sem_symb`(2)**, found by trying to formalise it, and now
 corrected in `these/specification.tex`. The thesis argues (*) — a positive configuration that
 diverges does so without (test-2) — by a simulation `≼` that defers the test. Its first step,
 "`𝒥₁ ↑s` implies `𝒥₂ ↑s`", is false: with `Γ = [ded x]` and the constraint
@@ -593,19 +592,19 @@ nothing — the test stays pending — or (test-1) on the same test, and `θ` de
 **Three further imprecisions of §3.5, also corrected in `these/specification.tex`.** The
 opening of §3.5.1 justifies strong termination by "chaque transition consomme au moins une
 instruction", which (next) does not: it consumes the phase change a (wait) prepared, and the
-measure that decreases is the one `SymbConfig.measure` formalises. The proof of Theorem 3.17(1)
+measure that decreases is the one `SymbConfig.measure` formalises. The proof of `th:dec_sem_symb`(1)
 bounds the size of a reachable configuration by "une telle transition introduit au plus 4
 nouveaux sous-termes", which (comm) refutes — it substitutes an arbitrary emitted value, so the
 new nodes are as many as the receiving process has; the write-up now carries the
 accumulated-substitution argument that is formalised here, with the factor `card ι` it entails.
-And the proof of Proposition 3.19 says the run of `P(Σ)` rebuilds `Σ`, where it rebuilds it
+And the proof of `prop:sat_reduc_access` says the run of `P(Σ)` rebuilds `Σ`, where it rebuilds it
 renamed and interleaved with a channel constraint per input and per output; the write-up now says
 so, and why that leaves satisfiability alone.
 
-**A third error, in the proof of Theorem 3.18.** The thesis characterises the divergent
+**A third error, in the proof of `th:dec_access`.** The thesis characterises the divergent
 symbolic configurations of a reachability problem by: `diff[c₀,c₁]` appears *in the frame `Φ`*
 and `fst(Φ;𝒞)` is satisfiable. The first condition is not necessary — and in the encoding of
-Lemma 3.11 it never holds, so the criterion as stated would make the encoding never diverge.
+`lem:att_dict` it never holds, so the criterion as stated would make the encoding never diverge.
 In that encoding `bad` is an output *channel*, so by the rules (send) and (comm) the double
 value never enters the frame: it only ever appears in the equation the channel has to satisfy.
 `not_sEquiv_sendSystem` is the witness, machine-checked: for the system `[X ▷? z,
@@ -622,10 +621,10 @@ reachable from `𝒥(𝒦{bad ↦ diff[c₀,c₁]})` have it is the thesis' "par
 have `diff[c₀,c₁]` for channel, `SymbTransition.accOk` is the invariant, rule by rule — the rules
 that substitute substitute a *simple* value, and the two constants being closed, a channel
 `diff[c₀,c₁]` survives a substitution unchanged — and `Split.accOk_symbConfig` checks it of the
-configuration the encoding of Lemma 3.7 starts from, so `not_sEquiv_iff_of_reachable` states the
+configuration the encoding of `lem:codage_surete` starts from, so `not_sEquiv_iff_of_reachable` states the
 characterisation for any configuration a run reaches.
 
-That last step is what made condition (*) of Lemma 3.7 precise. `Split.SignalOnly` now says what
+That last step is what made condition (*) of `lem:codage_surete` precise. `Split.SignalOnly` now says what
 the thesis' (*) says — `bad` occurs only as the **channel** of the signal, whose payload is
 `bad`-free — where it used to allow the signal `bad⟨bad⟩` as well. The weaker version is not
 enough: with `diff[c₀,c₁]` as a payload, a communication substitutes it into the receiving
@@ -658,22 +657,22 @@ The two halves of the proof are the two ways the projections can be told apart
 (`Specification/Access.lean`): a publication of `diff[c₀,c₁]` is separated by the *static test*
 "is this parameter `c₀`?" (`not_sEquiv_of_pub_diffVal`), while an equation `u =ᴱ? diff[c₀,c₁]`
 with a simple `u` makes the *double* system unsolvable (`not_sol_of_eq_diffVal`), so the two
-projections cannot share a solution and Proposition 3.12(1) applies. The second half needs that
+projections cannot share a solution and `prop:rel_sat_equiv`(1) applies. The second half needs that
 the first-order solution of a system with a simple frame is itself simple (`simpleVals_fo`),
 which is where "the frame is simple" is used.
 
-**Proposition 3.20 is proved** (`satisfiable_unifSystem_iff`): an `E`-unification problem
+**`prop:reduc_unif` is proved** (`satisfiable_unifSystem_iff`): an `E`-unification problem
 `u =ᴱ? v` between public terms is solvable by a public substitution exactly when the system
 `{Xᵢ ▷? xᵢ}; {u =ᴱ? v}` is satisfiable. The forward direction reads the recipes off the
 solution — with an empty frame they are closed public terms — and the converse closes a public
 unifier by substituting free public constants for the variables it leaves, which is the
 "par renommage" of the thesis' proof.
 
-**Lemma 3.16 is proved for variables** (`Specification/SymbRename.lean`). A renaming is a
+**`lem:renom_sem_symb` is proved for variables** (`Specification/SymbRename.lean`). A renaming is a
 bijection of the variables of each sort; it acts on terms, values, items, systems, processes —
 their binders included — and on solutions, a recipe being renamed along with the parameters it
 is written over. Renaming preserves solutions (`Sol_csVren`), satisfiability, S-equivalence
-(`sEquiv_csVren`), divergence (`symbDiverges_vren`) and every rule of Table 3.9
+(`sEquiv_csVren`), divergence (`symbDiverges_vren`) and every rule of `tab:sem_symb`
 (`SymbTransition.vren`); the renaming being bijective, the renamed configuration makes the very
 same step, which is the thesis' `∃ 𝒥₂'` in the sharpest form.
 
@@ -681,14 +680,14 @@ same step, which is the thesis' `∃ 𝒥₂'` in the sharpest form.
 symbols of §3.1.1, whose action on terms is chapter 2's replacement of free constants — acts on
 items, systems and symbolic configurations (`csRename`, `SymbConfig.rename`) and preserves the
 first-order solution (`fo_csRename`), solutions (`Sol_csRename`), satisfiability, equivalence and
-S-equivalence (`sEquiv_csRename`), divergence (`symbDiverges_rename`) and every rule of Table 3.9
+S-equivalence (`sEquiv_csRename`), divergence (`symbDiverges_rename`) and every rule of `tab:sem_symb`
 (`SymbTransition.rename`), in the `iff` form as for variables. Names are easier than variables
 here: a recipe is a *public* term and names are not public, so a renaming leaves the recipes of a
 solution alone, and the side conditions of (recv) and (send) are about variables, so nothing has
-to be transported but the freshness condition of (new) — exactly as in Lemma 3.3, which
+to be transported but the freshness condition of (new) — exactly as in `lem:renom_sem2`, which
 `Specification/Renaming.lean` proves for the ordinary semantics.
 
-**The name (new) chooses is immaterial.** `SymbConfig.NamesIn` is Definition 3.1's name invariant
+**The name (new) chooses is immaterial.** `SymbConfig.NamesIn` is `def:config`'s name invariant
 extended to the constraint system the run has built, and `SymbTransition.namesIn` shows the
 symbolic semantics keeps it: (comm) and the two tests record values taken from the processes,
 (recv) and (send) add variables and a message the processes emit, and (new) adds its own name to
@@ -700,7 +699,7 @@ the same runs (`symbDivergesStar_new_iff`). That is what lets the search fix one
 (new) instead of exploring them all.
 
 **The search is finite** (`Specification/SymbSearch.lean`). This is the sentence §3.5.1 draws
-from Lemma 3.16: "la sémantique symbolique devient à branchement fini. Par le lemme de König et le
+from `lem:renom_sem_symb`: "la sémantique symbolique devient à branchement fini. Par le lemme de König et le
 théorème 3.15, la décision de la diff-équivalence se ramène donc à un nombre fini de problèmes de
 S-équivalence." Instead of quotienting by `≅nam`, the formalisation exhibits representatives.
 `succs J` is a finite list: the rule (next) when a process waits, then, for each way of singling
@@ -711,15 +710,15 @@ supplies of §3.1.1, which is why the list is noncomputable). Every member is a 
 (`mem_succs_transition`) and, conversely, **every successor of a well-formed configuration whose
 names are recorded is `≅nam` to a member** (`exists_mem_succs`) — the finite branching, and the
 place where the immateriality of every rule's fresh symbol is used. Since `≅nam` preserves
-divergence (`symbDivergesStar_congNam`, Lemma 3.16's two halves together) and every rule drops the
+divergence (`symbDivergesStar_congNam`, `lem:renom_sem_symb`'s two halves together) and every rule drops the
 measure, iterating `succs` with a budget of `J.measure` steps collects a finite list of constraint
 systems of which one fails S-equivalence exactly when `J` diverges
-(`symbDivergesStar_iff_exists_mem_sysList`); composed with Theorem 3.15 that is
+(`symbDivergesStar_iff_exists_mem_sysList`); composed with `th:cc_sem_symb` that is
 `divergesStar_iff_exists_mem_sysList`, the thesis' sentence end to end. König's lemma is not
 needed: the measure bounds the depth of the search uniformly, so an induction on it suffices.
 
 **And it is bounded, not merely finite.** The decidability sentence needs only finiteness, but the
-NP argument of Theorem 3.17(1) needs a polynomial bound on the branching — "le nombre de
+NP argument of `th:dec_sem_symb`(1) needs a polynomial bound on the branching — "le nombre de
 transitions possibles à partir d'une configuration symbolique est borné polynomialement par sa
 taille: choisir une transition, c'est choisir la règle et le (ou les deux) processus concernés".
 Counting the three parts of `succs` gives it: with `k` running processes there are at most `1 + 2k
@@ -742,7 +741,7 @@ is the case analysis of the corrected proof, and it is the half of (*) about con
 consumed, so its configurations bind more variables than the original's, and the variables the
 original run chose need not be available — the rules (recv) and (send) take their fresh
 variables outside the configuration's binders, which is the convention difference recorded in
-§3.4 above. By Lemma 3.16 the run can be renamed so that it only introduces variables outside a
+§3.4 above. By `lem:renom_sem_symb` the run can be renamed so that it only introduces variables outside a
 finite set fixed in advance, and the set to avoid is the one the initial configuration binds:
 bound variables only ever disappear along a run (`SymbTransition.boundVars_subset`), so that set
 covers every process the rewritten run can be carrying. After the refreshing the replay needs no
@@ -760,7 +759,7 @@ of §3.4.2 — a standing assumption there — and its system has no disequality
 the `𝒥(𝒦)` the semantics starts from (`symbDivergesStarPos_of_symbDivergesStar_nil`) and is what
 lets the rewriting leave the initial system alone.
 
-**Proposition 3.19 is proved** (`satisfiable_iff_reachesBad_accProc`,
+**`prop:sat_reduc_access` is proved** (`satisfiable_iff_reachesBad_accProc`,
 `Specification/SatReduce.lean`): a constraint system `Σ` is satisfiable exactly when the process
 `P(Σ)` it becomes reaches the private channel `bad`. The process runs through the items of `Σ`
 in order — an input on the public channel for a deducibility constraint, an output for an entry
@@ -772,7 +771,7 @@ no disequality.
 
 A run of `P(Σ)` rebuilds `Σ`, but not on the nose, and the two differences are what the proof
 costs. The rules (recv) and (send) choose their own variable for the message the attacker sends
-and for the *channel* it uses, so the system the run builds is `Σ` renamed — Lemma 3.16 again —
+and for the *channel* it uses, so the system the run builds is `Σ` renamed — `lem:renom_sem_symb` again —
 and interleaved with a constraint `Z ▷? z`, `z =ᴱ? c` per input and per output. Inserting such a
 constraint in the middle of a system leaves satisfiability alone (`satisfiable_insert_chanPair`):
 the recipe for the channel is the channel itself, and no other item can see the variable it uses,
@@ -786,17 +785,17 @@ way leaves `0`, from which `bad` is unreachable.
 
 The two channels are taken of the same sort, which costs nothing and lets the barb be stated as
 one equation, and the process is read in the symbolic semantics, where the thesis' `↓bad` is a
-run to an emission whose constraint system is satisfiable — the sense in which Theorem 3.18 reads
+run to an emission whose constraint system is satisfiable — the sense in which `th:dec_access` reads
 accessibility with an oracle for satisfiability.
 
-**The reduction of Proposition 3.21 is polynomial**, in the sense the thesis needs: the encoded
+**The reduction of `prop:3sat` is polynomial**, in the sense the thesis needs: the encoded
 system has `2 + n + 5m` items (`length_sys`) and its dag — "le nombre de sous-termes distincts",
 which `csSubterms`/`csSize` now define for a system as `SymbConfig.subterms` does for a
 configuration — has at most `9m + n + 3` nodes (`csSize_sys_le`), every node being a link of the
 tower, a link of a clause's chain, a published message, or a variable. The word "time" would need
 a machine model; this is the arithmetic it rests on.
 
-**Proposition 3.21 is proved** (`satisfiable_sys_iff`, `Specification/ThreeSat.lean`): over the
+**`prop:3sat` is proved** (`satisfiable_sys_iff`, `Specification/ThreeSat.lean`): over the
 empty theory, in an untyped signature with one binary public symbol `#` and one private constant
 `k`, satisfiability of intruder constraint systems encodes 3-SAT. The truth values are `c₀ =
 #(k,k)` and `c₁ = #(c₀,k)`, which the frame publishes first, so that a propositional variable —
@@ -824,37 +823,37 @@ both are proved by the same induction as `SysWF.fo_pub`.
 
 **The systems a run without (test-2) builds are positive** (`SymbTransitionsPos.positiveSys`):
 every rule of `→spos` appends only publications, deducibility constraints and equalities, so an
-oracle for S-equivalence *between positive systems* is all that Theorem 3.17(2) ever calls — the
+oracle for S-equivalence *between positive systems* is all that `th:dec_sem_symb`(2) ever calls — the
 sentence "sans cette règle tous les systèmes de contraintes engendrés sont positifs" of its proof.
 
 **The three examples of §3.4.1 are proved** (`Specification/HandshakeSymb.lean`), in the concrete
-signature and theory of `Specification/Handshake.lean`. Example 3.6: the main session of the
+signature and theory of `Specification/Handshake.lean`. `ex:handshake_sys`: the main session of the
 Handshake protocol, written by hand as a constraint system, is satisfiable, the solution being the
 normal run (`satisfiable_sysMain`) — the thesis' arities `ar(X₁) = 1` and `ar(X₂) = 2` are the
 *positions* of the two `ded` items in the chronological list, so nothing has to be said about them.
-Example 3.7: publishing the true key and publishing another private constant give two systems that
+`ex:handshake_equiv`: publishing the true key and publishing another private constant give two systems that
 are equivalent — the item they differ by is a publication, which asks nothing of a solution
 (`cEquiv_sysKey`) — but not S-equivalent (`not_sEquiv_sysKey`): the test `f(dec(w₁,w₃)) =ᴱ?
 dec(w₂,w₃)`, which the recipes of arity 3 allow, converts on the true key and is separated by the
 group model on the other constant, its two sides being `κ · φ` and `φ · κ` — the very terms of the
-dictionary attack of Example 3.5, as the thesis remarks. Example 3.8: on a *frame* — a system whose
+dictionary attack of `ex:handshake_guessing`, as the thesis remarks. `ex:handshake_passive`: on a *frame* — a system whose
 items all publish — S-equivalence is exactly static equivalence (`sEquiv_iff_static`), stated for an
 arbitrary signature since nothing of the protocol is used; closedness of the frame, which the
 thesis assumes, is not needed.
 
-**§3.5 is complete** but for the complexity statements of Theorems 3.17 and 3.18 and of
-Propositions 3.19 and 3.21, which would need a machine model: what is proved here is that the
+**§3.5 is complete** but for the complexity statements of `th:dec_sem_symb` and `th:dec_access` and of
+`prop:sat_reduc_access` and `prop:3sat`, which would need a machine model: what is proved here is that the
 reductions are correct, that what they build is of the size the thesis claims, that the search
 space a run explores is bounded and finitely branching, and that deciding divergence comes down to
 finitely many S-equivalence problems.
 
 ## The complexity claims of §3.5
 
-They are of two kinds. Theorems 3.17 and 3.18 are *relativized* upper bounds — nondeterministic
-polynomial time with an oracle — and no machine model is available here; Propositions 3.19–3.21
+They are of two kinds. `th:dec_sem_symb` and `th:dec_access` are *relativized* upper bounds — nondeterministic
+polynomial time with an oracle — and no machine model is available here; `prop:sat_reduc_access` to `prop:3sat`
 are reductions, whose polynomial time is a statement about the size of what they build. What can
 be proved without a model of computation is the arithmetic underneath. The NP argument of
-Theorems 3.17 and 3.18 rests on three counting facts:
+`th:dec_sem_symb` and `th:dec_access` rests on three counting facts:
 
 1. **runs are short** — proved (`symbSteps_le_measure`, below);
 2. **the systems they build are small** — proved (`symbSteps_size_le`, below);
@@ -865,7 +864,7 @@ Theorems 3.17 and 3.18 rests on three counting facts:
 
 **Runs are short** (`symbSteps_le_measure`). A *finite* configuration is one with no replication
 (`Proc.NoRepl`), and the measure is twice its instruction count plus one while a process waits
-(`SymbConfig.measure`). Every rule of Table 3.9 drops it (`SymbTransition.measure_lt`): all of
+(`SymbConfig.measure`). Every rule of `tab:sem_symb` drops it (`SymbTransition.measure_lt`): all of
 them consume an instruction except (next), which consumes the waiting flag, and (wait), which
 trades an instruction for that flag — whence the factor two. Only (repl) consumes nothing, and
 that is what finiteness excludes. So every run has length at most the measure, which is the
@@ -902,7 +901,7 @@ thesis leaves implicit: the binders of the configuration must be *distinct*
 (`boundVarsMs.Nodup`, preserved by `SymbTransition.nodup` — for finite configurations only, since
 (repl) duplicates binders), so that the variable being consumed occurs in no other process and in
 no item (`not_mem_vars_of_binder`); and the variables a step introduces must avoid the *initial*
-binders (`AvoidsNew`), which `exists_fresh_steps` — Lemma 3.16 — always allows.
+binders (`AvoidsNew`), which `exists_fresh_steps` — `lem:renom_sem_symb` — always allows.
 
 **The bound** (`symbSteps_size_le`, `symbSteps_size_le_measure`). Iterating along a run
 (`SymbSteps.insts`) gives `Insts B D' σ' J'` with `|D'| ≤ |D| + 2n`; counting one instance per
