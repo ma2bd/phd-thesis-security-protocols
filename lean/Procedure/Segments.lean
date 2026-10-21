@@ -852,4 +852,91 @@ theorem XScanStar.toPreStar {s t : XSeg S α ι} (h : XScanStar s t) :
 
 end Scan
 
+/-! ## The phase, as the scan's own state
+
+The chapter imposes saturation on a derivation **from outside**: a standard derivation is one in
+which the pre-resolution rules are run to saturation before a main rule fires, and "saturated" is a
+quantification over the rules. Here a phase ends when the middle segment empties, which is a
+property of the state (`Saturated`, decidable), and what it leaves is pre-resolved because **every
+retire checked that it was**.
+
+That check is the algorithm's one real obligation. An item goes behind the frontier only once what
+is there is still pre-resolved with it added — `XPreResolved` being structural, by
+`xNps_eq_empty_iff`, and decidable, by `Compute.preResolvedTest`, so the guard is implementable as
+written. And the check is **local**: `Coalesce` searching only behind the frontier loses nothing,
+since the rule keeps the earlier of two constraints on one term, so a partner still unreached will
+find this one behind the frontier when the scan gets to it; and `Project` searching the whole system
+for its environment rule means a rule standing *after* the constraint is found too (§3i of
+`PLAN-CH4.md` measured this, having first got it wrong).
+
+The other obligation is that a rule move must not move the frontier. When one would — a `Narrowing`
+whose redex lies behind it, a `Project` whose unifier moves a value behind it, a `Context` rule
+inserting its block behind it — the scan rewinds first, and `XSeg.seen_eq_of_narrows_free` and
+`flatten_projectTo`'s `hfo` are what say when it need not.
+-/
+
+/-- **Taking the next item in hand does not move the frontier.** -/
+theorem XSeg.seen_push {s t : XSeg S α ι} (h : XSeg.push s = some t) : t.seen = s.seen := by
+  obtain ⟨A, B, C⟩ := s
+  cases C with
+  | nil => simp [XSeg.push] at h
+  | cons it C =>
+    simp only [XSeg.push, Option.some.injEq] at h
+    subst h
+    rfl
+
+section Phase
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The empty system is pre-resolved**, both conditions being vacuous. -/
+theorem xPreResolved_nil : XPreResolved ([] : XSystem S α ι) :=
+  ⟨fun _ hit => absurd hit (by simp), fun _ _ _ _ _ hdec => absurd hdec (by simp)⟩
+
+section Run
+
+variable [Kinds S]
+
+/-- **A run of the scan with its retire guarded.** Three ways to move: take the next item in hand;
+put the item in hand behind the frontier, having checked that what is there stays pre-resolved; or
+apply a rule that does not move the frontier. `rewind` is not among them — a run of this relation is
+*within* a phase, and a rewind is what ends one. -/
+inductive XScanRun : XSeg S α ι → XSeg S α ι → Prop
+  | /-- The empty run. -/
+    refl (s : XSeg S α ι) : XScanRun s s
+  | /-- Take the next unreached item in hand. -/
+    push {s u v : XSeg S α ι} (h : XSeg.push s = some u) (hrun : XScanRun u v) : XScanRun s v
+  | /-- Put the item in hand behind the frontier — **the guard**. -/
+    retire {s u v : XSeg S α ι} (h : XSeg.retire s = some u) (hok : XPreResolved u.seen)
+      (hrun : XScanRun u v) : XScanRun s v
+  | /-- Apply a rule that leaves the frontier where it is. -/
+    rule {s u v : XSeg S α ι} (hstep : XScanStep s (some u)) (hseen : u.seen = s.seen)
+      (hrun : XScanRun u v) : XScanRun s v
+
+/-- **The invariant travels**: what is behind the frontier stays pre-resolved. The three rules keep
+it because they do not move the frontier, `push` because it does not either, and `retire` because
+the guard is exactly this. -/
+theorem XScanRun.seenResolved : ∀ {s t : XSeg S α ι}, XScanRun s t →
+    XPreResolved s.seen → XPreResolved t.seen := by
+  intro s t h
+  induction h with
+  | refl => exact id
+  | push h _ ih => exact fun hinv => ih (by rw [XSeg.seen_push h]; exact hinv)
+  | retire _ hok _ ih => exact fun _ => ih hok
+  | rule _ hseen _ ih => exact fun hinv => ih (by rw [hseen]; exact hinv)
+
+/-- **A guarded scan that runs out has reached a pre-resolved system.** Nothing in hand and nothing
+unreached means the system *is* what lies behind the frontier, and the invariant says that is
+pre-resolved. So Definition 4.4 is **reached** rather than checked, and the chapter's "saturated for
+the pre-resolution rules" is the scan's `Saturated` together with an exhausted `todo`. -/
+theorem XScanRun.preResolved {Γ : XSystem S α ι} {t : XSeg S α ι}
+    (h : XScanRun (XSeg.ofSystem Γ) t) (hsat : XSeg.Saturated t) (htodo : t.todo = []) :
+    XPreResolved t.flatten := by
+  have hres := h.seenResolved xPreResolved_nil
+  rwa [XSeg.flatten, hsat, htodo, List.append_nil, List.append_nil]
+
+end Run
+
+end Phase
+
 end Procedure
