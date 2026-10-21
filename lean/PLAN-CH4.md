@@ -11774,7 +11774,9 @@ every pre-resolved system the full search reaches, for every system. The pins ar
 proof, and the proof is where `XSeg.rewind` will be needed, since a main rule can put an item back
 in hand. Note also what shape the theorem will have to take: `preSat`'s surplus leaves are equal
 *as systems* here, but the general statement will more likely be up to an equivalence than up to
-syntactic equality, and which equivalence is a design question, not a lemma.
+syntactic equality, and which equivalence is a design question, not a lemma. **Superseded by §3f**,
+which settles it by measurement rather than by decision: the equivalence is semantic, and the
+syntactic option is not merely inconvenient but false.
 
 The sixteen examples were checked too and turned out to exercise none of this: every one of their
 *initial* systems has `preSat = 1/1`, so the pre-resolution phase there is trivial and the families
