@@ -971,6 +971,13 @@ inductive XScanRun : XSeg S α ι → XSeg S α ι → Prop
   | /-- Apply a rule that leaves the frontier where it is. -/
     rule {s u v : XSeg S α ι} (hstep : XScanStep s (some u)) (hseen : u.seen = s.seen)
       (hrun : XScanRun u v) : XScanRun s v
+  | /-- Apply a rule that changes something behind the frontier, and bring the frontier back to a
+    position where the invariant still holds. `rewind` carries a guard for the same reason `retire`
+    does, and §3g, §3h and `rewind_contextSeg` of `PLAN-CH4.md` are what say where the target is:
+    the first item the step disturbed, and no further. -/
+    ruleRewind {s u v : XSeg S α ι} (k : ℕ) (hstep : XScanStep s (some u))
+      (hok : XPreResolved (XSeg.rewind k u).seen) (hrun : XScanRun (XSeg.rewind k u) v) :
+      XScanRun s v
 
 /-- **The invariant travels**: what is behind the frontier stays pre-resolved. The three rules keep
 it because they do not move the frontier, `push` because it does not either, and `retire` because
@@ -983,6 +990,7 @@ theorem XScanRun.seenResolved : ∀ {s t : XSeg S α ι}, XScanRun s t →
   | push h _ ih => exact fun hinv => ih (by rw [XSeg.seen_push h]; exact hinv)
   | retire _ hok _ ih => exact fun _ => ih hok
   | rule _ hseen _ ih => exact fun hinv => ih (by rw [hseen]; exact hinv)
+  | ruleRewind _ _ hok _ ih => exact fun _ => ih hok
 
 /-- **A guarded scan that runs out has reached a pre-resolved system.** Nothing in hand and nothing
 unreached means the system *is* what lies behind the frontier, and the invariant says that is
@@ -1098,7 +1106,9 @@ theorem exists_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
     {jt : XItem S α ι} (hjt : jt ∈ s.seen) (hcov : (⟨τ, x⟩ : Sigma α) ∈ XItem.covered jt) :
     ∃ (X' : α τ) (A B : XSystem S α ι),
       s = coalesceFrom A B F s.todo X' X (fun _ => Term.var x) ∧
-        XScanStep s (some (coalesceTo A B F s.todo X' X (fun _ => Term.var x))) := by
+        XScanStep s (some (coalesceTo A B F s.todo X' X (fun _ => Term.var x))) ∧
+        XStep s.flatten
+          (some (coalesceTo A B F s.todo X' X (fun _ : ι => Term.var x)).flatten) := by
   -- the flattened system, cut at the constraint in hand
   have hflat : s.seen ++ XItem.ded X (fun _ : ι => Term.var x) :: (F ++ s.todo) = s.flatten := by
     simp only [XSeg.flatten, hhead, List.append_assoc, List.cons_append]
@@ -1124,14 +1134,14 @@ theorem exists_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
   -- and the recipe the step records is fresh for what the scan has seen
   have hfree : (⟨τ, X⟩ : Sigma α) ∉ xVars s.seen :=
     XSeg.not_mem_xVars_of_ded_later (hflat ▸ hwf) hval
-  refine ⟨X', A, B, ?_, ?_⟩
-  · obtain ⟨A₀, F₀, T₀⟩ := s
+  have hs : s = coalesceFrom A B F s.todo X' X (fun _ : ι => Term.var x) := by
+    obtain ⟨A₀, F₀, T₀⟩ := s
     simp_all [coalesceFrom, inHand]
-  · have hs : s = coalesceFrom A B F s.todo X' X (fun _ : ι => Term.var x) := by
-      obtain ⟨A₀, F₀, T₀⟩ := s
-      simp_all [coalesceFrom, inHand]
-    rw [hs]
-    exact XScanStep.coalesce hne (by rw [← hseen]; exact hfree)
+  have hfree' : (⟨τ, X⟩ : Sigma α) ∉ xVars (A ++ XItem.ded X' (fun _ : ι => Term.var x) :: B) := by
+    rw [← hseen]; exact hfree
+  refine ⟨X', A, B, hs, ?_, ?_⟩
+  · rw [hs]; exact XScanStep.coalesce hne hfree'
+  · rw [hs]; exact xStep_coalesceSeg A B F s.todo X' X _ hne hfree'
 
 end CoalesceHalf
 
@@ -1240,6 +1250,31 @@ theorem exists_xStep_at_of_not_varRhs {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Sr
 theorem varRhs_of_no_xStep_at {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
     (h : ∀ r, ¬ XStep (Γ₁ ++ XItem.ded X t :: Γ₂) r) : XItem.VarRhs (XItem.ded X t) :=
   xVarRhs_of_not_xStep h _ (List.mem_append_right _ (List.mem_cons_self ..))
+
+/-- **When no rule applies, the item in hand may be retired, guard and all.** Both halves of the
+guard come from the one hypothesis. The constraint's value is a variable, because otherwise
+`Imitate`, `Project` or `Fail` would apply at its position; and nothing behind the frontier covers
+that variable, because otherwise `Coalesce` would. So a scan that has run its rules to exhaustion
+can retire whatever is in hand — which is the second phase of a complete scan, and the phase in
+which no `rewind` can be forced, no rule applying. -/
+theorem exists_retire_of_no_xStep {s : XSeg S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    {F : XSystem S α ι} (hhead : s.fresh = XItem.ded X t :: F) (hpre : XPreResolved s.seen)
+    (hwf : XSysWF s.flatten) (hval : (⟨τ, X⟩ : Sigma α) ∉ xValVars s.seen)
+    (h : ∀ r, ¬ XStep s.flatten r) :
+    ∃ u, XSeg.retire s = some u ∧ XPreResolved u.seen := by
+  have hflat : s.seen ++ XItem.ded X t :: (F ++ s.todo) = s.flatten := by
+    simp only [XSeg.flatten, hhead, List.append_assoc, List.cons_append]
+  -- the value is a variable, or one of the three rules for an application would fire
+  obtain ⟨x, rfl⟩ : XItem.VarRhs (XItem.ded X t : XItem S α ι) :=
+    varRhs_of_no_xStep_at (Γ₁ := s.seen) (Γ₂ := F ++ s.todo) (by rw [hflat]; exact h)
+  -- and nothing behind the frontier covers it, or `Coalesce` would
+  have hcov : ∀ jt ∈ s.seen, (⟨τ, x⟩ : Sigma α) ∉ XItem.covered jt := by
+    intro jt hjt hc
+    obtain ⟨X', A, B, -, -, hst⟩ := exists_coalesce_of_covered hhead hpre hwf hval hjt hc
+    exact h _ hst
+  obtain ⟨A₀, F₀, T₀⟩ := s
+  subst hhead
+  exact ⟨_, rfl, xPreResolved_append_ded hpre X x hcov⟩
 
 /-- **The guard, discharged by the scan's own checks.** What is behind the frontier is pre-resolved,
 no rule applies to the constraint in hand, and nothing behind the frontier covers what it asks for —
