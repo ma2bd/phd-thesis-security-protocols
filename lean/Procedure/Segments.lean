@@ -1096,6 +1096,52 @@ section CoalesceHalf
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
+/-- **The partner `Coalesce` needs, identified.** A constraint behind the frontier that covers the
+variable the constraint in hand asks for is a constraint on the **same** term, standing at a
+splittable position, and carrying a different second-order variable — `seen` being pre-resolved
+makes its value a variable, so covering that variable means carrying it, and
+`not_mem_xIntro_of_intro` makes the two variables distinct. -/
+theorem exists_partner_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
+    {F : XSystem S α ι} (hhead : s.fresh = XItem.ded X (fun _ => Term.var x) :: F)
+    (hpre : XPreResolved s.seen) (hwf : XSysWF s.flatten)
+    {jt : XItem S α ι} (hjt : jt ∈ s.seen) (hcov : (⟨τ, x⟩ : Sigma α) ∈ XItem.covered jt) :
+    ∃ (X' : α τ) (A B : XSystem S α ι),
+      s.seen = A ++ XItem.ded X' (fun _ : ι => Term.var x) :: B ∧
+        (⟨τ, X'⟩ : Sigma α) ≠ ⟨τ, X⟩ := by
+  have hflat : s.seen ++ XItem.ded X (fun _ : ι => Term.var x) :: (F ++ s.todo) = s.flatten := by
+    simp only [XSeg.flatten, hhead, List.append_assoc, List.cons_append]
+  obtain ⟨X', rfl⟩ : ∃ X' : α τ, jt = XItem.ded X' (fun _ : ι => Term.var x) := by
+    cases jt with
+    | @ded υ Y t =>
+      obtain ⟨y, rfl⟩ := hpre.varRhs _ hjt
+      obtain ⟨i, hp⟩ := Set.mem_iUnion.mp hcov
+      simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton, Sigma.mk.injEq] at hp
+      obtain ⟨rfl, hxy⟩ := hp
+      exact ⟨Y, by rw [eq_of_heq hxy]⟩
+    | _ => simp [XItem.covered] at hcov
+  obtain ⟨A, B, hseen⟩ := List.append_of_mem hjt
+  have hXintro : (⟨τ, X⟩ : Sigma α) ∉ xIntro s.seen :=
+    (not_mem_xIntro_of_intro (hflat ▸ hwf) (by simp [XItem.intro, XItem.bound])).1
+  refine ⟨X', A, B, hseen, fun hc => hXintro (hc ▸ mem_xIntro_of_mem hjt ?_)⟩
+  simp [XItem.intro, XItem.bound]
+
+/-- **And so it gives a `Coalesce` step of the chapter's relation**, which asks nothing but that the
+two constraints be distinct. No freshness is needed for this — only for the *segmented* reading of
+the step, which is `exists_coalesce_of_covered`. -/
+theorem exists_xStep_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
+    {F : XSystem S α ι} (hhead : s.fresh = XItem.ded X (fun _ => Term.var x) :: F)
+    (hpre : XPreResolved s.seen) (hwf : XSysWF s.flatten)
+    {jt : XItem S α ι} (hjt : jt ∈ s.seen) (hcov : (⟨τ, x⟩ : Sigma α) ∈ XItem.covered jt) :
+    ∃ Δ, XStep s.flatten (some Δ) := by
+  obtain ⟨X', A, B, hseen, hne⟩ := exists_partner_of_covered hhead hpre hwf hjt hcov
+  have hflat : s.flatten
+      = A ++ XItem.ded X' (fun _ : ι => Term.var x)
+          :: (B ++ XItem.ded X (fun _ : ι => Term.var x) :: (F ++ s.todo)) := by
+    rw [XSeg.flatten, hhead, hseen]
+    simp [List.append_assoc]
+  rw [hflat]
+  exact ⟨_, XStep.coalesce hne⟩
+
 /-- **A constraint behind the frontier covering what the constraint in hand asks for gives a
 `Coalesce`.** The partner is found in `seen`, which is where `coalesceFrom` puts it, so this is a
 move of the scan and not only of the chapter's relation. -/
@@ -1259,8 +1305,7 @@ can retire whatever is in hand — which is the second phase of a complete scan,
 which no `rewind` can be forced, no rule applying. -/
 theorem exists_retire_of_no_xStep {s : XSeg S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
     {F : XSystem S α ι} (hhead : s.fresh = XItem.ded X t :: F) (hpre : XPreResolved s.seen)
-    (hwf : XSysWF s.flatten) (hval : (⟨τ, X⟩ : Sigma α) ∉ xValVars s.seen)
-    (h : ∀ r, ¬ XStep s.flatten r) :
+    (hwf : XSysWF s.flatten) (h : ∀ r, ¬ XStep s.flatten r) :
     ∃ u, XSeg.retire s = some u ∧ XPreResolved u.seen := by
   have hflat : s.seen ++ XItem.ded X t :: (F ++ s.todo) = s.flatten := by
     simp only [XSeg.flatten, hhead, List.append_assoc, List.cons_append]
@@ -1270,7 +1315,7 @@ theorem exists_retire_of_no_xStep {s : XSeg S α ι} {τ : S.Srt} {X : α τ} {t
   -- and nothing behind the frontier covers it, or `Coalesce` would
   have hcov : ∀ jt ∈ s.seen, (⟨τ, x⟩ : Sigma α) ∉ XItem.covered jt := by
     intro jt hjt hc
-    obtain ⟨X', A, B, -, -, hst⟩ := exists_coalesce_of_covered hhead hpre hwf hval hjt hc
+    obtain ⟨Δ, hst⟩ := exists_xStep_coalesce_of_covered hhead hpre hwf hjt hc
     exact h _ hst
   obtain ⟨A₀, F₀, T₀⟩ := s
   subst hhead
@@ -1288,6 +1333,65 @@ theorem xPreResolved_append_of_no_xStep {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
     XPreResolved (Γ₁ ++ [XItem.ded X t]) :=
   xPreResolved_append hpre (varRhs_of_no_xStep_at h)
     fun jt hjt => Set.disjoint_right.mpr fun p hp => hcov jt hjt p hp
+
+/-- **A scan with no rule left to apply runs to the end.** It pushes while anything is unreached
+and retires whatever is in hand, every guard discharged by the one hypothesis, and it stops because
+`2·|todo| + |fresh|` falls at each move — a `push` trading two for one, a `retire` spending one.
+So the scan reaches a state with nothing in hand and nothing unreached, which by
+`XScanRun.preResolved` carries a pre-resolved system.
+
+This is the **second phase** of a complete scan, and the phase where no `rewind` can be forced: no
+rule applies, so nothing changes the system. The first phase — applying rules while any applies — is
+what `XSeg.meas`' leading component pays for. -/
+theorem exists_scanRun_drain :
+    ∀ (n : ℕ) (s : XSeg S α ι), 2 * s.todo.length + s.fresh.length ≤ n →
+      XPreResolved s.seen → XSysWF s.flatten → (∀ r, ¬ XStep s.flatten r) →
+      ∃ t, XScanRun s t ∧ XSeg.Saturated t ∧ t.todo = []
+  | 0, s, hn, _, _, _ =>
+    ⟨s, .refl s, List.eq_nil_of_length_eq_zero (by omega),
+      List.eq_nil_of_length_eq_zero (by omega)⟩
+  | n + 1, s, hn, hpre, hwf, h => by
+    obtain ⟨A, F, T⟩ := s
+    cases F with
+    | nil =>
+      cases T with
+      | nil => exact ⟨_, .refl _, rfl, rfl⟩
+      | cons jt C =>
+        have heq : (⟨A, [jt], C⟩ : XSeg S α ι).flatten
+            = (⟨A, [], jt :: C⟩ : XSeg S α ι).flatten := by simp [XSeg.flatten]
+        obtain ⟨t, hrun, hsat, htodo⟩ :=
+          exists_scanRun_drain n ⟨A, [jt], C⟩ (by simp at hn ⊢; omega)
+            hpre (by rw [heq]; exact hwf) (fun r => by rw [heq]; exact h r)
+        exact ⟨t, .push rfl hrun, hsat, htodo⟩
+    | cons it F =>
+      have hok : XPreResolved (A ++ [it]) := by
+        cases it with
+        | @ded υ X t =>
+          obtain ⟨u, hu, hok⟩ :=
+            exists_retire_of_no_xStep (s := (⟨A, XItem.ded X t :: F, T⟩ : XSeg S α ι)) rfl hpre
+              hwf h
+          simp only [XSeg.retire, Option.some.injEq] at hu
+          subst hu
+          exact hok
+        | _ => exact xPreResolved_append_of_covered_empty hpre rfl trivial
+      have heq : (⟨A ++ [it], F, T⟩ : XSeg S α ι).flatten
+          = (⟨A, it :: F, T⟩ : XSeg S α ι).flatten := by simp [XSeg.flatten]
+      obtain ⟨t, hrun, hsat, htodo⟩ :=
+        exists_scanRun_drain n ⟨A ++ [it], F, T⟩ (by simp at hn ⊢; omega) hok
+          (by rw [heq]; exact hwf) (fun r => by rw [heq]; exact h r)
+      exact ⟨t, .retire rfl hok hrun, hsat, htodo⟩
+
+/-- **And what it reaches is pre-resolved.** The drain's end state has nothing in hand and nothing
+unreached, so the system it carries *is* what lies behind the frontier, which the invariant keeps
+pre-resolved. -/
+theorem exists_preResolved_of_drain (Γ : XSystem S α ι) (hwf : XSysWF Γ)
+    (h : ∀ r, ¬ XStep Γ r) :
+    ∃ t, XScanRun (XSeg.ofSystem Γ) t ∧ XSeg.Saturated t ∧ t.todo = []
+      ∧ XPreResolved t.flatten := by
+  obtain ⟨t, hrun, hsat, htodo⟩ :=
+    exists_scanRun_drain (2 * Γ.length) (XSeg.ofSystem Γ) (by simp [XSeg.ofSystem])
+      xPreResolved_nil (by simpa using hwf) (fun r => by simpa using h r)
+  exact ⟨t, hrun, hsat, htodo, hrun.preResolved hsat htodo⟩
 
 end OtherHalf
 
