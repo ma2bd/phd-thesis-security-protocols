@@ -1,4 +1,4 @@
-# Rewriting chapter 4 to describe the scan
+# Rewriting chapter 4 to describe the procedure
 
 *Plan written 21 October 2026, after the user authorised the algorithm to diverge from the thesis'
 rules and asked for the text to be brought onto the new algorithm. `PLAN-CH4.md` records what the
@@ -7,8 +7,8 @@ algorithm now **is** and carries the table of departures; this file is the plan 
 
 ## The obstacle, and why it is smaller than it looks
 
-The scan needs **positions**: "the item in hand" is the head of `fresh`, and `Coalesce`'s partner
-stands *behind the frontier*. The thesis has no positions. Definition 4.1 makes a system a
+The procedure needs **positions**: "the item in hand" is the head of `fresh`, and `Coalesce`'s
+partner stands *behind the frontier*. The thesis has no positions. Definition 4.1 makes a system a
 **quintuple of finite sets**,
 
 ```
@@ -67,8 +67,8 @@ overfull `\hbox` at 58), in this order.
    openings. **Done** (`db5733d`, `4522ef3`). The seven construction sites remain: a system built
    from five components does not determine the order, and each has to say where its new items go.
    That is where stage 3 will meet them, since they are mostly rule statements.
-2. **The scan.** A new subsubsection of §4.1: the three segments, what each claims, the moves, and
-   the reading that `Σ` is their concatenation. The newness criterion — a new instance of a rule
+2. **The procedure.** A new subsubsection of §4.1: the three segments, what each claims, the moves,
+   and the reading that `Σ` is their concatenation. The newness criterion — a new instance of a rule
    must read something new — with the census of §3c as its justification. **Done** (`d998c2e`).
    Placed after the **rule tables** and before "Standard derivations", not after "Principle of the
    procedure" as this plan first said: the newness remark speaks of the rules' premises, so the
@@ -86,17 +86,17 @@ overfull `\hbox` at 58), in this order.
 Stages 1–2 are the ones everything else refers to. Stages 3–5 are local to §4.1's rule and
 derivation material and do not touch §4.2–§4.5.
 
-**All five stages are applied.** The chapter now carries the ordered representation, the scan,
+**All five stages are applied.** The chapter now carries the ordered representation, the procedure,
 the one-position restriction, the two-phase algorithm and the fusion that retires clause (3).
 294 → 298 pages; 0 errors, 0 overfull `\vbox`, 0 undefined refs throughout; overfull `\hbox`
 58 → 62, all of it from stage 1's projection clause being wider than the abbreviation it
 replaced.
 
 What stage 3 chose, and why it matters for the rest: the rules were **restricted, not
-restated**. Tables 4.1 and 4.2 still define `⟹`, and a scan step is a step of it by
+restated**. Tables 4.1 and 4.2 still define `⟹`, and a step at the item in hand is a step of it by
 construction, which is why §4.2–§4.5 needed no revision at all — the same arrangement the
 formalisation uses, where `XStep` is the chapter's relation and the one-position forms are
-shown to be steps of it. Had the tables been rewritten into scan form instead, every later
+shown to be steps of it. Had the tables been rewritten into the positional form instead, every later
 section would have had to follow.
 
 ## What this plan does *not* do
@@ -106,11 +106,13 @@ components through the projections and are left as they stand; where a proof use
 components are *independent sets* rather than parts of one list, that is a place the stage-1 sweep
 has to find, and the five "finite set" sites are where to start looking.
 
-Nor does it state the completeness of the scan: `PLAN-CH4.md`'s §3f settled that the statement is
-**semantic** — the scan reaches the same solutions, not the same systems — and §3q settled the
-algorithm, but the theorem itself is not proved. The text should say what is proved (soundness into
-the chapter's own relation, the phases, the termination) and name the rest as open, in the manner of
-`doc/Doc/Open.lean`.
+Nor did it originally state completeness, §3f having framed it as a comparison of leaf sets. That
+framing was the user's correction: what matters is Proposition 4.30, the *algorithm's*
+completeness, and against that question the restriction costs nothing, because `retire` carries no
+guard during the rules. `PLAN-CH4.md`'s §3r records the correction and §3s the proof
+(`exists_inHandDeriv_of_stdStar`), and the text's remark after Proposition 4.30 now says so. So
+there is nothing here to name as open: the chapter states soundness into its own relation, the
+phases, the termination, and completeness as **inherited**.
 
 ## Terminology, settled
 
@@ -118,9 +120,9 @@ Three names went, each because it was doing no work.
 
 | was | is | why |
 |---|---|---|
-| a **scan state**, a triple whose concatenation is a system | the **system**, carrying two frontiers | two notions with a map between them, where one does |
-| the **scan** | the **procedure**, working on the **item in hand** | the content is the frontiers and the item in hand; the extra noun only had to be kept in step |
-| `XScanStep`, `XScanStar`, `XScanRun`, `XScanDeriv`, `ScanLt`, `scanAll` | `XInHandStep`, `XInHandStar`, `XInHandRun`, `XInHandDeriv`, `XSegLt`, `runAll` | so the formalisation says what the text says |
+| the **system with its position**, a triple whose concatenation is a system | the **system**, carrying two frontiers | two notions with a map between them, where one does |
+| the **procedure** | the **procedure**, working on the **item in hand** | the content is the frontiers and the item in hand; the extra noun only had to be kept in step |
+| `XInHandStep`, `XInHandStar`, `XInHandRun`, `XInHandDeriv`, `XSegLt`, `runAll` | `XInHandStep`, `XInHandStar`, `XInHandRun`, `XInHandDeriv`, `XSegLt`, `runAll` | so the formalisation says what the text says |
 
 What **kept** its name: `XSeg`, `Procedure/Segments.lean`, `Compute/Segments.lean`,
 `Tool/SegPins.lean`, `segPreSteps`. "Segment" is the text's own word — a system is cut into three
@@ -131,7 +133,7 @@ blind sweep would have renamed those too.
 
 Three things the build caught rather than the author:
 
-* `ScanLt` → `MeasLt` collided with the `MeasLt` of `Procedure/Progress.lean`; it is `XSegLt`.
+* `XSegLt` → `MeasLt` collided with the `MeasLt` of `Procedure/Progress.lean`; it is `XSegLt`.
 * renaming `hscan` → `hrun` **shadowed** the `hrun` the induction already binds, in two proofs,
   which turned `XPreStar.trans` into nonsense; those are `hmv`.
 * "procedure" is five characters longer than "scan", which pushed six lines past the column limit.
@@ -142,9 +144,9 @@ Three things the build caught rather than the author:
 |---|---|---|
 | `8080c88` | 6 | **The separators now carry the algorithm.** `\segs{}` had four occurrences in the chapter: introduced, named, then unused, with everything that happens to the segments described in prose that said "behind the frontier" and never showed where the frontier was. Now 21. The four pre-resolution rules are **displayed** in segmented form, which is what makes the restriction legible rather than asserted; the three frontier moves get a display of their own, the point being that each leaves `S F T` alone; both phases name their states; the drain's check reads "`u` retires only if `S u` is still pre-resolved"; and the no-rewind argument says what it is about — *rewind* is used only at a phase boundary, where it empties `S` outright. Also fixed an imprecision the prose had hidden: the remark on `Narrowing` called two different states "a phase boundary", one with `S = ∅` and one with `S = Σ`. 298 pages, overfull `\hbox` unchanged at 64. |
 | `c5f5754` | 5 | **Clause (3) is an ordering obligation.** Comparing the two `Context` rules' blocks shows it: `Context-1` is `Context-2` plus the rule it derives, `Discard` the converse. The text gives the fused rule `Context-1'`, sound because a step of it is `Context-1` then `Discard`, which leaves item (3) nothing to require. `Discard` stays. The rewind bounds this stage was also to carry are **deliberately not** in the text: the algorithm never returns the frontier, so they are not load-bearing. |
-| `f6c0cc9` | 4 | **The algorithm, in two phases.** Run the rules while any applies, the frontier advancing and nothing claimed of the seen part; then drain from the frontier returned to the start, each item passing behind it once the check succeeds. The check asks nothing of a non-constraint and two local things of a constraint, both of which "no rule applies" gives — so in the drain every check succeeds and what it leaves is pre-resolved. Whence the scan never returns the frontier, and the main rules go at the reset, where `Narrowing` is safe nowhere else. 296 → 298 pages. |
-| `21041e2` | 3 | **The rules with one position, as a restriction.** `def:scan_step` applies a rule of table 4.1 with the first item of `F` for the constraint it acts on, rather than restating the tables — which mirrors the formalisation, where `XStep` stays the chapter's relation. A scan step is a step of `⟹` by construction, so §4.2–§4.4 are untouched. The arity premises become positional. A remark separates `Coalesce`'s restriction (loses nothing) from `Project`'s rule search (cannot be restricted). |
-| `d998c2e` | 2 | **The scan.** A scan state is a triple `S \| F \| T` whose concatenation is a constraint system; `T` is unreached, `F` is new since the algorithm last passed, and `S` claims only that every instance of a rule reading it alone has been considered — not that its items are settled. None of the three moves changes the system. A remark carries the justification: of the 22 negative premises mentioning the system, 20 constrain a *name* and are immaterial up to renaming, and the two that remain are protected (`lem:inv_deduc_local`; `𝒩` only grows); `Discard` has none. Whence saturation as "`F` is empty". New macro `\scanst`. 294 → 296 pages. |
+| `f6c0cc9` | 4 | **The algorithm, in two phases.** Run the rules while any applies, the frontier advancing and nothing claimed of the seen part; then drain from the frontier returned to the start, each item passing behind it once the check succeeds. The check asks nothing of a non-constraint and two local things of a constraint, both of which "no rule applies" gives — so in the drain every check succeeds and what it leaves is pre-resolved. Whence the procedure never returns the frontier, and the main rules go at the reset, where `Narrowing` is safe nowhere else. 296 → 298 pages. |
+| `21041e2` | 3 | **The rules with one position, as a restriction.** `def:step_inhand` applies a rule of table 4.1 with the first item of `F` for the constraint it acts on, rather than restating the tables — which mirrors the formalisation, where `XStep` stays the chapter's relation. A step at the item in hand is a step of `⟹` by construction, so §4.2–§4.4 are untouched. The arity premises become positional. A remark separates `Coalesce`'s restriction (loses nothing) from `Project`'s rule search (cannot be restricted). |
+| `d998c2e` | 2 | **The procedure.** The state is a triple `S \| F \| T` whose concatenation is a constraint system; `T` is unreached, `F` is new since the algorithm last passed, and `S` claims only that every instance of a rule reading it alone has been considered — not that its items are settled. None of the three moves changes the system. A remark carries the justification: of the 22 negative premises mentioning the system, 20 constrain a *name* and are immaterial up to renaming, and the two that remain are protected (`lem:inv_deduc_local`; `𝒩` only grows); `Discard` has none. Whence saturation as "`F` is empty". New macro `\segs`. 294 → 296 pages. |
 | `89cf1eb` | 1 | **The rest of the bindings.** The first sweep matched only the bare shape; 24 further sites — specific component values, bindings embedded in a derivation chain, mixed separators — now name the projection too, seven reworded by hand. Fixed a pre-existing separator typo at line 686. What stays quintuple-shaped: 10 constructions (stage 3) and 8 `var(…)`-of-components. Overfull `\hbox` 58 → 62 across 87 reworded sentences. |
 | `4522ef3` | 1 | **The openings name the projection.** Definition 4.1 introduces `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` outright, and the 56 openings that used the `Σ = Φ;Ψ;𝒞;𝒩;σ` abbreviation say so. Two reworded by hand where the sentence had become a long inline run. The nine `var(…)`-of-components sites are a different idiom and left alone. Overfull `\hbox` 58 → 60: the clause is wider than the abbreviation. The tuple sits to the **right** of the operator, which typesets six hboxes better than the left. |
 | `db5733d` | 1 | **A system is an ordered sequence of items**, nine kinds, with `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` named as its projections — which is what the Lean has always had. The order carries the arities: each parameter published once in index order, a constraint `X ▷? t` standing after exactly `ar(X)` of them, so chapter 3's intrinsic `ar(X)` is *agreed with* rather than redefined. The projection reading is what makes it cheap: every sentence that reads a component keeps its meaning, and so do the fifty remaining "let `Σ = Φ; Ψ; 𝒞; 𝒩; σ`" openings. New macro `\pubit`. |

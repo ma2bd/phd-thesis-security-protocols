@@ -8715,7 +8715,8 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    value is `enc(f(n1),n2)` — the normal form. So testing the first side rejects the right answer:
    with the check in, the search runs to exhaustion and the tool says "no distinguishing equation"
    where the frames *are* distinguishable. (It also costs: `refutes` is the predicate the search
-   prunes with, so a condition that is false everywhere turns the scan into the whole reachable set.)
+   prunes with, so a condition that is false everywhere turns the procedure into the whole reachable
+   set.)
 
    What that shows is **where the freedom is**. The witness puts a recipe at `X*` on the `λ` side,
    and condition (vi) lets `λ₁(X*)` be *any* recipe `⋈_{Ψλ₁}`-related to `θ₁(X*) = Mμθ₀` — the
@@ -9458,7 +9459,7 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
 175. **The leaf test belongs inside the search's recursion, not after it.** Removing the bounded
    search (19 October 2026) left one measured regression: `includeTest` is `List.all` over
    `inclLeaves`, a strictly built list, so the fuel-free verdict built *every* leaf of the pruned
-   search before testing any — where the bounded scan had stopped at the first distinguisher.
+   search before testing any — where the bounded run had stopped at the first distinguisher.
    `examples/equiv-decrypt.txt` went from about a second to 494 s and `examples/handshake.txt` and
    `examples/guessing.txt` did not finish in fifteen minutes, while `handshake-nokey`, which has no
    distinguisher and so pays for the whole space either way, dropped from 353 s to 1.3 s. The two
@@ -11271,7 +11272,7 @@ refinement proof that ties the executable back to the relations the chapter is a
 | `Tool/Sig.lean`, `Tool/Parse.lean`, `Tool/Main.lean`, `Tool/Pins.lean` | 5 | **the executable** — `lake exe decide-constraints <file>`. The signature is one fixed value and, deliberately, **not** §3.6's handshake one: §3.1.1 assumes infinitely many free public constants of each sort and §4.1 *spends* them, Proposition 4.5(1) building a resolved system's solution out of them, while the handshake signature has exactly one public constant — so at that signature "resolved" does not mean "satisfiable". `Tool/Sig.lean` adds the countable supply and proves the assumption (`freeConstsInfinite_sig`), which needed one general fact the development did not have: a symbol a theory does not mention is free for it (`freeSyn_of_not_occurs`), which is what the thesis means every time it says "constante libre". The input describes the thesis' own system and the rewrite rules, one item per line. The format packs the thesis' three kinds of variable into the residues of 3, which keeps §4.1's disjointness by construction rather than leaving it to the writer. Two verdicts: *satisfiable*, with the resolved system **and its solution** printed (`sol_of_searchFirst`, `canonSol_spec`), and *not found*, which is about the search's bounds and not about the problem — `Fail` cannot fire at the system asked about, for the reason the `Tool/Encode.lean` row gives, nor anywhere the search branches. Seven of the fifteen examples of `examples/` are pinned at compile time: one `Constrain` and two `Project`s; `Constrain` then `Project`, printing the attacker's use of the frame's own parameter; `Imitate` alone at a public constant; `Constrain`, `Imitate` and two `Project`s, printing the recipe that builds an encryption out of the frame's two parameters; and two **unsatisfiable** systems, which the decision answers *unsatisfiable* — the verdict the bounded search could never give, and the claim `Tool.not_sol_of_decideTool_unsat` makes good: `examples/unsat.txt`, a name the frame never publishes; and `examples/unsat-key.txt`, a ciphertext and its key published and a third name asked for, where `Context-1` learns to decrypt and a third, `examples/declared.txt`, at a signature §3.6 does not have — asymmetric encryption, where `adec` needs a secret key the frame never publishes — and a second `Context-1` would add the same rule again, the phase the thesis' clause (3) prunes at the cut (`policyPrune`), in under three seconds, where the bounded search ran for minutes. And the twelfth is **the thesis' own attack** (`examples/guessing.txt`): the dictionary attack on Handshake as `ex:handshake_guessing` states it — after one session the attacker has seen `m₁ = {N}_k` and `m₂ = {f(N)}_k`, and the question is whether the frame with `k` published is S-equivalent to the frame with a fresh name instead. It is not, and the thesis quotes the known test `f(dec(m₁,x)) = dec(m₂,x)`; **the tool finds that test**, in the `enc`-oriented form `enc(f(dec(w0,w2)),w2) ⋈ w1`, in thirty-nine seconds, using `Context-1` twice. And it says something about the example: with only `dec(enc(x,y),y) → x` the tool finds a *simpler* distinguisher, `enc(dec(w0,w2),w2) ⋈ w0`, which never looks at the reply — re-encrypting a decryption returns the ciphertext exactly when the key is right — so it is `E₀`'s **second** equation that makes that test vacuous and forces the attacker to use the protocol's reply at all. And the eleventh is **§3.6's own protocol** (`examples/handshake.txt`): the two frames the handshake leaves behind — a challenge `enc(n1,n2)`, a reply, and the key, the reply being the protocol's `enc(f(n1),n2)` in one and a random `enc(n3,n2)` in the other — and the tool finds the distinguisher, which is the protocol's own check read as a test on the frame: `enc(f(dec(w0,w2)),w2) ⋈ w1`, decrypt the challenge with the key, apply `f`, encrypt again, compare with the reply. Five of the ten rules get there, `Context-1` making the decryption available; thirty-four seconds. `examples/handshake-nokey.txt` is the same two frames **without** the key, the case the protocol is designed for, and there the tool finds no distinguishing equation. The sixth example is the **Dolev–Yao decryption** (`examples/decrypt.txt`), which is what `Context-1` is for: the frame publishes a ciphertext and its key, the constraint asks for the plaintext, and no rule of the frame has that value while the name's symbol is private — so the attacker has to learn to decrypt. The tool answers it with `X2 ↦ dec(w0,w1)`, the rule `Context-1` adds to the frame used by `Project`, with the key's own constraint met by the second parameter; the decision now answers it by itself, the third component of §4.5's measure dropping at the `Context-1` phase (`Compute/LevelTest.lean`) · **And the executable runs no bounded search any more** (19 October 2026): the S-equivalence verdict is `decideEquiv` — the measure-driven leaf search — and nothing else, so `depth` and `phases` are gone from the verdict path and survive only in `--stats`, which is instrumentation. A negative answer names the leaf the **rules** reached and the test that failed at it: `inclFail?` finds the first failing leaf, `leafFail?` the equation inside it, and `leafFail?_sound` is what lets the message say that equation fails in the other system's frame · **And the leaf test runs inside the search's recursion** (19 October 2026, finding 175): `includeTest` is `List.all` over a strictly built list, so the fuel-free verdict built *every* leaf before testing any — `equiv-decrypt` went to 494 s and `handshake` and `guessing` did not finish in fifteen minutes. `findSys?` (`Compute/Leaves.lean`) takes the test as a parameter and recurses exactly as `leavesSys` does, same measure and same termination proof, returning the first leaf the test fails at with its claim; the two forms agree (`findSys?_eq_none`, `findSys?_eq_some`), so the positive verdict still reads `sol_of_includeTest` through `includeTest_of_includeFind` and the negative one reads the leaf alone (`exists_sol_not_sol_of_leafGood`, which is all any refutation ever used), and the verdict branches on `inclFail?` so each direction's search runs once. Compiled: `equiv-decrypt` 494 s → 0.15 s, `handshake-nokey` 1.3 s → 0.34 s, `handshake` 50 s and `guessing` 126 s, the last two paying for the search's branching and not for its leaves · **And §4.6's first clause is pinned there too** (18 October 2026): both readings — the chapter's at any signature (`Compute.exists_small_sol_of_sol_enum`) and the tool's (`exists_small_sol_of_sol`) — so that neither can quietly acquire a hypothesis; a latent long-line warning in the file, which only a real rebuild emits, went with them · **And the clause with its polynomial given is pinned** (18 October 2026, finding 170): `exists_small_sol_of_sol_poly` names one polynomial in the input's size and no quantity of the measure, which is `prop:resume`(1)'s own form · **And the input declares its own symbols** (19 October 2026, finding 185): a `fun` line in ProVerif's shape — `fun aenc(bitstring, pkey): bitstring.`, the sorts read for shape only since the signature has one, or the short `fun aenc/2`, with `[private]` meaning what it means in ProVerif — and the signature still does not depend on the input. The three fixed function symbols become one constructor `Op.user name ar pub`, so `sig` stays one value and every instance (`Kinds`, `DecidablePred Pub`, the fresh supply, `freeConstsInfinite_sig`) is proved once as before: what the procedure asks of a symbol is that its publicity be *decidable* (`headNotPub`), never that the public symbols be *enumerable*, so there was nothing to parameterise. The declarations are collected before any term is read (`scanDecls`), shared by both sides of the separator as the rules are, and they are what makes an arity mismatch an error instead of a second symbol of the same name (`parseArgs`). **Nothing is predeclared**, §3.6's `enc`, `dec` and `f` included: the two exceptions are the infinite supplies no `fun` line could write down, the names `nm` that `Kinds.nm_infinite` asks for and the free public constants `pc` that are §3.1.1's standing assumption, so a symbol appearing without a declaration is an error rather than a symbol invented on the spot — more likely a typo than an intention. The eight example files that use `enc`/`dec`/`f` and the six `#eval` pins' input strings gained the `fun` lines, and all fifteen answer as before; `examples/declared.txt` and `examples/declared-key.txt` are asymmetric encryption, which §3.6's signature cannot express, the second printing the recipe `adec(w1,w2)` that `Context-1` learned. Carrying the name as a `String` inside the symbol costs nothing measurable: `handshake` 49 s → 48 s, `guessing` 123 s → 119 s · **And confluence is decided** (19 October 2026, findings 187–194): the last hypothesis the tool assumed rather than decided. The route is the thesis' Proposition 2.8 — the subterm property gives termination, so convergence is *local* confluence — and then the critical pair lemma, which the development did not have and which needed positions: `Preliminaires/Position.lean` encodes a position as a **one-hole context** `Ctx1`, which is the shape the congruence closure already has, so `Step.exists_ctx` is an induction with no arithmetic in it. `Preliminaires/Overlap.lean` is the lemma, both directions — `confluent_iff_criticalPairsJoinable` — through the overlap dichotomy `Step.subst_cases` (a step out of `lσ` is a proper overlap or lies inside the substitution, the second case closing unconditionally and in *several* steps, which is why the lemma gives local confluence and not the diamond), the trichotomy assembly, `Joinable.of_mgu` (the idempotent `Mgu` makes joinability at an mgu joinability at every unifier), and the fresh copy of the second rule, whose renaming is a **parameter** so that a test can check one of them. `Compute/Confluence.lean` is the computation: three nested `List.all`s, one `unify` per overlap and a comparison of normal forms — not `convDec`, whose correctness asks confluence and would be circular, but `normalise_normalFormOf`, equal normal forms being a common reduct with nothing assumed. `Tool/Confluence.lean` supplies the freshening the natural-number variables make canonical, a shift above every variable of the first rule. So `confluenceTest` replaces `hconf` in the four verdict contracts, `verdict` reports it (`examples/nonconfluent.txt`: two rules rewriting `g(g(x))` to `g(x)` and to `x`, whose root critical pair is two distinct normal forms), the positive S-equivalence verdict now assumes **nothing at all**, and soundness assumes one thing, the free-symbol condition that no syntactic test can see. Timing unchanged: `handshake` 48 s, `guessing` 120 s · **And the test is complete too** (19 October 2026, finding 195): the negative verdict's message said the rules "are **not** confluent", which soundness does not license — an overclaim caught by reading the message against the theorem it cited. Completeness costs eleven lines: a critical peak is a peak of `Step R`, the renamed rule living in `renClosure R` which rewrites exactly as `R` does (`step_renClosure_iff`), so confluence joins it and a terminating confluent system has unique normal forms (`conv_iff_normalise_eq`, whose own confluence hypothesis is the assumption here and not the conclusion). So `confluenceTest_eq_true_iff` decides confluence and `not_confluent_of_confluenceTest` is what the verdict now cites — and it needs **no** `Freshening.Ok`, `Apart` being what soundness spends to merge the two substitutions while completeness only needs the peak to be a peak · **And the free-symbol condition was never an assumption** (19 October 2026, finding 196): `hRfree`, which earlier findings called the one irreducibly semantic hypothesis, is `procedure.tex:71–80`'s standing convention — stated there **without loss of generality**, « on peut supposer que les règles de `ℛ` ne contiennent aucun symbole libre dans E », citing interreduction — and `Preliminaires/NoFreeSymbols.lean` already held the proposition that discharges it: **Proposition 2.7**, the rules of a *canonical* system contain no free symbol (`not_occurs_of_canonical`). `Canonical` is `Convergent ∧ Interreduced`, and both halves are now decidable: convergence by `confluentTest`, interreducedness by Definition 2.1 read as a check (`interreducedTest`, whose one subtlety is that `R \ {p}` removes *every* copy of `p`, so the list to normalise against is `R.filter (· ≠ p)` and not `R.erase p`). So `noFree_of_tests` derives the condition from two `Bool`s, six statements lose `hRfree`, and **all four verdict contracts ask nothing but decidable tests** — `sol_of_decideTool` reading `confluenceTest → noPcTest → interreducedTest → decideTool = found Λ → ∃ θ, Sol`. `examples/nonconfluent.txt` moved with it: its two rules shared a left-hand side, which the interreducedness check catches first, so it is now `f(f(x0,x1),x2) → x0` with `f(x3,f(x4,x5)) → x5`, interreduced and not confluent · **And the hypothesis accounting is closed** (19 October 2026, finding 186): the last *decidable* hypothesis becomes its decision, six statements taking `noPcTest R₀ = true` and spending it through `noPc_of_test` instead of asking the chapter's quantified statement (`sol_of_searchFirst`, `sol_of_decideTool`, `small_sol_of_decideTool`, `exists_small_sol_of_sol`, `exists_small_sol_of_sol_poly`, `small_sol_of_leafGood`), the machinery moving to `Tool/Sig.lean` beside `freeConstsInfinite_sig`, the one theorem that spends it. It is explicit where `hwf` and `hsub` are strict-implicit, because those two are arguments of `decideTool` and so unify from the conclusion while `noPcTest` would not. So three of the chapter's conditions on `ℛ` are **decided** (well-formedness, the subterm property, the public constants), three are **not asked** (termination by Proposition 2.8, and the two shape conditions by finding 184), and exactly two are **assumed**: `Confluent ℛ`, which `not_sol_of_decideTool_unsat` and `sEquiv_of_decideEquiv` ask and nothing else — decidable in principle, local confluence sufficing by `Preliminaires/SubtermConvergent.lean` and joinability already decided by `normalise`/`convDec`, but positions and the critical pair lemma are not in this development and the thesis never states them — and the free-symbol condition, which soundness asks and which quantifies over the theory, so no syntactic test can see it. The satisfiable verdict names both in its message |
 | `Tool/Witness.lean` | 5 | **§4.1.1's construction as data, and the solution printed**. `exists_freshConsts` yields a `Nonempty`, and a witness cannot be printed from a `Nonempty`, so the fifteen fields of `FreshConsts` are built at the tool's signature (`freshConsts`). Three things make it short: the constants are `pc (bound + rep x)` with `bound` above every public constant the system and the theory mention, so freshness, non-occurrence and freeness are **one inequality** (`lt_bound_of_xOccursOp`, `lt_bound_of_mem_rules`, and `free_of_replaced`/`notIn_of_replaced`/`arity_of_replaced` over it); `rep` **reads the pairing off the system** rather than choosing constants and then matching them, so `paired` holds by construction; and the two inverses are `backOf` of two partial maps on indices, which is where finding 137 lives — `rep` collapses a constraint's `X` and the `x` it deduces onto one constant, so `invFo` sends it back to `x` and `invSo` to `X`. What the construction asks of the system is the **separation of the two kinds**, read where it needs it, and all three conditions are finite, so the tool *decides* them (`kindsTest`, over `xValVarsFinset` and the new `xSoVarsFinset`) instead of assuming them. With the markers gone from `lv₀` and `rc₀` the assignment then computes: `canonSol` is Proposition 4.5(1)'s solution as data and `canonSol_spec` is `xSatBy_canonFrom` at this signature, so the verdict prints a solution and not merely the system it was read off · **The kinds test is a theorem at every well-formed, pre-resolved system whose kinds are separated** (`kindsTest_of_wf`): the scans `dedOf` and `soOf` find what they look for because a well-formed system binds each variable once (`ded_unique`) and a pre-resolved one asks for each variable once (`covered_unique`); so a leaf of the equivalence search never fails it (`Tool/Include.lean`, `kindsTest_leaf`), and the second mode has no inconclusive answer left |
 | `Tool/Encode.lean` | 5 | **the input is the thesis' own system, and that is what the verdict is about**. A file is `Σ = Φ; 𝒞` — a frame (`pub w <value>`), constraints (`ded x`), equalities and disequalities, which are chapter 3's four items — and the procedure runs on the **encoding** `ofCSystemW W Σ`. The tool chooses `W`, §4.1 asking only that the second-order names be fresh for the system and distinct, and both hold by construction: the name of `x` is `x` shifted above every index the system mentions (`Wof`, `wfresh_Wof`), with the shift one more than a multiple of three so that the printer writes them `X…`. What a positive answer then means is `sol_of_searchFirst`: **the system the user wrote has a solution**, in chapter 3's sense, by `sol_of_resolved_stdStarW`; what it rests on is named there — the rewrite rules' own conditions, which when this was written no tool could check and which are all decided since finding 196, and `SysWF`, which is syntactic and which `sysWFTest` **decides** (an item binds a new variable and mentions only ones an earlier constraint asks for, read along the list as the inductive is stated). And one verdict disappears with the change, which is a fact about the question rather than the code: a chapter-3 constraint asks for a *variable*, so `Fail`'s premise — a private head with no rule meeting it — cannot hold at the system asked about; it becomes available only once `Constrain` has instantiated a value, and there one failing branch is not an answer until the search is complete. Nor is `Fail` a **pruning** rule, which is where this development first put it: the search's one chance to prune is where a phase starts, and a system there is pre-resolved, which already rules the rule out (finding 138). **And the claim the other way round is stated at the same signature and about the same function**: `exists_searchFirst_of_sol` says that a system with a solution is one `searchFirst?` finds a resolved system from, at some depth and number of phases — resting, besides the chapter's own hypotheses on `ℛ`, on exactly one assumption: that a standard derivation to a resolved system can be replaced by one the enumerators make. All ten rules' coverings are theorems; that assumption carries the record order of finding 140. It needed the bridge soundness already crosses, read backwards: `stdReach` is what the statements are about and `stdFind?` is what runs, so each `Find` function answering `none` has to say that nothing it reached passes the test (`discardFind?_eq_none`, `phaseFind?_eq_none`, `stdFind?_eq_none`, composing into `searchFirst?_isSome`) |
-| `Tool/Equiv.lean` | 5 | **the second question: S-equivalence**. A file with two systems, separated by a line of dashes, asks Proposition 4.5(2)'s question instead of satisfiability: the procedure collects from the first system a set `Ψ` of visible equations between recipes, equations that hold in its own frame, and inclusion fails exactly when one of them fails in the second's. So the mode closes each equation off with the canonical solution — which keeps a parameter and gives everything else a public constant, leaving a recipe over the other frame's own parameters — evaluates both sides there (`xEval`) and compares normal forms. A positive answer carries a **witness** and is a refutation by `exists_xSol_not_sol_of_eqn`, the criterion's forward half: the equation's failing side is the oracle's business (`equivTest?_sound`), its holding side Proposition 4.5(1)'s. **Two facts about the criterion came out of writing it.** `searchFind?` returns the *first* resolved system, and a system with no constraints is resolved as it stands, so on a pair of frames the mode saw no equations at all — `Discard` and `Relate` are what collect them, so the scan is over every system the search reaches (the forward half reads its equation off *a* system a standard derivation reaches, so any will do). And the test §4.6 appends is not decoration but what gives the procedure anything to do at a pair of frames, so the mode appends it — and what it appends really is Definition 4.7's form (a) (`xStdA_withTest`), the fresh supply giving the four names pairwise distinct and outside the system's variables in one step, which are exactly the conditions the criterion asks of the test pair. `examples/equiv.txt` then answers *not included*, witnessed by `w0 ⋈ w1` evaluating to `n1 ≠ n2` — static equivalence's textbook distinction — and `examples/equiv-same.txt` finds none. What is owed is the rest of the bridge to the criterion's conclusion (its forward half has twenty-one hypotheses; the system's being standard *at the reached system* needs the preservation the thesis states and the development does not yet prove) and the backward half, whose three remaining hypotheses the negative verdict names rather than hides |
+| `Tool/Equiv.lean` | 5 | **the second question: S-equivalence**. A file with two systems, separated by a line of dashes, asks Proposition 4.5(2)'s question instead of satisfiability: the procedure collects from the first system a set `Ψ` of visible equations between recipes, equations that hold in its own frame, and inclusion fails exactly when one of them fails in the second's. So the mode closes each equation off with the canonical solution — which keeps a parameter and gives everything else a public constant, leaving a recipe over the other frame's own parameters — evaluates both sides there (`xEval`) and compares normal forms. A positive answer carries a **witness** and is a refutation by `exists_xSol_not_sol_of_eqn`, the criterion's forward half: the equation's failing side is the oracle's business (`equivTest?_sound`), its holding side Proposition 4.5(1)'s. **Two facts about the criterion came out of writing it.** `searchFind?` returns the *first* resolved system, and a system with no constraints is resolved as it stands, so on a pair of frames the mode saw no equations at all — `Discard` and `Relate` are what collect them, so the procedure is over every system the search reaches (the forward half reads its equation off *a* system a standard derivation reaches, so any will do). And the test §4.6 appends is not decoration but what gives the procedure anything to do at a pair of frames, so the mode appends it — and what it appends really is Definition 4.7's form (a) (`xStdA_withTest`), the fresh supply giving the four names pairwise distinct and outside the system's variables in one step, which are exactly the conditions the criterion asks of the test pair. `examples/equiv.txt` then answers *not included*, witnessed by `w0 ⋈ w1` evaluating to `n1 ≠ n2` — static equivalence's textbook distinction — and `examples/equiv-same.txt` finds none. What is owed is the rest of the bridge to the criterion's conclusion (its forward half has twenty-one hypotheses; the system's being standard *at the reached system* needs the preservation the thesis states and the development does not yet prove) and the backward half, whose three remaining hypotheses the negative verdict names rather than hides |
 | `Tool/Alpha.lean` | 7 | **α-variants, computed.** The development proves fresh variants exist (`exists_alpha_list`); at the tool's signature a variable is a number, and the renaming of one equation is an **involution** swapping its binders, listed without repetition, with a block of consecutive numbers above everything in play (`swapBlock`, `swapBlock_swapBlock`). Being its own inverse makes it a `RenInv` pair with itself, fixing every number below the base that is not a binder makes it fix the equation's free variables (`alphaEqn_alphaEqnAt`), and a list of equations is renamed with the base moved past each block (`alphaListFrom`), so distinct equations get disjoint binders (`alphaListFrom_pairwise`) — the pairwise condition `xSysWF_append_eqns` asks. |
 | `Tool/Include.lean` | 7 | **the second mode's positive verdict: inclusion** (layer 7c). The leaf the verdict tests is the search's leaf stripped of its equations, with them and the pending ones appended back under its record substitution, α-renamed above both systems (`leafSys`); three things are decided there — §4.1's kinds (`kindsTest`), that the canonical solution with constants new in the other system too, read as a solution of the other system (`csRead`), solves it (`solTest?`, chapter 3's `Sol` decided clause by clause), and that every equation holds under it in that system's frame (`holdsTest?`) — and `includeTest?` asks it of every leaf of `leavesSys`. **`sol_of_includeTest`**: a positive answer is the inclusion of the first system with Definition 4.7's test appended in the second with the test appended, for every solution, under the one hypothesis on `ℛ` the tool does not decide (confluence, termination following from the subterm property, and the two conditions on the rules' shape with it — finding 184) and four finite conditions the tool tests (both systems well formed, the rules with the subterm property, the two systems of the same **shape** — the same parameters and constraints in the same order, `shapeTest` — and positive). The proof chains `exists_resolved_enum`, `exists_leaf_carry`, `CarryAt.strip`, `CarryAt.toLeaf` and `sol_csRead_of_test`, discharging the backward half's hypotheses: the legality of the carried recipes at the other system's constraints follows from the common shape through the positions a derivation keeps (`exists_dec_of_csShape`, `xKeepsSo_of_derivation`, `recipeIn_of_xSoAt`); the binders' freshness and their absence from the frame from the renaming's base, the frame's variables being the system's, the recipes' or the variable itself (`fo_vars_cases`); the constants' freshness for the other system from the bound taking that system's symbols (`bound Γ E X`). The theorem states inclusion **at the tool's test pair**, and one fresh pair is all S-equivalence asks (`sEquivAt_of_cEquiv_sTest`, the argument of chapter 3's `sEquivAt_iff` read at a pair of the caller's choosing): the test passed both ways is **S-equivalence** in chapter 3's sense (`sEquiv_of_includeTest`), which is what the tool now answers on `equiv-same.txt` and `handshake-nokey.txt`. |
 | `Tool/Refute.lean` | 7 | **the second mode's negative verdict at a leaf** (layer 7d). A negative answer of the leaf test is a refutation of the inclusion — a solution of the first system with the test appended that does not solve the second with it (`exists_sol_not_sol_of_leafIncl_false`, `exists_sol_not_sol_of_includeTest`), so the two systems are not S-equivalent (`not_sEquiv_of_includeTest`). Both refutations start from the **soundness of the procedure read at the tool's leaf**: the canonical solution of the tested system solves the leaf's strip (`canonSol_spec`, the appended equations costing nothing: `xSatBy_of_append_eqns`), hence the leaf (`xSatBy_of_xCore`), hence — Proposition 4.12's invariant carried back along the derivation, `XReach.sound` — the encoding of the first system, and read at the constraints' own names it is a chapter-3 solution of that system (`sol_csRead_canonSol`). When the solution test fails, that solution is the witness as it stands. When one of the **leaf's own** equations fails, the witness re-points the test pair to the equation's two sides under the canonical solution: they compute the same value in the first system's frame because every equation a derivation collects is `Φ₀`-correct (`XReach.phiOk`), read at the canonical solution patched to the renamed binders (`xSatBy_patch`, the binders occurring in no constraint, record or rule), and different values in the second's, which is what the test said. When a *pending* equation fails (`leafOwn` and `leafPend` tell the two apart), the equation is not the leaf's but its pruned twin's: the leaf's claim names the node the phase was pruned at and the twin (`PendTwin`), the canonical solution is a weak solution of that node (`xStdStar_sound`) and, the twin's extra records given the values they record, of the twin (`exists_weak_of_subN`, `Procedure/Twin.lean`), where `XReach.phiOk` makes the equation `Φ₀`-correct; those records bind only names the supply minted, which lie above the input's variables (`minted_not_mem_encoded`), so the input's frame reads the leaf's values (`exists_sol_not_sol_of_holdsPend_false`). So there is no inconclusive answer: the oracle is total and the kinds test is a theorem at every leaf (`kindsTest_leaf`). **`decideEquiv`** is the inclusion test both ways, a `Bool`, with `sEquiv_of_decideEquiv` and `not_sEquiv_of_decideEquiv`: S-equivalence as a decision. |
@@ -11445,15 +11446,15 @@ side condition: there is nothing to check and nothing to preserve.
 What the first file establishes, all proved:
 
 * `flatten`, `ofSystem`, `allDone`, and `Saturated s := s.work = []` with its decidability — so
-  **"saturated for the pre-resolution rules" is structural**, and a phase is "scan until the middle
+  **"saturated for the pre-resolution rules" is structural**, and a phase is "run until the middle
   segment empties" rather than a condition imposed on derivations from outside;
-* the two moves of the scan, `push` (take the next unreached item in hand) and `retire` (put a
+* the two moves of the procedure, `push` (take the next unreached item in hand) and `retire` (put a
   worked item behind the frontier), with `flatten_push` and `flatten_retire`: **moving a frontier
   does not change the system**, which is what makes the segmentation bookkeeping and not content;
-* `push_isSome_iff` and `retire_isSome_iff`, so the scan's two moves are available exactly while
-  there is something to do;
-* and the property the whole design rests on, `dedLevel_flatten_of_mem_done`: **a constraint behind
-  the frontier has the arity `done` gives it**, whatever is scanned later. This came nearly free —
+* `push_isSome_iff` and `retire_isSome_iff`, so the procedure's two moves are available exactly
+  while there is something to do;
+* and the property the whole design rests on, `dedLevel_flatten_of_mem_seen`: **a constraint behind
+  the frontier has the arity `seen` gives it**, whatever is scanned later. This came nearly free —
   `nPars_append` is already `@[simp]` and `dedLevel_append_of_mem` (`Procedure/Covering.lean:543`)
   is already proved — which is the measurement that says the design is affordable: the arity
   readings were *already* local to the prefix, and the frontier only names where the prefix ends.
@@ -11465,22 +11466,21 @@ is the chapter's own arity discipline — a constraint of arity `k` is met only 
 first `k` parameters.
 
 > **Corrected in `8db5fb4`.** This paragraph originally read "the rules already never read ahead of
-> the scan … **not one** side condition scoped to the suffix `Γ₂`", and inferred that a constraint
-> can only be met "by a rule standing before it". That is **false**: the arity discipline bounds the
-> *recipe*, not the rule's **position**. `Project`'s own `hrule` is
-> `XRule (Γ₁ ++ ded X _ :: Γ₂) M t` — the whole system — and so are `Fail`'s `hnorule`, `Discard`'s
-> `hded` and the two `Context` rules' `hrules`. Recounted, the premises mentioning a suffix are 1
-> for `Imitate`, 4 for `Project`, 1 for `Fail`, 3 for `Constrain`, 8 each for `Context-1` and
-> `Context-2`, 2 for `Discard`. Most are freshness or well-formedness of the result; the `XRule` and
-> `XDed` ones are a genuine search over the whole system. §3i has the corrected account and what it
-> costs.
+> the procedure … **not one** side condition scoped to the suffix `Γ₂`", and inferred that a
+constraint > can only be met "by a rule standing before it". That is **false**: the arity discipline
+bounds the > *recipe*, not the rule's **position**. `Project`'s own `hrule` is > `XRule (Γ₁ ++ ded X
+_ :: Γ₂) M t` — the whole system — and so are `Fail`'s `hnorule`, `Discard`'s > `hded` and the two
+`Context` rules' `hrules`. Recounted, the premises mentioning a suffix are 1 > for `Imitate`, 4 for
+`Project`, 1 for `Fail`, 3 for `Constrain`, 8 each for `Context-1` and > `Context-2`, 2 for
+`Discard`. Most are freshness or well-formedness of the result; the `XRule` and > `XDed` ones are a
+genuine search over the whole system. §3i has the corrected account and what it > costs.
 
-So `Γ₁` *is* the `done` segment at the point of a step, and the triplet turns an existential into a
-field. What the scan needs beyond that is that the prefix's verdicts survive the frontier moving,
-which is `xRecipeOpen_flatten_of_done` and `xRecipeOpen_flatten_of_work`.
+So `Γ₁` *is* the `seen` segment at the point of a step, and the triplet turns an existential into a
+field. What the procedure needs beyond that is that the prefix's verdicts survive the frontier
+moving, which is `xRecipeOpen_flatten_of_seen` and `xRecipeOpen_flatten_of_fresh`.
 
 What remains: the rules restricted per segment, `Discard` folded into a `Context-1` variant, and the
-theorem that a scan's phases are the chapter's phases. Those touch `Procedure/`'s 57k lines, and
+theorem that a run's phases are the chapter's phases. Those touch `Procedure/`'s 57k lines, and
 nothing above commits to them — `XSeg` is beside the flat `XSystem`, not in place of it, so the
 design can be tried at the examples before anything is migrated.
 
@@ -11491,12 +11491,12 @@ considered at most once.** That fixes what the segments are.
 
 | segment | holds | property |
 |---|---|---|
-| `done` | parameters, frame rules, equations, normality conditions, records, and **resolved** constraints | no pre-resolution rule has its principal item here; arities here are fixed (`dedLevel_flatten_of_mem_done`) |
-| `work` | a **stack** of unresolved `ded` constraints, head first | fed by `push` from `todo`, by `Imitate` (the arguments it creates), and by the main rules (`Relate`'s constraint, `Context`'s block) |
+| `seen` | parameters, frame rules, equations, normality conditions, records, and **resolved** constraints | no pre-resolution rule has its principal item here; arities here are fixed (`dedLevel_flatten_of_mem_seen`) |
+| `fresh` | a **stack** of unresolved `ded` constraints, head first | fed by `push` from `todo`, by `Imitate` (the arguments it creates), and by the main rules (`Relate`'s constraint, `Context`'s block) |
 | `todo` | the items the phase has not examined | read only by `push` |
 
-**The determinism is in one choice**: the principal item is `work`'s **head**, not "somewhere in
-`work`". Branching in a pre-resolution run has two independent sources today — *which item* to act
+**The determinism is in one choice**: the principal item is `fresh`'s **head**, not "somewhere in
+`fresh`". Branching in a pre-resolution run has two independent sources today — *which item* to act
 on, and *which rule instance* to apply to it — and fixing the item to the head removes the first
 entirely. What is left is the genuine non-determinism the enumerators are for: which frame rule to
 `Project` with, which public symbol to `Imitate`.
@@ -11517,13 +11517,13 @@ them collecting every reachable pre-resolved system, and nothing deduplicates. O
 branching `PLAN-TOOL.md` measures as 1, 55, 8560 on `examples/equiv-decrypt.txt`.
 
 **And `Coalesce` falls out one-directional**, which is what the earlier design question was stuck on.
-Its principal item is `work`'s head, `X₂ ▷? x`; its partner is a resolved constraint in `done` with
+Its principal item is `fresh`'s head, `X₂ ▷? x`; its partner is a resolved constraint in `seen` with
 the same value. "Keep the one that comes first" becomes structural — which is what
 `Procedure/Extended.lean`'s `coalesce` docstring already says it intends — and the symmetric
 two-constraints-anywhere form, with its duplicate consideration of the pair in both orders, goes.
 
 **The caveat, which is the next thing to measure.** All of this is within a phase. `Narrowing`
-substitutes throughout the system and `Context-1` inserts a block at a chosen position, so `done` is
+substitutes throughout the system and `Context-1` inserts a block at a chosen position, so `seen` is
 **not** permanent across phases: after a main rule, items behind the frontier may need re-examining.
 Whether the frontier survives each main rule — and so whether "at most once" is a per-phase or a
 global property — is what to settle before the segmented rules are written.
@@ -11532,10 +11532,10 @@ global property — is what to settle before the segmented rules are written.
 
 **One design question the measurement raises, to settle before writing the rules.** `Coalesce` is
 stated over *three* sub-lists, `Γ₁ ++ ded X₁ t :: Γ₂ ++ ded X₂ t :: Γ₃`: it relates two constraints.
-If both had to lie in `work`, the segmented rule would be *incomplete*, because one of the pair may
-already be behind the frontier — `done` holding pre-resolved constraints does not stop a later one
-from coalescing with an earlier one. So the discipline cannot be "the rule reads `work` only". It is:
-the item a rule **consumes or rewrites** lies in `work` (for `Discard`, in `done`), while the data it
+If both had to lie in `fresh`, the segmented rule would be *incomplete*, because one of the pair may
+already be behind the frontier — `seen` holding pre-resolved constraints does not stop a later one
+from coalescing with an earlier one. So the discipline cannot be "the rule reads `fresh` only". It is:
+the item a rule **consumes or rewrites** lies in `fresh` (for `Discard`, in `seen`), while the data it
 **reads** may lie anywhere at or before the frontier. That is exactly the prefix-scoping the
 measurement found, and it is the form the segmented rules should take.
 
@@ -11666,29 +11666,29 @@ premise at all: `XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t`, `XRecipeOpen Γ₁ N` a
 positive conditions. It is `Discard` that carries the burden of its own soundness here, by
 exhibiting the replacement recipe rather than by asserting an absence.
 
-**The design consequence.** The scan **rewinds**, it does not reset. `Procedure/Segments.lean` now
-carries `rewind k`, with `flatten_rewind` (the system is unchanged), `rewind_length_seen` (a rewind
-reaching no further than the frontier is no rewind) and `saturated_rewind_iff` (rewinding is exactly
-what reopens a phase). How far a `Narrowing` rewinds is bounded by `eq_of_synReplaces`
+**The design consequence.** The procedure **rewinds**, it does not reset. `Procedure/Segments.lean`
+now carries `rewind k`, with `flatten_rewind` (the system is unchanged), `rewind_length_seen` (a
+rewind reaching no further than the frontier is no rewind) and `saturated_rewind_iff` (rewinding is
+exactly what reopens a phase). How far a `Narrowing` rewinds is bounded by `eq_of_synReplaces`
 (`Procedure/Invariant.lean:544`), "a syntactic replacement that finds nothing changes nothing": the
-rewind goes to the first item of `seen` whose value contains the redex, and to nowhere at all when no
-item of `seen` does. `XItem.Narrows` is a `List.Forall₂`, so it preserves length and position and the
-segmentation survives it pointwise.
+rewind goes to the first item of `seen` whose value contains the redex, and to nowhere at all when
+no item of `seen` does. `XItem.Narrows` is a `List.Forall₂`, so it preserves length and position and
+the segmentation survives it pointwise.
 
 The segments are accordingly renamed `seen | fresh | todo` — `done` claimed a permanence the design
 does not have and does not need.
 
 What is still owed: the rules restricted to the segments, with `Coalesce` one-directional (principal
 item the head of `fresh`, partner a resolved constraint in `seen`); the rewind target computed per
-main rule; and the theorem that a scan's phases are the chapter's.
+main rule; and the theorem that a run's phases are the chapter's.
 
 ### 3d · Pre-resolution is segment-local; the freshness bridge is what is owed
 
 The newness criterion of 3c says the frontier is sound. The next question is which rules move it.
 For the four pre-resolution rules the answer is *none of them*, and the reason is uniform: each of
 `Coalesce`, `Imitate` and `Project` resolves one constraint and records a recipe for its variable,
-leaving behind `oneSubst X M`. If the constraint resolved is the one the scan has in hand, `X` is a
-variable the middle segment introduces, so the substitution fixes `seen` pointwise.
+leaving behind `oneSubst X M`. If the constraint resolved is the one the procedure has in hand, `X`
+is a variable the middle segment introduces, so the substitution fixes `seen` pointwise.
 
 `Procedure/Segments.lean` now carries this as `substSoFresh`, with `flatten_substSoFresh` (the
 flattened system is the substituted one, the frontier unmoved), `flatten_substSoFresh_oneSubst` (the
@@ -11727,7 +11727,7 @@ callers want it and both take it as a hypothesis, which is the weaker and more h
 
 Still owed on item 3, in order: the rules restated on `XSeg` with `Coalesce` one-directional
 (principal item the head of `fresh`, partner a resolved constraint in `seen`); the rewind target
-computed per main rule, bounded by `eq_of_synReplaces`; and the theorem that a scan's phases are the
+computed per main rule, bounded by `eq_of_synReplaces`; and the theorem that a run's phases are the
 chapter's.
 
 ### 3e · The n! collapses: measured, pinned, and sound
@@ -11755,31 +11755,31 @@ Pinned in `Tool/SegPins.lean` on `indep n`, the system that isolates the effect:
 each known to be a distinct name, and `n` constraints asking for those names, pairwise independent
 and each met by exactly one environment rule, so there is nothing to decide except an order.
 
-| `n` | `preSteps` options | `segPreSteps` options | `preSat` leaves | distinct among them | scan leaves |
+| `n` | `preSteps` options | `segPreSteps` options | `preSat` leaves | distinct among them | run leaves |
 |---|---|---|---|---|---|
 | 2 | 2 | **1** | 2 | 1 | **1** |
 | 3 | 3 | **1** | 6 | 1 | **1** |
 | 4 | 4 | **1** | 24 | 1 | **1** |
 | 5 | 5 | **1** | 120 | 1 | **1** |
 
-The branching factor is 1 at *every* step of the scan, not only the first, so the `n!` — the product
-of the `n` factors the full enumerator offers — becomes `1`.
+The branching factor is 1 at *every* step of the procedure, not only the first, so the `n!` — the
+product of the `n` factors the full enumerator offers — becomes `1`.
 
 Two further families were pinned, because `indep n` alone proves only that identical leaves
 collapse — which could also be achieved by pruning something that matters.
 
 * **`dup n`**, `n` constraints on the **same** term, so `Coalesce` applies to every pair and
   `Project` to every one. This is the worse case for the two position loops: **3, 18 and 180**
-  leaves for `n = 2, 3, 4`, every one of them the same system. The scan returns **one**.
+  leaves for `n = 2, 3, 4`, every one of them the same system. The procedure returns **one**.
 * **`ambig k`**, one constraint and `k` environment rules that each meet it. Here the `k` leaves
-  differ in `σ`, so this is branching the problem really has, and the scan **keeps all `k`** —
+  differ in `σ`, so this is branching the problem really has, and the procedure **keeps all `k`** —
   `(1,1,1,1)`, `(2,2,2,2)`, `(3,3,3,3)`.
 
-`segCompare` checks **both inclusions**, so each pin asserts that the scan reaches, up to
+`segCompare` checks **both inclusions**, so each pin asserts that the procedure reaches, up to
 `showSystem`, exactly the distinct pre-resolved systems the full search reaches, and that every leaf
 it returns passes `preResolvedTest`. Across the three families that holds everywhere.
 
-**Still not claimed:** that the restriction is *complete* as a theorem — that some scan reaches
+**Still not claimed:** that the restriction is *complete* as a theorem — that some run reaches
 every pre-resolved system the full search reaches, for every system. The pins are evidence, not
 proof, and the proof is where `XSeg.rewind` will be needed, since a main rule can put an item back
 in hand. Note also what shape the theorem will have to take: `preSat`'s surplus leaves are equal
@@ -11815,16 +11815,16 @@ constraint whose value is an application containing variables is what a **main r
 not what an input can write. That is the same fact as §3e's observation that all sixteen examples
 have `preSat = 1/1`, seen from the other side, and it is why these families have to be synthetic.
 
-| `n` | full search, distinct leaves | scan leaves | solutions, full | solutions, scan |
+| `n` | full search, distinct leaves | run leaves | solutions, full | solutions, run |
 |---|---|---|---|---|
 | 2 | 6 | 4 | 4 | 4 |
 | 3 | 24 | 8 | 8 | 8 |
 | 4 | 120 | 16 | 16 | 16 |
 
-**The scan reaches strictly fewer systems**, and bookkeeping does not close the gap. Measured
+**The procedure reaches strictly fewer systems**, and bookkeeping does not close the gap. Measured
 outside the build, on the leaf sets dumped and normalised:
 
-| normalisation | full, `n=3` | scan | `full ⊆ scan` |
+| normalisation | full, `n=3` | run | `full ⊆ run` |
 |---|---|---|---|
 | none | 24 | 8 | no |
 | canonical renaming of the invented variables | 17 | 8 | no |
@@ -11837,31 +11837,31 @@ hypothesis tempting; at `n = 3` nothing does. What differs besides renaming and 
 syntactic option is not merely inconvenient, it is false.
 
 **The solutions agree exactly.** `2ⁿ` of them — one per constraint's two independent ways — reached
-by the full search and by the scan alike, compared at the original variables so that the names a
-rule invented cannot confound it. So:
+by the full search and by the procedure alike, compared at the original variables so that the names
+a rule invented cannot confound it. So:
 
 > completeness of the restriction is **semantic**: every leaf the full search reaches has the same
-> solutions as some leaf the scan reaches.
+> solutions as some leaf the procedure reaches.
 
 Which is the form §4.1's criterion needs anyway, since it reads the solutions and not the list.
 
-And the counts say more than that the scan is smaller: its leaves number exactly `2ⁿ`, the number of
-solutions, where the full search's distinct leaves number `(n+1)!`. **The scan explores one system
-per answer.** That is the strongest statement this measurement supports and it is what the proof
-should aim at.
+And the counts say more than that the procedure is smaller: its leaves number exactly `2ⁿ`, the
+number of solutions, where the full search's distinct leaves number `(n+1)!`. **The procedure
+explores one system per answer.** That is the strongest statement this measurement supports and it
+is what the proof should aim at.
 
-Pinned as `segSolCompare` in `Tool/SegPins.lean`, whose last two columns assert that the scan's
+Pinned as `segSolCompare` in `Tool/SegPins.lean`, whose last two columns assert that the procedure's
 leaves are among the full search's and that the two solution sets coincide.
 
 Still owed on item 3: that semantic completeness as a **theorem**; the rewind target computed per
-main rule, bounded by `eq_of_synReplaces`; and the theorem that a scan's phases are the chapter's.
+main rule, bounded by `eq_of_synReplaces`; and the theorem that a run's phases are the chapter's.
 
 ### 3g · How far a main rule rewinds, and `Coalesce` with one position
 
 Two of the three things §3f still owed are now in `Procedure/Segments.lean`.
 
 **The rewind is bounded.** `Narrowing` is the rule that reaches everywhere, and the question was
-whether it throws the scan away. It does not. `XItem.narrowSubterms` collects the subterms a
+whether it throws the procedure away. It does not. `XItem.narrowSubterms` collects the subterms a
 narrowing can reach inside an item — deliberately *not* all of its values, since five of the nine
 kinds `XItem.Narrows` leaves alone by its own constructors, and `norm` is one of those five and
 carries a value. `XItem.Narrows.eq_of_free` lifts `eq_of_synReplaces` ("a syntactic replacement that
@@ -11876,11 +11876,12 @@ segmentation carries over by position and `rewind` is not needed at all.
 it, `ded X₂ t` — and `Compute.stepCoalesce` accordingly carries two `splits` loops, which §3a
 measured the cost of. Segmented, the constraint resolved is the one **in hand** and the partner is a
 constraint **behind the frontier**, which is the only place a constraint on the same term can
-already stand, the scan having worked over everything there. `coalesceFrom` and `coalesceTo` are the
-two states, `seen_coalesceTo` says the frontier does not move, and `xStep_coalesceSeg` says this is
-no new rule: the one-directional step on a segmentation is, after flattening, exactly a step of
-`XStep.coalesce`. Its hypotheses are the rule's own plus the freshness `not_mem_xVars_of_ded_later`
-supplies — which is §3d's bridge being used for the first time, as predicted there.
+already stand, the procedure having worked over everything there. `coalesceFrom` and `coalesceTo`
+are the two states, `seen_coalesceTo` says the frontier does not move, and `xStep_coalesceSeg` says
+this is no new rule: the one-directional step on a segmentation is, after flattening, exactly a step
+of `XStep.coalesce`. Its hypotheses are the rule's own plus the freshness
+`not_mem_xVars_of_ded_later` supplies — which is §3d's bridge being used for the first time, as
+predicted there.
 
 One structural note, since it cost a build: the `/-! ## … -/` heading that §4.1's prefix material
 sits under is **inside** `namespace XSeg`, so declarations meant for `Procedure` have to go after
@@ -11888,8 +11889,8 @@ sits under is **inside** `namespace XSeg`, so declarations meant for `Procedure`
 wanted only where `XStep` appears.
 
 Still owed on item 3: semantic completeness as a **theorem** (§3f fixed its statement); `Imitate`
-and `Project` in one-position form, as `Coalesce` now is; and the theorem that a scan's phases are
-the chapter's, which wants the scan as a *relation* on `XSeg` and not only the enumerator
+and `Project` in one-position form, as `Coalesce` now is; and the theorem that a run's phases are
+the chapter's, which wants the procedure as a *relation* on `XSeg` and not only the enumerator
 `segPreSteps`.
 
 ### 3h · `Project` rewinds after all, and the text is now downstream
@@ -11920,7 +11921,7 @@ the step is `substFoFresh`, with `seen_substFoFresh`, `saturated_substFoFresh_if
 
 What this costs the design: nothing structural, but the slogan has to be *the frontier moves only
 when a step's **unifier or redex** reaches behind it*, and three of the five rules that produce a
-system can never do so. It also says which rule to watch when the scan is built: `Project`, not
+system can never do so. It also says which rule to watch when the procedure is built: `Project`, not
 `Narrowing`, is the common case.
 
 **And the ground has shifted.** The user has authorised the algorithm to **diverge from the thesis'
@@ -11937,25 +11938,25 @@ rewrite. So far:
 |---|---|
 | the priority order is two levels, not ten relations | applied to the text (`e60f9d0`) |
 | clause (3) is localised; `Φ`'s creation order `<_Φ` is gone | applied to the text (`c28e659`) |
-| the system carries the scan's position: `seen \| fresh \| todo` | in Lean, not in the text |
+| the system carries the procedure's position: `seen \| fresh \| todo` | in Lean, not in the text |
 | `Coalesce` has one position, the partner searched for behind the frontier | in Lean (`c1036cc`), not in the text |
 | a rule instance must read something new; saturation is `fresh = []` | in Lean, not in the text |
 
-Still owed: `Imitate` and `Project` in one-position form; the scan as a **relation** on `XSeg`, which
-the phases theorem needs; and semantic completeness.
+Still owed: `Imitate` and `Project` in one-position form; the procedure as a **relation** on `XSeg`,
+which the phases theorem needs; and semantic completeness.
 
-### 3i · What the scan can localise, and the one thing it cannot
+### 3i · What the procedure can localise, and the one thing it cannot
 
 A second correction, and this one has a design consequence rather than only a bookkeeping one.
 
 §3b counted eleven prefix-scoped side conditions, found none scoped to the suffix, and concluded
-that "the rules never read ahead of the scan" — adding that a constraint of arity `k` can only be
-met "by a rule standing before it". The count was of the wrong thing. The arity discipline bounds
-the **recipe**, not the rule's **position**: `Project`'s `hrule` is
-`XRule (Γ₁ ++ ded X _ :: Γ₂) M t`, on the whole system, and a rule standing *after* the constraint
-may perfectly well carry a recipe legal at the constraint's position — a `know (var w₀) t` with `w₀`
-an early parameter does. `Fail`'s `hnorule`, `Discard`'s `hded` and the two `Context` rules'
-`hrules` read the whole system for the same reason.
+that "the rules never read ahead of the procedure" — adding that a constraint of arity `k` can only
+be met "by a rule standing before it". The count was of the wrong thing. The arity discipline bounds
+the **recipe**, not the rule's **position**: `Project`'s `hrule` is `XRule (Γ₁ ++ ded X _ :: Γ₂) M
+t`, on the whole system, and a rule standing *after* the constraint may perfectly well carry a
+recipe legal at the constraint's position — a `know (var w₀) t` with `w₀` an early parameter does.
+`Fail`'s `hnorule`, `Discard`'s `hded` and the two `Context` rules' `hrules` read the whole system
+for the same reason.
 
 Recounted over the ten rules, premises mentioning a suffix: `Imitate` 1, `Project` 4, `Fail` 1,
 `Constrain` 3, `Context-1` 8, `Context-2` 8, `Discard` 2; `Coalesce`, `Narrowing` and `Relate` none.
@@ -11964,28 +11965,28 @@ search.
 
 So the honest account of what the segmentation buys:
 
-| what a rule reads | scope | localised by the scan? |
+| what a rule reads | scope | localised by the procedure? |
 |---|---|---|
 | its principal item | the head of `fresh` | **yes**, by the state — no split to quantify over |
 | a recipe's legality (`XRecipeOpen Γ₁`, `xCovered Γ₁`) | the prefix | **yes**, and definitionally |
 | freshness of the names it invents | the whole system | immaterial up to renaming |
 | **which environment rules exist** (`XRule`, `XDed`) | the whole system | **no** |
 
-**The code was already right.** `Compute.segPreSteps`' `Project` branch is
-`Γ.flatMap fun itR => projectAt Γ s.seen it itR Γ₂` — the whole flattened system for the rule, only
-the principal item's position fixed. §3e called that "branching the problem really has", which it
-is; what §3b got wrong was the *reason*, and `ambig k`'s measurement (the scan keeps all `k`) was
-already the evidence that it cannot be localised.
+**The code was already right.** `Compute.segPreSteps`' `Project` branch is `Γ.flatMap fun itR =>
+projectAt Γ s.seen it itR Γ₂` — the whole flattened system for the rule, only the principal item's
+position fixed. §3e called that "branching the problem really has", which it is; what §3b got wrong
+was the *reason*, and `ambig k`'s measurement (the procedure keeps all `k`) was already the evidence
+that it cannot be localised.
 
 **What it does *not* cost.** The first draft of this section inferred a third source of rewind from
 the table — that retiring a `know` item "publishes" an environment rule and so can make a constraint
 behind the frontier resolvable again. That is wrong twice over, and measuring it is what showed it.
-A `retire` does not change the system at all (`flatten_retire`), and the scan's `Project` branch
-already searches the **whole flattened system** for its rule, `todo` included. Measured on a system
-whose usable rule stands *after* the constraint, its recipe nonetheless legal at the constraint's
-position: `segPreSteps` offers **2** options, the `Imitate` and the `Project` that uses the later
-rule — the same two the full `preSteps` offers on the flattening. Nothing is lost and nothing needs
-rewinding.
+A `retire` does not change the system at all (`flatten_retire`), and the procedure's `Project`
+branch already searches the **whole flattened system** for its rule, `todo` included. Measured on a
+system whose usable rule stands *after* the constraint, its recipe nonetheless legal at the
+constraint's position: `segPreSteps` offers **2** options, the `Imitate` and the `Project` that uses
+the later rule — the same two the full `preSteps` offers on the flattening. Nothing is lost and
+nothing needs rewinding.
 
 So the retire guard is **local after all**, and the phase theorem is within reach. `XPreResolved` is
 structural — every constraint asks for a variable, and no two share a term (`xNps_eq_empty_iff`,
@@ -11995,7 +11996,7 @@ constraint whose value is an application (`Imitate` would, if the head is public
 not), so the value is a variable; and no partner behind the frontier carries the same term, since
 `Coalesce` would have fired. `Coalesce` searching only behind the frontier loses nothing either,
 because the rule keeps the *earlier* of the two constraints, so a partner still in `todo` will find
-this one behind the frontier when the scan reaches it.
+this one behind the frontier when the procedure reaches it.
 
 The three sources of rewind, correctly identified:
 
@@ -12010,7 +12011,7 @@ only when a rule changes something behind it*, and no bookkeeping move ever does
 narrower than the other two, since the step itself chooses where to insert: the position is the
 step's own datum, not something to be searched for.
 
-### 3j · The scan, and the phase as its own state
+### 3j · The procedure, and the phase as its own state
 
 `Procedure/Segments.lean` now carries the algorithm.
 
@@ -12024,23 +12025,23 @@ is read off the state. `Project`'s thirteen premises are **transported**, not re
 `xStep_projectSeg` takes the step as a hypothesis, so the one-position form cannot drift out of step
 with `XStep.project`.
 
-**The scan.** `XScanStep` has six moves — `push`, `retire`, `rewind`, the three rules — and `fail`.
-`XScanStep.sound` says each either leaves the system alone or is a step of Table 4.1, so
-`XScanStar.toPreStar`: **a run of the scan is a run of the pre-resolution rules**, and §4.3's
-invariants, §4.4's measure and the termination apply to a scan without being reproved for it. That
-is the point of keeping the scan sound *into* `XStep` rather than giving the segmented rules a
+**The procedure.** `XInHandStep` has six moves — `push`, `retire`, `rewind`, the three rules — and
+`fail`. `XInHandStep.sound` says each either leaves the system alone or is a step of Table 4.1, so
+`XInHandStar.toPreStar`: **a run of the procedure is a run of the pre-resolution rules**, and §4.3's
+invariants, §4.4's measure and the termination apply to a run without being reproved for it. That is
+the point of keeping the procedure sound *into* `XStep` rather than giving the segmented rules a
 semantics of their own — and it is what makes the divergence cheap.
 
-**The phase.** `XScanRun` is the run with its `retire` guarded: an item goes behind the frontier
-only once what is there stays pre-resolved with it added. `XScanRun.seenResolved` carries that as an
-invariant, and `XScanRun.preResolved` concludes — nothing in hand and nothing unreached means the
-system *is* what lies behind the frontier, so **Definition 4.4 is reached rather than checked**.
+**The phase.** `XInHandRun` is the run with its `retire` guarded: an item goes behind the frontier
+only once what is there stays pre-resolved with it added. `XInHandRun.seenResolved` carries that as
+an invariant, and `XInHandRun.preResolved` concludes — nothing in hand and nothing unreached means
+the system *is* what lies behind the frontier, so **Definition 4.4 is reached rather than checked**.
 
 This is the item the user asked for: *"Phases should emerge from this formalism (e.g. a phase ends
 when pre-resolution-in-progress is empty)."* They do. `Saturated` is decidable, the guard is
 decidable (`xNps_eq_empty_iff` makes `XPreResolved` structural, `Compute.preResolvedTest` computes
-it), and `rewind` is deliberately **not** a move of `XScanRun`: a run of it is *within* a phase, and
-a rewind is what ends one.
+it), and `rewind` is deliberately **not** a move of `XInHandRun`: a run of it is *within* a phase,
+and a rewind is what ends one.
 
 The algorithm's two obligations, stated plainly:
 
@@ -12057,7 +12058,7 @@ Departures from the text, updated:
 |---|---|
 | the priority order is two levels, not ten relations | applied to the text (`e60f9d0`) |
 | clause (3) is localised; `Φ`'s creation order `<_Φ` is gone | applied to the text (`c28e659`) |
-| the system carries the scan's position: `seen \| fresh \| todo` | in Lean |
+| the system carries the procedure's position: `seen \| fresh \| todo` | in Lean |
 | all four pre-resolution rules have **one** position | in Lean (`c1036cc`, `76f6b62`) |
 | a rule instance must read something new; saturation is `fresh = []` | in Lean |
 | a phase ends when `fresh` empties; the retire is guarded | in Lean (`d74666f`) |
@@ -12146,8 +12147,8 @@ norm, a record or an environment rule is discharged by the item's shape alone. A
 | the value is a variable | no `Imitate` (public head), no `Project`, no `Fail` — the three rules for a constraint whose value is an application |
 | no item behind the frontier covers that variable | no `Coalesce` — two constraints on one term is what it fires on |
 
-So the guard is two local, decidable checks, and only ever on a constraint. The scan's obligation
-is the conjunction of "nothing applies at the item in hand" with nothing else.
+So the guard is two local, decidable checks, and only ever on a constraint. The procedure's
+obligation is the conjunction of "nothing applies at the item in hand" with nothing else.
 
 **What is left of completeness.** The two implications in the right-hand column above are the
 remaining content, and they are the two halves of Lemma 4.8 localised to one position:
@@ -12159,37 +12160,37 @@ remaining content, and they are the two halves of Lemma 4.8 localised to one pos
    which `Procedure/Resolved.lean`'s `eq_of_ded_of_preResolved` is the matching fact, read in the
    other direction.
 
-With those, a greedy scan never gets stuck: it pushes while `todo` is non-empty, applies a rule
-while one applies, and otherwise retires with the guard discharged — and `XScanStar.toPreStar` plus
-the chapter's termination says it stops. That is **existence** of a scan reaching a pre-resolved
-system, which is what the tool needs, and it is weaker and much more tractable than the
-leaf-by-leaf semantic completeness of §3f. Worth doing in that order: existence first, then the
-comparison with the full search.
+With those, a greedy run never gets stuck: it pushes while `todo` is non-empty, applies a rule while
+one applies, and otherwise retires with the guard discharged — and `XInHandStar.toPreStar` plus the
+chapter's termination says it stops. That is **existence** of a run reaching a pre-resolved system,
+which is what the tool needs, and it is weaker and much more tractable than the leaf-by-leaf
+semantic completeness of §3f. Worth doing in that order: existence first, then the comparison with
+the full search.
 
-### 3m · The `Coalesce` half, and why the scan stops
+### 3m · The `Coalesce` half, and why the procedure stops
 
 Two more of §3l's obligations.
 
-**Lemma 4.8's `Coalesce` half, localised** (`3a66bf9`). `exists_coalesce_of_covered`: if a constraint
-behind the frontier covers the variable the constraint in hand asks for, the two ask for the **same
-term** and `Coalesce` applies to them — with the partner behind the frontier, which is exactly where
-`coalesceFrom` looks, so this is a move of the *scan* and not only of the chapter's relation. So the
-guard's second condition and "no `Coalesce` applies" are the same thing and the scan checks nothing
-extra. Every ingredient is local: `seen` pre-resolved makes the partner's value a *variable*, so
-covering that variable means carrying it; `not_mem_xIntro_of_intro` makes the two second-order
-variables distinct, which is `Coalesce`'s own premise; `not_mem_xVars_of_ded_later` makes the
-recorded recipe fresh for `seen`.
+**Lemma 4.8's `Coalesce` half, localised** (`3a66bf9`). `exists_coalesce_of_covered`: if a
+constraint behind the frontier covers the variable the constraint in hand asks for, the two ask for
+the **same term** and `Coalesce` applies to them — with the partner behind the frontier, which is
+exactly where `coalesceFrom` looks, so this is a move of the *procedure* and not only of the
+chapter's relation. So the guard's second condition and "no `Coalesce` applies" are the same thing
+and the procedure checks nothing extra. Every ingredient is local: `seen` pre-resolved makes the
+partner's value a *variable*, so covering that variable means carrying it; `not_mem_xIntro_of_intro`
+makes the two second-order variables distinct, which is `Coalesce`'s own premise;
+`not_mem_xVars_of_ded_later` makes the recorded recipe fresh for `seen`.
 
-**Why the scan stops** (`89dd7ed`). `XScanStar.toPreStar` gives the chapter's termination for the
-*rule* moves and nothing at all for the bookkeeping ones — `push`, `retire` and `rewind` leave the
-system alone, so the chapter's measure does not move, and a scan that only pushed and rewound would
-never stop. So the scan carries its own measure:
+**Why the procedure stops** (`89dd7ed`). `XInHandStar.toPreStar` gives the chapter's termination for
+the *rule* moves and nothing at all for the bookkeeping ones — `push`, `retire` and `rewind` leave
+the system alone, so the chapter's measure does not move, and a run that only pushed and rewound
+would never stop. So the procedure carries its own measure:
 
 ```
 XSeg.meas s = (prioMeas s.flatten, s.todo.length, s.fresh.length)
 ```
 
-read lexicographically (`ScanLt`).
+read lexicographically (`XSegLt`).
 
 | move | what it spends |
 |---|---|
@@ -12201,7 +12202,7 @@ read lexicographically (`ScanLt`).
 That last row is correct rather than a gap, and it is worth stating as a design constraint. A
 `rewind` is never a move in its own right: it is *forced* by a rule step that changed something
 behind the frontier, and that step has already spent the dominating component. So the accounting
-works exactly when a rewind is bundled with the rule move that caused it — which is how `XScanRun`
+works exactly when a rewind is bundled with the rule move that caused it — which is how `XInHandRun`
 is already stated, its `rule` constructor requiring the frontier not to move and a rewinding step
 being a different constructor. **The measure is what says that constraint on the relation is not
 arbitrary.**
@@ -12215,45 +12216,46 @@ plus the measure. After that, the leaf-by-leaf comparison of §3f.
 
 §3l listed two obligations and expected the second — "a constraint whose value is an application
 admits `Imitate`, `Project` or `Fail`" — to want a fresh family and a classical split on `Fail`'s
-premise. It wants neither, because **it is already proved**.
-`Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` says a system to which no rule applies has a
-variable on the right of every constraint, and its proof builds exactly those three steps
-(`exists_fresh_family` for the `Imitate` branch, a `by_cases` on the Project data for the other
-two). What makes it usable at one position is that **every step it builds has the constraint in
-question as its principal item**, so the scan's restriction loses nothing and the localised form is
-a contraposition: `exists_xStep_at_of_not_varRhs`, `varRhs_of_no_xStep_at`.
+premise. It wants neither, because **it is already proved**. `Procedure/Resolved.lean`'s
+`xVarRhs_of_not_xStep` says a system to which no rule applies has a variable on the right of every
+constraint, and its proof builds exactly those three steps (`exists_fresh_family` for the `Imitate`
+branch, a `by_cases` on the Project data for the other two). What makes it usable at one position is
+that **every step it builds has the constraint in question as its principal item**, so the
+procedure's restriction loses nothing and the localised form is a contraposition:
+`exists_xStep_at_of_not_varRhs`, `varRhs_of_no_xStep_at`.
 
 A lesson about method, worth recording: §3l's estimate of the work was wrong by the whole of it.
 Checking what the development already proves should come before estimating what a statement will
 cost — the same way §3i's locality claim should have been measured before being asserted.
 
-**The guard is now discharged.** `xPreResolved_append_of_no_xStep` is the statement the scan uses:
+**The guard is now discharged.** `xPreResolved_append_of_no_xStep` is the statement the procedure
+uses:
 
 | hypothesis | where it comes from |
 |---|---|
-| what is behind the frontier is pre-resolved | `XScanRun`'s invariant (`XScanRun.seenResolved`) |
-| no rule applies to the constraint in hand | the scan's own check at the item in hand |
+| what is behind the frontier is pre-resolved | `XInHandRun`'s invariant (`XInHandRun.seenResolved`) |
+| no rule applies to the constraint in hand | the procedure's own check at the item in hand |
 | nothing behind the frontier covers what it asks for | no `Coalesce` applies — `exists_coalesce_of_covered` |
 
-All three are the scan's own checks, and the conclusion is `XScanRun`'s guard. So the chain from
-"nothing applies at the item in hand" to "this item may be retired" is complete, which was the
+All three are the procedure's own checks, and the conclusion is `XInHandRun`'s guard. So the chain
+from "nothing applies at the item in hand" to "this item may be retired" is complete, which was the
 algorithm's one real obligation (§3j).
 
-**What is left of item 3.** The existence theorem — a greedy scan reaches a pre-resolved system —
+**What is left of item 3.** The existence theorem — a greedy run reaches a pre-resolved system —
 is now assembly rather than invention: the guard discharges by §3n, progress by §3m's `Coalesce`
 half and the trichotomy, termination by §3m's measure. After that, §3f's leaf-by-leaf comparison
 with the full search, which existence may well make unnecessary for any practical purpose.
 
 ### 3o · The drain phase, proved; and what existence still needs
 
-A complete scan has two phases: **apply rules while any applies**, then **drain** — push and retire
+A complete run has two phases: **apply rules while any applies**, then **drain** — push and retire
 until nothing is in hand and nothing unreached. The second is now proved.
 
-`exists_scanRun_drain`: if no rule applies to the system, the scan runs to the end. It pushes while
-anything is unreached and retires whatever is in hand, every guard discharged by that one
+`exists_inHandRun_drain`: if no rule applies to the system, the procedure runs to the end. It pushes
+while anything is unreached and retires whatever is in hand, every guard discharged by that one
 hypothesis (§3n), and it stops because `2·|todo| + |fresh|` falls at each move — a `push` trading
 two for one, a `retire` spending one. `exists_preResolved_of_drain` reads the conclusion off through
-`XScanRun.preResolved`. Note which phase this is: the one in which **no `rewind` can be forced**,
+`XInHandRun.preResolved`. Note which phase this is: the one in which **no `rewind` can be forced**,
 since no rule applies and so nothing changes the system.
 
 Two things cleaned up on the way.
@@ -12263,12 +12265,12 @@ Two things cleaned up on the way.
   freshness; only the *segmented* reading of the step does, since that is what has to show the
   recorded recipe fixes `seen`. `exists_partner_of_covered` is the identification the two share.
   §3l had carried the freshness hypothesis through unnecessarily.
-* `XScanRun` gained the constructor it was missing, `ruleRewind`, carrying a guard for the same
-  reason `retire` does. The relation can now express **every** scan, not only the frontier-stable
+* `XInHandRun` gained the constructor it was missing, `ruleRewind`, carrying a guard for the same
+  reason `retire` does. The relation can now express **every** run, not only the frontier-stable
   ones, and the invariant travels through it by the guard.
 
 **What existence still needs**, stated honestly because §3n's estimate was again too optimistic.
-The first phase is not assembly. Applying a rule while one applies needs, at each state, *a scan
+The first phase is not assembly. Applying a rule while one applies needs, at each state, *a run
 move for it* — and when the rule moves the frontier, that means choosing a rewind target `k` and
 showing `XPreResolved (rewind k u).seen`. The bounds of §3g, §3h and `rewind_contextSeg` say where
 `k` is in each of the three cases, but turning "there is a `k`" into a run requires committing to
@@ -12279,11 +12281,12 @@ What is in hand without it: the drain phase, the guard, both halves of Lemma 4.8
 measure that says the first phase terminates, and soundness of everything into `XPreStar`. What is
 missing is one strategy choice.
 
-### 3p · Option 3, the rewind-free scan: what works and where it pinches
+### 3p · Option 3, the rewind-free run: what works and where it pinches
 
-The decision is to make the scan **never rewind**: a rule move must leave the frontier where it is,
-and the scan positions itself first. The user's note — *"perhaps Narrowing needs to be scheduled
-very carefully indeed"* — is exactly right, and measuring the other rules shows it is not alone.
+The decision is to make the procedure **never rewind**: a rule move must leave the frontier where it
+is, and the procedure positions itself first. The user's note — *"perhaps Narrowing needs to be
+scheduled very carefully indeed"* — is exactly right, and measuring the other rules shows it is not
+alone.
 
 **Why a frontier reset is the answer for the main rules.** All three sources of rewind ask the same
 question: does the step reach *behind* the frontier? With nothing behind it, no. `e01f7aa` has
@@ -12310,14 +12313,14 @@ whose value is no longer a variable, so `XPreResolved` fails, not merely changes
 
 * **Strengthen the retire guard**: retire `ded X' ▷? y` only when `y` occurs in no value *ahead* of
   the frontier, so no later unifier can touch it. Local and decidable. But then, in the measured
-  system, the scan can neither retire the earlier constraint (`y` occurs ahead) nor apply a rule to
-  it (it is pre-resolved, nothing applies) — it is **stuck**.
+  system, the procedure can neither retire the earlier constraint (`y` occurs ahead) nor apply a
+  rule to it (it is pre-resolved, nothing applies) — it is **stuck**.
 
 Three ways out suggested themselves — reorder the pre-resolved constraint, weaken the invariant, or
 allow the bounded rewind for `Project` alone — and the subtlety flagged for measurement first
 decided against all three by dissolving the problem. See §3q.
 
-### 3q · The invariant is only wanted at the end, so the scan never rewinds
+### 3q · The invariant is only wanted at the end, so the procedure never rewinds
 
 The subtlety §3p flagged is real, and measuring it settles option 3 outright.
 
@@ -12335,21 +12338,21 @@ the end:
 
 | phase | relation | what it needs |
 |---|---|---|
-| the rules | `XScanStar` — `XScanStep.retire` carries **no** guard, so the frontier advances freely | soundness (`XScanStar.toPreStar`) and termination (`XSeg.meas`) |
-| the drain | `XScanRun`, from a frontier reset to the start | the guard, discharged because **no rule applies** (§3n, §3o) |
+| the rules | `XInHandStar` — `XInHandStep.retire` carries **no** guard, so the frontier advances freely | soundness (`XInHandStar.toPreStar`) and termination (`XSeg.meas`) |
+| the drain | `XInHandRun`, from a frontier reset to the start | the guard, discharged because **no rule applies** (§3n, §3o) |
 
-`exists_complete_scan` is the composite: a run of the chapter's pre-resolution rules from the system
-the scan started at, together with a pre-resolved system the scan reaches. And the drain is exactly
-the phase in which nothing can break the invariant, no rule applying — which is why the guard
-discharges there and only there.
+`exists_complete_run` is the composite: a run of the chapter's pre-resolution rules from the system
+the procedure started at, together with a pre-resolved system the procedure reaches. And the drain
+is exactly the phase in which nothing can break the invariant, no rule applying — which is why the
+guard discharges there and only there.
 
-So the scan **never rewinds**, and not because rewinding was scheduled away: the frontier never has
-to come back, because nothing depends on what lies behind it until the rules are exhausted. No
+So the procedure **never rewinds**, and not because rewinding was scheduled away: the frontier never
+has to come back, because nothing depends on what lies behind it until the rules are exhausted. No
 strengthened guard, no reordering, no bounded rewind. The cost is one extra pass over the system at
 the end, which is linear.
 
-**What this says about `XScanRun`'s `ruleRewind`** (`cd41104`): it is still the right constructor for
-a relation meant to express *every* scan, but the algorithm does not use it, and `XSeg.rewind` is
+**What this says about `XInHandRun`'s `ruleRewind`** (`cd41104`): it is still the right constructor
+for a relation meant to express *every* run, but the algorithm does not use it, and `XSeg.rewind` is
 used only for the phase boundary's reset to the start. The three rewind bounds of §3g, §3h and
 `rewind_contextSeg` are therefore not load-bearing for the algorithm — they remain as the account of
 *why* the reset is the only place a main rule fits, which is `e01f7aa`'s content.
@@ -12514,6 +12517,24 @@ for them. Whatever is built should be switched on the question asked, not on the
 
 ## Where the plan stands (21 October 2026)
 
+### The plans were still written in the old names
+
+A sweep after the rename, because the ledgers below were recording declarations that no longer
+exist. Renamed: `XScanStep`/`XScanStar`/`XScanRun`/`XScanDeriv` to their `XInHand` forms,
+`exists_scanStar_of_preStar`/`exists_scanDeriv_of_stdStar`/`exists_scanRun_drain`/`exists_complete_scan`
+to theirs, `ScanLt` to `XSegLt`, `scanAll` to `runAll`, `\scanst` to `\segs`, the LaTeX label
+`def:scan_step` to `def:step_inhand`, the segment names `done`/`work` to `seen`/`fresh`, and with
+them `dedLevel_flatten_of_mem_done`, `xRecipeOpen_flatten_of_done` and
+`xRecipeOpen_flatten_of_work`. Every backticked name in the item-3 region was then put through
+`#check` against the built environment; the 162 candidates resolve, bar the rule names, module
+names and field selectors the extraction over-matched.
+
+The prose word went too, "the scan" becoming "the procedure" and "a scan" "a run", with four
+things deliberately left: the ordinary English uses (`scanDecls` scans declarations,
+`Compute/Rewrite.lean` scans a list), the record of the rename itself, the author's original design
+note — *"the algorithm should scan the initial system"* — and §3r's quoted heading, "completeness
+of the scan" having been the wrong question and the quotation marks being the point.
+
 Item 4's optimisation of satisfiability — the sink, the writer, and dropping `Context-2` — is
 **parked** at the user's direction. What it leaves settled is in §4 and §4a: the sink is sound
 (`xSatisfiable_eqn_iff`), `Ψ` is small (one item on the two `Context-1` examples, none on the seven
@@ -12524,7 +12545,7 @@ reaches a verdict. The experiment that would settle the last point is written do
 |---|---|
 | 1 · unused priorities | **done**, text and Lean (`e60f9d0`) |
 | 2 · the stopping condition | **done**, text and Lean (`f449fc9`) |
-| 3 · separators | **done**: the scan, its rules, its phases, its termination, soundness into `XPreStar`, and completeness in the form that matters (§3a–§3q) |
+| 3 · separators | **done**: the procedure, its rules, its phases, its termination, soundness into `XPreStar`, and completeness in the form that matters (§3a–§3q) |
 | 4 · the Ψ writer | **parked**: soundness of the sink proved, `Ψ`'s size measured, the `Context-2` conjecture evidenced but not settled |
 | 5 · completeness as progress | **closed** by decision, residual done (`0c5cf68`) |
 | 6 · — | closed with reasons recorded |
@@ -12542,62 +12563,62 @@ ledgers.
 
 ### 3r · Correction: "completeness of the scan" was the wrong question
 
-§3f and §3q framed completeness as a comparison between the scan and an unrestricted search —
+§3f and §3q framed completeness as a comparison between the procedure and an unrestricted search —
 does it reach the same *systems*? — and concluded that the answer is semantic, with the `recs 3`
 normalisation figures as evidence. **Nothing needs that notion.** The user's correction: what
 matters is the *algorithm's* completeness, which is Proposition 4.30 — for every solution of the
 initial system, the procedure reaches a resolved system preserving it.
 
 Against that question the restriction costs **nothing**, and for a reason already in the relation:
-`XScanStep.retire` carries no guard, the guard belonging to the drain (`XScanRun`), so during the
-rules the frontier moves freely. `XScanStar.toSplit` (`6c98a29`) makes it precise — for any split of
-the system the scan has a run standing exactly there, with the item after the split at the head of
-what it holds, built from `XScanStar.pushAll` and `XScanStar.retireN`. The chapter's own progress
-argument produces a step at *some* position; the scan can stand at any position; so it can follow
-such a derivation step for step. **What one position removes is the redundant paths to a system
-already reachable, not the systems.**
+`XInHandStep.retire` carries no guard, the guard belonging to the drain (`XInHandRun`), so during
+the rules the frontier moves freely. `XInHandStar.toSplit` (`6c98a29`) makes it precise — for any
+split of the system the procedure has a run standing exactly there, with the item after the split at
+the head of what it holds, built from `XInHandStar.pushAll` and `XInHandStar.retireN`. The chapter's
+own progress argument produces a step at *some* position; the procedure can stand at any position;
+so it can follow such a derivation step for step. **What one position removes is the redundant paths
+to a system already reachable, not the systems.**
 
 So the §3f measurement was measuring a **strategy** — scan left to right, retire when nothing
 applies, never revisit — and not the relation. That is the right thing to measure, since it is what
 a tool would run, and what it shows stands: on `recs n` the strategy visits `2ⁿ` systems, one per
 solution, where enumerating every path visits `(n+1)!`, and the solutions agree. What does *not*
-stand is the gloss put on it, that the scan is incomplete up to renaming and record order: the
+stand is the gloss put on it, that the procedure is incomplete up to renaming and record order: the
 relation is not incomplete at all, and the strategy's smaller leaf set is the point rather than a
 deficiency.
 
 Reading §3f and §3q with that in mind: their measurements are sound and their conclusion about
 *which equivalence* is moot, because no equivalence is needed. What is still unproved is Proposition
-4.30 for the scan as such — which is now visibly a matter of following the chapter's progress
+4.30 for the procedure as such — which is now visibly a matter of following the chapter's progress
 argument with `toSplit` in hand, rather than a comparison requiring a new notion.
 
 ### 3s · Completeness, closed
 
-§3r said what was left: Proposition 4.30 for the scan, as a matter of following the chapter's
+§3r said what was left: Proposition 4.30 for the procedure, as a matter of following the chapter's
 progress argument rather than comparing leaf sets. That is now done, and it took the shape the
 correction predicted.
 
 | piece | what it says |
 |---|---|
-| `XScanStar.toSplit'` | from **any** state, the scan reaches any split of the system it carries — `rewind 0`, then `pushAll`, then `retireN` |
-| `XScanStep.atHand` | a rule applied to the item in hand, the result taken wholly as new; carries none of the optimised forms' conditions |
-| `exists_scanStar_of_preStar` | the scan follows any **pre-resolution** run, from any starting state |
-| `XScanDeriv` | the scan with **main** rules, applied at the frontier reset that ends a phase |
-| `XScanDeriv.toTransStar` | such a derivation is a derivation of the chapter's own relation |
-| `exists_scanDeriv_of_stdStar` | **the scan follows any standard derivation** |
+| `XInHandStar.toSplit'` | from **any** state, the procedure reaches any split of the system it carries — `rewind 0`, then `pushAll`, then `retireN` |
+| `XInHandStep.atHand` | a rule applied to the item in hand, the result taken wholly as new; carries none of the optimised forms' conditions |
+| `exists_inHandStar_of_preStar` | the procedure follows any **pre-resolution** run, from any starting state |
+| `XInHandDeriv` | the procedure with **main** rules, applied at the frontier reset that ends a phase |
+| `XInHandDeriv.toTransStar` | such a derivation is a derivation of the chapter's own relation |
+| `exists_inHandDeriv_of_stdStar` | **the procedure follows any standard derivation** |
 
 So completeness is **inherited, not re-proved**. Proposition 4.30 produces, for a given solution, a
-standard derivation to a resolved system preserving it; `exists_scanDeriv_of_stdStar` says the scan
-can take that derivation; and the system it ends at preserves the solution because it *is* the same
-system. Nothing about which systems an unrestricted search would reach enters anywhere.
+standard derivation to a resolved system preserving it; `exists_inHandDeriv_of_stdStar` says the
+procedure can take that derivation; and the system it ends at preserves the solution because it *is*
+the same system. Nothing about which systems an unrestricted search would reach enters anywhere.
 
 Two things worth recording about how it went.
 
 * The freedom that pays for it was already in the relation and I had not noticed:
-  `XScanStep.retire` carries **no guard**, the guard belonging to the drain. Three lemmas, and the
+  `XInHandStep.retire` carries **no guard**, the guard belonging to the drain. Three lemmas, and the
   one-position restriction costs nothing in reach.
-* `exists_scanStar_of_preStar` had to be **generalised to start from any state**, because a phase's
-  pre-resolution run begins where its main rule left the scan — at `⟨[], Θ, []⟩` — and not at a
-  fresh `ofSystem Θ`. The `ofSystem` form survives as a corollary.
+* `exists_inHandStar_of_preStar` had to be **generalised to start from any state**, because a
+  phase's pre-resolution run begins where its main rule left the procedure — at `⟨[], Θ, []⟩` — and
+  not at a fresh `ofSystem Θ`. The `ofSystem` form survives as a corollary.
 
 **What §3f and §3q's measurements are now for.** Not completeness. They measure the *strategy* —
 scan left to right, retire when nothing applies, never revisit — and what they show is how much
@@ -12614,27 +12635,27 @@ is the right thing to measure and it stands; only the gloss put on it was wrong.
 | `2ea1822` | 4 | `Tool/Stats.lean` reports `psiSize` beside the item count, so what a sink saves is measurable. On `decrypt` and `declared-key` — the two examples needing `Context-1` — **Ψ reaches one item** against 13 and 15, and the seven pinned examples carry none at all. |
 | `f720041` | 4 | **Satisfiability is blind to Ψ**, which is what makes a sink sound. `XItemOk` on an `.eqn` is `True`, and `xSatisfiable_iff` discharges Definition 4.3(vi) by reflexivity, so `xSatisfiable_eqn_iff`: an equation may be dropped or put back without changing satisfiability. Unsound the moment a *solution* is wanted. |
 | `f449fc9` | 2 | **The stopping condition, localised.** Clause (2) asked `Σᵢ ≱ Σⱼ` at every pair and `lem:term_princ` at every intermediate system; the proofs consult two places per phase, which the Lean had encoded as `XStopTested` all along. Both passages now say it, the universal form implying the localised one. With items 1 and 3, **all three clauses of §4.4's standard derivations are reduced to what the proofs use.** |
-| `1a18812` | 3 (separators) | **Completeness, closed.** `XScanDeriv` is the scan with main rules at the frontier reset; `toTransStar` makes it a derivation of the chapter's relation; `exists_scanDeriv_of_stdStar` says **the scan follows any standard derivation**, so Proposition 4.30 transfers unchanged. Built on `XScanStar.toSplit'`, `XScanStep.atHand` and `exists_scanStar_of_preStar` generalised to any starting state. |
-| `6c98a29` | 3 (separators) | **Correction.** "Completeness of the scan" as a comparison with an unrestricted search is a notion nothing needs; the question is Proposition 4.30. Against it the restriction costs nothing: `retire` is unguarded during the rules, so `XScanStar.toSplit` puts any item in hand, and the scan can follow the chapter's progress argument step for step. §3f's figures measured a **strategy**, not the relation. Also `XScanStar.trans`. |
-| `e0e74f7` | 3 (separators) | **The scan never rewinds.** Measured that no local guard can save a mid-phase `Project` — its unifier reaches behind the frontier through the *rule's* value, so even a ground constraint in hand can break the prefix's pre-resolvedness. Resolution: the invariant is only wanted at the end. The rule phase is the **ungated** `XScanStar`, the frontier advancing freely; the drain establishes pre-resolvedness from a reset, where no rule applies. `exists_complete_scan` is the composite. No strengthened guard, no reordering, no bounded rewind — one extra linear pass. |
+| `1a18812` | 3 (separators) | **Completeness, closed.** `XInHandDeriv` is the procedure with main rules at the frontier reset; `toTransStar` makes it a derivation of the chapter's relation; `exists_inHandDeriv_of_stdStar` says **the procedure follows any standard derivation**, so Proposition 4.30 transfers unchanged. Built on `XInHandStar.toSplit'`, `XInHandStep.atHand` and `exists_inHandStar_of_preStar` generalised to any starting state. |
+| `6c98a29` | 3 (separators) | **Correction.** "Completeness of the procedure" as a comparison with an unrestricted search is a notion nothing needs; the question is Proposition 4.30. Against it the restriction costs nothing: `retire` is unguarded during the rules, so `XInHandStar.toSplit` puts any item in hand, and the procedure can follow the chapter's progress argument step for step. §3f's figures measured a **strategy**, not the relation. Also `XInHandStar.trans`. |
+| `e0e74f7` | 3 (separators) | **The procedure never rewinds.** Measured that no local guard can save a mid-phase `Project` — its unifier reaches behind the frontier through the *rule's* value, so even a ground constraint in hand can break the prefix's pre-resolvedness. Resolution: the invariant is only wanted at the end. The rule phase is the **ungated** `XInHandStar`, the frontier advancing freely; the drain establishes pre-resolvedness from a reset, where no rule applies. `exists_complete_run` is the composite. No strengthened guard, no reordering, no bounded rewind — one extra linear pass. |
 | `e01f7aa` | 3 (separators) | **Every rule is frontier-stable at the start.** `flatten_projectTo_nil`, `flatten_contextSeg_nil`, and nothing to prove for `Narrowing`. So a phase boundary resets the frontier and applies the main rule there — the only place `Narrowing` fits, since at a phase's end `seen` is the whole system. Measured that a **mid-phase `Project` breaks the invariant** behind the frontier, not merely changes it, so it needs scheduling too; §3p has the three ways out. |
-| `0ffa0b7` | 3 (separators) | **The drain phase.** `exists_scanRun_drain`: with no rule applying, the scan pushes and retires to the end, guards discharged by §3n and termination by `2·|todo| + |fresh|`; `exists_preResolved_of_drain` reads off pre-resolvedness. Also dropped a needless freshness hypothesis — the chapter's `Coalesce` asks only that the two constraints differ — via `exists_partner_of_covered`. |
-| `cd41104` | 3 (separators) | `XScanRun` gains `ruleRewind`, carrying a guard like `retire`'s, so the relation can express every scan and not only the frontier-stable ones. `exists_retire_of_no_xStep`: when no rule applies, whatever is in hand can be retired, both halves of the guard coming from that one hypothesis. |
-| `dee6cef` | 3 (separators) | **Lemma 4.8's other half was already proved.** `Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` builds only steps whose principal item is the constraint in question, so the one-position restriction loses nothing: `exists_xStep_at_of_not_varRhs`, `varRhs_of_no_xStep_at`. And `xPreResolved_append_of_no_xStep` **discharges the guard** from the scan's own three checks, completing the chain from "nothing applies at the item in hand" to "this item may be retired". |
-| `89dd7ed` | 3 (separators) | **Why the scan stops.** `XSeg.meas` = the priority measure on the system, then the unreached segment, then what is in hand, read lexicographically: a rule spends the first, `push` the second, `retire` the third. `rewind` spends nothing, which is why it must be bundled with the rule move that forced it — the measure is what makes that constraint on `XScanRun` non-arbitrary. |
+| `0ffa0b7` | 3 (separators) | **The drain phase.** `exists_inHandRun_drain`: with no rule applying, the procedure pushes and retires to the end, guards discharged by §3n and termination by `2·|todo| + |fresh|`; `exists_preResolved_of_drain` reads off pre-resolvedness. Also dropped a needless freshness hypothesis — the chapter's `Coalesce` asks only that the two constraints differ — via `exists_partner_of_covered`. |
+| `cd41104` | 3 (separators) | `XInHandRun` gains `ruleRewind`, carrying a guard like `retire`'s, so the relation can express every run and not only the frontier-stable ones. `exists_retire_of_no_xStep`: when no rule applies, whatever is in hand can be retired, both halves of the guard coming from that one hypothesis. |
+| `dee6cef` | 3 (separators) | **Lemma 4.8's other half was already proved.** `Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` builds only steps whose principal item is the constraint in question, so the one-position restriction loses nothing: `exists_xStep_at_of_not_varRhs`, `varRhs_of_no_xStep_at`. And `xPreResolved_append_of_no_xStep` **discharges the guard** from the procedure's own three checks, completing the chain from "nothing applies at the item in hand" to "this item may be retired". |
+| `89dd7ed` | 3 (separators) | **Why the procedure stops.** `XSeg.meas` = the priority measure on the system, then the unreached segment, then what is in hand, read lexicographically: a rule spends the first, `push` the second, `retire` the third. `rewind` spends nothing, which is why it must be bundled with the rule move that forced it — the measure is what makes that constraint on `XInHandRun` non-arbitrary. |
 | `3a66bf9` | 3 (separators) | **Lemma 4.8's `Coalesce` half, localised.** `exists_coalesce_of_covered`: a constraint behind the frontier covering what the one in hand asks for means the two ask for the same term, so `Coalesce` applies with the partner where `coalesceFrom` looks for it. The guard's second condition and "no `Coalesce`" coincide. |
-| `dff94ac` | 3 (separators) | **The retire guard decomposed.** `xPreResolved_append`: appending an item keeps pre-resolvedness exactly when its right-hand side is a variable and its covered variables are new. `xPreResolved_append_of_covered_empty` — free for every kind but a constraint. `xPreResolved_append_ded` — the constraint case asks the two local things, one given by no `Imitate`/`Project`/`Fail`, the other by no `Coalesce`. Both decidable. §3l has what remains, and notes that **existence** of a scan reaching a pre-resolved system is both what the tool needs and far more tractable than leaf-by-leaf completeness. |
+| `dff94ac` | 3 (separators) | **The retire guard decomposed.** `xPreResolved_append`: appending an item keeps pre-resolvedness exactly when its right-hand side is a variable and its covered variables are new. `xPreResolved_append_of_covered_empty` — free for every kind but a constraint. `xPreResolved_append_ded` — the constraint case asks the two local things, one given by no `Imitate`/`Project`/`Fail`, the other by no `Coalesce`. Both decidable. §3l has what remains, and notes that **existence** of a run reaching a pre-resolved system is both what the tool needs and far more tractable than leaf-by-leaf completeness. |
 | `baa458a` | 3 (separators) | **`Discard` folded into a `Context-1` variant.** `Context-1` is `Context-2` plus the rule it derives, and `Discard` is the converse move, so `Decomp.block₁'` fuses a `Context-1` whose derived rule is already derivable with the `Discard` that would remove it: the same constraints, norms and equation, plus the equation recording the redundancy, and not the rule. `xDiscardStep_block₁` checks the fused block is what a `Discard` makes of `block₁`. **Clause (3) of §4.4 then has nothing left to require.** `Discard` itself stays, for rules that become redundant later. |
-| `d74666f` | 3 (separators) | **The phase, as the scan's own state.** `XScanRun` is the run with its `retire` guarded; `XScanRun.seenResolved` carries the invariant that what is behind the frontier is pre-resolved, and `XScanRun.preResolved` concludes that a scan which runs out has reached Definition 4.4 — **reached rather than checked**. `rewind` is deliberately not a move of `XScanRun`: a run of it is within a phase and a rewind is what ends one. Answers the user's "phases should emerge from this formalism". |
-| `ce7f461` | 3 (separators) | **The scan as a relation.** `XScanStep` with six moves; `XScanStep.sound` (each leaves the system alone or is a step of Table 4.1) and `XScanStar.toPreStar` (**a run of the scan is a run of the pre-resolution rules**), so §4.3's invariants and §4.4's termination apply to a scan unreproved. |
+| `d74666f` | 3 (separators) | **The phase, as the procedure's own state.** `XInHandRun` is the run with its `retire` guarded; `XInHandRun.seenResolved` carries the invariant that what is behind the frontier is pre-resolved, and `XInHandRun.preResolved` concludes that a run which runs out has reached Definition 4.4 — **reached rather than checked**. `rewind` is deliberately not a move of `XInHandRun`: a run of it is within a phase and a rewind is what ends one. Answers the user's "phases should emerge from this formalism". |
+| `ce7f461` | 3 (separators) | **The procedure as a relation.** `XInHandStep` with six moves; `XInHandStep.sound` (each leaves the system alone or is a step of Table 4.1) and `XInHandStar.toPreStar` (**a run of the procedure is a run of the pre-resolution rules**), so §4.3's invariants and §4.4's termination apply to a run unreproved. |
 | `76f6b62` | 3 (separators) | **`Imitate` and `Project` with one position**, on the shared `inHand` state whose `flatten_inHand` puts the constraint where the chapter's rules expect their principal item. `Imitate`'s arguments land in `fresh`, not `todo`. `Project`'s thirteen premises are transported by `xStep_projectSeg` rather than restated. |
-| `8db5fb4` | 3 (separators) | **Correction.** §3b's "the rules never read ahead of the scan" is false: the arity discipline bounds the *recipe*, not the rule's **position**, so `Project`'s `hrule`, `Fail`'s `hnorule`, `Discard`'s `hded` and the `Context` rules' `hrules` all read the whole system. The scan localises the principal item and the legality check and cannot localise which environment rules exist. `Compute.segPreSteps` was already written that way, so the code was right and the justification was not. §3i has the corrected table. That section's own first draft then over-corrected, positing a retire as a third source of rewind; measured false — a retire changes nothing and the scan's `Project` already searches `todo`. The third source is `Context-1`/`Context-2` inserting their block behind the frontier. |
+| `8db5fb4` | 3 (separators) | **Correction.** §3b's "the rules never read ahead of the procedure" is false: the arity discipline bounds the *recipe*, not the rule's **position**, so `Project`'s `hrule`, `Fail`'s `hnorule`, `Discard`'s `hded` and the `Context` rules' `hrules` all read the whole system. The procedure localises the principal item and the legality check and cannot localise which environment rules exist. `Compute.segPreSteps` was already written that way, so the code was right and the justification was not. §3i has the corrected table. That section's own first draft then over-corrected, positing a retire as a third source of rewind; measured false — a retire changes nothing and the procedure's `Project` already searches `todo`. The third source is `Context-1`/`Context-2` inserting their block behind the frontier. |
 | `0c6ef33` | 3 (separators) | **Correction.** "Pre-resolution never rewinds" holds of `Coalesce` and `Imitate`, which do nothing but record a second-order recipe, and **not** of `Project`, whose first-order unifier acts on values everywhere and whose support is confined only to the two values it unifies. Measured: `norm g(y)` behind the frontier becomes `norm g(n)`. Bounded by `xSubstFo_eq_self_of_fix`: `substFoFresh`, `seen_substFoFresh`, `saturated_substFoFresh_iff`, `flatten_substFoFresh`, records to `todo`. |
 | `c1036cc` | 3 (separators) | **`Coalesce` with one position**: `coalesceFrom`, `coalesceTo`, `seen_coalesceTo` (the frontier does not move) and `xStep_coalesceSeg` (the one-directional step is, after flattening, exactly a step of `XStep.coalesce`). First use of §3d's freshness bridge. |
 | `6fd2936` | 3 (separators) | **The rewind is bounded.** `XItem.narrowSubterms`, `XItem.Narrows.eq_of_free`, `forall₂_narrows_eq_of_free` and `XSeg.seen_eq_of_narrows_free`: a `Narrowing` whose redex occurs nowhere behind the frontier leaves the first `seen.length` items pointwise alone, so the segmentation carries over by position and `rewind` is not needed. `List.forall₂_take` applies because `XItem.Narrows` is a `List.Forall₂`. |
-| `acac0d7` | 3 (separators) | **Completeness of the restriction is semantic, not syntactic**, and measured so rather than chosen. `recs n` — the first family in which `Project` records anything — has the scan reach 4, 8, 16 leaves where the full search reaches 6, 24, 120 distinct, and neither canonical renaming nor sorting the record block closes the gap at `n = 3` (8 against 14); what differs besides is the position of the items `Imitate` inserted. The **solutions** agree exactly, `2ⁿ` of them, so the scan's leaf count is exactly the number of answers while the full search's is `(n+1)!`. Pinned as `segSolCompare`. |
-| `2a4f986` | 3 (separators) | Two more families pinned: `dup n`, `n` constraints on the same term, where the full search returns 3, 18 and 180 identical leaves and the scan returns one; and `ambig k`, one constraint met by `k` environment rules, where the `k` leaves differ in `σ` and the scan **keeps all `k`**. `segCompare` asserts both inclusions and `preResolvedTest` at every leaf, so each pin says the scan reaches exactly the distinct pre-resolved systems the full search reaches. The sixteen examples' initial systems all have `preSat = 1/1`, so they exercise none of this. |
-| `f6995d6` | 3 (separators) | `Compute.segPreSteps`: `preSteps` with the principal item fixed to the head of `fresh`. Being a restriction, `segPreSteps_subset` gives soundness for free; `segPreSteps_of_saturated` is saturation as a computation. Pinned in `Tool/SegPins.lean`: on `n` independent constraints the full enumerator offers `n` steps and `preSat` returns `n!` systems of which one is distinct, the scan offers one step and returns one leaf, branching 1 at every step. The `n!` was the choice of which item to work on. Completeness of the restriction is not claimed. |
+| `acac0d7` | 3 (separators) | **Completeness of the restriction is semantic, not syntactic**, and measured so rather than chosen. `recs n` — the first family in which `Project` records anything — has the procedure reach 4, 8, 16 leaves where the full search reaches 6, 24, 120 distinct, and neither canonical renaming nor sorting the record block closes the gap at `n = 3` (8 against 14); what differs besides is the position of the items `Imitate` inserted. The **solutions** agree exactly, `2ⁿ` of them, so the procedure's leaf count is exactly the number of answers while the full search's is `(n+1)!`. Pinned as `segSolCompare`. |
+| `2a4f986` | 3 (separators) | Two more families pinned: `dup n`, `n` constraints on the same term, where the full search returns 3, 18 and 180 identical leaves and the procedure returns one; and `ambig k`, one constraint met by `k` environment rules, where the `k` leaves differ in `σ` and the procedure **keeps all `k`**. `segCompare` asserts both inclusions and `preResolvedTest` at every leaf, so each pin says the procedure reaches exactly the distinct pre-resolved systems the full search reaches. The sixteen examples' initial systems all have `preSat = 1/1`, so they exercise none of this. |
+| `f6995d6` | 3 (separators) | `Compute.segPreSteps`: `preSteps` with the principal item fixed to the head of `fresh`. Being a restriction, `segPreSteps_subset` gives soundness for free; `segPreSteps_of_saturated` is saturation as a computation. Pinned in `Tool/SegPins.lean`: on `n` independent constraints the full enumerator offers `n` steps and `preSat` returns `n!` systems of which one is distinct, the procedure offers one step and returns one leaf, branching 1 at every step. The `n!` was the choice of which item to work on. Completeness of the restriction is not claimed. |
 | `d98ee5e` | 3 (separators) | The freshness bridge, two of three disjuncts proved: `not_mem_xVars_of_ded_later` derives `X ∉ xVars seen` from `XSysWF` of the flattened system plus `X ∉ xValVars seen`, the `xIntro` disjunct by `not_mem_xIntro_of_intro` and the `recipeVars` one by `exists_intro_of_mem_recipeVars` collapsing into it. `flatten_substSoFresh_head` closes the chain from "principal item is the head of `fresh`" to "`seen` is untouched". `xValVars` stays a hypothesis, as it already is at its other caller in `Twin.lean` — see §3d for why it is not a consequence of stratification. |
 | `e69db5c` | 3 (separators) | Pre-resolution is **segment-local**: the `oneSubst X M` a `Coalesce`, `Imitate` or `Project` step records fixes `seen` pointwise when the constraint resolved is the one in hand, since `X` is then a variable `fresh` introduces. `substSoFresh`, `flatten_substSoFresh`, `flatten_substSoFresh_oneSubst`, `saturated_substSoFresh_iff`; `Fail` produces no system. **Corrected in `0c6ef33`**: the inference from this to "pre-resolution never rewinds" was wrong for `Project`, which also unifies — see §3h. The freshness `X ∉ xVars seen` is a hypothesis; §3d tables the three obligations deriving it from `XSysWF` and which of them the development already treats as an input. |
 | `a8c2608` | 3 (separators) | The frontier is sound by **newness**, not permanence: a rule instance that reads only unchanged items was applicable before, so each instance is considered once, at the step making its last ingredient new. Checked by counting the negative premises — 22 on the system across the ten rules, twenty freshness (immaterial up to renaming; `xIntro`, `xSolved` only grow), two genuine: `Fail`'s `hnorule`, protected by `lem:inv_deduc_local`, and `Narrowing`'s `hnorm`, by `xNormVals_mono`. `Discard` has none. Segments renamed `seen | fresh | todo`; `rewind` added with `flatten_rewind`, `rewind_length_seen`, `saturated_rewind_iff`, its reach bounded by `eq_of_synReplaces`. |
