@@ -12244,11 +12244,48 @@ is now assembly rather than invention: the guard discharges by §3n, progress by
 half and the trichotomy, termination by §3m's measure. After that, §3f's leaf-by-leaf comparison
 with the full search, which existence may well make unnecessary for any practical purpose.
 
+### 3o · The drain phase, proved; and what existence still needs
+
+A complete scan has two phases: **apply rules while any applies**, then **drain** — push and retire
+until nothing is in hand and nothing unreached. The second is now proved.
+
+`exists_scanRun_drain`: if no rule applies to the system, the scan runs to the end. It pushes while
+anything is unreached and retires whatever is in hand, every guard discharged by that one
+hypothesis (§3n), and it stops because `2·|todo| + |fresh|` falls at each move — a `push` trading
+two for one, a `retire` spending one. `exists_preResolved_of_drain` reads the conclusion off through
+`XScanRun.preResolved`. Note which phase this is: the one in which **no `rewind` can be forced**,
+since no rule applies and so nothing changes the system.
+
+Two things cleaned up on the way.
+
+* The chapter's `Coalesce` asks **only** that the two constraints be distinct — look at the
+  constructor, `hne` is its single premise. So `exists_xStep_coalesce_of_covered` needs no
+  freshness; only the *segmented* reading of the step does, since that is what has to show the
+  recorded recipe fixes `seen`. `exists_partner_of_covered` is the identification the two share.
+  §3l had carried the freshness hypothesis through unnecessarily.
+* `XScanRun` gained the constructor it was missing, `ruleRewind`, carrying a guard for the same
+  reason `retire` does. The relation can now express **every** scan, not only the frontier-stable
+  ones, and the invariant travels through it by the guard.
+
+**What existence still needs**, stated honestly because §3n's estimate was again too optimistic.
+The first phase is not assembly. Applying a rule while one applies needs, at each state, *a scan
+move for it* — and when the rule moves the frontier, that means choosing a rewind target `k` and
+showing `XPreResolved (rewind k u).seen`. The bounds of §3g, §3h and `rewind_contextSeg` say where
+`k` is in each of the three cases, but turning "there is a `k`" into a run requires committing to
+how the implementation picks it. That is a design decision about the algorithm, not a lemma, and it
+is the right place to stop and ask.
+
+What is in hand without it: the drain phase, the guard, both halves of Lemma 4.8 localised, the
+measure that says the first phase terminates, and soundness of everything into `XPreStar`. What is
+missing is one strategy choice.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `0ffa0b7` | 3 (separators) | **The drain phase.** `exists_scanRun_drain`: with no rule applying, the scan pushes and retires to the end, guards discharged by §3n and termination by `2·|todo| + |fresh|`; `exists_preResolved_of_drain` reads off pre-resolvedness. Also dropped a needless freshness hypothesis — the chapter's `Coalesce` asks only that the two constraints differ — via `exists_partner_of_covered`. |
+| `cd41104` | 3 (separators) | `XScanRun` gains `ruleRewind`, carrying a guard like `retire`'s, so the relation can express every scan and not only the frontier-stable ones. `exists_retire_of_no_xStep`: when no rule applies, whatever is in hand can be retired, both halves of the guard coming from that one hypothesis. |
 | `dee6cef` | 3 (separators) | **Lemma 4.8's other half was already proved.** `Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` builds only steps whose principal item is the constraint in question, so the one-position restriction loses nothing: `exists_xStep_at_of_not_varRhs`, `varRhs_of_no_xStep_at`. And `xPreResolved_append_of_no_xStep` **discharges the guard** from the scan's own three checks, completing the chain from "nothing applies at the item in hand" to "this item may be retired". |
 | `89dd7ed` | 3 (separators) | **Why the scan stops.** `XSeg.meas` = the priority measure on the system, then the unreached segment, then what is in hand, read lexicographically: a rule spends the first, `push` the second, `retire` the third. `rewind` spends nothing, which is why it must be bundled with the rule move that forced it — the measure is what makes that constraint on `XScanRun` non-arbitrary. |
 | `3a66bf9` | 3 (separators) | **Lemma 4.8's `Coalesce` half, localised.** `exists_coalesce_of_covered`: a constraint behind the frontier covering what the one in hand asks for means the two ask for the same term, so `Coalesce` applies with the partner where `coalesceFrom` looks for it. The guard's second condition and "no `Coalesce`" coincide. |
