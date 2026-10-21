@@ -12462,6 +12462,56 @@ scoped to the ground equations (`Relate` and `Discard` write `eqn []`, `Context-
 says the question is less pressing than it looked, since `Ψ` is small; but it decides whether the
 eager writer is a total function or a partial one.
 
+### 4a · Does satisfiability need `Context-2`?
+
+The user's conjecture: satisfiability does not need all the rules — `Context-2` for instance. The
+evidence gathered is strong but not conclusive, and it is worth separating what is established from
+what is inferred.
+
+**What the development already says.** `Context-2`'s block publishes no parameter and offers no
+environment rule — `xPars_block₂ = ∅` and `xFacts_block₂ = ∅`, both `@[simp]` in
+`Procedure/Decomp.lean` — which is the formal content of the thesis' "nothing new is learnt".
+`Compute/Search.lean` even groups it that way: `mainSteps₄` is "the four main rules that add no
+environment rule", `Constrain`, `Narrow`, `Relate` and `Context-2`, with `Context-1` enumerated
+apart. So beyond the constraints and norms it shares with `Context-1`, its only output is the
+**equation** — and satisfiability is blind to equations (§4, `xSatisfiable_eqn_iff`).
+
+**What it is not.** The conjecture is not immediate, because `Context-2` also contributes
+`d.constraints Ys ++ d.norms`, which are not `Ψ`; and because the completeness argument uses it.
+`exists_context_step` concludes a **disjunction** — a `Context-2` step or a `Context-1` step — and
+the branches are distinguished by the *shape of the reduct*: `Context-1` wants `r` a proper subterm
+of one of the decomposition's known parts, `Context-2` wants `r` rebuilt from them. That is a
+dichotomy about terms, not about whether `Ψ` is read, so dropping one branch is not free in the
+proof as it stands.
+
+**The measurement, which supports the conjecture.** On `decrypt`, `max rules` goes `2, 3, 3` and
+`max Ψ` goes `0, 1, 1`. `Context-1` adds exactly one environment rule **and** one equation;
+`Context-2` adds an equation and no rule. So the single equation is accounted for by the single
+`Context-1` step, and **no `Context-2` step fired on the path**. Same arithmetic on `declared-key`:
+rules `3, 4, 4`, Ψ `0, 1, 1`. And the seven pinned examples carry no equation at all, so nothing
+`Context`, `Relate` or `Discard` fired on their successful paths either.
+
+**What it would save.** `Context-2` is not a minor rule in the search. On `decrypt`'s third level
+the available main steps are `relate 6`, `context-1 26`, `context-2 28` — `Context-2` is **nearly
+half the main-rule branching**, and on this evidence it never fires on a path that reaches a
+verdict.
+
+| | available per level | fired on the path |
+|---|---|---|
+| `Context-2` on `decrypt` | 5, 22, 28 | **0** (inferred from rules vs Ψ) |
+| `Context-1` on `decrypt` | 4, 20, 26 | 1 |
+
+**What would settle it.** Running the sixteen examples with `stepContext₂` removed from `mainSteps₄`
+and `mainSteps`, and checking the verdicts. The obstruction is that the enumerators carry soundness
+and completeness proofs that name them, so the experiment wants a second driver rather than an edit
+— mirroring the decision's recursion over `stepConstrain ++ stepNarrow ++ stepRelate` and
+`stepContext₁Data`. That is the next piece of work on this item, and the payoff — roughly halving
+the main-rule branching when the question is satisfiability — is worth it.
+
+**And a caution.** The equivalence examples are a different matter: the S-equivalence question runs
+the oracle at every leaf and *does* read `Ψ`, so neither the sink nor dropping `Context-2` is sound
+for them. Whatever is built should be switched on the question asked, not on the input.
+
 ### Ledger
 
 | commit | item | what changed |
