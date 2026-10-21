@@ -11458,13 +11458,22 @@ What the first file establishes, all proved:
   is already proved — which is the measurement that says the design is affordable: the arity
   readings were *already* local to the prefix, and the frontier only names where the prefix ends.
 
-**And the rules already never read ahead of the scan**, which is the second measurement the design
-needed and the better of the two. Across the ten rules there are **eleven** side conditions scoped
-to the prefix — `XRecipeOpen Γ₁ _`, `xCovered Γ₁`, `XRule Γ₁ _ _` — and **not one** scoped to the
-suffix `Γ₂`. It is definitional rather than a theorem: `XRecipeOpen Γ M` is
-`RecipeIn (xPars Γ ∪ xDed Γ) M`, a predicate on `Γ` alone. And the reason is the chapter's own arity
-discipline — a constraint of arity `k` is met only by a recipe over the first `k` parameters, hence
-only by a rule standing before it — which is why `Fail` can conclude from the prefix at all.
+**And a rule's legality is already read in the prefix**, which is the second measurement the design
+needed. `XRecipeOpen Γ₁ _` and `xCovered Γ₁` are prefix-scoped definitionally rather than as a
+theorem: `XRecipeOpen Γ M` is `RecipeIn (xPars Γ ∪ xDed Γ) M`, a predicate on `Γ` alone. The reason
+is the chapter's own arity discipline — a constraint of arity `k` is met only by a recipe over the
+first `k` parameters.
+
+> **Corrected in `88b1d3e`.** This paragraph originally read "the rules already never read ahead of
+> the scan … **not one** side condition scoped to the suffix `Γ₂`", and inferred that a constraint
+> can only be met "by a rule standing before it". That is **false**: the arity discipline bounds the
+> *recipe*, not the rule's **position**. `Project`'s own `hrule` is
+> `XRule (Γ₁ ++ ded X _ :: Γ₂) M t` — the whole system — and so are `Fail`'s `hnorule`, `Discard`'s
+> `hded` and the two `Context` rules' `hrules`. Recounted, the premises mentioning a suffix are 1
+> for `Imitate`, 4 for `Project`, 1 for `Fail`, 3 for `Constrain`, 8 each for `Context-1` and
+> `Context-2`, 2 for `Discard`. Most are freshness or well-formedness of the result; the `XRule` and
+> `XDed` ones are a genuine search over the whole system. §3i has the corrected account and what it
+> costs.
 
 So `Γ₁` *is* the `done` segment at the point of a step, and the triplet turns an existential into a
 field. What the scan needs beyond that is that the prefix's verdicts survive the frontier moving,

@@ -361,15 +361,36 @@ theorem dedLevel_flatten_of_mem_fresh (s : XSeg S α ι) (p : Sigma α) (h : p �
 
 /-! ### A recipe legal at the frontier stays legal
 
-The rules' side conditions are scoped to the **prefix** and never to the suffix: across the ten
-rules there are eleven conditions of the form `XRecipeOpen Γ₁ _`, `xCovered Γ₁` or `XRule Γ₁ _ _`
-and **not one** mentioning `Γ₂`. That is definitional rather than a theorem — `XRecipeOpen Γ M` is
-`RecipeIn (xPars Γ ∪ xDed Γ) M`, a predicate on `Γ` alone — and it is the chapter's arity discipline
-doing the work: a constraint of arity `k` can only be met by a recipe over the first `k` parameters,
-so by a rule standing before it. `Fail` can therefore conclude from the prefix alone.
+What is scoped to the **prefix** is the *legality* of a recipe: `XRecipeOpen Γ₁ M` and
+`xCovered Γ₁`, which is definitional rather than a theorem — `XRecipeOpen Γ M` is
+`RecipeIn (xPars Γ ∪ xDed Γ) M`, a predicate on `Γ` alone. That is the chapter's arity discipline: a
+constraint of arity `k` can only be met by a recipe over the first `k` parameters.
 
-What is left to prove is the consequence the scan needs: what the prefix established stays
-established as the frontier advances.
+**It does not follow that the rules read only the prefix, and they do not.** `Project`'s `hrule` is
+`XRule (Γ₁ ++ ded X _ :: Γ₂) M t` — the environment rule may stand *after* the constraint, the arity
+discipline bounding the recipe and not the rule's position. `Fail`'s `hnorule` quantifies over the
+whole system for the same reason, and so do `Discard`'s `hded` and the two `Context` rules'
+`hrules`. Counted over the ten rules, the premises that mention a suffix are: 1 for `Imitate`, 4 for
+`Project`, 1 for `Fail`, 3 for `Constrain`, 8 each for the two `Context` rules and 2 for `Discard` —
+most of them freshness or well-formedness of the result, but the `XRule` and `XDed` ones are a
+genuine search over the whole system.
+
+So the scan localises three of the four things a rule reads and not the fourth:
+
+| what a rule reads | scope |
+|---|---|
+| its principal item | the head of `fresh` — localised by the state |
+| a recipe's legality | the prefix — localised, and definitionally so |
+| **which environment rules exist** | the **whole** system — *not* localisable |
+| freshness of the names it invents | the whole system, but immaterial up to renaming |
+
+`Compute.segPreSteps` is built accordingly: its `Project` branch searches the whole flattened system
+for the rule, keeping only the position of the *principal* item fixed. And it is why a `Context-1`
+step, which inserts a rule at a position of its choosing, can make an earlier constraint resolvable
+again.
+
+What is proved below is the part that does hold: what the prefix established stays established as
+the frontier advances.
 -/
 
 section Recipes
