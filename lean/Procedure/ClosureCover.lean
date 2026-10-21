@@ -1880,7 +1880,7 @@ theorem exists_finite_cover_of_stdTermPhase_of_branching_renClosureInj (i : ι) 
       xStdTermPhase_ren_renClosureInj hinv (fun p hp => hVfix p (hV hp)) hph⟩,
       ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
 
-/-- **Proposition 4.30 (`prop:terminaison`) at the derivations the criterion is about**: the phases
+/-- **Proposition 4.57 (`prop:terminaison`) at the derivations the criterion is about**: the phases
 of a standard derivation over `renClosureInj ℛ`, with the measure and the reservations read at the
 finite `ℛ`, reach finitely many systems up to a renaming reserving §4.1's names. -/
 theorem exists_finite_cover_stdReach_renClosureInj (i : ι) (hR : R.Finite)
@@ -1934,7 +1934,7 @@ theorem exists_finite_cover_of_stdPhases_renClosureInj (i : ι) (hR : R.Finite)
   obtain ⟨Δ₀, hd₀, hchain⟩ := hshape Λ hP
   exact ⟨Δ₀, reflTransGen_resvd_of_discardStar_start hres₀ hd₀, hchain⟩
 
-/-- **Proposition 4.30 at the derivations the criterion is about**, with what the derivation owes
+/-- **Proposition 4.57 at the derivations the criterion is about**, with what the derivation owes
 assumed of it: a standard derivation over `renClosureInj ℛ` — the rule set the procedure's steps
 are read in — reaches finitely many systems up to a renaming reserving the witnesses and the
 variables of the finite `ℛ`, the measure and both conventions read at `ℛ`. -/

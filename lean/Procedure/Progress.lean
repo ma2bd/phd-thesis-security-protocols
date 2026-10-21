@@ -15,8 +15,8 @@ What it takes as a hypothesis is exactly the progression lemma's conclusion, wit
 cases need left abstract (`Inv`): from a pre-resolved satisfied system that is not resolved, a
 standard derivation to a pre-resolved satisfied system of strictly smaller measure. What it returns
 is Proposition 4.30 for derivations respecting the priorities, which in this encoding is what
-`XStdStar` records (`Procedure/Vnps.lean` says why the rest of Table 4.3's order belongs with §4.5):
-a **resolved** system, reachable by a standard derivation, that the solution still satisfies. The
+`XStdStar` records (`Procedure/Vnps.lean` says why the rest of §4.4's order belongs with §4.5): a
+**resolved** system, reachable by a standard derivation, that the solution still satisfies. The
 stopping condition — the thesis' `lem:comp_std` — is what turns that into a derivation standard in
 the full sense, and it is a separate argument on the *length* of the derivation, not on the measure.
 

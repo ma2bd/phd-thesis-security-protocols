@@ -1255,7 +1255,7 @@ end SideOfContext
 /-! ### And the sixth rule: a phase whose main rule is `Discard`
 
 `Discard` is a rule of the procedure, so `XMainStep` carries it — `XTrans` is that relation together
-with the pre-resolution ones — and it is at the same time a **priority** rule of Table 4.3, above
+with the pre-resolution ones — and it is at the same time a **priority** rule of §4.4's order, above
 the five rules `lem:term_princ` is about. The encoding of a standard derivation does not forbid a
 phase from taking it as its main step, and §4.5 gives no drop for such a phase: the measure's sixth
 and seventh components are compared only in the endgame branch, where the phase is known to be
@@ -4555,7 +4555,7 @@ theorem exists_finite_cover_of_stdTermPhase_of_branching (i : ι) (hR : R.Finite
     exact ⟨xRen ρ Λ, ⟨xSysOk_ren hinv hokΘ,
       xStdTermPhase_ren hinv (fun p hp => hVfix p (hV hp)) hph⟩, ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
 
-/-- **Proposition 4.30 (`prop:terminaison`) at the procedure's own derivations.** A standard
+/-- **Proposition 4.57 (`prop:terminaison`) at the procedure's own derivations.** A standard
 derivation whose phases satisfy §4.5's readings and §4.1's two conventions reaches **finitely many
 systems up to renaming**, with the renaming reserving the names §4.1 reserves — and nothing is
 assumed: the branching is the nine rules' covers, assembled.
@@ -4576,7 +4576,7 @@ theorem exists_finite_cover_stdReach (i : ι) (hR : R.Finite) (hsubt : SubtermPr
       exact ⟨T, hT, fun Λ h => hcov Λ h.2⟩)
     Γ
 
-/-- **Proposition 4.30 at the derivations soundness and completeness speak of.** The systems a
+/-- **Proposition 4.57 at the derivations soundness and completeness speak of.** The systems a
 standard derivation reaches are **finitely many up to a renaming reserving §4.1's names**: the
 opening run of `Discard` has finitely many ends up to renaming
 (`exists_finite_cover_discardStar_resvd`), from each of them the phases reach finitely many
@@ -4617,7 +4617,7 @@ theorem exists_finite_cover_of_stdPhases (i : ι) (hR : R.Finite) (hsubt : Subte
   obtain ⟨Δ₀, hd₀, hchain⟩ := hshape Λ hP
   exact ⟨Δ₀, reflTransGen_resvd_of_discardStar_start hres₀ hd₀, hchain⟩
 
-/-- **Proposition 4.30 at the derivations soundness and completeness speak of**, with what the
+/-- **Proposition 4.57 at the derivations soundness and completeness speak of**, with what the
 derivation owes assumed of it: the two conventions, the two positional conditions, and that no phase
 takes `Discard` as its main rule. -/
 theorem exists_finite_cover_stdStar (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)

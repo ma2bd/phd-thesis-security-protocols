@@ -1918,7 +1918,7 @@ theorem xPreRun_of_preResolved {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} 
 variable [Fintype ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
   {rc : Subst S α α}
 
-/-- **Saturated for the priority rules** (Table 4.3): pre-resolved, and no environment rule the
+/-- **Saturated for the priority rules** (§4.4): pre-resolved, and no environment rule the
 procedure has published asks for a bare variable — `lem:comp_prio`'s property (a). The second
 condition is what `Discard` is for, and what the phase delivers by running it to exhaustion. -/
 structure XPrioResolved (Γ : XSystem S α ι) : Prop where

@@ -3,7 +3,7 @@ import Compute.DecEq
 /-!
 # Decompositions of a list
 
-Every rule of Tables 4.1–4.3 is stated at a system **decomposed**: `Γ₁ ++ item :: Γ₂`, and
+Every rule of Tables 4.1 and 4.2 is stated at a system **decomposed**: `Γ₁ ++ item :: Γ₂`, and
 `Coalesce` at a system decomposed twice. An enumerator has to produce those decompositions, and the
 two statements it needs of them are here, in the only generality they want: the list of all ways of
 writing a list in that form, with soundness and completeness.

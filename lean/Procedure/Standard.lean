@@ -464,14 +464,14 @@ inductive XPrePlus : XSystem S α ι → XSystem S α ι → Prop
 
 /-! ### The priority rules, `Discard` included
 
-Table 4.3 reads the priority rules of a standard derivation as Table 4.1's **and** `Discard`, and
+§4.4 reads the priority rules of a standard derivation as Table 4.1's **and** `Discard`, and
 §4.4 needs that: saturation for them is what gives `lem:comp_prio` its property (a), that no
 published rule asks for a bare variable. So the run that follows a main rule is a run of these four.
 -/
 
-/-- **A step of the priority phase**: a pre-resolution rule, or `Discard`. Table 4.3 reads the
-priority rules as Table 4.1's together with `Discard`, and §4.4 needs that: saturation for them is
-what gives `lem:comp_prio` its property (a). -/
+/-- **A step of the priority phase**: a pre-resolution rule, or `Discard`. §4.4's priority order
+puts Table 4.1's four and `Discard` above the five main rules, and the section needs that:
+saturation for them is what gives `lem:comp_prio` its property (a). -/
 inductive XPrioStep : XSystem S α ι → XSystem S α ι → Prop
   | /-- A pre-resolution rule. -/
     pre {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) : XPrioStep Γ Δ

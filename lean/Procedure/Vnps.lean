@@ -920,9 +920,9 @@ theorem xRecordOk_of_fixed {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hwf 
 
 /-- **The record a `Coalesce` step applies is legal at the arities**: it sends the constraint
 variable it resolves to the one that comes *before* it, whose arity is therefore no larger, and
-leaves every parameter and every other variable alone. This is the second conclusion of Proposition
+leaves every parameter and every other variable alone. This is the second conclusion of Lemma
 4.24 read for the one rule, and it is what lets the equations a phase carries be read at the system
-the step leaves, which Proposition 4.24's existential `ρ` cannot do. -/
+the step leaves, which Lemma 4.24's existential `ρ` cannot do. -/
 theorem xRecordOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ}
     (hwf : XSysWF ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃))
@@ -973,7 +973,7 @@ theorem xRecordOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
 /-- **The record an `Imitate` step applies is legal at the arities**: it sends the constraint
 variable it resolves to the public symbol applied to *fresh* variables, which the step inserts at
 that very position, so each of them carries the resolved constraint's own arity. This is the second
-conclusion of Proposition 4.24 read for the one rule, at the `ρ` the rule applies rather than at an
+conclusion of Lemma 4.24 read for the one rule, at the `ρ` the rule applies rather than at an
 existential one, which is what the equations a phase carries need. -/
 theorem xRecordOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
@@ -1050,7 +1050,7 @@ theorem xRecordOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
 /-- **The record a `Project` step applies is legal at the arities**: the recipe it puts at the
 constraint it resolves is *legal at that constraint's position* — the thesis'
 `maxpar(M), maxar(M) ≤ ar(X)`, which is the rule's own premise — and every other variable is left
-alone. This is the second conclusion of Proposition 4.24 read for the one rule, at the `ρ` the rule
+alone. This is the second conclusion of Lemma 4.24 read for the one rule, at the `ρ` the rule
 applies. -/
 theorem xRecordOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
     {f : S.Op} {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
@@ -2502,7 +2502,7 @@ end AfterNarrowing
 
 /-! ## Standard derivations, read as phases
 
-The thesis' standard derivations are those respecting Table 4.3's priority order, whose point (1)
+The thesis' standard derivations are those respecting §4.4's priority order, whose point (1)
 says a rule fires only on a system saturated by the rules above it. For everything §4.3.5 and §4.4
 ask of standardness that comes to one thing: a main rule is applied to a *pre-resolved* system, and
 the run of pre-resolution rules that follows it goes on until the system is pre-resolved again. That
