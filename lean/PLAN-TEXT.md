@@ -112,6 +112,30 @@ algorithm, but the theorem itself is not proved. The text should say what is pro
 the chapter's own relation, the phases, the termination) and name the rest as open, in the manner of
 `doc/Doc/Open.lean`.
 
+## Terminology, settled
+
+Three names went, each because it was doing no work.
+
+| was | is | why |
+|---|---|---|
+| a **scan state**, a triple whose concatenation is a system | the **system**, carrying two frontiers | two notions with a map between them, where one does |
+| the **scan** | the **procedure**, working on the **item in hand** | the content is the frontiers and the item in hand; the extra noun only had to be kept in step |
+| `XScanStep`, `XScanStar`, `XScanRun`, `XScanDeriv`, `ScanLt`, `scanAll` | `XInHandStep`, `XInHandStar`, `XInHandRun`, `XInHandDeriv`, `XSegLt`, `runAll` | so the formalisation says what the text says |
+
+What **kept** its name: `XSeg`, `Procedure/Segments.lean`, `Compute/Segments.lean`,
+`Tool/SegPins.lean`, `segPreSteps`. "Segment" is the text's own word — a system is cut into three
+consecutive segments — so those names already agree with it. And the ordinary English uses of
+"scan" elsewhere in the development stay: `Tool.scanDecls` scans declarations,
+`Compute/Rewrite.lean` scans a list, `Tool/Witness.lean` and `Tool/Equiv.lean` scan a system. A
+blind sweep would have renamed those too.
+
+Three things the build caught rather than the author:
+
+* `ScanLt` → `MeasLt` collided with the `MeasLt` of `Procedure/Progress.lean`; it is `XSegLt`.
+* renaming `hscan` → `hrun` **shadowed** the `hrun` the induction already binds, in two proofs,
+  which turned `XPreStar.trans` into nonsense; those are `hmv`.
+* "procedure" is five characters longer than "scan", which pushed six lines past the column limit.
+
 ## Ledger
 
 | commit | stage | what the text now says |
