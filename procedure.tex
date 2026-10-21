@@ -1872,6 +1872,50 @@ on a property of the rules rather than of the segments.
   redundant.
 \end{rem}
 
+Applying a rule to a scan state means applying it with its principal item
+fixed: the rule acts on the first item of $F$, and that item is not
+searched for.
+
+\begin{defn}\label{def:scan_step}
+  Let \scanst{S}{F}{T} be a scan state whose fresh part is $(X \cded
+  t)\,F'$. A \emph{scan step} applies one of the rules of
+  table~\ref{tab:proc_rules1} to the system $S\,F\,T$, taking $X \cded t$
+  for the constraint the rule acts on, and segments the result as follows:
+  \begin{itemize}
+  \item \Coalesce{} takes for its other constraint one standing in $S$;
+  \item \Imitate{} puts the constraints $X_1 \cded t_1, \ldots, X_n \cded
+    t_n$ it creates at the head of $F$ ---~they are what the scan works on
+    next;
+  \item \Project{} takes its environment rule anywhere in the system, and
+    its recipe over the parameters published in $S$; the records of its
+    unifier go past everything, to the end of $T$;
+  \item \Fail{} produces $\bot$.
+  \end{itemize}
+  In each case the record of the recipe replaces $X \cded t$ at the head
+  of~$F$.
+\end{defn}
+
+A scan step is thus a step of~$\Longrightarrow$ by construction, and
+nothing established of that relation in the sections to come has to be
+re-established for it. What the restriction removes is the search for the
+principal item, and with it the premises that were comparing arities:
+\Coalesce{}'s $\ar(X_1) \leq \ar(X_2)$ holds of itself, the constraint in
+$S$ standing before the constraint in hand, and \Project{}'s $\maxpar(M),
+\maxar(M) \leq \ar(X)$ says exactly that $M$ is a recipe over the
+parameters published in~$S$.
+
+\begin{rem}
+  \Coalesce{} searching only $S$ loses nothing: the rule keeps the
+  constraint of smaller arity, so of two constraints on one term it is
+  always the later that is resolved, and a partner still in $T$ will find
+  this one in $S$ when the scan reaches it. \Project{} searching the whole
+  system for its environment rule, on the other hand, cannot be
+  restricted: the arity discipline bounds the \emph{recipe} and not the
+  position of the rule carrying it, so a rule standing after a constraint
+  may perfectly well meet it ---~which is what a \Contextb{1} step, free
+  to insert its rule where it chooses, can bring about.
+\end{rem}
+
 The middle segment is finally what tells the algorithm where it stands in a
 phase. The pre-resolution rules have nothing left to do exactly when $F$ is
 empty, since by the remark above an instance of one of them has to read an
