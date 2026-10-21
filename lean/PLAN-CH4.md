@@ -12061,11 +12061,26 @@ Departures from the text, updated:
 | all four pre-resolution rules have **one** position | in Lean (`c1036cc`, `76f6b62`) |
 | a rule instance must read something new; saturation is `fresh = []` | in Lean |
 | a phase ends when `fresh` empties; the retire is guarded | in Lean (`d74666f`) |
-| the frontier moves only when a rule changes something behind it | in Lean, 2 of 3 cases bounded |
+| the frontier moves only when a rule changes something behind it | in Lean, **all three bounded** (`7d0b9dc`) |
 
-Still owed on item 3: semantic completeness as a theorem; the `Context` rules' insertion as the
-third rewind bound; and `Discard` folded into a `Context-1` variant, which was in the original
-sketch and has not been looked at.
+The third rewind bound landed in `7d0b9dc`. `Project`, `Context-1` and `Context-2` share one
+shape — `xSubstFo μ (Γ₁ ++ … ++ Γ₂) ++ records` — and `flatten_unifyInsert` is the one fact the
+segmentation needs of all three. For a `Context` rule the insertion point is the step's **own
+datum**, so whether the frontier moves is settled by that choice and nothing is searched for:
+`flatten_contextSeg` for inserting at or beyond the frontier, `rewind_contextSeg` for inserting
+before it, where the rewind target is the insertion point **exactly** — everything in front of it
+being untouched by the insertion and, by `hfo`, by the unifier too.
+
+| rewind source | bound |
+|---|---|
+| `Narrowing`'s redex behind the frontier | `XSeg.seen_eq_of_narrows_free` |
+| `Project`'s unifier moving a value behind it | `flatten_projectTo`'s `hfo` |
+| a `Context` rule inserting behind it | `rewind_contextSeg` |
+
+`Coalesce`, `Imitate`, `Relate` and `Discard` never move it, and no bookkeeping move ever does.
+
+Still owed on item 3: semantic completeness as a theorem, and `Discard` folded into a `Context-1`
+variant, which was in the original sketch and has not been looked at.
 
 ### Ledger
 
