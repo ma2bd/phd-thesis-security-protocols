@@ -11786,11 +11786,70 @@ runs neither `Tool/Pins.lean`'s nor `Tool/SegPins.lean`'s `#guard_msgs` pins. Ve
 `lake build` *and* `lake build Tool` (3013 and 1325 jobs). `Compute` is a default target, so
 `Compute/Segments.lean` is covered by the first.
 
+### 3f · What the completeness statement has to be: semantic, and measured so
+
+§3e left one question open and called it a design decision: whether the completeness of the
+restriction is stated up to syntactic equality or up to an equivalence, and which. It is not a
+decision. It is settled by `recs n`.
+
+`recs n` is one environment rule whose value is `f(n0)` and `n` constraints each asking for
+`f(yᵢ)`. Each constraint can be met two ways — `Imitate`, the attacker applying `f` to something
+public, or `Project`, using the frame's parameter — and a `Project` here has a **non-trivial
+unifier**, recording `yᵢ := n0`. That is the first family in which `Project` records anything, and
+records are appended at the *end* of the system, so they accumulate in the order the steps fired.
+
+Note what sort of system this is: a constraint on a bare variable is already pre-resolved, so a
+constraint whose value is an application containing variables is what a **main rule produces** and
+not what an input can write. That is the same fact as §3e's observation that all sixteen examples
+have `preSat = 1/1`, seen from the other side, and it is why these families have to be synthetic.
+
+| `n` | full search, distinct leaves | scan leaves | solutions, full | solutions, scan |
+|---|---|---|---|---|
+| 2 | 6 | 4 | 4 | 4 |
+| 3 | 24 | 8 | 8 | 8 |
+| 4 | 120 | 16 | 16 | 16 |
+
+**The scan reaches strictly fewer systems**, and bookkeeping does not close the gap. Measured
+outside the build, on the leaf sets dumped and normalised:
+
+| normalisation | full, `n=3` | scan | `full ⊆ scan` |
+|---|---|---|---|
+| none | 24 | 8 | no |
+| canonical renaming of the invented variables | 17 | 8 | no |
+| sorting the trailing record block | 16 | 8 | no |
+| both | 14 | 8 | **no** |
+
+At `n = 2` renaming alone suffices (6 → 4 = 4, both inclusions), which is what made the cheap
+hypothesis tempting; at `n = 3` nothing does. What differs besides renaming and record order is the
+**position** of the items `Imitate` inserted, and that depends on the order of the steps. So the
+syntactic option is not merely inconvenient, it is false.
+
+**The solutions agree exactly.** `2ⁿ` of them — one per constraint's two independent ways — reached
+by the full search and by the scan alike, compared at the original variables so that the names a
+rule invented cannot confound it. So:
+
+> completeness of the restriction is **semantic**: every leaf the full search reaches has the same
+> solutions as some leaf the scan reaches.
+
+Which is the form §4.1's criterion needs anyway, since it reads the solutions and not the list.
+
+And the counts say more than that the scan is smaller: its leaves number exactly `2ⁿ`, the number of
+solutions, where the full search's distinct leaves number `(n+1)!`. **The scan explores one system
+per answer.** That is the strongest statement this measurement supports and it is what the proof
+should aim at.
+
+Pinned as `segSolCompare` in `Tool/SegPins.lean`, whose last two columns assert that the scan's
+leaves are among the full search's and that the two solution sets coincide.
+
+Still owed on item 3: that semantic completeness as a **theorem**; the rewind target computed per
+main rule, bounded by `eq_of_synReplaces`; and the theorem that a scan's phases are the chapter's.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `acac0d7` | 3 (separators) | **Completeness of the restriction is semantic, not syntactic**, and measured so rather than chosen. `recs n` — the first family in which `Project` records anything — has the scan reach 4, 8, 16 leaves where the full search reaches 6, 24, 120 distinct, and neither canonical renaming nor sorting the record block closes the gap at `n = 3` (8 against 14); what differs besides is the position of the items `Imitate` inserted. The **solutions** agree exactly, `2ⁿ` of them, so the scan's leaf count is exactly the number of answers while the full search's is `(n+1)!`. Pinned as `segSolCompare`. |
 | `2a4f986` | 3 (separators) | Two more families pinned: `dup n`, `n` constraints on the same term, where the full search returns 3, 18 and 180 identical leaves and the scan returns one; and `ambig k`, one constraint met by `k` environment rules, where the `k` leaves differ in `σ` and the scan **keeps all `k`**. `segCompare` asserts both inclusions and `preResolvedTest` at every leaf, so each pin says the scan reaches exactly the distinct pre-resolved systems the full search reaches. The sixteen examples' initial systems all have `preSat = 1/1`, so they exercise none of this. |
 | `f6995d6` | 3 (separators) | `Compute.segPreSteps`: `preSteps` with the principal item fixed to the head of `fresh`. Being a restriction, `segPreSteps_subset` gives soundness for free; `segPreSteps_of_saturated` is saturation as a computation. Pinned in `Tool/SegPins.lean`: on `n` independent constraints the full enumerator offers `n` steps and `preSat` returns `n!` systems of which one is distinct, the scan offers one step and returns one leaf, branching 1 at every step. The `n!` was the choice of which item to work on. Completeness of the restriction is not claimed. |
 | `d98ee5e` | 3 (separators) | The freshness bridge, two of three disjuncts proved: `not_mem_xVars_of_ded_later` derives `X ∉ xVars seen` from `XSysWF` of the flattened system plus `X ∉ xValVars seen`, the `xIntro` disjunct by `not_mem_xIntro_of_intro` and the `recipeVars` one by `exists_intro_of_mem_recipeVars` collapsing into it. `flatten_substSoFresh_head` closes the chain from "principal item is the head of `fresh`" to "`seen` is untouched". `xValVars` stays a hypothesis, as it already is at its other caller in `Twin.lean` — see §3d for why it is not a consequence of stratification. |
