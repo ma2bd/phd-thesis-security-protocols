@@ -196,14 +196,13 @@ An \emph{extended constraint system}, or simply a \emph{constraint
 All items are assumed \emph{well sorted}, in the sense that their left-
 and right-hand sides have the same sort.
 
-We write $\Phi$, $\Psi$, $\calC$, $\calN$ and $\sigma$ for the five
-\emph{components} of $\Sigma$ --- respectively its environment rules, its
-equations, its constraints of the three kinds, its normalisation conditions
-and its records --- and keep writing $\Sigma =
-\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ whenever only the components
-matter, which is most of the time. Read as a substitution, $\sigma$ is
-required idempotent with support disjoint from
-$\var(\Phi,\Psi,\calC,\calN)$, in other words $\Sigma\sigma = \Sigma$.
+Selecting the items of each kind gives the five \emph{components} of
+$\Sigma$ --- its environment rules, its equations, its constraints of the
+three kinds, its normalisation conditions and its records --- and we write
+\[\components(\Sigma) = (\Phi,\,\Psi,\,\calC,\,\calN,\,\sigma)\]
+for them, in that order. Read as a substitution, $\sigma$ is required
+idempotent with support disjoint from $\var(\Phi,\Psi,\calC,\calN)$, in
+other words $\Sigma\sigma = \Sigma$.
 
 What the sequence adds to the five components is an \emph{order}, and the
 order is there to carry the arities. We ask of a system that
@@ -412,8 +411,7 @@ systems by means of the following notion of solution.
   A closed (well-formed) partial substitution $\theta$ with domain
   $% \dom(\theta)=
   \mathcal{Y}%  \subseteq \calX^2
-  $ is a \emph{solution} of $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$, which we write $\theta
+  $ is a \emph{solution} of $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$, which we write $\theta
   \models \Sigma$, if and only if there is a closed (well-formed) partial
   substitution $\lambda$ with domain $% \dom(\lambda) =
   \var(\Sigma) = \var(\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma) \cup
@@ -556,7 +554,7 @@ system is said to be \emph{initial}. Besides the initial systems, we
 distinguish the \emph{pre-resolved}, \emph{resolved} and \emph{standard{}} systems in the following sense.
 
 \begin{defn}\label{def:syst_particuliers}
-  A constraint system $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ is
+  A constraint system $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ is
   \emph{pre-resolved} if and only if $\calC$ is of the form above,
   that is, if and only if the right-hand sides of the deducibility constraints
   $(X \cded t) \in \calC$ are pairwise distinct variables.
@@ -614,8 +612,7 @@ The following facts hold:
 \item Every resolved constraint system is satisfiable, \textit{i.e.} admits
   at least one solution.
 \item Let $\Sigma_0 = \Phi_0;\,\emptyset;\,\calC_0;\,\emptyset;\,\{\}$
-  be an initial standard system, $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ a resolved standard system
+  be an initial standard system, $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ a resolved standard system
   with $\var(\Sigma_0) \subseteq \var(\Sigma)$, and $\Sigma'$ an
   initial, standard and positive system. Suppose that for all
   $\theta$ and $\lambda$ such that $\theta,\lambda \models \Sigma$,
@@ -646,7 +643,7 @@ The following facts hold:
   \case{1.} Inasmuch as the signature contains infinitely many
   free public constants of each sort, we construct a
   solution of any resolved system
-  $\Sigma=\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ as
+  $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ as
   follows.
 
   Let $\lambda^1$ be a closed partial substitution assigning to each
@@ -683,7 +680,7 @@ The following facts hold:
 
   \medskip \case{2.} Let $\Sigma_0 =
   \Phi_0;\,\emptyset;\,\calC_0;\,\emptyset;\,\{\}$ be an initial
-  standard system, $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ a
+  standard system, $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ a
   resolved standard system satisfying hypotheses~(a) and~(b)
   relative to $\Sigma_0$, and $\Sigma' =
   \Phi';\,\emptyset;\,\calC';\,\emptyset,\,\{\}$ an initial,
@@ -1565,8 +1562,7 @@ We now comment on the role of each rule more precisely.
 
   The following lemma finally justifies the name of the pre-resolution rules.
   \begin{lem}\label{lem:preres_sat}
-    A constraint system $\Sigma =
-    \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ is pre-resolved if and only if it is
+    A constraint system $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ is pre-resolved if and only if it is
     saturated for the pre-resolution rules.
   \end{lem}
   \begin{proof}
@@ -1795,8 +1791,7 @@ We now comment on the role of each rule more precisely.
   If, as one may expect, the symbol $\pub$ is public, another
   way of recognising $\pub(s_1)$ knowing~$s_1$ is
   simply to apply the symbol $\pub$. This is visible in the
-  following sequence, using the rule \Relate{}. If $\Sigma = \Phi;\,
-  \Psi;\, \calC;\,\calN;\, \sigma$ and $(M_1 \ded \pub(s_1)) \in \Phi$,
+  following sequence, using the rule \Relate{}. If $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and $(M_1 \ded \pub(s_1)) \in \Phi$,
   we have:
   \begin{eqnarray*}
     \Sigma
@@ -1832,14 +1827,11 @@ notions of equivalence and subsumption between systems.
 \begin{defn}
   The set of \emph{unsolved variables} of
   % d'un système
-  $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ is defined by $\var^*(\Sigma)
+  $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ is defined by $\var^*(\Sigma)
   \eqdef \var(\Phi;\,\Psi;\,\calC;\,\calN;\,\calY\sigma)$.
 
   Two constraint systems % de la forme
-  $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ and $\Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ are \emph{equivalent
+  $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and $\Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ are \emph{equivalent
     up to renaming}, which we write
 %  noté
   $\Sigma \equiv \Sigma'$, if and only if there is a substitution $\rho$ such
@@ -2076,8 +2068,7 @@ size of the constraints (in the above sense) otherwise.
 Moreover, the rule \Fail{} interrupts the computation by
 construction.
 
-As for the rule~\Discard{}, applied to a system $\Sigma =
-\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$, that rule strictly decreases
+As for the rule~\Discard{}, applied to a system $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$, that rule strictly decreases
 the cardinality of $\Phi$, while leaving the system
 pre-resolved.
 
@@ -2185,8 +2176,7 @@ We first state a few simple properties of the transformation
 rules.
 
 \begin{lem}\label{lem:inv_simples}
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ and $\Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ be two constraint
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and $\Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ be two constraint
   systems with $\Sigma \Longrightarrow^* \Sigma'$.
   %
   Then
@@ -2214,8 +2204,7 @@ terms remaining unchanged.
 
 \begin{defn}\label{def:sce}
   A closed (well-formed) partial substitution $\theta$ with domain
-  $\calY$ is a \emph{weak solution} of $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ if and only if there is a closed
+  $\calY$ is a \emph{weak solution} of $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ if and only if there is a closed
   (well-formed) partial substitution $\lambda$ with domain
   $% \dom(\lambda) =
   \var(\Sigma)$ such that
@@ -2243,8 +2232,8 @@ terms remaining unchanged.
   $M$, $M[\Phi_0]$ denotes the term \[M[t_1,\ldots,t_{k_0}] = M\{
   w_1 \mapsto t_1,\ldots, w_{k_0} \mapsto t_{k_0} \}.\]
 
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a system with
-  $\var(\Phi_0) \subseteq \var(\Sigma)$.  The rules and
+  Let $\Sigma$ be a system with $\var(\Phi_0) \subseteq \var(\Sigma)$, and
+  let $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$.  The rules and
   equations of $\Sigma$ are \emph{sound with respect to $\Phi_0$}
   (or \emph{$\Phi_0$-sound}) if and only if for every $\theta,\lambda
   \models^\sharp \Sigma$ the following respective conditions
@@ -2643,8 +2632,7 @@ of the procedure (see subsection~\ref{subsec:principe}).
   If $\Sigma$ is standard then so is $\Sigma'$.
 \end{prop}
 \begin{dem}%[Schéma de preuve] ** ?
-  Recall that a system $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ is standard
+  Recall that a system $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ is standard
   (definition~\ref{def:syst_particuliers}) when one of the
   following conditions holds:
   \begin{enumerate}[(a)]
@@ -2666,7 +2654,7 @@ of the procedure (see subsection~\ref{subsec:principe}).
     % sont inversés.
   \end{enumerate}
   
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a standard system
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a standard system
   and suppose $\Sigma \Longrightarrow \Sigma' =
   \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$.
   
@@ -2719,8 +2707,7 @@ $\nps(\calC)$ for the set of \emph{non-pre-resolved first-order
 \[ \nps(\calC) \eqdef \{ t \;|\; \exists (X\cded t)\in \calC \text{
   such that } t \not\in\calX \text{ or else } \exists (X'\cded t) \in
 \calC, X'\neq X \}\] By extension, $\nps(\Sigma)$ denotes the set
-$\nps(\calC)$ when $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\,
-\sigma$.
+$\nps(\calC)$ when $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$.
 
 Note that $\Sigma$ is pre-resolved if and only if $\nps(\Sigma)=\emptyset$.
 Moreover, the operator $\nps$ is monotone, in the sense that $\calC \subseteq
@@ -2825,15 +2812,16 @@ Thanks to the preceding lemma, we show two simple syntactic
 invariants of the reachable systems.
 
 \begin{prop}\label{prop:inv_calN}
-  For every reachable system $\Sigma = \Phi;\, \Psi;\,
-  \calC;\,\calN;\, \sigma$, $\nps(\Sigma) \subseteq \st(\calN)$
-  and for every $x\in\supp(\sigma)$, $x\sigma \in \st(\calN)$.
+  Let $\Sigma$ be a reachable system and
+  $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$. Then
+  $\nps(\Sigma) \subseteq \st(\calN)$, and $x\sigma \in \st(\calN)$
+  for every $x\in\supp(\sigma)$.
 \end{prop}
 
 In particular, as a consequence of the first invariant $\nps(\Sigma)
 \subseteq \st(\calN)$, the replacement $\{t_0 \mapsto r\}{}$ of the rule
 \Narrowing{} never concerns the deducibility constraints of a
-reachable system $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma$,
+reachable system $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$,
 inasmuch as
 \[\{ t \;|\; (X \cded t) \in \calC\} \subseteq \nps(\Sigma) \cup
 \calX^1 \subseteq \st(\calN) \cup \calX \]
@@ -3311,7 +3299,7 @@ the regularity condition~(2) of initial systems
 
 \begin{prop}[Stratification invariant]
   \label{prop:inv_strat}
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a reachable
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a reachable
   system.
   Then $\Sigma$ is \emph{stratified}, in the sense that for
   every $(M \ded t) \in \Phi$,\begin{itemize}
@@ -3474,8 +3462,7 @@ this notion.
     \in \sst(X_j \lambda)$.
   \end{itemize}
   
-  In particular, if $\Sigma = \Phi;\,\Psi;\, \calC;\, \calN;\,
-  \sigma$ is a pre-resolved stratified system with
+  In particular, if $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ is a pre-resolved stratified system with
   \begin{eqnarray*}
     \Phi &=& \{w_1 \ded t_1, \ldots, w_{k_0} \ded t_{k_0}\}\\
     \calC_{\ded} &=& \{ X_1 \cded x_1, \ldots, X_m \cded x_m \}
@@ -3537,8 +3524,7 @@ derivation. % Ceci nous permettra
 % d'étudier plusieurs propriétés des règles de transformation.
 
 \begin{lem}\label{lem:inv_deduc_local}
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ and $\Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ be two constraint
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and $\Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ be two constraint
   systems with $\Sigma \Longrightarrow_\bfR \Sigma'$ by some
   rule \bfR{}. Let $M$ and $t$ be two terms.
 % tels que \[M
@@ -3667,8 +3653,7 @@ the stratification order $\preceq$, linked to the initial computation by
 the equations discovered.
 
 \begin{prop}\label{lem:inv_deduc_global}
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ and $\Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ be two constraint
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and $\Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ be two constraint
   systems with $\Sigma \Longrightarrow^* \Sigma'$.
   %
   Then
@@ -3734,8 +3719,7 @@ for the set % des \emph{variables du second ordre non pré-résolues de
 defined by
 \[ \vnps(\calC) \eqdef \{ X \;|\; \exists t \in \nps(\calC) \cup
 \var(\nps(\calC)),\, (X \cded t) \in \calC \} \] and, by extension,
-put $\vnps(\Sigma)\eqdef \vnps(\calC)$ when $\Sigma = \Phi;\,
-\Psi;\, \calC;\,\calN;\, \sigma$.
+put $\vnps(\Sigma)\eqdef \vnps(\calC)$ when $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$.
 
 Intuitively, this is a superset of the second-order variables
 that may be substituted by a pre-resolution rule
@@ -3851,7 +3835,7 @@ control the application of the pre-resolution rules following a main
 rule \Relate{}, \Contextb{\{1,2\}} or \Narrowing{}.
 
 \begin{cor}\label{cor:appl_relate}
-  Let $\Sigma_0 = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma$ be a
+  Let $\Sigma_0$ with $\components(\Sigma_0) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a
   pre-resolved system. Suppose that for every $(M \ded t) \in \Phi$, $t$ is
   not a variable.
 
@@ -3883,7 +3867,7 @@ rule \Relate{}, \Contextb{\{1,2\}} or \Narrowing{}.
 \end{dem}
 
 \begin{cor}\label{cor:appl_context}
-  Let $\Sigma_0 = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma$ be a
+  Let $\Sigma_0$ with $\components(\Sigma_0) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a
   reachable pre-resolved system. Suppose $\Sigma_0 \Longrightarrow_{\bfR}
   \Sigma$ for a rule \bfR{} among \Contextb{\{1,2\}}: $\Sigma$
   is of the form
@@ -3986,8 +3970,7 @@ rule \Relate{}, \Contextb{\{1,2\}} or \Narrowing{}.
 \end{dem}
 
 \begin{cor}\label{cor:appl_narrowing}
-  Let $\Sigma_0 = \Phi;\, \Psi;\,
-  \calC;\,\calN;\, \sigma$ be a reachable pre-resolved system. Suppose
+  Let $\Sigma_0$ with $\components(\Sigma_0) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a reachable pre-resolved system. Suppose
   $\Sigma_0 \Longrightarrow_{\Narrowing{}} \Sigma$. With the notation of the
   rule, $\Sigma$ reads
   \[ \Sigma = (\Phi \{t_0 \mapsto r\}{};\, \Psi;\, \calC \{t_0 \mapsto
@@ -4117,7 +4100,7 @@ of the initial rules being the parameters themselves).
   the property is therefore clear.
 
   Let $\Sigma_0 \Longrightarrow^* \Sigma_1$ be a derivation in which
-  $\Sigma_1 = \Phi_1;\, \Psi_1;\, \calC_1;\,\calN_1;\, \sigma_1$ is
+  $\Sigma_1$ with $\components(\Sigma_1) = (\Phi_1,\Psi_1,\calC_1,\calN_1,\sigma_1)$ is
   pre-resolved. Suppose that
   \begin{multline*}
     \Sigma_1 \Longrightarrow_{\Contextb{1}} \Sigma_2 = (\Phi_1 \cup \{
@@ -4129,8 +4112,7 @@ of the initial rules being the parameters themselves).
   D[M_1,\ldots,M_n,Y_1,\ldots,Y_p,\cst c_{\sort(Z_1)},\ldots,\cst
   c_{\sort(Z_q)}]$ with the notation of the rule. Suppose finally
   $\Sigma_1 \Longrightarrow^* \Sigma$ by a derivation using
-  only the pre-resolution rules, in such a way that $\Sigma =
-  \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma$ is the first pre-resolved
+  only the pre-resolution rules, in such a way that $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ is the first pre-resolved
   system reached.
 
   We now check that if the environment rules of
@@ -4381,7 +4363,7 @@ section~\ref{sec:proc_decision}).
 
 %\begin{defn}
  
-Let $\Sigma = \Phi;\,\Psi;\, \calC;\,\calN;\, \sigma$ be a constraint
+Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint
 system and $\lambda$ a closed partial substitution with domain
 $\var(\Sigma)$.
 
@@ -4530,8 +4512,7 @@ for the set of quadruples $(M_1,t_1,M_2,t_2)$ satisfying
   \[M_1\lambda \qded_{\Psi_1 \lambda} M_2\lambda \quad\text{and}\quad
   \maxpar(\Psi_1\lambda) \leq \maxpar(M_1\lambda, M_2\lambda).\]
 \end{itemize}
-In this way, given $\Sigma = \Phi;\,\Psi;\, \calC;\,\calN;\,
-\sigma$ a constraint system and $\lambda$ a closed partial
+In this way, given $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ a constraint system and $\lambda$ a closed partial
 substitution with domain $\var(\Sigma)$, we have \[\Rfun(\lambda,
 \Sigma, t) = \Rfun^*(\lambda, \Phi^{\Sfun}, \Psi, t).\]
 
@@ -5100,7 +5081,7 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
 \end{dem}
 
 \begin{lem}[\Fail]\label{lem:comp_fail}
-  Let $\Sigma = \Phi;\, \Psi;\, \calC;\, \calN;\,\sigma$ be a constraint
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint
   system. Suppose there is a closed $\lambda$ with domain
   $\var(\Sigma)$ satisfying: for every $(X \cded t_0)\in \calC$, if $t_0
   \in \nps(\calC)$ then
@@ -5127,7 +5108,7 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
 \end{dem}
 
 \begin{lem}[\Normfreevars{}]\label{lem:comp_norm_free_vars}
-  Let $\Sigma = \Phi;\, \Psi;\, \calC;\, \calN;\,\sigma$ be a
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a
   reachable system. Suppose the following conditions hold:
   \begin{itemize}
   \item $\theta,\lambda \models \Sigma$;
@@ -5326,7 +5307,7 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
   conditions hold:
   \begin{itemize}
   \item $\theta,\lambda \models \Sigma$;
-  \item $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma$ is
+  \item $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ is
     pre-resolved and totally stratified;
   \item for every closed $\calR$-reduced $t$, $\Rfun(\lambda,\Sigma,t)=\emptyset$;
   \item there are a constraint $X_0 \cded x_0$ in $\calC$, a public
@@ -5815,7 +5796,7 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
   conditions hold:
   \begin{itemize}
   \item $\theta,\lambda  \models \Sigma$;
-  \item $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma$%  où $\Phi$
+  \item $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$%  où $\Phi$
 %     est totalement stratifié (i.e. $\Phi^{\Sfun}=\Phi$)
     ;
   \item there are terms $M$, $t$, $N$ and $s$ such that $t\lambda$
@@ -5971,7 +5952,7 @@ conclude the completeness proof proper.
   \end{itemize}
 \end{lem}
 \begin{dem}
-  Put $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$.  By
+  Put $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$.  By
   lemma~\ref{lem:preres_sat} and
   propositions~% \ref{prop:inv_strat},
   \ref{prop:total_strat_regles} and~\ref{prop:total_strat_equations},
@@ -6031,8 +6012,7 @@ conclude the completeness proof proper.
   $(\lambda_1,\Sigma_1)$ built by the completeness lemmas for
   \Project{}, \Imitate{} and \Coalesce{}
   (lemmas~\ref{lem:comp_project}, \ref{lem:comp_imitate}
-  and~\ref{lem:comp_coalesce}), setting $\Sigma_2 =
-  \Phi_2;\,\Psi_2;\, \calC_2;\,\calN_2;\, \sigma_2$,
+  and~\ref{lem:comp_coalesce}), setting $\Sigma_2$ with $\components(\Sigma_2) = (\Phi_2,\Psi_2,\calC_2,\calN_2,\sigma_2)$,
   \begin{itemize}
   \item by those same lemmas, 
     property~\ref{eq:rfun_zero_relate} propagates to
@@ -6239,7 +6219,7 @@ its sixth component grow.
 % Rappelons que les arités des symboles de la signature sont supposés bornés
 % par un entier $k_{\max}$ (chapitre~\ref{chap:preliminaires}).
 
-Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a constraint
+Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint
 system. The concrete representation we consider for such a
 system during the algorithm may be described
 (briefly) as follows.
@@ -6339,7 +6319,7 @@ Bidoit~\cite{Corbin_Bidoit_IFIP83_dag_unification}.
 We now describe a measure allowing us to bound
 the applications of the main rules other than \Discard{}.
 
-Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a constraint system.
+Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint system.
 %
 Recall that the notation $\Phi^\calN$ denotes the set \[\Phi^\calN
 \eqdef \{(M \ded t) \in \Phi \;|\; t\in \st(\calN) \cup
@@ -6586,13 +6566,11 @@ We close this section with several technical lemmas
 concerning the measure components $\narr(\Sigma)$, $\nres(\Sigma)$ and
 $\ell(\Sigma)$.
 
-\begin{lem} \label{lem:subst_phiN} Let $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a constraint system,
+\begin{lem} \label{lem:subst_phiN} Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint system,
   $\mu$ a (well-formed) substitution whose support is included in
   $\calX^1$, and $\calN_1$ a set of first-order terms with
   $\calN \mu  \subseteq \calN_1$ and $\supp(\mu)\mu  \subseteq \st(\calN_1)$.
-  Let $\Sigma_1 =
-  \Phi\mu;\,\Psi\mu;\,\calC\mu;\,\calN_1;\,\sigma\mu$.
+  Let $\Sigma_1$ with $\components(\Sigma_1) = (\Phi\mu,\Psi\mu,\calC\mu,\calN_1,\sigma\mu)$.
   % 
   Then \begin{eqnarray*}
     (\Phi^\calN)\mu &\subseteq& (\Phi\mu)^{\calN_1} \\
@@ -6626,7 +6604,7 @@ $\ell(\Sigma)$.
 \end{dem}
 
 \begin{lem}\label{lem:nres_idempot}
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a constraint
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint
   system, and $\mu$ a well-formed idempotent substitution with
   $\var(\mu) \eqdef \supp(\mu) \uplus \var(\supp(\mu)\mu)
   \subseteq \Nres(\Sigma) \eqdef \var^1(\Phi;\,\calC)$.
@@ -6674,8 +6652,7 @@ $\ell(\Sigma)$.
 %\end{dem}
 
 \begin{lem}\label{lem:secrets}
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ and $\Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ be two constraint
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and $\Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ be two constraint
   systems such that
   \begin{enumerate}[(1)]
   \item $\Sigma$ is stratified;
@@ -6915,8 +6892,7 @@ system, in the following cases:
 \end{dem}
 
 \begin{lem}\label{lem:comp_ell}
-  Let $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ and $\Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ be two constraint
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and $\Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ be two constraint
   systems satisfying $\Secr(\Sigma') \subseteq
   \Secr(\Sigma)\sigma'$ and such that for all $N,t$ with $N
   \ded_{\Phi,\calC} t$ there is an $N'$ with $N\sigma'
@@ -6964,8 +6940,7 @@ We have already shown that the priority rules terminate. The following
 lemmas make precise the behaviour of these rules with respect to the measure
 and the size of constraint systems.
 
-\begin{lem} \label{lem:term_preres} Let $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a constraint
+\begin{lem} \label{lem:term_preres} Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint
   system. For every derivation $\Sigma \Longrightarrow^* \Sigma'
   = \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ made of pre-resolution
   rules, % (\Fail{} excepté) et respectant l'ordre de priorité (à
@@ -7036,8 +7011,7 @@ and the size of constraint systems.
   then apply to give $\ell(\Sigma') \leq \ell(\Sigma)$.
 \end{dem}
 
-\begin{lem} \label{lem:term_discard} Let $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a reachable constraint
+\begin{lem} \label{lem:term_discard} Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a reachable constraint
   system. For every derivation $\Sigma \Longrightarrow \Sigma' =
   \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ by the rule \Discard{}
   we have
@@ -7070,8 +7044,7 @@ $\calC_0 =\{ X_1 \cded x_1,\ldots, X_n \cded x_n \}$ where $n \geq 0$
 and the variables $X_1,\ldots,X_n,x_1,\ldots,x_n$ are pairwise
 distinct.
 
-\begin{lem} \label{lem:preres_nounif} Let $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ be a constraint system, and
+\begin{lem} \label{lem:preres_nounif} Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint system, and
   put $\calC = \calC_0 \uplus \calC_1$ for some
   pre-resolved set $\calC_0$.
 
@@ -7247,8 +7220,7 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \Longrightarrow^* \Sigma'$.
 
   \medskip
-  \case{\Narrowing.} Put $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ and, with the notation of the
+  \case{\Narrowing.} Put $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and, with the notation of the
   rule, \begin{multline*}
     \Sigma_1 = \Phi_1;\,\Psi_1;\,\calC_1;\,\calN_1;\,\sigma_1 \\
     = (\Phi \{t_0 \mapsto r\}{};\,\Psi;\,\calC \{t_0 \mapsto
@@ -7333,8 +7305,7 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   $|\Sigma'|^1_{\st} \leq |\Sigma|^1_{\st}$.
   
   \medskip
-  \case{\Relate.} With the notation of the rule, put $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ and $\Sigma_1 = \Phi;\,\Psi
+  \case{\Relate.} With the notation of the rule, put $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and $\Sigma_1 = \Phi;\,\Psi
   \cup \{ X \qded M \};\,\calC \cup \{ X \cded t\};\,\calN \cup
   \{t\};\,\sigma$.
 
@@ -8258,7 +8229,7 @@ chapter in the following proposition.
   \case{1.} By the completeness property
   (proposition~\ref{prop:completude}), if $\Sigma$ is satisfiable
   then there is a standard derivation leading from $\Sigma$ to a
-  resolved system $\Sigma' = \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$.% telle que $\theta_0 \models \Sigma'$.
+  resolved system $\Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$.% telle que $\theta_0 \models \Sigma'$.
 
   By corollary~\ref{cor:taille_poly}, we have $|\Sigma'|^1_{\st} \leq
   f(|\Sigma|)$ for some polynomial function $f$ depending
@@ -8314,8 +8285,7 @@ chapter in the following proposition.
   \models^\sharp \Sigma_1$ and $\theta_0 \not\models \Sigma_2$. Then,
   by the completeness property
   (proposition~\ref{prop:completude}), there is a standard
-  derivation leading from $\Sigma_1$ to a resolved system $\Sigma =
-  \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ such that $\theta_0 \models
+  derivation leading from $\Sigma_1$ to a resolved system $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ such that $\theta_0 \models
   \Sigma$.
 
   Again by corollary~\ref{cor:taille_poly},
