@@ -7,12 +7,12 @@ of what is proved; this one is only about the document.*
 
 ## What the manual is now
 
-993 lines across ten files — `doc/Doc.lean` and nine parts — carrying 152 `{docstring}` references
-to **143 distinct declarations**.
+1,197 lines across eleven files — `doc/Doc.lean` and ten parts — carrying 191 `{docstring}`
+references to **186 distinct declarations**.
 
 | File | Covers | Entries | Lines |
 |---|---|---|---|
-| `doc/Doc.lean` | the spine: five libraries, the three build invariants, nine `{include 0 …}` | — | 94 |
+| `doc/Doc.lean` | the spine: five libraries, the three build invariants, ten `{include 0 …}` | — | 97 |
 | `doc/Doc/Terms.lean` | §2.1–2.2, §2.3, dags, unification, `renClosure` | 19 | 94 |
 | `doc/Doc/Questions.lean` | **the part of chapter 3 the procedure reads** | 18 | 93 |
 | `doc/Doc/Structure.lean` | §4.1's extended systems, arities as positions, recipes and facts | 28 | 99 |
@@ -20,6 +20,7 @@ to **143 distinct declarations**.
 | `doc/Doc/Solutions.lean` | what an item asks, the congruence `Ψ` generates, solutions assembled | 8 | 49 |
 | `doc/Doc/Invariants.lean` | well-formedness, Proposition 4.19, §4.5's four conditions | 11 | 62 |
 | `doc/Doc/Theorems.lean` | soundness, completeness, termination, §4.1's criterion | 15 | 87 |
+| `doc/Doc/InHand.lean` | **the algorithm**: the three segments, the rules at one position, the two phases, the drain, why completeness is inherited | 39 | 198 |
 | `doc/Doc/Tool.lean` | the search, the two modes, input format, the verdicts | 26 | 199 |
 | `doc/Doc/Open.lean` | five things not covered, and two statements with no Lean proof | 11 | 127 |
 
@@ -31,7 +32,7 @@ index. The problem is the shape.
 
 Five things, in the order they cost a reader.
 
-1. **There is no example anywhere.** `grep -c example doc/Doc/*.lean` is zero. The manual is 143
+1. **There is no example anywhere.** `grep -c example doc/Doc/*.lean` is zero. The manual is 186
    definitions and theorems with connective tissue, and nothing in it *does* anything until
    `Doc/Tool.lean`'s input format, eight parts in. A reader has no object in hand while reading
    about the rules that act on it.
@@ -47,7 +48,7 @@ Five things, in the order they cost a reader.
    question, here is one instance of it, here is the machinery, here is the answer, here is it
    running.
 
-4. **It is flat.** Nine parts, all siblings, all at depth 0 (`{include 0 …}`). No parts, no reading
+4. **It is flat.** Ten parts, all siblings, all at depth 0 (`{include 0 …}`). No parts, no reading
    path, no statement of what to skip.
 
 5. **It assumes the thesis is open on the desk.** Parts open with "Table 4.1's four rules act on the
@@ -60,9 +61,9 @@ Five things, in the order they cost a reader.
 
 Cheap, independent of everything else, and it is what makes the rest findable.
 
-* Group the nine parts into three, with `{include 1 …}` under a part heading: **The objects and the
+* Group the ten parts into three, with `{include 1 …}` under a part heading: **The objects and the
   questions** (Terms, Questions, Structure), **The procedure** (Rules, Solutions, Invariants,
-  Theorems), **Running it** (Tool). `Doc/Open.lean` becomes an appendix.
+  Theorems), **Running it** (InHand, Tool). `Doc/Open.lean` becomes an appendix.
 * A *how to read this* after the overview: two paths, one for a reader who knows the thesis, one
   for a reader who wants to see it run first.
 * Two or three orienting sentences at each part head — what the part is for, what it takes from the
@@ -146,4 +147,4 @@ The second is less work and less honest about what the development contains. Not
 
 | commit | item | what the manual now does |
 |---|---|---|
-| — | — | nothing applied yet |
+| (this) | — | **It covers the algorithm.** Not one of the four items above: a gap this file did not record, because it was written while the item-3 work was still landing. A grep of `doc/Doc/*.lean` for `InHand`, `Segments`, "item in hand" or "frontier" returned **zero** — the manual described the relation `XStep` and everything proved along it, and said nothing about the thing that applies the rules. `Doc/InHand.lean` is 198 lines and 39 entries, placed between *Results* and *Executable*, which is also the reading order: here is what is proved of the relation, here is the algorithm that walks it, here is the executable. Two things it is careful to say rather than assume: that each restricted rule is a step of `XStep`, so nothing earlier is restated, and that completeness is **inherited** — `retire` is unguarded during the rules, so the algorithm can follow any standard derivation — rather than re-proved. 143 → 186 distinct declarations. |

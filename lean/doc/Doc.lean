@@ -7,6 +7,7 @@ import Doc.Rules
 import Doc.Solutions
 import Doc.Invariants
 import Doc.Theorems
+import Doc.InHand
 import Doc.Tool
 import Doc.Open
 
@@ -88,6 +89,8 @@ reading.
 {include 0 Doc.Invariants}
 
 {include 0 Doc.Theorems}
+
+{include 0 Doc.InHand}
 
 {include 0 Doc.Tool}
 
