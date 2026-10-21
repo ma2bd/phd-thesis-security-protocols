@@ -471,7 +471,8 @@ transformation rules easier% , ainsi que l'expression de la
   An intruder constraint system $\Sigma = \Phi;\,\calC$
   (definition~\ref{def:sci}%, section~\ref{sec:sem_symb}
   ) is seen as an extended constraint system
-  $\Sigma=\Phi;\,\emptyset;\,\calC;\,\emptyset;\,\{\}$ where $\{\}% _\calX
+  $\Sigma$ with $\components(\Sigma) =
+  (\Phi,\emptyset,\calC,\emptyset,\{\})$, where $\{\}% _\calX
   $ denotes the empty substitution (\emph{i.e.} the identity
   function on $\calX$).
 \end{conv}
@@ -611,8 +612,8 @@ The following facts hold:
 \begin{enumerate}
 \item Every resolved constraint system is satisfiable, \textit{i.e.} admits
   at least one solution.
-\item Let $\Sigma_0 = \Phi_0;\,\emptyset;\,\calC_0;\,\emptyset;\,\{\}$
-  be an initial standard system, $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ a resolved standard system
+\item Let $\Sigma_0$ be an initial standard system with
+  $\components(\Sigma_0) = (\Phi_0,\emptyset,\calC_0,\emptyset,\{\})$, $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ a resolved standard system
   with $\var(\Sigma_0) \subseteq \var(\Sigma)$, and $\Sigma'$ an
   initial, standard and positive system. Suppose that for all
   $\theta$ and $\lambda$ such that $\theta,\lambda \models \Sigma$,
@@ -678,13 +679,12 @@ The following facts hold:
     } \lambda_0|_\calY$.
   \end{itemize}
 
-  \medskip \case{2.} Let $\Sigma_0 =
-  \Phi_0;\,\emptyset;\,\calC_0;\,\emptyset;\,\{\}$ be an initial
+  \medskip \case{2.} Let $\Sigma_0$ with $\components(\Sigma_0) = (\Phi_0,\emptyset,\calC_0,\emptyset,\{\})$ be an initial
   standard system, $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ a
   resolved standard system satisfying hypotheses~(a) and~(b)
-  relative to $\Sigma_0$, and $\Sigma' =
-  \Phi';\,\emptyset;\,\calC';\,\emptyset,\,\{\}$ an initial,
-  standard and positive system. Put $\Phi' =\{w_1 \ded t_1,\ldots, w_{k_0}
+  relative to $\Sigma_0$, and $\Sigma'$ with
+  $\components(\Sigma') = (\Phi',\emptyset,\calC',\emptyset,\{\})$ an
+  initial, standard and positive system. Put $\Phi' =\{w_1 \ded t_1,\ldots, w_{k_0}
   \ded t_{k_0}\}$.
 
   Let $\theta_0$ and $\lambda_0$ be built from the resolved system
@@ -2272,7 +2272,7 @@ useful for the soundness proof.
   \begin{enumerate}[(1)]
   \item Immediate from the definitions.
   \item Suppose $\theta,\lambda \models^\sharp \Sigma$. Let
-    $\Sigma = \Phi;\,\emptyset;\,\calC;\,\emptyset;\,\{\}$
+    $\Sigma$ with $\components(\Sigma) = (\Phi,\emptyset,\calC,\emptyset,\{\})$
     where \begin{align*} \Phi &= \{w_1 \ded t_1, \ldots, w_{k_0}
       \ded t_{k_0}\}\\
       \calC &= \{ X_1 \cded x_1, \ldots, X_m \cded x_m,\; s_1 \sim_1
@@ -2321,8 +2321,7 @@ We can now establish the soundness of the transformation
 rules for an arbitrary sequence from an initial
 system.
 \begin{prop}[Soundness]\label{prop:correction}
-  Let $\Sigma_0 =
-  \Phi_0;\,\emptyset;\,\calC_0;\,\emptyset;\,\{\}$ be an initial % de
+  Let $\Sigma_0$ with $\components(\Sigma_0) = (\Phi_0,\emptyset,\calC_0,\emptyset,\{\})$ be an initial % de
 %   contraintes
   system and $\Sigma$ an arbitrary system with
   $\Sigma_0 \Longrightarrow^* \Sigma$. (In particular,
@@ -2655,8 +2654,8 @@ of the procedure (see subsection~\ref{subsec:principe}).
   \end{enumerate}
   
   Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a standard system
-  and suppose $\Sigma \Longrightarrow \Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$.
+  and suppose $\Sigma \Longrightarrow \Sigma'$ with
+  $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$.
   
   Given the conditions on the occurrences of the variables
   $X^*$, $Y^*$, $x$, $y$, by analysis of the rules, the only cases where the
@@ -2736,9 +2735,10 @@ Moreover, the operator $\nps$ is monotone, in the sense that $\calC \subseteq
 \end{dem}
 
 \begin{lem}\label{lem:nps}
-  Suppose $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma
-  \Longrightarrow_\bfR \Sigma' = \Phi';\, \Psi';\, \calC';\,\calN';\,
-  \sigma'$ for a pre-resolution rule $\bfR$ (\Coalesce{}, \Project{}
+  Suppose $\Sigma \Longrightarrow_\bfR \Sigma'$, with
+  $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and
+  $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$,
+  for a pre-resolution rule $\bfR$ (\Coalesce{}, \Project{}
   or \Imitate{}).
 %
   Then the following facts hold:
@@ -2829,8 +2829,7 @@ inasmuch as
 \begin{dem}
   If $\Sigma$ is initial, both properties are immediate.
   Suppose $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma
-  \Longrightarrow \Sigma' = \Phi';\, \Psi';\, \calC';\,\calN';\,
-  \sigma'$ where $\nps(\Sigma) \subseteq \st(\calN)$ and for every
+  \Longrightarrow \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ where $\nps(\Sigma) \subseteq \st(\calN)$ and for every
   $x\in\supp(\sigma)$, $x\sigma \in \st(\calN)$.
 
   By lemma~\ref{lem:nps}, in the case of the rules \Project{},
@@ -3563,8 +3562,7 @@ derivation. % Ceci nous permettra
 \end{lem}
 \begin{dem}
   Suppose $\Sigma = \Phi_0;\,\Psi_0;\,\calC_0;\,\calN_0;\,\sigma_0
-  \Longrightarrow \Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$, and let $M_0$ and $t_0$
+  \Longrightarrow \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$, and let $M_0$ and $t_0$
   be two terms. We consider alternately the two hypotheses:
   \begin{enumerate}[(a)]
   \item $M_0 \ded_{\Phi_0,\calC_0} t_0$,
@@ -3758,8 +3756,7 @@ in $\Sigma$.
 
 \begin{lem}\label{lem:vnps}
   Suppose $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma
-  \Longrightarrow_\bfR \Sigma' = \Phi';\, \Psi';\, \calC';\,\calN';\,
-  \sigma'$ for a pre-resolution rule $\bfR$~---~namely
+  \Longrightarrow_\bfR \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ for a pre-resolution rule $\bfR$~---~namely
   \Coalesce{}, \Project{} or \Imitate{}. Suppose moreover $\Sigma$
   reachable (or simply stratified in the sense of
   proposition~\ref{prop:inv_strat}). Then
@@ -3880,8 +3877,7 @@ rule \Relate{}, \Contextb{\{1,2\}} or \Narrowing{}.
   M'\ded r\}$ in the case $\bfR{}=\Contextb{1}$ and $\Phi''=\Phi$
   otherwise.
 
-  Suppose moreover $\Sigma \Longrightarrow^* \Sigma' =
-  \Phi';\, \Psi';\, \calC';\,\calN';\, \sigma'$ by a derivation
+  Suppose moreover $\Sigma \Longrightarrow^* \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ by a derivation
   using only the rules \Coalesce{}, \Project{} and
   \Imitate{}.
   %
@@ -3977,8 +3973,7 @@ rule \Relate{}, \Contextb{\{1,2\}} or \Narrowing{}.
   r\}{};\, \calN \cup \{t_1,\ldots,t_n\};\, \sigma) \mu\] where
   $t_0=f(t_1,\ldots,t_n)$ and $\mu=\mgu(t_0,l)$.
 
-  Suppose moreover $\Sigma \Longrightarrow^* \Sigma' = \Phi';\,
-  \Psi';\, \calC';\,\calN';\, \sigma'$ by a derivation using
+  Suppose moreover $\Sigma \Longrightarrow^* \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ by a derivation using
   only the rules \Coalesce{}, \Project{} and \Imitate{}.
   % 
   Then
@@ -4060,7 +4055,7 @@ generated by a standard derivation.
 
 \begin{prop}\label{prop:total_strat_regles}
   Let $\Sigma_0$ be an initial system and $\Sigma_0 \Longrightarrow^*
-  \Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma$ a derivation
+  \Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ a derivation
   ending at the system $\Sigma$ and respecting the priority order
   between rules. Let $M \ded t$ be an environment rule of
   $\Phi$. Then one of the following two conditions holds:
@@ -4212,7 +4207,7 @@ the form of the equations generated by a standard derivation%  lorsque le
 
 \begin{prop}\label{prop:total_strat_equations}
   Let $\Sigma_0$ be an initial system and $\Sigma_0 \Longrightarrow^*
-  \Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma$ a derivation
+  \Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ a derivation
   ending at the system $\Sigma$ and respecting the priority order
   between rules. Let $\forall \beta.M \qded N$ be an equation in
   $\Psi$. Then one of the following two conditions holds:
@@ -4252,8 +4247,9 @@ the form of the equations generated by a standard derivation%  lorsque le
   The case of the rule \Contextb{2} is handled identically.
 
   It therefore remains to consider the case of the equations created by
-  {\Relate{}}. Suppose $\Sigma_0 \Longrightarrow^* \Sigma_1 =
-  \Phi_1;\, \Psi_1;\, \calC_1;\,\calN_1;\, \sigma_1$ where $\Sigma_1$ is
+  {\Relate{}}. Suppose $\Sigma_0 \Longrightarrow^* \Sigma_1$, with
+  $\components(\Sigma_1) = (\Phi_1,\Psi_1,\calC_1,\calN_1,\sigma_1)$,
+  where $\Sigma_1$ is
   pre-resolved and where the rules and equations of $\Phi_1$
   are totally stratified (by
   proposition~\ref{prop:total_strat_regles} and by the induction
@@ -6941,8 +6937,7 @@ lemmas make precise the behaviour of these rules with respect to the measure
 and the size of constraint systems.
 
 \begin{lem} \label{lem:term_preres} Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a constraint
-  system. For every derivation $\Sigma \Longrightarrow^* \Sigma'
-  = \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ made of pre-resolution
+  system. For every derivation $\Sigma \Longrightarrow^* \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ made of pre-resolution
   rules, % (\Fail{} excepté) et respectant l'ordre de priorité (à
 %   savoir $\Coalesce{} > (\,\Project{},\, \Imitate{}\,) > \Discard{}$),
   we have
@@ -7012,8 +7007,7 @@ and the size of constraint systems.
 \end{dem}
 
 \begin{lem} \label{lem:term_discard} Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a reachable constraint
-  system. For every derivation $\Sigma \Longrightarrow \Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ by the rule \Discard{}
+  system. For every derivation $\Sigma \Longrightarrow \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ by the rule \Discard{}
   we have
   \[\begin{disparray}{rcl}
     |\Sigma|^1_{\st} &\geq& |\Sigma'|^1_{\st}\\
@@ -7048,8 +7042,7 @@ distinct.
   put $\calC = \calC_0 \uplus \calC_1$ for some
   pre-resolved set $\calC_0$.
 
-  For every derivation $\Sigma \Longrightarrow^* \Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ made of pre-resolution
+  For every derivation $\Sigma \Longrightarrow^* \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ made of pre-resolution
   rules without unification (\textit{i.e.} all the $\mgu$'s of \Project{}
   are the identity), there is a (well-formed) substitution
   $\rho$ such that
@@ -7077,15 +7070,15 @@ distinct.
 
   The base case $\Sigma=\Sigma'$ is clear.
   %
-  Let $\Sigma \Longrightarrow^* \Sigma' =
-  \Phi';\,\Psi';\,\calC';\,\calN';\,\sigma'$ be a derivation, and $\rho$ and
+  Let $\Sigma \Longrightarrow^* \Sigma'$ be a derivation, with
+  $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$, and $\rho$ and
   $\mu$ satisfy the conclusions of the lemma. Let
   $\calC'=\calC_0'\uplus \calC_1'$ with $\calC_0'=\calC_0\rho$. By
   well-formedness of $\Sigma'$, $\var^2(\calC_0') \cap
   \var^2(\calC_1') = \emptyset$.
 
-  Suppose that $\Sigma'\Longrightarrow \Sigma'' =
-  \Phi'';\,\Psi'';\,\calC'';\,\calN'';\,\sigma''$ by a
+  Suppose that $\Sigma'\Longrightarrow \Sigma''$, with
+  $\components(\Sigma'') = (\Phi'',\Psi'',\calC'',\calN'',\sigma'')$, by a
   pre-resolution rule without unification. We distinguish three cases according to the
   rule used.
   \begin{itemize}
@@ -7393,7 +7386,8 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
 
   Otherwise, $\qadd(\Sigma_2) = \qadd(\Sigma)$ implies
   $(X\rho \qded M\rho) \in \Psi\rho$, whence
-  \[\Sigma_2 = \Phi\rho;\,\Psi\rho;\,\calC\rho;\,\calN\rho;\,\sigma\rho\]
+  \[\components(\Sigma_2) =
+  (\Phi\rho,\Psi\rho,\calC\rho,\calN\rho,\sigma\rho)\]
   Knowing that $\var^*(\Sigma) \subseteq \var(\Sigma)$, if the renaming
   $\rho|_{\var^*(\Sigma)}$ is well formed and invertible, then $\Sigma
   \geq \Sigma_2$; a contradiction. Otherwise there is a $Y \in
@@ -8445,8 +8439,8 @@ With the help of proposition~\ref{prop:resume} and of the theorem above,
 we can now propose an NP algorithm for deciding the
 satisfiability and the (non-)equivalence of constraint systems.
 \begin{enumerate}
-\item \emph{Satisfiability.} Given an initial system $\Sigma =
-  \Phi;\,\emptyset;\,\calC;\,\emptyset;\,\{\}$, we guess a
+\item \emph{Satisfiability.} Given an initial system $\Sigma$ with
+  $\components(\Sigma) = (\Phi,\emptyset,\calC,\emptyset,\{\})$, we guess a
   closed partial substitution $\lambda$ of domain
   $\var^1(\Sigma)$, of polynomially bounded DAG size and with
   symbols chosen according to
@@ -8478,8 +8472,9 @@ satisfiability and the (non-)equivalence of constraint systems.
 %   publics de sorte intervenant dans $\Sigma$ ou $\calR$
   .
 
-  Let us set $\Sigma_1 = \Phi_1;\,\emptyset;\,\calC_1;\,\emptyset;\,\{\}$
-  and $\Sigma_2 = \Phi_2;\,\emptyset;\,\calC_2;\,\emptyset;\,\{\}$, where
+  Let us take $\Sigma_1$, $\Sigma_2$ with $\components(\Sigma_1) =
+  (\Phi_1,\emptyset,\calC_1,\emptyset,\{\})$ and $\components(\Sigma_2) =
+  (\Phi_2,\emptyset,\calC_2,\emptyset,\{\})$, where
 %  Sans perte de généralité, on peut supposer
   \[ \calC_1  = \{ X_1 \cded x_1, \ldots, X_n \cded x_n\} \]
 
