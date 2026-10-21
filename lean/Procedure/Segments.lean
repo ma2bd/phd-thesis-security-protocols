@@ -1393,6 +1393,41 @@ theorem exists_preResolved_of_drain (Γ : XSystem S α ι) (hwf : XSysWF Γ)
       xPreResolved_nil (by simpa using hwf) (fun r => by simpa using h r)
   exact ⟨t, hrun, hsat, htodo, hrun.preResolved hsat htodo⟩
 
+/-! ### The complete scan: advance freely, then drain
+
+The tension that option 3 seemed to run into dissolves once the **invariant is asked for only at the
+end**. It was never needed during the rules.
+
+A mid-phase `Project` can break `XPreResolved seen`, and no local guard prevents it: its unifier
+reaches behind the frontier through the *rule's* value as well as the constraint's, so a system
+whose constraint in hand is **ground** can still have a `Project` that unifies a variable a retired
+constraint covers. A guard phrased about the constraint in hand sees nothing to object to.
+
+So do not maintain the invariant while the rules run. The frontier advances by `XScanStep.retire`,
+which carries **no** guard, and `XScanStar` — the ungated run — is the rule phase; it is sound into
+`XPreStar` by `XScanStar.toPreStar` and it terminates by `XSeg.meas`. Pre-resolvedness is then
+established by the **drain**: when no rule applies, reset the frontier to the start and retire
+everything, which `exists_scanRun_drain` proves succeeds and `XScanRun.preResolved` reads off. The
+drain is exactly the phase where nothing can break the invariant, no rule applying.
+
+So the scan **never rewinds**, and not because rewinding was ruled out by careful scheduling: the
+frontier simply never has to come back, because nothing depends on what lies behind it until the
+rules are exhausted. The cost is one extra pass over the system at the end.
+-/
+
+/-- **A complete scan.** The rule phase is any `XScanStar` run — the frontier advancing freely,
+guards and invariants not yet in question — and when it reaches a system no rule applies to, the
+drain takes over from a frontier reset to the start. What comes out is a run of the chapter's
+pre-resolution rules from the system the scan started at, together with a pre-resolved system the
+scan has reached: soundness from `XScanStar.toPreStar`, pre-resolvedness from the drain. -/
+theorem exists_complete_scan {Γ : XSystem S α ι} {s : XSeg S α ι}
+    (hrun : XScanStar (XSeg.ofSystem Γ) s) (hwf : XSysWF s.flatten)
+    (h : ∀ r, ¬ XStep s.flatten r) :
+    XPreStar Γ s.flatten ∧ ∃ t, XScanRun (XSeg.ofSystem s.flatten) t ∧ XSeg.Saturated t
+      ∧ t.todo = [] ∧ XPreResolved t.flatten := by
+  refine ⟨?_, exists_preResolved_of_drain s.flatten hwf h⟩
+  simpa using hrun.toPreStar
+
 end OtherHalf
 
 /-! ## A rewind-free scan: every rule is safe at the start
