@@ -41,7 +41,7 @@ projections* of the ordered list, then every sentence that reads a component —
 
 | site | count |
 |---|---|
-| the quintuple spelled out `Φ;\,Ψ;\,𝒞;\,𝒩;\,σ` | **53** |
+| the quintuple spelled out `Φ;\,Ψ;\,𝒞;\,𝒩;\,σ` | 53 — of which **50 need no change**, being openings the new definition licenses |
 | definitions | 15 |
 | "finite set" of a component | 5 |
 
@@ -90,4 +90,4 @@ the chapter's own relation, the phases, the termination) and name the rest as op
 
 | commit | stage | what the text now says |
 |---|---|---|
-| — | — | nothing applied yet |
+| `db5733d` | 1 | **A system is an ordered sequence of items**, nine kinds, with `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` named as its projections — which is what the Lean has always had. The order carries the arities: each parameter published once in index order, a constraint `X ▷? t` standing after exactly `ar(X)` of them, so chapter 3's intrinsic `ar(X)` is *agreed with* rather than redefined. The projection reading is what makes it cheap: every sentence that reads a component keeps its meaning, and so do the fifty remaining "let `Σ = Φ; Ψ; 𝒞; 𝒩; σ`" openings. New macro `\pubit`. |
