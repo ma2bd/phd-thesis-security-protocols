@@ -11846,11 +11846,49 @@ leaves are among the full search's and that the two solution sets coincide.
 Still owed on item 3: that semantic completeness as a **theorem**; the rewind target computed per
 main rule, bounded by `eq_of_synReplaces`; and the theorem that a scan's phases are the chapter's.
 
+### 3g · How far a main rule rewinds, and `Coalesce` with one position
+
+Two of the three things §3f still owed are now in `Procedure/Segments.lean`.
+
+**The rewind is bounded.** `Narrowing` is the rule that reaches everywhere, and the question was
+whether it throws the scan away. It does not. `XItem.narrowSubterms` collects the subterms a
+narrowing can reach inside an item — deliberately *not* all of its values, since five of the nine
+kinds `XItem.Narrows` leaves alone by its own constructors, and `norm` is one of those five and
+carries a value. `XItem.Narrows.eq_of_free` lifts `eq_of_synReplaces` ("a syntactic replacement that
+finds nothing changes nothing") from a term to an item over the four kinds that are reached;
+`forall₂_narrows_eq_of_free` lifts it to a stretch of the system; and `XSeg.seen_eq_of_narrows_free`
+cuts it at the frontier with `List.forall₂_take`, which applies because `XItem.Narrows` is a
+`List.Forall₂` and so preserves length and position. The conclusion: **a `Narrowing` whose redex
+occurs nowhere behind the frontier leaves the first `seen.length` items pointwise alone**, so the
+segmentation carries over by position and `rewind` is not needed at all.
+
+**`Coalesce` has one position.** `XStep.coalesce` is stated at two — it finds `ded X₁ t` and, after
+it, `ded X₂ t` — and `Compute.stepCoalesce` accordingly carries two `splits` loops, which §3a
+measured the cost of. Segmented, the constraint resolved is the one **in hand** and the partner is a
+constraint **behind the frontier**, which is the only place a constraint on the same term can
+already stand, the scan having worked over everything there. `coalesceFrom` and `coalesceTo` are the
+two states, `seen_coalesceTo` says the frontier does not move, and `xStep_coalesceSeg` says this is
+no new rule: the one-directional step on a segmentation is, after flattening, exactly a step of
+`XStep.coalesce`. Its hypotheses are the rule's own plus the freshness `not_mem_xVars_of_ded_later`
+supplies — which is §3d's bridge being used for the first time, as predicted there.
+
+One structural note, since it cost a build: the `/-! ## … -/` heading that §4.1's prefix material
+sits under is **inside** `namespace XSeg`, so declarations meant for `Procedure` have to go after
+`end XSeg`. And the sections split by instance set rather than carrying `omit` lines — `Kinds S` is
+wanted only where `XStep` appears.
+
+Still owed on item 3: semantic completeness as a **theorem** (§3f fixed its statement); `Imitate`
+and `Project` in one-position form, as `Coalesce` now is; and the theorem that a scan's phases are
+the chapter's, which wants the scan as a *relation* on `XSeg` and not only the enumerator
+`segPreSteps`.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `c1036cc` | 3 (separators) | **`Coalesce` with one position**: `coalesceFrom`, `coalesceTo`, `seen_coalesceTo` (the frontier does not move) and `xStep_coalesceSeg` (the one-directional step is, after flattening, exactly a step of `XStep.coalesce`). First use of §3d's freshness bridge. |
+| `6fd2936` | 3 (separators) | **The rewind is bounded.** `XItem.narrowSubterms`, `XItem.Narrows.eq_of_free`, `forall₂_narrows_eq_of_free` and `XSeg.seen_eq_of_narrows_free`: a `Narrowing` whose redex occurs nowhere behind the frontier leaves the first `seen.length` items pointwise alone, so the segmentation carries over by position and `rewind` is not needed. `List.forall₂_take` applies because `XItem.Narrows` is a `List.Forall₂`. |
 | `acac0d7` | 3 (separators) | **Completeness of the restriction is semantic, not syntactic**, and measured so rather than chosen. `recs n` — the first family in which `Project` records anything — has the scan reach 4, 8, 16 leaves where the full search reaches 6, 24, 120 distinct, and neither canonical renaming nor sorting the record block closes the gap at `n = 3` (8 against 14); what differs besides is the position of the items `Imitate` inserted. The **solutions** agree exactly, `2ⁿ` of them, so the scan's leaf count is exactly the number of answers while the full search's is `(n+1)!`. Pinned as `segSolCompare`. |
 | `2a4f986` | 3 (separators) | Two more families pinned: `dup n`, `n` constraints on the same term, where the full search returns 3, 18 and 180 identical leaves and the scan returns one; and `ambig k`, one constraint met by `k` environment rules, where the `k` leaves differ in `σ` and the scan **keeps all `k`**. `segCompare` asserts both inclusions and `preResolvedTest` at every leaf, so each pin says the scan reaches exactly the distinct pre-resolved systems the full search reaches. The sixteen examples' initial systems all have `preSat = 1/1`, so they exercise none of this. |
 | `f6995d6` | 3 (separators) | `Compute.segPreSteps`: `preSteps` with the principal item fixed to the head of `fresh`. Being a restriction, `segPreSteps_subset` gives soundness for free; `segPreSteps_of_saturated` is saturation as a computation. Pinned in `Tool/SegPins.lean`: on `n` independent constraints the full enumerator offers `n` steps and `preSat` returns `n!` systems of which one is distinct, the scan offers one step and returns one leaf, branching 1 at every step. The `n!` was the choice of which item to work on. Completeness of the restriction is not claimed. |
