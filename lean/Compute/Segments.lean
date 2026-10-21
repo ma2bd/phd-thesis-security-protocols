@@ -12,7 +12,7 @@ constraints, each met by exactly one environment rule, `preSat` returns `n!` sys
 resolved — because nothing in the relation prefers one order.
 
 `segPreSteps` is the same enumerator with the **principal item fixed**: it is the head of `fresh`,
-the one item the scan has in hand. One of `stepCoalesce`'s two position loops survives, as the
+the one item the procedure has in hand. One of `stepCoalesce`'s two position loops survives, as the
 search for the partner behind the frontier; `stepImitate`'s and `stepProject`'s position loops do
 not; and `stepProject`'s search over environment rules does, because choosing which rule meets a
 constraint is branching the problem really has.
@@ -21,7 +21,7 @@ Nothing is lost by the restriction in the sense that matters here: `segPreSteps_
 restricted enumerator only ever offers what the full one offers, so `segPreSteps_sound` is immediate
 and no new soundness argument is needed. What is gained is measured in `Tool/Pins.lean`.
 
-Completeness is a different question and is not settled here: that some scan reaches every
+Completeness is a different question and is not settled here: that some run reaches every
 pre-resolved system the full search reaches is the statement `PLAN-CH4.md`'s item 3 still owes, and
 it is where `XSeg.rewind` will be needed.
 -/
@@ -34,7 +34,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Inhabited ι] [Decid
   [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι] [Kinds S]
   [DecidablePred (Kinds.Pub (S := S))] [Fresh S α]
 
-/-- **The pre-resolution steps whose principal item is the one the scan has in hand**: the head of
+/-- **The pre-resolution steps whose principal item is the one the procedure has in hand**: the
+head of
 `fresh`. The partner of a `Coalesce` is looked for behind the frontier, and the environment rule of
 a `Project` anywhere in the system; the principal item is not looked for at all. -/
 def segPreSteps (s : XSeg S α ι) : List (XSystem S α ι) :=
@@ -46,7 +47,7 @@ def segPreSteps (s : XSeg S α ι) : List (XSystem S α ι) :=
       ++ imitateAt (xVarsFinset s.flatten) s.seen it (B ++ s.todo)
       ++ s.flatten.flatMap (fun itR => projectAt s.flatten s.seen it itR (B ++ s.todo))
 
-/-- **A saturated scan has nothing to offer**: the middle segment is empty, so there is no item in
+/-- **A saturated state has nothing to offer**: the middle segment is empty, so there is no item in
 hand to be a principal item. This is the chapter's saturation, as a computation. -/
 @[simp] theorem segPreSteps_of_saturated {s : XSeg S α ι} (h : XSeg.Saturated s) :
     segPreSteps s = [] := by

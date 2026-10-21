@@ -5,14 +5,15 @@ import Procedure.Twin
 /-!
 # The system as three segments
 
-A reading of §4.1's systems in which the algorithm's **position in its own scan** is part of the
+A reading of §4.1's systems in which the algorithm's **position in it** is part of the
 state. A system is carried as three lists rather than one,
 
 ```
 seen | fresh | todo
 ```
 
-the thesis' `Σ` being their concatenation: `seen` is what the scan has already worked over, `fresh`
+the thesis' `Σ` being their concatenation: `seen` is what the procedure has worked
+over, `fresh`
 is what is new since it last passed, and `todo` is what it has not reached. The two frontiers
 replace the two devices §4.1 and §4.5 use to say the same things by hand — a creation order on `Φ`,
 and a cut index into the frame — and they are **data** rather than side conditions, so a rule
@@ -20,8 +21,8 @@ restricted to a segment cannot be applied outside it: there is nothing to check.
 
 **What the reading is for.** Three things the chapter states extensionally become structural.
 
-* *Saturation for the pre-resolution rules* is `fresh = []` (`Saturated`), so a **phase** is "scan
-  until the middle segment empties" and need not be imposed on derivations from outside.
+* *Saturation for the pre-resolution rules* is `fresh = []` (`Saturated`), so a **phase** runs until
+  the middle segment is empty, and need not be imposed on derivations from outside.
 * *"The rule most recently added"*, which clause (3) needed a creation order on `Φ` to name, is the
   item at a frontier.
 * *The arity of a constraint* is read in `seen` alone (`dedLevel_flatten_of_mem_seen`), so fixing a
@@ -46,7 +47,7 @@ never back). The two that are genuine facts about the system are
 
 `Discard` has **no** negative premise at all — `XDed`, `XRecipeOpen` and `XPrec` are all positive.
 
-**So the scan rewinds rather than resets.** When a main rule does change an item behind the
+**So the procedure rewinds rather than resets.** When a main rule does change an item behind the
 frontier, the frontier moves back to it (`rewind`), and `Invariant.lean`'s `eq_of_synReplaces` — a
 syntactic replacement that finds nothing changes nothing — bounds how far: a `Narrowing` whose redex
 occurs in no item of `seen` moves the frontier not at all, and `XItem.Narrows` is a `List.Forall₂`,
@@ -60,7 +61,7 @@ type.
 **What is here.** The type, the flattening, and the facts that make the bookkeeping sound: moving a
 frontier either way does not change the system (`flatten_push`, `flatten_retire`, `flatten_rewind`),
 and the readings §4.1 needs are local to the prefix. The rules restricted to segments, and the
-theorem that a scan's phases are the chapter's phases, are not here yet; `PLAN-CH4.md`'s item 3
+theorem that a run's phases are the chapter's phases, are not here yet; `PLAN-CH4.md`'s item 3
 records what they are to be.
 -/
 
@@ -70,12 +71,13 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-- **A system together with the scan's position in it**: what the scan has worked over, what is
+/-- **A system together with the procedure's position in it**: what the procedure has worked
+over, what is
 new since it last passed, and what it has not reached. -/
 structure XSeg (S : Signature) (α : S.Srt → Type) (ι : Type) where
   /-- Worked over: every rule instance reading these alone has been considered. -/
   seen : XSystem S α ι
-  /-- New since the scan last passed — what a rule instance must read at least one of. -/
+  /-- New since the procedure last passed — what a rule instance must read at least one of. -/
   fresh : XSystem S α ι
   /-- Not reached yet. -/
   todo : XSystem S α ι
@@ -85,7 +87,7 @@ namespace XSeg
 /-- The system the three segments carry: the thesis' `Σ`. -/
 def flatten (s : XSeg S α ι) : XSystem S α ι := s.seen ++ s.fresh ++ s.todo
 
-/-- **The scan at its start**: nothing seen, nothing in hand, everything to come. -/
+/-- **The procedure at its start**: nothing seen, nothing in hand, everything to come. -/
 def ofSystem (Γ : XSystem S α ι) : XSeg S α ι := ⟨[], [], Γ⟩
 
 /-- **And at its end**: everything seen. -/
@@ -114,7 +116,7 @@ instance (s : XSeg S α ι) : Decidable (Saturated s) :=
 
 /-! ## Moving the frontiers does not change the system
 
-The three moves of the scan. `push` takes the next unreached item into the working segment;
+The three moves of the procedure. `push` takes the next unreached item into the working segment;
 `retire` puts a worked item behind the frontier; `rewind` brings the frontier back to a position a
 main rule has disturbed. All three leave `flatten` alone, which is what makes the segmentation
 bookkeeping rather than content: the algorithm's position moves, the system does not.
@@ -132,7 +134,7 @@ def retire : XSeg S α ι → Option (XSeg S α ι)
   | ⟨A, it :: B, C⟩ => some ⟨A ++ [it], B, C⟩
 
 /-- **Bring the frontier back to position `k`**, making everything from there on new again. This is
-what a main rule costs when it changes an item the scan had already worked over: not a reset, a
+what a main rule costs when it changes an item the procedure had already worked over: not a reset, a
 rewind to the first item it touched. -/
 def rewind (k : ℕ) (s : XSeg S α ι) : XSeg S α ι :=
   ⟨s.seen.take k, s.seen.drop k ++ s.fresh, s.todo⟩
@@ -169,7 +171,7 @@ theorem retire_isSome_iff {s : XSeg S α ι} : (retire s).isSome ↔ ¬ Saturate
   cases B <;> simp [retire, Saturated]
 
 /-- **A rewind that reaches no further than the frontier is no rewind**: the main rule that changed
-nothing behind it leaves the scan where it was. -/
+nothing behind it leaves the procedure where it was. -/
 @[simp] theorem rewind_length_seen (s : XSeg S α ι) : rewind s.seen.length s = s := by
   obtain ⟨A, B, C⟩ := s
   simp [rewind]
@@ -179,17 +181,18 @@ nothing behind it leaves the scan where it was. -/
     rewind 0 s = ⟨[], s.seen ++ s.fresh, s.todo⟩ := by
   simp [rewind]
 
-/-- **A rewound scan is saturated only if it did not move and was saturated**: rewinding is exactly
+/-- **A rewound state is saturated only if it did not move and was saturated**: rewinding is exactly
 what reopens a phase. -/
 theorem saturated_rewind_iff {k : ℕ} {s : XSeg S α ι} :
     Saturated (rewind k s) ↔ s.seen.length ≤ k ∧ Saturated s := by
   simp [Saturated, rewind, List.drop_eq_nil_iff]
 
-/-! ## The recipe a step records does not disturb what the scan has seen
+/-! ## The recipe a step records does not disturb what the procedure has seen
 
 Each of `Coalesce`, `Imitate` and `Project` resolves one constraint and records a recipe for its
 variable, leaving behind the second-order substitution `oneSubst X M`. If the constraint is the one
-the scan has in hand, `X` is a variable `fresh` introduces, and a well-formed system mentions it
+the procedure has in hand, `X` is a variable `fresh` introduces, and a well-formed system
+mentions it
 nowhere earlier — so **that** substitution is the identity on `seen`, which is carried across
 untouched.
 
@@ -219,7 +222,8 @@ separate hypothesis rather than deriving it — so that one is an input, not a c
 
 section Substitution
 
-/-- **The segmentation after a step that records a recipe**: the substitution acts on what the scan
+/-- **The segmentation after a step that records a recipe**: the substitution acts on what the
+procedure
 has in hand and on what is ahead of it, and `seen` is carried across unchanged. -/
 def substSoFresh (θ : Subst S α α) (s : XSeg S α ι) : XSeg S α ι :=
   ⟨s.seen, xSubstSo θ s.fresh, xSubstSo θ s.todo⟩
@@ -232,7 +236,7 @@ def substSoFresh (θ : Subst S α α) (s : XSeg S α ι) : XSeg S α ι :=
     Saturated (substSoFresh θ s) ↔ Saturated s := by
   simp [Saturated, substSoFresh, xSubstSo]
 
-/-! ### And the unifier, when it moves nothing the scan has seen -/
+/-! ### And the unifier, when it moves nothing the procedure has seen -/
 
 /-- **The segmentation after a step that also unifies**: the first-order substitution acts on what
 is in hand and on what is ahead, and the records go to `todo`, since `XStep.project` appends them
@@ -291,7 +295,8 @@ theorem flatten_substSoFresh {θ : Subst S α α} {s : XSeg S α ι}
   simp only [flatten, substSoFresh, xSubstSo, List.map_append, hs]
 
 /-- **And so does the substitution a pre-resolution step records**, as soon as the variable it
-resolves is one the scan has not seen — which is the case when the constraint resolved is the one in
+resolves is one the procedure has not seen — which is the case when the constraint resolved is
+the one in
 hand, since that constraint is what introduces the variable. -/
 theorem flatten_substSoFresh_oneSubst {τ : S.Srt} {X : α τ} {N : Term S α τ} {s : XSeg S α ι}
     (h : (⟨τ, X⟩ : Sigma α) ∉ xVars s.seen) :
@@ -311,7 +316,8 @@ theorem flatten_substFoFresh {μ : Subst S α α} {recs : XSystem S α ι} {s : 
 /-- **A pre-resolution step on the constraint in hand leaves `seen` alone.** The principal item is
 the head of `fresh`, so the variable the step resolves is one the middle segment introduces, and
 `not_mem_xVars_of_ded_later` makes the recipe the step records the identity behind the frontier: the
-scan's position is where it was, and `saturated_substSoFresh_iff` says the phase is where it was
+procedure's position is where it was, and `saturated_substSoFresh_iff` says the phase is where
+it was
 too. For `Coalesce` and `Imitate` this is the whole step, so those two never move the frontier;
 `Project` records a recipe too but also unifies, for which see `substFoFresh`. -/
 theorem flatten_substSoFresh_head [Kinds S] {s : XSeg S α ι} {τ : S.Srt} {X : α τ}
@@ -343,7 +349,7 @@ section Levels
 
 variable [DecidableEq (Sigma α)]
 
-/-- **A constraint behind the frontier has the arity `seen` gives it**, whatever is scanned
+/-- **A constraint behind the frontier has the arity `seen` gives it**, whatever comes
 later. -/
 theorem dedLevel_flatten_of_mem_seen (s : XSeg S α ι) (p : Sigma α) (h : p ∈ xDed s.seen) :
     dedLevel s.flatten p = dedLevel s.seen p := by
@@ -375,7 +381,7 @@ whole system for the same reason, and so do `Discard`'s `hded` and the two `Cont
 most of them freshness or well-formedness of the result, but the `XRule` and `XDed` ones are a
 genuine search over the whole system.
 
-So the scan localises three of the four things a rule reads and not the fourth:
+So the procedure localises three of the four things a rule reads and not the fourth:
 
 | what a rule reads | scope |
 |---|---|
@@ -421,13 +427,14 @@ end XSeg
 /-! ## A main rule can move the frontier, and how far
 
 `Narrowing` is the rule that reaches everywhere: it replaces a redex `t₀ = f(args)` throughout the
-system, so an item the scan had already worked over can change and the frontier has to come back to
+system, so an item the procedure had already worked over can change and the frontier has to come
+back to
 it (`rewind`). How far back is **not** "to the start": `Invariant.lean`'s `eq_of_synReplaces` says a
 syntactic replacement that finds nothing changes nothing, and `XItem.Narrows` is a `List.Forall₂`,
 so it preserves length and position. The frontier therefore moves back only to the first item whose
 values actually contain the redex — and not at all when none does.
 
-What is proved here is that last clause, which is the one the scan needs to avoid rewinding
+What is proved here is that last clause, which is the one the procedure needs to avoid rewinding
 gratuitously: a `Narrowing` whose redex occurs nowhere behind the frontier leaves everything behind
 it pointwise alone.
 -/
@@ -490,9 +497,10 @@ theorem forall₂_narrows_eq_of_free : ∀ {Γ Γ' : XSystem S α ι},
 
 namespace XSeg
 
-/-- **A `Narrowing` whose redex the scan has not seen does not move the frontier.** The new system
+/-- **A `Narrowing` whose redex the procedure has not seen does not move the frontier.** The new
+system
 agrees with the old on its first `seen.length` items, so the segmentation carries over by position
-and `rewind` is not needed — which is the clause that keeps a main rule from throwing the whole scan
+and `rewind` is not needed — which is the clause that keeps a main rule from throwing the whole run
 away. -/
 theorem seen_eq_of_narrows_free {s : XSeg S α ι} {Γ' : XSystem S α ι}
     (h : List.Forall₂ (XItem.Narrows ρ) s.flatten Γ')
@@ -510,7 +518,7 @@ end XSeg
 
 end Narrowing
 
-/-! ## The scan with a constraint in hand
+/-! ## The procedure with a constraint in hand
 
 The state every one-position rule starts from. The constraint at the head of `fresh` is the
 principal item, and `flatten_inHand` puts it where the chapter's rules expect theirs: after the
@@ -518,7 +526,7 @@ prefix they read their side conditions in, before everything else. So each one-p
 chapter's rule at that one split, and the *which-item* search is gone from all four.
 -/
 
-/-- **The scan with a constraint in hand**: the state every one-position rule starts from, the
+/-- **The procedure with a constraint in hand**: the state every one-position rule starts from, the
 constraint at the head of `fresh` being the principal item none of them searches for. -/
 def inHand (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ) : XSeg S α ι :=
   ⟨A, XItem.ded X t :: F, T⟩
@@ -540,9 +548,11 @@ principal item: after the prefix, before everything else. -/
 enumerator `Compute.stepCoalesce` accordingly carries two `splits` loops, and §3a of
 `PLAN-CH4.md` measured what that costs.
 
-Segmented, the rule has one position. The constraint resolved is the one the scan has **in hand**,
+Segmented, the rule has one position. The constraint resolved is the one the procedure has **in
+hand**,
 the head of `fresh`; the partner is a constraint **behind the frontier**, which is the only place a
-constraint on the same term can already stand, since the scan has worked over everything there. So
+constraint on the same term can already stand, since the procedure has worked over everything
+there. So
 the step is one-directional: the principal item is not searched for at all, and only the partner is.
 What the step records is a recipe for the variable the constraint in hand introduces, so by
 `flatten_substSoFresh_oneSubst` it leaves `seen` untouched.
@@ -555,7 +565,7 @@ section Coalesce
 
 variable [DecidableEq (Sigma α)]
 
-/-- **The scan in hand of a constraint whose partner it has already seen.** -/
+/-- **The procedure in hand of a constraint whose partner it has already seen.** -/
 def coalesceFrom (A B F T : XSystem S α ι) {τ : S.Srt} (X₁ X₂ : α τ) (t : Val S α ι τ) :
     XSeg S α ι :=
   inHand (A ++ XItem.ded X₁ t :: B) F T X₂ t
@@ -612,7 +622,7 @@ end Coalesce
 adds is that the position is not searched for: it is the head of `fresh`. And it says where the
 arguments the attacker must now build should go. The rule inserts them *at* the principal item's
 position, so in the segmentation they land at the head of what is **in hand**, not in `todo`: they
-are what the scan works on next. The chapter's depth-first order is thereby read off the state
+are what the procedure works on next. The chapter's depth-first order is thereby read off the state
 rather than imposed on derivations from outside.
 
 `Imitate` records a recipe and does nothing else, so by `flatten_substSoFresh_oneSubst` it never
@@ -623,7 +633,8 @@ section Imitate
 
 variable [DecidableEq (Sigma α)]
 
-/-- **The scan after an `Imitate`**: `seen` untouched, the arguments the attacker must now build at
+/-- **The procedure after an `Imitate`**: `seen` untouched, the arguments the attacker must now
+build at
 the head of what is in hand, then the record of the recipe that resolves the constraint. -/
 def imitateTo (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) {f : S.Op} (hf : S.resSort f = τ)
     (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
@@ -689,7 +700,8 @@ and that the unifier moves nothing among `seen`'s values. Under both, the segmen
 of the step and the frontier stays put.
 
 The rule's own thirteen premises are not restated. `xStep_projectSeg` transports instead: whoever
-has a `Project` step at the one split the scan allows gets a step to the segmented state. That is
+has a `Project` step at the one split the procedure allows gets a step to the segmented state.
+That is
 all soundness needs, and it keeps the one-position form from drifting out of step with the rule.
 -/
 
@@ -697,7 +709,7 @@ section Project
 
 variable [DecidableEq (Sigma α)]
 
-/-- **The scan after a `Project`**: the recipe recorded where the constraint stood, the unifier
+/-- **The procedure after a `Project`**: the recipe recorded where the constraint stood, the unifier
 applied to what is in hand and to what is ahead, and the unifier's records appended past
 everything — so, in the segmentation, into `todo`. -/
 def projectTo (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (M : Term S α τ)
@@ -732,7 +744,7 @@ section Sound
 
 variable [Kinds S]
 
-/-- **A `Project` step at the one split the scan allows is a step to the segmented state.** The
+/-- **A `Project` step at the one split the procedure allows is a step to the segmented state.** The
 rule's premises travel in `hstep` rather than being restated, so this cannot fall out of step with
 `XStep.project`. -/
 theorem xStep_projectSeg (A F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ)
@@ -749,46 +761,49 @@ end Sound
 
 end Project
 
-/-! ## The scan
+/-! ## The procedure
 
-The algorithm, as a relation on segmentations. Six moves: three that change only the scan's
-position, and three that change the system — each at the one position the scan allows, the
+The algorithm, as a relation on segmentations. Six moves: three that change only the procedure's
+position, and three that change the system — each at the one position the procedure allows, the
 constraint in hand.
 
 What the relation is **not** is a restatement of Table 4.1. The three rules carry their own
 premises, but `project` carries them as a single `XStep` hypothesis rather than as thirteen
 restated ones, so the one-position form cannot drift out of step with the rule it restricts. And the
 *which-item* choice is absent from all three by construction: there is no split to quantify over,
-because the state says where the scan is.
+because the state says where the procedure is.
 
-`XScanStep.sound` is what makes this usable: every move either leaves the system alone — the three
-bookkeeping ones — or is a step of Table 4.1 on the flattening. So `XScanStar.toPreStar` says a run
-of the scan **is** a run of the pre-resolution rules, and everything §4.3 and §4.4 prove about such
-a run applies to a scan without being reproved. Completeness is the converse and is not here; §3f of
+`XInHandStep.sound` is what makes this usable: every move either leaves the system alone — the three
+bookkeeping ones — or is a step of Table 4.1 on the flattening. So `XInHandStar.toPreStar` says
+a run
+of the procedure **is** a run of the pre-resolution rules, and everything §4.3 and §4.4 prove
+about such
+a run applies to a run without being reproved. Completeness is the converse and is not here; §3f of
 `PLAN-CH4.md` fixes its statement, which is semantic.
 -/
 
-section Scan
+section InHand
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **One move of the scan.** `push`, `retire` and `rewind` move the frontiers and leave the system
+/-- **One move of the procedure.** `push`, `retire` and `rewind` move the frontiers and leave
+the system
 alone; `coalesce`, `imitate` and `project` act on the constraint in hand; `fail` is the verdict that
 the system has no solution. -/
-inductive XScanStep : XSeg S α ι → Option (XSeg S α ι) → Prop
+inductive XInHandStep : XSeg S α ι → Option (XSeg S α ι) → Prop
   | /-- Take the next unreached item in hand. -/
-    push {s t : XSeg S α ι} (h : XSeg.push s = some t) : XScanStep s (some t)
+    push {s t : XSeg S α ι} (h : XSeg.push s = some t) : XInHandStep s (some t)
   | /-- Put the item in hand behind the frontier, every instance reading it having been
     considered. -/
-    retire {s t : XSeg S α ι} (h : XSeg.retire s = some t) : XScanStep s (some t)
+    retire {s t : XSeg S α ι} (h : XSeg.retire s = some t) : XInHandStep s (some t)
   | /-- Bring the frontier back, after a rule has changed something behind it. -/
-    rewind (k : ℕ) (s : XSeg S α ι) : XScanStep s (some (XSeg.rewind k s))
+    rewind (k : ℕ) (s : XSeg S α ι) : XInHandStep s (some (XSeg.rewind k s))
   | /-- **`Coalesce`**, one-directional: the constraint in hand is resolved to a partner behind the
     frontier. -/
     coalesce {A B F T : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
       (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
       (hfree : (⟨τ, X₂⟩ : Sigma α) ∉ xVars (A ++ XItem.ded X₁ t :: B)) :
-      XScanStep (coalesceFrom A B F T X₁ X₂ t) (some (coalesceTo A B F T X₁ X₂ t))
+      XInHandStep (coalesceFrom A B F T X₁ X₂ t) (some (coalesceTo A B F T X₁ X₂ t))
   | /-- **`Imitate`**: the attacker applies a public symbol, and the arguments it must now build go
     to the head of what is in hand. -/
     imitate {A F T : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} (hf : S.resSort f = τ)
@@ -798,7 +813,7 @@ inductive XScanStep : XSeg S α ι → Option (XSeg S α ι) → Prop
         xVars (A ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: (F ++ T)))
       (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j)
       (hfree : (⟨τ, X⟩ : Sigma α) ∉ xVars A) :
-      XScanStep (inHand A F T X (fun j => .app f hf fun i => ts i j))
+      XInHandStep (inHand A F T X (fun j => .app f hf fun i => ts i j))
         (some (imitateTo A F T X hf Xs ts))
   | /-- **`Project`**: an environment rule meets the constraint in hand. The rule's own premises
     travel in `h`; `hso` and `hfo` are what the segmentation adds, one per substitution the rule
@@ -808,25 +823,26 @@ inductive XScanStep : XSeg S α ι → Option (XSeg S α ι) → Prop
       (hfo : ∀ p ∈ xValVars A, μ p.1 p.2 = Term.var p.2)
       (h : XStep (inHand A F T X t).flatten
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: (F ++ T))) ++ recs))) :
-      XScanStep (inHand A F T X t) (some (projectTo A F T X M μ recs))
+      XInHandStep (inHand A F T X t) (some (projectTo A F T X M μ recs))
   | /-- **A rule applied to the item in hand, the result taken wholly as new.** The three
     constructors above are the *optimised* forms: each keeps the frontier where it is, and each
     carries the freshness or the unifier condition that lets it. This one carries none, and
     re-segments the result from scratch — which is what the rules phase does anyway, nothing being
-    claimed of `seen` there (`PLAN-CH4.md`, §3q). It is what makes the scan's completeness
-    *inherited*: whatever derivation the chapter's progress argument builds, the scan follows it,
-    standing at the split the step needs by `XScanStar.toSplit'`. The restriction to **one
+    claimed of `seen` there (`PLAN-CH4.md`, §3q). It is what makes the procedure's completeness
+    *inherited*: whatever derivation the chapter's progress argument builds, the
+    procedure follows it,
+    standing at the split the step needs by `XInHandStar.toSplit'`. The restriction to **one
     position** is carried by `Compute.segPreSteps` and by the three `xStep_*Seg` lemmas, not by
     this constructor. -/
     atHand {A F T : XSystem S α ι} {it : XItem S α ι} {Δ : XSystem S α ι}
       (h : XStep (A ++ it :: (F ++ T)) (some Δ)) :
-      XScanStep ⟨A, it :: F, T⟩ (some ⟨[], Δ, []⟩)
-  | /-- **`Fail`**: the system has no solution, and the scan stops. -/
-    fail {s : XSeg S α ι} (h : XStep s.flatten none) : XScanStep s none
+      XInHandStep ⟨A, it :: F, T⟩ (some ⟨[], Δ, []⟩)
+  | /-- **`Fail`**: the system has no solution, and the procedure stops. -/
+    fail {s : XSeg S α ι} (h : XStep s.flatten none) : XInHandStep s none
 
 /-- **Every move is sound**: the three bookkeeping moves leave the system alone, and the three rules
 are steps of Table 4.1 on the flattening. -/
-theorem XScanStep.sound {s t : XSeg S α ι} (h : XScanStep s (some t)) :
+theorem XInHandStep.sound {s t : XSeg S α ι} (h : XInHandStep s (some t)) :
     t.flatten = s.flatten ∨ XStep s.flatten (some t.flatten) := by
   cases h with
   | push h => exact Or.inl (XSeg.flatten_push h)
@@ -845,72 +861,78 @@ theorem XScanStep.sound {s t : XSeg S α ι} (h : XScanStep s (some t)) :
     exact h
 
 /-- **And a `fail` is the rule's own `Fail`.** -/
-theorem XScanStep.sound_none {s : XSeg S α ι} (h : XScanStep s none) : XStep s.flatten none := by
+theorem XInHandStep.sound_none {s : XSeg S α ι} (h : XInHandStep s none) :
+    XStep s.flatten none := by
   cases h with
   | fail h => exact h
 
-/-- **A run of the scan.** -/
-inductive XScanStar : XSeg S α ι → XSeg S α ι → Prop
+/-- **A run of the procedure.** -/
+inductive XInHandStar : XSeg S α ι → XSeg S α ι → Prop
   | /-- The empty run. -/
-    refl (s : XSeg S α ι) : XScanStar s s
+    refl (s : XSeg S α ι) : XInHandStar s s
   | /-- One move more, at the run's end. -/
-    tail {s u v : XSeg S α ι} (h : XScanStar s u) (hstep : XScanStep u (some v)) : XScanStar s v
+    tail {s u v : XSeg S α ι} (h : XInHandStar s u) (hstep : XInHandStep u (some v)) :
+      XInHandStar s v
 
 /-- Runs compose. -/
-theorem XScanStar.trans {s u v : XSeg S α ι} (h : XScanStar s u) (h' : XScanStar u v) :
-    XScanStar s v := by
+theorem XInHandStar.trans {s u v : XSeg S α ι} (h : XInHandStar s u) (h' : XInHandStar u v) :
+    XInHandStar s v := by
   induction h' with
   | refl => exact h
   | tail _ hstep ih => exact ih.tail hstep
 
-/-- **The scan can take everything unreached into hand.** -/
-theorem XScanStar.pushAll : ∀ (A B C : XSystem S α ι),
-    XScanStar (⟨A, B, C⟩ : XSeg S α ι) ⟨A, B ++ C, []⟩
-  | A, B, [] => by simpa using XScanStar.refl (⟨A, B, []⟩ : XSeg S α ι)
+/-- **The procedure can take everything unreached into hand.** -/
+theorem XInHandStar.pushAll : ∀ (A B C : XSystem S α ι),
+    XInHandStar (⟨A, B, C⟩ : XSeg S α ι) ⟨A, B ++ C, []⟩
+  | A, B, [] => by simpa using XInHandStar.refl (⟨A, B, []⟩ : XSeg S α ι)
   | A, B, it :: C => by
-    have h := (XScanStar.refl (⟨A, B, it :: C⟩ : XSeg S α ι)).tail (XScanStep.push rfl)
-    simpa using h.trans (XScanStar.pushAll A (B ++ [it]) C)
+    have h := (XInHandStar.refl (⟨A, B, it :: C⟩ : XSeg S α ι)).tail (XInHandStep.push rfl)
+    simpa using h.trans (XInHandStar.pushAll A (B ++ [it]) C)
 
 /-- **And it can put any prefix of what it holds behind the frontier.** `retire` carries no guard
-in `XScanStep` — the guard belongs to the drain (`XScanRun`) — so during the rules the frontier
+in `XInHandStep` — the guard belongs to the drain (`XInHandRun`) — so during the rules the frontier
 moves freely. -/
-theorem XScanStar.retireN : ∀ (k : ℕ) (A B C : XSystem S α ι),
-    XScanStar (⟨A, B, C⟩ : XSeg S α ι) ⟨A ++ B.take k, B.drop k, C⟩
-  | 0, A, B, C => by simpa using XScanStar.refl (⟨A, B, C⟩ : XSeg S α ι)
-  | _ + 1, A, [], C => by simpa using XScanStar.refl (⟨A, [], C⟩ : XSeg S α ι)
+theorem XInHandStar.retireN : ∀ (k : ℕ) (A B C : XSystem S α ι),
+    XInHandStar (⟨A, B, C⟩ : XSeg S α ι) ⟨A ++ B.take k, B.drop k, C⟩
+  | 0, A, B, C => by simpa using XInHandStar.refl (⟨A, B, C⟩ : XSeg S α ι)
+  | _ + 1, A, [], C => by simpa using XInHandStar.refl (⟨A, [], C⟩ : XSeg S α ι)
   | k + 1, A, b :: B, C => by
-    have h := (XScanStar.refl (⟨A, b :: B, C⟩ : XSeg S α ι)).tail (XScanStep.retire rfl)
-    simpa [List.append_assoc] using h.trans (XScanStar.retireN k (A ++ [b]) B C)
+    have h := (XInHandStar.refl (⟨A, b :: B, C⟩ : XSeg S α ι)).tail (XInHandStep.retire rfl)
+    simpa [List.append_assoc] using h.trans (XInHandStar.retireN k (A ++ [b]) B C)
 
-/-- **So the scan can put any item of the system in hand.** This is what says the restriction to
-one position costs nothing in what the scan can reach: the frontier is free during the rules, so
-for any split of the system the scan has a run that stands exactly there, with the item after the
+/-- **So the procedure can put any item of the system in hand.** This is what says the
+restriction to
+one position costs nothing in what the procedure can reach: the frontier is free during the
+rules, so
+for any split of the system the procedure has a run that stands exactly there, with the item
+after the
 split at the head of what it holds.
 
-It is also what settles in which sense the scan is *complete*. The question is not whether the
-scan reaches the same systems as an unrestricted search — nothing needs that — but Proposition
+It is also what settles in which sense the procedure is *complete*. The question is not whether the
+procedure reaches the same systems as an unrestricted search — nothing needs that — but Proposition
 4.30: that for every solution of the initial system the procedure reaches a resolved system
 preserving it. Since the chapter's own progress argument produces, at each stage, a step at *some*
-position, and the scan can stand at any position, the scan can follow such a derivation step for
+position, and the procedure can stand at any position, the procedure can follow such a
+derivation step for
 step. What the one-position restriction removes is the redundant paths to a system already
 reachable, not the systems. -/
-theorem XScanStar.toSplit (Γ : XSystem S α ι) (k : ℕ) :
-    XScanStar (XSeg.ofSystem Γ) ⟨Γ.take k, Γ.drop k, []⟩ := by
-  have h₁ : XScanStar (XSeg.ofSystem Γ) ⟨[], Γ, []⟩ := by
-    simpa [XSeg.ofSystem] using XScanStar.pushAll ([] : XSystem S α ι) [] Γ
-  simpa using h₁.trans (XScanStar.retireN k [] Γ [])
+theorem XInHandStar.toSplit (Γ : XSystem S α ι) (k : ℕ) :
+    XInHandStar (XSeg.ofSystem Γ) ⟨Γ.take k, Γ.drop k, []⟩ := by
+  have h₁ : XInHandStar (XSeg.ofSystem Γ) ⟨[], Γ, []⟩ := by
+    simpa [XSeg.ofSystem] using XInHandStar.pushAll ([] : XSystem S α ι) [] Γ
+  simpa using h₁.trans (XInHandStar.retireN k [] Γ [])
 
 /-- **And from any state, not only from the start.** A `rewind 0` returns everything to the fresh
 part, from where `pushAll` and `retireN` reach any split of the system the state carries. So the
 frontier is free at every point of a run, which is what the simulation below needs. -/
-theorem XScanStar.toSplit' (s : XSeg S α ι) (k : ℕ) :
-    XScanStar s ⟨s.flatten.take k, s.flatten.drop k, []⟩ := by
-  have h₀ : XScanStar s (XSeg.rewind 0 s) :=
-    (XScanStar.refl s).tail (XScanStep.rewind 0 s)
-  have h₁ : XScanStar (XSeg.rewind 0 s) ⟨[], s.flatten, []⟩ := by
-    have := XScanStar.pushAll ([] : XSystem S α ι) (s.seen ++ s.fresh) s.todo
+theorem XInHandStar.toSplit' (s : XSeg S α ι) (k : ℕ) :
+    XInHandStar s ⟨s.flatten.take k, s.flatten.drop k, []⟩ := by
+  have h₀ : XInHandStar s (XSeg.rewind 0 s) :=
+    (XInHandStar.refl s).tail (XInHandStep.rewind 0 s)
+  have h₁ : XInHandStar (XSeg.rewind 0 s) ⟨[], s.flatten, []⟩ := by
+    have := XInHandStar.pushAll ([] : XSystem S α ι) (s.seen ++ s.fresh) s.todo
     simpa [XSeg.rewind, XSeg.flatten] using this
-  have h₂ := XScanStar.retireN k ([] : XSystem S α ι) s.flatten []
+  have h₂ := XInHandStar.retireN k ([] : XSystem S α ι) s.flatten []
   exact (h₀.trans h₁).trans (by simpa using h₂)
 
 /-- **Every rule needs an item**: all four act on a deduction constraint. -/
@@ -922,42 +944,47 @@ theorem xStep_source_ne_nil {Γ : XSystem S α ι} {r : Option (XSystem S α ι)
 theorem not_xStep_nil {r : Option (XSystem S α ι)} : ¬ XStep ([] : XSystem S α ι) r :=
   fun h => xStep_source_ne_nil h rfl
 
-/-- **The scan follows any run of the pre-resolution rules.** This is the direction completeness
-needs, and it is where the freedom of the frontier is spent: at each step the scan stands at the
+/-- **The procedure follows any run of the pre-resolution rules.** This is the direction
+completeness
+needs, and it is where the freedom of the frontier is spent: at each step the procedure stands
+at the
 split the step wants — `toSplit'` — and takes it. Nothing about *which* systems an unrestricted
 search would reach enters into it. Proposition 4.30 asks for a resolved system preserving a given
-solution, so whatever derivation the chapter's own progress argument builds, the scan follows it
+solution, so whatever derivation the chapter's own progress argument builds, the procedure
+follows it
 step for step, and the solution is preserved because the systems are the same ones. -/
-theorem exists_scanStar_of_preStar : ∀ {Γ Δ : XSystem S α ι}, XPreStar Γ Δ →
+theorem exists_inHandStar_of_preStar : ∀ {Γ Δ : XSystem S α ι}, XPreStar Γ Δ →
     ∀ {s : XSeg S α ι}, s.flatten = Γ →
-    ∃ t : XSeg S α ι, XScanStar s t ∧ t.flatten = Δ := by
+    ∃ t : XSeg S α ι, XInHandStar s t ∧ t.flatten = Δ := by
   intro Γ Δ h
   induction h with
   | refl => exact fun {s} hs => ⟨s, .refl _, hs⟩
   | @tail Δ₀ Θ hrun hstep ih =>
     intro s hs
-    obtain ⟨t, hscan, hfl⟩ := ih hs
+    obtain ⟨t, hmv, hfl⟩ := ih hs
     -- stand at the very start of the system the run has reached
-    have hpos : XScanStar t ⟨[], Δ₀, []⟩ := by
-      have := XScanStar.toSplit' t 0
+    have hpos : XInHandStar t ⟨[], Δ₀, []⟩ := by
+      have := XInHandStar.toSplit' t 0
       simpa [hfl] using this
     cases Δ₀ with
     | nil => exact absurd hstep not_xStep_nil
     | cons it F =>
-      refine ⟨⟨[], Θ, []⟩, (hscan.trans hpos).tail (XScanStep.atHand (A := []) (F := F)
+      refine ⟨⟨[], Θ, []⟩, (hmv.trans hpos).tail (XInHandStep.atHand (A := []) (F := F)
         (T := []) ?_), by simp [XSeg.flatten]⟩
       simpa using hstep
 
-/-- **The same from the start of a scan**, which is the form Proposition 4.30 wants. -/
-theorem exists_scanStar_of_preStar_ofSystem {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
-    ∃ t : XSeg S α ι, XScanStar (XSeg.ofSystem Γ) t ∧ t.flatten = Δ :=
-  exists_scanStar_of_preStar h (by simp)
+/-- **The same from the start of a run**, which is the form Proposition 4.30 wants. -/
+theorem exists_inHandStar_of_preStar_ofSystem {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
+    ∃ t : XSeg S α ι, XInHandStar (XSeg.ofSystem Γ) t ∧ t.flatten = Δ :=
+  exists_inHandStar_of_preStar h (by simp)
 
-/-- **A run of the scan is a run of the pre-resolution rules.** So everything §4.3 and §4.4 prove
-about such a run — the invariants, the measure, the termination — applies to a scan, without being
-reproved for it. This is the whole point of keeping the scan's moves sound into `XStep` rather than
+/-- **A run of the procedure is a run of the pre-resolution rules.** So everything §4.3 and §4.4
+prove
+about such a run — the invariants, the measure, the termination — applies to a run, without being
+reproved for it. This is the whole point of keeping the procedure's moves sound into `XStep`
+rather than
 giving the segmented rules a semantics of their own. -/
-theorem XScanStar.toPreStar {s t : XSeg S α ι} (h : XScanStar s t) :
+theorem XInHandStar.toPreStar {s t : XSeg S α ι} (h : XInHandStar s t) :
     XPreStar s.flatten t.flatten := by
   induction h with
   | refl => exact .refl _
@@ -968,28 +995,30 @@ theorem XScanStar.toPreStar {s t : XSeg S α ι} (h : XScanStar s t) :
 
 /-! ### A whole derivation
 
-`XScanStar` carries the pre-resolution rules and the bookkeeping. A standard derivation also takes
-**main** rules — one per phase, and `Discard` runs besides — and the scan applies those at the
-frontier reset that ends a phase, which `e01f7aa`'s lemmas are what make safe. `XScanDeriv` is the
-scan with those moves, and `exists_scanDeriv_of_stdStar` is the statement completeness wants: the
-scan follows **any** standard derivation, so Proposition 4.30 transfers to it unchanged — for every
+`XInHandStar` carries the pre-resolution rules and the bookkeeping. A standard derivation also takes
+**main** rules — one per phase, and `Discard` runs besides — and the procedure applies those at the
+frontier reset that ends a phase, which `e01f7aa`'s lemmas are what make safe. `XInHandDeriv` is the
+procedure with those moves, and `exists_inHandDeriv_of_stdStar` is the statement completeness
+wants: the
+procedure follows **any** standard derivation, so Proposition 4.30 transfers to it unchanged —
+for every
 solution of the initial system, the derivation the chapter's progress argument builds is one the
-scan can take, and it ends at the same resolved system.
+procedure can take, and it ends at the same resolved system.
 -/
 
-/-- **A derivation of the scan**: runs of scan moves, with a main rule applied at a frontier reset
+/-- **A derivation of the procedure**: runs of moves, with a main rule applied at a frontier reset
 between them. -/
-inductive XScanDeriv (R : Rules S α) : XSeg S α ι → XSeg S α ι → Prop
-  | /-- A run of scan moves. -/
-    pre {s t : XSeg S α ι} (h : XScanStar s t) : XScanDeriv R s t
+inductive XInHandDeriv (R : Rules S α) : XSeg S α ι → XSeg S α ι → Prop
+  | /-- A run of moves. -/
+    pre {s t : XSeg S α ι} (h : XInHandStar s t) : XInHandDeriv R s t
   | /-- A main rule, at the frontier reset that ends a phase. -/
-    main {s t : XSeg S α ι} {Δ : XSystem S α ι} (h : XScanDeriv R s t)
-      (hmain : XMainStep R t.flatten Δ) : XScanDeriv R s ⟨[], Δ, []⟩
-  | /-- And more scan moves after it. -/
-    run {s t u : XSeg S α ι} (h : XScanDeriv R s t) (h' : XScanStar t u) : XScanDeriv R s u
+    main {s t : XSeg S α ι} {Δ : XSystem S α ι} (h : XInHandDeriv R s t)
+      (hmain : XMainStep R t.flatten Δ) : XInHandDeriv R s ⟨[], Δ, []⟩
+  | /-- And more moves after it. -/
+    run {s t u : XSeg S α ι} (h : XInHandDeriv R s t) (h' : XInHandStar t u) : XInHandDeriv R s u
 
 /-- **Such a derivation is a derivation of the chapter's own relation.** -/
-theorem XScanDeriv.toTransStar {s t : XSeg S α ι} (h : XScanDeriv R s t) :
+theorem XInHandDeriv.toTransStar {s t : XSeg S α ι} (h : XInHandDeriv R s t) :
     XTransStar R s.flatten t.flatten := by
   induction h with
   | pre h => exact h.toPreStar.toTransStar
@@ -997,22 +1026,22 @@ theorem XScanDeriv.toTransStar {s t : XSeg S α ι} (h : XScanDeriv R s t) :
   | run _ h' ih => exact ih.trans h'.toPreStar.toTransStar
 
 /-- Derivations compose. -/
-theorem XScanDeriv.trans {s t v : XSeg S α ι} (h : XScanDeriv R s t) (h' : XScanDeriv R t v) :
-    XScanDeriv R s v := by
+theorem XInHandDeriv.trans {s t v : XSeg S α ι} (h : XInHandDeriv R s t) (h' : XInHandDeriv R t v) :
+    XInHandDeriv R s v := by
   induction h' with
   | pre h' => exact h.run h'
   | main _ hmain ih => exact ih.main hmain
   | run _ h' ih => exact ih.run h'
 
-/-- **A `Discard` step is a main rule**, which is how the scan takes one. -/
+/-- **A `Discard` step is a main rule**, which is how the procedure takes one. -/
 theorem xMainStep_of_discardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
     XMainStep R Γ Δ := by
   cases h with
   | mk hded hN hprec => exact .discard hded hN hprec
 
-/-- **And so the scan follows a `Discard` run.** -/
-theorem XScanDeriv.ofDiscardStar : ∀ {Γ Λ : XSystem S α ι}, XDiscardStar Γ Λ →
-    ∀ {s : XSeg S α ι}, s.flatten = Γ → ∃ t : XSeg S α ι, XScanDeriv R s t ∧ t.flatten = Λ := by
+/-- **And so the procedure follows a `Discard` run.** -/
+theorem XInHandDeriv.ofDiscardStar : ∀ {Γ Λ : XSystem S α ι}, XDiscardStar Γ Λ →
+    ∀ {s : XSeg S α ι}, s.flatten = Γ → ∃ t : XSeg S α ι, XInHandDeriv R s t ∧ t.flatten = Λ := by
   intro Γ Λ h
   induction h with
   | refl => exact fun {s} hs => ⟨s, .pre (.refl _), hs⟩
@@ -1023,29 +1052,29 @@ theorem XScanDeriv.ofDiscardStar : ∀ {Γ Λ : XSystem S α ι}, XDiscardStar �
     rw [hfl]
     exact xMainStep_of_discardStep hstep
 
-/-- **The scan follows any standard derivation.** So Proposition 4.30 transfers without being
+/-- **The procedure follows any standard derivation.** So Proposition 4.30 transfers without being
 re-proved: the resolved system the chapter's completeness produces for a given solution is one the
-scan reaches, and it preserves that solution because it *is* the same system. -/
-theorem exists_scanDeriv_of_stdStar : ∀ {Γ Λ : XSystem S α ι}, XStdStar R Γ Λ →
-    ∃ t : XSeg S α ι, XScanDeriv R (XSeg.ofSystem Γ) t ∧ t.flatten = Λ := by
+procedure reaches, and it preserves that solution because it *is* the same system. -/
+theorem exists_inHandDeriv_of_stdStar : ∀ {Γ Λ : XSystem S α ι}, XStdStar R Γ Λ →
+    ∃ t : XSeg S α ι, XInHandDeriv R (XSeg.ofSystem Γ) t ∧ t.flatten = Λ := by
   intro Γ Λ h
   induction h with
-  | start hdisc => exact XScanDeriv.ofDiscardStar hdisc (by simp)
+  | start hdisc => exact XInHandDeriv.ofDiscardStar hdisc (by simp)
   | @phase Δ Θ Λ₁ Λ hrun hpre hstep hpar hres hdisc ih =>
     obtain ⟨t, hd, hfl⟩ := ih
     -- the main rule, at the reset
-    have hmain : XScanDeriv R (XSeg.ofSystem Γ) ⟨[], Θ, []⟩ := by
+    have hmain : XInHandDeriv R (XSeg.ofSystem Γ) ⟨[], Θ, []⟩ := by
       refine hd.main ?_
       rw [hfl]
       exact hstep
     -- then the phase's pre-resolution run
-    obtain ⟨u, hscan, hu⟩ :=
-      exists_scanStar_of_preStar hpar (s := (⟨[], Θ, []⟩ : XSeg S α ι)) (by simp [XSeg.flatten])
+    obtain ⟨u, hmv, hu⟩ :=
+      exists_inHandStar_of_preStar hpar (s := (⟨[], Θ, []⟩ : XSeg S α ι)) (by simp [XSeg.flatten])
     -- then its closing `Discard` run
-    obtain ⟨v, hdv, hv⟩ := XScanDeriv.ofDiscardStar hdisc (s := u) hu
-    exact ⟨v, (hmain.run hscan).trans hdv, hv⟩
+    obtain ⟨v, hdv, hv⟩ := XInHandDeriv.ofDiscardStar hdisc (s := u) hu
+    exact ⟨v, (hmain.run hmv).trans hdv, hv⟩
 
-end Scan
+end InHand
 
 /-! ## A step that unifies and inserts, and the third source of rewind
 
@@ -1083,7 +1112,8 @@ theorem flatten_unifyInsert (A R recs : XSystem S α ι) (μ : Subst S α α)
 /-- **A `Context` rule inserting at or beyond the frontier does not move it.** The rule goes from
 `Γ₁ ++ Γ₂` to `xSubstFo μ (Γ₁ ++ block ++ Γ₂) ++ records`. "At or beyond the frontier" is
 `Γ₁ = A ++ P` with `A` the frontier's prefix, so the inserted block and everything from the
-insertion point onwards is what the scan now has in hand, and what stood after the insertion point
+insertion point onwards is what the procedure now has in hand, and what stood after the
+insertion point
 stays ahead of it. -/
 theorem flatten_contextSeg (A P block Q recs : XSystem S α ι) (μ : Subst S α α)
     (hfo : ∀ p ∈ xValVars A, μ p.1 p.2 = Term.var p.2) :
@@ -1092,7 +1122,8 @@ theorem flatten_contextSeg (A P block Q recs : XSystem S α ι) (μ : Subst S α
   have hs : List.map (XItem.substFo μ) A = A := xSubstFo_eq_self_of_fix hfo
   simp only [XSeg.flatten, xSubstFo, List.map_append, hs, List.append_assoc]
 
-/-- **And one inserting *before* the frontier moves it to the insertion point, exactly.** The scan
+/-- **And one inserting *before* the frontier moves it to the insertion point, exactly.** The
+procedure
 rewinds to where the block went and no further: everything the step left in front of that point is
 untouched by the insertion, and by `hfo` untouched by the unifier too. -/
 theorem rewind_contextSeg (A P block Q recs : XSystem S α ι) (μ : Subst S α α)
@@ -1106,7 +1137,7 @@ theorem rewind_contextSeg (A P block Q recs : XSystem S α ι) (μ : Subst S α 
 
 end UnifyInsert
 
-/-! ## The phase, as the scan's own state
+/-! ## The phase, as the procedure's own state
 
 The chapter imposes saturation on a derivation **from outside**: a standard derivation is one in
 which the pre-resolution rules are run to saturation before a main rule fires, and "saturated" is a
@@ -1119,13 +1150,14 @@ is there is still pre-resolved with it added — `XPreResolved` being structural
 `xNps_eq_empty_iff`, and decidable, by `Compute.preResolvedTest`, so the guard is implementable as
 written. And the check is **local**: `Coalesce` searching only behind the frontier loses nothing,
 since the rule keeps the earlier of two constraints on one term, so a partner still unreached will
-find this one behind the frontier when the scan gets to it; and `Project` searching the whole system
+find this one behind the frontier when the procedure gets to it; and `Project` searching the
+whole system
 for its environment rule means a rule standing *after* the constraint is found too (§3i of
 `PLAN-CH4.md` measured this, having first got it wrong).
 
 The other obligation is that a rule move must not move the frontier. When one would — a `Narrowing`
 whose redex lies behind it, a `Project` whose unifier moves a value behind it, a `Context` rule
-inserting its block behind it — the scan rewinds first, and `XSeg.seen_eq_of_narrows_free` and
+inserting its block behind it — the procedure rewinds first, and `XSeg.seen_eq_of_narrows_free` and
 `flatten_projectTo`'s `hfo` are what say when it need not.
 -/
 
@@ -1151,33 +1183,34 @@ section Run
 
 variable [Kinds S]
 
-/-- **A run of the scan with its retire guarded.** Three ways to move: take the next item in hand;
+/-- **A run of the procedure with its retire guarded.** Three ways to move: take the next item
+in hand;
 put the item in hand behind the frontier, having checked that what is there stays pre-resolved; or
 apply a rule that does not move the frontier. `rewind` is not among them — a run of this relation is
 *within* a phase, and a rewind is what ends one. -/
-inductive XScanRun : XSeg S α ι → XSeg S α ι → Prop
+inductive XInHandRun : XSeg S α ι → XSeg S α ι → Prop
   | /-- The empty run. -/
-    refl (s : XSeg S α ι) : XScanRun s s
+    refl (s : XSeg S α ι) : XInHandRun s s
   | /-- Take the next unreached item in hand. -/
-    push {s u v : XSeg S α ι} (h : XSeg.push s = some u) (hrun : XScanRun u v) : XScanRun s v
+    push {s u v : XSeg S α ι} (h : XSeg.push s = some u) (hrun : XInHandRun u v) : XInHandRun s v
   | /-- Put the item in hand behind the frontier — **the guard**. -/
     retire {s u v : XSeg S α ι} (h : XSeg.retire s = some u) (hok : XPreResolved u.seen)
-      (hrun : XScanRun u v) : XScanRun s v
+      (hrun : XInHandRun u v) : XInHandRun s v
   | /-- Apply a rule that leaves the frontier where it is. -/
-    rule {s u v : XSeg S α ι} (hstep : XScanStep s (some u)) (hseen : u.seen = s.seen)
-      (hrun : XScanRun u v) : XScanRun s v
+    rule {s u v : XSeg S α ι} (hstep : XInHandStep s (some u)) (hseen : u.seen = s.seen)
+      (hrun : XInHandRun u v) : XInHandRun s v
   | /-- Apply a rule that changes something behind the frontier, and bring the frontier back to a
     position where the invariant still holds. `rewind` carries a guard for the same reason `retire`
     does, and §3g, §3h and `rewind_contextSeg` of `PLAN-CH4.md` are what say where the target is:
     the first item the step disturbed, and no further. -/
-    ruleRewind {s u v : XSeg S α ι} (k : ℕ) (hstep : XScanStep s (some u))
-      (hok : XPreResolved (XSeg.rewind k u).seen) (hrun : XScanRun (XSeg.rewind k u) v) :
-      XScanRun s v
+    ruleRewind {s u v : XSeg S α ι} (k : ℕ) (hstep : XInHandStep s (some u))
+      (hok : XPreResolved (XSeg.rewind k u).seen) (hrun : XInHandRun (XSeg.rewind k u) v) :
+      XInHandRun s v
 
 /-- **The invariant travels**: what is behind the frontier stays pre-resolved. The three rules keep
 it because they do not move the frontier, `push` because it does not either, and `retire` because
 the guard is exactly this. -/
-theorem XScanRun.seenResolved : ∀ {s t : XSeg S α ι}, XScanRun s t →
+theorem XInHandRun.seenResolved : ∀ {s t : XSeg S α ι}, XInHandRun s t →
     XPreResolved s.seen → XPreResolved t.seen := by
   intro s t h
   induction h with
@@ -1187,12 +1220,12 @@ theorem XScanRun.seenResolved : ∀ {s t : XSeg S α ι}, XScanRun s t →
   | rule _ hseen _ ih => exact fun hinv => ih (by rw [hseen]; exact hinv)
   | ruleRewind _ _ hok _ ih => exact fun _ => ih hok
 
-/-- **A guarded scan that runs out has reached a pre-resolved system.** Nothing in hand and nothing
+/-- **A guarded run that runs out has reached a pre-resolved system.** Nothing in hand and nothing
 unreached means the system *is* what lies behind the frontier, and the invariant says that is
 pre-resolved. So Definition 4.4 is **reached** rather than checked, and the chapter's "saturated for
-the pre-resolution rules" is the scan's `Saturated` together with an exhausted `todo`. -/
-theorem XScanRun.preResolved {Γ : XSystem S α ι} {t : XSeg S α ι}
-    (h : XScanRun (XSeg.ofSystem Γ) t) (hsat : XSeg.Saturated t) (htodo : t.todo = []) :
+the pre-resolution rules" is the procedure's `Saturated` together with an exhausted `todo`. -/
+theorem XInHandRun.preResolved {Γ : XSystem S α ι} {t : XSeg S α ι}
+    (h : XInHandRun (XSeg.ofSystem Γ) t) (hsat : XSeg.Saturated t) (htodo : t.todo = []) :
     XPreResolved t.flatten := by
   have hres := h.seenResolved xPreResolved_nil
   rwa [XSeg.flatten, hsat, htodo, List.append_nil, List.append_nil]
@@ -1203,7 +1236,7 @@ end Phase
 
 /-! ## What the retire guard actually asks
 
-`XScanRun`'s guard is `XPreResolved u.seen` — what is behind the frontier stays pre-resolved once
+`XInHandRun`'s guard is `XPreResolved u.seen` — what is behind the frontier stays pre-resolved once
 this item joins it. Spelling out what that costs matters, because the guard is the algorithm's one
 obligation and it has to be implementable.
 
@@ -1281,7 +1314,8 @@ applying gives each. This proves the second: if a constraint **behind the fronti
 variable the constraint in hand asks for, then the two ask for the same term and `Coalesce` applies
 to them — with the partner behind the frontier, which is exactly where the one-position rule looks.
 
-So the guard's second condition and "no `Coalesce` applies" are the same thing, and the scan has
+So the guard's second condition and "no `Coalesce` applies" are the same thing, and the
+procedure has
 nothing extra to check. The ingredients are all local: `seen` being pre-resolved makes the partner's
 value a *variable* (so covering that variable means carrying it), and well-formedness makes the two
 constraints' second-order variables distinct, which is `Coalesce`'s own premise.
@@ -1339,7 +1373,7 @@ theorem exists_xStep_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : 
 
 /-- **A constraint behind the frontier covering what the constraint in hand asks for gives a
 `Coalesce`.** The partner is found in `seen`, which is where `coalesceFrom` puts it, so this is a
-move of the scan and not only of the chapter's relation. -/
+move of the procedure and not only of the chapter's relation. -/
 theorem exists_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
     {F : XSystem S α ι} (hhead : s.fresh = XItem.ded X (fun _ => Term.var x) :: F)
     (hpre : XPreResolved s.seen) (hwf : XSysWF s.flatten)
@@ -1347,7 +1381,7 @@ theorem exists_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
     {jt : XItem S α ι} (hjt : jt ∈ s.seen) (hcov : (⟨τ, x⟩ : Sigma α) ∈ XItem.covered jt) :
     ∃ (X' : α τ) (A B : XSystem S α ι),
       s = coalesceFrom A B F s.todo X' X (fun _ => Term.var x) ∧
-        XScanStep s (some (coalesceTo A B F s.todo X' X (fun _ => Term.var x))) ∧
+        XInHandStep s (some (coalesceTo A B F s.todo X' X (fun _ => Term.var x))) ∧
         XStep s.flatten
           (some (coalesceTo A B F s.todo X' X (fun _ : ι => Term.var x)).flatten) := by
   -- the flattened system, cut at the constraint in hand
@@ -1372,7 +1406,7 @@ theorem exists_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
     intro hc
     refine hXintro (hc ▸ mem_xIntro_of_mem hjt ?_)
     simp [XItem.intro, XItem.bound]
-  -- and the recipe the step records is fresh for what the scan has seen
+  -- and the recipe the step records is fresh for what the procedure has seen
   have hfree : (⟨τ, X⟩ : Sigma α) ∉ xVars s.seen :=
     XSeg.not_mem_xVars_of_ded_later (hflat ▸ hwf) hval
   have hs : s = coalesceFrom A B F s.todo X' X (fun _ : ι => Term.var x) := by
@@ -1381,19 +1415,20 @@ theorem exists_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
   have hfree' : (⟨τ, X⟩ : Sigma α) ∉ xVars (A ++ XItem.ded X' (fun _ : ι => Term.var x) :: B) := by
     rw [← hseen]; exact hfree
   refine ⟨X', A, B, hs, ?_, ?_⟩
-  · rw [hs]; exact XScanStep.coalesce hne hfree'
+  · rw [hs]; exact XInHandStep.coalesce hne hfree'
   · rw [hs]; exact xStep_coalesceSeg A B F s.todo X' X _ hne hfree'
 
 end CoalesceHalf
 
-/-! ## Why the scan stops
+/-! ## Why the procedure stops
 
-A run of the scan is a run of the pre-resolution rules (`XScanStar.toPreStar`), so the chapter's
+A run of the procedure is a run of the pre-resolution rules (`XInHandStar.toPreStar`), so the
+chapter's
 termination applies to the *rule* moves. It says nothing about the bookkeeping ones: `push`,
-`retire` and `rewind` leave the system alone, so the chapter's measure does not move, and a scan
+`retire` and `rewind` leave the system alone, so the chapter's measure does not move, and a run
 that only pushed and rewound would never stop.
 
-The scan therefore carries its own measure, and it is the obvious one: the chapter's priority
+The procedure therefore carries its own measure, and it is the obvious one: the chapter's priority
 measure on the system, then how much is unreached, then how much is in hand, read
 lexicographically. A rule move spends the first — a one-position rule is a priority step, so
 `prioMeas_lt_of_xPrioStep` applies — and `push` and `retire`, which leave the system alone, spend
@@ -1403,7 +1438,7 @@ the second and the third.
 is correct rather than a gap. A rewind is never a move in its own right — it is forced by a rule
 step that changed something behind the frontier, and that step has already spent the first
 component, which dominates. So the accounting works exactly when `rewind` is bundled with the rule
-move that caused it, which is also how `XScanRun` is stated: its `rule` constructor requires the
+move that caused it, which is also how `XInHandRun` is stated: its `rule` constructor requires the
 frontier not to move, and a rewinding step is a different constructor.
 -/
 
@@ -1411,17 +1446,18 @@ section Terminates
 
 variable [DecidableEq (Sigma α)] [Fintype ι]
 
-/-- **The scan's measure**: the system's priority measure, what is unreached, what is in hand. -/
+/-- **The procedure's measure**: the system's priority measure, what is unreached, what is in
+hand. -/
 noncomputable def XSeg.meas (s : XSeg S α ι) : (ℕ × ℕ × ℕ) × ℕ × ℕ :=
   (prioMeas s.flatten, s.todo.length, s.fresh.length)
 
 /-- The order it is read in: lexicographic throughout. -/
-abbrev ScanLt : (ℕ × ℕ × ℕ) × ℕ × ℕ → (ℕ × ℕ × ℕ) × ℕ × ℕ → Prop :=
+abbrev XSegLt : (ℕ × ℕ × ℕ) × ℕ × ℕ → (ℕ × ℕ × ℕ) × ℕ × ℕ → Prop :=
   Prod.Lex (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·))) (Prod.Lex (· < ·) (· < ·))
 
 /-- **Taking the next item in hand spends the unreached segment.** -/
 theorem XSeg.meas_lt_of_push {s t : XSeg S α ι} (h : XSeg.push s = some t) :
-    ScanLt t.meas s.meas := by
+    XSegLt t.meas s.meas := by
   have hlen : t.todo.length < s.todo.length := by
     obtain ⟨A, B, C⟩ := s
     cases C with
@@ -1436,7 +1472,7 @@ theorem XSeg.meas_lt_of_push {s t : XSeg S α ι} (h : XSeg.push s = some t) :
 /-- **And putting one behind the frontier spends what is in hand**, the unreached segment being
 untouched. -/
 theorem XSeg.meas_lt_of_retire {s t : XSeg S α ι} (h : XSeg.retire s = some t) :
-    ScanLt t.meas s.meas := by
+    XSegLt t.meas s.meas := by
   obtain ⟨htodo, hlen⟩ : t.todo = s.todo ∧ t.fresh.length < s.fresh.length := by
     obtain ⟨A, B, C⟩ := s
     cases B with
@@ -1451,7 +1487,7 @@ theorem XSeg.meas_lt_of_retire {s t : XSeg S α ι} (h : XSeg.retire s = some t)
 /-- **A rule move spends the chapter's own measure**, which dominates the other two — so it pays
 for whatever rewind it forces. -/
 theorem XSeg.meas_lt_of_prioStep [Kinds S] [Nonempty ι] {s t : XSeg S α ι}
-    (h : XPrioStep s.flatten t.flatten) : ScanLt t.meas s.meas :=
+    (h : XPrioStep s.flatten t.flatten) : XSegLt t.meas s.meas :=
   Prod.Lex.left _ _ (prioMeas_lt_of_xPrioStep h)
 
 end Terminates
@@ -1466,10 +1502,10 @@ usable here — its proof only ever builds steps whose principal item is the con
 `Fail`. So the one-position restriction loses nothing, and the localised form is a contraposition.
 
 With both halves in hand the guard discharges. `xPreResolved_append_of_no_step` is the statement the
-scan uses: with what is behind the frontier pre-resolved, no rule applying to the constraint in
+procedure uses: with what is behind the frontier pre-resolved, no rule applying to the constraint in
 hand, and nothing behind the frontier covering what it asks for, the constraint may be retired. The
 third hypothesis is what `exists_coalesce_of_covered` converts from "no `Coalesce` applies", so all
-three are the scan's own checks.
+three are the procedure's own checks.
 -/
 
 section OtherHalf
@@ -1495,8 +1531,8 @@ theorem varRhs_of_no_xStep_at {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : 
 /-- **When no rule applies, the item in hand may be retired, guard and all.** Both halves of the
 guard come from the one hypothesis. The constraint's value is a variable, because otherwise
 `Imitate`, `Project` or `Fail` would apply at its position; and nothing behind the frontier covers
-that variable, because otherwise `Coalesce` would. So a scan that has run its rules to exhaustion
-can retire whatever is in hand — which is the second phase of a complete scan, and the phase in
+that variable, because otherwise `Coalesce` would. So a run that has run its rules to exhaustion
+can retire whatever is in hand — which is the second phase of a complete run, and the phase in
 which no `rewind` can be forced, no rule applying. -/
 theorem exists_retire_of_no_xStep {s : XSeg S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
     {F : XSystem S α ι} (hhead : s.fresh = XItem.ded X t :: F) (hpre : XPreResolved s.seen)
@@ -1516,10 +1552,11 @@ theorem exists_retire_of_no_xStep {s : XSeg S α ι} {τ : S.Srt} {X : α τ} {t
   subst hhead
   exact ⟨_, rfl, xPreResolved_append_ded hpre X x hcov⟩
 
-/-- **The guard, discharged by the scan's own checks.** What is behind the frontier is pre-resolved,
+/-- **The guard, discharged by the procedure's own checks.** What is behind the frontier is
+pre-resolved,
 no rule applies to the constraint in hand, and nothing behind the frontier covers what it asks for —
 the last being what no `Coalesce` applying gives, by `exists_coalesce_of_covered`. Then the
-constraint may be retired, and `XScanRun`'s guard is met. -/
+constraint may be retired, and `XInHandRun`'s guard is met. -/
 theorem xPreResolved_append_of_no_xStep {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {t : Val S α ι τ} (hpre : XPreResolved Γ₁)
     (h : ∀ r, ¬ XStep (Γ₁ ++ XItem.ded X t :: Γ₂) r)
@@ -1529,19 +1566,20 @@ theorem xPreResolved_append_of_no_xStep {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
   xPreResolved_append hpre (varRhs_of_no_xStep_at h)
     fun jt hjt => Set.disjoint_right.mpr fun p hp => hcov jt hjt p hp
 
-/-- **A scan with no rule left to apply runs to the end.** It pushes while anything is unreached
+/-- **A run with no rule left to apply runs to the end.** It pushes while anything is unreached
 and retires whatever is in hand, every guard discharged by the one hypothesis, and it stops because
 `2·|todo| + |fresh|` falls at each move — a `push` trading two for one, a `retire` spending one.
-So the scan reaches a state with nothing in hand and nothing unreached, which by
-`XScanRun.preResolved` carries a pre-resolved system.
+So the procedure reaches a state with nothing in hand and nothing unreached, which by
+`XInHandRun.preResolved` carries a pre-resolved system.
 
-This is the **second phase** of a complete scan, and the phase where no `rewind` can be forced: no
+This is the **second phase** of a complete run, and the phase where no `rewind` can be
+forced: no
 rule applies, so nothing changes the system. The first phase — applying rules while any applies — is
 what `XSeg.meas`' leading component pays for. -/
-theorem exists_scanRun_drain :
+theorem exists_inHandRun_drain :
     ∀ (n : ℕ) (s : XSeg S α ι), 2 * s.todo.length + s.fresh.length ≤ n →
       XPreResolved s.seen → XSysWF s.flatten → (∀ r, ¬ XStep s.flatten r) →
-      ∃ t, XScanRun s t ∧ XSeg.Saturated t ∧ t.todo = []
+      ∃ t, XInHandRun s t ∧ XSeg.Saturated t ∧ t.todo = []
   | 0, s, hn, _, _, _ =>
     ⟨s, .refl s, List.eq_nil_of_length_eq_zero (by omega),
       List.eq_nil_of_length_eq_zero (by omega)⟩
@@ -1555,7 +1593,7 @@ theorem exists_scanRun_drain :
         have heq : (⟨A, [jt], C⟩ : XSeg S α ι).flatten
             = (⟨A, [], jt :: C⟩ : XSeg S α ι).flatten := by simp [XSeg.flatten]
         obtain ⟨t, hrun, hsat, htodo⟩ :=
-          exists_scanRun_drain n ⟨A, [jt], C⟩ (by simp at hn ⊢; omega)
+          exists_inHandRun_drain n ⟨A, [jt], C⟩ (by simp at hn ⊢; omega)
             hpre (by rw [heq]; exact hwf) (fun r => by rw [heq]; exact h r)
         exact ⟨t, .push rfl hrun, hsat, htodo⟩
     | cons it F =>
@@ -1572,7 +1610,7 @@ theorem exists_scanRun_drain :
       have heq : (⟨A ++ [it], F, T⟩ : XSeg S α ι).flatten
           = (⟨A, it :: F, T⟩ : XSeg S α ι).flatten := by simp [XSeg.flatten]
       obtain ⟨t, hrun, hsat, htodo⟩ :=
-        exists_scanRun_drain n ⟨A ++ [it], F, T⟩ (by simp at hn ⊢; omega) hok
+        exists_inHandRun_drain n ⟨A ++ [it], F, T⟩ (by simp at hn ⊢; omega) hok
           (by rw [heq]; exact hwf) (fun r => by rw [heq]; exact h r)
       exact ⟨t, .retire rfl hok hrun, hsat, htodo⟩
 
@@ -1581,14 +1619,14 @@ unreached, so the system it carries *is* what lies behind the frontier, which th
 pre-resolved. -/
 theorem exists_preResolved_of_drain (Γ : XSystem S α ι) (hwf : XSysWF Γ)
     (h : ∀ r, ¬ XStep Γ r) :
-    ∃ t, XScanRun (XSeg.ofSystem Γ) t ∧ XSeg.Saturated t ∧ t.todo = []
+    ∃ t, XInHandRun (XSeg.ofSystem Γ) t ∧ XSeg.Saturated t ∧ t.todo = []
       ∧ XPreResolved t.flatten := by
   obtain ⟨t, hrun, hsat, htodo⟩ :=
-    exists_scanRun_drain (2 * Γ.length) (XSeg.ofSystem Γ) (by simp [XSeg.ofSystem])
+    exists_inHandRun_drain (2 * Γ.length) (XSeg.ofSystem Γ) (by simp [XSeg.ofSystem])
       xPreResolved_nil (by simpa using hwf) (fun r => by simpa using h r)
   exact ⟨t, hrun, hsat, htodo, hrun.preResolved hsat htodo⟩
 
-/-! ### The complete scan: advance freely, then drain
+/-! ### The complete run: advance freely, then drain
 
 The tension that option 3 seemed to run into dissolves once the **invariant is asked for only at the
 end**. It was never needed during the rules.
@@ -1598,41 +1636,46 @@ reaches behind the frontier through the *rule's* value as well as the constraint
 whose constraint in hand is **ground** can still have a `Project` that unifies a variable a retired
 constraint covers. A guard phrased about the constraint in hand sees nothing to object to.
 
-So do not maintain the invariant while the rules run. The frontier advances by `XScanStep.retire`,
-which carries **no** guard, and `XScanStar` — the ungated run — is the rule phase; it is sound into
-`XPreStar` by `XScanStar.toPreStar` and it terminates by `XSeg.meas`. Pre-resolvedness is then
+So do not maintain the invariant while the rules run. The frontier advances by `XInHandStep.retire`,
+which carries **no** guard, and `XInHandStar` — the ungated run — is the rule phase; it is sound
+into
+`XPreStar` by `XInHandStar.toPreStar` and it terminates by `XSeg.meas`. Pre-resolvedness is then
 established by the **drain**: when no rule applies, reset the frontier to the start and retire
-everything, which `exists_scanRun_drain` proves succeeds and `XScanRun.preResolved` reads off. The
+everything, which `exists_inHandRun_drain` proves succeeds and `XInHandRun.preResolved` reads
+off. The
 drain is exactly the phase where nothing can break the invariant, no rule applying.
 
-So the scan **never rewinds**, and not because rewinding was ruled out by careful scheduling: the
+So the procedure **never rewinds**, and not because rewinding was ruled out by careful
+scheduling: the
 frontier simply never has to come back, because nothing depends on what lies behind it until the
 rules are exhausted. The cost is one extra pass over the system at the end.
 -/
 
-/-- **A complete scan.** The rule phase is any `XScanStar` run — the frontier advancing freely,
+/-- **A complete run.** The rule phase is any `XInHandStar` run — the frontier advancing freely,
 guards and invariants not yet in question — and when it reaches a system no rule applies to, the
 drain takes over from a frontier reset to the start. What comes out is a run of the chapter's
-pre-resolution rules from the system the scan started at, together with a pre-resolved system the
-scan has reached: soundness from `XScanStar.toPreStar`, pre-resolvedness from the drain. -/
-theorem exists_complete_scan {Γ : XSystem S α ι} {s : XSeg S α ι}
-    (hrun : XScanStar (XSeg.ofSystem Γ) s) (hwf : XSysWF s.flatten)
+pre-resolution rules from the system the procedure started at, together with a pre-resolved
+system the
+procedure has reached: soundness from `XInHandStar.toPreStar`, pre-resolvedness from the drain. -/
+theorem exists_complete_run {Γ : XSystem S α ι} {s : XSeg S α ι}
+    (hrun : XInHandStar (XSeg.ofSystem Γ) s) (hwf : XSysWF s.flatten)
     (h : ∀ r, ¬ XStep s.flatten r) :
-    XPreStar Γ s.flatten ∧ ∃ t, XScanRun (XSeg.ofSystem s.flatten) t ∧ XSeg.Saturated t
+    XPreStar Γ s.flatten ∧ ∃ t, XInHandRun (XSeg.ofSystem s.flatten) t ∧ XSeg.Saturated t
       ∧ t.todo = [] ∧ XPreResolved t.flatten := by
   refine ⟨?_, exists_preResolved_of_drain s.flatten hwf h⟩
   simpa using hrun.toPreStar
 
 end OtherHalf
 
-/-! ## A rewind-free scan: every rule is safe at the start
+/-! ## A rewind-free run: every rule is safe at the start
 
 The three sources of rewind — `Narrowing`'s redex, `Project`'s unifier, a `Context` rule's
 insertion — all ask the same kind of question: does the step reach *behind the frontier*? With
 nothing behind the frontier the answer is no, trivially, in all three cases. There is no item for a
 redex to occur in, no value for a unifier to move, and no position to insert before.
 
-That is what lets the scan be **rewind-free**. A phase advances the frontier only; a phase boundary
+That is what lets the procedure be **rewind-free**. A phase advances the frontier only; a phase
+boundary
 puts it back at the start, and the main rule that ends the phase is applied there, where it cannot
 force a rewind. `Narrowing` in particular is safe nowhere else: at the end of a phase `seen` is the
 whole system, so *any* redex occurs behind the frontier. Scheduling it at a frontier reset is not an
@@ -1646,7 +1689,7 @@ component, which dominates the two the reset gives back.
 
 section AtStart
 
-/-- **A `Context` rule at the start of a scan leaves the segmentation in place**, every insertion
+/-- **A `Context` rule at the start of a run leaves the segmentation in place**, every insertion
 point being at or beyond a frontier that is at the start. No hypothesis survives: this is
 `flatten_contextSeg` with its condition vacuous. -/
 theorem flatten_contextSeg_nil (P block Q recs : XSystem S α ι) (μ : Subst S α α) :
@@ -1660,7 +1703,7 @@ variable [DecidableEq (Sigma α)]
 
 @[simp] theorem xValVars_nil : xValVars ([] : XSystem S α ι) = ∅ := by simp [xValVars]
 
-/-- **A `Project` at the start of a scan leaves the segmentation in place**: there is no value
+/-- **A `Project` at the start of a run leaves the segmentation in place**: there is no value
 behind the frontier for its unifier to move, so `flatten_projectTo`'s second hypothesis — the one
 that makes `Project` the pre-resolution rule which can rewind — is discharged by `seen` being
 empty. -/
