@@ -12398,11 +12398,77 @@ so nothing in its argument changes: what the weakening buys is on the terminatio
 Verified: 294 pages, 0 errors, 0 undefined refs, overfull `\hbox` unchanged at 58; `lake build`
 3013 jobs clean.
 
+## Item 4 · Ψ and its writers (21 October 2026)
+
+Item 4 proposes refactoring the tool around a writer for `Ψ` — the `eqn` items that `Relate`,
+`Discard` and the two `Context` rules produce — with two implementations: one accumulating the
+equations, one testing each against a reference system as it is produced. The user adds a third and
+a requirement:
+
+* a **sink** that forgets the equations, for when only satisfiability is at stake; and
+* something **richer than a logger**, so the algorithm can *avoid the work* when it knows `Ψ` is
+  absent.
+
+### What makes the sink sound
+
+**Satisfiability is blind to `Ψ`**, and both ingredients were already in the development:
+
+* `XItemOk` on an `.eqn` item is **`True`** — an equation asks nothing of an assignment; and
+* `xSatisfiable_iff` discharges Definition 4.3(vi), the `XLinked` conjunct that reads `Ψ` through
+  `XEqv`, by taking the solution to be the assignment's own recipes, the equations then relating
+  them by reflexivity.
+
+`Procedure/Psi.lean` records the consequence as `xSatisfiable_eqn_iff` (`f720041`): an equation may
+be dropped from a system or put back without changing whether the system is satisfiable. Both
+directions were available — `XSatBy.erase_middle`, whose hypotheses are exactly "publishes no
+parameter, offers no rule", and `XSatBy.insert_one`, whose condition on an `eqn` is `True`.
+
+So: **a sink is sound exactly when satisfiability is the question**, and unsound the moment a
+*solution* is wanted. This is also the precise form of the correction made in `229e218` — `Ψ` is not
+write-only, and this is what it is read by.
+
+### What the sink saves, measured
+
+`Tool/Stats.lean` now reports `max Ψ` beside `max items` (`2ea1822`), so the saving is measured
+rather than asserted. On the two examples that need `Context-1` for a positive verdict:
+
+| example | items, by phase | Ψ, by phase |
+|---|---|---|
+| `decrypt` | 6, 12, 13 | 0, 1, 1 |
+| `declared-key` | 8, 14, 15 | 0, 1, 1 |
+
+**`Ψ` reaches one item.** So the sink saves essentially nothing in system size, and the case for it
+is not the one that first suggested itself. Where it pays is against the *eager* implementation: if
+each equation is to be tested against a reference intruder constraint system as it is produced, the
+sink skips that test outright. And the seven pinned examples carry **no** equation at all — one `⋈`
+in `Tool/Pins.lean`, and that in the format string — so for them `Ψ` is empty and there is nothing
+to forget.
+
+### What "richer than a logger" should be
+
+Not a flag. The work to avoid is *producing* the equation — `Context-1`'s is `ctx·rcp ⋈ ctx·rcp'`,
+two substitutions into the decomposition's context — so the natural encoding is to have the writer
+take **a thunk**: a sink ignores it and the term is never built, and laziness gives the
+work-avoidance without the algorithm having to ask whether anyone is listening.
+
+What it does *not* avoid is the search. `Context-1`'s `rcp` family is found by `hrules`, and `rcp'`
+agrees with it on `d.ls ++ d.ys`, so the recipes have to be searched for whether or not the equation
+is kept. The same holds for the fused `block₁'` of §3k: deciding that a derived rule is redundant
+means guessing the recipe `N`, which is `Discard`'s own search.
+
+**Still to settle** — the fork this item was pinned on: whether the eager implementation can be
+scoped to the ground equations (`Relate` and `Discard` write `eqn []`, `Context-1` writes
+`eqn (d.binders Ys)`), or must discharge `Context-1`'s bound equations too. The measurement above
+says the question is less pressing than it looked, since `Ψ` is small; but it decides whether the
+eager writer is a total function or a partial one.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `2ea1822` | 4 | `Tool/Stats.lean` reports `psiSize` beside the item count, so what a sink saves is measurable. On `decrypt` and `declared-key` — the two examples needing `Context-1` — **Ψ reaches one item** against 13 and 15, and the seven pinned examples carry none at all. |
+| `f720041` | 4 | **Satisfiability is blind to Ψ**, which is what makes a sink sound. `XItemOk` on an `.eqn` is `True`, and `xSatisfiable_iff` discharges Definition 4.3(vi) by reflexivity, so `xSatisfiable_eqn_iff`: an equation may be dropped or put back without changing satisfiability. Unsound the moment a *solution* is wanted. |
 | `f449fc9` | 2 | **The stopping condition, localised.** Clause (2) asked `Σᵢ ≱ Σⱼ` at every pair and `lem:term_princ` at every intermediate system; the proofs consult two places per phase, which the Lean had encoded as `XStopTested` all along. Both passages now say it, the universal form implying the localised one. With items 1 and 3, **all three clauses of §4.4's standard derivations are reduced to what the proofs use.** |
 | `e0e74f7` | 3 (separators) | **The scan never rewinds.** Measured that no local guard can save a mid-phase `Project` — its unifier reaches behind the frontier through the *rule's* value, so even a ground constraint in hand can break the prefix's pre-resolvedness. Resolution: the invariant is only wanted at the end. The rule phase is the **ungated** `XScanStar`, the frontier advancing freely; the drain establishes pre-resolvedness from a reset, where no rule applies. `exists_complete_scan` is the composite. No strengthened guard, no reordering, no bounded rewind — one extra linear pass. |
 | `e01f7aa` | 3 (separators) | **Every rule is frontier-stable at the start.** `flatten_projectTo_nil`, `flatten_contextSeg_nil`, and nothing to prove for `Narrowing`. So a phase boundary resets the frontier and applies the main rule there — the only place `Narrowing` fits, since at a phase's end `seen` is the whole system. Measured that a **mid-phase `Project` breaks the invariant** behind the frontier, not merely changes it, so it needs scheduling too; §3p has the three ways out. |
