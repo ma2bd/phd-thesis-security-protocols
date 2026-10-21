@@ -221,12 +221,12 @@ on \emph{position} rather than a side condition to be carried along.
 A system also carries two \emph{frontiers}, which record how far the
 procedure has worked through it. They cut it into three consecutive segments,
 and we write
-\[\Sigma = \scanst{S}{F}{T}\]
+\[\Sigma = \segs{S}{F}{T}\]
 when they matter, keeping $\Sigma$ for the whole sequence when they do not;
 $S$, $F$ and $T$ are the \emph{seen}, the \emph{fresh} and the
 \emph{unreached} part of $\Sigma$. In an initial system both frontiers stand
 at the beginning. What they are for is
-subsection~\ref{subsec:scan}; until there they play no part, and every
+subsection~\ref{subsec:inhand}; until there they play no part, and every
 statement about a system that does not mention them holds of it wherever they
 stand.
 
@@ -1840,7 +1840,7 @@ We now comment on the role of each rule more precisely.
   \end{eqnarray*}
 \end{exemple}
 
-\subsubsection{The scan}\label{subsec:scan}
+\subsubsection{The item in hand}\label{subsec:inhand}
 
 The rules of tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2} are
 stated as patterns on a system: \Coalesce{} reads it as two constraints on
@@ -1852,7 +1852,7 @@ those existentials, by making the algorithm's own position in the system
 part of its state.
 
 The position is already in the system: it is the two frontiers of
-definition~\ref{def:SCE}, cutting $\Sigma$ into \scanst{S}{F}{T}. Nothing
+definition~\ref{def:SCE}, cutting $\Sigma$ into \segs{S}{F}{T}. Nothing
 further has to be introduced, and in particular there is no second notion of
 state to keep in step with the first --- what the procedure works on is the
 system, read with its frontiers.
@@ -1908,17 +1908,17 @@ Applying a rule to a system read with its frontiers means applying it with
 the principal item fixed: the rule acts on the first item of $F$, and that item is not
 searched for.
 
-\begin{defn}\label{def:scan_step}
-  Let $\Sigma = \scanst{S}{F}{T}$ be a system whose fresh part is $(X \cded
-  t)\,F'$. A \emph{scan step} applies one of the rules of
+\begin{defn}\label{def:step_inhand}
+  Let $\Sigma = \segs{S}{F}{T}$ be a system whose fresh part is $(X \cded
+  t)\,F'$. A \emph{step at the item in hand} applies one of the rules of
   table~\ref{tab:proc_rules1} to $\Sigma$, taking $X \cded t$ for the
   constraint the rule acts on, and places the frontiers of the result as
   follows:
   \begin{itemize}
   \item \Coalesce{} takes for its other constraint one standing in $S$;
   \item \Imitate{} puts the constraints $X_1 \cded t_1, \ldots, X_n \cded
-    t_n$ it creates at the head of $F$ ---~they are what the scan works on
-    next;
+    t_n$ it creates at the head of $F$ ---~they are what the procedure takes
+    up next;
   \item \Project{} takes its environment rule anywhere in the system, and
     its recipe over the parameters published in $S$; the records of its
     unifier go past everything, to the end of $T$;
@@ -1928,7 +1928,7 @@ searched for.
   of~$F$.
 \end{defn}
 
-A scan step is thus a step of~$\Longrightarrow$ by construction, and
+Such a step is thus a step of~$\Longrightarrow$ by construction, and
 nothing established of that relation in the sections to come has to be
 re-established for it. What the restriction removes is the search for the
 principal item, and with it the premises that were comparing arities:
@@ -1941,7 +1941,7 @@ parameters published in~$S$.
   \Coalesce{} searching only $S$ loses nothing: the rule keeps the
   constraint of smaller arity, so of two constraints on one term it is
   always the later that is resolved, and a partner still in $T$ will find
-  this one in $S$ when the scan reaches it. \Project{} searching the whole
+  this one in $S$ when the procedure reaches it. \Project{} searching the whole
   system for its environment rule, on the other hand, cannot be
   restricted: the arity discipline bounds the \emph{recipe} and not the
   position of the rule carrying it, so a rule standing after a constraint
@@ -1953,8 +1953,8 @@ The middle segment is finally what tells the algorithm where it stands in a
 phase. The pre-resolution rules have nothing left to do exactly when $F$ is
 empty, since by the remark above an instance of one of them has to read an
 item of $F$; so ``saturated for the pre-resolution rules'' is read off the
-state rather than quantified over the rules, and a phase is ``scan until
-the middle segment empties''.
+state rather than quantified over the rules: a phase runs until the middle
+segment is empty.
 
 \subsubsection{Standard{} derivations} %Stratégies standard{} de dérivation
 \label{subsec:termination}
@@ -2229,13 +2229,13 @@ or be eliminable in an initial frame.
 \subsubsection{The algorithm}\label{subsec:algorithm}
 
 A derivation satisfying the definition above says what the procedure may
-do; the scan of subsection~\ref{subsec:scan} says what it does. It runs in
-two phases.
+do; subsection~\ref{subsec:inhand} says what it does. It runs in two
+phases.
 
 \begin{enumerate}
-\item \emph{The rules.} Starting from \scanst{\emptyset}{\Sigma_0}{\emptyset},
-  apply scan steps while any applies, moving the frontier forward as
-  needed to bring each item in turn into the fresh part. Nothing is
+\item \emph{The rules.} Starting from \segs{\emptyset}{\Sigma_0}{\emptyset},
+  apply steps at the item in hand while any applies, moving the frontier
+  forward as needed to bring each item in turn into the fresh part. Nothing is
   claimed of the seen part during this phase.
 \item \emph{The drain.} When no rule applies to the system, return the
   frontier to the start and walk once through: take each item into the
@@ -2259,8 +2259,8 @@ already asks for is one \Coalesce{} applies to. So in the drain, where no
 rule applies by hypothesis, every check succeeds, and what the drain
 leaves is a pre-resolved system.
 
-The two phases are what let the scan run without ever returning a suffix
-of the seen part to the fresh part. Three of the rules can reach behind
+The two phases are what let the procedure run without ever returning a
+suffix of the seen part to the fresh part. Three of the rules can reach behind
 the frontier ---~\Narrowing{} replaces a term throughout, \Project{}
 applies a first-order unifier to the whole system, and \Contextb{\{1,2\}}
 insert their items at a position of their choosing~--- and the frontier
