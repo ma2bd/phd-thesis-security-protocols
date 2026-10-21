@@ -998,4 +998,86 @@ end Run
 
 end Phase
 
+/-! ## `Discard`, folded into a `Context-1` variant
+
+The last piece of the original sketch. Read off `Procedure/Decomp.lean`'s two blocks, the three
+rules line up:
+
+```
+block₂ = constraints ++ norms ++ [eqn Zs (ctx·rcp) (ctx'·rcp)]
+block₁ = constraints ++ norms ++ [know (ctx·rcp') r, eqn Zs (ctx·rcp) (ctx·rcp')]
+```
+
+So **`Context-1` is `Context-2` plus the rule it derives**, and `Discard` is the converse move: it
+takes a rule away and leaves the equation that makes it redundant. A `Context-1` step whose derived
+rule is *already* derivable therefore adds something the very next `Discard` takes away again —
+which is exactly what clause (3) of §4.4's standard derivations is there to say.
+
+Fuse the two steps and clause (3) has nothing left to say. `Decomp.block₁'` is the fused block: the
+same constraints, norms and equation, plus the equation recording that the derived rule's value is
+already reachable by a recipe `N` no larger than the one `Context-1` would have given it — and
+**not** the rule. `xDiscardStep_block₁` is the check that this is no new rule either: the fused
+block is what a `Discard` makes of `block₁`, so a step to it is `Context-1` followed by `Discard`,
+in one move.
+
+What this does **not** do is remove `Discard`. A rule can become redundant long after it was added —
+`Narrowing` substitutes, and an initial frame can be redundant to begin with — and `Discard` is
+still the rule for that. What it removes is the *interleaving obligation*: `Context-1` no longer
+adds a rule it knows to be redundant, so no derivation has to be ordered so that a `Discard`
+follows.
+-/
+
+section Fuse
+
+variable [Kinds S] [DecidableEq (Sigma α)] {τ₀ : S.Srt} {l : Term S α τ₀}
+
+/-- **The block the fused step inserts**: `Context-2`'s constraints, normalisation conditions and
+equation, plus the equation recording that the rule `Context-1` would have added is already
+reachable by the recipe `N` — and not the rule. -/
+def Decomp.block₁' (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp rcp' : Subst S (Hole S α) α) (N : Term S α τ₀) : XSystem S α ι :=
+  d.constraints (ι := ι) Ys ++ d.norms ++
+    [XItem.eqn [] N (d.ctx.subst rcp'),
+      XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]
+
+/-- **`block₁` cut at the rule it derives.** -/
+theorem append_block₁_eq (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) (A B : XSystem S α ι) :
+    A ++ d.block₁ Ys rcp rcp' r ++ B
+      = (A ++ d.constraints (ι := ι) Ys ++ d.norms)
+          ++ XItem.know (d.ctx.subst rcp') (fun _ => r)
+            :: XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') :: B := by
+  simp [Decomp.block₁, List.append_assoc]
+
+/-- **And `block₁'` cut at the equation that replaces it.** -/
+theorem append_block₁'_eq (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp rcp' : Subst S (Hole S α) α) (N : Term S α τ₀) (A B : XSystem S α ι) :
+    A ++ d.block₁' Ys rcp rcp' N ++ B
+      = (A ++ d.constraints (ι := ι) Ys ++ d.norms)
+          ++ XItem.eqn [] N (d.ctx.subst rcp')
+            :: XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') :: B := by
+  simp [Decomp.block₁', List.append_assoc]
+
+/-- **The fused block is what a `Discard` makes of `Context-1`'s.** So a step to `block₁'` is
+`Context-1` followed by the `Discard` of the rule it just added, in one move — and clause (3) of
+§4.4's standard derivations, which exists to force that `Discard` to follow, has nothing left to
+say. The three premises are `Discard`'s own, read at the position the rule occupies inside the
+block. -/
+theorem xDiscardStep_block₁ (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) (N : Term S α τ₀)
+    (A B : XSystem S α ι)
+    (hded : XDed (xFactsSyn ((A ++ d.constraints (ι := ι) Ys ++ d.norms)
+        ++ XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') :: B))
+      N (fun _ => r))
+    (hN : XRecipeOpen (A ++ d.constraints (ι := ι) Ys ++ d.norms) N)
+    (hprec : XPrec ((A ++ d.constraints (ι := ι) Ys ++ d.norms)
+        ++ XItem.know (d.ctx.subst rcp') (fun _ => r)
+          :: XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') :: B)
+      N (d.ctx.subst rcp')) :
+    XDiscardStep (A ++ d.block₁ Ys rcp rcp' r ++ B) (A ++ d.block₁' Ys rcp rcp' N ++ B) := by
+  rw [append_block₁_eq, append_block₁'_eq]
+  exact XDiscardStep.mk hded hN hprec
+
+end Fuse
+
 end Procedure
