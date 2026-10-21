@@ -426,8 +426,7 @@ systems by means of the following notion of solution.
   $ is a \emph{solution} of $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$, which we write $\theta
   \models \Sigma$, if and only if there is a closed (well-formed) partial
   substitution $\lambda$ with domain $% \dom(\lambda) =
-  \var(\Sigma) = \var(\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma) \cup
-  \calY$ such that:
+  \var(\Sigma) \cup \calY$ such that:
   \begin{enumerate}[(i)]
   \item for each constraint $X \cded t$ in $\calC$, $X \lambda
     \ded_{\Phi\lambda} t\lambda$;
@@ -3081,8 +3080,9 @@ inasmuch as
 
 \begin{dem}
   If $\Sigma$ is initial, both properties are immediate.
-  Suppose $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma
-  \Longrightarrow \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ where $\nps(\Sigma) \subseteq \st(\calN)$ and for every
+  Suppose $\Sigma \Longrightarrow \Sigma'$ with
+  $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and
+  $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ where $\nps(\Sigma) \subseteq \st(\calN)$ and for every
   $x\in\supp(\sigma)$, $x\sigma \in \st(\calN)$.
 
   By lemma~\ref{lem:nps}, in the case of the rules \Project{},
@@ -3814,8 +3814,9 @@ derivation. % Ceci nous permettra
   \end{enumerate}
 \end{lem}
 \begin{dem}
-  Suppose $\Sigma = \Phi_0;\,\Psi_0;\,\calC_0;\,\calN_0;\,\sigma_0
-  \Longrightarrow \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$, and let $M_0$ and $t_0$
+  Suppose $\Sigma \Longrightarrow \Sigma'$ with
+  $\components(\Sigma) = (\Phi_0,\Psi_0,\calC_0,\calN_0,\sigma_0)$ and
+  $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$, and let $M_0$ and $t_0$
   be two terms. We consider alternately the two hypotheses:
   \begin{enumerate}[(a)]
   \item $M_0 \ded_{\Phi_0,\calC_0} t_0$,
@@ -4008,8 +4009,9 @@ in $\Sigma$.
 \end{dem}
 
 \begin{lem}\label{lem:vnps}
-  Suppose $\Sigma = \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma
-  \Longrightarrow_\bfR \Sigma'$ with $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ for a pre-resolution rule $\bfR$~---~namely
+  Suppose $\Sigma \Longrightarrow_\bfR \Sigma'$ with
+  $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ and
+  $\components(\Sigma') = (\Phi',\Psi',\calC',\calN',\sigma')$ for a pre-resolution rule $\bfR$~---~namely
   \Coalesce{}, \Project{} or \Imitate{}. Suppose moreover $\Sigma$
   reachable (or simply stratified in the sense of
   proposition~\ref{prop:inv_strat}). Then
@@ -5384,7 +5386,7 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
 \end{dem}
   
 \begin{lem}[{\Narrowing}]\label{lem:comp_narrowing}
-  Let $\Sigma = \Phi ;\, \Psi;\, \calC;\,\calN;\, \sigma$ be a
+  Let $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$ be a
   reachable system. Suppose the following conditions hold:
   \begin{itemize}
   \item $\theta,\lambda \models \Sigma$;
@@ -8442,9 +8444,9 @@ chapter in the following proposition.
       in $\Sigma$ and $\calR$.
     \end{itemize}
     \smallskip
-  \item Let $\Sigma_1=\Phi_1;\,\emptyset;\,\calC_1;,\emptyset;\,\{\}$
-    and $\Sigma_2 = \Phi_2;\,\emptyset;\,\calC_2;,\emptyset;\,\{\}$ be two
-    initial, standard constraint systems, $\Sigma_2$ being moreover
+  \item Let $\Sigma_1$ and $\Sigma_2$ be two initial, standard constraint
+    systems, with $\components(\Sigma_1) = (\Phi_1,\emptyset,\calC_1,\emptyset,\{\})$
+    and $\components(\Sigma_2) = (\Phi_2,\emptyset,\calC_2,\emptyset,\{\})$, $\Sigma_2$ being moreover
     positive. The solutions of $\Sigma_1$ are not included
     in those of $\Sigma_2$ iff there exist $\theta$ and $\lambda_1$
     such that
