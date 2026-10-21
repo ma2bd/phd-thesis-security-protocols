@@ -12211,11 +12211,45 @@ admits `Imitate`, `Project` or `Fail`, the `Imitate` branch wanting a fresh fami
 a classical split on `Fail`'s premise — and then the existence theorem, which is those two halves
 plus the measure. After that, the leaf-by-leaf comparison of §3f.
 
+### 3n · The other half was already there, and the guard is discharged
+
+§3l listed two obligations and expected the second — "a constraint whose value is an application
+admits `Imitate`, `Project` or `Fail`" — to want a fresh family and a classical split on `Fail`'s
+premise. It wants neither, because **it is already proved**.
+`Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` says a system to which no rule applies has a
+variable on the right of every constraint, and its proof builds exactly those three steps
+(`exists_fresh_family` for the `Imitate` branch, a `by_cases` on the Project data for the other
+two). What makes it usable at one position is that **every step it builds has the constraint in
+question as its principal item**, so the scan's restriction loses nothing and the localised form is
+a contraposition: `exists_xStep_at_of_not_varRhs`, `varRhs_of_no_xStep_at`.
+
+A lesson about method, worth recording: §3l's estimate of the work was wrong by the whole of it.
+Checking what the development already proves should come before estimating what a statement will
+cost — the same way §3i's locality claim should have been measured before being asserted.
+
+**The guard is now discharged.** `xPreResolved_append_of_no_xStep` is the statement the scan uses:
+
+| hypothesis | where it comes from |
+|---|---|
+| what is behind the frontier is pre-resolved | `XScanRun`'s invariant (`XScanRun.seenResolved`) |
+| no rule applies to the constraint in hand | the scan's own check at the item in hand |
+| nothing behind the frontier covers what it asks for | no `Coalesce` applies — `exists_coalesce_of_covered` |
+
+All three are the scan's own checks, and the conclusion is `XScanRun`'s guard. So the chain from
+"nothing applies at the item in hand" to "this item may be retired" is complete, which was the
+algorithm's one real obligation (§3j).
+
+**What is left of item 3.** The existence theorem — a greedy scan reaches a pre-resolved system —
+is now assembly rather than invention: the guard discharges by §3n, progress by §3m's `Coalesce`
+half and the trichotomy, termination by §3m's measure. After that, §3f's leaf-by-leaf comparison
+with the full search, which existence may well make unnecessary for any practical purpose.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `dee6cef` | 3 (separators) | **Lemma 4.8's other half was already proved.** `Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` builds only steps whose principal item is the constraint in question, so the one-position restriction loses nothing: `exists_xStep_at_of_not_varRhs`, `varRhs_of_no_xStep_at`. And `xPreResolved_append_of_no_xStep` **discharges the guard** from the scan's own three checks, completing the chain from "nothing applies at the item in hand" to "this item may be retired". |
 | `89dd7ed` | 3 (separators) | **Why the scan stops.** `XSeg.meas` = the priority measure on the system, then the unreached segment, then what is in hand, read lexicographically: a rule spends the first, `push` the second, `retire` the third. `rewind` spends nothing, which is why it must be bundled with the rule move that forced it — the measure is what makes that constraint on `XScanRun` non-arbitrary. |
 | `3a66bf9` | 3 (separators) | **Lemma 4.8's `Coalesce` half, localised.** `exists_coalesce_of_covered`: a constraint behind the frontier covering what the one in hand asks for means the two ask for the same term, so `Coalesce` applies with the partner where `coalesceFrom` looks for it. The guard's second condition and "no `Coalesce`" coincide. |
 | `dff94ac` | 3 (separators) | **The retire guard decomposed.** `xPreResolved_append`: appending an item keeps pre-resolvedness exactly when its right-hand side is a variable and its covered variables are new. `xPreResolved_append_of_covered_empty` — free for every kind but a constraint. `xPreResolved_append_ded` — the constraint case asks the two local things, one given by no `Imitate`/`Project`/`Fail`, the other by no `Coalesce`. Both decidable. §3l has what remains, and notes that **existence** of a scan reaching a pre-resolved system is both what the tool needs and far more tractable than leaf-by-leaf completeness. |
