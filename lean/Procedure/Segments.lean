@@ -1135,6 +1135,76 @@ theorem exists_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
 
 end CoalesceHalf
 
+/-! ## Why the scan stops
+
+A run of the scan is a run of the pre-resolution rules (`XScanStar.toPreStar`), so the chapter's
+termination applies to the *rule* moves. It says nothing about the bookkeeping ones: `push`,
+`retire` and `rewind` leave the system alone, so the chapter's measure does not move, and a scan
+that only pushed and rewound would never stop.
+
+The scan therefore carries its own measure, and it is the obvious one: the chapter's priority
+measure on the system, then how much is unreached, then how much is in hand, read
+lexicographically. A rule move spends the first — a one-position rule is a priority step, so
+`prioMeas_lt_of_xPrioStep` applies — and `push` and `retire`, which leave the system alone, spend
+the second and the third.
+
+`rewind` does not spend anything: it puts items back in hand, so the third component **grows**. That
+is correct rather than a gap. A rewind is never a move in its own right — it is forced by a rule
+step that changed something behind the frontier, and that step has already spent the first
+component, which dominates. So the accounting works exactly when `rewind` is bundled with the rule
+move that caused it, which is also how `XScanRun` is stated: its `rule` constructor requires the
+frontier not to move, and a rewinding step is a different constructor.
+-/
+
+section Terminates
+
+variable [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- **The scan's measure**: the system's priority measure, what is unreached, what is in hand. -/
+noncomputable def XSeg.meas (s : XSeg S α ι) : (ℕ × ℕ × ℕ) × ℕ × ℕ :=
+  (prioMeas s.flatten, s.todo.length, s.fresh.length)
+
+/-- The order it is read in: lexicographic throughout. -/
+abbrev ScanLt : (ℕ × ℕ × ℕ) × ℕ × ℕ → (ℕ × ℕ × ℕ) × ℕ × ℕ → Prop :=
+  Prod.Lex (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·))) (Prod.Lex (· < ·) (· < ·))
+
+/-- **Taking the next item in hand spends the unreached segment.** -/
+theorem XSeg.meas_lt_of_push {s t : XSeg S α ι} (h : XSeg.push s = some t) :
+    ScanLt t.meas s.meas := by
+  have hlen : t.todo.length < s.todo.length := by
+    obtain ⟨A, B, C⟩ := s
+    cases C with
+    | nil => simp [XSeg.push] at h
+    | cons it C =>
+      simp only [XSeg.push, Option.some.injEq] at h
+      subst h
+      simp
+  rw [XSeg.meas, XSeg.meas, XSeg.flatten_push h]
+  exact Prod.Lex.right _ (Prod.Lex.left _ _ hlen)
+
+/-- **And putting one behind the frontier spends what is in hand**, the unreached segment being
+untouched. -/
+theorem XSeg.meas_lt_of_retire {s t : XSeg S α ι} (h : XSeg.retire s = some t) :
+    ScanLt t.meas s.meas := by
+  obtain ⟨htodo, hlen⟩ : t.todo = s.todo ∧ t.fresh.length < s.fresh.length := by
+    obtain ⟨A, B, C⟩ := s
+    cases B with
+    | nil => simp [XSeg.retire] at h
+    | cons it B =>
+      simp only [XSeg.retire, Option.some.injEq] at h
+      subst h
+      exact ⟨rfl, by simp⟩
+  rw [XSeg.meas, XSeg.meas, XSeg.flatten_retire h, htodo]
+  exact Prod.Lex.right _ (Prod.Lex.right _ hlen)
+
+/-- **A rule move spends the chapter's own measure**, which dominates the other two — so it pays
+for whatever rewind it forces. -/
+theorem XSeg.meas_lt_of_prioStep [Kinds S] [Nonempty ι] {s t : XSeg S α ι}
+    (h : XPrioStep s.flatten t.flatten) : ScanLt t.meas s.meas :=
+  Prod.Lex.left _ _ (prioMeas_lt_of_xPrioStep h)
+
+end Terminates
+
 /-! ## `Discard`, folded into a `Context-1` variant
 
 The last piece of the original sketch. Read off `Procedure/Decomp.lean`'s two blocks, the three
