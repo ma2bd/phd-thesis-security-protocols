@@ -1868,9 +1868,17 @@ claims only that
   every instance of a rule reading $S$ alone has already been considered.
 \end{quote}
 The algorithm moves a frontier in one of three ways, none of which changes
-$\Sigma$ itself: it takes the first item of $T$ into $F$, or puts the
-first item of $F$ at the end of $S$, or returns a suffix of $S$ to the
-front of $F$. The position moves; the system does not.
+$\Sigma$ itself:
+\begin{align*}
+  \text{\emph{push}} \;&:\;
+    \segs{S}{F}{u\, T} \;\longrightarrow\; \segs{S}{F\, u}{T}\\
+  \text{\emph{retire}} \;&:\;
+    \segs{S}{u\, F}{T} \;\longrightarrow\; \segs{S\, u}{F}{T}\\
+  \text{\emph{rewind}} \;&:\;
+    \segs{S_1\, S_2}{F}{T} \;\longrightarrow\; \segs{S_1}{S_2\, F}{T}
+\end{align*}
+The position moves; the system does not: the concatenation $S\,F\,T$ is the
+same before and after each of the three.
 
 That reading of $S$ is what makes the first two moves sound, and it rests
 on a property of the rules rather than of the segments.
@@ -1909,23 +1917,34 @@ the principal item fixed: the rule acts on the first item of $F$, and that item 
 searched for.
 
 \begin{defn}\label{def:step_inhand}
-  Let $\Sigma = \segs{S}{F}{T}$ be a system whose fresh part is $(X \cded
-  t)\,F'$. A \emph{step at the item in hand} applies one of the rules of
-  table~\ref{tab:proc_rules1} to $\Sigma$, taking $X \cded t$ for the
-  constraint the rule acts on, and places the frontiers of the result as
-  follows:
-  \begin{itemize}
-  \item \Coalesce{} takes for its other constraint one standing in $S$;
-  \item \Imitate{} puts the constraints $X_1 \cded t_1, \ldots, X_n \cded
-    t_n$ it creates at the head of $F$ ---~they are what the procedure takes
-    up next;
-  \item \Project{} takes its environment rule anywhere in the system, and
-    its recipe over the parameters published in $S$; the records of its
-    unifier go past everything, to the end of $T$;
-  \item \Fail{} produces $\bot$.
-  \end{itemize}
-  In each case the record of the recipe replaces $X \cded t$ at the head
-  of~$F$.
+  A \emph{step at the item in hand} applies one of the rules of
+  table~\ref{tab:proc_rules1} with the first item of $F$ for the constraint
+  it acts on. Writing $t_0 = f(t_1,\ldots,t_n)$ and keeping each rule's own
+  premises, the four read
+  \begin{align*}
+    \text{\Project{}} \;&:\;
+      \segs{S}{(X \cded t_0)\, F}{T} \;\Longrightarrow\;
+      \segs{S}{(X \mapsto M)\, F}{T \,\recsof{\mu}}\\
+    \text{\Imitate{}} \;&:\;
+      \segs{S}{(X \cded t_0)\, F}{T}\\
+    &\phantom{:\;} \Longrightarrow\;
+      \segs{S}{(X_1 \cded t_1) \cdots (X_n \cded t_n)\,
+        (X \mapsto f(X_1,\ldots,X_n))\, F}{T}\\
+    \text{\Coalesce{}} \;&:\;
+      \segs{S_1\, (X_1 \cded t)\, S_2}{(X_2 \cded t)\, F}{T}\\
+    &\phantom{:\;} \Longrightarrow\;
+      \segs{S_1\, (X_1 \cded t)\, S_2}{(X_2 \mapsto X_1)\, F}{T}\\
+    \text{\Fail{}} \;&:\;
+      \segs{S}{(X \cded t_0)\, F}{T} \;\Longrightarrow\; \bot
+  \end{align*}
+  each conclusion carrying, applied throughout, the substitution its rule
+  records. Three things are visible there and are what the frontiers are for:
+  the constraint acted on is the first item of $F$ and is not searched for;
+  \Coalesce{}'s partner stands in $S$, which is where a constraint on the
+  same term must already be; and the constraints \Imitate{} creates go to the
+  head of $F$, so they are what the procedure takes up next. \Project{}'s
+  environment rule may stand anywhere in the system, and its recipe is over
+  the parameters published in $S$.
 \end{defn}
 
 Such a step is thus a step of~$\Longrightarrow$ by construction, and
@@ -2234,49 +2253,55 @@ phases.
 
 \begin{enumerate}
 \item \emph{The rules.} Starting from \segs{\emptyset}{\Sigma_0}{\emptyset},
-  apply steps at the item in hand while any applies, moving the frontier
-  forward as needed to bring each item in turn into the fresh part. Nothing is
-  claimed of the seen part during this phase.
-\item \emph{The drain.} When no rule applies to the system, return the
-  frontier to the start and walk once through: take each item into the
-  fresh part in turn, and put it behind the frontier once the check below
-  succeeds.
+  apply steps at the item in hand while any applies, \emph{push}ing and
+  \emph{retire}ing as needed to bring each item in turn to the head of $F$.
+  Nothing is claimed of $S$ during this phase, so \emph{retire} is
+  unconditional here.
+\item \emph{The drain.} When no rule applies, \emph{rewind} all the way ---~to
+  \segs{\emptyset}{\Sigma}{\emptyset} for the system $\Sigma$ the rules
+  left~--- and \emph{retire} once through, each item passing only if the check
+  below succeeds. The phase ends at \segs{\Sigma}{\emptyset}{\emptyset}.
 \end{enumerate}
 
 The check is the algorithm's one obligation, and it is what definition~\ref{def:syst_particuliers}'s pre-resolvedness costs when it is \emph{reached}
-rather than tested. An item passes behind the frontier only if what stands
-there remains pre-resolved with it added, which asks nothing at all of an
-item other than a deduction constraint ---~no other kind has a right-hand
-side or covers a variable~--- and of a constraint asks exactly two things:
-that its right-hand side be a variable, and that no constraint already
-behind the frontier ask for that same variable.
+rather than tested. An item $u$ at the head of $F$ retires only if $S\, u$
+is still pre-resolved, which asks nothing at all of an item other than a
+deduction constraint ---~no other kind has a right-hand side or covers a
+variable~--- and of a constraint $X \cded t$ asks exactly two things: that
+$t$ be a variable, and that no constraint of $S$ ask for that same
+variable.
 
 Both are what ``no rule applies'' gives. A constraint whose right-hand
 side is not a variable is an application, and then \Imitate{} applies if
 its head is public and \Project{} or \Fail{} if it is not; and a
-constraint asking for a variable some constraint behind the frontier
-already asks for is one \Coalesce{} applies to. So in the drain, where no
-rule applies by hypothesis, every check succeeds, and what the drain
-leaves is a pre-resolved system.
+constraint asking for a variable some constraint of $S$ already asks for
+is one \Coalesce{} applies to ---~which is exactly the \Coalesce{} of
+definition~\ref{def:step_inhand}, with its partner in $S$ and the
+constraint in hand at the head of $F$. So in the drain, where no rule
+applies by hypothesis, every check succeeds, and \segs{\Sigma}{\emptyset}{\emptyset}
+is reached with $\Sigma$ pre-resolved.
 
-The two phases are what let the procedure run without ever returning a
-suffix of the seen part to the fresh part. Three of the rules can reach behind
-the frontier ---~\Narrowing{} replaces a term throughout, \Project{}
-applies a first-order unifier to the whole system, and \Contextb{\{1,2\}}
-insert their items at a position of their choosing~--- and the frontier
-would have to come back to whatever they disturbed. It never has to,
-because nothing depends on what lies behind the frontier until the rules
-are exhausted, and the drain then starts from the frontier at the
-beginning.
+The two phases are what let the procedure run without ever using
+\emph{rewind} except at a phase boundary, where it empties $S$ outright.
+Three of the rules can reach into $S$ ---~\Narrowing{} replaces a term
+throughout, \Project{} applies a first-order unifier to the whole system,
+and \Contextb{\{1,2\}} insert their items at a position of their
+choosing~--- and a \emph{rewind} of just the disturbed suffix of $S$ would
+otherwise be owed after each. It never is, because nothing depends on $S$
+until the rules are exhausted, and the drain then starts from $S =
+\emptyset$.
 
 \begin{rem}
   This is also where the main rules of table~\ref{tab:proc_rules2} are
-  applied: at the end of a phase, with the frontier returned to the
-  start. With nothing behind the frontier there is no item for a
+  applied: at a phase boundary, in the state
+  \segs{\emptyset}{\Sigma}{\emptyset}. With $S$ empty there is no item for a
   replacement to reach, no value for a unifier to move and no position to
-  insert before, so each of the three is safe there. For \Narrowing{} it
-  is safe \emph{nowhere else}: at the end of a phase the whole system
-  stands behind the frontier, so any term it rewrites lies there.
+  insert before, so each of the three is safe there. For \Narrowing{} it is
+  safe \emph{nowhere else}: a phase ends at
+  \segs{\Sigma}{\emptyset}{\emptyset}, with the whole system in $S$, and a
+  \Narrowing{} applied \emph{there} would rewrite terms throughout $S$. The
+  \emph{rewind} that opens the next phase is what buys the rule its
+  position.
 \end{rem}
 
 \subsubsection{Termination of the priority rules}
