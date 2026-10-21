@@ -358,4 +358,96 @@ end Levels
 
 end XSeg
 
+/-! ## A main rule can move the frontier, and how far
+
+`Narrowing` is the rule that reaches everywhere: it replaces a redex `t₀ = f(args)` throughout the
+system, so an item the scan had already worked over can change and the frontier has to come back to
+it (`rewind`). How far back is **not** "to the start": `Invariant.lean`'s `eq_of_synReplaces` says a
+syntactic replacement that finds nothing changes nothing, and `XItem.Narrows` is a `List.Forall₂`,
+so it preserves length and position. The frontier therefore moves back only to the first item whose
+values actually contain the redex — and not at all when none does.
+
+What is proved here is that last clause, which is the one the scan needs to avoid rewinding
+gratuitously: a `Narrowing` whose redex occurs nowhere behind the frontier leaves everything behind
+it pointwise alone.
+-/
+
+section Narrowing
+
+variable {ρ : ElemRepl S α}
+
+/-- **The subterms a `Narrowing` can reach inside an item.** Five of the nine kinds of item a
+narrowing leaves alone, by `XItem.Narrows`' own constructors — `pub`, `eqn`, `norm`, `solFo`,
+`solSo` — so their values are not collected here even when they have one: `norm` carries a value
+and `Narrows` does not touch it. The four that are reached are the constraints, the two kinds of
+equation between values, and the environment rules. -/
+def XItem.narrowSubterms : XItem S α ι → Set ((τ : S.Srt) × Term S α τ)
+  | .ded _ t => ⋃ i, (t i).subterms
+  | .eq u v => (⋃ i, (u i).subterms) ∪ ⋃ i, (v i).subterms
+  | .neq u v => (⋃ i, (u i).subterms) ∪ ⋃ i, (v i).subterms
+  | .know _ t => ⋃ i, (t i).subterms
+  | _ => ∅
+
+/-- **A narrowing that finds nothing in an item changes nothing in it**: `eq_of_synReplaces` lifted
+from a term to an item. -/
+theorem XItem.Narrows.eq_of_free {it it' : XItem S α ι} (h : XItem.Narrows ρ it it')
+    (hfree : (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+      ∉ it.narrowSubterms) : it' = it := by
+  cases h with
+  | pub w => rfl
+  | @ded τ X t t' h =>
+    simp only [XItem.narrowSubterms, Set.mem_iUnion, not_exists] at hfree
+    exact congrArg _ (funext fun i => eq_of_synReplaces (h i) (hfree i))
+  | @eq τ u u' v v' hu hv =>
+    simp only [XItem.narrowSubterms, Set.mem_union, Set.mem_iUnion, not_or, not_exists] at hfree
+    obtain ⟨h1, h2⟩ := hfree
+    have hu' : u' = u := funext fun i => eq_of_synReplaces (hu i) (h1 i)
+    have hv' : v' = v := funext fun i => eq_of_synReplaces (hv i) (h2 i)
+    rw [hu', hv']
+  | @neq τ u u' v v' hu hv =>
+    simp only [XItem.narrowSubterms, Set.mem_union, Set.mem_iUnion, not_or, not_exists] at hfree
+    obtain ⟨h1, h2⟩ := hfree
+    have hu' : u' = u := funext fun i => eq_of_synReplaces (hu i) (h1 i)
+    have hv' : v' = v := funext fun i => eq_of_synReplaces (hv i) (h2 i)
+    rw [hu', hv']
+  | @know τ M t t' h =>
+    simp only [XItem.narrowSubterms, Set.mem_iUnion, not_exists] at hfree
+    exact congrArg _ (funext fun i => eq_of_synReplaces (h i) (hfree i))
+  | eqn Zs M N => rfl
+  | norm t => rfl
+  | solFo x t => rfl
+  | solSo X M => rfl
+
+/-- **And so it leaves a whole redex-free stretch of the system alone.** -/
+theorem forall₂_narrows_eq_of_free : ∀ {Γ Γ' : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows ρ) Γ Γ' →
+    (∀ it ∈ Γ, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+      ∉ it.narrowSubterms) → Γ' = Γ
+  | _, _, .nil, _ => rfl
+  | _, _, .cons hhd htl, hfree => by
+    rw [forall₂_narrows_eq_of_free htl fun it hit => hfree it (List.mem_cons_of_mem _ hit),
+      hhd.eq_of_free (hfree _ (List.mem_cons_self ..))]
+
+namespace XSeg
+
+/-- **A `Narrowing` whose redex the scan has not seen does not move the frontier.** The new system
+agrees with the old on its first `seen.length` items, so the segmentation carries over by position
+and `rewind` is not needed — which is the clause that keeps a main rule from throwing the whole scan
+away. -/
+theorem seen_eq_of_narrows_free {s : XSeg S α ι} {Γ' : XSystem S α ι}
+    (h : List.Forall₂ (XItem.Narrows ρ) s.flatten Γ')
+    (hfree : ∀ it ∈ s.seen,
+      (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+        ∉ it.narrowSubterms) :
+    Γ'.take s.seen.length = s.seen := by
+  have htake : s.flatten.take s.seen.length = s.seen := by
+    rw [flatten, List.append_assoc]; exact List.take_left ..
+  have hts := List.forall₂_take s.seen.length h
+  rw [htake] at hts
+  exact forall₂_narrows_eq_of_free hts hfree
+
+end XSeg
+
+end Narrowing
+
 end Procedure
