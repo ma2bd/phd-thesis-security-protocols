@@ -264,7 +264,7 @@ system $\calR$. Finally, the substitution $\sigma$ is used
 to collect the values of the \emph{solved variables} of the problem.
 \subsubsection{Relations associated with $(\Phi,\calC)$ and with $\Psi$}
 
-\begin{defn}
+\begin{defn}\label{def:ded_phi_c}
   Given a set of environment rules $\Phi$ and a
   set of constraints $\calC$, we write $M \ded_{\Phi,\calC} t$
   when there are a public context % $m$-aire
@@ -1062,7 +1062,7 @@ set of transformation rules and a strategy for applying
 those rules.
 \subsubsection{Decompositions of a rewrite rule}
 
-\begin{defn}
+\begin{defn}\label{def:decomp}
   Let $\calR$ be a rewrite system and $l \rightarrow r$ a rule
   of $\calR$. We call a \emph{decomposition} of $l \rightarrow r$ the
   data of a public context $D$ with parameters
@@ -1932,7 +1932,7 @@ rules is established rule by rule below, and needs no order among them either.
 
 \newcommand{\bfR}{{\bf R}}
 
-\begin{defn}%[Dérivations standard{}]
+\begin{defn}\label{def:std_deriv}%[Dérivations standard{}]
   Let $\Sigma_0$ be an initial system and
   \[\Sigma_0 \Longrightarrow_{\bfR_1} \Sigma_1 \Longrightarrow_{\bfR_2} \Sigma_2
   \ldots \Longrightarrow_{\bfR_n} \Sigma_n\] a sequence of
@@ -2666,7 +2666,7 @@ of the procedure (see subsection~\ref{subsec:principe}).
 \section[Preliminary results]{Preliminary results for
   completeness and termination}\label{sec:lemmas}
 
-\begin{defn}
+\begin{defn}\label{def:reachable}
   A constraint system $\Sigma$ is \emph{reachable}
   % (respectivement \emph{accessible par une dérivation standard})
   if and only if there is

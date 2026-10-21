@@ -237,7 +237,7 @@ in $P$ are public.
 We now describe the step-by-step execution of processes by
 means of a transition relation between configurations.
 
-\begin{defn}
+\begin{defn}\label{def:config}
 A \defkwd{configuration} % (de la sémantique à petits pas)
 is a triple $\calK = \calE;\,\calPe;\,\calPa$ where
 \begin{itemize}
@@ -1210,7 +1210,7 @@ With these notions we can define a
 new % notion d'
 observational equivalence between configurations.
 
-\begin{defn}[diff-equivalence]%[Équivalence par sélection]
+\begin{defn}[diff-equivalence]\label{def:diff_equiv}%[Équivalence par sélection]
   A double configuration $\calK$ is \emph{divergence-free} if and only if for
   every (simple) public configuration $\calL$, $\calL \,|\,\calK
   \not\Uparrow$.
@@ -1577,7 +1577,7 @@ hole~$\_$ is computed inductively by
 \end{eqnarray*}
 The following lemma (easily proved by induction on $C$)
 relates the functions $\var$ and $\scope$ in a simple way.
-\begin{lem}
+\begin{lem}\label{lem:vars_fill}
   If $P=C[Q]$ then \[\var(P)=\var(C) \cup (\var(Q)-\scope(C)).\]
   In particular, $\var(P) = \emptyset$ is equivalent to $\var(Q)
   \subseteq \scope(C)$ and $\var(C)=\emptyset$.
@@ -1641,7 +1641,7 @@ can guess the value of a certain expression in its
 entirety~\cite{Dolev_Yao_IT83_security% ,Meadows_JLP96_nrl,Paulson_JCS98_the_inductive_approach,Millen_Shmatikov_CCS01_constraint_solving
 }.
 
-\begin{defn}
+\begin{defn}\label{def:simple_secrecy}
 Let $P = C[Q]$ be a closed process, $\bad$ and $\cst c$ two free
 constants, private and public respectively, not appearing in
 $P$. For the definition to make sense, we assume that the sort of
@@ -2071,7 +2071,7 @@ but expressible in terms of equivalence of closed processes.
 %   définition ci-dessus est en fait (légèrement) plus générale du fait
 %   du contexte arbitraire $C$.}
 
-\begin{defn}
+\begin{defn}\label{def:strong_secrecy}
 Let $\cong$ be an observational equivalence among $\congmay$,
 $\congb$, $\congbf$, $\congsel$. Let $P = C[\plet x = t \pin Q]$ be a
 closed process, and $\cst c$ a free public constant
@@ -2975,7 +2975,7 @@ the values $x \lambda$ uniquely, by induction on $\ar(X)$ where $(X
 word problem over $E$, it is therefore immediate to check whether a
 given $\theta$ is a solution of $\Sigma$.
 
-\begin{defn}
+\begin{defn}\label{def:sat}
   The set of solutions of an intruder constraint system
   $\Sigma$ is written $\sol(\Sigma)$. A system $\Sigma$ is \emph{satisfiable} if and only if $\sol(\Sigma) \neq \emptyset$. It is \emph{universal} if and only if $\sol(\Sigma)$ is the set of closed
   substitutions with domain $\var^2(\Sigma)$.
@@ -3003,7 +3003,7 @@ only to the values of the second-order variables. This point is
 crucial for the application to the symbolic execution of biprocesses
 that we develop below.
 
-\begin{exemple}
+\begin{exemple}\label{ex:handshake_sys}
   Consider once more the simple example of the Handshake protocol:
   \[\begin{array}{llr}
     0. & A \rightarrow B: & \{ N \}_{k_{AB}} \\
@@ -3034,7 +3034,7 @@ that we develop below.
   \end{eqnarray*}
   The system $\Sigma$ is therefore satisfiable.
 \end{exemple}  
-\begin{exemple}
+\begin{exemple}\label{ex:handshake_equiv}
   We resume the notation above. Let $\Sigma_1 = \Phi_1;\,\calC$
   and $\Sigma_2 = \Phi_2;\,\calC$ be the systems defined by
   \begin{eqnarray*}
@@ -3093,7 +3093,7 @@ that we develop below.
   process describing a protocol, and in accordance with the security
   properties defined earlier.
 \end{exemple}
-\begin{exemple}
+\begin{exemple}\label{ex:handshake_passive}
   Note that the preceding (simple) example uses only a passive
   adversary. %  (La substitution $\theta = \{ X_1 \mapsto w_1,\,X_2 \mapsto
 %   w_2\}$ correspond au cours normal du protocol.)
@@ -4159,7 +4159,7 @@ private constant.
 Indeed, the following proposition shows that the
 problem $3$-SAT can be encoded in this problem.
 
-\begin{prop}
+\begin{prop}\label{prop:3sat}
   Consider an unsorted signature containing a binary
   symbol~$\hash$ and a private constant~$\cst k$.
   % \footnote{Ici, on ne suppose pas que la signature comprend des
