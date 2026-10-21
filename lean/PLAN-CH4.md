@@ -11755,11 +11755,31 @@ and each met by exactly one environment rule, so there is nothing to decide exce
 The branching factor is 1 at *every* step of the scan, not only the first, so the `n!` — the product
 of the `n` factors the full enumerator offers — becomes `1`.
 
-**Not claimed:** that the restriction is *complete*, i.e. that some scan reaches every pre-resolved
-system the full search reaches. That is the statement item 3 still owes and it is where
-`XSeg.rewind` will be needed, since a main rule can put an item back in hand. The measurement above
-says only that on `indep n` nothing is lost because there was nothing there to lose: `preSat`'s `n!`
-leaves were one system.
+Two further families were pinned, because `indep n` alone proves only that identical leaves
+collapse — which could also be achieved by pruning something that matters.
+
+* **`dup n`**, `n` constraints on the **same** term, so `Coalesce` applies to every pair and
+  `Project` to every one. This is the worse case for the two position loops: **3, 18 and 180**
+  leaves for `n = 2, 3, 4`, every one of them the same system. The scan returns **one**.
+* **`ambig k`**, one constraint and `k` environment rules that each meet it. Here the `k` leaves
+  differ in `σ`, so this is branching the problem really has, and the scan **keeps all `k`** —
+  `(1,1,1,1)`, `(2,2,2,2)`, `(3,3,3,3)`.
+
+`segCompare` checks **both inclusions**, so each pin asserts that the scan reaches, up to
+`showSystem`, exactly the distinct pre-resolved systems the full search reaches, and that every leaf
+it returns passes `preResolvedTest`. Across the three families that holds everywhere.
+
+**Still not claimed:** that the restriction is *complete* as a theorem — that some scan reaches
+every pre-resolved system the full search reaches, for every system. The pins are evidence, not
+proof, and the proof is where `XSeg.rewind` will be needed, since a main rule can put an item back
+in hand. Note also what shape the theorem will have to take: `preSat`'s surplus leaves are equal
+*as systems* here, but the general statement will more likely be up to an equivalence than up to
+syntactic equality, and which equivalence is a design question, not a lemma.
+
+The sixteen examples were checked too and turned out to exercise none of this: every one of their
+*initial* systems has `preSat = 1/1`, so the pre-resolution phase there is trivial and the families
+above have to be synthetic. The duplication in a real run appears only after a main rule has
+inserted constraints, which is past what `segPreSteps` covers.
 
 **Build note.** `Tool` is **not** in `lakefile.toml`'s `defaultTargets`, so a plain `lake build`
 runs neither `Tool/Pins.lean`'s nor `Tool/SegPins.lean`'s `#guard_msgs` pins. Verification is
@@ -11771,6 +11791,7 @@ runs neither `Tool/Pins.lean`'s nor `Tool/SegPins.lean`'s `#guard_msgs` pins. Ve
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `2a4f986` | 3 (separators) | Two more families pinned: `dup n`, `n` constraints on the same term, where the full search returns 3, 18 and 180 identical leaves and the scan returns one; and `ambig k`, one constraint met by `k` environment rules, where the `k` leaves differ in `σ` and the scan **keeps all `k`**. `segCompare` asserts both inclusions and `preResolvedTest` at every leaf, so each pin says the scan reaches exactly the distinct pre-resolved systems the full search reaches. The sixteen examples' initial systems all have `preSat = 1/1`, so they exercise none of this. |
 | `f6995d6` | 3 (separators) | `Compute.segPreSteps`: `preSteps` with the principal item fixed to the head of `fresh`. Being a restriction, `segPreSteps_subset` gives soundness for free; `segPreSteps_of_saturated` is saturation as a computation. Pinned in `Tool/SegPins.lean`: on `n` independent constraints the full enumerator offers `n` steps and `preSat` returns `n!` systems of which one is distinct, the scan offers one step and returns one leaf, branching 1 at every step. The `n!` was the choice of which item to work on. Completeness of the restriction is not claimed. |
 | `d98ee5e` | 3 (separators) | The freshness bridge, two of three disjuncts proved: `not_mem_xVars_of_ded_later` derives `X ∉ xVars seen` from `XSysWF` of the flattened system plus `X ∉ xValVars seen`, the `xIntro` disjunct by `not_mem_xIntro_of_intro` and the `recipeVars` one by `exists_intro_of_mem_recipeVars` collapsing into it. `flatten_substSoFresh_head` closes the chain from "principal item is the head of `fresh`" to "`seen` is untouched". `xValVars` stays a hypothesis, as it already is at its other caller in `Twin.lean` — see §3d for why it is not a consequence of stratification. |
 | `e69db5c` | 3 (separators) | Pre-resolution is **segment-local**: the `oneSubst X M` a `Coalesce`, `Imitate` or `Project` step records fixes `seen` pointwise when the constraint resolved is the one in hand, since `X` is then a variable `fresh` introduces. `substSoFresh`, `flatten_substSoFresh`, `flatten_substSoFresh_oneSubst`, `saturated_substSoFresh_iff`; `Fail` produces no system, so the four rules are covered and **pre-resolution never rewinds**. The freshness `X ∉ xVars seen` is a hypothesis; §3d tables the three obligations deriving it from `XSysWF` and which of them the development already treats as an input. |
