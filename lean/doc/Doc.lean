@@ -1,5 +1,6 @@
 import VersoManual
 
+import Doc.Notation
 import Doc.Terms
 import Doc.Questions
 import Doc.Structure
@@ -29,6 +30,10 @@ systems — static equivalence.
 It describes the code *as it is*. Every declaration named here is a reference the build checks:
 rename a definition and this manual stops compiling. Every description of a declaration is its own
 docstring, pulled from the source, so the two cannot drift apart.
+
+The first part is the *notation*, which is the quickest way in: the thesis' glyphs against the
+names the sources use. A reader who knows the thesis can start there and then go wherever its
+section numbers point.
 
 # What the development contains
 
@@ -75,6 +80,8 @@ reading.
   at the package root walks the compiled environment of all five libraries after each build and
   fails on any declaration that depends on anything else, `sorryAx` and `Lean.ofReduceBool`
   included.
+
+{include 0 Doc.Notation}
 
 {include 0 Doc.Terms}
 

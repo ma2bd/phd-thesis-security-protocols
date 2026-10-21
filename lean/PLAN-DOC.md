@@ -7,12 +7,14 @@ of what is proved; this one is only about the document.*
 
 ## What the manual is now
 
-1,197 lines across eleven files — `doc/Doc.lean` and ten parts — carrying 191 `{docstring}`
-references to **186 distinct declarations**.
+1,297 lines across twelve files — `doc/Doc.lean` and eleven parts — carrying 191 `{docstring}`
+references to **186 distinct declarations**, plus 28 names the *Notation* part cites in prose and
+guards by name resolution.
 
 | File | Covers | Entries | Lines |
 |---|---|---|---|
-| `doc/Doc.lean` | the spine: five libraries, the three build invariants, ten `{include 0 …}` | — | 97 |
+| `doc/Doc.lean` | the spine: five libraries, the three build invariants, eleven `{include 0 …}` | — | 104 |
+| `doc/Doc/Notation.lean` | **the glyph glossary**: `Σ`, `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ`, `▷`, `▷?`, `⋈`, `⊨` against the Lean names, plus the two naming conventions | — | 88 |
 | `doc/Doc/Terms.lean` | §2.1–2.2, §2.3, dags, unification, `renClosure` | 19 | 94 |
 | `doc/Doc/Questions.lean` | **the part of chapter 3 the procedure reads** | 18 | 93 |
 | `doc/Doc/Structure.lean` | §4.1's extended systems, arities as positions, recipes and facts | 28 | 99 |
@@ -71,8 +73,11 @@ Cheap, independent of everything else, and it is what makes the rest findable.
 * **A thesis-number index.** The docstrings cite **76 distinct numbered results** (Proposition 4.30,
   Lemma 3.7, Theorem 3.17, …). A table from thesis number to Lean name is mechanically generable
   from the sources and will be the most-used page in the manual.
-* **A notation glossary**: `Σ`, `Φ`, `𝒞`, `Ψ`, `𝒩`, `σ`, `▷`, `▷?`, `⋈` to Lean names. The glyph
-  conventions are already fixed and used consistently; they have never been written down.
+* ~~**A notation glossary**~~ **done**: `doc/Doc/Notation.lean`, the first part, nine item kinds
+  with the projection that collects each, the four relations, and the `x`-prefix and
+  capitalisation conventions. It cites names in prose rather than in `{docstring}` blocks, so a
+  `private def notationGuard : List Lean.Name` holds all 28 — the double-backquote syntax resolves
+  at elaboration, so a rename fails the build. Verified by renaming one and watching it fail.
 * Fold `Doc/Open.lean`'s five items back beside the material each one qualifies, leaving a short
   index behind. An open question is easiest to understand next to what it is open about.
 
@@ -147,4 +152,5 @@ The second is less work and less honest about what the development contains. Not
 
 | commit | item | what the manual now does |
 |---|---|---|
+| (this) | 1 (part) | **The glyphs are written down.** `doc/Doc/Notation.lean`, placed first, maps the thesis' notation to the names the sources use: the nine item kinds with the projection that collects each, `⟹`/`⊨` to `XStep`/`XSatBy`, the three segments to `XSeg`'s fields, and the two conventions nobody states — an `x` prefix marks the extended-system counterpart of a chapter-3 notion, and a capitalised name is the `Prop`/`Set` whose lowercase twin is the computable `Bool`/`Option`/`List`. The glossary names things in prose, where `{docstring}` would be too heavy and would duplicate *Data structure*, so a `notationGuard` list holds all 28 names and the build resolves them. Two things the writing turned up: Verso registers neither `{lean}` nor `{name}` here (it is `{InlineLean.lean}`), and its markup inverts markdown's — `*` is bold, `_` is emphasis. |
 | (this) | — | **It covers the algorithm.** Not one of the four items above: a gap this file did not record, because it was written while the item-3 work was still landing. A grep of `doc/Doc/*.lean` for `InHand`, `Segments`, "item in hand" or "frontier" returned **zero** — the manual described the relation `XStep` and everything proved along it, and said nothing about the thing that applies the rules. `Doc/InHand.lean` is 198 lines and 39 entries, placed between *Results* and *Executable*, which is also the reading order: here is what is proved of the relation, here is the algorithm that walks it, here is the executable. Two things it is careful to say rather than assume: that each restricted rule is a step of `XStep`, so nothing earlier is restated, and that completeness is **inherited** — `retire` is unguarded during the rules, so the algorithm can follow any standard derivation — rather than re-proved. 143 → 186 distinct declarations. |
