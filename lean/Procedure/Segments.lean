@@ -1395,6 +1395,56 @@ theorem exists_preResolved_of_drain (Γ : XSystem S α ι) (hwf : XSysWF Γ)
 
 end OtherHalf
 
+/-! ## A rewind-free scan: every rule is safe at the start
+
+The three sources of rewind — `Narrowing`'s redex, `Project`'s unifier, a `Context` rule's
+insertion — all ask the same kind of question: does the step reach *behind the frontier*? With
+nothing behind the frontier the answer is no, trivially, in all three cases. There is no item for a
+redex to occur in, no value for a unifier to move, and no position to insert before.
+
+That is what lets the scan be **rewind-free**. A phase advances the frontier only; a phase boundary
+puts it back at the start, and the main rule that ends the phase is applied there, where it cannot
+force a rewind. `Narrowing` in particular is safe nowhere else: at the end of a phase `seen` is the
+whole system, so *any* redex occurs behind the frontier. Scheduling it at a frontier reset is not an
+optimisation but the only place it fits — and for it there is nothing to prove at all, since
+`XSeg.seen_eq_of_narrows_free`'s hypothesis quantifies over the items of `seen` and there are
+none.
+
+What the reset costs is nothing in the accounting: a main rule spends `XSeg.meas`' leading
+component, which dominates the two the reset gives back.
+-/
+
+section AtStart
+
+/-- **A `Context` rule at the start of a scan leaves the segmentation in place**, every insertion
+point being at or beyond a frontier that is at the start. No hypothesis survives: this is
+`flatten_contextSeg` with its condition vacuous. -/
+theorem flatten_contextSeg_nil (P block Q recs : XSystem S α ι) (μ : Subst S α α) :
+    (⟨[], xSubstFo μ (P ++ block), xSubstFo μ Q ++ recs⟩ : XSeg S α ι).flatten
+      = xSubstFo μ ([] ++ P ++ block ++ Q) ++ recs := by
+  simp only [XSeg.flatten, xSubstFo, List.nil_append, List.map_append, List.append_assoc]
+
+section Fo
+
+variable [DecidableEq (Sigma α)]
+
+@[simp] theorem xValVars_nil : xValVars ([] : XSystem S α ι) = ∅ := by simp [xValVars]
+
+/-- **A `Project` at the start of a scan leaves the segmentation in place**: there is no value
+behind the frontier for its unifier to move, so `flatten_projectTo`'s second hypothesis — the one
+that makes `Project` the pre-resolution rule which can rewind — is discharged by `seen` being
+empty. -/
+theorem flatten_projectTo_nil (F T : XSystem S α ι) {τ : S.Srt} (X : α τ) (M : Term S α τ)
+    (μ : Subst S α α) (recs : XSystem S α ι)
+    (hso : (⟨τ, X⟩ : Sigma α) ∉ xVars ([] : XSystem S α ι)) :
+    (projectTo [] F T X M μ recs).flatten
+      = xSubstFo μ (xSubstSo (oneSubst X M) ([] ++ XItem.solSo X M :: (F ++ T))) ++ recs :=
+  flatten_projectTo [] F T X M μ recs hso (by simp)
+
+end Fo
+
+end AtStart
+
 /-! ## `Discard`, folded into a `Context-1` variant
 
 The last piece of the original sketch. Read off `Procedure/Decomp.lean`'s two blocks, the three
