@@ -2127,6 +2127,30 @@ variable, which is what the completeness of \Discard{} needs of the step
 (lemma~\ref{lem:comp_discard}) and which the rule a \Contextb{1} step adds
 always satisfies, so that nothing is lost where the condition applies.
 
+Item~(3) is, however, an \emph{ordering} obligation on derivations, and it
+is there only because the two steps it orders are separate. Comparing what
+the two insert shows as much: \Contextb{2} inserts the
+constraints $Y_i \cded y_i$, the normalisation conditions for the $l_i$
+and the equation between the two recipes, and \Contextb{1} inserts the
+same three together with the rule it derives. \Discard{} is the converse
+move: it takes a rule away and leaves the equation that makes it
+redundant. So a \Contextb{1} step whose derived rule is \emph{already}
+eliminable adds precisely what the next \Discard{} takes away.
+
+Fusing the two steps makes item~(3) unnecessary. Let \Contextb{1'} be the
+rule that, when the value $r$ of the rule \Contextb{1} would derive is
+already deducible by a recipe $N$ no larger than the one \Contextb{1}
+would give it, inserts the constraints, the normalisation conditions, the
+equation between the two recipes \emph{and} the equation $N \qded M$
+recording the redundancy, $M$ being the recipe \Contextb{1} would have
+given the rule ---~and not the rule. A step of \Contextb{1'} is
+a \Contextb{1} step followed by the \Discard{} of the rule it just added,
+so it is sound; and a procedure using it never adds a rule it already
+knows to be eliminable, which leaves item~(3) nothing to require. What
+this does not remove is \Discard{} itself: a rule may become eliminable
+long after it was added, \Narrowing{} having substituted into the system,
+or be eliminable in an initial frame.
+
 % ** utile ? M-a-j ?
 % Initialement, \emph{i.e.} dans un système de contraintes initial
 % $\Sigma_0 = \Phi_0;\,\emptyset;\,\calC_0;\,\emptyset;\,\sigma_0$,
