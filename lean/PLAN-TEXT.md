@@ -86,6 +86,19 @@ overfull `\hbox` at 58), in this order.
 Stages 1–2 are the ones everything else refers to. Stages 3–5 are local to §4.1's rule and
 derivation material and do not touch §4.2–§4.5.
 
+**All five stages are applied.** The chapter now carries the ordered representation, the scan,
+the one-position restriction, the two-phase algorithm and the fusion that retires clause (3).
+294 → 298 pages; 0 errors, 0 overfull `\vbox`, 0 undefined refs throughout; overfull `\hbox`
+58 → 62, all of it from stage 1's projection clause being wider than the abbreviation it
+replaced.
+
+What stage 3 chose, and why it matters for the rest: the rules were **restricted, not
+restated**. Tables 4.1 and 4.2 still define `⟹`, and a scan step is a step of it by
+construction, which is why §4.2–§4.5 needed no revision at all — the same arrangement the
+formalisation uses, where `XStep` is the chapter's relation and the one-position forms are
+shown to be steps of it. Had the tables been rewritten into scan form instead, every later
+section would have had to follow.
+
 ## What this plan does *not* do
 
 It does not re-prove anything in §4.2–§4.5 over the new representation. Those sections read the
@@ -103,6 +116,9 @@ the chapter's own relation, the phases, the termination) and name the rest as op
 
 | commit | stage | what the text now says |
 |---|---|---|
+| `c5f5754` | 5 | **Clause (3) is an ordering obligation.** Comparing the two `Context` rules' blocks shows it: `Context-1` is `Context-2` plus the rule it derives, `Discard` the converse. The text gives the fused rule `Context-1'`, sound because a step of it is `Context-1` then `Discard`, which leaves item (3) nothing to require. `Discard` stays. The rewind bounds this stage was also to carry are **deliberately not** in the text: the algorithm never returns the frontier, so they are not load-bearing. |
+| `f6c0cc9` | 4 | **The algorithm, in two phases.** Run the rules while any applies, the frontier advancing and nothing claimed of the seen part; then drain from the frontier returned to the start, each item passing behind it once the check succeeds. The check asks nothing of a non-constraint and two local things of a constraint, both of which "no rule applies" gives — so in the drain every check succeeds and what it leaves is pre-resolved. Whence the scan never returns the frontier, and the main rules go at the reset, where `Narrowing` is safe nowhere else. 296 → 298 pages. |
+| `21041e2` | 3 | **The rules with one position, as a restriction.** `def:scan_step` applies a rule of table 4.1 with the first item of `F` for the constraint it acts on, rather than restating the tables — which mirrors the formalisation, where `XStep` stays the chapter's relation. A scan step is a step of `⟹` by construction, so §4.2–§4.4 are untouched. The arity premises become positional. A remark separates `Coalesce`'s restriction (loses nothing) from `Project`'s rule search (cannot be restricted). |
 | `d998c2e` | 2 | **The scan.** A scan state is a triple `S \| F \| T` whose concatenation is a constraint system; `T` is unreached, `F` is new since the algorithm last passed, and `S` claims only that every instance of a rule reading it alone has been considered — not that its items are settled. None of the three moves changes the system. A remark carries the justification: of the 22 negative premises mentioning the system, 20 constrain a *name* and are immaterial up to renaming, and the two that remain are protected (`lem:inv_deduc_local`; `𝒩` only grows); `Discard` has none. Whence saturation as "`F` is empty". New macro `\scanst`. 294 → 296 pages. |
 | `89cf1eb` | 1 | **The rest of the bindings.** The first sweep matched only the bare shape; 24 further sites — specific component values, bindings embedded in a derivation chain, mixed separators — now name the projection too, seven reworded by hand. Fixed a pre-existing separator typo at line 686. What stays quintuple-shaped: 10 constructions (stage 3) and 8 `var(…)`-of-components. Overfull `\hbox` 58 → 62 across 87 reworded sentences. |
 | `4522ef3` | 1 | **The openings name the projection.** Definition 4.1 introduces `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` outright, and the 56 openings that used the `Σ = Φ;Ψ;𝒞;𝒩;σ` abbreviation say so. Two reworded by hand where the sentence had become a long inline run. The nine `var(…)`-of-components sites are a different idiom and left alone. Overfull `\hbox` 58 → 60: the clause is wider than the abbreviation. The tuple sits to the **right** of the operator, which typesets six hboxes better than the left. |
