@@ -998,6 +998,79 @@ end Run
 
 end Phase
 
+/-! ## What the retire guard actually asks
+
+`XScanRun`'s guard is `XPreResolved u.seen` — what is behind the frontier stays pre-resolved once
+this item joins it. Spelling out what that costs matters, because the guard is the algorithm's one
+obligation and it has to be implementable.
+
+`XPreResolved` is **structural**: every deduction constraint's value is a variable (`XItem.VarRhs`),
+and distinct items cover disjoint sets of first-order variables (`XItem.covered`, which is
+`Val.vars t` for a constraint and `∅` for every other kind). So appending an item keeps the property
+exactly when the item's own right-hand side is a variable and its covered variables are new. Both
+are **free for every kind of item but a constraint** — `covered` is empty and `VarRhs` is `True` —
+so the guard is a real condition only when a constraint is retired, and then it is precisely:
+
+* its value is a variable — which is what no `Imitate`, `Project` or `Fail` applying gives, those
+  three being the rules for a constraint whose value is an application; and
+* no constraint behind the frontier covers that variable — which is what no `Coalesce` applying
+  gives, two constraints on one term being what `Coalesce` fires on.
+
+Both are local to the item and the prefix, and both are decidable. That is the whole guard.
+-/
+
+section Guard
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The guard, in structural form.** Appending an item to a pre-resolved system keeps it
+pre-resolved exactly when the item's right-hand side is a variable and its covered variables are
+disjoint from every earlier item's. -/
+theorem xPreResolved_append {Γ : XSystem S α ι} (hpre : XPreResolved Γ) {it : XItem S α ι}
+    (hvr : XItem.VarRhs it)
+    (hdisj : ∀ jt ∈ Γ, Disjoint (XItem.covered jt) (XItem.covered it)) :
+    XPreResolved (Γ ++ [it]) := by
+  refine ⟨fun jt hjt => ?_, fun Γ₁ Γ₂ Γ₃ jt jt' hdec => ?_⟩
+  · rcases List.mem_append.mp hjt with hjt | hjt
+    · exact hpre.varRhs jt hjt
+    · rw [List.mem_singleton.mp hjt]; exact hvr
+  · rcases List.eq_nil_or_concat Γ₃ with rfl | ⟨Γ₃', c, rfl⟩
+    · -- the second of the two items is the one just appended
+      rw [show Γ₁ ++ jt :: (Γ₂ ++ jt' :: []) = (Γ₁ ++ jt :: Γ₂) ++ [jt'] by simp] at hdec
+      obtain ⟨hΓ, hlast⟩ := List.append_inj' hdec.symm rfl
+      have hjt' : jt' = it := by simpa using hlast
+      have hjtmem : jt ∈ Γ := by rw [← hΓ]; simp
+      rw [hjt']
+      exact hdisj jt hjtmem
+    · -- both items were already there
+      simp only [List.concat_eq_append] at hdec
+      rw [show Γ₁ ++ jt :: (Γ₂ ++ jt' :: (Γ₃' ++ [c]))
+          = (Γ₁ ++ jt :: (Γ₂ ++ jt' :: Γ₃')) ++ [c] by simp] at hdec
+      obtain ⟨hΓ, -⟩ := List.append_inj' hdec.symm rfl
+      exact hpre.disj Γ₁ Γ₂ Γ₃' jt jt' hΓ.symm
+
+/-- **Retiring anything but a constraint is free**: no other kind of item covers a variable or has a
+right-hand side, so the guard is discharged by the shape of the item alone. -/
+theorem xPreResolved_append_of_covered_empty {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
+    {it : XItem S α ι} (hcov : XItem.covered it = ∅) (hvr : XItem.VarRhs it) :
+    XPreResolved (Γ ++ [it]) :=
+  xPreResolved_append hpre hvr fun _ _ => by rw [hcov]; exact disjoint_bot_right
+
+/-- **And retiring a constraint asks exactly the two local things**: its value is a variable, and
+no item behind the frontier covers that variable. The first is what no `Imitate`, `Project` or
+`Fail` applying gives; the second is what no `Coalesce` applying gives. -/
+theorem xPreResolved_append_ded {Γ : XSystem S α ι} (hpre : XPreResolved Γ) {τ : S.Srt}
+    (X x : α τ) (hdisj : ∀ jt ∈ Γ, (⟨τ, x⟩ : Sigma α) ∉ XItem.covered jt) :
+    XPreResolved (Γ ++ [XItem.ded X (fun _ : ι => Term.var x)]) := by
+  refine xPreResolved_append hpre ⟨x, rfl⟩ fun jt hjt =>
+    Set.disjoint_right.mpr fun p hp => ?_
+  obtain ⟨i, hp'⟩ := Set.mem_iUnion.mp hp
+  simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp'
+  subst hp'
+  exact hdisj jt hjt
+
+end Guard
+
 /-! ## `Discard`, folded into a `Context-1` variant
 
 The last piece of the original sketch. Read off `Procedure/Decomp.lean`'s two blocks, the three
