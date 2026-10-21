@@ -178,33 +178,54 @@ convention: %(en l'accord avec les conventions sur les termes du second ordre):
 %\paragraph{Syntaxe.}
 \begin{defn}\label{def:SCE}
 An \emph{extended constraint system}, or simply a \emph{constraint
-  system} in this chapter, is a quintuple $\Sigma =
-\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ where
+  system} in this chapter, is a finite \emph{sequence} $\Sigma$ of
+\emph{items}, each of one of the following nine kinds:
 \begin{itemize}
-\item $\Phi$ is a finite set of expressions $M \ded t$, called the
-  \emph{environment rules} (or simply \emph{rules}) of
-  $\Sigma$;
-\item $\Psi$ is a finite set of expressions $\forall \beta. M \qded N$
-  where $\beta \subseteq \calX^2$, called the \emph{equations} of $\Sigma$;
-\item $\calC$ is a finite set of constraints of the form
-  $t_1 =^?_E t_2$, $t_1 \neq^?_E t_2$ and $X \cded t$, where in the
-  last case the variable $X$ appears only once in $\calC$;
-\item $\calN$ is a set of first-order terms $t$;
-\item $\sigma$ is an idempotent substitution whose support is disjoint from
-  $\var(\Phi, \Psi, \calC, \calN)$, in other words such that $\Sigma\sigma = \Sigma$.
+\item $\pubit{w}$, which \emph{publishes} the parameter $w \in \calW$;
+\item $M \ded t$, an \emph{environment rule} (or simply \emph{rule});
+\item $X \cded t$, a \emph{deduction constraint}, the variable $X$
+  occurring in no other item of $\Sigma$;
+\item $t_1 =^?_E t_2$ and $t_1 \neq^?_E t_2$, an \emph{equality} and a
+  \emph{difference constraint};
+\item $\forall \beta. M \qded N$ with $\beta \subseteq \calX^2$, an
+  \emph{equation};
+\item $t \in \calN$, a \emph{normalisation condition};
+\item $x \mapsto t$ and $X \mapsto M$, the \emph{records} of the solved
+  variables.
 \end{itemize}
-All the rules, equations and constraints are assumed
-\emph{well sorted}, in the sense that
-their left- and right-hand sides have the same sort.
+All items are assumed \emph{well sorted}, in the sense that their left-
+and right-hand sides have the same sort.
+
+We write $\Phi$, $\Psi$, $\calC$, $\calN$ and $\sigma$ for the five
+\emph{components} of $\Sigma$ --- respectively its environment rules, its
+equations, its constraints of the three kinds, its normalisation conditions
+and its records --- and keep writing $\Sigma =
+\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ whenever only the components
+matter, which is most of the time. Read as a substitution, $\sigma$ is
+required idempotent with support disjoint from
+$\var(\Phi,\Psi,\calC,\calN)$, in other words $\Sigma\sigma = \Sigma$.
+
+What the sequence adds to the five components is an \emph{order}, and the
+order is there to carry the arities. We ask of a system that
+\begin{itemize}
+\item each parameter is published once, in the order of its index, and
+\item a deduction constraint $X \cded t$ stands after exactly $\ar(X)$
+  published parameters,
+\end{itemize}
+so that the arity a second-order variable carries
+(section~\ref{sec:sem_symb}) is also read off the system: $\ar(X)$ is the
+number of parameters published before the constraint that introduces $X$.
+A recipe legal for that constraint is then one over the parameters
+published before it, which is what makes the arity discipline a condition
+on \emph{position} rather than a side condition to be carried along.
 
 We put $\var(\Sigma) = \var(\Phi,\Psi,\calC,\calN,\sigma) \cup \calY$. (The
 variables of $\calY$ are added for convenience, with a view to the
 definition of solutions to come.)
 %
 % Comme précédemment,
-A system $\Sigma = \Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ is said to be
-\emph{positive} if it contains no difference constraint
-$\neq^?_E$.
+A system $\Sigma$ is said to be \emph{positive} if it contains no
+difference constraint $\neq^?_E$.
 \end{defn}
 
 The quantifiers $\forall \beta$ in the equations are introduced
@@ -229,8 +250,7 @@ $\mu$ is a substitution such that $\beta \cap \var(\mu) =
   $\var(\im(\mu))\cap\beta=\emptyset$.} Finally, $\qded$ is regarded
 as a commutative symbol.
 
-The components of a constraint system $\Sigma =
-\Phi;\,\Psi;\,\calC;\,\calN;\,\sigma$ may be read as
+The components of a constraint system $\Sigma$ may be read as
 follows.
 %
 The component $\Phi$ plays the same role as the component of the same name
@@ -239,8 +259,9 @@ in intruder constraint systems
 corresponds to a term known (or
 \emph{deducible}~\cite{Abadi_Cortier_ICALP04_deciding_knowledge,Abadi_Cortier_TCS_deciding_knowledge_bis}) to
 the attacker by way of the second-order term $M$, called the \emph{recipe} or
-\emph{computation} of $t$. Initially $\Phi$ is of the form $\{w_1 \ded
-t_1,\, \ldots,\, w_{k_0} \ded t_{k_0}\}$. During the procedure,
+\emph{computation} of $t$. Initially $\Phi$ is of the form $w_1 \ded
+t_1,\, \ldots,\, w_{k_0} \ded t_{k_0}$, each rule preceded by the item
+publishing its parameter. During the procedure,
 new terms are added. For example, given $w_1 \ded
 \enc(\cst a, \cst b)$ and $w_2 \ded \cst b$ in $\Phi$, and a rule
 $\dec(\enc(x,y),y) \rightarrow x$ in $\calR$, one may add
