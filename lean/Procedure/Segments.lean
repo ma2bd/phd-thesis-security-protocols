@@ -185,14 +185,27 @@ theorem saturated_rewind_iff {k : ℕ} {s : XSeg S α ι} :
     Saturated (rewind k s) ↔ s.seen.length ≤ k ∧ Saturated s := by
   simp [Saturated, rewind, List.drop_eq_nil_iff]
 
-/-! ## A pre-resolution step does not disturb what the scan has seen
+/-! ## The recipe a step records does not disturb what the scan has seen
 
-The claim that makes the pre-resolution rules segment-local. Each of `Coalesce`, `Imitate` and
-`Project` resolves one constraint and records a recipe for its variable, leaving behind the
-second-order substitution `oneSubst X M`. If the constraint is the one the scan has in hand, `X` is
-a variable `fresh` introduces, and a well-formed system mentions it nowhere earlier — so the
-substitution is the identity on `seen`, which is carried across the step untouched. The scan does
-not rewind for a pre-resolution step; only a main rule can make it rewind.
+Each of `Coalesce`, `Imitate` and `Project` resolves one constraint and records a recipe for its
+variable, leaving behind the second-order substitution `oneSubst X M`. If the constraint is the one
+the scan has in hand, `X` is a variable `fresh` introduces, and a well-formed system mentions it
+nowhere earlier — so **that** substitution is the identity on `seen`, which is carried across
+untouched.
+
+**Which is not the whole of a pre-resolution step, for `Project`.** `Coalesce` and `Imitate` do
+nothing else: their result is `xSubstSo (oneSubst X M)` of a system they have otherwise only
+rearranged, so neither ever moves the frontier. `Project` also applies its **first-order** unifier
+`μ` to the whole system and appends `xRecordsFo xs μ` at the end. A first-order substitution acts on
+*values*, and `μ`'s support is confined only to the variables of the two values it unifies — the
+constraint's and the rule's — not to anything about position. So a `Project` can change an item
+behind the frontier, and measurably does: with `norm g(y)` behind the frontier and `f(y)` in hand,
+the step that meets `f(y)` with a ground rule `w ▷ f(n)` leaves `norm g(n)`.
+
+`Project` therefore rewinds, and is bounded the same way `Narrowing` is, by
+`xSubstFo_eq_self_of_fix`: a unifier that moves nothing among `seen`'s value variables fixes `seen`.
+`substFoFresh` below is that reading of the step, with the records going to `todo` because they are
+appended past everything.
 
 What is taken as a hypothesis here is the freshness itself, `X ∉ xVars seen`, which is the honest
 statement of what the segmentation needs. Deriving it from `XSysWF` of the flattened system is the
@@ -218,6 +231,23 @@ def substSoFresh (θ : Subst S α α) (s : XSeg S α ι) : XSeg S α ι :=
 @[simp] theorem saturated_substSoFresh_iff {θ : Subst S α α} {s : XSeg S α ι} :
     Saturated (substSoFresh θ s) ↔ Saturated s := by
   simp [Saturated, substSoFresh, xSubstSo]
+
+/-! ### And the unifier, when it moves nothing the scan has seen -/
+
+/-- **The segmentation after a step that also unifies**: the first-order substitution acts on what
+is in hand and on what is ahead, and the records go to `todo`, since `XStep.project` appends them
+past everything. `seen` is carried across — on the hypothesis that the unifier moves nothing it
+has, which for `Project` is a real condition and not bookkeeping. -/
+def substFoFresh (μ : Subst S α α) (recs : XSystem S α ι) (s : XSeg S α ι) : XSeg S α ι :=
+  ⟨s.seen, xSubstFo μ s.fresh, xSubstFo μ s.todo ++ recs⟩
+
+@[simp] theorem seen_substFoFresh (μ : Subst S α α) (recs : XSystem S α ι) (s : XSeg S α ι) :
+    (substFoFresh μ recs s).seen = s.seen := rfl
+
+/-- **Unifying neither ends a phase nor reopens one**, the records landing past the frontier. -/
+@[simp] theorem saturated_substFoFresh_iff {μ : Subst S α α} {recs : XSystem S α ι}
+    {s : XSeg S α ι} : Saturated (substFoFresh μ recs s) ↔ Saturated s := by
+  simp [Saturated, substFoFresh, xSubstFo]
 
 section Fix
 
@@ -269,12 +299,21 @@ theorem flatten_substSoFresh_oneSubst {τ : S.Srt} {X : α τ} {N : Term S α τ
   flatten_substSoFresh fun p hp =>
     oneSubst_of_ne X N p.2 fun hc => h (by rw [← hc]; exact hp)
 
+/-- **A unifier that moves nothing among `seen`'s values leaves the segmentation in place**, the
+flattened system being the substituted one with the records appended — which is the shape
+`XStep.project`'s result has. -/
+theorem flatten_substFoFresh {μ : Subst S α α} {recs : XSystem S α ι} {s : XSeg S α ι}
+    (hfix : ∀ p ∈ xValVars s.seen, μ p.1 p.2 = Term.var p.2) :
+    (substFoFresh μ recs s).flatten = xSubstFo μ s.flatten ++ recs := by
+  have hs : List.map (XItem.substFo μ) s.seen = s.seen := xSubstFo_eq_self_of_fix hfix
+  simp only [flatten, substFoFresh, xSubstFo, List.map_append, hs, List.append_assoc]
+
 /-- **A pre-resolution step on the constraint in hand leaves `seen` alone.** The principal item is
 the head of `fresh`, so the variable the step resolves is one the middle segment introduces, and
 `not_mem_xVars_of_ded_later` makes the recipe the step records the identity behind the frontier: the
 scan's position is where it was, and `saturated_substSoFresh_iff` says the phase is where it was
-too. This is the design claim of the segmentation, for the three pre-resolution rules that produce a
-system; `Fail` produces none. -/
+too. For `Coalesce` and `Imitate` this is the whole step, so those two never move the frontier;
+`Project` records a recipe too but also unifies, for which see `substFoFresh`. -/
 theorem flatten_substSoFresh_head [Kinds S] {s : XSeg S α ι} {τ : S.Srt} {X : α τ}
     {t : Val S α ι τ} {B : XSystem S α ι} {N : Term S α τ}
     (hhead : s.fresh = XItem.ded X t :: B) (hwf : XSysWF s.flatten)
