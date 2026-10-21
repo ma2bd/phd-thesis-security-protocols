@@ -6,12 +6,12 @@ import Mathlib.Data.Set.Finite.Lattice
 /-!
 # §3.5: the resources a symbolic run consumes
 
-Theorems 3.17 and 3.18 read "résoluble en temps polynomial non-déterministe avec oracle", and
-the arguments behind them are three counting facts about the symbolic semantics of Table 3.9:
-a run of a *finite* configuration — one with no replication — is short, the constraint systems
-it builds are small, and, modulo renaming, a configuration has few successors. This file proves
-the first two; the third — that a configuration has boundedly many successors up to renaming —
-is not proved anywhere here.
+`th:dec_sem_symb` and `th:dec_access` read "résoluble en temps polynomial non-déterministe avec
+oracle", and the arguments behind them are three counting facts about the symbolic semantics of
+`tab:sem_symb`: a run of a *finite* configuration — one with no replication — is short, the
+constraint systems it builds are small, and, modulo renaming, a configuration has few successors.
+This file proves the first two; the third — that a configuration has boundedly many successors up to
+renaming — is not proved anywhere here.
 
 The measure is twice the number of instructions of the configuration, plus one while some
 process is waiting. Every rule consumes an instruction, except (next), which consumes the
@@ -1499,9 +1499,9 @@ theorem SymbTransition.insts {B : Set (Sigma α)} {D : Set ((υ : S.Srt) × Term
               exact hold (mem_vals_mk.mpr (Or.inl (Or.inl
                 ⟨Proc.output u t Q, Multiset.mem_cons_self _ _, Or.inr (Or.inl rfl)⟩)))
 
-/-- **The invariant along a whole run**: the dag instantiated grows by at most two nodes per
-step. The hypothesis on the run is that the variables it introduces avoid the binders of its
-first configuration, which Lemma 3.16 always allows (`exists_fresh_steps`). -/
+/-- **The invariant along a whole run**: the dag instantiated grows by at most two nodes per step.
+The hypothesis on the run is that the variables it introduces avoid the binders of its first
+configuration, which `lem:renom_sem_symb` always allows (`exists_fresh_steps`). -/
 theorem SymbSteps.insts : ∀ {n : Nat} {J J' : SymbConfig S α ι} {B : Set (Sigma α)}
     {D : Set ((υ : S.Srt) × Term S α υ)} {σ : ∀ τ : S.Srt, α τ → Val S α ι τ},
     SymbSteps n J J' → J.WF → J.config.NoRepl → J.config.boundVarsMs.Nodup →
@@ -1519,8 +1519,8 @@ theorem SymbSteps.insts : ∀ {n : Nat} {J J' : SymbConfig S α ι} {B : Set (Si
       (havoid.mono hstep.csBound_subset) hI₁
     exact ⟨σ', D', hsub₁.trans hsub', by omega, hI'⟩
 
-/-- **Theorem 3.17's size bound**: the dag of a configuration reachable in `n` steps has at most
-`card ι * (nodes + 2n)` nodes. -/
+/-- **`th:dec_sem_symb`'s size bound**: the dag of a configuration reachable in `n` steps has at
+most `card ι * (nodes + 2n)` nodes. -/
 theorem symbSteps_ncard_subterms_le [Fintype ι] {n : Nat} {J J' : SymbConfig S α ι}
     (hsteps : SymbSteps n J J') (hwf : J.WF) (hnr : J.config.NoRepl)
     (hnd : J.config.boundVarsMs.Nodup) (havoid : AvoidsNew J.config.boundVars J J') :

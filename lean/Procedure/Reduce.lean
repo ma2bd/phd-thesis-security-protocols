@@ -9,9 +9,9 @@ four rules that are not priority ones. This file has the fourth conclusion, rule
 
 Three of the four components are read off the shared layer of `Procedure/Measure.lean` and
 `Procedure/RStar.lean`: the equality constraints are invariant under both substitutions, the rules
-that are not totally stratified are counted by Proposition 4.28, and the missing equations are
-`lem:rfun`'s business (`rFun_le_of_step`). What is left, and what this file is about, is the first
-component — the terms of `Σλ` that are still reducible:
+that are not totally stratified are counted by `prop:total_strat_regles`, and the missing equations
+are `lem:rfun`'s business (`rFun_le_of_step`). What is left, and what this file is about, is the
+first component — the terms of `Σλ` that are still reducible:
 
 * `Coalesce`, `Project`, `Discard` and `Constrain` drop a value and substitute; a unifier the
   assignment absorbs changes no term of `Σλ`, so the multiset only loses elements;
@@ -43,9 +43,9 @@ end Replace
 `lem:comp_prio`'s third case takes a term `t₀ ∈ st(Σ)` whose instance `t₀λ` is **not** `R`-reduced,
 minimal for the subterm order, and dispatches on where that term sits: a variable no constraint
 deduces (`Norm-free-vars`), a variable some constraint deduces (the `Context` rules), or a
-non-variable term of an environment rule or an equality constraint (`Narrowing`). Minimality is
-what the rule's lemma asks for: it makes the *other* terms of the system whose instances sit below
-`t₀λ` reduced, so the reduction `t₀λ` admits is at its root.
+non-variable term of an environment rule or an equality constraint (`Narrowing`). Minimality is what
+the rule's lemma asks for: it makes the *other* terms of the system whose instances sit below `t₀λ`
+reduced, so the reduction `t₀λ` admits is at its root.
 
 `st(Σ)` is read at one index, as everything in this development is: a term of the system is a
 subterm of one of the components of the values the system carries — the very values the measure's
@@ -171,13 +171,13 @@ theorem exists_mem_xSt_not_normal_min [Subsingleton ι] {Γ : XSystem S α ι} (
   have h1 := Term.size_lt_of_isProperSubterm hlt
   omega
 
-/-- **And the minimum can be chosen by *shape*.** `lem:comp_prio`'s third case dispatches on
-whether the minimal term is a variable, and the two branches ask for different things: at an
-application `Narrowing` needs every term below the redex to be reduced, and at a variable the
-`Context` rules need that *and* that no non-variable term of the system computes the same value —
-otherwise the public context the constraint's derivation gives could be a bare hole, which has no
-internal position for the step to fire at. Minimising the instance's size over all the system's
-terms and then asking whether a non-variable term attains the minimum settles both at once. -/
+/-- **And the minimum can be chosen by *shape*.** `lem:comp_prio`'s third case dispatches on whether
+the minimal term is a variable, and the two branches ask for different things: at an application
+`Narrowing` needs every term below the redex to be reduced, and at a variable the `Context` rules
+need that *and* that no non-variable term of the system computes the same value — otherwise the
+public context the constraint's derivation gives could be a bare hole, which has no internal
+position for the step to fire at. Minimising the instance's size over all the system's terms and
+then asking whether a non-variable term attains the minimum settles both at once. -/
 theorem exists_mem_xSt_min_cases [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
     (h : tMulti R lv Γ ≠ 0) :
     (∃ (f : S.Op) (ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
@@ -1140,9 +1140,9 @@ section FactsStrat
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
 
 /-- **So when the old system's rules are all totally stratified, `Φ^S` is `Φ`** and the inclusion
-`lem:rfun` asks for says only that every rule of the new system is the image of one of the old.
-That is the setting of Proposition 4.28 — along a standard derivation the second component of the
-measure is zero — and it is what makes the third component's comparison per rule a membership
+`lem:rfun` asks for says only that every rule of the new system is the image of one of the old. That
+is the setting of `prop:total_strat_regles` — along a standard derivation the second component of
+the measure is zero — and it is what makes the third component's comparison per rule a membership
 chase instead of a stratification argument. -/
 theorem xFactsStrat_subset_of_totStratSys {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
     (hstrat : XTotStratSys Γ)
@@ -1188,13 +1188,14 @@ theorem xFactsBelow_subset_substs {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α
   exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
 
 /-- **The inclusion with the excused recipe kept inside the frame**. `Φ^S` is by definition the
-*totally stratified* rules, so a rule Proposition 4.28 excuses is not in the old system's frame at
-all; and because this development **reconstructs** the frame from the system where the thesis takes
-the image of a fixed subset of `Φ`, the rule the new system offers in its place has to be kept out —
-not out of the *cut* by an arity side condition, but out of the **frame**. Then the inclusion is
-immediate: a fact of the new system below the cut and away from the image of the excused recipe has
-a preimage below the cut and away from the excused recipe itself, and that preimage
-`XTotStratBut Γ e` stratifies. At `e = none` nothing is excused and this is the plain inclusion. -/
+*totally stratified* rules, so a rule `prop:total_strat_regles` excuses is not in the old system's
+frame at all; and because this development **reconstructs** the frame from the system where the
+thesis takes the image of a fixed subset of `Φ`, the rule the new system offers in its place has to
+be kept out — not out of the *cut* by an arity side condition, but out of the **frame**. Then the
+inclusion is immediate: a fact of the new system below the cut and away from the image of the
+excused recipe has a preimage below the cut and away from the excused recipe itself, and that
+preimage `XTotStratBut Γ e` stratifies. At `e = none` nothing is excused and this is the plain
+inclusion. -/
 theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
     {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
     (_hwf : XSysWF Γ) (hstrat : XTotStratBut Γ e)
@@ -1225,10 +1226,10 @@ theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
   | _ => exact absurd hp (by simp [XItem.fact])
 
 /-- **And the inclusion a step that *publishes* a recipe needs**. There the old system has nothing
-excused — a `Context-1` step fires on a pre-resolved system, where Proposition 4.28 holds in full —
-and it is the **new** frame that keeps one recipe out: the one the step just published, which has no
-preimage. So `himg` is asked only of the items the new frame still reads, and the rule the step
-added is exactly the one it is not asked of. -/
+excused — a `Context-1` step fires on a pre-resolved system, where `prop:total_strat_regles` holds
+in full — and it is the **new** frame that keeps one recipe out: the one the step just published,
+which has no preimage. So `himg` is asked only of the items the new frame still reads, and the rule
+the step added is exactly the one it is not asked of. -/
 theorem xFactsAway_subset_of_totStratSys [Kinds S] {Γ Γ' : XSystem S α ι}
     {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
     (hstrat : XTotStratSys Γ)
@@ -1458,10 +1459,10 @@ theorem xFactsStrat_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v 
 
 /-- **And `Narrowing`'s**, on the restricted frame. The replacement rewrites the values, so a rule
 whose value holds the redex is *not* the image of the rule it came from — the thesis' `Φ₀`, which
-its `Φ₁` takes out by hand. Here the cut at `k` does it: a rule of `Φ₀` is totally stratified, so
-it needs more parameters than Corollary 4.27 allows what the step leaves unresolved, and the
-hypothesis `hk` is exactly that reading. Below the cut nothing is replaced, and the inclusion is
-the one `lem:rfun` asks for. -/
+its `Φ₁` takes out by hand. Here the cut at `k` does it: a rule of `Φ₀` is totally stratified, so it
+needs more parameters than `cor:appl_narrowing` allows what the step leaves unresolved, and the
+hypothesis `hk` is exactly that reading. Below the cut nothing is replaced, and the inclusion is the
+one `lem:rfun` asks for. -/
 theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
     {μ : Subst S α α} {xs : List (Sigma α)} {k : ℕ}
     (hstrat : XTotStratSys Γ) (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')

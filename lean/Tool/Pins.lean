@@ -28,7 +28,11 @@ namespace Tool
 
 -- **An initial system, as the thesis writes one**: `Constrain` solves the equality and
 -- `Project` meets the constraint with the frame's own parameter.
-/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming nothing of ℛ that is not tested), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  σ     X5 ↦ w0\n  norm  n1 ∈ 𝒩\n  σ     x1 ↦ n1\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X5 ↦ w0\n  x1 ↦ n1" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool,
+assuming nothing of ℛ that is not tested), and a standard derivation from its encoding reaches this
+resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  σ     X5 ↦ w0\n  norm  n1 ∈ 𝒩\n  σ     x1 ↦
+n1\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X5 ↦ w0\n  x1 ↦ n1"
+-/
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\nded x1\neq x1 n1" with
   | .error e => e
@@ -36,7 +40,12 @@ namespace Tool
 
 -- **Two constraints and an equality whose values unify**: one `Constrain` step, and the two
 -- constraints it leaves are met out of the frame.
-/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming nothing of ℛ that is not tested), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     X6 ↦ w1\n  σ     X7 ↦ w0\n  norm  enc(n2,n1) ∈ 𝒩\n  σ     x1 ↦ n1\n  σ     x0 ↦ n2\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X6 ↦ w1\n  X7 ↦ w0\n  x1 ↦ n1\n  x0 ↦ n2" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool,
+assuming nothing of ℛ that is not tested), and a standard derivation from its encoding reaches this
+resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     X6 ↦ w1\n  σ    
+X7 ↦ w0\n  norm  enc(n2,n1) ∈ 𝒩\n  σ     x1 ↦ n1\n  σ     x0 ↦ n2\nwith this solution
+(prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X6 ↦ w1\n  X7 ↦ w0\n  x1 ↦ n1\n  x0 ↦ n2"
+-/
 #guard_msgs in
 #eval match parseProblem
     ("fun enc/2\npub w0 n1\npub w1 n2\n" ++
@@ -47,7 +56,12 @@ namespace Tool
 -- **The encryption of two published names**: `Imitate` applies the public symbol and `Project`
 -- meets the two constraints it leaves. The names `Imitate` mints come from the supply above the
 -- reserved block (`Tool.reserved`), which is why they read `x9`, `X9` rather than `w7`, `x8`.
-/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming nothing of ℛ that is not tested), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     x9 ↦ w0\n  σ     X9 ↦ w1\n  σ     X7 ↦ enc(w0,w1)\n  norm  enc(n1,n2) ∈ 𝒩\n  σ     x1 ↦ enc(n1,n2)\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  x9 ↦ w0\n  X9 ↦ w1\n  X7 ↦ enc(w0,w1)\n  x1 ↦ enc(n1,n2)" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool,
+assuming nothing of ℛ that is not tested), and a standard derivation from its encoding reaches this
+resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     x9 ↦ w0\n  σ    
+X9 ↦ w1\n  σ     X7 ↦ enc(w0,w1)\n  norm  enc(n1,n2) ∈ 𝒩\n  σ     x1 ↦ enc(n1,n2)\nwith this
+solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  x9 ↦ w0\n  X9 ↦ w1\n  X7 ↦
+enc(w0,w1)\n  x1 ↦ enc(n1,n2)" -/
 #guard_msgs in
 #eval match parseProblem
     "fun enc/2\npub w0 n1\npub w1 n2\nded x1\neq x1 enc(n1,n2)" with
@@ -56,7 +70,10 @@ namespace Tool
 
 -- **A free public constant**, which the attacker can always build: `Imitate` alone, with no rule
 -- of the frame — and this is what §4.1.1's construction spends.
-/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool, assuming nothing of ℛ that is not tested), and a standard derivation from its encoding reaches this resolved system:\n  σ     X5 ↦ p7\n  norm  p7 ∈ 𝒩\n  σ     x1 ↦ p7\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X5 ↦ p7\n  x1 ↦ p7" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_decideTool,
+assuming nothing of ℛ that is not tested), and a standard derivation from its encoding reaches this
+resolved system:\n  σ     X5 ↦ p7\n  norm  p7 ∈ 𝒩\n  σ     x1 ↦ p7\nwith this solution
+(prop:syst_resolus(1), Tool.canonSol_spec_decideTool):\n  X5 ↦ p7\n  x1 ↦ p7" -/
 #guard_msgs in
 #eval match parseProblem "ded x1\neq x1 p7" with
   | .error e => e
@@ -64,7 +81,10 @@ namespace Tool
 
 -- **A name the frame never publishes**: the decision follows every standard derivation to its end
 -- and answers that there is none — the one verdict the bounded search could never give.
-/-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
+/-- info: "unsatisfiable — the system is well formed and has no solution
+(Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its
+end or pruned by the stopping condition, whose completeness is lem:comp_std at the search
+(Compute.decideSys_unsat), and none reaches a resolved system" -/
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\nded x1\neq x1 n2" with
   | .error e => e
@@ -74,7 +94,10 @@ namespace Tool
 -- second `Context-1` would add the decryption rule again, and clause (3) of the thesis' standard
 -- derivations discards the copy first — the phase is pruned at the cut (`policyPrune`). Every
 -- derivation ends or is pruned: unsatisfiable.
-/-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
+/-- info: "unsatisfiable — the system is well formed and has no solution
+(Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its
+end or pruned by the stopping condition, whose completeness is lem:comp_std at the search
+(Compute.decideSys_unsat), and none reaches a resolved system" -/
 #guard_msgs in
 #eval match parseProblem
     ("fun enc/2\nfun dec/2\nrule dec(enc(x0,x1),x1) x0\n" ++
@@ -88,7 +111,10 @@ namespace Tool
 -- the verdict: the parser builds `Op.user` symbols of whatever arities the `fun` lines gave, the
 -- enumerators decompose them, and the search terminates over them. Every pin above declares its
 -- symbols the same way, nothing being predeclared.
-/-- info: "unsatisfiable — the system is well formed and has no solution (Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its end or pruned by the stopping condition, whose completeness is lem:comp_std at the search (Compute.decideSys_unsat), and none reaches a resolved system" -/
+/-- info: "unsatisfiable — the system is well formed and has no solution
+(Tool.not_sol_of_decideTool_unsat): every standard derivation from its encoding was followed to its
+end or pruned by the stopping condition, whose completeness is lem:comp_std at the search
+(Compute.decideSys_unsat), and none reaches a resolved system" -/
 #guard_msgs in
 #eval match parseProblem
     ("fun pk/1\nfun aenc/2\nfun adec/2\nrule adec(aenc(x0,pk(x1)),x1) x0\n" ++
@@ -182,10 +208,10 @@ well-formedness. Any hypothesis added back breaks this pin.
 -/
 
 /--
-info: @exists_xSol_not_sol_of_equivFind_of_tests : ∀ {depth phases : ℕ} {E : List (Preliminaires.Rule
-sig var)} {hsub : Preliminaires.SubtermProperty (Compute.RuleList.toRules E)} {Γ₀ Γ₂ :
-Specification.CSystem sig var Unit} {Λ : Procedure.XSystem sig var Unit} {V : Set (Sigma var)}
-{Zs : List (Sigma var)} {M N : Preliminaires.Term sig var ()} {n : ℕ}, n = max (maxVar Γ₀)
+info: @exists_xSol_not_sol_of_equivFind_of_tests : ∀ {depth phases : ℕ} {E : List
+(Preliminaires.Rule sig var)} {hsub : Preliminaires.SubtermProperty (Compute.RuleList.toRules E)}
+{Γ₀ Γ₂ : Specification.CSystem sig var Unit} {Λ : Procedure.XSystem sig var Unit} {V : Set (Sigma
+var)} {Zs : List (Sigma var)} {M N : Preliminaires.Term sig var ()} {n : ℕ}, n = max (maxVar Γ₀)
 (maxVar Γ₂) → Preliminaires.Confluent (Compute.RuleList.toRules E) → (∀ p ∈ E, ∀ (f : sig.Op),
 Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
 (Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind? depth phases E hsub Γ₀ Γ₂
@@ -209,7 +235,7 @@ the explicit polynomial — the hypotheses are the chapter's own on `ℛ` (the s
 confluence, left sides that are no variables, right sides' variables among the left sides', no free
 symbol of the theory in the rules, a public constant per sort), the input's well-formedness and the
 freshness of the second-order names, and the four arithmetic namings of `B`, `σ`, `P` and `Q`, each
-dischargeable by `le_refl`. Nothing is assumed of the derivation: Proposition 4.30 at the
+dischargeable by `le_refl`. Nothing is assumed of the derivation: `prop:completude` at the
 enumerators' data produces one, the size bound applies to the system it reaches, and §4.1.1's
 construction there is the witness.
 
@@ -306,10 +332,10 @@ Procedure.cSize Γ₀) (Procedure.xStRules (Compute.RuleList.toRules R₀)).ncar
 
 `prop:resume`(2)'s forward reading says that when the solutions of the first system are not included
 in the second's, there is a witness: an assignment weakly solving the first system with the test
-appended, of polynomially bounded dag, with the clause's own symbols, and satisfying its
-alternative — failing to solve the second system, or separating the two frames by two of its legal
-recipes. Everything in that statement is read off the two systems and the rules; the pin is what
-keeps it so, the three branches of the leaf test being the three the alternative offers.
+appended, of polynomially bounded dag, with the clause's own symbols, and satisfying its alternative
+— failing to solve the second system, or separating the two frames by two of its legal recipes.
+Everything in that statement is read off the two systems and the rules; the pin is what keeps it so,
+the three branches of the leaf test being the three the alternative offers.
 -/
 
 /--

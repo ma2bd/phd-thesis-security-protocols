@@ -15,10 +15,10 @@ sub-context — a public context over the same rules, plus the closed terms it p
 rule's right-hand side does not see. So both the recipe and the value of the designated constraint
 change, and every other constraint follows:
 
-* the **recipes** move by Lemma 4.18 (`SoSys.exists_solves_substRhs`) at a fresh hole `W` standing
-  for the sub-recipe the step replaces — `exists_rc_replace_hole` below, which is the `Context`
-  analogue of `Coalesce`'s `exists_xSatBy_replace_recipe` and is simpler, the hole not being a
-  constraint of the system;
+* the **recipes** move by `lem:so_unif` (`SoSys.exists_solves_substRhs`) at a fresh hole `W`
+  standing for the sub-recipe the step replaces — `exists_rc_replace_hole` below, which is the
+  `Context` analogue of `Coalesce`'s `exists_xSatBy_replace_recipe` and is simpler, the hole not
+  being a constraint of the system;
 * the **values** are then the solution of the first-order problem the constraints describe with
   those new recipes, which `Procedure/Narrow.lean`'s `exists_lv_of_symb` solves.
 -/
@@ -36,10 +36,10 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α 
 
 /-- **The recipes a `Context` step moves.** The designated constraint's recipe is a context `A` over
 the system's variables and a fresh hole `W`, which the old assignment fills with the sub-recipe `M`
-the step replaces; filling it with the replacement `N` instead, Lemma 4.18 moves the assignment to
-one that reads every constraint's recipe that way. What comes out is the new assignment, the
+the step replaces; filling it with the replacement `N` instead, `lem:so_unif` moves the assignment
+to one that reads every constraint's recipe that way. What comes out is the new assignment, the
 designated constraint's equation, the other constraints' conditions — still satisfied, their
-contexts being unchanged — and Lemma 4.18's three comparisons, which are what `lem:rfun` and the
+contexts being unchanged — and `lem:so_unif`'s three comparisons, which are what `lem:rfun` and the
 arity conditions of §4.3 then ask for. -/
 theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} {A : Term S α τ₀}
     {M N : Term S α W.1} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
@@ -106,7 +106,7 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
       · rw [hfix p ((hvars p).mp hp) hpX M] at hy
         exact hCshape p ((hvars p).mp hp) hpX y hy
     exact hwf.not_mem_xDed hpar ((hvars _).mp hc)
-  -- Lemma 4.18 at the hole
+  -- `lem:so_unif` at the hole
   obtain ⟨rc', hsol', hoff, hMeq, hNeq, hchange, hEqv, hmax, -⟩ :=
     SoSys.exists_solves_substRhs (X₀ := W) (M := M) (N := N) hsol hnv hMN
   have hrc' : RcOk rc' Γ := by
@@ -175,7 +175,7 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     | succ n ih =>
       intro p hp hrk
       exact hmain p hp fun q hq hlt => ih q hq (by omega)
-  -- **The arity reading of Lemma 4.18's movement clause**. A recipe that moved has
+  -- **The arity reading of `lem:so_unif`'s movement clause**. A recipe that moved has
   -- a *variable of its own context* that moved: the two assignments solve the same right-hand
   -- side, which for every constraint but the designated one is the context unchanged. That
   -- variable is no parameter — a parameter is its own recipe under either assignment — so total
@@ -257,10 +257,10 @@ theorem xPrec_subst_holes {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
       exact absurd hpq (Finset.notMem_empty p)
   exact ⟨Finset.sup_mono hsub, fun p hp => Or.inl (hsub hp)⟩
 
-/-- **And so no image of a variable it names holds the recipe it replaces**, which is Lemma 4.18's
-occurs-check. The replaced recipe is an application — a proper decomposition's context is not a bare
-hole — so the two clauses about a variable right-hand side are vacuous, and what is left is
-Lemma 4.17(5) (`not_mem_subterms_subst_of_xPrec`). -/
+/-- **And so no image of a variable it names holds the recipe it replaces**, which is
+`lem:so_unif`'s occurs-check. The replaced recipe is an application — a proper decomposition's
+context is not a bare hole — so the two clauses about a variable right-hand side are vacuous, and
+what is left is `lem:ordering`(5) (`not_mem_subterms_subst_of_xPrec`). -/
 theorem not_mem_subterms_of_subst_holes {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (hproper : d.Proper) {rcp rcp' : Subst S (Hole S α) α}
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
@@ -495,7 +495,7 @@ structure CtxHole (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.S
   readR : (ctxR.subst (oneSubst W sub)).subst rc = rc τ₀ X₀
   /-- Its leaves are the system's variables and the hole. -/
   legR : RecipeIn (insert (⟨υ, W⟩ : Sigma α) (xPars Γ ∪ xDed Γ)) ctxR
-  /-- If the recipe side is a variable at all it is a parameter, which is what Lemma 4.18 asks of
+  /-- If the recipe side is a variable at all it is a parameter, which is what `lem:so_unif` asks of
   a right-hand side. -/
   shapeR : ∀ y : α τ₀, ctxR.subst (oneSubst W sub) = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∈ xPars Γ
   /-- The value side reads as the constraint's value, the hole carrying the sub-recipe's value. -/
@@ -503,7 +503,7 @@ structure CtxHole (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.S
   /-- The value side is over the system's own variables and the hole. -/
   varsV : ∀ z ∈ Val.vars ctxV, z ∈ xVars Γ ∨ z = (⟨υ, h⟩ : Sigma α)
   /-- Every variable of the value side that a constraint asks for ranks below the constraint's own
-  recipe, which is Lemma 4.20's second half at this derivation. -/
+  recipe, which is `lem:rank`'s second half at this derivation. -/
   rankV : ∀ z ∈ Val.vars ctxV, ∀ Y : α z.1, XItem.ded Y (fun _ => Term.var z.2) ∈ Γ →
     maxpar Γ (rc z.1 Y) < maxpar Γ (rc τ₀ X₀) ∨
       (maxpar Γ (rc z.1 Y) ≤ maxpar Γ (rc τ₀ X₀) ∧ (rc z.1 Y).size < (rc τ₀ X₀).size)
@@ -519,8 +519,8 @@ end Premise
 
 /-! ## The assignment the step moves to
 
-Everything is in place. The recipes move by Lemma 4.18 at the hole, each constraint's entry in the
-first-order problem is its derivation under the *new* recipes — for the designated one through
+Everything is in place. The recipes move by `lem:so_unif` at the hole, each constraint's entry in
+the first-order problem is its derivation under the *new* recipes — for the designated one through
 `CtxHole.fill`, filled with the reduct — the solver returns the reduced values, and
 `exists_xSatBy_of_constraints_reduces` closes the system. -/
 
@@ -534,8 +534,8 @@ offers and `uv` the reduct that recipe derives, read symbolically so that the de
 *any* assignment; `λ₁` is `λ ⊎ μ₀`, the assignment extended at the rewrite rule's own variables, and
 `λ₀` is where the hole's value has been reduced. The derivations are read in the facts of `Γf`, the
 system the step **builds**, because `Context-1`'s offered recipe derives the reduct only through the
-rule that step adds; what comes out is the pair the step needs — the recipes Lemma 4.18 moved, the
-values the first-order problem solves for, the reductions the measure is spent on — with the old
+rule that step adds; what comes out is the pair the step needs — the recipes `lem:so_unif` moved,
+the values the first-order problem solves for, the reductions the measure is spent on — with the old
 items' conditions read in `Γf`, which is what `comp_context₁`/`₂` now ask for. The offered recipe is
 asked only to be public and to name variables the *old* assignment already sends to a closed recipe
 — which is where the fresh second-order variables of the block sit, their recipes being an input of
@@ -547,9 +547,9 @@ would not have moved at all (`ARS.Terminating.eq_of_reflTransGen`) — which is 
 occurrence and the termination of `R` are inputs.
 
 What is asked of `Γf` is deliberately less than its well-formedness: its rules' *recipes* are legal
-where they stand (`XRulesLegal`), and each rule satisfies Proposition 4.19 **at the variables the
+where they stand (`XRulesLegal`), and each rule satisfies `prop:inv_strat` **at the variables the
 old system covers** (`XRuleOkOn Γ`). That is all the inversion of the designated constraint's
-derivation and Lemma 4.20's ranking use, and it is all a `Context-1` block satisfies before the
+derivation and `lem:rank`'s ranking use, and it is all a `Context-1` block satisfies before the
 unifier has run: the rule the step adds has the rewrite rule's own right-hand side as its value, and
 those variables are fresh for the old system — covered only once the unifier has sent them inside
 the matched terms. Reading the ranking at the *old* system is what makes the fresh constraints' own
@@ -848,7 +848,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc rc' : Subst S α α}
 
 /-- **A `Context` step owes no quadruple at the equations it carried.** This is the thesis'
 `Rfun*(λ′, Φ₁μ, Ψ, t) = ∅` for the case that learns no rule (`procedure.tex:5136`), read as the
-congruence the arity form of Lemma 4.18's movement clause makes it: `Ψ` is the *old* list of
+congruence the arity form of `lem:so_unif`'s movement clause makes it: `Ψ` is the *old* list of
 equations, not enlarged by the one the step records, and the hypothesis consumed is `R(λ,Σ,t) = ∅`
 at the unrestricted frame.
 
@@ -906,8 +906,8 @@ theorem rStar_eq_empty_block {Γ₁ Γ₂ Θ : XSystem S α ι}
 /-- **And the same read off the step's own data.** The two sets the previous lemma is parametrised
 by are determined by the system: the variables the frame and the carried equations can see are the
 system's own and none of them is resolved (`not_solSo_of_mem_xPars`, `not_solSo_of_mem_recipeVars`),
-and there the recipes have not moved — which is Lemma 4.18's movement clause in its arity form, the
-designated constraint's own arity being the cut. -/
+and there the recipes have not moved — which is `lem:so_unif`'s movement clause in its arity form,
+the designated constraint's own arity being the cut. -/
 theorem rStar_eq_empty_block_of_move {Γ₁ Γ₂ Θ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     {Ψ : XSystem S α ι} {rc₁ : Subst S α α}
     {exc : Option ((τ : S.Srt) × Term S α τ)}
@@ -1188,12 +1188,12 @@ end Rule
 
 The case picks a *variable* `x₀` whose value still reduces, and the thesis reads off the constraint
 `X₀ ▷? x₀` that asks for it: "il existe un contexte public `C₀`, des règles `M₁ ▷ t₁`, …, `Mₘ ▷ tₘ`
-telles que `X₀λ = C₀[M₁,…,Mₘ]λ` et `x₀λ = C₀[t₁,…,tₘ]λ`" — which is
-`Procedure/Witness.lean`'s `exists_pub_ctx_of_xDed` — and then, the `tᵢλ` being reduced by the
-minimality `x₀` was chosen with, "une position `p` de profondeur maximale et interne à `C₀` telle
-que `C₀[t₁,…,tₘ]|_p λ` est réductible", which is `exists_subctx_redex`. Lemma 4.6 cuts the rewrite
-rule along that sub-context (`exists_decomp_of_rules_redex`), and what comes out is the premise data
-of the two `Context` rules.
+telles que `X₀λ = C₀[M₁,…,Mₘ]λ` et `x₀λ = C₀[t₁,…,tₘ]λ`" — which is `Procedure/Witness.lean`'s
+`exists_pub_ctx_of_xDed` — and then, the `tᵢλ` being reduced by the minimality `x₀` was chosen with,
+"une position `p` de profondeur maximale et interne à `C₀` telle que `C₀[t₁,…,tₘ]|_p λ` est
+réductible", which is `exists_subctx_redex`. `lem:decomp` cuts the rewrite rule along that
+sub-context (`exists_decomp_of_rules_redex`), and what comes out is the premise data of the two
+`Context` rules.
 
 Minimality enters twice: at a *proper* subterm it is the clause the dispatch carries, and at the
 sub-context's own value it is the clause that no non-variable term of the system computes `x₀λ` —
@@ -1304,7 +1304,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
 /-- **The `Context` rules' premise, built from the constraint's derivation.** The hole is opened by
 replacing the sub-context the step fires at by a fresh variable throughout — `W` on the recipe side,
 `h` on the value side — and every clause the premise carries is then a computation on that
-replacement, except the ranking, which is Lemma 4.20's second half at the rules the context stands
+replacement, except the ranking, which is `lem:rank`'s second half at the rules the context stands
 over (`covering_lt_of_uses`), and the derivation clause, which is the context read as a derivation
 again (`xDed_subst_of_pub`). The last conclusion is that the hole **occurs** on the value side: the
 replacement fired, the sub-context being a subterm of the context
@@ -1636,10 +1636,10 @@ theorem normal_subst_of_rsub {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp
     (q := ⟨τ₀, r.subst σ⟩) ?_
   exact Term.mem_subterms_subst σ hsub
 
-/-- **The public part Lemma 4.6 leaves at a hole is a *proper* sub-context of the redex's.** It is a
-sub-context, and it cannot be the whole one: its instance is what the hole was matched to, which is
-strictly smaller than the redex. This is what makes the recipe a step gives the hole's fresh
-second-order variable strictly smaller than the recipe it replaces. -/
+/-- **The public part `lem:decomp` leaves at a hole is a *proper* sub-context of the redex's.** It
+is a sub-context, and it cannot be the whole one: its instance is what the hole was matched to,
+which is strictly smaller than the redex. This is what makes the recipe a step gives the hole's
+fresh second-order variable strictly smaller than the recipe it replaces. -/
 theorem isProperSubterm_of_hole_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (hproper : d.Proper) {σ ν : Subst S α α} {f : S.Op} {hf : S.resSort f = τ₀}
     {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
@@ -1967,7 +1967,7 @@ variable [DecidableEq (Sigma α)]
 
 /-- **A recipe read through a public context over the replaced one's own holes is strictly inside
 it.** This is the occurs-check at a sub-context of the redex, and it is also what says the step's
-*new* recipes agree with the old ones at the variables such a context names: Lemma 4.18 moves a
+*new* recipes agree with the old ones at the variables such a context names: `lem:so_unif` moves a
 recipe only where the replaced one sits inside it. -/
 theorem isProperSubterm_rc_of_hole {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
     {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {rcp rc' : Subst S α α} {τ : S.Srt}
@@ -1993,9 +1993,9 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **A `Context-1` block mentions no variable the system resolves** — the condition
 `exists_xSatBy_of_constraints_reduces` asks of the system whose facts the moved derivations are read
-in. The block's own recipes are the matched rules', which Definition 4.1's condition on `σ` keeps
-clear of what `σ` resolves, and its fresh second-order variables, which the system does not mention
-at all; its constraints and normalisation conditions carry no recipe. -/
+in. The block's own recipes are the matched rules', which `def:SCE`'s condition on `σ` keeps clear
+of what `σ` resolves, and its fresh second-order variables, which the system does not mention at
+all; its constraints and normalisation conditions carry no recipe. -/
 theorem solSo_not_mem_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1} {rp rp' : Subst S (Hole S α) α}
     (hsame : ∀ q ∈ d.ls ++ d.ys, rp' q.1 q.2 = rp q.1 q.2)
@@ -2036,7 +2036,7 @@ theorem solSo_not_mem_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
       exact hrp q (List.mem_append_left _ h) p hp
     · rw [hzcl q h] at hp
       exact absurd hp (Finset.notMem_empty p)
-  -- a variable of either kind is unresolved: the old ones by Definition 4.1, the fresh ones by
+  -- a variable of either kind is unresolved: the old ones by `def:SCE`, the fresh ones by
   -- freshness
   have hold : ∀ p ∈ xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂), p ∉ xSolvedSo (Γ₁ ++ Γ₂) := by
     intro p hp
@@ -2163,8 +2163,8 @@ theorem solSo_not_mem_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
 over the decomposition's holes, and each variable's image sits *strictly inside* the recipe the step
 replaces: at a hole holding one of the matched terms because that hole's recipe is one of the
 replaced context's own, and at a variable hole because what the step gives the fresh variable there
-is the public sub-context Lemma 4.6 left at that hole — a proper sub-context of the replaced one.
-Read through `not_mem_subterms_and_subset_of_isProperSubterm` this is both of Lemma 4.18's
+is the public sub-context `lem:decomp` left at that hole — a proper sub-context of the replaced one.
+Read through `not_mem_subterms_and_subset_of_isProperSubterm` this is both of `lem:so_unif`'s
 comparisons. The context is any public one over the holes, which covers `Context-1`'s reading of the
 decomposition and `Context-2`'s reading of the right-hand side alike. -/
 theorem isProperSubterm_rc_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
@@ -2311,7 +2311,7 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
     rcases eq_or_isProperSubterm_of_mem_subterms hsub with heq | hlt
     · exact hsame _ hst hnv heq
     · exact hmin _ hst hlt
-  -- the sub-context the reduction happens at, and Lemma 4.6's cut of the rule along it
+  -- the sub-context the reduction happens at, and `lem:decomp`'s cut of the rule along it
   obtain ⟨υ₁, f, hf, Cs, hmemC, hCspub, hCsred, hCsargs⟩ :=
     exists_subctx_redex (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hnormvv
       (by rw [hinst]; exact hnn)

@@ -3,16 +3,16 @@ import Procedure.Strat
 /-!
 # §4.3.4: how the rules carry deducibility
 
-Lemma 4.21 and Proposition 4.22 follow the two relations `⋈_Ψ` and `▷_{Φ,𝒞}` along a derivation:
-what the attacker could compute before a rule, it can still compute after — with the recipes
-substituted, up to an equation the step records, and with the values substituted and possibly
-reduced.
+`lem:inv_deduc_local` and `lem:inv_deduc_global` follow the two relations `⋈_Ψ` and `▷_{Φ,𝒞}` along
+a derivation: what the attacker could compute before a rule, it can still compute after — with the
+recipes substituted, up to an equation the step records, and with the values substituted and
+possibly reduced.
 
 Two statements are proved together, because the induction needs both: **the equations of the old
-system are equations of the new one** (`XCarries.eqns`, which is Lemma 4.2 plus the observation that
-no rule drops an equation) and **its deducibilities are deducibilities of the new one**
-(`XCarries.ded`). Composing the second along a derivation uses the first at every step, which is why
-Proposition 4.22 is a single induction.
+system are equations of the new one** (`XCarries.eqns`, which is `lem:subst_equations` plus the
+observation that no rule drops an equation) and **its deducibilities are deducibilities of the new
+one** (`XCarries.ded`). Composing the second along a derivation uses the first at every step, which
+is why `lem:inv_deduc_global` is a single induction.
 
 The thesis' conclusion carries a third component, `Mσ' ⪰ M'`, the stratification pre-order on
 recipes. On a list the arities are positions, and that pre-order is what §4.5's measure needs rather
@@ -270,8 +270,8 @@ theorem soAvoids_id (Zs : List (Sigma α)) : SoAvoids (Term.idSubst : Subst S α
     rw [Term.idSubst, Term.varFinset_var, Finset.mem_singleton] at hp
     exact hp ▸ hy⟩
 
-/-- **The equations of a system are the equations of the next**, substituted: Lemma 4.2 plus the
-observation that no rule drops an equation. -/
+/-- **The equations of a system are the equations of the next**, substituted: `lem:subst_equations`
+plus the observation that no rule drops an equation. -/
 theorem xCarriesEqns_of_eqn (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
     (heqn : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (N₁ N₂ : Term S α τ),
       XItem.eqn Zs N₁ N₂ ∈ Γ → XItem.eqn Zs (N₁.subst ρ) (N₂.subst ρ) ∈ Γ') :
@@ -318,13 +318,13 @@ theorem soAvoids_oneSubst (hwf : XSysWF Γ) {τ : S.Srt} {X : α τ} {M : Term S
 
 end Eqns
 
-/-! ## Lemma 4.21 -/
+/-! ## `lem:inv_deduc_local` -/
 
 /-! ### The environment rules travel
 
-Lemma 4.21 says the *facts* of a system are facts of the next; the `Context-1` case of
-Proposition 4.28 needs the syntactic half of that for the environment rules: each of them is still
-one, with its recipe and its value substituted by what the step records. -/
+`lem:inv_deduc_local` says the *facts* of a system are facts of the next; the `Context-1` case of
+`prop:total_strat_regles` needs the syntactic half of that for the environment rules: each of them
+is still one, with its recipe and its value substituted by what the step records. -/
 
 section Rules
 
@@ -390,9 +390,9 @@ section Carry
 variable [Kinds S] {R : Rules S α} {Γ Γ' Γ'' : XSystem S α ι}
   {ρ μ ρ' μ' : Subst S α α}
 
-/-- **What a rule does to the equations and to the deducibility of its system** (Lemma 4.21): the
-equations carry over substituted, and so do the deducibilities — the recipe up to an equation of the
-new system, the value up to a reduction. -/
+/-- **What a rule does to the equations and to the deducibility of its system**
+(`lem:inv_deduc_local`): the equations carry over substituted, and so do the deducibilities — the
+recipe up to an equation of the new system, the value up to a reduction. -/
 structure XCarries (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop where
   /-- Every equation of the old system, substituted, is an equation of the new one. -/
   eqns : XCarriesEqns Γ Γ' ρ
@@ -401,8 +401,9 @@ structure XCarries (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S 
     ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (M.subst ρ) M' ∧
       XDed (xFactsSyn Γ') M' t' ∧ XReduces R (Val.isubst (diag μ) t) t'
 
-/-- **Carrying composes**, which is Proposition 4.22's induction step: the substitutions compose,
-the equations of the middle system are carried by the second step, and the reductions chain. -/
+/-- **Carrying composes**, which is `lem:inv_deduc_global`'s induction step: the substitutions
+compose, the equations of the middle system are carried by the second step, and the reductions
+chain. -/
 theorem XCarries.trans (h : XCarries R Γ Γ' ρ μ) (h' : XCarries R Γ' Γ'' ρ' μ') :
     XCarries R Γ Γ'' (compSo ρ ρ') (compSo μ μ') where
   eqns := fun {_ M N} heqv => by
@@ -419,10 +420,10 @@ theorem XCarries.trans (h : XCarries R Γ Γ' ρ μ) (h' : XCarries R Γ' Γ'' �
     · rw [← isubst_diag_comp]
       exact (hred₁.isubst μ').trans hred₂
 
-/-- **The sharp form of Lemma 4.21 for the pre-resolution rules**: they carry a deduction exactly,
-the recipe substituted by what the step records and the value by its unifier — no equation and no
-reduction, which the `Context-1` case of Proposition 4.28 needs, since it reads the *variables* of
-the recipe the phase built. -/
+/-- **The sharp form of `lem:inv_deduc_local` for the pre-resolution rules**: they carry a deduction
+exactly, the recipe substituted by what the step records and the value by its unifier — no equation
+and no reduction, which the `Context-1` case of `prop:total_strat_regles` needs, since it reads the
+*variables* of the recipe the phase built. -/
 def XCarriesDed (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
   ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
     XDed (xFactsSyn Γ') (M.subst ρ) (Val.isubst (diag μ) t)
@@ -556,9 +557,10 @@ theorem xCarries_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : T
       · simp only [XItem.substSo, XItem.substFo] at hc
         exact hc
 
-/-- **The sharp form of the same**, which Proposition 4.28 needs: at the three pre-resolution rules
-the carrying holds on the nose — every fact travels to a fact, with no equation and no reduction in
-the way — so the *variables* of the recipe the new system deduces can be read off. -/
+/-- **The sharp form of the same**, which `prop:total_strat_regles` needs: at the three
+pre-resolution rules the carrying holds on the nose — every fact travels to a fact, with no equation
+and no reduction in the way — so the *variables* of the recipe the new system deduces can be read
+off. -/
 theorem xCarriesDed_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
     {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
@@ -624,8 +626,8 @@ theorem xRuleTo_carries_of_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ�
 /-- **The shape of a pre-resolution step.** Each of the three rules resolves one constraint —
 `Coalesce` to an earlier constraint on the same value, `Imitate` to a public symbol applied to the
 fresh constraints it inserts, `Project` to the recipe of an environment rule its unifier matches —
-and keeps every other item substituted, so the whole of Lemma 4.21 for these rules follows from the
-resolved constraint itself. -/
+and keeps every other item substituted, so the whole of `lem:inv_deduc_local` for these rules
+follows from the resolved constraint itself. -/
 theorem exists_resolve_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
     ∃ (τ₀ : S.Srt) (X : α τ₀) (M : Term S α τ₀) (v : Val S α ι τ₀) (μ : Subst S α α),
       XItem.ded X v ∈ Γ ∧ (∀ Zs ∈ xBinders Γ, ∀ p ∈ M.varFinset, p ∉ Zs) ∧
@@ -722,13 +724,13 @@ theorem exists_resolve_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
       · exact absurd h2 (by simp)
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
 
-/-- **Lemma 4.21 for the pre-resolution rules.** -/
+/-- **`lem:inv_deduc_local` for the pre-resolution rules.** -/
 theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
     ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
   obtain ⟨τ₀, X, M, v, μ, hXv, hMZ, hkeep, hres⟩ := exists_resolve_of_pre hwf h
   exact ⟨oneSubst X M, μ, xCarries_resolve hwf hXv hMZ hkeep hres⟩
 
-/-- **And its sharp form**, which the `Context-1` case of Proposition 4.28 needs. -/
+/-- **And its sharp form**, which the `Context-1` case of `prop:total_strat_regles` needs. -/
 theorem xCarriesDed_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
     ∃ ρ μ : Subst S α α, XCarriesDed Γ Γ' ρ μ := by
   obtain ⟨τ₀, X, M, v, μ, hXv, -, hkeep, hres⟩ := exists_resolve_of_pre hwf h
@@ -775,9 +777,9 @@ section MainRules
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
 
-/-- **Lemma 4.21 for the main rules.** `Narrowing` reduces the values, `Constrain` solves an
-equality constraint, the two `Context` rules and `Relate` only add items, and `Discard` replaces one
-rule of `Φ` by the equation between its recipe and the one that already computed its value. -/
+/-- **`lem:inv_deduc_local` for the main rules.** `Narrowing` reduces the values, `Constrain` solves
+an equality constraint, the two `Context` rules and `Relate` only add items, and `Discard` replaces
+one rule of `Φ` by the equation between its recipe and the one that already computed its value. -/
 theorem xCarries_of_main (h : XMainStep R Γ Γ') :
     ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
   cases h with
@@ -902,7 +904,7 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
 
 end MainRules
 
-/-! ## Proposition 4.22 -/
+/-! ## `lem:inv_deduc_global` -/
 
 section Global
 
@@ -934,15 +936,16 @@ theorem XCarries.know_item (hc : XCarries R Γ Γ' ρ μ) {τ : S.Srt} {N : Term
 
 variable [DecidableEq (Sigma α)]
 
-/-- **Lemma 4.21**: every rule carries the equations and the deducibility of its system. -/
+/-- **`lem:inv_deduc_local`**: every rule carries the equations and the deducibility of its system.
+-/
 theorem xCarries_of_step (hwf : XSysWF Γ) (h : XTrans R Γ Γ') :
     ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
   cases h with
   | pre hpre => exact xCarries_of_pre hwf hpre
   | main hmain => exact xCarries_of_main hmain
 
-/-- **Proposition 4.22(1)**: and so does a derivation, as soon as the systems it passes through are
-well formed. -/
+/-- **`lem:inv_deduc_global`(1)**: and so does a derivation, as soon as the systems it passes
+through are well formed. -/
 theorem xCarries_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R Γ Δ → XSysWF Δ)
     (hder : XTransStar R Γ Γ') : ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
   induction hder with
@@ -952,8 +955,8 @@ theorem xCarries_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R Γ 
     obtain ⟨ρ₁, μ₁, hc'⟩ := xCarries_of_step (hwf Δ hder') hstep
     exact ⟨_, _, hc.trans hc'⟩
 
-/-- **And a derivation from an initial system is such a derivation** (Proposition 4.19), so
-Proposition 4.22(1) holds of it with nothing assumed. -/
+/-- **And a derivation from an initial system is such a derivation** (`prop:inv_strat`), so
+`lem:inv_deduc_global`(1) holds of it with nothing assumed. -/
 theorem xCarries_of_derivation_initial [Nonempty ι] {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
     (hder : XTransStar R (ofCSystem Γ₀) Γ) :
     ∃ ρ μ : Subst S α α, XCarries R (ofCSystem Γ₀) Γ ρ μ :=
@@ -964,11 +967,11 @@ end Global
 /-! ## `Φ^𝒩`: the part of `Φ` the invariant of §4.3.1 controls
 
 `Φ^𝒩` of §4.3.4 collects the environment rules whose value is a subterm of `𝒩` or a closed term in
-`R`-normal form. Lemma 4.21's second line says the rules carry `▷_{Φ^𝒩,𝒞}` as well — and there the
-values are not even reduced, because `Narrowing` reaches neither `Φ^𝒩` (its own side condition: what
-it replaces is a subterm of no normalisation constraint) nor the constraints (Proposition 4.16:
-their values are subterms of `𝒩`). That sharper form is what §4.4 uses, and it is why the second
-line asks for a *reachable* system.
+`R`-normal form. `lem:inv_deduc_local`'s second line says the rules carry `▷_{Φ^𝒩,𝒞}` as well — and
+there the values are not even reduced, because `Narrowing` reaches neither `Φ^𝒩` (its own side
+condition: what it replaces is a subterm of no normalisation constraint) nor the constraints
+(`prop:inv_calN`: their values are subterms of `𝒩`). That sharper form is what §4.4 uses, and it is
+why the second line asks for a *reachable* system.
 -/
 
 section NormBased
@@ -1072,9 +1075,9 @@ theorem xDedNorm_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (
 
 /-! ### Carrying `Φ^𝒩` -/
 
-/-- **Lemma 4.21's second line**, as a relation between two systems: what the restricted system
-computes, the next one computes, the recipe substituted and up to an equation, the value merely
-substituted. -/
+/-- **`lem:inv_deduc_local`'s second line**, as a relation between two systems: what the restricted
+system computes, the next one computes, the recipe substituted and up to an equation, the value
+merely substituted. -/
 def XCarriesNorm (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
   ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
     ∃ M' : Term S α τ, XEqv Γ' (M.subst ρ) M' ∧
@@ -1099,11 +1102,11 @@ theorem xCarriesNorm_of_facts (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : 
       rw [hval]
       exact .app hf hpubf _ _ hded
 
-/-- **`lem:inv_deduc_local`(1) for `Φ^𝒩`, as a condition on the two systems.** The rules other
-than `Discard` replay a derivation **on the nose** — the thesis'
-`M ▷_{Φ^𝒩,𝒞} t ⇒ Mσ' ▷_{Φ'^𝒩',𝒞'} tσ'` (procedure.tex:3306–3311) — and that is hypothesis (3a)
-of `lem:secrets`. `XCarriesNorm` above is the weaker form, up to an equation of `Ψ'`, which is what
-`Discard` gives and no more (the thesis' clause (3) of the same lemma).
+/-- **`lem:inv_deduc_local`(1) for `Φ^𝒩`, as a condition on the two systems.** The rules other than
+`Discard` replay a derivation **on the nose** — the thesis' `M ▷_{Φ^𝒩,𝒞} t ⇒ Mσ' ▷_{Φ'^𝒩',𝒞'} tσ'`
+(procedure.tex:3306–3311) — and that is hypothesis (3a) of `lem:secrets`. `XCarriesNorm` above is
+the weaker form, up to an equation of `Ψ'`, which is what `Discard` gives and no more (the thesis'
+clause (3) of the same lemma).
 
 Only three things have to be checked of a rule: that it keeps the normalisation constraints, that it
 carries the environment rules with their recipes substituted, and that what a constraint asked for
@@ -1133,10 +1136,10 @@ theorem xDedNorm_subst_of_items (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals
     rw [Term.subst_app, hval]
     exact .app hf hpubf _ _ ih
 
-/-- **`lem:inv_deduc_local`(3) for `Φ^𝒩`, as a condition on the two systems**: the replay lowers
-the recipe instead of substituting it — `M ⪰ N ▷_{Φ'^𝒩',𝒞'} t` — which is what `Discard` gives
-and hypothesis (3b) of `lem:secrets` asks for. Since `⪯` passes through a public application
-(Lemma 4.17(2)), it is enough to lower it at each fact. -/
+/-- **`lem:inv_deduc_local`(3) for `Φ^𝒩`, as a condition on the two systems**: the replay lowers the
+recipe instead of substituting it — `M ⪰ N ▷_{Φ'^𝒩',𝒞'} t` — which is what `Discard` gives and
+hypothesis (3b) of `lem:secrets` asks for. Since `⪯` passes through a public application
+(`lem:ordering`(2)), it is enough to lower it at each fact. -/
 theorem xDedNorm_lower_of_items
     (hded : ∀ {τ : S.Srt} (X : α τ) (w : Val S α ι τ), XItem.ded X w ∈ Γ →
       ∃ N : Term S α τ, XPrec Γ' N (Term.var X) ∧ XDed (xFactsNorm R Γ') N w)
@@ -1310,7 +1313,7 @@ theorem xDedNorm_of_xDed : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι 
 
 end NormVals
 
-/-! ### Lemma 4.21's second line, rule by rule -/
+/-! ### `lem:inv_deduc_local`'s second line, rule by rule -/
 
 section NormKeep
 
@@ -1367,8 +1370,8 @@ theorem keep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M
   simp only [List.mem_append, List.mem_cons] at hit ⊢
   tauto
 
-/-- **Proposition 4.16 at a constraint whose value is not a variable**: `𝒩` covers it, so `Φ^𝒩`
-keeps it. This is what `lem:inv_deduc_local` needs of `Project` — the one place it asks `Σ` to be
+/-- **`prop:inv_calN` at a constraint whose value is not a variable**: `𝒩` covers it, so `Φ^𝒩` keeps
+it. This is what `lem:inv_deduc_local` needs of `Project` — the one place it asks `Σ` to be
 accessible — and nothing else in the three rules needs it. -/
 theorem xNormBased_of_xNpsOk (hok : XNpsOk Γ) {τ : S.Srt} {X : α τ} {v : Val S α ι τ}
     (hit : XItem.ded X v ∈ Γ) (hnv : ∀ (i : ι) (x : α τ), v i ≠ Term.var x) :
@@ -1423,9 +1426,9 @@ theorem xCarriesNorm_keep
 
 The three pre-resolution rules each **resolve one constraint** by a recipe the new system computes
 its value with, so `xDedNorm_resolve` carries all three, and what has to be said per rule is the
-items it keeps and the one derivation at the resolved constraint. The replay is then **on the
-nose** — no equation of `Ψ'` is needed, which is what hypothesis (3a) of `lem:secrets` asks for and
-more than Lemma 4.21 needs.
+items it keeps and the one derivation at the resolved constraint. The replay is then **on the nose**
+— no equation of `Ψ'` is needed, which is what hypothesis (3a) of `lem:secrets` asks for and more
+than `lem:inv_deduc_local` needs.
 -/
 
 
@@ -1488,7 +1491,7 @@ theorem xDedNorm_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
 
 /-- **`Project` replays a derivation of `Φ^𝒩`**: the environment rule it uses computes, after the
 unifier, exactly what the resolved constraint asked for — and lands in `Φ'^𝒩'` because
-Proposition 4.16 puts that value inside `st(𝒩)`. -/
+`prop:inv_calN` puts that value inside `st(𝒩)`. -/
 theorem xDedNorm_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
     {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
@@ -1583,18 +1586,17 @@ theorem xDedNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some 
         xDed_append, xDed_append]
       exact Or.inl (Or.inl hded)
 
-/-- **Lemma 4.21's second line for the pre-resolution rules.** -/
+/-- **`lem:inv_deduc_local`'s second line for the pre-resolution rules.** -/
 theorem xCarriesNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some Γ')) :
     ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧ XCarriesNorm R Γ Γ' ρ μ := by
   obtain ⟨ρ, μ, heqns, hrep⟩ := xDedNorm_of_pre hwf hok h
   exact ⟨ρ, μ, heqns, fun {_ _ _} hded => ⟨_, .refl _, hrep hded⟩⟩
 
-/-- **Lemma 4.21's second line for the main rules.** `Narrowing` is the case the sharper statement
-is for: what it replaces is a subterm of no normalisation constraint, hence of no value of `Φ^𝒩`
-and —
-by Proposition 4.16 — of no constraint either, so the facts of `Φ^𝒩, 𝒞` are left alone and their
-values are only substituted. `Discard` replaces the recipe of the rule it removes by the one that
-already computed its value, which lands in `Φ^𝒩` because the value does. -/
+/-- **`lem:inv_deduc_local`'s second line for the main rules.** `Narrowing` is the case the sharper
+statement is for: what it replaces is a subterm of no normalisation constraint, hence of no value of
+`Φ^𝒩` and — by `prop:inv_calN` — of no constraint either, so the facts of `Φ^𝒩, 𝒞` are left alone
+and their values are only substituted. `Discard` replaces the recipe of the rule it removes by the
+one that already computed its value, which lands in `Φ^𝒩` because the value does. -/
 theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
     ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧ XCarriesNorm R Γ Γ' ρ μ := by
   cases h with
@@ -1769,21 +1771,21 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
 
 end NormRules
 
-/-! ### Proposition 4.22(2) -/
+/-! ### `lem:inv_deduc_global`(2) -/
 
 section NormGlobal
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
 
-/-- **Lemma 4.21's second line**: every rule carries `▷_{Φ^𝒩,𝒞}` as well. -/
+/-- **`lem:inv_deduc_local`'s second line**: every rule carries `▷_{Φ^𝒩,𝒞}` as well. -/
 theorem xCarriesNorm_of_step (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XTrans R Γ Γ') :
     ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧ XCarriesNorm R Γ Γ' ρ μ := by
   cases h with
   | pre hpre => exact xCarriesNorm_of_pre hwf hok hpre
   | main hmain => exact xCarriesNorm_of_main hok hmain
 
-/-- **Proposition 4.22(2)**: and so does a derivation, as soon as the systems it passes through are
-well formed and satisfy the invariant of §4.3.1. -/
+/-- **`lem:inv_deduc_global`(2)**: and so does a derivation, as soon as the systems it passes
+through are well formed and satisfy the invariant of §4.3.1. -/
 theorem xCarriesNorm_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R Γ Δ → XSysWF Δ)
     (hok : ∀ Δ : XSystem S α ι, XTransStar R Γ Δ → XNpsOk Δ) (hder : XTransStar R Γ Γ') :
     ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧ XCarriesNorm R Γ Γ' ρ μ := by
@@ -1794,10 +1796,10 @@ theorem xCarriesNorm_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R
     obtain ⟨ρ₁, μ₁, heq', hc'⟩ := xCarriesNorm_of_step (hwf Δ hder') (hok Δ hder') hstep
     exact ⟨_, _, heq.trans heq', hc.trans heq' hc'⟩
 
-/-- **And a derivation from an initial system is such a derivation** (Propositions 4.19 and 4.16),
-so both lines of Lemma 4.21 hold of it with nothing assumed: what an intruder constraint system
-computes, every system the procedure reaches from it still computes — and what the normalisation
-constraints cover, it computes from the rules they cover. -/
+/-- **And a derivation from an initial system is such a derivation** (`prop:inv_strat` and
+`prop:inv_calN`), so both lines of `lem:inv_deduc_local` hold of it with nothing assumed: what an
+intruder constraint system computes, every system the procedure reaches from it still computes — and
+what the normalisation constraints cover, it computes from the rules they cover. -/
 theorem xCarriesNorm_of_derivation_initial [Nonempty ι] {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
     (hder : XTransStar R (ofCSystem Γ₀) Γ) :
     ∃ ρ μ : Subst S α α, XCarriesEqns (ofCSystem Γ₀) Γ ρ ∧ XCarriesNorm R (ofCSystem Γ₀) Γ ρ μ :=

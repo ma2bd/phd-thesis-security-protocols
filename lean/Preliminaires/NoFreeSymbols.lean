@@ -2,7 +2,7 @@ import Preliminaires.FreeSymbols
 import Preliminaires.SubtermConvergent
 
 /-!
-# Proposition 2.7: a canonical system contains no free symbol
+# `prop:symb_libres_syst_canoniques`: a canonical system contains no free symbol
 
 The thesis' proof has two small gaps, noted in the review:
 
@@ -175,14 +175,14 @@ theorem FreeSem.of_conv_iff {E₁ E₂ : Rules S α}
     (hsu.of_conv_iff fun τ a b => (h τ a b).symm)
     (htv.of_conv_iff fun τ a b => (h τ a b).symm))
 
-/-! ## Proposition 2.7 -/
+/-! ## `prop:symb_libres_syst_canoniques` -/
 
 section Main
 
 variable [∀ τ, Infinite (α τ)]
 
-/-- **Proposition 2.7.** The rules of a canonical system contain no symbol that is free in
-the theory it generates. -/
+/-- **`prop:symb_libres_syst_canoniques`.** The rules of a canonical system contain no symbol that
+is free in the theory it generates. -/
 theorem not_occurs_of_canonical (hcanon : Canonical R) {h : S.Op} (hfree : FreeSem R h)
     {υ : S.Srt} {l r : Term S α υ} (hp : (⟨υ, l, r⟩ : Rule S α) ∈ R) :
     ¬ Occurs h l ∧ ¬ Occurs h r := by
@@ -270,7 +270,7 @@ theorem not_occurs_of_canonical (hcanon : Canonical R) {h : S.Op} (hfree : FreeS
   rw [hveq] at hocclt
   omega
 
-/-- **Proposition 2.9, in full.** -/
+/-- **`prop:presentation_theorie_st`, in full.** -/
 theorem thesisReduct_spec {nf : Normaliser S α} (hsc : SubtermConvergent R) (hvf : VariantFree R)
     (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (nf τ t)) :
     SubtermConvergent (thesisReduct R nf) ∧ Interreduced (thesisReduct R nf) ∧
@@ -286,11 +286,11 @@ theorem thesisReduct_spec {nf : Normaliser S α} (hsc : SubtermConvergent R) (hv
 
 end Main
 
-/-- **Proposition 2.7, as the procedure uses it**: no symbol a rule of a canonical system mentions
-is free for the theory it generates. This is what §4.1's standing convention asks of `ℛ`
-(procedure.tex:77, "les règles de `ℛ` ne contiennent aucun symbole libre dans E") — which the
-thesis states as *without loss of generality*, citing interreduction, and which is therefore not an
-assumption at all but a consequence of being canonical. -/
+/-- **`prop:symb_libres_syst_canoniques`, as the procedure uses it**: no symbol a rule of a
+canonical system mentions is free for the theory it generates. This is what §4.1's standing
+convention asks of `ℛ` (procedure.tex:77, "les règles de `ℛ` ne contiennent aucun symbole libre dans
+E") — which the thesis states as *without loss of generality*, citing interreduction, and which is
+therefore not an assumption at all but a consequence of being canonical. -/
 theorem not_freeSem_of_canonical [∀ τ, Infinite (α τ)] {R : Rules S α}
     (hcanon : Canonical R) :
     ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem R f := by

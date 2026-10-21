@@ -8,9 +8,9 @@ import Procedure.Marking
 
 `Extended.lean` and `Main.lean` prove the *assignment* half of soundness: a weak solution's
 assignment, read through a rule, satisfies the items of the system the rule started from. A weak
-solution of Definition 4.9 is more than that — it carries the substitution `θ` of the initial
+solution of `def:std_deriv` is more than that — it carries the substitution `θ` of the initial
 problem, related to the assignment's recipes by the equations of `Ψ` (`XLinked`). This file adds
-that half, for the five rules Proposition 4.12 proves sound *locally*:
+that half, for the five rules `prop:correction` proves sound *locally*:
 
 > "Nous traitons tout d'abord le cas des règles n'ajoutant pas de règles ni d'équations au système,
 > à savoir Project, Imitate, Coalesce, Narrowing et Constrain. Pour toutes ces règles, on vérifie
@@ -22,10 +22,10 @@ already respects that substitution (`SoClosed`, which the resolution record stat
 congruence `⋈_{Ψλ}` is literally the same relation on both sides (`xLinked_substSo`), and the link
 transfers item by item.
 
-The remaining five rules are `Fail`, which produces no system, and `Relate`, `Discard`,
-`Context-1` and `Context-2`, which add equations to `Ψ` — for those the thesis goes through the
-global invariant of Proposition 4.12 (the `Φ₀`-correctness of Definition 4.10 and Lemma 4.11),
-which this file does not have yet.
+The remaining five rules are `Fail`, which produces no system, and `Relate`, `Discard`, `Context-1`
+and `Context-2`, which add equations to `Ψ` — for those the thesis goes through the global invariant
+of `prop:correction` (the `Φ₀`-correctness of `def:sce` and `lem:sol_faibles`), which this file does
+not have yet.
 
 This is `prop:correction`, with `lem:inv_simples` the invariants it reads along a derivation.
 -/
@@ -42,9 +42,9 @@ section Derivations
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- One step of the procedure: a rule of Table 4.1 that produces a system, or a rule of
-Table 4.2. `Fail` is left out — its target is `⊥`, not a system, and Proposition 4.12 says nothing
-about it. -/
+/-- One step of the procedure: a rule of `tab:proc_rules1` that produces a system, or a rule of
+`tab:proc_rules2`. `Fail` is left out — its target is `⊥`, not a system, and `prop:correction` says
+nothing about it. -/
 inductive XTrans (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | /-- A pre-resolution rule. -/
     pre {Γ Γ' : XSystem S α ι} (h : XStep Γ (some Γ')) : XTrans R Γ Γ'
@@ -341,17 +341,17 @@ theorem constrain_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S 
 
 end Sound
 
-/-! ## The invariant of Proposition 4.12
+/-! ## The invariant of `prop:correction`
 
-Definition 4.10 asks the rules and the equations of a system to be *correct with respect to* the
-initial frame `Φ₀`: under every weak solution, each environment rule computes in `Φ₀λ` what it says,
-and each equation is valid there. Proposition 4.12 carries that along a derivation together with the
+`def:sce` asks the rules and the equations of a system to be *correct with respect to* the initial
+frame `Φ₀`: under every weak solution, each environment rule computes in `Φ₀λ` what it says, and
+each equation is valid there. `prop:correction` carries that along a derivation together with the
 soundness itself.
 
 The thesis' second conclusion is that a weak solution `θ,λ` of a reachable system gives one of `Σ₀`,
 "où `λ₀ = θ ⊎ λ|var¹(Σ₀)`". Here the records of `σ` keep the assignment fixed along the derivation,
 so the invariant can be stated with the very same `λ` — and the `θ` half then follows once, at the
-end, from Lemma 4.11(3), instead of being threaded through the induction. -/
+end, from `lem:sol_faibles`(3), instead of being threaded through the induction. -/
 
 section Invariant
 
@@ -420,10 +420,10 @@ theorem xPars_eq_of_insert {Γ₁ Δ Γ₂ : XSystem S α ι} (h : xPars Δ = �
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ₀ : CSystem S α ι}
   {Γs Γ Γ' : XSystem S α ι}
 
-/-- **Definition 4.10**: the rules and the equations of `Γ` are correct with respect to the frame
-the derivation started from. That frame is read as a *system* — `ofCSystem Γ₀` at an initial one —
-because the invariant travels from wherever the derivation starts, and §4.6 reads it at the
-encoding with the fresh second-order names (`ofCSystemW`) as well. -/
+/-- **`def:sce`**: the rules and the equations of `Γ` are correct with respect to the frame the
+derivation started from. That frame is read as a *system* — `ofCSystem Γ₀` at an initial one —
+because the invariant travels from wherever the derivation starts, and §4.6 reads it at the encoding
+with the fresh second-order names (`ofCSystemW`) as well. -/
 def XPhiOk (E R : Rules S α) (Γs Γ : XSystem S α ι) : Prop :=
   ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ →
     XSatBy E R true rc lv Γ →
@@ -431,7 +431,7 @@ def XPhiOk (E R : Rules S α) (Γs Γ : XSystem S α ι) : Prop :=
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), XItem.eqn Zs M N ∈ xSubstSo rc Γ →
         Val.Eqv E (xEval Γs lv M) (xEval Γs lv N)
 
-/-- What Proposition 4.12 carries along a derivation. -/
+/-- What `prop:correction` carries along a derivation. -/
 structure XReach (E R : Rules S α) (Γs Γ : XSystem S α ι) : Prop where
   /-- The rules and the equations are `Φ₀`-correct. -/
   phiOk : XPhiOk E R Γs Γ
@@ -1178,7 +1178,7 @@ theorem xReach_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term 
 
 end Steps2
 
-/-! ## Proposition 4.12
+/-! ## `prop:correction`
 
 The induction is on the derivation, and there is nothing left to do at each step: the seven rules
 have been dealt with one by one, and `Fail` produces no system. -/
@@ -1187,7 +1187,7 @@ section Correction
 
 /-- For a system whose equations bind nothing — which is every system the rules of this development
 produce, `Context-1` and `Context-2` being the only ones that would bind any — the freshness
-condition of Lemma 4.11(3) is vacuous. -/
+condition of `lem:sol_faibles`(3) is vacuous. -/
 theorem frameFresh_nil [DecidableEq (Sigma α)] (Γ : XSystem S α ι)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : FrameFresh Γ lv [] := ⟨by simp, by simp⟩
 
@@ -1233,7 +1233,7 @@ theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
         hxs =>
       exact xReach_context₂ hRE hR hinst' hvars' hrules hfresh hunif hμ hsupp hreach
 
-/-- **Proposition 4.12 (Correction).** Along any derivation from an initial system — following no
+/-- **`prop:correction` (Correction).** Along any derivation from an initial system — following no
 strategy — the rules and the equations stay correct with respect to the initial frame, and every
 weak solution of the system reached is a weak solution of the initial one, with the very same
 assignment. -/
@@ -1244,7 +1244,7 @@ theorem xReach_of_derivation' (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
   | refl => exact hbase
   | tail _ hstep ih => exact ih.trans hRE hstep
 
-/-- The same, read from an initial system, which is where Proposition 4.12 states it. -/
+/-- The same, read from an initial system, which is where `prop:correction` states it. -/
 theorem xReach_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀)
     {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) :
     XReach E R (ofCSystem Γ₀) Γ :=
@@ -1252,7 +1252,7 @@ theorem xReach_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysW
 
 /-- **The procedure never invents solutions.** A `θ` that weakly solves a system the procedure
 reaches from an intruder constraint system solves that system, in chapter 3's sense — which is the
-conclusion Proposition 4.12 is for. -/
+conclusion `prop:correction` is for. -/
 theorem sol_of_derivation' (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀)
     {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) {θ rc : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -1283,11 +1283,11 @@ theorem sol_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF �
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := hsol
   exact sol_of_derivation' hRE hwf hder hθ (hfresh lv) hpars hrcθ hrc hsat hlink
 
-/-- **Proposition 4.12's conclusion, under a marking.** The freshness Lemma 4.11(3) asks of the
-equations' bound variables is then not a condition to check but a consequence: they are second-order
-variables, and the values the initial frame publishes are over first-order ones. This is what makes
-the statement usable now that `Context-1` and `Context-2` put equations with binders into a
-system — before them, `xBinders` was empty along every derivation. -/
+/-- **`prop:correction`'s conclusion, under a marking.** The freshness `lem:sol_faibles`(3) asks of
+the equations' bound variables is then not a condition to check but a consequence: they are
+second-order variables, and the values the initial frame publishes are over first-order ones. This
+is what makes the statement usable now that `Context-1` and `Context-2` put equations with binders
+into a system — before them, `xBinders` was empty along every derivation. -/
 theorem sol_of_derivation_marked {mk : Marking S α} (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hwf : SysWF Γ₀) {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ)
     {θ rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}

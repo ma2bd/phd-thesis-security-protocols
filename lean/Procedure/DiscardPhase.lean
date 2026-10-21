@@ -4,17 +4,16 @@ import Procedure.Discardable
 # Clause (3)'s premise at a `Context-1` phase, from the step's premises
 
 `exists_xDiscardable_context₁` (`Procedure/Discardable.lean`) proves the rule a `Context-1` step
-adds discardable at the pre-resolved system the phase reaches, from Corollary 4.26's bound at the
-step's target, total stratification and the parameter-free invariant at the phase's end, and the
+adds discardable at the pre-resolved system the phase reaches, from `cor:appl_context`'s bound at
+the step's target, total stratification and the parameter-free invariant at the phase's end, and the
 first and third components' equalities. This file reads those off what a phase carries — the step's
-premise
-bundle (`XContext₁Prem`), the invariants at the source (`XSysOk`, `XPreResolved`, `XTotStratSys`,
-`XParFreePub`), the phase and the `Discard` run — so that the search can discharge the hypothesis
-`hdisc` of `lem:term_princ`'s `Context-1` case (`measT_lt_context₁_cut_renClosureInj`) where it
-used to leave the verdict `stuck`. The equalities the clause is read under are those at the
-`Discard` run's end; monotonicity along the pre-run and the run brings them to the pre-resolved
-system (`xTermPreStep_of_preStar`, `xTermPreStep_of_prioStar`,
-`xLevelSum_le_context₁_renClosureInj`).
+premise bundle (`XContext₁Prem`), the invariants at the source (`XSysOk`, `XPreResolved`,
+`XTotStratSys`, `XParFreePub`), the phase and the `Discard` run — so that the search can discharge
+the hypothesis `hdisc` of `lem:term_princ`'s `Context-1` case
+(`measT_lt_context₁_cut_renClosureInj`) where it used to leave the verdict `stuck`. The equalities
+the clause is read under are those at the `Discard` run's end; monotonicity along the pre-run and
+the run brings them to the pre-resolved system (`xTermPreStep_of_preStar`,
+`xTermPreStep_of_prioStar`, `xLevelSum_le_context₁_renClosureInj`).
 
 Two invariants travel across a phase for this: total stratification, restored at the pre-resolved
 system by every main rule (`xTotStratSys_phase`), and the parameter-free invariant
@@ -68,9 +67,9 @@ section Phase
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
 
-/-- **Total stratification is restored at every phase's end** (Proposition 4.28): the four main
-rules that add no rule keep it, and the pre-resolution rules keep it; `Context-1` restores it at the
-pre-resolved system (`xTotStratSys_context₁`). -/
+/-- **Total stratification is restored at every phase's end** (`prop:total_strat_regles`): the four
+main rules that add no rule keep it, and the pre-resolution rules keep it; `Context-1` restores it
+at the pre-resolved system (`xTotStratSys_context₁`). -/
 theorem xTotStratSys_phase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
     (hstep : XMainStep R Γ Θ) (hrun : XPreStar Θ Δ) (hpre : XPreResolved Δ) :
     XTotStratSys Δ := by
@@ -173,7 +172,7 @@ theorem exists_xDiscardable_of_context₁Prem (i : ι) (hR : R.Finite)
     hprem.hunif hok.wf (xSysWF_block_cut hoktgt.wf) hok.strat
     (fun q hq hc => hYnew q (List.mem_append_left _ hq) (mem_xVars_of_mem_xDed hc))
   have hlev : xLevelSum R Δ = xLevelSum R (Γ₁ ++ Γ₂) := by omega
-  -- Corollary 4.26 at the added recipe, and the two invariants at the phase's end
+  -- `cor:appl_context` at the added recipe, and the two invariants at the phase's end
   have haway := xAwayOk_context₁ (r := r) d hprem.hproper hres hok.strat
     (fun jt hjt p hp hc => by
       obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₁ (r := r) d jt hjt p hp

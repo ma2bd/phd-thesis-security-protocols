@@ -2,18 +2,18 @@ import Specification.Contexts
 import Specification.Open
 
 /-!
-# Local soundness of the open semantics (Lemma 3.9), and half of Theorem 3.10
+# Local soundness of the open semantics (`lem:corr_loc`), and half of `th:cc_sem_ouv`
 
-**Lemma 3.9** turns the open semantics back into the ordinary one: whatever the attacker does in
-`→o`, an actual public process alongside the configuration can do. The process is built with
-variables naming the messages received so far, and `Proc.dinst` instantiates them; when the run
-is unwound back to the start the history is empty and the process is the *simple public* one
-Theorem 3.10 asks for.
+**`lem:corr_loc`** turns the open semantics back into the ordinary one: whatever the attacker does
+in `→o`, an actual public process alongside the configuration can do. The process is built with
+variables naming the messages received so far, and `Proc.dinst` instantiates them; when the run is
+unwound back to the start the history is empty and the process is the *simple public* one
+`th:cc_sem_ouv` asks for.
 
-`Attacks E σ Dv I` is the conclusion of Lemma 3.9(1). Lemma 3.9(2) is stated as the implication
-`Attacks σ' Dv' I' → Attacks σ Dv I`, which is what the induction of Theorem 3.10 uses; the
-thesis states it as "for every `P'` there is a `P` with `𝒦 | Pσ →* 𝒦' | P'σ'`", from which the
-implication follows since a divergence of `𝒦' | P'σ'` is reached from `𝒦 | Pσ`.
+`Attacks E σ Dv I` is the conclusion of `lem:corr_loc`(1). `lem:corr_loc`(2) is stated as the
+implication `Attacks σ' Dv' I' → Attacks σ Dv I`, which is what the induction of `th:cc_sem_ouv`
+uses; the thesis states it as "for every `P'` there is a `P` with `𝒦 | Pσ →* 𝒦' | P'σ'`", from which
+the implication follows since a divergence of `𝒦' | P'σ'` is reached from `𝒦 | Pσ`.
 
 **Two points the thesis leaves out.**
 
@@ -21,10 +21,10 @@ implication follows since a divergence of `𝒦' | P'σ'` is reached from `𝒦 
   needs the *other* inclusion as well, since `P` is built out of variables that `σ` sends into
   `𝒮`. `Names` carries both.
 * The case analysis on the rule assigns `P = \pwait. P'` to the rule (wait) and `P = P'` to
-  everything else. It is the other way round: for (wait) the attacker is untouched, while for
-  (next) — which drops the *running* processes, the attacker's included — the attacker has to be
-  put behind a `wait` so that the phase change hands it back. This is the same gap as in the
-  proof of Theorem 3.4 (`NoDiv.transition`).
+  everything else. It is the other way round: for (wait) the attacker is untouched, while for (next)
+  — which drops the *running* processes, the attacker's included — the attacker has to be put behind
+  a `wait` so that the phase change hands it back. This is the same gap as in the proof of
+  `th:equiv_incl` (`NoDiv.transition`).
 -/
 
 namespace Specification
@@ -98,10 +98,11 @@ section LocSound
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
 
-/-- The shape of the attacker Lemma 3.9 builds: a chain of emission, reception and `wait`
-prefixes, ending in one of three base processes — the empty process `0`, the test
-`if u = v then 0 else 0`, or the broadcast `new y. ū⟨y⟩` of a fresh name. This is the process
-`C_L[…]` of Lemma 3.11, whose context `C_L` is built from `u(x)` and `ū⟨v⟩` instructions only. -/
+/-- The shape of the attacker `lem:corr_loc` builds: a chain of emission, reception and `wait`
+prefixes, ending in one of three base processes — the empty process `0`, the test `if u = v then 0
+else 0`, or the broadcast `new y. ū⟨y⟩` of a fresh name. This is the process `C_L[…]` of
+`lem:att_dict`, whose context `C_L` is built from `u(x)` and `ū⟨v⟩` instructions only.
+-/
 inductive AttackerShape : Proc S α ι → Prop
   | /-- The empty process, from the rule (inner). -/
     nil : AttackerShape .nil
@@ -126,27 +127,28 @@ theorem exists_run_of_transitions {K K' : PreConfig S α ι} {Φ : PreConfig S �
   obtain ⟨M, hrun, hΦ⟩ := h
   exact ⟨M, hsteps.trans hrun, hΦ⟩
 
-/-- Everything Lemma 3.9 asks of the attacker apart from its shape: its free variables are among
-the ones the history names, it binds none of them, it is public, and it drives the configuration
-along a run to something satisfying `Φ`. What the run ends in is a parameter because Lemma 3.9's
-construction does not care: Theorem 3.10 asks for a divergence, Proposition 3.6 for a barb. -/
+/-- Everything `lem:corr_loc` asks of the attacker apart from its shape: its free variables are
+among the ones the history names, it binds none of them, it is public, and it drives the
+configuration along a run to something satisfying `Φ`. What the run ends in is a parameter because
+`lem:corr_loc`'s construction does not care: `th:cc_sem_ouv` asks for a divergence,
+`prop:equiv_att_dict` for a barb. -/
 def AttacksTo (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
     (I : ExtConfig S α ι) (Φ : PreConfig S α ι → Prop) (P : Proc S α Unit) : Prop :=
   P.freeVars ⊆ (↑Dv : Set (Sigma α)) ∧ (∀ z ∈ P.boundVars, z ∉ Dv) ∧ P.Public ∧
     ∃ M, Transitions E ((⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι).comp I.config) M ∧ Φ M
 
-/-- The case Lemma 3.9 uses: the run ends in a divergence. -/
+/-- The case `lem:corr_loc` uses: the run ends in a divergence. -/
 abbrev AttacksData (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
     (I : ExtConfig S α ι) (P : Proc S α Unit) : Prop :=
   AttacksTo E σ Dv I (Diverges E) P
 
-/-- How Lemma 3.9(2) changes the attacker: not at all, or by one prefix. The `\pwait` case is the
-rule (next), and records that the configuration has just changed phase — which is what lets
-Lemma 3.11 know that its attacker carries a single `\pwait`.
+/-- How `lem:corr_loc`(2) changes the attacker: not at all, or by one prefix. The `\pwait` case is
+the rule (next), and records that the configuration has just changed phase — which is what lets
+`lem:att_dict` know that its attacker carries a single `\pwait`.
 
 Which prefix it is, and the prefix itself, do not depend on what the run is asked to end in: that is
-why the endpoint `Φ` is quantified *inside*. Proposition 3.6 needs it that way, since it takes the
-constant it signals on fresh for the prefixes the construction writes down. -/
+why the endpoint `Φ` is quantified *inside*. `prop:equiv_att_dict` needs it that way, since it takes
+the constant it signals on fresh for the prefixes the construction writes down. -/
 def Prefixes (E : Rules S α) (σ σ' : ∀ τ : S.Srt, α τ → Val S α ι τ)
     (Dv Dv' : Finset (Sigma α)) (I I' : ExtConfig S α ι) : Prop :=
   (∀ (Φ : PreConfig S α ι → Prop) (P' : Proc S α Unit), AttacksTo E σ' Dv' I' Φ P' →
@@ -161,8 +163,8 @@ def Prefixes (E : Rules S α) (σ σ' : ∀ τ : S.Srt, α τ → Val S α ι τ
         ∀ (Φ : PreConfig S α ι → Prop) (P' : Proc S α Unit), AttacksTo E σ' Dv' I' Φ P' →
           AttacksTo E σ Dv I Φ (.wait P'))
 
-/-- The attacker of Lemma 3.9: a simple process whose free variables name what the attacker
-knows, built only out of that knowledge, of the shape of Lemma 3.11, and which makes the
+/-- The attacker of `lem:corr_loc`: a simple process whose free variables name what the attacker
+knows, built only out of that knowledge, of the shape of `lem:att_dict`, and which makes the
 configuration diverge. -/
 def Attacks (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
     (I : ExtConfig S α ι) : Prop :=
@@ -199,10 +201,10 @@ theorem OpenTransition.allClosed {I I' : ExtConfig S α ι}
 
 /-! ## The attacker at a phase change
 
-The rule (next) drops the attacker's running processes along with the protocol's, so the attacker
-of the next phase has to be handed back by the phase change: `\pwait. P` alongside `𝒦` reaches `P`
-alongside the promoted configuration, in two steps. This is the one case of Lemma 3.9(2) that
-changes the attacker's shape in a way Lemma 3.11 cares about, so it is proved on its own. -/
+The rule (next) drops the attacker's running processes along with the protocol's, so the attacker of
+the next phase has to be handed back by the phase change: `\pwait. P` alongside `𝒦` reaches `P`
+alongside the promoted configuration, in two steps. This is the one case of `lem:corr_loc`(2) that
+changes the attacker's shape in a way `lem:att_dict` cares about, so it is proved on its own. -/
 
 theorem attacksTo_wait {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
     {K : PreConfig S α ι} {D : Set (Know S α ι)} {Φ : PreConfig S α ι → Prop}
@@ -234,7 +236,7 @@ theorem attacksTo_wait {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fin
 
 variable [∀ τ : S.Srt, Infinite (α τ)]
 
-/-! ## Lemma 3.9(1): an open divergence is realised by a public attacker -/
+/-! ## `lem:corr_loc`(1): an open divergence is realised by a public attacker -/
 
 theorem locSound_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
     {I : ExtConfig S α ι} (hN : Names σ Dv I.knows) (hsimple : I.config.SimpleNames)
@@ -340,10 +342,10 @@ theorem locSound_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : 
           zero_add]]
       exact .test hdiv
 
-/-! ## Lemma 3.9(2): one open step is realised by a public attacker
+/-! ## `lem:corr_loc`(2): one open step is realised by a public attacker
 
 The thesis states this as "for every `P'` there is a `P` with `𝒦 | Pσ →* 𝒦' | P'σ'`"; the
-implication between the two `Attacks` is what that gives, and what the induction of Theorem 3.10
+implication between the two `Attacks` is what that gives, and what the induction of `th:cc_sem_ouv`
 uses. -/
 
 theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
@@ -453,7 +455,7 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
             Proc.substVar_dinst σ t hyP']]
         exact .comm huv.symm
 
-/-! ## Theorem 3.10, the implication (ii) ⇒ (i) -/
+/-! ## `th:cc_sem_ouv`, the implication (ii) ⇒ (i) -/
 
 theorem attacks_of_openTransitions {I I' : ExtConfig S α ι}
     (hsteps : OpenTransitions E I I') :
@@ -472,9 +474,9 @@ theorem attacks_of_openTransitions {I I' : ExtConfig S α ι}
     · exact ⟨.input u y P', (hinp _ P' hdata').2, .inp u y hshape'⟩
     · exact ⟨.wait P', hwait _ P' hdata', .wait hshape'⟩
 
-/-- **Theorem 3.10, (ii) ⇒ (i).** If the extended configuration `ℐ(𝒦)` reaches a divergent one,
-then some *simple public closed* process alongside `𝒦` makes it diverge, and that process has
-the shape of Lemma 3.11. -/
+/-- **`th:cc_sem_ouv`, (ii) ⇒ (i).** If the extended configuration `ℐ(𝒦)` reaches a divergent one,
+then some *simple public closed* process alongside `𝒦` makes it diverge, and that process has the
+shape of `lem:att_dict`. -/
 theorem exists_attacker_of_openDivergesStar {K : PreConfig S α ι} (hsimple : K.SimpleNames)
     (hcl : K.AllClosed) (h : OpenDivergesStar E (ExtConfig.of K)) :
     ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ AttackerShape P ∧

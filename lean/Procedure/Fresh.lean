@@ -3,10 +3,10 @@ import Procedure.Resolved
 /-!
 # The constants §4.1.1's construction chooses exist
 
-`Procedure.Resolved` proves Proposition 4.5(1) — a resolved system is satisfiable — given the data
-`FreshConsts`: one free public constant per variable, a constraint's second-order variable sharing
-the constant of the variable it deduces, and the replacement undoing the substitution. This file
-builds that data, which is the "constante publique fraîche `c_x`" of the thesis' proof.
+`Procedure.Resolved` proves `prop:syst_resolus`(1) — a resolved system is satisfiable — given the
+data `FreshConsts`: one free public constant per variable, a constraint's second-order variable
+sharing the constant of the variable it deduces, and the replacement undoing the substitution. This
+file builds that data, which is the "constante publique fraîche `c_x`" of the thesis' proof.
 
 Three pieces are needed. The *symbols and variables a system mentions* are finite, which asks the
 components of a value to be finitely many (`Fintype ι` — chapter 4's systems are single ones). The
@@ -728,10 +728,10 @@ variable [Nonempty S.Srt] {E : Rules S α}
 /-- **The data of §4.1.1's construction exists, avoiding any finite set of symbols.** With
 infinitely many free public constants of each sort, one can be chosen for every variable — fresh for
 the system, outside the set given, a constraint's second-order variable taking the constant of the
-variable it deduces — so Proposition 4.5(1) applies to every well-formed, pre-resolved system whose
-two kinds of variables are disjoint. The set is what the thesis' "quitte à renommer les constantes
-libres" asks for: `prop:syst_resolus`(2) reads the construction's constants against *another* system
-and two solutions, and that is a finite condition. -/
+variable it deduces — so `prop:syst_resolus`(1) applies to every well-formed, pre-resolved system
+whose two kinds of variables are disjoint. The set is what the thesis' "quitte à renommer les
+constantes libres" asks for: `prop:syst_resolus`(2) reads the construction's constants against
+*another* system and two solutions, and that is a finite condition. -/
 theorem exists_freshConsts_avoiding [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
     (hpre : XPreResolved Γ) (hkinds : XKindsOk Γ) (V : Finset S.Op) :
     ∃ hc : FreshConsts E Γ, (∀ f, Replaced hc.back f → f ∉ V) ∧
@@ -903,12 +903,12 @@ end Existence
 
 
 
-/-! ## Proposition 4.5(1), unconditionally -/
+/-! ## `prop:syst_resolus`(1), unconditionally -/
 
-/-- **Proposition 4.5(1)**: a resolved system is satisfiable. The constants the construction needs
-exist, so nothing is assumed beyond the conventions of §4.1: the system is well formed, its records
-of `σ` meet nothing else, its two kinds of variables are disjoint, and the rules of `R` contain no
-symbol free in `E`. -/
+/-- **`prop:syst_resolus`(1)**: a resolved system is satisfiable. The constants the construction
+needs exist, so nothing is assumed beyond the conventions of §4.1: the system is well formed, its
+records of `σ` meet nothing else, its two kinds of variables are disjoint, and the rules of `R`
+contain no symbol free in `E`. -/
 theorem xSatisfiable_of_resolved' [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
     [Nonempty ι] [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
     {Γ : XSystem S α ι} {Y : Set (Sigma α)}

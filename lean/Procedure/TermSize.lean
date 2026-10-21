@@ -177,22 +177,22 @@ end Structural
 /-! ## The three readings, and `prop:inv_calN`
 
 `st(Σ)` splits into the three parts the thesis' representation lists: the frame's and the
-constraints' terms (`xSt`, the second bullet's first half), the normality conditions (`xStNorm`,
-its second half) and the records (`xStSol`, the third bullet). The split is what the bounds below
-are read through, and `prop:inv_calN` collapses it: **every term `σ` binds is a subterm of a
-normalised one** — `XNpsOk.sol`, which §4.3.1 proves along every derivation — so the records
-contribute nothing the normality conditions do not already have.
+constraints' terms (`xSt`, the second bullet's first half), the normality conditions (`xStNorm`, its
+second half) and the records (`xStSol`, the third bullet). The split is what the bounds below are
+read through, and `prop:inv_calN` collapses it: **every term `σ` binds is a subterm of a normalised
+one** — `XNpsOk.sol`, which §4.3.1 proves along every derivation — so the records contribute nothing
+the normality conditions do not already have.
 
 That is also the one thing `lem:term_princ`'s size clause needs and does not say. `Narrowing`
-replaces `t₀` by `r` in `Φ` and `𝒞` but **not** in `𝒩` and **not** in `σ`
-(procedure.tex:6918–6922, 2621–2628), so a node the two halves share is counted once before the
-step and twice after it, and the bound `|Σ₁|¹_st ≤ |Σ|¹_st + |ℛ|_st` would fail outright — take
-`ℛ = {g(a) → b}`, `Φ = {w ▷ hᵏ(g(a))}`, `σ = {x ↦ hᵏ(g(a))}`: the old dag has `k+3` nodes, the new
-one `2k+4`, and `|ℛ|_st = 3`. What rules that system out is `prop:inv_calN`: `st(σ) ⊆ st(𝒩)`, and
-the rule's own side condition puts `t₀` outside `st(𝒩)`, so the replacement is the identity on both
-halves and the sharing survives the step. The thesis' proof of the clause is the one line "comme par
-convention `var(mgu(t₀,l)) ⊆ var(t₀,l)`", which the author marks with a query of his own
-(procedure.tex:6953); the invariant it is missing is the one he proved two sections earlier.
+replaces `t₀` by `r` in `Φ` and `𝒞` but **not** in `𝒩` and **not** in `σ` (procedure.tex:6918–6922,
+2621–2628), so a node the two halves share is counted once before the step and twice after it, and
+the bound `|Σ₁|¹_st ≤ |Σ|¹_st + |ℛ|_st` would fail outright — take `ℛ = {g(a) → b}`, `Φ = {w ▷
+hᵏ(g(a))}`, `σ = {x ↦ hᵏ(g(a))}`: the old dag has `k+3` nodes, the new one `2k+4`, and `|ℛ|_st = 3`.
+What rules that system out is `prop:inv_calN`: `st(σ) ⊆ st(𝒩)`, and the rule's own side condition
+puts `t₀` outside `st(𝒩)`, so the replacement is the identity on both halves and the sharing
+survives the step. The thesis' proof of the clause is the one line "comme par convention
+`var(mgu(t₀,l)) ⊆ var(t₀,l)`", which the author marks with a query of his own (procedure.tex:6953);
+the invariant it is missing is the one he proved two sections earlier.
 -/
 
 section Split
@@ -358,8 +358,7 @@ theorem ncard_xStSys_le_of_subset [Finite ι] {Γ L : XSystem S α ι} {i : ι}
 
 /-- **`Constrain` does not raise the thesis' size either**: the list it substitutes has lost the
 equality it solved and gained a normality condition carrying that equality's own value. This is
-clause (1) of `lem:term_raffine`, which reads `Relate` and
-`Constrain` together. -/
+clause (1) of `lem:term_raffine`, which reads `Relate` and `Constrain` together. -/
 theorem ncard_xStSys_le_constrain [Finite ι] {Γ₁ Γ₂ : XSystem S α ι}
     {τ : S.Srt} {u v : Val S α ι τ} {i : ι}
     (hcl : XMguClosed (Γ₁ ++ XItem.eq u v :: Γ₂) i μ)
@@ -517,9 +516,9 @@ end Rules
 `Narrowing` is the one rule that *replaces*, and it replaces in `Φ` and `𝒞` only. A node the frame
 shares with a normality condition or with a record is therefore counted once before the step and
 twice after it — which would break the clause outright were the shared node allowed to sit above the
-redex. `prop:inv_calN` is what forbids it: the records bind nothing outside `st(𝒩)`
-(`XNpsOk.sol`), and the rule's own side condition puts the redex outside `st(𝒩)`. So the
-replacement is the identity on both halves the step does not rewrite, and the sharing survives.
+redex. `prop:inv_calN` is what forbids it: the records bind nothing outside `st(𝒩)` (`XNpsOk.sol`),
+and the rule's own side condition puts the redex outside `st(𝒩)`. So the replacement is the identity
+on both halves the step does not rewrite, and the sharing survives.
 -/
 
 section Narrowing
@@ -870,13 +869,13 @@ theorem xLevelSum_le_narrowing [Kinds S] [DecidableEq (Sigma α)] [Finite ι] [S
     rw [xNarr]
     omega
 
-/-- **Every node a `Narrowing` leaves is the image of a node of the source, or a node of `ℛ`.**
-The image is by the step's own map — the replacement followed by the unifier — and this is the
-set-level statement the size clause counts (`ncard_xStSys_le_narrowing`) and §4.6's last case reads
-the secrets along. Beside the narrow bound's ingredients it needs exactly one more thing, and the
+/-- **Every node a `Narrowing` leaves is the image of a node of the source, or a node of `ℛ`.** The
+image is by the step's own map — the replacement followed by the unifier — and this is the set-level
+statement the size clause counts (`ncard_xStSys_le_narrowing`) and §4.6's last case reads the
+secrets along. Beside the narrow bound's ingredients it needs exactly one more thing, and the
 thesis' one-line justification (procedure.tex:6952–6955, marked with a query of its own) does not
-name it: `prop:inv_calN`, which keeps the records inside `st(𝒩)` and so inside the part the redex
-is excluded from. -/
+name it: `prop:inv_calN`, which keeps the records inside `st(𝒩)` and so inside the part the redex is
+excluded from. -/
 theorem xStSys_narrowing_subset [Finite ι] [Subsingleton ι]
     {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι}
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
@@ -1125,7 +1124,7 @@ end Prio
 The four rules above and the priority run compose, exactly as `ncard_xSt_le_of_phase` composes the
 narrow ones. One datum the narrow bound never needed has to be supplied: that the records a step
 writes are records of the unifier's **support**, `σ` keeping no `x ↦ x`. The thesis builds that into
-the notation (`supp(σ)σ`, procedure.tex:5963) and the development gets it from Definition 4.1's own
+the notation (`supp(σ)σ`, procedure.tex:5963) and the development gets it from `def:SCE`'s own
 condition on `σ` — a record `x ↦ x` would be a value mentioning a resolved variable, which
 `XSigmaOk` forbids. So the premise is an invariant, not a new assumption.
 -/
@@ -1201,9 +1200,9 @@ theorem ncard_xStSys_le_of_phase [Nonempty ι] (i : ι) (hR : R.Finite)
       hadded hzone _ _ =>
     exact ncard_xStSys_le_context₁ d hR hRmem hrules (ne_var_of_mem_xs_of_sep hoktgt.sep) hmgu
 
-/-- **`lem:term_princ`'s size clause with the step's rule taken from the closure**, which is
-finding 144's decoupling at the clause §4.6 reads: the step fires at a *fresh copy* of a rule of
-`ℛ`, and the bound stays `|ℛ|_st`, read at the finite `ℛ` itself.
+/-- **`lem:term_princ`'s size clause with the step's rule taken from the closure**, which is finding
+144's decoupling at the clause §4.6 reads: the step fires at a *fresh copy* of a rule of `ℛ`, and
+the bound stays `|ℛ|_st`, read at the finite `ℛ` itself.
 
 The three branches that name a rule are applied at the **singleton** rule set holding the copy —
 which is all those statements ask of a rule set, the copy being the only rule they read — and
@@ -1286,12 +1285,12 @@ end Phase
 /-! ## The phases that refine no variable of the system
 
 The reduction of 16 October 2026 for §4.6's size bound: the first-order dag rises only at
-`Narrowing` and at the `Context` phases whose unifier binds a variable the system already had —
-the **refining** ones. A `Context` step whose unifier moves only the rewrite rule's own variables
-adds no node: each `tᵢ` is then an instance of `lᵢ`, so `lᵢμ = tᵢ`, and the block's values — the
-`lᵢ`, the `yⱼ` and `Context-1`'s right-hand side — are, once substituted, subterms of the `tᵢ`,
-nodes the system already has; so are the records, the images of `μ` at the rule's variables. This
-is the sharpening of `lem:term_princ`'s second conclusion that the size bound needs in place of
+`Narrowing` and at the `Context` phases whose unifier binds a variable the system already had — the
+**refining** ones. A `Context` step whose unifier moves only the rewrite rule's own variables adds
+no node: each `tᵢ` is then an instance of `lᵢ`, so `lᵢμ = tᵢ`, and the block's values — the `lᵢ`,
+the `yⱼ` and `Context-1`'s right-hand side — are, once substituted, subterms of the `tᵢ`, nodes the
+system already has; so are the records, the images of `μ` at the rule's variables. This is the
+sharpening of `lem:term_princ`'s second conclusion that the size bound needs in place of
 "the five first components coincide": the condition is read at the step's unifier alone. -/
 
 section NonRefining
@@ -1493,8 +1492,8 @@ theorem mem_sysVals_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α ι} {i : �
   · exact Or.inl (Or.inr hq)
 
 /-- **A `Context-2` step whose unifier binds no variable of the system adds no node to the
-first-order dag.** This is clause (2) of `lem:term_raffine`, the phase not being *refining*
-in its sense. -/
+first-order dag.** This is clause (2) of `lem:term_raffine`, the phase not being *refining* in its
+sense. -/
 theorem ncard_xStSys_le_context₂_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     {i : ι} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
@@ -1922,8 +1921,8 @@ theorem narrowings_le_of_termRunP [Subsingleton ι] [Finite ι] (i : ι) (hR : R
 
 /-- **The size bound, reduced to the refining phases**: along a run from `Σ₀`, the first-order dag
 is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose step bound a
-value variable of its source. A polynomial bound on `u` is exactly what §4.6 needs. The count `u`
-is `lem:term_raffine`'s notion of a refining phase. -/
+value variable of its source. A polynomial bound on `u` is exactly what §4.6 needs. The count `u` is
+`lem:term_raffine`'s notion of a refining phase. -/
 theorem ncard_xStSys_le_of_termRunP_narr [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
     (hR : R.Finite) {n u : ℕ} {Γ Λ : XSystem S α ι} (h : XTermRunP R i n u Γ Λ) :
     (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard + (xNarr R Γ i + u) * (xStRules R).ncard := by
@@ -2043,12 +2042,11 @@ theorem exists_termRunP_of_stdTermStar [Subsingleton ι] [Finite ι] (i : ι) (h
       · exact ⟨n, u, hrun.keep hat heq href⟩
 
 /-- **The size bound, reduced to the refining phases of a standard derivation.** Along a standard
-derivation respecting the stopping condition, from a system the invariants hold of, the
-first-order dag is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose
-step bound a value variable of its source. This is `prop:terminaison`'s second clause at the
-relation the procedure's derivations satisfy, rather than at §4.5's premise bundle; §4.6's size
-bound is exactly a polynomial bound on `u`. The count `u` is `lem:term_raffine`'s notion of a
-refining phase. -/
+derivation respecting the stopping condition, from a system the invariants hold of, the first-order
+dag is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose step bound a
+value variable of its source. This is `prop:terminaison`'s second clause at the relation the
+procedure's derivations satisfy, rather than at §4.5's premise bundle; §4.6's size bound is exactly
+a polynomial bound on `u`. The count `u` is `lem:term_raffine`'s notion of a refining phase. -/
 theorem ncard_xStSys_le_of_stdTermStar [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
     (hR : R.Finite) {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ) :
     ∃ u : ℕ, (xStSys Λ i).ncard

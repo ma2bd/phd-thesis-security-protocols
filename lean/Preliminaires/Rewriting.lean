@@ -112,8 +112,8 @@ theorem Step.of_mem {R : Rules S α} {p : Rule S α} (h : p ∈ R) : Step R p.lh
 
 /-! ## Interreduced and canonical systems (§2.6) -/
 
-/-- Definition 2.1: every right-hand side is normal and no left-hand side is reducible by
-the *other* rules. -/
+/-- `def:interreduced`: every right-hand side is normal and no left-hand side is reducible by the
+*other* rules. -/
 def Interreduced (R : Rules S α) : Prop :=
   ∀ p ∈ R, Normal R p.rhs ∧ Normal (R \ {p}) p.lhs
 
@@ -123,7 +123,7 @@ def Canonical (R : Rules S α) : Prop := Convergent R ∧ Interreduced R
 /-- A normalisation function: a normal form for each term, at each sort. -/
 abbrev Normaliser (S : Signature) (α : S.Srt → Type) := ∀ τ : S.Srt, Term S α τ → Term S α τ
 
-/-- The system `R'` of Proposition 2.6 of the thesis. -/
+/-- The system `R'` of `prop:syst_canoniques` of the thesis. -/
 def thesisReduct (R : Rules S α) (nf : Normaliser S α) : Rules S α :=
   {q | ∃ p ∈ R, Normal (R \ {p}) p.lhs ∧ q = ⟨p.sort, p.lhs, nf p.sort p.rhs⟩}
 
@@ -139,8 +139,8 @@ not a hypothesis. -/
 def IsVariant {τ τ' : S.Srt} (l : Term S α τ) (l' : Term S α τ') : Prop :=
   (∃ σ : Subst S α α, HEq l (l'.subst σ)) ∧ (∃ θ : Subst S α α, HEq l' (l.subst θ))
 
-/-- The hypothesis missing from Proposition 2.6: distinct rules have left-hand sides that
-are not variants of each other. -/
+/-- The hypothesis missing from `prop:syst_canoniques`: distinct rules have left-hand sides that are
+not variants of each other. -/
 def VariantFree (R : Rules S α) : Prop :=
   ∀ p ∈ R, ∀ q ∈ R, IsVariant p.lhs q.lhs → p = q
 

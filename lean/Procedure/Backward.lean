@@ -10,9 +10,9 @@ solution's own `λ`**, hold in `Σ'`'s canonical frame `Φ'λ₀'`, which is wha
 needs to turn `Xθ ⋈_Ψλ Xλ` into `(Xθ)[Φ'λ₀'] =ᴱ (Xλ)[Φ'λ₀']`. The criterion's clause (2) tests the
 equations instantiated by the **canonical** `λ₀` — that is what makes it decidable — and the two
 readings differ at every unresolved variable: `Ψ = {w₃ ⋈ h(X)}`, `Σ' ∋ w₃ ▷ h(x)` with `X ▷? x`, and
-`Xλ = w₁`, `w₁ ▷ a` give `h(c) ≠ᴱ h(a)` in the canonical frame while the canonical instance
-passes (`PLAN-CH4.md`, finding 165). So the half as the thesis proves it, and as it was assembled,
-cannot be read off the test.
+`Xλ = w₁`, `w₁ ▷ a` give `h(c) ≠ᴱ h(a)` in the canonical frame while the canonical instance passes
+(`PLAN-CH4.md`, finding 165). So the half as the thesis proves it, and as it was assembled, cannot
+be read off the test.
 
 What the test does give, by replacement and substitution alone, is the equations under `λ` in the
 frame of **`λ` read as a solution of `Σ'`** (`csRead W Γ' rc`): replacing each canonical constant by

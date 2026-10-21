@@ -10,9 +10,9 @@ mentions no parameter, the only recipes `⪯` it are closed, and the one closed 
 its value is the value itself read as a recipe — which it is exactly when that value is a closed
 **public** term. So the development carries along derivations the invariant **a rule whose recipe
 mentions no parameter has a closed public value in normal form** (`XParFreePub`). (A closed
-right-hand side with a private symbol would break it; Definition 2.2 asks every right-hand side to
-be a proper subterm of its left-hand side, so `Context-1`'s reduct always sits inside a matched
-term — `PLAN-CH4.md`, finding 164, records the counterexample the former closed variant allowed.)
+right-hand side with a private symbol would break it; `def:theorie_st` asks every right-hand side to
+be a proper subterm of its left-hand side, so `Context-1`'s reduct always sits inside a matched term
+— `PLAN-CH4.md`, finding 164, records the counterexample the former closed variant allowed.)
 
 The invariant holds at initial systems, every recipe there being a parameter; the pre-resolution
 rules and the five main rules that add no rule keep it, a record never removing a parameter and a

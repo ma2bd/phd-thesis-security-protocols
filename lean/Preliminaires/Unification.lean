@@ -542,7 +542,7 @@ theorem Mgu.restrict {σ : Subst S α α} {eqs : List (Rule S α)} (hm : Mgu σ 
 
 end Steps
 
-/-! ## Composing idempotent substitutions (Lemma 4.7) -/
+/-! ## Composing idempotent substitutions (`lem:comp_idempot`) -/
 
 section Idem
 
@@ -593,8 +593,8 @@ theorem Subst.Idem.fixes_image (h : σ.Idem) {υ : S.Srt} {y : α υ} {p : Sigma
     (hp : p ∈ (σ υ y).varFinset) : σ p.1 p.2 = .var p.2 :=
   Term.eq_var_of_subst_eq_self (h υ y) p hp
 
-/-- **Lemma 4.7**: idempotence is preserved by composition, as soon as the image of the second
-substitution avoids the support of the first. -/
+/-- **`lem:comp_idempot`**: idempotence is preserved by composition, as soon as the image of the
+second substitution avoids the support of the first. -/
 theorem Subst.Idem.comp (hμ : μ.Idem) (hμ' : μ'.Idem)
     (hdisj : ∀ p ∈ μ'.supp, ∀ q ∈ (μ' p.1 p.2).varFinset, q ∉ μ.supp) :
     (μ.comp μ').Idem := by
@@ -1204,10 +1204,10 @@ end ClosedMgu
 §2.2 says an mgu is unique "à un renommage près" and leaves it there; `prop:terminaison`'s first
 clause needs it, because that is what makes a system's successors finitely many **modulo renaming**.
 The proof is the factorisation read both ways. `Mgu.general` gives `μ = σμ` and `σ = μσ`, so at a
-variable `p` that `σ` fixes, `(μ p)σ = p`: a term whose instance is a variable is a variable, so
-`μ p` is some `y`, and reading the same equation back gives `σ y = p` while idempotence gives
-`μ y = y`. So `μ` and `σ` restrict to mutually inverse maps between the variables each of them
-fixes, and the substitution one composes with to get the other is that renaming.
+variable `p` that `σ` fixes, `(μ p)σ = p`: a term whose instance is a variable is a variable, so `μ
+p` is some `y`, and reading the same equation back gives `σ y = p` while idempotence gives `μ y =
+y`. So `μ` and `σ` restrict to mutually inverse maps between the variables each of them fixes, and
+the substitution one composes with to get the other is that renaming.
 -/
 
 section Unique

@@ -2,9 +2,9 @@ import Procedure.Arity
 import Procedure.Standard
 
 /-!
-# §4.3.2's Lemma 4.18: moving a solution along the pre-order
+# §4.3.2's `lem:so_unif`: moving a solution along the pre-order
 
-Lemma 4.18 motivates the stratification pre-order, and §4.4 uses it over and over: given a system
+`lem:so_unif` motivates the stratification pre-order, and §4.4 uses it over and over: given a system
 of second-order equations `X₁ =? M₁, …, Xₘ =? Mₘ` and a solution of the system where a variable `X₀`
 of the right-hand sides has been replaced by a recipe `M`, it builds a solution of the system where
 `X₀` has been replaced by a *more general* recipe `N` — one with `maxpar(Nλ) ≤ maxpar(Mλ)` whose
@@ -47,9 +47,9 @@ theorem XEqv.subst_congr_of_vars [DecidableEq (Sigma α)] {ι : Type} {Γ : XSys
 
 /-! ## Systems of second-order equations -/
 
-/-- A system of equations `X =? ρ X`, one for each variable of `vars`: the shape Lemma 4.18 solves.
-The right-hand sides are given by a substitution read at those variables, which makes "`λ` solves
-the system" the equation `Xλ = (ρ X)λ`. -/
+/-- A system of equations `X =? ρ X`, one for each variable of `vars`: the shape `lem:so_unif`
+solves. The right-hand sides are given by a substitution read at those variables, which makes "`λ`
+solves the system" the equation `Xλ = (ρ X)λ`. -/
 structure SoSys (S : Signature) (α : S.Srt → Type) where
   /-- The variables the system constrains, the thesis' `X₁,…,Xₘ`. -/
   vars : List (Sigma α)
@@ -249,7 +249,7 @@ theorem rankOk_of_acyclic (hacy : ∀ p ∈ U.vars, ¬ Relation.TransGen U.Dep p
 
 end Acyclic
 
-/-! ## The acyclicity Lemma 4.18 rests on -/
+/-! ## The acyclicity `lem:so_unif` rests on -/
 
 section Acyclicity
 
@@ -505,11 +505,11 @@ theorem pow_subst_ne_cases {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S �
     · rw [pow_of_not_mem (U := U₀.substRhs (oneSubst X₀.2 N)) hmem (j + 1), Term.subst_var] at hne
       exact absurd rfl hne
 
-/-- **Conclusion (b) of Lemma 4.18, read variable by variable**: the unfolding leaves the image of
-every variable of `M` alone. By point (f) a change would put `Mλ` inside that image, while the image
-is already a node of `Mλ`; the two are then the same term, so `M` is that very variable and its
-right-hand side is `X₀` itself — which makes the right-hand side of `M`'s equation the variable `M`
-itself, one the system constrains, against hypothesis (1). -/
+/-- **Conclusion (b) of `lem:so_unif`, read variable by variable**: the unfolding leaves the image
+of every variable of `M` alone. By point (f) a change would put `Mλ` inside that image, while the
+image is already a node of `Mλ`; the two are then the same term, so `M` is that very variable and
+its right-hand side is `X₀` itself — which makes the right-hand side of `M`'s equation the variable
+`M` itself, one the system constrains, against hypothesis (1). -/
 theorem pow_subst_eq_of_mem_varFinset {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
@@ -657,7 +657,7 @@ theorem maxpar_pow_subst_le {Γ : XSystem S α ι} {U₀ : SoSys S α} {X₀ : S
 
 end NewSol
 
-/-! ## Lemma 4.18, so far -/
+/-! ## `lem:so_unif`, so far -/
 
 section Main
 
@@ -672,18 +672,18 @@ theorem exists_rank_bound (U : SoSys S α) : ∃ k : ℕ, ∀ p ∈ U.vars, U.ra
     exact Finset.card_filter_le _ _
   omega
 
-/-- **Lemma 4.18.** From a solution `λ` of the system where `X₀` is replaced by `M` — no right-hand
-side being a variable *the system constrains*, and `Mλ` lying outside the images of `N`'s variables
-— the unfolding of the system where `X₀` is replaced by `N`, composed with `λ`, is a solution `λ'`
-of that system. It agrees with `λ` away from the variables the system constrains (d), leaves `Mλ`
-(b) and `Nλ` (c) alone, changes an image only where `Mλ` is inside it, only along the equation
-`Mλ ⋈ Nλ` — which by (b) and (c) is the equation `Mλ' ⋈ Nλ'` — and never asks for more parameters,
-this last point under the other half of hypothesis (2). Conclusion (a) is about domains, which this
-encoding does not track; in its place comes the last conclusion, that the unfolding invents no
-variable — every variable of a new image is one of the old image or of a new right-hand side's
-instance — which is how a caller knows the new recipes are still legal where the old ones were. The
-thesis asks of the right-hand sides that none be a variable at all; that is more than its own
-applications have, a constraint's recipe being allowed to be a bare parameter, and more than the
+/-- **`lem:so_unif`.** From a solution `λ` of the system where `X₀` is replaced by `M` — no
+right-hand side being a variable *the system constrains*, and `Mλ` lying outside the images of `N`'s
+variables — the unfolding of the system where `X₀` is replaced by `N`, composed with `λ`, is a
+solution `λ'` of that system. It agrees with `λ` away from the variables the system constrains (d),
+leaves `Mλ` (b) and `Nλ` (c) alone, changes an image only where `Mλ` is inside it, only along the
+equation `Mλ ⋈ Nλ` — which by (b) and (c) is the equation `Mλ' ⋈ Nλ'` — and never asks for more
+parameters, this last point under the other half of hypothesis (2). Conclusion (a) is about domains,
+which this encoding does not track; in its place comes the last conclusion, that the unfolding
+invents no variable — every variable of a new image is one of the old image or of a new right-hand
+side's instance — which is how a caller knows the new recipes are still legal where the old ones
+were. The thesis asks of the right-hand sides that none be a variable at all; that is more than its
+own applications have, a constraint's recipe being allowed to be a bare parameter, and more than the
 proof uses — what it needs is that a right-hand side which is a variable is not one of the variables
 the system constrains. -/
 theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
@@ -740,18 +740,18 @@ end Main
 
 end SoSys
 
-/-! ## Hypothesis (2) of Lemma 4.18, read off the pre-order
+/-! ## Hypothesis (2) of `lem:so_unif`, read off the pre-order
 
 The lemma's last paragraph: when `N ⪯ M` and `M` is not a variable of `N`, hypothesis (2) holds for
-*every* well-formed solution. Its `maxpar` half is Lemma 4.17(3) (`XPrec.subst`); this section
-proves the other half, which is Lemma 4.17(5). -/
+*every* well-formed solution. Its `maxpar` half is `lem:ordering`(3) (`XPrec.subst`); this section
+proves the other half, which is `lem:ordering`(5). -/
 
 section Prec
 
 variable [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι} {σ : Subst S α α}
 
-/-- **Lemma 4.17(5), the direction the completeness proof uses**: when `M₁ ⪯ M₂` and `M₂` is not a
-variable of `M₁`, no image of a variable of `M₁` holds `M₂σ`. A variable of `M₁` is either a
+/-- **`lem:ordering`(5), the direction the completeness proof uses**: when `M₁ ⪯ M₂` and `M₂` is not
+a variable of `M₁`, no image of a variable of `M₁` holds `M₂σ`. A variable of `M₁` is either a
 parameter — and then its image is itself, so holding `M₂σ` would make `M₂` that parameter, which the
 hypothesis forbids — or one of `M₂`'s, and then its image is a node of `M₂σ`, so holding `M₂σ` would
 make the two equal, hence `M₂` that very variable — or of too small an arity for its image to need

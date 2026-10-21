@@ -3,26 +3,28 @@ import Procedure.Arity
 import Procedure.Decomp
 
 /-!
-# The main rules (§4.1.2, Table 4.2)
+# The main rules (§4.1.2, `tab:proc_rules2`)
 
-The four rules of Table 4.1 (`Extended.lean`) *pre-resolve* a system; the six rules of Table 4.2
-are "le coeur de l'algorithme": `Narrowing` and `Constrain` guess the reductions and solve the
-equations by unification, `Context-1` and `Context-2` account for the reductions happening inside
-a context of known terms, and `Relate` and `Discard` collect the visible equalities between them.
+The four rules of `tab:proc_rules1` (`Extended.lean`) *pre-resolve* a system; the six rules of
+`tab:proc_rules2` are "le coeur de l'algorithme": `Narrowing` and `Constrain` guess the reductions
+and solve the equations by unification, `Context-1` and `Context-2` account for the reductions
+happening inside a context of known terms, and `Relate` and `Discard` collect the visible equalities
+between them.
 
 This file carries all six, with their soundness. The two `Context` rules rest on the decompositions
-of a rewrite rule (Definition 4.5, `Procedure/Decomp.lean`); Lemma 4.6, which says that every way of
-cutting a rule's left-hand side out of a public context comes from a decomposition, is not needed to
+of a rewrite rule (`def:decomp`, `Procedure/Decomp.lean`); `lem:decomp`, which says that every way
+of cutting a rule's left-hand side out of a public context comes from a decomposition, is not needed
+to
 *state* them and belongs to §4.4's completeness.
 
 ## How soundness splits
 
-Proposition 4.12 proves soundness in two groups. `Project`, `Imitate`, `Coalesce`, `Narrowing`
-and `Constrain` are *locally* sound: a weak solution of `Σ'` is one of `Σ`, for the restricted
+`prop:correction` proves soundness in two groups. `Project`, `Imitate`, `Coalesce`, `Narrowing` and
+`Constrain` are *locally* sound: a weak solution of `Σ'` is one of `Σ`, for the restricted
 assignment. For `Relate`, `Discard`, `Context-1` and `Context-2` the thesis says this argument is
 unavailable — "la correction de ces règles ne peut reposer sur la correction locale de `⊨♯` du fait
-des équations ajoutées au système" — and goes through the global invariant of Proposition 4.12
-and Lemma 4.11 instead.
+des équations ajoutées au système" — and goes through the global invariant of `prop:correction` and
+`lem:sol_faibles` instead.
 
 Reading the proof in this encoding sharpens the line. What the last four rules break is the link
 between `θ` and the assignment (`XLinked`), which the equations they add to `Ψ` constrain; the
@@ -35,12 +37,12 @@ them from a satisfied system leaves it satisfied (`XSatBy.erase_middle`).
 
 And `Context-1` is non-local in a way the encoding measures exactly: what saves it is that the rule
 it adds is *redundant* — its own recipe already computes, out of the frame alone, something
-`E`-equal to what it offers — so any deduction that used it can be rewritten without it
-(`XDed.cut`, `XSatBy.erase_middle_cut`). That rewriting only ever gives an `=ᴱ`-equal value, which
-is the weak solutions of Definition 4.9 earning their place a fourth time. The step's own fresh
-constraints are what make the redundancy computation go through, and they are met without the new
-rule because the recipe it offers is too large to sit inside theirs — the thesis' occurs-check on
-`Y_j ∈ var(M')`, here `Decomp.not_mem_subterms_inst` and `XDed.restrict`.
+`E`-equal to what it offers — so any deduction that used it can be rewritten without it (`XDed.cut`,
+`XSatBy.erase_middle_cut`). That rewriting only ever gives an `=ᴱ`-equal value, which is the weak
+solutions of `def:std_deriv` earning their place a fourth time. The step's own fresh constraints are
+what make the redundancy computation go through, and they are met without the new rule because the
+recipe it offers is too large to sit inside theirs — the thesis' occurs-check on `Y_j ∈ var(M')`,
+here `Decomp.not_mem_subterms_inst` and `XDed.restrict`.
 
 ## What the rules need
 
@@ -49,7 +51,7 @@ rule because the recipe it offers is too large to sit inside theirs — the thes
   arguments matched syntactically rather than modulo `E`.
 * Its soundness is the `=ᴱ`-invariance of the weak semantics (`XSatBy.congr_vals`): the
   replacement changes the values only up to `=ᴱ`, because `t₀μ →_R rμ`. This is where the *weak*
-  solutions of Definition 4.9 earn their place a second time — the normalisation conditions of a
+  solutions of `def:std_deriv` earn their place a second time — the normalisation conditions of a
   strict solution are not `=ᴱ`-invariant.
 * `Constrain` and `Narrowing` unify, so they compose the assignment with the unifier, as `Project`
   already did (`XSatBy_substFo`). As there, soundness needs only that `μ` unifies; that it is a
@@ -129,7 +131,7 @@ covered by `erase_middle`. What saves it is that the rule it adds is redundant: 
 computes, out of the frame alone, something `E`-equal to what it offers. The cut rule of `XDed` then
 rewrites any deduction that used it — and the *weak* semantics, which asks for deducibility only up
 to `=ᴱ`, is what makes the rewritten deduction good enough. This is the weak solutions of
-Definition 4.9 earning their place a fourth time.
+`def:std_deriv` earning their place a fourth time.
 -/
 
 /-- One item's condition, with a redundant fact dropped. -/
@@ -179,9 +181,9 @@ end Surgery
 
 /-! ## Weak solutions read the values only up to `=ᴱ`
 
-Definition 4.9 asks its equalities modulo `E`, its deducibility modulo `E`, and nothing at all of
-the normalisation conditions. The semantics of a *weak* solution therefore does not distinguish
-two systems whose values are `=ᴱ`-equal one by one — which is what `Narrowing` needs, its
+`def:std_deriv` asks its equalities modulo `E`, its deducibility modulo `E`, and nothing at all of
+the normalisation conditions. The semantics of a *weak* solution therefore does not distinguish two
+systems whose values are `=ᴱ`-equal one by one — which is what `Narrowing` needs, its
 replacement changing the values by exactly that much. -/
 
 section CongrVals
@@ -572,8 +574,8 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 abbrev xFactsSyn (Γ : XSystem S α ι) : Set (XFact S α ι) :=
   xFactsC Term.idSubst (dsubstVars S α ι) Γ
 
-/-- **The six main rules of Table 4.2.** `Context-1` and `Context-2` read a decomposition of a
-rewrite rule's left-hand side (Definition 4.5, Lemma 4.6), which `Procedure/Decomp.lean`
+/-- **The six main rules of `tab:proc_rules2`.** `Context-1` and `Context-2` read a decomposition of
+a rewrite rule's left-hand side (`def:decomp`, `lem:decomp`), which `Procedure/Decomp.lean`
 supplies. -/
 inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | /-- **Narrowing**: guess a reduction inside the known terms and the constraints. The rule
@@ -583,7 +585,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     Two of §4.1's conventions are premises here, as they are on `Project` and the `Context` rules:
     the rewrite rule's own variables are fresh for the system, and the unifier creates no
     variables — its support *and* its images staying inside the two terms it unifies.
-    Corollary 4.27 needs both. -/
+    `cor:appl_narrowing` needs both. -/
     narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
@@ -634,7 +636,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     Two of §4.1's conventions are premises here, as they are on `Project`: the rewrite rule's own
     variables are fresh for the system — the thesis' "fresh rule drawn from `R`" — and the
     unifier creates no variables, its support *and* its images staying inside the
-    terms it unifies. §4.3.5 needs both (Corollary 4.26). -/
+    terms it unifies. §4.3.5 needs both (`cor:appl_context`). -/
     context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
@@ -716,10 +718,11 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
   | /-- **Discard**: a rule of `Φ` whose value is already deducible by a smaller recipe is
     replaced by the equation between the two recipes. The replacing recipe deduces the value from
     the system **without** that rule — the thesis' `Φ ⊎ {M ▷ t}`, which reads on the list as the
-    system with the item removed. Deducing it *with* the rule would make the step lose a fact of
-    `Φ` for nothing (`N = M` would fire the rule vacuously), which soundness does not notice but
-    Lemma 4.21 does. The other premise, the thesis' `N ⪯ M`, is what Proposition 4.29 needs of the
-    equation the rule creates; it is independent of the positional legality `hN`, which is about
+    system with the item removed. Deducing it *with* the rule would make the step lose a fact of `Φ`
+    for nothing (`N = M` would fire the rule vacuously), which soundness does not notice but
+    `lem:inv_deduc_local` does. The other premise, the thesis' `N ⪯ M`, is what
+    `prop:total_strat_equations` needs of the equation the rule creates; it is independent of the
+    positional legality `hN`, which is about
     *which* variables `N` may use where `⪯` is about their levels. -/
     discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
       (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
@@ -730,8 +733,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
 /-- **The `Context-1` rule read as a relation of its own**, its premises bundled, for the same
 reason `XNarrowStep` and `XContext₂Step` are: a hypothesis `XMainStep R Γ Γ'` cannot be taken apart
 without answering for the other five rules. `Context-1` is the half of §4.1's `Context` that **adds
-an environment rule**, so the phase it opens is the one that needs Proposition 4.28 in its excused
-form and the frame with that rule's recipe kept out of the cut. -/
+an environment rule**, so the phase it opens is the one that needs `prop:total_strat_regles` in its
+excused form and the frame with that rule's recipe kept out of the cut. -/
 inductive XContext₁Step (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | /-- `XMainStep.context₁`'s premises, named: the rule of `R` and a proper decomposition of its
     left-hand side, the recipes the holes take, the fresh family the block binds, the unifier, and
@@ -787,7 +790,7 @@ theorem XContext₁Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
 /-- **The `Context-2` rule read as a relation of its own**, its premises bundled, for the same
 reason `XNarrowStep` is: a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without answering for
 the other five rules, and the invariant this one keeps is read off its data. `Context-2` is the half
-of §4.1's `Context` that adds **no** environment rule, so Proposition 4.28 survives it
+of §4.1's `Context` that adds **no** environment rule, so `prop:total_strat_regles` survives it
 (`xTotStratSys_context₂`) and the phase it opens needs nothing of §4.3 that the other branches do
 not. -/
 inductive XContext₂Step (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
@@ -991,7 +994,7 @@ theorem XContext₂Prem.toStep {R : Rules S α} {Γ₁ Γ₂ : XSystem S α ι} 
 /-- **The `Narrowing` rule read as a relation of its own**, its premises bundled. `XMainStep`'s
 constructor carries all of them, but a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without
 answering for the other five rules; so the statements that need the rule's data — the invariant it
-keeps and Corollary 4.27 — are stated of this. -/
+keeps and `cor:appl_narrowing` — are stated of this. -/
 inductive XNarrowStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | /-- `XMainStep.narrowing`'s premises, named: the rule of `R`, the elementary replacement the
     step fires at, the unifier with its support and records, and the two conditions that put the
@@ -1149,7 +1152,7 @@ theorem constrain_sound {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val 
 /-- **Relate is sound**, as far as the assignment is concerned: the three items it appends are a
 constraint, an equation and a normalisation condition, which offer no environment rule and publish
 no parameter. What the rule *does* change is the link between `θ` and the assignment, which its
-equation constrains — and that is what Proposition 4.12's global invariant is for. -/
+equation constrains — and that is what `prop:correction`'s global invariant is for. -/
 theorem relate_sound {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
     {t₀ : Val S α ι τ}
     (h : XSatBy E R weak rc lv
@@ -1317,7 +1320,7 @@ The rules that unify apply `μ` to the whole system, and the thesis has them rec
 `σ`. The soundness proofs above do without: they compose the assignment with `μ` instead, which is
 why they conclude for `compFo μ lv` where the thesis concludes for the very same `λ`. The records
 are what close that gap — a record `x ↦ xμ` says exactly that the assignment is `=ᴱ`-unchanged by
-`μ` — and **Proposition 4.12 needs them**: its invariant is stated against the *fixed* initial
+`μ` — and **`prop:correction` needs them**: its invariant is stated against the *fixed* initial
 frame `Φ₀λ`, so an argument that changes `λ` along the derivation does not fit it.
 
 Recording `μ` needs its support, which for a most general unifier is finite by construction; here
@@ -1344,7 +1347,7 @@ theorem eqv_compFo_of_records {Θ : XSystem S α ι}
     exact Val.Eqv.refl _
 
 /-- **Project, with the records**: the assignment itself is a weak solution of the system the rule
-started from, as Proposition 4.12 needs. -/
+started from, as `prop:correction` needs. -/
 theorem project_sound_records {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {t v : Val S α ι τ} {M : Term S α τ}
     (hrule : XRule (Γ₁ ++ XItem.solSo X M :: Γ₂) M t)

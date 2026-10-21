@@ -14,23 +14,22 @@ test appended that does not solve the second with the test appended
 
 The refutations share their first step, which is the soundness of the procedure read at the tool's
 leaf: the canonical solution of the tested system is a solution of the leaf's strip
-(`canonSol_spec`, the appended equations costing nothing), hence of the leaf
-(`xSatBy_of_xCore`), hence — by Proposition 4.12's invariant carried along the derivation
-(`XReach.sound`) — of the encoding of the first system, and so, read at the constraints' own names,
-a chapter-3 solution of it (`sol_csRead_canonSol`). For the first refutation that solution is the
-witness as it stands. For the others the witness re-points the test pair to the two sides of the
-failing equation: they compute the same value in the first system's frame, because every equation a
-derivation collects is `Φ₀`-correct (`XReach.phiOk`, read at the canonical solution patched to the
-renamed binders), and different values in the second's, which is what the test said.
+(`canonSol_spec`, the appended equations costing nothing), hence of the leaf (`xSatBy_of_xCore`),
+hence — by `prop:correction`'s invariant carried along the derivation (`XReach.sound`) — of the
+encoding of the first system, and so, read at the constraints' own names, a chapter-3 solution of it
+(`sol_csRead_canonSol`). For the first refutation that solution is the witness as it stands. For the
+others the witness re-points the test pair to the two sides of the failing equation: they compute
+the same value in the first system's frame, because every equation a derivation collects is
+`Φ₀`-correct (`XReach.phiOk`, read at the canonical solution patched to the renamed binders), and
+different values in the second's, which is what the test said.
 
-A **pending** equation is not an equation of the leaf but of the pruned twin of a phase from a
-node above the leaf (`PendTwin`, `Compute/Leaves.lean`), so its `Φ₀`-correctness is read at the
-twin: the leaf's canonical solution is a weak solution of that node (`xStdStar_sound`), hence — the
-records the twin has and the node has not given the values they record — of the twin
-(`exists_weak_of_subN`, `Procedure/Twin.lean`), where Proposition 4.12 applies. The twin's own
-records bind variables fresh for the node, minted by the supply, which at the tool's supply lie
-above every variable of the input (`minted_not_mem_encoded`), so the first system's frame does not
-see the change.
+A **pending** equation is not an equation of the leaf but of the pruned twin of a phase from a node
+above the leaf (`PendTwin`, `Compute/Leaves.lean`), so its `Φ₀`-correctness is read at the twin: the
+leaf's canonical solution is a weak solution of that node (`xStdStar_sound`), hence — the records
+the twin has and the node has not given the values they record — of the twin (`exists_weak_of_subN`,
+`Procedure/Twin.lean`), where `prop:correction` applies. The twin's own records bind variables fresh
+for the node, minted by the supply, which at the tool's supply lie above every variable of the input
+(`minted_not_mem_encoded`), so the first system's frame does not see the change.
 -/
 
 namespace Tool
@@ -407,10 +406,10 @@ theorem ncard_xLvSt_canonSol_le [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
       (Set.biUnion_subset_biUnion_left (xSolVals_leafSys_subset hPeqn) hq))
     (xStSys_finite Λ default)
 
-/-- **It is a weak solution of the first system**, read at that system's own names: Proposition
-4.12 carries it back along the derivation (`XReach.sound`) and the encoding's reflection reads it at
-chapter 3's second-order names (`xSatBy_ofCSystem_of_W`). This is `prop:resume`(2)'s first bullet,
-`θ,λ₁ ⊨♯ Σ₁`, at the leaf the equivalence search reaches. -/
+/-- **It is a weak solution of the first system**, read at that system's own names:
+`prop:correction` carries it back along the derivation (`XReach.sound`) and the encoding's
+reflection reads it at chapter 3's second-order names (`xSatBy_ofCSystem_of_W`). This is
+`prop:resume`(2)'s first bullet, `θ,λ₁ ⊨♯ Σ₁`, at the leaf the equivalence search reaches. -/
 theorem xSatBy_csRead_canonSol (hwf : sysWFTest Γ₀ = true)
     (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
@@ -1358,8 +1357,8 @@ theorem exists_small_sol_alternative_of_includeTest {R₀ : List (Rule sig var)}
 failure of the test — gives the witness. The test is complete (`sol_of_includeTest`: a positive
 answer means the solutions really are included), so a `θ` solving the first system with the test
 appended and not the second makes the test answer `false`, and the lemma above hands back the
-witness. The hypotheses beyond the chapter's on `ℛ` are its own: the second system **positive**,
-and the two systems of the same shape. -/
+witness. The hypotheses beyond the chapter's on `ℛ` are its own: the second system **positive**, and
+the two systems of the same shape. -/
 theorem exists_small_sol_alternative_of_not_incl {R₀ : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true}
     {hsub : subtermPropertyTest R₀ = true} (hwf₂ : sysWFTest Γ₂ = true)

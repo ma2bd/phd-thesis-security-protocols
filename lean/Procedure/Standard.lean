@@ -5,13 +5,12 @@ import Procedure.Deduc
 
 A *standard* derivation applies the pre-resolution rules as soon as they apply, so every main rule
 is followed by a maximal run of `Coalesce`, `Imitate` and `Project`. §4.3.5 controls those runs, and
-the first thing it needs is the other half of Lemma 4.15: when a system has **one** term that is not
+the first thing it needs is the other half of `lem:nps`: when a system has **one** term that is not
 pre-resolved, and one constraint asking for it, a pre-resolution step leaves only *strict* subterms
 of it not pre-resolved. Two of the three rules can then apply — `Coalesce` needs two constraints on
 the same term, which the hypothesis forbids — and for `Project` the strictness comes from the
-unifier:
-its support lies in the variables of two terms, *neither of which is a variable*, so its images are
-instances of strict subterms.
+unifier: its support lies in the variables of two terms, *neither of which is a variable*, so its
+images are instances of strict subterms.
 
 This is where the encoding departs from the thesis' order: the statement is §4.3.1's, but its proof
 needs to know that a variable is bound once, which here is well-formedness (§4.3.3) rather than a
@@ -59,7 +58,7 @@ theorem not_mem_subterms_of_isProperSubterm {τ τ' : S.Srt} {a : Term S α τ} 
   have h2 : a.size < b.size := Term.size_lt_of_isProperSubterm h
   omega
 
-/-- **The two comparisons Lemma 4.18 asks of a replacement.** When every variable of the offered
+/-- **The two comparisons `lem:so_unif` asks of a replacement.** When every variable of the offered
 recipe has its image a *proper* subterm of the recipe the step replaces, no image holds that recipe
 — the occurs-check — and the offered recipe, read through the assignment, names a subset of its
 variables, so it needs no parameter the replaced one does not. -/
@@ -131,8 +130,8 @@ theorem ValsInStrict.mono_right {T T' T'' : Set (XVal S α ι)} (h : ValsInStric
   obtain ⟨t, ht, j, hj⟩ := h p hp i
   exact ⟨t, h' ht, j, hj⟩
 
-/-- **A subterm of a strict subterm is a strict subterm**: this is what lets the induction of
-§4.3.5 chain Lemma 4.15's two points, the sharp one at the first step and the loose one after. -/
+/-- **A subterm of a strict subterm is a strict subterm**: this is what lets the induction of §4.3.5
+chain `lem:nps`'s two points, the sharp one at the first step and the loose one after. -/
 theorem ValsIn.trans_strict {T T' T'' : Set (XVal S α ι)} (h : ValsIn T T')
     (h' : ValsInStrict T' T'') : ValsInStrict T T'' := by
   intro p hp i
@@ -170,7 +169,7 @@ theorem isProperSubterm_subst_of_mem_varFinset {σ : Subst S α α} {p : Sigma �
 
 end Strict
 
-/-! ## Lemma 4.15(ii) -/
+/-! ## `lem:nps`(ii) -/
 
 section Single
 
@@ -189,9 +188,9 @@ theorem not_mem_ded_of_wf {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
       (Γ₃ := B) rfl (XItem.mem_intro_of_bound rfl) (XItem.mem_intro_of_bound rfl)
 
 /-- **The other constraints of such a system are pre-resolved**: under the hypotheses of
-Lemma 4.15(ii), every constraint but the one on `t₀` asks for a variable, and no two of them ask for
-the same one — so what is left when the rule consumes that constraint contributes nothing to
-`nps`. -/
+`lem:nps`(ii), every constraint but the one on `t₀` asks for a variable, and no two of them ask for
+the same one — so what is left when the rule consumes that constraint contributes nothing to `nps`.
+-/
 theorem xNps_eq_empty_of_single {τ₀ : S.Srt} {X : α τ₀} {t₀ : Val S α ι τ₀}
     {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hsingle : ∀ p ∈ xNps (Γ₁ ++ XItem.ded X t₀ :: Γ₂), p = (⟨τ₀, t₀⟩ : XVal S α ι))
@@ -210,9 +209,9 @@ theorem xNps_eq_empty_of_single {τ₀ : S.Srt} {X : α τ₀} {t₀ : Val S α 
   · exact not_mem_ded_of_wf hwf (hone Y (hsub _ _ _ hmem) ▸ hmem)
   · exact not_mem_ded_of_wf hwf (hone Y (hsub _ _ _ hY) ▸ hY)
 
-/-- **Lemma 4.15(ii) for `Imitate`**: the rule leaves the term's arguments, which are strict
-subterms of it, and the constraints it keeps are pre-resolved (`xNps_eq_empty_of_single`), so they
-leave nothing. The first-order substitution is the identity — `Imitate` unifies nothing. -/
+/-- **`lem:nps`(ii) for `Imitate`**: the rule leaves the term's arguments, which are strict subterms
+of it, and the constraints it keeps are pre-resolved (`xNps_eq_empty_of_single`), so they leave
+nothing. The first-order substitution is the identity — `Imitate` unifies nothing. -/
 theorem xNps_strict_imitate {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {Δ₁ Δ₂ : XSystem S α ι}
     {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
     {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
@@ -280,7 +279,7 @@ theorem xNps_strict_imitate {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {Δ₁ Δ
   rw [isubst_diag_id, hv]
   exact IsProperSubterm.direct hf (fun l => ts l i) k
 
-/-- **Lemma 4.15(ii) for `Project`**: the rule leaves the images of its unifier, whose support lies
+/-- **`lem:nps`(ii) for `Project`**: the rule leaves the images of its unifier, whose support lies
 in the variables of the two terms it unifies — and neither is a variable, the constraint's value
 being the one term not pre-resolved and the rule's value being no variable either (property (a)), so
 each image is a *strict* subterm of the instance. -/
@@ -364,9 +363,9 @@ theorem xNps_strict_project {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {Δ₁ Δ
       rw [hv, isubst_diag_apply]
       exact isProperSubterm_subst_of_mem_varFinset (fun y => by simp) (Finset.mem_coe.mp hj)
 
-/-- **Lemma 4.15(ii)**: when a single value of the system is not pre-resolved, and a single
-constraint asks for it, a pre-resolution step leaves only *strict* subterms of it, instantiated,
-not pre-resolved. `Coalesce` cannot apply — it asks for two constraints on the same term — `Imitate`
+/-- **`lem:nps`(ii)**: when a single value of the system is not pre-resolved, and a single
+constraint asks for it, a pre-resolution step leaves only *strict* subterms of it, instantiated, not
+pre-resolved. `Coalesce` cannot apply — it asks for two constraints on the same term — `Imitate`
 leaves the arguments of the term, and `Project` the images of a unifier whose support lies in the
 variables of two terms, neither of which is a variable. -/
 theorem xNps_strict_of_single {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} (hwf : XSysWF Γ)
@@ -432,8 +431,8 @@ theorem valImg_comp (μ μ' : Subst S α α) (T : Set (XVal S α ι)) :
 
 variable [Kinds S] [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
 
-/-- **Lemma 4.15(i), as one statement**: a pre-resolution step leaves not pre-resolved only
-instances of what was not pre-resolved before. -/
+/-- **`lem:nps`(i), as one statement**: a pre-resolution step leaves not pre-resolved only instances
+of what was not pre-resolved before. -/
 theorem xNps_of_pre (h : XStep Γ (some Γ')) :
     ∃ μ : Subst S α α, ValsIn (xNps Γ') (valImg μ (xNps Γ)) := by
   cases h with
@@ -464,13 +463,13 @@ inductive XPrePlus : XSystem S α ι → XSystem S α ι → Prop
 
 /-! ### The priority rules, `Discard` included
 
-§4.4 reads the priority rules of a standard derivation as Table 4.1's **and** `Discard`, and
+§4.4 reads the priority rules of a standard derivation as `tab:proc_rules1`'s **and** `Discard`, and
 §4.4 needs that: saturation for them is what gives `lem:comp_prio` its property (a), that no
 published rule asks for a bare variable. So the run that follows a main rule is a run of these four.
 -/
 
 /-- **A step of the priority phase**: a pre-resolution rule, or `Discard`. §4.4's priority order
-puts Table 4.1's four and `Discard` above the five main rules, and the section needs that:
+puts `tab:proc_rules1`'s four and `Discard` above the five main rules, and the section needs that:
 saturation for them is what gives `lem:comp_prio` its property (a). -/
 inductive XPrioStep : XSystem S α ι → XSystem S α ι → Prop
   | /-- A pre-resolution rule. -/
@@ -513,10 +512,10 @@ theorem XPrioStar.toTransStar {R : Rules S α} {Γ Θ : XSystem S α ι} (h : XP
     · exact ih.tail (.main hmain)
 
 /-- **A `Discard` step on its own.** The thesis' phase runs the pre-resolution rules to saturation
-and *then* `Discard` ("et enfin le lemme~\ref{lem:comp_discard}"), which is also why Corollaries
-4.25 to 4.27 are stated for runs of the three: `Discard` removes a rule, so the transfer those
-corollaries rest on — every rule of the new system is an image of an old one — is not available
-across it. -/
+and *then* `Discard` ("et enfin le lemme~\ref{lem:comp_discard}"), which is also why
+`cor:appl_relate` to `cor:appl_narrowing` are stated for runs of the three: `Discard` removes a
+rule, so the transfer those corollaries rest on — every rule of the new system is an image of an old
+one — is not available across it. -/
 inductive XDiscardStep : XSystem S α ι → XSystem S α ι → Prop
   | /-- A rule of `Φ` whose value the rest of the system already derives, by a recipe no larger
     than its own, is replaced by the equation between the two recipes. The recipe is **guessed**,
@@ -773,7 +772,7 @@ theorem XPrePlus.toTransStar {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XP
 
 end Runs
 
-/-! ## Corollary 4.25: the run that follows `Relate` -/
+/-! ## `cor:appl_relate`: the run that follows `Relate` -/
 
 section AfterRelate
 
@@ -832,9 +831,9 @@ theorem valsIn_xNps_insert {Δ : XSystem S α ι} {T : Set (XVal S α ι)}
 
 /-- **What a `Relate` step leaves**: exactly one value not pre-resolved — the one it published —
 with exactly one constraint asking for it, and the same environment rules as before. These are the
-three hypotheses Lemma 4.15(ii) reads, and `lem:comp_prio`'s property (a) is what makes the first
-two true: the published value is no variable, so no constraint of the pre-resolved system already
-asks for it. -/
+three hypotheses `lem:nps`(ii) reads, and `lem:comp_prio`'s property (a) is what makes the first two
+true: the published value is no variable, so no constraint of the pre-resolved system already asks
+for it. -/
 theorem single_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
     (hdec : Γ = Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
     (hpre : XPreResolved Δ) (ht₀ : XRule Δ M₀ t₀)
@@ -925,12 +924,11 @@ theorem single_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ�
 
 variable [Kinds S]
 
-/-- **Corollary 4.25 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ▷ t₀` of a
-pre-resolved system whose rules all have non-variable values, the pre-resolution rules that follow
-leave only *strict* subterms of `t₀`, instantiated, not pre-resolved. The first step is Lemma
-4.15(ii) — the system has exactly one term not pre-resolved, the one `Relate` published, and one
-constraint asking for it — and the rest is Lemma 4.15(i), a subterm of a strict subterm being a
-strict subterm. -/
+/-- **`cor:appl_relate`**: after a `Relate` step on a rule `M₀ ▷ t₀` of a pre-resolved system whose
+rules all have non-variable values, the pre-resolution rules that follow leave only *strict*
+subterms of `t₀`, instantiated, not pre-resolved. The first step is `lem:nps`(ii) — the system has
+exactly one term not pre-resolved, the one `Relate` published, and one constraint asking for it —
+and the rest is `lem:nps`(i), a subterm of a strict subterm being a strict subterm. -/
 theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
     (hwf : XSysWF (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
     (hpre : XPreResolved Δ) (ht₀ : XRule Δ M₀ t₀)
@@ -939,7 +937,7 @@ theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S �
     (hder : XPrePlus (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Γ') :
     ∃ μ : Subst S α α, ValsInStrict (xNps Γ') (valImg μ {(⟨τ₀, t₀⟩ : XVal S α ι)}) := by
   obtain ⟨hsingle, hone, hΦ'⟩ := single_of_relate (X₀ := X₀) (M₀ := M₀) rfl hpre ht₀ hΦ
-  -- the first step is Lemma 4.15(ii), the rest Lemma 4.15(i)
+  -- the first step is `lem:nps`(ii), the rest `lem:nps`(i)
   induction hder with
   | single hstep => exact xNps_strict_of_single hwf hsingle hone hΦ' hstep
   | tail _ hstep ih =>
@@ -955,7 +953,7 @@ section Semantic
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-- **The semantic reading of Corollary 4.25**: what the run leaves not pre-resolved is, under an
+/-- **The semantic reading of `cor:appl_relate`**: what the run leaves not pre-resolved is, under an
 assignment that absorbs the records, a *strict* subterm of the value the `Relate` step published.
 This is the form the progression lemma uses it in — it is what confines the pre-resolution rules
 that follow a `Relate` step to the subterms of one value, and so makes `Coalesce`'s semantic
@@ -989,7 +987,7 @@ theorem isProperSubterm_of_valsInStrict {T : Set (XVal S α ι)} {μ : Subst S �
 
 end Semantic
 
-/-! ## Corollary 4.26: the run that follows a `Context` rule -/
+/-! ## `cor:appl_context`: the run that follows a `Context` rule -/
 
 section AfterContext
 
@@ -1095,7 +1093,7 @@ theorem valsIn_xNps_context (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α 
     exact (hins.subst μ) _ (mem_valImg hq) i
   · exact valsIn_varImg_context d hunif hxs _ hcase i
 
-/-- **Corollary 4.26's first conclusion**: and the pre-resolution rules that follow keep it so,
+/-- **`cor:appl_context`'s first conclusion**: and the pre-resolution rules that follow keep it so,
 since each of them leaves not pre-resolved only instances of what was not pre-resolved before. -/
 theorem xNps_of_context (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Δ : XSystem S α ι}
@@ -1123,7 +1121,7 @@ end AfterContext
 
 /-! ## Normality under the assignment
 
-Proposition 4.16 says that everything the system leaves not pre-resolved, and everything its records
+`prop:inv_calN` says that everything the system leaves not pre-resolved, and everything its records
 bind, is a subterm of a term of `𝒩`. A solution makes `𝒩`'s terms `R`-reduced, so it makes all of
 those reduced too — which is the observation `lem:comp_coalesce`'s proof opens with, and what lets
 the progression lemma read `Rfun` at reduced values only.
@@ -1140,10 +1138,10 @@ theorem normal_of_mem_norm (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {t : 
   obtain ⟨pre, -, hok⟩ := XRunsFrom.exists_ok_of_mem hsat _ hit
   exact hok i
 
-/-- **And so is every term a record binds**, which is Proposition 4.16 read under the assignment:
-the records of `σ` are subterms of the normalised terms, and a subterm of a normal term is normal.
-The indices are where the encoding asks a shade more than the thesis — `st(𝒩)` is a set of *terms*,
-so the invariant relates a component of a value to a component of *another*, and the two have to be
+/-- **And so is every term a record binds**, which is `prop:inv_calN` read under the assignment: the
+records of `σ` are subterms of the normalised terms, and a subterm of a normal term is normal. The
+indices are where the encoding asks a shade more than the thesis — `st(𝒩)` is a set of *terms*, so
+the invariant relates a component of a value to a component of *another*, and the two have to be
 brought to the same index. `hdiag` is what does it: the normalised values a procedure system carries
 are diagonal, `𝒩` being a set of terms in the first place. -/
 theorem normal_of_mem_solFo (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ)
@@ -1156,9 +1154,9 @@ theorem normal_of_mem_solFo (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ
     (Term.mem_subterms_subst (fun υ z => lv υ z i) hsub)
 
 /-- **And so is every value the system leaves not pre-resolved**, which is the observation
-`lem:comp_coalesce`'s proof opens with: "`tλ` est bien `R`-réduit du fait que `θ,λ ⊨ Σ` et
-`t ∈ nps(Σ) ⊆ st(𝒩)`". It is why `Coalesce`'s semantic condition asks for nothing about the *rules*:
-the thesis' `Rfun` is read at closed `R`-reduced values only, and the values the rule fires at are
+`lem:comp_coalesce`'s proof opens with: "`tλ` est bien `R`-réduit du fait que `θ,λ ⊨ Σ` et `t ∈
+nps(Σ) ⊆ st(𝒩)`". It is why `Coalesce`'s semantic condition asks for nothing about the *rules*: the
+thesis' `Rfun` is read at closed `R`-reduced values only, and the values the rule fires at are
 reduced for this reason. -/
 theorem normal_of_mem_xNps (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ)
     (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j)

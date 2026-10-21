@@ -4,11 +4,12 @@ import Procedure.Replay
 /-!
 # Carrying a solution across a pruned phase (layer 7's pending equations)
 
-The decision prunes a phase whose pre-resolved end the source subsumes with the renaming taken
-out (`XSubN`), and the pruned end may carry equations the source has not. The inclusion verdict
+The decision prunes a phase whose pre-resolved end the source subsumes with the renaming taken out
+(`XSubN`), and the pruned end may carry equations the source has not. The inclusion verdict
 (`PLAN-TOOL.md`, layer 7, fact 3) keeps those as **pending equations** and tests them at every leaf
-below, so what completeness has to deliver is a solution of Definition 4.3 at the leaf the search
-explores *together with* the pending equations — read as items, with binders fresh for the leaf.
+below, so what completeness has to deliver is a solution of `def:solutions_sce` at the leaf the
+search explores *together with* the pending equations — read as items, with binders fresh for the
+leaf.
 
 This file has the transport that needs: the congruence `⋈_Ψ` under a renaming (`XEqv.ren`), a
 solution carried to the poorer twin a replay produces (`xSatBy_of_subN_ren`, `rcOk_of_subN_ren`),

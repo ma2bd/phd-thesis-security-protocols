@@ -2,9 +2,9 @@ import Preliminaires.Replacement
 import Preliminaires.Size
 
 /-!
-# The greatest common context of two terms (the core of Lemma 4.6)
+# The greatest common context of two terms (the core of `lem:decomp`)
 
-Chapter 4's Lemma 4.6 says that when a public context over known terms is an instance of the
+Chapter 4's `lem:decomp` says that when a public context over known terms is an instance of the
 left-hand side of a rewrite rule, the matching *factors through a decomposition* of that left-hand
 side. Its proof is a parallel descent of the two terms: go down while the head symbols agree, and
 stop where one side is a variable. What the descent produces is their **greatest common context**,
@@ -19,8 +19,8 @@ The context is a term whose *variables are the pairs of subterms they stand for*
 
 The last point is the thesis' "en regroupant les termes identiques" done by the representation
 rather than by hand. It is also why the decompositions of a rewrite rule are best described this
-way: the lists `l₁,…,lₙ`, `y₁,…,y_p`, `z₁,…,z_q` of Definition 4.5 and their pairwise distinctness
-are then not data to carry but readings of the context.
+way: the lists `l₁,…,lₙ`, `y₁,…,y_p`, `z₁,…,z_q` of `def:decomp` and their pairwise distinctness are
+then not data to carry but readings of the context.
 -/
 
 namespace Preliminaires
@@ -221,7 +221,7 @@ theorem Term.size_subst_lt_of_holeIn {γ : S.Srt → Type} {σ : Subst S β γ} 
 holes on the left gives the first term, on the right the second; at every hole one of the two sides
 is a variable — the descent stopped there — and the two sides still agree under the substitutions.
 
-This is the "plus grand contexte commun" of Lemma 4.6's proof. Nothing is assumed of the
+This is the "plus grand contexte commun" of `lem:decomp`'s proof. Nothing is assumed of the
 substitutions: the equation is what forces the head symbols to agree all the way down. -/
 theorem exists_common_ctx {σ θ : Subst S α α} :
     ∀ {τ : S.Srt} (t u : Term S α τ), t.subst σ = u.subst θ →

@@ -3,11 +3,10 @@ import Specification.Semantics
 /-!
 # Projecting and lifting transitions (§3.1.4)
 
-`Transition.map` of `Specification.Semantics` says that a transition survives a projection.
-This file proves the converse, which is the inspection of the rules in the proof of
-Theorem 3.4 (`th:equiv_incl`): a transition of *one component* of a configuration without
-divergence is the projection of a transition of the whole configuration
-(`Transition.of_map`).
+`Transition.map` of `Specification.Semantics` says that a transition survives a projection. This
+file proves the converse, which is the inspection of the rules in the proof of `th:equiv_incl`: a
+transition of *one component* of a configuration without divergence is the projection of a
+transition of the whole configuration (`Transition.of_map`).
 
 Two hypotheses are needed, and both are in the thesis:
 
@@ -285,8 +284,8 @@ theorem Diverges.map {E : Rules S α} {K : PreConfig S α ι} (h : Diverges E K)
   | comm h => simpa [PreConfig.map, Proc.map] using Diverges.comm (h.map hf)
   | test h => simpa [PreConfig.map, Proc.map] using Diverges.test (h.map hf)
 
-/-- The components restrict the same names: the convention of §3.1.4, under which the rule
-(new) of Table 3.2 asks exactly what the rule (new) of Table 3.1 asks of each component. -/
+/-- The components restrict the same names: the convention of §3.1.4, under which the rule (new) of
+`tab:ex_session` asks exactly what the rule (new) of `tab:sem` asks of each component. -/
 def PreConfig.SimpleNames (K : PreConfig S α ι) : Prop := ∀ i j, K.names i = K.names j
 
 /-- **Under the convention of §3.1.4 the rule (new) is always applicable.** With simple names a
@@ -326,10 +325,9 @@ theorem Transition.simpleNames {E : Rules S α} {K K' : PreConfig S α ι}
       rw [show N i = N j from hK i j]
   | _ => exact hK
 
-/-- **Lifting a transition of one component.** If a configuration without divergence steps
-in one component, it steps as a whole, and the step of the component is the projection of
-that step. With `Transition.map` this is the inspection of the rules in the proof of
-Theorem 3.4. -/
+/-- **Lifting a transition of one component.** If a configuration without divergence steps in one
+component, it steps as a whole, and the step of the component is the projection of that step. With
+`Transition.map` this is the inspection of the rules in the proof of `th:equiv_incl`. -/
 theorem Transition.of_map [Nonempty ι'] {E : Rules S α} {K₀ L : PreConfig S α ι'}
     (h : Transition E K₀ L) {K : PreConfig S α ι} {f : ι' → ι} (hK : K₀ = K.map f)
     (hsimple : K.SimpleNames) (hnd : ¬ Diverges E K) :

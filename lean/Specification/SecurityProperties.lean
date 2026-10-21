@@ -4,20 +4,20 @@ import Specification.Safety
 /-!
 # The security properties of §3.2
 
-The properties themselves: simple secrecy (Definition 3.7), resistance to off-line dictionary
-attacks (Definition 3.9) and strong secrecy (Definition 3.10), each stated on a protocol
+The properties themselves: simple secrecy (`def:simple_secrecy`), resistance to off-line dictionary
+attacks (`def:att_dict`) and strong secrecy (`def:strong_secrecy`), each stated on a protocol
 presented as `C[Q]` in the sense of `Specification.Contexts`.
 
-Two of them are *safety* properties, of the shape "no public context makes the process signal
-on the private constant `bad`"; `signalProcOn_signalOnly` checks that the signal they add
-satisfies condition (*) of Lemma 3.7 — `bad` occurs in it only as the *channel*, its payload
-being the public channel constant — so that `Split.codage_surete` applies to them and turns them
-into the absence of divergence. The other two are stated with respect to an observational
-equivalence, taken as a parameter, as the thesis does ("soit `≅` une équivalence
-observationnelle parmi `≈may`, `≈b`, `≈bf`, `≈diff`").
+Two of them are *safety* properties, of the shape "no public context makes the process signal on the
+private constant `bad`"; `signalProcOn_signalOnly` checks that the signal they add satisfies
+condition (*) of `lem:codage_surete` — `bad` occurs in it only as the *channel*, its payload being
+the public channel constant — so that `Split.codage_surete` applies to them and turns them into the
+absence of divergence. The other two are stated with respect to an observational equivalence, taken
+as a parameter, as the thesis does ("soit `≅` une équivalence observationnelle parmi `≈may`, `≈b`,
+`≈bf`, `≈diff`").
 
-Definition 3.8 (authentication) is not here: it quantifies over monitor processes
-`T_inj` and `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
+`def:auth` (authentication) is not here: it quantifies over monitor processes `T_inj` and
+`T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
 -/
 
 namespace Specification
@@ -40,14 +40,14 @@ def signalProc {bad : S.Op} (h0 : S.arity bad = 0) : Proc S α Unit :=
 def signalChan {bad : S.Op} (h0 : S.arity bad = 0) : Chan S α :=
   ⟨S.resSort bad, constTerm h0 rfl⟩
 
-/-- The signal `bad⟨v⟩`, whose payload is immaterial to the barb: `Emits` looks at the channel
-only. Condition (*) of Lemma 3.7 asks the payload to avoid `bad`, so the properties below emit
+/-- The signal `bad⟨v⟩`, whose payload is immaterial to the barb: `Emits` looks at the channel only.
+Condition (*) of `lem:codage_surete` asks the payload to avoid `bad`, so the properties below emit
 the public channel constant. -/
 def signalProcOn {bad : S.Op} (h0 : S.arity bad = 0) {υ : S.Srt} (v : Val S α Unit υ) :
     Proc S α Unit := .output (fun _ => constTerm h0 rfl) v .nil
 
-/-- Such a signal satisfies condition (*) of Lemma 3.7: `bad` occurs in it only as the channel
-of an emission on `bad`. -/
+/-- Such a signal satisfies condition (*) of `lem:codage_surete`: `bad` occurs in it only as the
+channel of an emission on `bad`. -/
 theorem signalProcOn_signalOnly (D : Split E) {υ : S.Srt} {v : Val S α Unit υ}
     (hv : D.BadFree (v ())) : D.SignalOnly (signalProcOn (α := α) D.bad_arity v) :=
   ⟨Or.inr ⟨rfl, rfl⟩, hv, trivial⟩
@@ -91,12 +91,11 @@ noncomputable def configOf (P : Proc S α Unit) : PreConfig S α Unit :=
 
 /-! ## The properties -/
 
-/-- **Definition 3.7.** The *simple secrecy* of `t` from the point `Q` in `P = C[Q]`: no
+/-- **`def:simple_secrecy`.** The *simple secrecy* of `t` from the point `Q` in `P = C[Q]`: no
 public context makes `C[Q | c(x). if x = t then bad⟨c⟩]` signal on `bad`. The thesis writes the
-signal `bad⟨⟩`; a payload is needed here, and the public channel constant is one that condition
-(*) of Lemma 3.7 accepts. Here `bad` is a
-private free constant and `c` a public one, neither occurring in `P`, and `x` is a variable of
-the sort of `t` that the context binds nowhere. -/
+signal `bad⟨⟩`; a payload is needed here, and the public channel constant is one that condition (*)
+of `lem:codage_surete` accepts. Here `bad` is a private free constant and `c` a public one, neither
+occurring in `P`, and `x` is a variable of the sort of `t` that the context binds nowhere. -/
 def SimpleSecrecy (E : Rules S α) {bad c : S.Op} (hbad : S.arity bad = 0)
     (hc : S.arity c = 0) (C : Ctx S α Unit) (Q : Proc S α Unit) {τ : S.Srt}
     (t : Val S α Unit τ) (x : α τ) : Prop :=
@@ -107,9 +106,9 @@ def SimpleSecrecy (E : Rules S α) {bad c : S.Op} (hbad : S.arity bad = 0)
           .nil))))))
       (signalChan hbad)
 
-/-- **Definition 3.9.** The term `t` is *hidden off-line* from the point `Q` in `P = C[Q]`
-with respect to the equivalence `R`: after the active phase of the protocol, the attacker
-cannot tell the secret `t` from a fresh name. -/
+/-- **`def:att_dict`.** The term `t` is *hidden off-line* from the point `Q` in `P = C[Q]` with
+respect to the equivalence `R`: after the active phase of the protocol, the attacker cannot tell the
+secret `t` from a fresh name. -/
 def HiddenOffline (R : PreConfig S α Unit → PreConfig S α Unit → Prop) {c : S.Op}
     (hc : S.arity c = 0) (C : Ctx S α Unit) (Q : Proc S α Unit) {τ : S.Srt}
     (t : Val S α Unit τ) (x : α τ) : Prop :=
@@ -117,9 +116,9 @@ def HiddenOffline (R : PreConfig S α Unit → PreConfig S α Unit → Prop) {c 
     (configOf (C.fill (.par Q
       (.wait (.new x (.output (fun _ => constTerm hc rfl) (fun _ => .var x) .nil))))))
 
-/-- **Definition 3.10.** The *strong secrecy* of `t` in `P = C[let x = t in Q]` with respect
-to the equivalence `R`: the attacker cannot tell the protocol that uses `t` from the one that
-uses a value it chose itself. -/
+/-- **`def:strong_secrecy`.** The *strong secrecy* of `t` in `P = C[let x = t in Q]` with respect to
+the equivalence `R`: the attacker cannot tell the protocol that uses `t` from the one that uses a
+value it chose itself. -/
 def StrongSecrecy (R : PreConfig S α Unit → PreConfig S α Unit → Prop) {c : S.Op}
     (hc : S.arity c = 0) (C : Ctx S α Unit) (Q : Proc S α Unit) {τ : S.Srt}
     (t : Val S α Unit τ) (x x' : α τ) : Prop :=

@@ -9,8 +9,8 @@ derivation: a main rule on a priority-saturated system, then the priority rules 
 saturated for them again. Its five cases are proved, each at the interface its own argument needs —
 `measT_lt_narrowing` and `measT_lt_constrain` drop the measure outright, and
 `measT_lt_or_subsumes_relate`, `_context₂` and `_context₁` drop it or else hand back a system the
-derivation passes through that the one it started from **subsumes**, which the stopping condition
-of a standard derivation forbids.
+derivation passes through that the one it started from **subsumes**, which the stopping condition of
+a standard derivation forbids.
 
 What is left is the assembly, and this file carries the part of it that is not about one rule: the
 bundle of invariants §4.5 reads the measure under (`XSysOk`), which — unlike `XPhaseOkBut` —
@@ -27,11 +27,11 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 Two of §4.5's inputs are not consequences of the rules, and the thesis does not state them as
 premises either: they are its conventions. The first is that the unifier a step applies is a *most
-general* one, in the only reading that makes `|Σμ|¹_st ≤ |Σ|¹_st` true — Table 4.1
-does not say it, and `Procedure/TermStep.lean` records why the obvious reading is false. The second
-is the rules' premise "fresh rule drawn from `R`": the variables of the rewrite rules are not the
-system's. §4.5 needs that of **every** rule of `R`, not only of the one a step fires at, because
-its sixth component counts a block's offered recipe at a witness variable per hole, over all the
+general* one, in the only reading that makes `|Σμ|¹_st ≤ |Σ|¹_st` true — `tab:proc_rules1` does not
+say it, and `Procedure/TermStep.lean` records why the obvious reading is false. The second is the
+rules' premise "fresh rule drawn from `R`": the variables of the rewrite rules are not the system's.
+§4.5 needs that of **every** rule of `R`, not only of the one a step fires at, because its sixth
+component counts a block's offered recipe at a witness variable per hole, over all the
 decompositions of all the rules; the same goes for the witnesses `Z` themselves.
 
 So both travel as hypotheses of the phase, which is what §4.1 makes them. -/
@@ -1351,13 +1351,12 @@ theorem xTermSide_or_discardStep_of_mainStep (i : ι) (hsubt : SubtermProperty R
   | relate X₀ hrule hX₀ => exact Or.inl (xTermSide_relate_of_rule i X₀ hrule hX₀)
   | discard hded hN hprec => exact Or.inr (.mk hded hN hprec)
 
-/-- **What they owe the *count*, which is less.** `XTermSideW` drops `Context-1`'s two
-unconditional premises about a `Discard` step out of the phase's pre-resolved system, so this is
-the condition §4.6's size bound asks of a `Context` phase (finding 167) where
-`prop:terminaison`(1) asks `XCtxSideOwed`. A phase whose first three components dropped has no such
-`Discard` step to exhibit — clause (3) orders its run only where the rule at the cut is
-discardable — so the difference is not bookkeeping: it is the whole of what an enumerated phase
-cannot supply. -/
+/-- **What they owe the *count*, which is less.** `XTermSideW` drops `Context-1`'s two unconditional
+premises about a `Discard` step out of the phase's pre-resolved system, so this is the condition
+§4.6's size bound asks of a `Context` phase (finding 167) where `prop:terminaison`(1) asks
+`XCtxSideOwed`. A phase whose first three components dropped has no such `Discard` step to exhibit —
+clause (3) orders its run only where the rule at the cut is discardable — so the difference is not
+bookkeeping: it is the whole of what an enumerated phase cannot supply. -/
 def XCtxSideOwedW (R : Rules S α) (i : ι) (Δ Θ Λ₁ Λ : XSystem S α ι) : Prop :=
   XContext₁Step R Δ Θ ∨ XContext₂Step R Δ Θ → XTermSideW R i Δ Θ Λ₁ Λ
 
@@ -1398,11 +1397,11 @@ end PhasePlank
 /-! ## The premise bundle replays under a renaming
 
 `prop:terminaison`'s first clause counts the successors of a system **modulo renaming**, and the
-relation it counts is the phase — so `XTermSide`, the bundle of premises `lem:term_princ` reads,
-has to be equivariant. It is, for a renaming that fixes the rewrite rules' own variables, and the
-fixing is needed in exactly one place per case: the rule the step fires at has to stay a rule of
-`ℛ`. Everything else is carried by the `_ren` lemmas of `Procedure/Rename.lean` — the rules' own
-replays — read at the renamed decomposition and the conjugated unifier.
+relation it counts is the phase — so `XTermSide`, the bundle of premises `lem:term_princ` reads, has
+to be equivariant. It is, for a renaming that fixes the rewrite rules' own variables, and the fixing
+is needed in exactly one place per case: the rule the step fires at has to stay a rule of `ℛ`.
+Everything else is carried by the `_ren` lemmas of `Procedure/Rename.lean` — the rules' own replays
+— read at the renamed decomposition and the conjugated unifier.
 
 The cases are stated one at a time, each taking the rule-membership premise **already renamed**, so
 that the rule set enters only where it has to.
@@ -1828,8 +1827,8 @@ section StClauseEq
 variable [Nonempty ι]
 
 /-- **`lem:term_princ`'s second conclusion** (procedure.tex:6906–6908): once the measure's five
-first components coincide, the size does not rise **at all**. Four of the five are read here
-— the first, the second, the third and the fifth.
+first components coincide, the size does not rise **at all**. Four of the five are read here — the
+first, the second, the third and the fifth.
 
 Two cases are vacuous: `Narrowing` drops the first component strictly and `Constrain` the second, so
 the hypothesis is contradictory there. `Relate` never raises the size anyway. And at the two
@@ -3430,9 +3429,9 @@ system of a standard derivation keeps the reservations (`XPhaseResvd`) — so th
 runs are read along is `XResvd`. -/
 
 /-- **And a pre-resolution step branches finitely up to renaming** — the hypothesis the run cover is
-stated against, discharged. Of Table 4.1's four rules `Fail` produces no system, `Coalesce` and
-`Project` are finite **on the nose** (`finite_coalesce`, `finite_project`: neither invents a name,
-and `Project`'s unifier is determined by its support) and `Imitate` is finite up to renaming
+stated against, discharged. Of `tab:proc_rules1`'s four rules `Fail` produces no system, `Coalesce`
+and `Project` are finite **on the nose** (`finite_coalesce`, `finite_project`: neither invents a
+name, and `Project`'s unifier is determined by its support) and `Imitate` is finite up to renaming
 (`exists_finite_cover_imitate`), its invented family being outside the reservations because the
 system it leaves **keeps** them, which is what the predicate says. -/
 theorem exists_finite_cover_xStep {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1} (i₀ : ι)
@@ -4323,8 +4322,8 @@ theorem exists_finite_cover_of_termPhase_of_cover [Nonempty ι] [∀ τ : S.Srt,
       ∀ Λ, Relation.ReflTransGen (XTermPhase R R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
   exists_finite_cover_of_termPhase (Cst := Cst) i hR hsubt hC V (xTermPhase_bisim hV) hfin Γ
 
-/-- **`prop:terminaison`'s first clause, with everything but the branching discharged**: the
-systems a standard derivation respecting the stopping condition reaches are finitely many **up to
+/-- **`prop:terminaison`'s first clause, with everything but the branching discharged**: the systems
+a standard derivation respecting the stopping condition reaches are finitely many **up to
 renaming**, as soon as a system has finitely many successors up to renaming.
 
 Against `exists_finite_cover_of_termPhase_of_cover` this asks strictly less, and the difference is
@@ -4555,10 +4554,10 @@ theorem exists_finite_cover_of_stdTermPhase_of_branching (i : ι) (hR : R.Finite
     exact ⟨xRen ρ Λ, ⟨xSysOk_ren hinv hokΘ,
       xStdTermPhase_ren hinv (fun p hp => hVfix p (hV hp)) hph⟩, ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
 
-/-- **Proposition 4.57 (`prop:terminaison`) at the procedure's own derivations.** A standard
-derivation whose phases satisfy §4.5's readings and §4.1's two conventions reaches **finitely many
-systems up to renaming**, with the renaming reserving the names §4.1 reserves — and nothing is
-assumed: the branching is the nine rules' covers, assembled.
+/-- **`prop:terminaison` at the procedure's own derivations.** A standard derivation whose phases
+satisfy §4.5's readings and §4.1's two conventions reaches **finitely many systems up to renaming**,
+with the renaming reserving the names §4.1 reserves — and nothing is assumed: the branching is the
+nine rules' covers, assembled.
 
 The thesis proves the two clauses and appeals to König's lemma; here the one induction on the
 measure does both at once (`exists_finite_cover_of_measure`), which is why no compactness argument
@@ -4576,7 +4575,7 @@ theorem exists_finite_cover_stdReach (i : ι) (hR : R.Finite) (hsubt : SubtermPr
       exact ⟨T, hT, fun Λ h => hcov Λ h.2⟩)
     Γ
 
-/-- **Proposition 4.57 at the derivations soundness and completeness speak of.** The systems a
+/-- **`prop:terminaison` at the derivations soundness and completeness speak of.** The systems a
 standard derivation reaches are **finitely many up to a renaming reserving §4.1's names**: the
 opening run of `Discard` has finitely many ends up to renaming
 (`exists_finite_cover_discardStar_resvd`), from each of them the phases reach finitely many
@@ -4617,7 +4616,7 @@ theorem exists_finite_cover_of_stdPhases (i : ι) (hR : R.Finite) (hsubt : Subte
   obtain ⟨Δ₀, hd₀, hchain⟩ := hshape Λ hP
   exact ⟨Δ₀, reflTransGen_resvd_of_discardStar_start hres₀ hd₀, hchain⟩
 
-/-- **Proposition 4.57 at the derivations soundness and completeness speak of**, with what the
+/-- **`prop:terminaison` at the derivations soundness and completeness speak of**, with what the
 derivation owes assumed of it: the two conventions, the two positional conditions, and that no phase
 takes `Discard` as its main rule. -/
 theorem exists_finite_cover_stdStar (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)

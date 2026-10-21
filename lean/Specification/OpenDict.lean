@@ -1,11 +1,11 @@
 import Specification.OpenShape
 
 /-!
-# The off-line dictionary attack: Lemma 3.11 and Proposition 3.6
+# The off-line dictionary attack: `lem:att_dict` and `prop:equiv_att_dict`
 
-`Specification.OpenShape` proves that a divergence of `P* = C[Q | \pwait. new x. c̄⟨diff[t,x]⟩]`
-has to cross a phase change. This file describes what happens *after* that phase change, which is
-what makes Lemma 3.11's shape exact.
+`Specification.OpenShape` proves that a divergence of `P* = C[Q | \pwait. new x. c̄⟨diff[t,x]⟩]` has
+to cross a phase change. This file describes what happens *after* that phase change, which is what
+makes `lem:att_dict`'s shape exact.
 
 Since `C[Q]` has no `\pwait`, the only processes a phase change can promote are the copies — one
 per replication of `C` — of `new x. c̄⟨diff[t,x]⟩`. The configuration that follows therefore has
@@ -18,8 +18,8 @@ consequences:
   is deducible, so it *is* (div-static) on the same two values;
 * the only transitions left are the internal ones and (send) — (recv) needs a reception, and
   (next) needs something waiting;
-* hence the attacker of Lemma 3.9 reduces, in this phase, to a chain of receptions followed by a
-  test: `InputShape`.
+* hence the attacker of `lem:corr_loc` reduces, in this phase, to a chain of receptions followed by
+  a test: `InputShape`.
 -/
 
 namespace Specification
@@ -82,8 +82,8 @@ section Transitions
 
 variable [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
 
-/-- **Definition 3.1's second half for the open semantics**: the names stay restricted, the
-message the attacker sends being built out of what it knows. -/
+/-- **`def:config`'s second half for the open semantics**: the names stay restricted, the message
+the attacker sends being built out of what it knows. -/
 theorem OpenTransition.namesIn {I I' : ExtConfig S α ι}
     (hkn : ∀ k ∈ I.knows, Val.NamesIn I.config.names (Sigma.snd k))
     (hnm : I.config.AllNamesIn) (h : OpenTransition E I I') :
@@ -161,9 +161,9 @@ section Diverges
 
 variable {E : Rules S α}
 
-/-- **An emitting configuration diverges only through (div-static).** (div-recv) needs a
-reception and the two rules of Table 3.3 a reception or a test; (div-send) is left, and its
-channel is deducible, so the two values it exhibits are both deducible. -/
+/-- **An emitting configuration diverges only through (div-static).** (div-recv) needs a reception
+and the two rules of `tab:ex_primitives1` a reception or a test; (div-send) is left, and its channel
+is deducible, so the two values it exhibits are both deducible. -/
 theorem exists_static_of_onlyEmits {I : ExtConfig S α ι} (hI : I.OnlyEmits)
     (h : OpenDiverges E I) :
     ∃ (τ : S.Srt) (u v : Val S α ι τ), Deducible I.knows u ∧ Deducible I.knows v ∧
@@ -186,15 +186,15 @@ end Emits
 /-! ## The attacker after the phase change
 
 `Attacks` of `Specification.OpenSound` is repeated here with the shape `InputShape` in place of
-`AttackerShape`, and Lemma 3.9 with it — but only in the two cases that an emitting configuration
-leaves open, the rule (send) and the divergence (div-static). The proofs of those two cases are
-the ones of `locSound_diverges` and `locSound_step`; the point of repeating them is that the other
-cases, which build the other shapes, cannot occur here. -/
+`AttackerShape`, and `lem:corr_loc` with it — but only in the two cases that an emitting
+configuration leaves open, the rule (send) and the divergence (div-static). The proofs of those two
+cases are the ones of `locSound_diverges` and `locSound_step`; the point of repeating them is that
+the other cases, which build the other shapes, cannot occur here. -/
 
 section Inputs
 
-/-- The shape of the attacker after the phase change: receptions, then a test. This is the
-`\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0` of Lemma 3.11, without the `\pwait`. -/
+/-- The shape of the attacker after the phase change: receptions, then a test. This is the `\pwait.
+c(x₁) … c(xₙ). if u = v then 0 else 0` of `lem:att_dict`, without the `\pwait`. -/
 inductive InputShape : Proc S α ι → Prop
   | /-- The test, from the rule (div-static). -/
     test {τ : S.Srt} (u v : Val S α ι τ) : InputShape (.ite u v .nil .nil)
@@ -202,7 +202,7 @@ inductive InputShape : Proc S α ι → Prop
     inp {τ υ : S.Srt} (u : Val S α ι τ) (y : α υ) {P : Proc S α ι} :
       InputShape P → InputShape (.input u y P)
 
-/-- The same with at least one reception, which is Lemma 3.11's `n ≥ 1`. -/
+/-- The same with at least one reception, which is `lem:att_dict`'s `n ≥ 1`. -/
 inductive InputShape1 : Proc S α ι → Prop
   | inp {τ υ : S.Srt} (u : Val S α ι τ) (y : α υ) {P : Proc S α ι} :
       InputShape P → InputShape1 (.input u y P)
@@ -211,7 +211,7 @@ theorem InputShape1.toInputShape {P : Proc S α ι} (h : InputShape1 P) : InputS
   cases h with
   | inp u y h => exact .inp u y h
 
-/-- **The shape of Lemma 3.11**: emissions and receptions, then a single `\pwait`, then
+/-- **The shape of `lem:att_dict`**: emissions and receptions, then a single `\pwait`, then
 receptions and a test — `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` with `C_L` built from
 the instructions `u(x)` and `ū⟨v⟩` alone. -/
 inductive WaitShape : Proc S α ι → Prop
@@ -228,17 +228,17 @@ section Shapes
 
 variable [DecidableEq (Sigma α)] [DecidableEq S.Op]
 
-/-- The closure properties Lemma 3.9's construction needs of a shape, one per prefix it can add.
-A shape may depend on the history and on its domain, because Proposition 3.6's does: its test
-replaces exactly the values published *since* the phase change by fresh constants, and what tells
-those apart from the values known before is that the others are diagonal. -/
+/-- The closure properties `lem:corr_loc`'s construction needs of a shape, one per prefix it can
+add. A shape may depend on the history and on its domain, because `prop:equiv_att_dict`'s does: its
+test replaces exactly the values published *since* the phase change by fresh constants, and what
+tells those apart from the values known before is that the others are diagonal. -/
 structure ShapeSpec {Ω : Type}
     (Sh Sh1 : Ω → (∀ τ : S.Srt, α τ → Val S α ι τ) → Finset (Sigma α) →
       Proc S α Unit → Prop)
     (ShW : Ω → (∀ τ : S.Srt, α τ → Val S α ι τ) → Finset (Sigma α) → Finset S.Op →
       Proc S α Unit → Prop) : Prop where
   /-- A reception, in the emitting phase. The variable it binds is not bound again inside, which is
-  what Proposition 3.6 needs to follow the values through the substitutions of the run. -/
+  what `prop:equiv_att_dict` needs to follow the values through the substitutions of the run. -/
   inp : ∀ {ω : Ω} {σ σ' : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv Dv' : Finset (Sigma α)}
     {τ υ : S.Srt} {P : Proc S α Unit} (u : Val S α Unit τ) (y : α υ), Dv ⊆ Dv' →
     (∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) → (⟨υ, y⟩ : Sigma α) ∉ P.boundVars →
@@ -253,8 +253,8 @@ structure ShapeSpec {Ω : Type}
   wait : ∀ {ω : Ω} {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
     {F : Finset S.Op} {P : Proc S α Unit}, Sh1 ω σ Dv P → ShW ω σ Dv F P.wait
   /-- An emission before it, of a channel and a message the bound covers: a constant outside the
-  bound is then fresh for every emission the attacker makes, which is what Proposition 3.6's signal
-  has to be. -/
+  bound is then fresh for every emission the attacker makes, which is what `prop:equiv_att_dict`'s
+  signal has to be. -/
   out : ∀ {ω : Ω} {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
     {F F' : Finset S.Op} {τ υ : S.Srt} {P : Proc S α Unit} (u : Val S α Unit τ)
     (v : Val S α Unit υ), F ⊆ F' → termSymbols (u ()) ⊆ F' → termSymbols (v ()) ⊆ F' →
@@ -280,7 +280,7 @@ structure ShapeSpec {Ω : Type}
     (∀ z ∈ Dv', Val.Diag (σ' z.1 z.2)) → (⟨υ, y⟩ : Sigma α) ∉ P.boundVars →
     ShW ω σ' Dv' F P → ShW ω σ Dv F (.input u y P)
 
-/-- The shapes of Lemma 3.11 satisfy it. -/
+/-- The shapes of `lem:att_dict` satisfy it. -/
 theorem shapeSpec_inputShape :
     ShapeSpec (Ω := Unit) (fun _ (_ : ∀ τ : S.Srt, α τ → Val S α ι τ) (_ : Finset (Sigma α)) =>
       InputShape (S := S) (α := α) (ι := Unit)) (fun _ _ _ => InputShape1)
@@ -317,7 +317,7 @@ def AttacksIn (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (
     (Sh : (∀ τ : S.Srt, α τ → Val S α ι τ) → Finset (Sigma α) → Proc S α Unit → Prop) : Prop :=
   ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ Sh σ Dv P
 
-/-- **Lemma 3.9(1) after the phase change**: the divergence is (div-static), so the attacker is
+/-- **`lem:corr_loc`(1) after the phase change**: the divergence is (div-static), so the attacker is
 the test between two terms naming the two deducible values. -/
 theorem locSoundIn_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
     {I : ExtConfig S α ι} (hN : Names σ Dv I.knows) (hOE : I.OnlyEmits)
@@ -349,7 +349,7 @@ theorem locSoundIn_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv 
 
 variable [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **Lemma 3.9(2) after the phase change**: the rule (recv) needs a reception and (next)
+/-- **`lem:corr_loc`(2) after the phase change**: the rule (recv) needs a reception and (next)
 something waiting, so the attacker either does nothing or gains one reception prefix. -/
 theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
     {I I' : ExtConfig S α ι} (hN : Names σ Dv I.knows)
@@ -428,8 +428,8 @@ theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fi
 /-- **The attacker after the phase change is a chain of receptions followed by whatever the base
 case asks for.** What the run gives is a *transport*: any attacker for the end of the run, of the
 shape the base case produces, becomes one for its start. The base case is applied by the caller, so
-that what it writes down may depend on the run — which is what lets Proposition 3.6 take its signal
-fresh for the emissions the prefixes make. -/
+that what it writes down may depend on the run — which is what lets `prop:equiv_att_dict` take its
+signal fresh for the emissions the prefixes make. -/
 theorem attacksIn_of_openTransitions {Ω : Type} {Φ : Ω → PreConfig S α ι → Prop}
     {Sh Sh1 : Ω → (∀ τ : S.Srt, α τ → Val S α ι τ) → Finset (Sigma α) → Proc S α Unit → Prop}
     {ShW : Ω → (∀ τ : S.Srt, α τ → Val S α ι τ) → Finset (Sigma α) → Finset S.Op →
@@ -463,8 +463,8 @@ theorem attacksIn_of_openTransitions {Ω : Type} {Φ : Ω → PreConfig S α ι 
       exact ⟨.input u y P₁, hdata, hSh.inp u y hsub hagree hy hsh₁⟩
 
 /-- **The attacker after the phase change makes at least one reception.** Without one it would be
-testing what it knew before the phase change, and that is diagonal: this is Lemma 3.11's
-`n ≥ 1`. -/
+testing what it knew before the phase change, and that is diagonal: this is `lem:att_dict`'s `n ≥
+1`. -/
 theorem attacksIn1_of_openTransitions [Nonempty ι] {Ω : Type} {Φ : Ω → PreConfig S α ι → Prop}
     {Sh Sh1 : Ω → (∀ τ : S.Srt, α τ → Val S α ι τ) → Finset (Sigma α) → Proc S α Unit → Prop}
     {ShW : Ω → (∀ τ : S.Srt, α τ → Val S α ι τ) → Finset (Sigma α) → Finset S.Op →
@@ -595,8 +595,8 @@ section Invariant
 
 section NoWait
 
-/-- A process in one phase: no `\pwait` at all. This is Definition 3.9's hypothesis on
-`P = C[Q]`. -/
+/-- A process in one phase: no `\pwait` at all. This is `def:att_dict`'s hypothesis on `P = C[Q]`.
+-/
 def Proc.NoWait : Proc S α ι → Prop
   | .nil => True
   | .par P Q => P.NoWait ∧ Q.NoWait
@@ -888,7 +888,7 @@ end Steps
 
 end Invariant
 
-/-! ## Lemma 3.11 -/
+/-! ## `lem:att_dict` -/
 
 section Shape
 
@@ -911,11 +911,11 @@ theorem OpenTransition.next_of_not_waiting_le {I I' : ExtConfig S α ι}
 variable [∀ τ : S.Srt, Infinite (α τ)] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt}
   {x : α τ₀}
 
-/-- **Lemma 3.11 for the open semantics.** Under the invariant of `P*`, the attacker of Lemma 3.9
-has the shape Lemma 3.11 claims. The run splits at its first phase change: before it everything is
-diagonal, so the divergence is still to come and the attacker only collects prefixes; the phase
-change itself puts the attacker behind a `\pwait`; and after it the configuration can only emit,
-so `attacksIn_of_openTransitions` applies. -/
+/-- **`lem:att_dict` for the open semantics.** Under the invariant of `P*`, the attacker of
+`lem:corr_loc` has the shape `lem:att_dict` claims. The run splits at its first phase change: before
+it everything is diagonal, so the divergence is still to come and the attacker only collects
+prefixes; the phase change itself puts the attacker behind a `\pwait`; and after it the
+configuration can only emit, so `attacksIn_of_openTransitions` applies. -/
 theorem exists_waitShape_of_openTransitions {Ω : Type} {Φ : Ω → PreConfig S α Bool → Prop}
     {Sh Sh1 : Ω → (∀ τ : S.Srt, α τ → Val S α Bool τ) → Finset (Sigma α) →
       Proc S α Unit → Prop}
@@ -987,8 +987,8 @@ theorem exists_waitShape_of_openTransitions {Ω : Type} {Φ : Ω → PreConfig S
       rw [heq] at h4
       exact h4
 
-/-- **Lemma 3.11**, from the open semantics: if `ℐ(𝒦(P*))` reaches a divergent configuration then
-a single sequential public closed process of the shape `WaitShape` makes `𝒦(P*)` diverge. -/
+/-- **`lem:att_dict`**, from the open semantics: if `ℐ(𝒦(P*))` reaches a divergent configuration
+then a single sequential public closed process of the shape `WaitShape` makes `𝒦(P*)` diverge. -/
 theorem exists_waitShape_attacker (hpub : Kinds.Pub c) {K : PreConfig S α Bool}
     (hcl : K.AllClosed) (hSI : StarInv hc x (ExtConfig.of K))
     (h : OpenDivergesStar E (ExtConfig.of K)) :
@@ -1008,9 +1008,9 @@ theorem exists_waitShape_attacker (hpub : Kinds.Pub c) {K : PreConfig S α Bool}
     simpa using hfv
   · rwa [Proc.dinst_dsubstVars] at hd
 
-/-- **Lemma 3.11.** Whatever public *closed* configuration `ℒ` makes the double configuration of
-`P*` diverge, a single sequential public closed process of the shape
-`C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` does too. -/
+/-- **`lem:att_dict`.** Whatever public *closed* configuration `ℒ` makes the double configuration of
+`P*` diverge, a single sequential public closed process of the shape `C_L[\pwait. c(x₁) … c(xₙ). if
+u = v then 0 else 0]` does too. -/
 theorem exists_waitShape_attacker_of_divergesStar (hinf : FreeConstsInfinite E)
     (hfreenm : FreeNames E)
     (hpub : Kinds.Pub c) {K : PreConfig S α Bool} (hsimple : K.SimpleNames) (hcl : K.AllClosed)
@@ -1022,7 +1022,7 @@ theorem exists_waitShape_attacker_of_divergesStar (hinf : FreeConstsInfinite E)
     ((divergesStar_iff_openDivergesStar hinf hfreenm hsimple hcl hnm).mp
       ⟨L, hL, hLcl, h⟩)
 
-/-- **Lemma 3.11**, from the hypothesis it is stated with: if *some* public configuration makes
+/-- **`lem:att_dict`**, from the hypothesis it is stated with: if *some* public configuration makes
 the double configuration of `P*` diverge — which is what `fst(P*) ≉diff snd(P*)` says — then a
 single sequential one of the shape `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` does. -/
 theorem exists_waitShape_of_not_noDiv (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
@@ -1050,9 +1050,9 @@ section Star311
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {c : S.Op} {hc : S.arity c = 0}
   {C : Ctx S α Unit} {Q : Proc S α Unit} {τ : S.Srt} {t : Val S α Unit τ} {x : α τ}
 
-/-- **`𝒦(P*)` satisfies the invariant.** This is where Definition 3.9's hypotheses are used: `C`
-and `Q` are in one phase, so the only `\pwait` of `P*` is the one it adds, and `x ∉ var(t)`, so
-what sits behind it is not diagonal. -/
+/-- **`𝒦(P*)` satisfies the invariant.** This is where `def:att_dict`'s hypotheses are used: `C` and
+`Q` are in one phase, so the only `\pwait` of `P*` is the one it adds, and `x ∉ var(t)`, so what
+sits behind it is not diagonal. -/
 theorem starInv_starConfig (hC : C.NoWait) (hQ : Q.NoWait)
     (hx : (⟨τ, x⟩ : Sigma α) ∉ (t ()).varFinset) :
     StarInv hc x (ExtConfig.of (starConfig hc C Q t x)) where
@@ -1063,13 +1063,13 @@ theorem starInv_starConfig (hC : C.NoWait) (hQ : Q.NoWait)
   waiting P hP := absurd hP (by simp [starConfig])
   knows k hk := absurd hk (by simp)
 
-/-- **Lemma 3.11 for Definition 3.9's `P*`.** If the secret `t` is not hidden off-line from the
-point `Q` in `P = C[Q]` with respect to `≈diff`, then some *single sequential* public closed
-process of the shape `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` — emissions and
-receptions, then one `\pwait`, then at least one reception and a test — makes the double
-configuration of `P*` diverge.
+/-- **`lem:att_dict` for `def:att_dict`'s `P*`.** If the secret `t` is not hidden off-line from the
+point `Q` in `P = C[Q]` with respect to `≈diff`, then some *single sequential* public closed process
+of the shape `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` — emissions and receptions, then
+one `\pwait`, then at least one reception and a test — makes the double configuration of `P*`
+diverge.
 
-The hypotheses are Definition 3.9's: `c` is a public constant, `P = C[Q]` is closed and in one
+The hypotheses are `def:att_dict`'s: `c` is a public constant, `P = C[Q]` is closed and in one
 phase, and `x ∉ var(t)`. Two more come from the convention of §3.1.4 that the double configuration
 restricts *simple* names: the two projections of `P*` must mention the same names, which they do as
 soon as the names of the secret occur in the protocol. -/
@@ -1094,26 +1094,24 @@ theorem exists_waitShape_of_not_hiddenOffline [∀ τ' : S.Srt, Infinite (α τ'
 
 end Star311
 
-/-! ## Towards Proposition 3.6
+/-! ## Towards `prop:equiv_att_dict`
 
-Proposition 3.6 says the four equivalences give the same notion of off-line hiding. By
-Theorem 3.4 only `≈may ⊆ ≈diff` is at issue, and the thesis proves it by contraposition: from
-`P₁* ≉diff P₂*`, Lemma 3.11 gives an attacker
-`L = C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]`, and the may-test is `L` with the final
-test replaced by
-`if u = v \pand u' ≠ v' \pthen d̄⟨⟩ \pelse 0`, where `d` is a fresh public constant and
-`(u', v')` is `(u, v)` with the received values replaced by names `y₁ … yₙ` the attacker creates
-itself. On `P₁*` the receptions deliver the secret, the test `u = v` succeeds and `u' ≠ v'` holds
-because the *other* component of Lemma 3.11's divergence is a family of fresh names; on `P₂*` the
-receptions deliver fresh names too, so the two halves of the test say the same thing and it can
-never succeed.
+`prop:equiv_att_dict` says the four equivalences give the same notion of off-line hiding. By
+`th:equiv_incl` only `≈may ⊆ ≈diff` is at issue, and the thesis proves it by contraposition: from
+`P₁* ≉diff P₂*`, `lem:att_dict` gives an attacker `L = C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0
+else 0]`, and the may-test is `L` with the final test replaced by `if u = v \pand u' ≠ v' \pthen
+d̄⟨⟩ \pelse 0`, where `d` is a fresh public constant and `(u', v')` is `(u, v)` with the received
+values replaced by names `y₁ … yₙ` the attacker creates itself. On `P₁*` the receptions deliver the
+secret, the test `u = v` succeeds and `u' ≠ v'` holds because the *other* component of
+`lem:att_dict`'s divergence is a family of fresh names; on `P₂*` the receptions deliver fresh names
+too, so the two halves of the test say the same thing and it can never succeed.
 
 Both halves rest on the same fact about terms, which is what this section proves: a *public* test
-cannot tell one family of fresh names from another. What remains of Proposition 3.6 is the
+cannot tell one family of fresh names from another. What remains of `prop:equiv_att_dict` is the
 bookkeeping around it — exposing the configuration the run of `L | P*` reaches, which needs
-Lemma 3.9's conclusion strengthened from "the run diverges" to "the run reaches a configuration
+`lem:corr_loc`'s conclusion strengthened from "the run diverges" to "the run reaches a configuration
 where the attacker's test is about to fire", and the closing substitution discussed in
-`Specification.OpenShape`, which is what turns `P₁* ≉diff P₂*` into Lemma 3.11's hypothesis. -/
+`Specification.OpenShape`, which is what turns `P₁* ≉diff P₂*` into `lem:att_dict`'s hypothesis. -/
 
 section Prop36
 
@@ -1140,15 +1138,15 @@ theorem notOccursAny_of_pubTerm {g : ∀ f : S.Op, Option (Term S α (S.resSort 
 
 variable [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
 
-/-- **A public test that succeeds on the names a run created succeeds on anything.** Names are
-free in `E`, so replacing them by arbitrary terms preserves `=ᴱ` (chapter 2's
-`conv_replaceConsts`), and a public term has no name of its own for the replacement to disturb.
-This is the whole of Proposition 3.6's equational argument:
+/-- **A public test that succeeds on the names a run created succeeds on anything.** Names are free
+in `E`, so replacing them by arbitrary terms preserves `=ᴱ` (chapter 2's `conv_replaceConsts`), and
+a public term has no name of its own for the replacement to disturb. This is the whole of
+`prop:equiv_att_dict`'s equational argument:
 
 * it makes the test unsatisfiable on `P₂*`, where the values the attacker receives *are* names, so
   that `u = v` forces `u' = v'`;
 * read contrapositively, it carries the failure of the test on the fresh-name component of
-  Lemma 3.11's divergence over to `u' ≠ v'`, which is what makes the test fire on `P₁*`;
+  `lem:att_dict`'s divergence over to `u' ≠ v'`, which is what makes the test fire on `P₁*`;
 * and it rules out the wrong orientation of that divergence, since a test that succeeded on the
   fresh names would succeed on the secret too. -/
 theorem conv_subst_replaceConsts (hfree : FreeNames E)
@@ -1172,11 +1170,11 @@ def HistReducible [DecidableEq (Sigma α)] (σ : ∀ τ : S.Srt, α τ → Val S
     (∀ f, Replaced g f → Kinds.Nm f) ∧
     ∀ z ∈ Dv, replaceConsts g (σ z.1 z.2 false) = σ z.1 z.2 true
 
-/-- **Lemma 3.11's divergence points the right way.** The test it exhibits succeeds on the
+/-- **`lem:att_dict`'s divergence points the right way.** The test it exhibits succeeds on the
 component that publishes the secret and fails on the one that publishes a fresh name. It could not
 be the other way round: if the test succeeded on the fresh names, replacing each of them by the
-secret it stands for — names are free in `E` — would make it succeed on the secret too, and then
-the two components would agree, which is not a divergence. -/
+secret it stands for — names are free in `E` — would make it succeed on the secret too, and then the
+two components would agree, which is not a divergence. -/
 theorem conv_true_and_not_conv_false [DecidableEq (Sigma α)] (hfree : FreeNames E)
     {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv : Finset (Sigma α)}
     (hred : HistReducible σ Dv) {τ : S.Srt} {M M' : Term S α τ} (hM : PubTerm M)
@@ -1201,12 +1199,13 @@ theorem conv_true_and_not_conv_false [DecidableEq (Sigma α)] (hfree : FreeNames
   by_contra hc
   exact hdiv.2 fun i => by cases i with | true => exact hc | false => exact hfalse
 
-/-- **A public test cannot tell one family of fresh names from another.** A public term contains
-no name — names are not public — so a renaming leaves the test itself alone and only permutes what
-is substituted into it; and `=ᴱ` is stable under renaming (Lemma 3.3). This is both halves of
-Proposition 3.6's argument: applied to the names a run created and the ones the attacker creates
-itself, it turns the failure of the test on one component of Lemma 3.11's divergence into the
-failure of the *primed* test, and it makes the primed conjunction unsatisfiable on `P₂*`. -/
+/-- **A public test cannot tell one family of fresh names from another.** A public term contains no
+name — names are not public — so a renaming leaves the test itself alone and only permutes what is
+substituted into it; and `=ᴱ` is stable under renaming (`lem:renom_sem2`). This is both halves of
+`prop:equiv_att_dict`'s argument: applied to the names a run created and the ones the attacker
+creates itself, it turns the failure of the test on one component of `lem:att_dict`'s divergence
+into the failure of the *primed* test, and it makes the primed conjunction unsatisfiable on `P₂*`.
+-/
 theorem conv_subst_rename_iff (ρ : Renaming S) (hfree : FreeNames E) {τ : S.Srt}
     {M M' : Term S α τ} (hM : PubTerm M) (hM' : PubTerm M') (θ : Subst S α α) :
     Conv E (M.subst fun υ z => renameTerm ρ (θ υ z))
@@ -1219,7 +1218,7 @@ theorem conv_subst_rename_iff (ρ : Renaming S) (hfree : FreeNames E) {τ : S.Sr
   rw [← h1, ← h2]
   exact conv_renameTerm_iff ρ hfree
 
-/-- The same for values, which is the form Lemma 3.11's divergence comes in: the two components
+/-- The same for values, which is the form `lem:att_dict`'s divergence comes in: the two components
 of a `diff` between a secret and a fresh name. -/
 theorem eqv_dsubst_rename_iff (ρ : Renaming S) (hfree : FreeNames E) {τ : S.Srt}
     {M M' : Term S α τ} (hM : PubTerm M) (hM' : PubTerm M')
@@ -1238,8 +1237,8 @@ end Prop36
 
 /-! ## What the emitting phase looks like
 
-Proposition 3.6 needs more about the phase after the phase change than `Proc.OnlyEmits` says: it
-needs to know that each value the attacker receives there is a `diff` whose second component is a
+`prop:equiv_att_dict` needs more about the phase after the phase change than `Proc.OnlyEmits` says:
+it needs to know that each value the attacker receives there is a `diff` whose second component is a
 *name*, and which secret that name stands for. `StarEmitting` records it, and the trick that makes
 the bookkeeping light is to register the name when the `new` creates it — where the rule's own
 freshness condition says the name is new — rather than when the emission is consumed.
@@ -1375,7 +1374,7 @@ theorem EmitInv.onlyEmits {N₀ : Finset S.Op}
   ⟨fun P hP => (hI.running P hP).onlyEmits hpub, hI.waiting⟩
 
 /-- **The invariant of the emitting phase makes the history reducible**, which is what orients
-Lemma 3.11's divergence and what Proposition 3.6's test is built on. -/
+`lem:att_dict`'s divergence and what `prop:equiv_att_dict`'s test is built on. -/
 theorem EmitInv.histReducible {N₀ : Finset S.Op}
     {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {I : ExtConfig S α Bool}
     (hI : EmitInv hc x N₀ g I) {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ}
@@ -1523,15 +1522,15 @@ end Star
 
 end Emitting
 
-/-! ## The invariants Proposition 3.6 threads through the two phases -/
+/-! ## The invariants `prop:equiv_att_dict` threads through the two phases -/
 
 section Threading
 
 variable [Kinds S] [DecidableEq (Sigma α)] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt}
   {x : α τ₀}
 
-/-- What the *first* phase preserves: Definition 3.1's two halves, and the convention that the
-double configuration restricts simple names. -/
+/-- What the *first* phase preserves: `def:config`'s two halves, and the convention that the double
+configuration restricts simple names. -/
 def PreHist (_σ : ∀ τ : S.Srt, α τ → Val S α Bool τ) (_Dv : Finset (Sigma α))
     (I : ExtConfig S α Bool) : Prop :=
   I.config.AllNamesIn ∧ (∀ k ∈ I.knows, Val.NamesIn I.config.names (Sigma.snd k)) ∧
@@ -1582,10 +1581,10 @@ section FreshConsts
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **A substitution into fresh public constants, together with the replacement that sends each
-back to the value it stands for.** Proposition 3.6's test uses this where the thesis uses
-`new y₁ … new yₙ`: the attacker writes down constants §3.1.1 entitles it to instead of creating
-names, and `conv_replaceConsts` then undoes the substitution. -/
+/-- **A substitution into fresh public constants, together with the replacement that sends each back
+to the value it stands for.** `prop:equiv_att_dict`'s test uses this where the thesis uses `new y₁ …
+new yₙ`: the attacker writes down constants §3.1.1 entitles it to instead of creating names, and
+`conv_replaceConsts` then undoes the substitution. -/
 theorem exists_fresh_subst_repl (hinf : FreeConstsInfinite E) (F : Finset S.Op)
     (D : Finset (Sigma α)) (val : ∀ z : Sigma α, Term S α z.1) :
     ∃ (θ : Subst S α α) (g : ∀ f : S.Op, Option (Term S α (S.resSort f))),
@@ -1638,8 +1637,8 @@ section MayTest
 
 /-- **Substituting fresh public constants for the values published since the phase change cannot
 make the test succeed.** Undoing the substitution sends it back to the second component of
-Lemma 3.11's divergence, where it fails. This is the inner test of Proposition 3.6's may-test
-failing, which is what lets the emission on `d` be reached. -/
+`lem:att_dict`'s divergence, where it fails. This is the inner test of `prop:equiv_att_dict`'s
+may-test failing, which is what lets the emission on `d` be reached. -/
 theorem not_conv_subst_fresh [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
     {E : Rules S α} {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv Dpre : Finset (Sigma α)}
     (hdiag : ∀ z ∈ Dpre, Val.Diag (σ z.1 z.2))
@@ -1681,9 +1680,9 @@ theorem not_conv_subst_fresh [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite 
   exact conv_replaceConsts hdom hc
 
 
-/-- Proposition 3.6's may-test, after the receptions: the test Lemma 3.11's divergence exhibits,
-guarded so that it fires only when the same test *fails* with fresh public constants in place of the
-values published since the phase change. -/
+/-- `prop:equiv_att_dict`'s may-test, after the receptions: the test `lem:att_dict`'s divergence
+exhibits, guarded so that it fires only when the same test *fails* with fresh public constants in
+place of the values published since the phase change. -/
 def dictTest {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (Mu Mv Mu' Mv' : Val S α ι τ) :
     Proc S α ι :=
   .ite Mu Mv (.ite Mu' Mv' .nil
@@ -1719,11 +1718,11 @@ theorem barb_dictTest [DecidableEq (Sigma α)] [DecidableEq S.Op] {d : S.Op}
 
 variable [DecidableEq (Sigma α)]
 
-/-! ## The shape of Proposition 3.6's may-test
+/-! ## The shape of `prop:equiv_att_dict`'s may-test
 
-The may-test is built by Lemma 3.9's construction, so what is known of it is what the construction
-carries: a shape. The shape has to say enough for the run against the second projection to be
-followed — which is what `DictRun` needs — and no more than the construction can keep.
+The may-test is built by `lem:corr_loc`'s construction, so what is known of it is what the
+construction carries: a shape. The shape has to say enough for the run against the second projection
+to be followed — which is what `DictRun` needs — and no more than the construction can keep.
 
 The substitution `θ` is the heart of it. The test's inner half is its outer half with `θ` put in,
 and `θ` must leave alone every variable naming a value known *before* the phase change: otherwise
@@ -1773,8 +1772,8 @@ inductive DictShapeW {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (θ : Subst S 
       (hθ : θ υ y = Term.var y ∨ (⟨υ, y⟩ : Sigma α) ∉ Q.freeVars)
       (h : DictShapeW hd (τ := τ) θ F Q) : DictShapeW hd (τ := τ) θ F (.input u y Q)
 
-/-- Proposition 3.6's shape after the phase change: the tail of the may-test, for a substitution
-that leaves alone every value the history says is diagonal. -/
+/-- `prop:equiv_att_dict`'s shape after the phase change: the tail of the may-test, for a
+substitution that leaves alone every value the history says is diagonal. -/
 def DictSh (hd : S.arity d = 0) (σ : ∀ τ' : S.Srt, α τ' → Val S α Bool τ')
     (Dv : Finset (Sigma α)) (P : Proc S α Unit) : Prop :=
   ∃ (τ : S.Srt) (θ : Subst S α α) (k : Nat), ThetaOk θ ∧
@@ -1799,10 +1798,10 @@ theorem DictShW.monoF {hd : S.arity d = 0} {σ : ∀ τ' : S.Srt, α τ' → Val
   | out u v hu hv h ih => exact .out u v (hu.trans hF) (hv.trans hF) ih
   | inp u y hy hθ' h ih => exact .inp u y hy hθ' ih
 
-/-- **Proposition 3.6's shape is one Lemma 3.9's construction can build**, for whichever constant
-the base case ends up signalling on. The only step that asks anything of the substitution is a
-reception before the phase change: what it binds is diagonal, since everything the attacker knows
-then is, so the test leaves it alone. -/
+/-- **`prop:equiv_att_dict`'s shape is one `lem:corr_loc`'s construction can build**, for whichever
+constant the base case ends up signalling on. The only step that asks anything of the substitution
+is a reception before the phase change: what it binds is diagonal, since everything the attacker
+knows then is, so the test leaves it alone. -/
 theorem shapeSpec_dict :
     ShapeSpec (Ω := {d : S.Op // S.arity d = 0}) (fun ω => DictSh ω.2 (α := α))
       (fun ω => DictSh ω.2) (fun ω => DictShW ω.2) where
@@ -1839,15 +1838,15 @@ variable [DecidableEq S.Op] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x :
 
 
 
-/-- **Proposition 3.6's base case.** At the divergence the attacker writes down the test
-Lemma 3.11 exhibits, guarded by the same test with fresh public constants in place of the values
+/-- **`prop:equiv_att_dict`'s base case.** At the divergence the attacker writes down the test
+`lem:att_dict` exhibits, guarded by the same test with fresh public constants in place of the values
 published since the phase change. On the first component the outer test succeeds — the divergence is
 oriented that way — and the inner one fails, so the run reaches the signal on `d`.
 
 The constant `d` is *produced* here, not given: its sort has to be the sort of the test, which is
-what makes it non-degenerate and so lets Corollary 2.4 exclude the signal, and it has to avoid `F` —
-the symbols of everything the may-test does besides signalling, which the construction hands over
-before the base case is reached. -/
+what makes it non-degenerate and so lets `cor:symb_libre2` exclude the signal, and it has to avoid
+`F` — the symbols of everything the may-test does besides signalling, which the construction hands
+over before the base case is reached. -/
 theorem attacksIn_dictTest (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
     (F : Finset S.Op)
     {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv : Finset (Sigma α)} {J : ExtConfig S α Bool}
@@ -1953,9 +1952,9 @@ theorem attacksIn_dictTest (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
     exact barb_dictTest hd (fun _ => htrue) (fun _ => hinner)
 
 
-/-- **The positive half of Proposition 3.6.** If `ℐ(𝒦(P*))` reaches a divergent configuration, some
-public closed process makes the *first* projection signal on a fresh public constant. The
-construction is Lemma 3.9's, with the may-test in place of the divergence at the base — and the
+/-- **The positive half of `prop:equiv_att_dict`.** If `ℐ(𝒦(P*))` reaches a divergent configuration,
+some public closed process makes the *first* projection signal on a fresh public constant. The
+construction is `lem:corr_loc`'s, with the may-test in place of the divergence at the base — and the
 constant comes out of it, fresh for every emission the may-test makes, which is what the second
 projection's half of the proposition needs of it. -/
 theorem exists_barb_of_openDivergesStar (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
@@ -2009,18 +2008,18 @@ attacker receives on `c` after the phase change is a name the `new` has just cre
 section SndPhase
 
 /-- **A configuration can only signal on `d` if `d` occurs in the channel.** This is chapter 2's
-Corollary 2.4: a term headed by a free symbol of non-degenerate sort is not `=ᴱ` to any term
-avoiding that symbol. It is what excludes the emission on `d` in Proposition 3.6's second half — and
-it is why `d` has to be taken of the *sort of the test*: the divergence Lemma 3.11 exhibits makes
-that sort non-degenerate, whereas an arbitrary fresh public constant would carry no such
-guarantee. -/
+`cor:symb_libre2`: a term headed by a free symbol of non-degenerate sort is not `=ᴱ` to any term
+avoiding that symbol. It is what excludes the emission on `d` in `prop:equiv_att_dict`'s second half
+— and it is why `d` has to be taken of the *sort of the test*: the divergence `lem:att_dict`
+exhibits makes that sort non-degenerate, whereas an arbitrary fresh public constant would carry no
+such guarantee. -/
 theorem occurs_of_conv_constTerm {E : Rules S α} [∀ τ : S.Srt, Infinite (α τ)] {d : S.Op}
     (hfree : FreeSem E d) (hnd : ¬ Degenerate E (S.resSort d)) (hd : S.arity d = 0)
     {u : Term S α (S.resSort d)} (h : Conv E u (constTerm hd rfl)) : Occurs d u := by
   by_contra hocc
   exact not_conv_app_of_not_occurs hfree hnd hocc (Relation.EqvGen.symm _ _ h)
 
-/-- The sort of a pair of values that disagree is not degenerate, so Lemma 3.11's divergence
+/-- The sort of a pair of values that disagree is not degenerate, so `lem:att_dict`'s divergence
 supplies the non-degeneracy the previous lemma needs. -/
 theorem not_degenerate_of_div {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ}
     (h : Val.Div E u v) : ¬ Degenerate E τ := by
@@ -2103,9 +2102,10 @@ section DictPost
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α} {d : S.Op}
 
-/-- A state of Proposition 3.6's may-test after the phase change: the receptions it has still to
-make, or the guarded test with the implication that blocks its else branch. The reception clause is
-quantified over the *names* the protocol can supply, which is what `SndEmitting.isName` provides. -/
+/-- A state of `prop:equiv_att_dict`'s may-test after the phase change: the receptions it has still
+to make, or the guarded test with the implication that blocks its else branch. The reception clause
+is quantified over the *names* the protocol can supply, which is what `SndEmitting.isName` provides.
+-/
 inductive DictPost (hd : S.arity d = 0) (E : Rules S α) : Finset S.Op → Proc S α Unit → Prop
   | /-- Nothing left. -/
     nil {Nav : Finset S.Op} : DictPost hd E Nav .nil
@@ -2159,9 +2159,9 @@ section DictPre
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α} {d : S.Op}
 
-/-- A state of Proposition 3.6's may-test before its `\pwait`: a chain of emissions and receptions
-none of which is on the fresh constant, ending in a `\pwait` that hides a state of the second
-phase. -/
+/-- A state of `prop:equiv_att_dict`'s may-test before its `\pwait`: a chain of emissions and
+receptions none of which is on the fresh constant, ending in a `\pwait` that hides a state of the
+second phase. -/
 inductive DictPre (hd : S.arity d = 0) (E : Rules S α) : Proc S α Unit → Prop
   | /-- Nothing left. -/
     nil : DictPre hd E .nil
@@ -2352,8 +2352,8 @@ end DictInv
 
 /-! ## The run of the may-test against the second projection
 
-What is left of Proposition 3.6 is that the may-test makes the *first* projection signal and the
-second one not. The second half is a statement about every run of `L′ | P₂*`, and this is its
+What is left of `prop:equiv_att_dict` is that the may-test makes the *first* projection signal and
+the second one not. The second half is a statement about every run of `L′ | P₂*`, and this is its
 invariant. Before the phase change the protocol avoids the fresh constant and every `\pwait` of it
 hides the publication of a name, while the may-test is a chain of prefixes; after the phase change
 the protocol only publishes names and the may-test only receives them, and the guarded test's
@@ -2737,9 +2737,9 @@ theorem DictRun.transitions (hdpub : Kinds.Pub d) (hpub : Kinds.Pub c)
   | tail _ hlast ih => exact ih.step hdpub hpub hlast
 
 /-- **No run of the may-test against the second projection signals.** Before the phase change the
-protocol and the may-test both avoid the fresh constant; after it, the protocol publishes on `c`
-and the may-test's only emission is the signal, which sits behind a test that cannot fail. This is
-the negative half of Proposition 3.6. -/
+protocol and the may-test both avoid the fresh constant; after it, the protocol publishes on `c` and
+the may-test's only emission is the signal, which sits behind a test that cannot fail. This is the
+negative half of `prop:equiv_att_dict`. -/
 theorem DictRun.not_barb [∀ τ' : S.Srt, Infinite (α τ')] (hfree : FreeSem E d)
     (hnd : ¬ Degenerate E (S.resSort d)) (hne : d ≠ c) (hdpub : Kinds.Pub d) (hpub : Kinds.Pub c)
     {M : PreConfig S α Unit} (hI : DictRun hd E hc x M) : ¬ Barb E M (signalChan hd) := by
@@ -3131,7 +3131,7 @@ variable [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **A state of the chain is a state of the run.** The implication the guarded test needs is that
 convertibility survives both a substitution and a replacement of free constants, which is
-Proposition 2.5's corollary; the receptions are handled by extending the replacement, and each one
+`prop:symb_libre`'s corollary; the receptions are handled by extending the replacement, and each one
 adds the name it receives to those the may-test may no longer be given. -/
 theorem dictPost_of_dictState (hfreenm : FreeNames E) {hd : S.arity d = 0} {τ : S.Srt}
     {θ : Subst S α α} (hθ : ThetaOk θ) :
@@ -3206,11 +3206,11 @@ end Repl
 
 end Establish
 
-/-! ## The negative half of Proposition 3.6
+/-! ## The negative half of `prop:equiv_att_dict`
 
 `¬ Barb E (L′ | P₂*) d` at last: the invariant of the run holds at the start, so `DictRun.not_barb`
 applies. What the protocol side has to supply is that it avoids the fresh constant and that its only
-`\pwait` hides the publication of the name — which is what Definition 3.9's `P = C[Q]` in one phase
+`\pwait` hides the publication of the name — which is what `def:att_dict`'s `P = C[Q]` in one phase
 gives.
 -/
 
@@ -3308,10 +3308,11 @@ theorem not_barb_of_dictPre {hd : S.arity d = 0} (hfree : FreeSem E d)
     · rw [Multiset.mem_singleton.mp hZ]
       exact hRnm
 
-/-- **Both halves of Proposition 3.6.** If the double configuration of `P*` reaches a divergence,
-some public closed process signals on a fresh public constant alongside the *first* projection and
-never alongside the second. The constant comes from the construction, fresh for `c` and for every
-symbol of the protocol and of the may-test's own emissions, which is what the second half needs. -/
+/-- **Both halves of `prop:equiv_att_dict`.** If the double configuration of `P*` reaches a
+divergence, some public closed process signals on a fresh public constant alongside the *first*
+projection and never alongside the second. The constant comes from the construction, fresh for `c`
+and for every symbol of the protocol and of the may-test's own emissions, which is what the second
+half needs. -/
 theorem exists_barb_and_not_barb (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
     (hpub : Kinds.Pub c)
     (hC : C.NoWait) (hQ : Q.NoWait) (hclosed : (starProc hc C Q t x).Closed)
@@ -3353,9 +3354,9 @@ theorem exists_barb_and_not_barb (hinf : FreeConstsInfinite E) (hfreenm : FreeNa
 
 end Negative
 
-/-! ## Proposition 3.6
+/-! ## `prop:equiv_att_dict`
 
-The four equivalences of §3.1.3 agree on the configurations of Definition 3.9. Three of the
+The four equivalences of §3.1.3 agree on the configurations of `def:att_dict`. Three of the
 implications are the general inclusions `≈diff ⊆ ≈bf ⊆ ≈b ⊆ ≈may` of `equiv_incl`; what closes the
 circle is the may-test built above, which separates the two projections as soon as the double
 configuration diverges.
@@ -3367,7 +3368,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, 
   {E : Rules S α} {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
   {C : Ctx S α Unit} {Q : Proc S α Unit} {t : Val S α Unit τ₀}
 
-/-- **Proposition 3.6, the implication that needs the may-test**: a secret hidden off-line for
+/-- **`prop:equiv_att_dict`, the implication that needs the may-test**: a secret hidden off-line for
 may-testing is hidden off-line for the diff-equivalence. -/
 theorem hiddenOffline_diffEquiv_of_mayEquiv (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
     (hpub : Kinds.Pub c)
@@ -3420,8 +3421,8 @@ theorem hiddenOffline_diffEquiv_of_mayEquiv (hinf : FreeConstsInfinite E) (hfree
         Multiset.map_zero, hnames, snd_starProc]]
   exact h
 
-/-- **Proposition 3.6.** On the configurations of Definition 3.9 the four equivalences of §3.1.3
-coincide: the may-test above turns any failure of the diff-equivalence into a failure of
+/-- **`prop:equiv_att_dict`.** On the configurations of `def:att_dict` the four equivalences of
+§3.1.3 coincide: the may-test above turns any failure of the diff-equivalence into a failure of
 may-testing, and the general inclusions give the other three implications. -/
 theorem hiddenOffline_iff (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
     (hpub : Kinds.Pub c)

@@ -309,7 +309,7 @@ theorem maxpar_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack 
   rw [maxpar, maxpar]
   exact Finset.sup_congr rfl fun p _ => parLevel_congr h p
 
-/-- **So Definition 4.6's order is too** — `Discard`'s premise. -/
+/-- **So `def:ordering`'s order is too** — `Discard`'s premise. -/
 theorem xPrec_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') {τ τ' : S.Srt}
     {M : Term S α τ} {N : Term S α τ'} (hp : XPrec Γ M N) : XPrec Γ' M N := by
   refine ⟨by rw [← maxpar_congr h, ← maxpar_congr h]; exact hp.1, fun p hp' => ?_⟩
@@ -614,7 +614,7 @@ theorem xStep_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XStep Γ'
 
 end Pre
 
-/-! ## Table 4.2's rules replay
+/-! ## `tab:proc_rules2`'s rules replay
 
 `Constrain`, `Relate` and `Discard` first: the three that read the system only through its facts,
 its levels and its freshness conditions.
@@ -1033,7 +1033,7 @@ theorem xMainStep_context₂_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
 
 /-! ### Every rule replays -/
 
-/-- **The six rules of Table 4.2 replay at a system with fewer normality conditions.** -/
+/-- **The six rules of `tab:proc_rules2` replay at a system with fewer normality conditions.** -/
 theorem xMainStep_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XMainStep R Γ' Δ') :
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧ XSubN Δ Δ' := by
   cases hstep with
@@ -1081,7 +1081,7 @@ theorem xSubsumes_iff_subN {Γ Γ' : XSystem S α ι} :
     XSubsumes Γ Γ' ↔ ∃ ρ σ : Ren S α, RenInv ρ σ ∧ XSubN (xRen ρ Γ) Γ' := Iff.rfl
 
 /-- **`Σ ≥ Σ'` with the renaming fixing a set of variables** — the input's own second-order
-variables, which a solution of Definition 4.3 is read at and which a replay must therefore not
+variables, which a solution of `def:solutions_sce` is read at and which a replay must therefore not
 move. At `V = ∅` it is `XSubsumes`. -/
 def XSubsumesV (V : Set (Sigma α)) (Γ Γ' : XSystem S α ι) : Prop :=
   ∃ ρ σ : Ren S α, RenInv ρ σ ∧ (∀ p ∈ V, ρ p.1 p.2 = p.2) ∧ XSubN (xRen ρ Γ) Γ'
@@ -1155,10 +1155,10 @@ theorem xReplays_xSubsumes {R : Rules S α} (hRren : RulesRenClosed R) :
   · rwa [xRen_xRen hinv.right]
 
 /-- **`lem:comp_std`, at the concrete order.** Every derivation can be replaced by one of the same
-endpoints that satisfies the stopping condition of a standard derivation: no system of it subsumes
-a later one. The abstract form (`Procedure/Subsume.lean`) took the order's two properties as
-hypotheses; `XSubsumes.good` is the first — (4) and (5) — and `xReplays_xSubsumes` the second,
-which is (6). So for `renClosure R` the lemma is a theorem with nothing left open. -/
+endpoints that satisfies the stopping condition of a standard derivation: no system of it subsumes a
+later one. The abstract form (`Procedure/Subsume.lean`) took the order's two properties as
+hypotheses; `XSubsumes.good` is the first — (4) and (5) — and `xReplays_xSubsumes` the second, which
+is (6). So for `renClosure R` the lemma is a theorem with nothing left open. -/
 theorem exists_noLoop_xSubsumes {E R : Rules S α} {weak : Bool} (hRren : RulesRenClosed R)
     {Γ Δ : XSystem S α ι} (hder : XTransStar R Γ Δ)
     (hgood : XResolved E R Δ ∧ ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),

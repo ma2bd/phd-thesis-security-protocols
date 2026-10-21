@@ -4,15 +4,14 @@ import Procedure.Invariant
 # §4.3.3: the stratification invariant
 
 `XSysWF` is this development's reading of chapter 3's regularity condition (2) and of the thesis'
-stratification condition (Proposition 4.19): each item of the list binds a variable no earlier item
-binds, the values of its
-environment rule are covered by constraints that come *before* it, and its recipes are legal at its
-position. The thesis' Proposition 4.19 says that a reachable system is stratified; here that
-statement splits in two, because the list order already carries the arities:
+stratification condition (`prop:inv_strat`): each item of the list binds a variable no earlier item
+binds, the values of its environment rule are covered by constraints that come *before* it, and its
+recipes are legal at its position. The thesis' `prop:inv_strat` says that a reachable system is
+stratified; here that statement splits in two, because the list order already carries the arities:
 
-* well-formedness itself is preserved by the nine rules — which is what lets Proposition 4.5(1),
-  Lemma 4.8 and the freshness construction of §4.1.1 be applied to a *reachable* system, and is the
-  content of this file;
+* well-formedness itself is preserved by the nine rules — which is what lets `prop:syst_resolus`(1),
+  `lem:preres_sat` and the freshness construction of §4.1.1 be applied to a *reachable* system, and
+  is the content of this file;
 * the sharper form the thesis states — the covering constraints come before the last `pub` item the
   rule's recipe mentions, not merely before the rule — is what §4.4's inductions use, and waits for
   them.
@@ -51,7 +50,7 @@ theorem subset_xCovered_of_mem {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
   fun _ hp => Set.mem_biUnion h hp
 
 /-- **A constraint that asks for a variable covers it** — as soon as there is an index at all, which
-any variable of any value hands over. This is the side condition Lemma 4.20's ranking is read
+any variable of any value hands over. This is the side condition `lem:rank`'s ranking is read
 through: it only ever ranks the variables the system already covers. -/
 theorem mem_xCovered_of_ded_var {τ : S.Srt} {X y : α τ}
     (h : XItem.ded X (fun _ => Term.var y : Val S α ι τ) ∈ Γ) {υ : S.Srt} {w : Val S α ι υ}
@@ -1568,7 +1567,7 @@ theorem imgVars_ruleVars_narrows {it jt : XItem S α ι} (hjt : XItem.Narrows ρ
 variable [Kinds S]
 
 /-- **Narrowing keeps a system well formed.** The replacement leaves the constraints alone — that is
-Proposition 4.16 — so the new system covers what the old one covered; and the variables it does
+`prop:inv_calN` — so the new system covers what the old one covered; and the variables it does
 introduce are the rule's, which the unifier sends inside what was covered already. -/
 theorem xSysWF_narrowing {Γ Γ' : XSystem S α ι}
     (hrvars : ρ.target.varFinset ⊆ l.varFinset)
@@ -2045,15 +2044,15 @@ theorem xSysWF_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : T
 
 end ContextWF
 
-/-! ## Proposition 4.19 -/
+/-! ## `prop:inv_strat` -/
 
-/-- **Proposition 4.19 (the stratification invariant).** Every system reachable from an initial one
+/-- **`prop:inv_strat` (the stratification invariant).** Every system reachable from an initial one
 is well formed: each item introduces variables no earlier item introduced, the values of its
 environment rule are covered by constraints that come before it, and its recipes are legal at its
-position. This is what lets Proposition 4.5(1), Lemma 4.8 and the freshness construction of §4.1.1
-be applied to a *reachable* system.
+position. This is what lets `prop:syst_resolus`(1), `lem:preres_sat` and the freshness construction
+of §4.1.1 be applied to a *reachable* system.
 
-The two invariants of §4.3 travel together: `Narrowing`'s case needs Proposition 4.16, which says
+The two invariants of §4.3 travel together: `Narrowing`'s case needs `prop:inv_calN`, which says
 the replacement leaves the deduction constraints alone. -/
 theorem xSysWF_of_derivation' [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
     {Γs : XSystem S α ι} (hwfs : XSysWF Γs) (hnps : XNpsOk Γs) {Γ : XSystem S α ι}
@@ -2094,7 +2093,7 @@ theorem xSysWF_of_derivation' [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {
 
 /-! ## What well-formedness gives the equations
 
-Lemma 4.11(3) asks that an equation's bound variables be fresh for the initial frame. For a
+`lem:sol_faibles`(3) asks that an equation's bound variables be fresh for the initial frame. For a
 well-formed system half of that is free: what an equation binds, no other item introduces, so in
 particular no `pub` item publishes it. The other half is about the assignment, and holds of any
 assignment whose images are closed — the canonical one of §4.1.1 among them.
@@ -2869,7 +2868,7 @@ theorem xValsOk_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (hold : XVal
 
 end ValsRules
 
-/-! ## Proposition 4.5(1) applies to a reachable system -/
+/-! ## `prop:syst_resolus`(1) applies to a reachable system -/
 
 /-- **`σ` stays a substitution along a derivation.** -/
 theorem xValsOk_of_derivation' [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
@@ -2891,7 +2890,7 @@ theorem xValsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {
     rcases hmem with rfl | rfl <;> exact absurd heq (by simp [XItem.solvedFo])
 
 /-- **The records of `σ` are a substitution, all along a derivation** — `XSigmaOk`, which is what
-Proposition 4.5(1) asks of a system besides being resolved. -/
+`prop:syst_resolus`(1) asks of a system besides being resolved. -/
 theorem xSigmaOk_of_derivation' [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
     {Γs : XSystem S α ι} (hwfs : XSysWF Γs) (hnps : XNpsOk Γs) (hvals : XValsOk Γs)
     {Γ : XSystem S α ι} (hder : XTransStar R Γs Γ) : XSigmaOk Γ :=
@@ -2904,8 +2903,9 @@ theorem xSigmaOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] 
   xSigmaOk_of_vals (xSysWF_of_derivation hwf₀ hder) (xValsOk_of_derivation hder)
 
 /-- **The procedure's answer is correct.** A derivation that reaches a resolved system says the
-system it reached is satisfiable — Proposition 4.5(1), which now applies because the two invariants
-it needs, well-formedness and `σ` being a substitution, hold of every reachable system. -/
+system it reached is satisfiable — `prop:syst_resolus`(1), which now applies because the two
+invariants it needs, well-formedness and `σ` being a substitution, hold of every reachable system.
+-/
 theorem xSatisfiable_of_resolved_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
     [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {Y : Set (Sigma α)} {Γ₀ : CSystem S α ι}
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f) (hwf₀ : SysWF Γ₀)
@@ -2916,7 +2916,7 @@ theorem xSatisfiable_of_resolved_derivation [Kinds S] [DecidableEq (Sigma α)] [
 
 /-! ## Where a solution's recipes are legal
 
-Proposition 4.12 asks a solution's recipes to be legal *at their position in the initial system*: a
+`prop:correction` asks a solution's recipes to be legal *at their position in the initial system*: a
 `Recipe Γ'` for every constraint `Γ₀ = Γ' ++ X ▷? x :: Δ`. What a derivation hands over is the
 recipes of the system it reached, legal at their position *there* — and for the record of `σ` that
 may by then have replaced the constraint. The two agree because no rule ever publishes a parameter
@@ -3282,8 +3282,8 @@ theorem varFinset_canonFrom_freshConsts {E : Rules S α} {Γ : XSystem S α ι}
 
 /-- **The procedure's answer is correct.** A derivation from an intruder constraint system that
 reaches a resolved system says that system had a solution: §4.1.1 gives the reached system its
-canonical pair — Proposition 4.5(1), which applies because well-formedness and `σ` being a
-substitution hold all along a derivation — and Proposition 4.12 carries that pair back to the
+canonical pair — `prop:syst_resolus`(1), which applies because well-formedness and `σ` being a
+substitution hold all along a derivation — and `prop:correction` carries that pair back to the
 initial system. Its recipes are legal where the initial system asks them to be because no rule
 publishes a parameter in front of a constraint that did not already precede it (`XKeepsSo`), and the
 equations the derivation collected are fresh for the initial frame because the canonical values are

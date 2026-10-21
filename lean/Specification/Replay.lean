@@ -2,9 +2,9 @@ import Specification.Positive
 import Specification.SymbRename
 
 /-!
-# The statement (*) of Theorem 3.17(2): a divergence without (test-2)
+# The statement (*) of `th:dec_sem_symb`(2): a divergence without (test-2)
 
-Theorem 3.17(2) rests on the claim
+`th:dec_sem_symb`(2) rests on the claim
 
 > (*) every positive symbolic configuration that diverges does so by a reduction that does not
 > use the rule (test-2),
@@ -15,17 +15,17 @@ fixing the divergence witness first and then rewriting the run, each (test-2) st
 either nothing — the test stays pending — or (test-1) on the same test. This file carries that
 argument out.
 
-Three things are needed. The relation `→spos` of the statement, which is Table 3.9 without
-(test-2). The *refreshing* of a run (`exists_fresh_steps`): the rewritten run keeps processes
-that the original discarded, so its configurations bind more variables than the original's, and
-the variables the original run chose need not be available any more; by Lemma 3.16 the run may
-be renamed so that it only introduces variables outside any finite set fixed in advance, and
-the set to avoid is the set of variables the initial configuration binds — bound variables only
-ever disappear along a run (`SymbTransition.boundVars_subset`), so that set covers every process
-the rewritten run can be carrying. And the replay itself (`replay`), an induction along the
-refreshed run: the two runs keep the same processes up to *junk* — the `0`s the original's
-(test-2) steps leave on one side, the tests that stay pending and the branches (test-1) starts
-on the other — and the same system up to the rewriting `csFlip p`.
+Three things are needed. The relation `→spos` of the statement, which is `tab:sem_symb` without
+(test-2). The *refreshing* of a run (`exists_fresh_steps`): the rewritten run keeps processes that
+the original discarded, so its configurations bind more variables than the original's, and the
+variables the original run chose need not be available any more; by `lem:renom_sem_symb` the run may
+be renamed so that it only introduces variables outside any finite set fixed in advance, and the set
+to avoid is the set of variables the initial configuration binds — bound variables only ever
+disappear along a run (`SymbTransition.boundVars_subset`), so that set covers every process the
+rewritten run can be carrying. And the replay itself (`replay`), an induction along the refreshed
+run: the two runs keep the same processes up to *junk* — the `0`s the original's (test-2) steps
+leave on one side, the tests that stay pending and the branches (test-1) starts on the other — and
+the same system up to the rewriting `csFlip p`.
 -/
 
 namespace Specification
@@ -34,13 +34,13 @@ open Preliminaires
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-! ## Table 3.9 without (test-2) -/
+/-! ## `tab:sem_symb` without (test-2) -/
 
 section Pos
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
 
-/-- The symbolic semantics `→spos`: the rules of Table 3.9 other than (test-2). -/
+/-- The symbolic semantics `→spos`: the rules of `tab:sem_symb` other than (test-2). -/
 inductive SymbTransitionPos : SymbConfig S α ι → SymbConfig S α ι → Prop
   | /-- (nil): a process terminates. -/
     nil {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {Γ : CSystem S α ι} :
@@ -119,9 +119,9 @@ theorem SymbTransitionPos.toSymbTransition {J J' : SymbConfig S α ι}
   | recv hy hz hyz hyb hzb => exact .recv hy hz hyz hyb hzb
   | send hz hw hzw hzb hwb => exact .send hz hw hzw hzb hwb
 
-/-- **The systems a reduction without (test-2) builds are positive**: every rule of `→spos`
-appends only publications, deducibility constraints and equalities. This is the step Theorem
-3.17(2) needs to call an oracle for positive systems. -/
+/-- **The systems a reduction without (test-2) builds are positive**: every rule of `→spos` appends
+only publications, deducibility constraints and equalities. This is the step `th:dec_sem_symb`(2)
+needs to call an oracle for positive systems. -/
 theorem SymbTransitionPos.positiveSys {J J' : SymbConfig S α ι} (h : SymbTransitionPos J J')
     (hΓ : PositiveSys J.sys) : PositiveSys J'.sys := by
   cases h with
@@ -276,13 +276,13 @@ end Mentions
 
 /-! ## The variables a rule chooses are immaterial up to renaming
 
-The third counting fact behind Theorems 3.17 and 3.18 is that a symbolic configuration has few
-successors *modulo `≅nam`*: (recv), (send) and (new) each choose a fresh symbol, and that is the
-only unbounded choice a rule makes. For the two rules that choose *variables* it is proved here —
-two steps of the same rule on the same process give configurations that differ by a renaming. The
-(new) rule chooses a *name*, and the name half of `≅nam` for symbolic configurations is not
-developed here (Lemma 3.3 has it for the ordinary semantics only), so the counting statement
-itself is out of reach. -/
+The third counting fact behind `th:dec_sem_symb` and `th:dec_access` is that a symbolic
+configuration has few successors *modulo `≅nam`*: (recv), (send) and (new) each choose a fresh
+symbol, and that is the only unbounded choice a rule makes. For the two rules that choose
+*variables* it is proved here — two steps of the same rule on the same process give configurations
+that differ by a renaming. The (new) rule chooses a *name*, and the name half of `≅nam` for symbolic
+configurations is not developed here (`lem:renom_sem2` has it for the ordinary semantics only), so
+the counting statement itself is out of reach. -/
 
 section Choices
 
@@ -546,9 +546,9 @@ section Refresh
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **Refreshing a run.** By Lemma 3.16 a run may be renamed so that the variables it
-introduces all lie outside a finite set fixed in advance; the run keeps its length, and its
-final configuration is the original one renamed. -/
+/-- **Refreshing a run.** By `lem:renom_sem_symb` a run may be renamed so that the variables it
+introduces all lie outside a finite set fixed in advance; the run keeps its length, and its final
+configuration is the original one renamed. -/
 theorem exists_fresh_steps (F : Finset (Sigma α)) :
     ∀ {n : Nat} {J J'' : SymbConfig S α ι}, J.WF → SymbSteps n J J'' →
       ∃ (r : VRen α) (J₂ : SymbConfig S α ι),
@@ -1050,7 +1050,7 @@ theorem csFlip_eq_self {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ �
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
 variable {E : Rules S α}
 
-/-- **The statement (*) of Theorem 3.17(2)**: a positive symbolic configuration whose system
+/-- **The statement (*) of `th:dec_sem_symb`(2)**: a positive symbolic configuration whose system
 has no disequality and which diverges, diverges by a reduction that does not use (test-2). -/
 theorem symbDivergesStarPos_of_symbDivergesStar {J : SymbConfig S α Bool} (hwf : J.WF)
     (hpos : J.Positive)

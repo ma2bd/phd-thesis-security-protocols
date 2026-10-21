@@ -1,23 +1,23 @@
 import Specification.Symbolic
 
 /-!
-# Lemma 3.16: the symbolic semantics is compatible with renaming
+# `lem:renom_sem_symb`: the symbolic semantics is compatible with renaming
 
-The thesis defines `≅nam` on symbolic configurations — equality up to a bijective renaming of
-the names and of the variables — and states (Lemma 3.16) that `↑s` is invariant under it and
-that `→s` transports along it. It is what lets §3.5 work with configurations modulo renaming,
-and hence with a finitely branching transition relation.
+The thesis defines `≅nam` on symbolic configurations — equality up to a bijective renaming of the
+names and of the variables — and states (`lem:renom_sem_symb`) that `↑s` is invariant under it and
+that `→s` transports along it. It is what lets §3.5 work with configurations modulo renaming, and
+hence with a finitely branching transition relation.
 
-This file proves the *variable* half: the names are left alone, and a renaming is a bijection
-of the variables of each sort (`VRen`). That is the half the rest of §3.5 needs, since the
-rules (recv) and (send) are the ones that choose fresh variables. The name half is Lemma 3.3,
-proved for the ordinary semantics in `Specification/Renaming.lean`.
+This file proves the *variable* half: the names are left alone, and a renaming is a bijection of the
+variables of each sort (`VRen`). That is the half the rest of §3.5 needs, since the rules (recv) and
+(send) are the ones that choose fresh variables. The name half is `lem:renom_sem2`, proved for the
+ordinary semantics in `Specification/Renaming.lean`.
 
 A renaming acts on everything a configuration is made of: terms and values, the items of a
-constraint system (its bound variable included), processes (their binders included), and
-solutions — a recipe has to be renamed too, since it is written over the parameters of the
-frame. The file then proves, in order, that renaming preserves solutions (`Sol_csVren`),
-satisfiability, S-equivalence and divergence, and that it transports every rule of Table 3.9.
+constraint system (its bound variable included), processes (their binders included), and solutions —
+a recipe has to be renamed too, since it is written over the parameters of the frame. The file then
+proves, in order, that renaming preserves solutions (`Sol_csVren`), satisfiability, S-equivalence
+and divergence, and that it transports every rule of `tab:sem_symb`.
 -/
 
 namespace Specification
@@ -766,7 +766,7 @@ theorem csVren_congr {r r' : VRen α} {Γ : CSystem S α ι}
     (h : ∀ it ∈ Γ, Item.vren r' it = Item.vren r it) : csVren r' Γ = csVren r Γ :=
   List.map_congr_left h
 
-/-! ## Lemma 3.16 -/
+/-! ## `lem:renom_sem_symb` -/
 
 @[simp] theorem Term.vren_constTerm (r : VRen α) {f : S.Op} (h0 : S.arity f = 0) {τ : S.Srt}
     (hτ : S.resSort f = τ) : Term.vren r (constTerm h0 hτ : Term S α τ) = constTerm h0 hτ :=
@@ -776,7 +776,7 @@ section Lemma316
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α}
 
-/-- **Lemma 3.16, first half** (for variables): divergence does not see a renaming. -/
+/-- **`lem:renom_sem_symb`, first half** (for variables): divergence does not see a renaming. -/
 theorem symbDiverges_vren [∀ τ : S.Srt, Infinite (α τ)] (r : VRen α)
     {J : SymbConfig S α Bool} : SymbDiverges E (J.vren r) ↔ SymbDiverges E J := by
   simp only [SymbDiverges, SymbConfig.vren, csMap_csVren]
@@ -784,8 +784,8 @@ theorem symbDiverges_vren [∀ τ : S.Srt, Infinite (α τ)] (r : VRen α)
 
 variable [DecidableEq S.Op]
 
-/-- **Lemma 3.16, second half** (for variables): a renaming transports every rule of
-Table 3.9. A renaming being bijective, the renamed configuration makes the very same step,
+/-- **`lem:renom_sem_symb`, second half** (for variables): a renaming transports every rule of
+`tab:sem_symb`. A renaming being bijective, the renamed configuration makes the very same step,
 which is the thesis' `∃ 𝒥₂'` with `𝒥₂' = 𝒥₂ρ`. -/
 theorem SymbTransition.vren (r : VRen α) {J J' : SymbConfig S α ι}
     (h : SymbTransition J J') : SymbTransition (J.vren r) (J'.vren r) := by
@@ -867,7 +867,8 @@ theorem SymbTransitions.vren (r : VRen α) {J J' : SymbConfig S α ι}
   | refl => exact .refl
   | tail _ hstep ih => exact ih.tail (hstep.vren r)
 
-/-- **Lemma 3.16 for `⇑s`**: a renamed configuration diverges exactly when the original does. -/
+/-- **`lem:renom_sem_symb` for `⇑s`**: a renamed configuration diverges exactly when the original
+does. -/
 theorem symbDivergesStar_vren [∀ τ : S.Srt, Infinite (α τ)] (r : VRen α)
     {J : SymbConfig S α Bool} : SymbDivergesStar E (J.vren r) ↔ SymbDivergesStar E J := by
   constructor

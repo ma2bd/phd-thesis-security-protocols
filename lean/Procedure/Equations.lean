@@ -3,7 +3,7 @@ import Procedure.Extended
 /-!
 # The equations and the frame (§4.1.1)
 
-Two lemmas of §4.1.1 on the congruence `⋈_Ψ` the equations of a system generate (Definition 4.2)
+Two lemmas of §4.1.1 on the congruence `⋈_Ψ` the equations of a system generate (`def:ded_phi_c`)
 and on the interpretation `M[Φλ]` of a recipe in a frame:
 
 * **`lem:subst_equations`** (`XEqv.substSo`): `⋈_Ψ` survives a substitution, `M₁ ⋈_Ψ M₂` implying
@@ -12,7 +12,7 @@ and on the interpretation `M[Φλ]` of a recipe in a frame:
 * **`lem:context_equations`** (`xEval_eqv`): if every equation of `Ψ` is valid in the frame —
   `M[Φ] =_E N[Φ]` — then `⋈_Ψ`-equal recipes evaluate to `=ᴱ`-equal values. This is what turns the
   second-order equalities the procedure collects into first-order ones, and it is the heart of the
-  soundness invariant of Proposition 4.12.
+  soundness invariant of `prop:correction`.
 
 Both rest on one computation (`subst_subst_comm`): a substitution supported in an equation's bound
 variables `β` commutes with one that leaves `β` alone. The thesis has this for free — "quitte à
@@ -30,7 +30,7 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 /-! ## The frame as a substitution
 
-`[Φλ]` of Definition 4.2: the substitution sending each parameter to the value the rule carried
+`[Φλ]` of `def:ded_phi_c`: the substitution sending each parameter to the value the rule carried
 beside it gives it. Since the split of `pub` that rule is a `know` item whose recipe is the
 parameter itself, so this is the substitution the `know (var w) t` items of a system describe.
 Outside those parameters it is the identity — the thesis' parameters are constants, so `M[Φλ]`
@@ -320,7 +320,7 @@ end Ded
 
 If every environment rule of a system computes, in a frame, what it says it computes, then so does
 every recipe built out of those rules: the interpretation `M ↦ M[Φ₀λ]` commutes with the public
-contexts `▷` is closed under. This is what makes the invariant of Proposition 4.12 usable. -/
+contexts `▷` is closed under. This is what makes the invariant of `prop:correction` usable. -/
 
 section Ded2
 

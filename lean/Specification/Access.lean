@@ -2,27 +2,27 @@ import Specification.OpenShape
 import Specification.Positive
 
 /-!
-# Theorem 3.18: the systems a reachability problem produces
+# `th:dec_access`: the systems a reachability problem produces
 
-Theorem 3.18 specialises the decision procedure of Theorem 3.17 to the reachability problems
-of Lemma 3.11: a simple configuration `𝒦` whose only occurrence of the free private constant
-`bad` is a subprocess `out(bad)` is safe exactly when `𝒦{bad ↦ diff[c₀,c₁]}` has no
-divergence. Its proof rests on a characterisation of the divergent symbolic configurations
-reachable from `𝒥(𝒦{bad ↦ diff[c₀,c₁]})`: by inspection of Table 3.9, in such a configuration
-the only double value is `diff[c₀,c₁]`, which can only sit in a publication `w ▷ diff[c₀,c₁]`
-of the frame or in an equation `u =ᴱ? diff[c₀,c₁]` of the constraints — `AccShape` below.
+`th:dec_access` specialises the decision procedure of `th:dec_sem_symb` to the reachability problems
+of `lem:att_dict`: a simple configuration `𝒦` whose only occurrence of the free private constant
+`bad` is a subprocess `out(bad)` is safe exactly when `𝒦{bad ↦ diff[c₀,c₁]}` has no divergence. Its
+proof rests on a characterisation of the divergent symbolic configurations reachable from `𝒥(𝒦{bad ↦
+diff[c₀,c₁]})`: by inspection of `tab:sem_symb`, in such a configuration the only double value is
+`diff[c₀,c₁]`, which can only sit in a publication `w ▷ diff[c₀,c₁]` of the frame or in an equation
+`u =ᴱ? diff[c₀,c₁]` of the constraints — `AccShape` below.
 
 This file proves the characterisation for a system of that shape: the two projections fail to
 be S-equivalent exactly when one of them is satisfiable and `diff[c₀,c₁]` does occur.
 
 **The thesis asks for `diff[c₀,c₁]` in the frame only, and that is too strong.** In the
-encoding of Lemma 3.11 the constant `bad` is an output *channel*, so by the rules (send) and
-(comm) it never reaches the frame — it only ever appears in the equation the channel must
-satisfy. With the thesis' condition no configuration of the encoding would ever diverge. The
-smallest instance is the system `[X ▷? z, z =ᴱ? diff[c₀,c₁], w ▷ t]` that `out(bad)` produces:
-its first projection is solved by the recipe `c₀` for `z`, its second projection asks that same
-recipe to be `c₁`, so the two projections do not even have the same solutions, while the frame
-is simple. The characterisation below therefore reads *in the frame or in an equation*.
+encoding of `lem:att_dict` the constant `bad` is an output *channel*, so by the rules (send) and
+(comm) it never reaches the frame — it only ever appears in the equation the channel must satisfy.
+With the thesis' condition no configuration of the encoding would ever diverge. The smallest
+instance is the system `[X ▷? z, z =ᴱ? diff[c₀,c₁], w ▷ t]` that `out(bad)` produces: its first
+projection is solved by the recipe `c₀` for `z`, its second projection asks that same recipe to be
+`c₁`, so the two projections do not even have the same solutions, while the frame is simple. The
+characterisation below therefore reads *in the frame or in an equation*.
 
 The thesis also remarks that `fst(Σ)` is satisfiable exactly when `snd(Σ) = fst(Σ){c₀ ↦ c₁}`
 is, which would let one state the criterion for `fst(Σ)` alone. That is a statement about
@@ -244,9 +244,9 @@ theorem not_sEquiv_of_pub_diffVal [∀ τ : S.Srt, Infinite (α τ)] {t₀ t₁ 
     rw [dsubst_var, hfoF θ, hclosed _ t₁ hcl₁] at hc
     exact hne hc
 
-/-- **A double system whose frame is simple and which asks a simple value to be `diff[c₀,c₁]`
-has no solution at all**: its two components would make `c₀` and `c₁` convertible. This is the
-case the encoding of Lemma 3.11 produces, `bad` being an output channel. -/
+/-- **A double system whose frame is simple and which asks a simple value to be `diff[c₀,c₁]` has no
+solution at all**: its two components would make `c₀` and `c₁` convertible. This is the case the
+encoding of `lem:att_dict` produces, `bad` being an output channel. -/
 theorem not_sol_of_eq_diffVal {t₀ t₁ : Term S α τ₀} (hne : ¬ Conv E t₀ t₁)
     (hcl₀ : t₀.varFinset = ∅) (hcl₁ : t₁.varFinset = ∅) {Γ : CSystem S α Bool}
     (hframe : ∀ (τ : S.Srt) (w : α τ) (t : Val S α Bool τ), Item.pub w t ∈ Γ → t.IsSimple)
@@ -277,10 +277,10 @@ theorem not_sol_of_eq_diffVal {t₀ t₁ : Term S α τ₀} (hne : ¬ Conv E t�
 /-- S-equivalence is reflexive. -/
 theorem SEquiv_refl (Γ : CSystem S α ι) : SEquiv E Γ Γ := fun _ _ _ _ _ _ _ _ _ => Iff.rfl
 
-/-- **The characterisation inside the proof of Theorem 3.18**, corrected: the two projections
-of a system of the reachability shape fail to be S-equivalent exactly when one of them is
-satisfiable and `diff[c₀,c₁]` does occur in the system — in the frame, as the thesis says, or
-in an equation, which is what the encoding of Lemma 3.11 actually produces. -/
+/-- **The characterisation inside the proof of `th:dec_access`**, corrected: the two projections of
+a system of the reachability shape fail to be S-equivalent exactly when one of them is satisfiable
+and `diff[c₀,c₁]` does occur in the system — in the frame, as the thesis says, or in an equation,
+which is what the encoding of `lem:att_dict` actually produces. -/
 theorem not_sEquiv_iff_of_accShape [∀ τ : S.Srt, Infinite (α τ)] (hinf : FreeConstsInfinite E)
     {t₀ t₁ : Term S α τ₀} (hne : ¬ Conv E t₀ t₁) (hp₀ : PubTerm t₀) (hcl₀ : t₀.varFinset = ∅)
     (hp₁ : PubTerm t₁) (hcl₁ : t₁.varFinset = ∅) {Γ : CSystem S α Bool} (hwf : SysWF Γ)
@@ -333,8 +333,8 @@ section Send
 
 variable {τ₀ : S.Srt}
 
-/-- The system the rule (send) produces for the output `out(bad)` of Lemma 3.11's encoding:
-the attacker supplies the channel, and it has to be `diff[c₀,c₁]`. Its frame is empty. -/
+/-- The system the rule (send) produces for the output `out(bad)` of `lem:att_dict`'s encoding: the
+attacker supplies the channel, and it has to be `diff[c₀,c₁]`. Its frame is empty. -/
 def sendSystem (t₀ t₁ : Term S α τ₀) (z : α τ₀) : CSystem S α Bool :=
   [Item.ded z, Item.eq (fun _ => Term.var z) (diffVal t₀ t₁)]
 
@@ -400,9 +400,9 @@ theorem satisfiable_csFst_sendSystem {t₀ t₁ : Term S α τ₀} (hp₀ : PubT
     exact fun _ => .refl _
 
 /-- **The criterion the thesis states is not necessary.** The system above is of the shape
-Theorem 3.18's proof describes, its frame does not publish `diff[c₀,c₁]` — it is empty — and
-its first projection is satisfiable, yet its two projections are not S-equivalent: the first
-one is solved by the recipe `c₀` for the channel, which the second one asks to be `c₁`. -/
+`th:dec_access`'s proof describes, its frame does not publish `diff[c₀,c₁]` — it is empty — and its
+first projection is satisfiable, yet its two projections are not S-equivalent: the first one is
+solved by the recipe `c₀` for the channel, which the second one asks to be `c₁`. -/
 theorem not_sEquiv_sendSystem [∀ τ : S.Srt, Infinite (α τ)] (hinf : FreeConstsInfinite E)
     {t₀ t₁ : Term S α τ₀} (hne : ¬ Conv E t₀ t₁) (hp₀ : PubTerm t₀) (hcl₀ : t₀.varFinset = ∅)
     (hp₁ : PubTerm t₁) (hcl₁ : t₁.varFinset = ∅) (z : α τ₀) :
@@ -416,12 +416,12 @@ end Send
 
 /-! ## The shape is preserved: the thesis' "par analyse des règles"
 
-Theorem 3.18's proof asserts that the configurations reachable from `𝒥(𝒦{bad ↦ diff[c₀,c₁]})`
-all have the shape `AccShape` above. That is an invariant of Table 3.9, and this section proves
-it: every value of every process is simple except the channel `diff[c₀,c₁]` of an output, which
-is what the encoding of Lemma 3.11 produces from `out(bad)`, and each rule preserves both halves
-of the statement. The rules that substitute — (comm), (new), (recv) — substitute a *simple*
-value, and the two constants being closed, a channel `diff[c₀,c₁]` survives a substitution
+`th:dec_access`'s proof asserts that the configurations reachable from `𝒥(𝒦{bad ↦ diff[c₀,c₁]})` all
+have the shape `AccShape` above. That is an invariant of `tab:sem_symb`, and this section proves it:
+every value of every process is simple except the channel `diff[c₀,c₁]` of an output, which is what
+the encoding of `lem:att_dict` produces from `out(bad)`, and each rule preserves both halves of the
+statement. The rules that substitute — (comm), (new), (recv) — substitute a *simple* value, and the
+two constants being closed, a channel `diff[c₀,c₁]` survives a substitution
 unchanged. -/
 
 section Reachable
@@ -445,7 +445,7 @@ def Proc.AccOk (t₀ t₁ : Term S α τ₀) : Proc S α Bool → Prop
   | .new _ P => Proc.AccOk t₀ t₁ P
   | .wait P => Proc.AccOk t₀ t₁ P
 
-/-- The invariant of Theorem 3.18's proof, on a whole symbolic configuration. -/
+/-- The invariant of `th:dec_access`'s proof, on a whole symbolic configuration. -/
 structure SymbConfig.AccOk (t₀ t₁ : Term S α τ₀) (J : SymbConfig S α Bool) : Prop where
   /-- The running processes have the shape. -/
   running : ∀ P ∈ J.config.running, Proc.AccOk t₀ t₁ P
@@ -554,7 +554,7 @@ section Step
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {t₀ t₁ : Term S α τ₀}
 
-/-- **The shape is an invariant of Table 3.9**, which is the thesis' "par analyse des règles".
+/-- **The shape is an invariant of `tab:sem_symb`**, which is the thesis' "par analyse des règles".
 The rules that substitute a value substitute a simple one — the payload of an output, a fresh
 variable, a name — and the two constants being closed, a channel `diff[c₀,c₁]` survives. -/
 theorem SymbTransition.accOk (hcl₀ : t₀.varFinset = ∅) (hcl₁ : t₁.varFinset = ∅)
@@ -659,9 +659,9 @@ theorem SymbTransitions.wf {J J' : SymbConfig S α ι} (h : SymbTransitions J J'
   | refl => exact hwf
   | tail _ hlast ih => exact hlast.wf ih
 
-/-- **Theorem 3.18's characterisation for the configurations it is about**: the shape is no
-longer assumed of the reachable configuration, but derived from the shape of the one the run
-starts at. -/
+/-- **`th:dec_access`'s characterisation for the configurations it is about**: the shape is no
+longer assumed of the reachable configuration, but derived from the shape of the one the run starts
+at. -/
 theorem not_sEquiv_iff_of_reachable [∀ τ : S.Srt, Infinite (α τ)] (hinf : FreeConstsInfinite E)
     (hne : ¬ Conv E t₀ t₁) (hp₀ : PubTerm t₀) (hcl₀ : t₀.varFinset = ∅) (hp₁ : PubTerm t₁)
     (hcl₁ : t₁.varFinset = ∅) {J J' : SymbConfig S α Bool} (hwf : J.WF) (hJ : J.AccOk t₀ t₁)
@@ -677,9 +677,9 @@ end Step
 
 /-! ### The configuration the encoding starts from
 
-Condition (*) of Lemma 3.7 (`Split.SignalOnly`) says that `bad` occurs only as the *channel* of
-the signal, its payload being `bad`-free: the replacement then puts `diff[c₀,c₁]` in channel
-position only, which is the shape above. -/
+Condition (*) of `lem:codage_surete` (`Split.SignalOnly`) says that `bad` occurs only as the
+*channel* of the signal, its payload being `bad`-free: the replacement then puts `diff[c₀,c₁]` in
+channel position only, which is the shape above. -/
 
 section Split
 
@@ -706,7 +706,7 @@ theorem Split.accVal_val {τ : S.Srt} {u : Val S α Unit τ}
     rw [h1, hu', D.term_badConst rfl b]
     cases b <;> rfl
 
-/-- **The encoded process has the shape**: what Theorem 3.18's proof reads off "la forme de
+/-- **The encoded process has the shape**: what `th:dec_access`'s proof reads off "la forme de
 `𝒦'`". -/
 theorem Split.accOk_proc : ∀ {P : Proc S α Unit}, D.SignalOnly P →
     Proc.AccOk (D.cTerm true) (D.cTerm false) (D.proc P) := by
@@ -757,7 +757,7 @@ section Swap
 
 variable [Kinds S]
 
-/-- Two free public constants of the same sort: the data of Theorem 3.18's `c₀` and `c₁`. -/
+/-- Two free public constants of the same sort: the data of `th:dec_access`'s `c₀` and `c₁`. -/
 structure TwoConsts (E : Rules S α) where
   /-- The first constant. -/
   c₀ : S.Op
@@ -1185,11 +1185,11 @@ section Fst
 variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
   {τ₀ : S.Srt} (P : TwoConsts E) (hτ : S.resSort P.c₀ = τ₀)
 
-/-- **Theorem 3.18's criterion for the first projection alone**, as the thesis states it: the two
+/-- **`th:dec_access`'s criterion for the first projection alone**, as the thesis states it: the two
 projections of a system of the shape fail to be S-equivalent exactly when `fst(Σ)` is satisfiable
-and `diff[c₀,c₁]` occurs in it — in the frame or in an equation. The disjunction of the general
-form disappears because the two projections are satisfiable together, the two constants being
-free and public. -/
+and `diff[c₀,c₁]` occurs in it — in the frame or in an equation. The disjunction of the general form
+disappears because the two projections are satisfiable together, the two constants being free and
+public. -/
 theorem not_sEquiv_iff_of_accShape_fst (hinf : FreeConstsInfinite E)
     (hne : ¬ Conv E (fstTerm (α := α) P hτ) (sndTerm P hτ)) {Γ : CSystem S α Bool}
     (hwf : SysWF Γ) (hshape : AccShape (fstTerm (α := α) P hτ) (sndTerm P hτ) Γ)

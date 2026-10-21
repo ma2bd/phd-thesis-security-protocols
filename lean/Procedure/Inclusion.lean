@@ -10,7 +10,7 @@ exactly when the canonical solution `prop:syst_resolus`(1) builds from `Σ` eith
 outright or makes one of `Σ`'s own equations fail in `Σ'`'s frame.
 
 This file starts with what "standard" is, because it is not a side condition but a **shape**
-(Definition 4.7, procedure.tex:536–557): the system carries a distinguished pair `X*, Y*` of
+(`def:step_inhand`, procedure.tex:536–557): the system carries a distinguished pair `X*, Y*` of
 second-order variables of maximal arity, and the test `x =? y` between the values they deduce, in
 one of three forms — (a) as it is written, (b) after `Constrain` has unified the two values, (c)
 after `Coalesce` has merged the two constraints as well. The three are the shapes a derivation from
@@ -40,11 +40,11 @@ section FreeConsts
 
 variable [∀ υ : S.Srt, Infinite (α υ)]
 
-/-- **Closing an equation's binders off with fresh free constants keeps the two sides apart.**
-This is `prop:symb_libre` read in the direction `prop:syst_resolus`(2) needs it: `=ᴱ` is stable
-under *replacing* free constants by terms (`conv_replaceConsts`), so an equality between the closed
-terms replaces back to one between the open ones, and the open inequality forbids it. The two
-hypotheses are that the replacement undoes the closing, which is what "fresh" means. -/
+/-- **Closing an equation's binders off with fresh free constants keeps the two sides apart.** This
+is `prop:symb_libre` read in the direction `prop:syst_resolus`(2) needs it: `=ᴱ` is stable under
+*replacing* free constants by terms (`conv_replaceConsts`), so an equality between the closed terms
+replaces back to one between the open ones, and the open inequality forbids it. The two hypotheses
+are that the replacement undoes the closing, which is what "fresh" means. -/
 theorem not_conv_subst_of_replaceConsts {E : Rules S α}
     {c : ∀ f : S.Op, Option (Term S α (S.resSort f))}
     (hfree : ∀ f, Replaced c f → FreeSem E f) {υ : S.Srt} {u v : Term S α υ}
@@ -122,10 +122,10 @@ end Commute
 section Spent
 
 /-- **An item at the test that every assignment settles, or that the forms do not have to list**.
-`Constrain` leaves two kinds of item behind that no reading of Definition 4.7 lists: the equality it
-fires at, substituted, when its two sides were already the same variable — which is what a *second*
-copy of the test's equality becomes — and the normalisation condition it appends on the value it
-keeps, when it fires at such an equality.
+`Constrain` leaves two kinds of item behind that no reading of `def:step_inhand` lists: the equality
+it fires at, substituted, when its two sides were already the same variable — which is what a
+*second* copy of the test's equality becomes — and the normalisation condition it appends on the
+value it keeps, when it fires at such an equality.
 
 Tolerating them is what makes the three forms closed under the ten rules with no multiplicity
 invariant beside them, and it costs little for two reasons. Both kinds are **test-shaped**
@@ -193,7 +193,7 @@ def XTestOnly (X Y x y : α τ) (Γ : XSystem S α ι) (L : List (XItem S α ι)
   ∀ it ∈ Γ, it ∉ L → ¬ XItem.IsTestSpent it →
     ∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars it
 
-/-- **Definition 4.7, form (a)**: the test is still written as it was — two constraints and the
+/-- **`def:step_inhand`, form (a)**: the test is still written as it was — two constraints and the
 equality between what they deduce. This is `sTest`, encoded. -/
 def XStdA (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
   XItem.ded X (fun _ : ι => Term.var x) ∈ Γ ∧
@@ -234,7 +234,7 @@ def XStdC (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
       [XItem.ded X (fun _ : ι => Term.var x), XItem.solFo y (fun _ : ι => Term.var x),
         XItem.solSo Y (Term.var X), XItem.norm (fun _ : ι => Term.var x)]
 
-/-- **Definition 4.7's `standard`**: one of the three forms, with the roles of `X*` and `Y*`
+/-- **`def:step_inhand`'s `standard`**: one of the three forms, with the roles of `X*` and `Y*`
 interchangeable at the last — "quitte à inverser les rôles de `X*` et de `Y*`".
 
 The disjunction is read at **every** way the two pairs can be inverted, and that is forced: the two
@@ -252,20 +252,20 @@ def XStandard (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
     (XStdB X Y x y Γ ∨ XStdB X Y y x Γ) ∨
     (XStdC X Y x y Γ ∨ XStdC X Y y x Γ ∨ XStdC Y X x y Γ ∨ XStdC Y X y x Γ)
 
-/-- **Definition 4.7's arity condition**, which the three forms above leave out: the test's
+/-- **`def:step_inhand`'s arity condition**, which the three forms above leave out: the test's
 constraints are of **maximal** arity, `ar(X*) = ar(Y*) = k₀` — every parameter of the system is
 published before them (procedure.tex:541–556). It is read as a condition on a *position*, which is
 how this development reads every arity (`Procedure/Arity.lean`): the number of parameters published
 before the constraint is all of them.
 
 It is kept beside the three forms rather than inside them for two reasons. It is the one clause of
-Definition 4.7 that is not about *which* items the test owns but about where they stand, so every
+`def:step_inhand` that is not about *which* items the test owns but about where they stand, so every
 form reads it the same way; and form (c) has no constraint on `Y*` at all — `Coalesce` has replaced
-it by the record `Y* ↦ X*` — so the condition has to be read only where a constraint is still
-there, which is what `p ∈ xDed Γ` says.
+it by the record `Y* ↦ X*` — so the condition has to be read only where a constraint is still there,
+which is what `p ∈ xDed Γ` says.
 
-The forward half spends it on the witness' recipe, which Definition 4.3(i) asks to be legal **at**
-the surviving constraint and not merely at the system (`xRecipe_at_of_dedLevel_eq`). -/
+The forward half spends it on the witness' recipe, which `def:solutions_sce`(i) asks to be legal
+**at** the surviving constraint and not merely at the system (`xRecipe_at_of_dedLevel_eq`). -/
 def XStdArity (X Y : α τ) (Γ : XSystem S α ι) : Prop :=
   ∀ p ∈ ({(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩} : Set (Sigma α)), p ∈ xDed Γ →
     dedLevel Γ p = nPars Γ
@@ -273,7 +273,7 @@ def XStdArity (X Y : α τ) (Γ : XSystem S α ι) : Prop :=
 /-! ### Form (a) is chapter 3's `sTest`, encoded
 
 `SEquivAt` asks whether appending `sTest x y` to the two systems leaves them with the same
-solutions; the test's three items are exactly Definition 4.7's form (a). So the S-equivalence
+solutions; the test's three items are exactly `def:step_inhand`'s form (a). So the S-equivalence
 question chapter 3 poses is already a question about *standard* systems, and the encoding carries
 that over with no work beyond the freshness the test's two variables are chosen with. -/
 
@@ -362,19 +362,21 @@ end OfCSystem
 /-! ## Re-pointing the test pair
 
 `prop:syst_resolus`(2) builds its witness by sending the test pair's two recipes somewhere new, and
-form (c) is what pays for it: nothing but the one constraint `X* ▷? x` and the two records
-`y ↦ x`, `Y* ↦ X*` mentions the four names, so the frame, the equations and every other item are
-untouched by the move.
+form (c) is what pays for it: nothing but the one constraint `X* ▷? x` and the two records `y ↦ x`,
+`Y* ↦ X*` mentions the four names, so the frame, the equations and every other item are untouched by
+the move.
 
 What the thesis' displayed witness leaves out is that the move has to carry the two **first-order**
-variables along: Definition 4.3(i) asks `X*λ ▷_{Φλ} xλ` *syntactically*, so putting a new recipe at
-`X*` and leaving `xλ` where it was breaks the very constraint the form keeps. The repair is below:
-the new value at `x` — and so at `y`, which the record ties to it — is a value `v` the frame
+variables along: `def:solutions_sce`(i) asks `X*λ ▷_{Φλ} xλ` *syntactically*, so putting a new
+recipe at `X*` and leaving `xλ` where it was breaks the very constraint the form keeps. The repair
+is below: the new value at `x` — and so at `y`, which the record ties to it — is a value `v` the
+frame
 **derives** the new recipe to, and in normal form. Taking `v` to be `A`'s own evaluation in the
 frame is one choice, and then `xDed_xEval` supplies the derivation; but it is not the only one, and
 not the useful one — a `Discard` equation's first side is derived to the value of the rule the step
 retired, which is not what evaluating it in the remaining frame gives. So the value is a parameter
-here, with the two conditions Definition 4.3(i) and (iv) read at the one constraint form (c) keeps.
+here, with the two conditions `def:solutions_sce`(i) and (iv) read at the one constraint form (c)
+keeps.
 -/
 
 section Retest
@@ -410,8 +412,8 @@ theorem xFrame_congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → 
 variable {E R : Rules S α} {rc : Subst S α α}
 
 /-- **The assignment `prop:syst_resolus`(2) re-points the test pair to**: both recipes take the new
-recipe `A` — which form (c)'s record `Y* ↦ X*` demands of `λ`, Definition 4.3's `θ` being free to
-differ there — and both values take a value `v` the frame derives `A` to. -/
+recipe `A` — which form (c)'s record `Y* ↦ X*` demands of `λ`, `def:solutions_sce`'s `θ` being free
+to differ there — and both values take a value `v` the frame derives `A` to. -/
 noncomputable def retestRc (rc : Subst S α α) {τ : S.Srt} (X Y : α τ) (A : Term S α τ) :
     Subst S α α := updT (updT rc X A) Y A
 
@@ -511,11 +513,11 @@ theorem rcOk_retest (hX : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hY : (⟨τ, Y
   rw [retestRc_of_ne (fun hc => hX (hc ▸ hp)) (fun hc => hY (hc ▸ hp))]
   exact hrc p hp
 
-/-! ### Definition 4.3(vi), where the two names part company
+/-! ### `def:solutions_sce`(vi), where the two names part company
 
-`λ` must send `X*` and `Y*` to the same recipe — form (c)'s record says so — while `θ` may send
-them to any two recipes the equations of `Ψ` relate. That is the whole point of condition (vi), and
-it is what `prop:syst_resolus`(2)'s witness turns on: `X*θ₁ = Mμθ₀` and `Y*θ₁ = Nμθ₀` for an
+`λ` must send `X*` and `Y*` to the same recipe — form (c)'s record says so — while `θ` may send them
+to any two recipes the equations of `Ψ` relate. That is the whole point of condition (vi), and it is
+what `prop:syst_resolus`(2)'s witness turns on: `X*θ₁ = Mμθ₀` and `Y*θ₁ = Nμθ₀` for an
 equation `∀β. M ⋈ N` of `Ψ`. -/
 
 /-- The recipes `θ₁` the witness gives the test pair, which need not agree. -/
@@ -715,8 +717,8 @@ theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
 /-- **And so does the whole system** (the re-pointing, proved): at a system in form (c), an
 assignment may send the test pair's two recipes to any legal recipe `A` and the two variables they
 deduce to any normal value the frame derives `A` to, and it still satisfies every condition of
-Definition 4.3(i)–(v). This is the half of `prop:syst_resolus`(2)'s witness that is about `Σ`; what
-makes it `θ₁`'s rather than `λ₁`'s is `XLinked`, Definition 4.3(vi), which may send `Y*`
+`def:solutions_sce`(i)–(v). This is the half of `prop:syst_resolus`(2)'s witness that is about `Σ`;
+what makes it `θ₁`'s rather than `λ₁`'s is `XLinked`, `def:solutions_sce`(vi), which may send `Y*`
 elsewhere. -/
 theorem xSatBy_retest (hstd : XStdC X Y x y Γ)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
@@ -831,7 +833,7 @@ end Standard
 The criterion compares an extended system `Σ` with an *initial* one `Σ'`, and both must be read at
 the same `θ`. The encoding names a constraint's second-order variable `W τ z` where chapter 3 names
 it by the variable `z` the constraint deduces, so the translation is a renaming — together with
-Definition 4.3's demand that the parameters keep themselves, which chapter 3 does not make
+`def:solutions_sce`'s demand that the parameters keep themselves, which chapter 3 does not make
 (`Procedure/Initial.lean`). This is the substitution `exists_xSatBy_small` already uses, named. -/
 
 section Read
@@ -984,8 +986,8 @@ of what is positional.
 `XRecipe` is `PubTerm` plus "the variables are parameters of the prefix", and that is the thesis'
 `maxpar(A) ≤ ar(X*)` — `subset_xPars_iff_maxpar_le` says the two readings agree. So a recipe of the
 *whole* system is a recipe at the position as soon as the constraint's arity is **maximal**, which
-is `XStdArity`, Definition 4.7's own clause. That is `xRecipe_at_of_dedLevel_eq`, and it is all that
-is needed from the arity reading.
+is `XStdArity`, `def:step_inhand`'s own clause. That is `xRecipe_at_of_dedLevel_eq`, and it is all
+that is needed from the arity reading.
 
 And `XStdArity` is an invariant: it holds at the system the question is asked of, the test being
 appended **last** (`xStdArity_ofCSystemW`), and it travels along a standard derivation
@@ -1147,9 +1149,9 @@ theorem exists_sol_not_sol_of_eqn {Γ₁ Γ₂ : CSystem S α ι} {τ : S.Srt} {
 test pair has a single sort and `Ψ`'s equations are sorted, so an equation of another sort has to be
 carried over: §4.6's convention provides a free public `h_υ : υ → τ*₀` for every other sort and
 remarks that these symbols "play no part in the procedure but only in the proof" — this is that
-place. The congruence takes the equality in `Φ₀λ⁰` across (`conv_congr`) and
-the symbol's **freeness** brings the inequality back (`conv_args_of_conv_app`, `cor:symb_libre1`),
-the pair's sort not being degenerate. Stated at the symbol's whole argument tuple, the unary `h_υ`
+place. The congruence takes the equality in `Φ₀λ⁰` across (`conv_congr`) and the symbol's
+**freeness** brings the inequality back (`conv_args_of_conv_app`, `cor:symb_libre1`), the pair's
+sort not being degenerate. Stated at the symbol's whole argument tuple, the unary `h_υ`
 being the case where the tuple is the equation's two sides alone. -/
 theorem exists_sol_not_sol_of_eqn_app [∀ υ : S.Srt, Infinite (α υ)]
     {Γ₁ Γ₂ : CSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
@@ -1194,9 +1196,9 @@ theorem exists_sol_not_sol_of_eqn_app [∀ υ : S.Srt, Infinite (α υ)]
 is the canonical solution re-pointed at the test pair. At an initial system that move is cheaper
 than at a resolved one in three ways: the pair is two separate constraints and the encoding names
 each by its own variable (`ofItem (ded x) = [ded x (var x)]`), so two names move and not four; `𝒩`
-is empty, so nothing is asked of the values the two recipes take (finding 169); and every
-parameter has a rule (`xFrameDom_ofCSystem`), so the frame derives the recipes by `xDed_xEval`
-rather than by hypothesis (finding 151).
+is empty, so nothing is asked of the values the two recipes take (finding 169); and every parameter
+has a rule (`xFrameDom_ofCSystem`), so the frame derives the recipes by `xDed_xEval` rather than by
+hypothesis (finding 151).
 -/
 
 section InitialRetest
@@ -1378,8 +1380,8 @@ theorem mem_ofCSystem_of_know_append_sTest {Γ₁ : CSystem S α ι} {υ : S.Srt
 test block does not see the move (`xRunsFrom_retest_pair`); the block's two constraints are met by
 the two recipes — legal where the block stands, and derived by the frame because every parameter of
 an initial system has a rule (`xDed_xEval`, `xFrameDom_ofCSystem`); and the test constraint itself
-is the equality the criterion's hypothesis (b) provides. Nothing else is asked of the two values:
-an initial system carries no normalisation condition. -/
+is the equality the criterion's hypothesis (b) provides. Nothing else is asked of the two values: an
+initial system carries no normalisation condition. -/
 theorem xSatBy_retest_sTest [Nonempty ι] {Γ₁ : CSystem S α ι}
     (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hxval : ∀ it ∈ ofCSystem Γ₁, (⟨τ, x⟩ : Sigma α) ∉ XItem.valVars it)
@@ -1619,9 +1621,9 @@ end Forward
 
 The forward half asks one thing of the equation it reads: a representative of its `⋈`-class the
 frame derives to a normal value. The chapter's own name for that is `Ψ`'s **visibility**, and it is
-not part of Definition 4.3 — `XItemOk` makes an `eqn` item vacuous, condition (vi) being the only
-place `Ψ` is used — so it is an invariant of the *procedure*, and this section separates the two
-pieces of it.
+not part of `def:solutions_sce` — `XItemOk` makes an `eqn` item vacuous, condition (vi) being the
+only place `Ψ` is used — so it is an invariant of the *procedure*, and this section separates the
+two pieces of it.
 
 The first piece is a change of level and it is a corollary of what is already here: a derivation
 read on the system **as written** gives one read **under the assignment**
@@ -1827,8 +1829,8 @@ theorem SoCloses.subst_eq_self {σ : Subst S α α} (h : SoCloses σ ([] : List 
     {τ : S.Srt} (M : Term S α τ) : M.subst σ = M :=
   Term.subst_eq_self_of_eq_var fun p _ => h.1 p (by simp)
 
-/-- **`Ψ`'s visibility.** Definition 4.3 does not ask for it — `XItemOk` makes an `eqn` item vacuous
-— so it is an invariant of the *procedure*, and this is the statement of it.
+/-- **`Ψ`'s visibility.** `def:solutions_sce` does not ask for it — `XItemOk` makes an `eqn` item
+vacuous — so it is an invariant of the *procedure*, and this is the statement of it.
 
 It is read at the equation with its binders **closed**, which is where the criterion spends it: the
 tool closes them before evaluating (`closeOf`), and at a `Context` step every side of the equation
@@ -2856,10 +2858,10 @@ section BackwardEqv
 variable [DecidableEq (Sigma α)] {E : Rules S α} {θ : Subst S α α}
 
 /-- **The `=ᴱ` step of the backward half's induction**: at a system whose frame validates every
-equation `Σ` has collected, a solution's `θ` and its `λ` evaluate alike. This is Definition
-4.3(vi) (`XLinked`) fed to `lem:context_equations` (`xEval_eqv`), and it is the one step of the
-chain `xᵢλ' =ᴱ xᵢλ₀'ρ¹` that is not bookkeeping — the thesis' "l'hypothèse sur les équations de `Ψ`
-et le fait que `θ,λ ⊨ Σ` impliquent `(Xᵢθ)[Φ'λ₀'] =ᴱ (Xᵢλ)[Φ'λ₀']`"
+equation `Σ` has collected, a solution's `θ` and its `λ` evaluate alike. This is
+`def:solutions_sce`(vi) (`XLinked`) fed to `lem:context_equations` (`xEval_eqv`), and it is the one
+step of the chain `xᵢλ' =ᴱ xᵢλ₀'ρ¹` that is not bookkeeping — the thesis' "l'hypothèse sur les
+équations de `Ψ` et le fait que `θ,λ ⊨ Σ` impliquent `(Xᵢθ)[Φ'λ₀'] =ᴱ (Xᵢλ)[Φ'λ₀']`"
 (procedure.tex:723–728). -/
 theorem conv_xEval_of_xLinked {Γ Δ : XSystem S α ι} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
     {rc : Subst S α α} {V : Set (Sigma α)}
@@ -2891,8 +2893,8 @@ theorem conv_dsubst_of_xLinked [Kinds S] {Γ : XSystem S α ι} {Γ' : CSystem S
 
 /-- **The canonical recipes, inverted and read under another solution, give that solution's
 recipes.** This is the backward half's step (iii): the thesis' `σ|_𝒴 = θ₀|_𝒴 ρ²` composed with
-Definition 4.3(v)'s `σλ = λ`, which together turn `Xλ` into `Xθ₀ρ²λ` — the rewriting the chain needs
-before `ρ¹` (corrected, `κ`) can be read off it.
+`def:solutions_sce`(v)'s `σλ = λ`, which together turn `Xλ` into `Xθ₀ρ²λ` — the rewriting the chain
+needs before `ρ¹` (corrected, `κ`) can be read off it.
 
 Everything is read at a set `V` of variables, and it has to be: `prop:syst_resolus`(1) *pairs* the
 constant of a constraint's second-order variable with the constant of the variable it deduces
@@ -2994,7 +2996,7 @@ theorem solSo_clause_of_xSatBy [Kinds S] {R : Rules S α} {weak : Bool} {Γ : XS
 /-- **`prop:syst_resolus`(2)'s step (iii), with nothing left as a hypothesis**: at a well-formed
 system with the kinds separated, the canonical recipes of `prop:syst_resolus`(1), inverted on the
 second-order side and read under any solution, give that solution's recipes. This is the thesis'
-`σ|_𝒴 = θ₀|_𝒴 ρ²` together with Definition 4.3(v), and it is what the backward half's chain
+`σ|_𝒴 = θ₀|_𝒴 ρ²` together with `def:solutions_sce`(v), and it is what the backward half's chain
 rewrites `Xλ` by. -/
 theorem subst_replaceConsts_canonFrom_of_xSatBy [Kinds S] {R : Rules S α} {weak : Bool}
     {Γ : XSystem S α ι} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
@@ -3202,10 +3204,10 @@ theorem mem_avoidSet_of_occurs_sol {Γ' : CSystem S α ι} {θ rc : Subst S α �
 end Avoiding
 
 /-- **¬(2) ⇒ ¬(1), with `κ` in place**: the backward half of `prop:syst_resolus`(2), every piece
-supplied and nothing left inside. What remains outside are the thesis' own assumptions, grouped
-here as they are made there — the constants of clause 1 are fresh for the input and for the two
-solutions ("quitte à renommer les constantes libres"), the recipes are legal at their positions
-(`θ` being well formed), the canonical recipes invert to the other solution's
+supplied and nothing left inside. What remains outside are the thesis' own assumptions, grouped here
+as they are made there — the constants of clause 1 are fresh for the input and for the two solutions
+("quitte à renommer les constantes libres"), the recipes are legal at their positions (`θ` being
+well formed), the canonical recipes invert to the other solution's
 (`subst_replaceConsts_canonFrom_of_xSatBy` gives this at `Σ`), the equations of `Ψ` hold in `Σ'`'s
 frame read at each prefix (`conv_dsubst_of_xLinked` gives this from ¬(2) and `θ, λ ⊨ Σ`), and the
 level condition. Discharging *those* from the standardness of the pair is what is left of the
@@ -3264,11 +3266,10 @@ theorem sol_of_canonical_sol [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infini
 
 /-- **And with the freshness group discharged.** Four of the hypotheses above say the construction's
 constants are new — not in the other system's values, not in the two solutions at its constraints —
-and that is a finite condition the construction can be *asked* for
-(`exists_freshConsts_avoiding`). So what is left of `prop:syst_resolus`(2)'s backward half, at
-constants chosen to avoid `avoidSet`, is the thesis' other three assumptions: the recipes' legality,
-the inversion of the canonical recipes, the equations of `Ψ` in `Σ'`'s frame read at each prefix,
-and the level condition. -/
+and that is a finite condition the construction can be *asked* for (`exists_freshConsts_avoiding`).
+So what is left of `prop:syst_resolus`(2)'s backward half, at constants chosen to avoid `avoidSet`,
+is the thesis' other three assumptions: the recipes' legality, the inversion of the canonical
+recipes, the equations of `Ψ` in `Σ'`'s frame read at each prefix, and the level condition. -/
 theorem sol_of_canonical_sol_avoiding [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infinite (α υ)]
     [DecidableEq S.Op] [Fintype ι] {Γ : XSystem S α ι}
     {Γ' : CSystem S α ι} {rc θ₀' : Subst S α α} {W : ∀ υ : S.Srt, α υ → α υ}

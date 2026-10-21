@@ -7,11 +7,12 @@ import Procedure.Vnps
 /-!
 # Resolvedness, tested
 
-Layer 4 of `PLAN-TOOL.md` begins here: the search's **stopping condition**. Definition 4.4's
-`XResolved` has four clauses, and they divide as every rule's premises have: two are finite checks
-on the list — the right-hand sides of the constraints are variables, pairwise disjoint in what they
-cover, and no equality constraint is left — and two are the **oracles** of layer 1, the normality
-conditions being `step? = none` and the disequalities being a comparison of normal forms.
+Layer 4 of `PLAN-TOOL.md` begins here: the search's **stopping condition**.
+`def:syst_particuliers`'s `XResolved` has four clauses, and they divide as every rule's premises
+have: two are finite checks on the list — the right-hand sides of the constraints are variables,
+pairwise disjoint in what they cover, and no equality constraint is left — and two are the
+**oracles** of layer 1, the normality conditions being `step? = none` and the disequalities being a
+comparison of normal forms.
 
 Both oracles are total — normalisation is a well-founded recursion under the subterm property,
 which the test carries as a hypothesis — so the verdict is a `Bool`, and under confluence it is
@@ -97,7 +98,7 @@ def coveredDisjTest (Γ : XSystem S α ι) : Bool :=
   (splits Γ).all fun s => (splits s.2.2).all fun s' =>
     decide (Disjoint (XItem.coveredFinset s.2.1) (XItem.coveredFinset s'.2.1))
 
-/-- **Whether the system is pre-resolved** (Definition 4.4). -/
+/-- **Whether the system is pre-resolved** (`def:syst_particuliers`). -/
 def preResolvedTest (Γ : XSystem S α ι) : Bool :=
   Γ.all varRhsTest && coveredDisjTest Γ
 
@@ -672,7 +673,7 @@ variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintyp
   [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [Subsingleton ι]
 
 /-- **And it is sound in the same way** `searchFind?` is: what it returns is a system the search
-reaches, and the test it passed is Definition 4.4's. -/
+reaches, and the test it passed is `def:syst_particuliers`'s. -/
 theorem searchFirst?_sound {depth phases : Nat} {E R₀ : RuleList S α}
     {hsub : SubtermProperty E.toRules} (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
     (h : searchFirst? depth phases E R₀ hsub Γ = some Λ) :

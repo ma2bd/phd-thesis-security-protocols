@@ -1,7 +1,7 @@
 import Preliminaires.Size
 
 /-!
-# The corrected Proposition 2.6
+# The corrected `prop:syst_canoniques`
 
 The thesis claims that for a convergent `R`, the system
 
@@ -190,7 +190,7 @@ theorem reduct_interreduced (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (
     exact henc₂
   exact hpnorm w' hw'
 
-/-- **Corrected Proposition 2.6.** For a convergent `R` in which no two distinct rules have
+/-- **Corrected `prop:syst_canoniques`.** For a convergent `R` in which no two distinct rules have
 left-hand sides that are variants, the interreduction `R'` is convergent, interreduced, and
 generates the same equational theory. -/
 theorem thesisReduct_correct (hconv : Convergent R) (hvf : VariantFree R)

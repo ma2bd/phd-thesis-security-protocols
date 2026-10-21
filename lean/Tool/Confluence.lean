@@ -66,13 +66,14 @@ theorem confluenceTest_eq_true_iff {R₀ : List (Rule sig var)}
 
 The chapter's standing convention asks that no symbol the rules mention be **free** for the theory
 they generate (procedure.tex:77) — and asks it *without loss of generality*, "on peut supposer",
-citing interreduction. Proposition 2.7 is the reason: a canonical system contains no free symbol.
-Both halves of canonical are decidable here, convergence by `confluenceTest` and interreducedness
-by `interreducedTest`, so the condition the tool carried as `hRfree` is a **consequence** of two
-tests rather than a hypothesis.
+citing interreduction. `prop:symb_libres_syst_canoniques` is the reason: a canonical system contains
+no free symbol. Both halves of canonical are decidable here, convergence by `confluenceTest` and
+interreducedness by `interreducedTest`, so the condition the tool carried as `hRfree` is a
+**consequence** of two tests rather than a hypothesis.
 -/
 
-/-- The variables are `ℕ` at every sort, which is what Proposition 2.7's proof needs. -/
+/-- The variables are `ℕ` at every sort, which is what `prop:symb_libres_syst_canoniques`'s proof
+needs. -/
 instance : ∀ τ : sig.Srt, Infinite (var τ) := fun _ => inferInstanceAs (Infinite ℕ)
 
 /-- **No symbol of the rules is free for the theory**, from the two tests. -/

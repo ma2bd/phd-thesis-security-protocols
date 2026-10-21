@@ -8,8 +8,8 @@ import Procedure.Strat
 constraint's second-order variable occurs in no value, *unless it is the variable it deduces*, which
 is how chapter 3 writes a constraint (`ofItem` turns `X ▷? x` into `XItem.ded x (fun _ => .var x)`,
 one variable on both sides — the same encoding choice the marking's fourth kind is about). Without
-that condition the pairing the construction needs is not well defined, so Proposition 4.5(1) in its
-unconditional form (`xSatisfiable_of_resolved'`) could not be applied to a system reached by a
+that condition the pairing the construction needs is not well defined, so `prop:syst_resolus`(1) in
+its unconditional form (`xSatisfiable_of_resolved'`) could not be applied to a system reached by a
 derivation, and the correctness statement had to take the constants as data.
 
 This file is the missing invariant: **the rules keep the two kinds disjoint**, from an initial
@@ -1199,7 +1199,7 @@ theorem xKindsOk_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} {Γ : 
     (hder : XTransStar R (ofCSystem Γ₀) Γ) : XKindsOk Γ :=
   xKindsOk_of_transStar hder xKindsOk_ofCSystem
 
-/-! ## Proposition 4.5(1) and the procedure's answer, unconditionally
+/-! ## `prop:syst_resolus`(1) and the procedure's answer, unconditionally
 
 With the invariant, §4.1.1's construction applies to a system a derivation reaches: the constants it
 needs exist, so the correctness statement assumes nothing of that system beyond its being resolved.

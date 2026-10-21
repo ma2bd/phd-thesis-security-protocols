@@ -32,19 +32,17 @@ property: no rule whose left side is a variable (`lhs_ne_var_of_subtermProperty`
 inventing a variable on its right (`rhs_varFinset_subset_of_subtermProperty`).
 
 **And confluence and the free-symbol condition are decided too**, which leaves nothing
-assumed. `Confluent ℛ` was the
-hypothesis this header called decidable in principle and not decided; it is now
-`confluenceTest R₀ ⋯ = true` in the four contracts, over the critical pair lemma
-(`Preliminaires.confluent_of_overlapJoinable`) at the tool's freshening
-(`Tool/Confluence.lean`) — the subterm property gives termination by Proposition 2.8, so
-convergence is *local* confluence, and that is one unification per overlap. So
-all four verdicts ask **nothing** of `ℛ` beyond what is tested. The last one to go was the
-free-symbol condition `hRfree`, and it went the way `hRvar` and `hvars` did (finding 184): §4.1
-states it *without loss of generality* — "on peut supposer", procedure.tex:77, citing
-interreduction — and Proposition 2.7 is why, a canonical system containing no free symbol
-(`Preliminaires.not_freeSem_of_canonical`). Both halves of canonical are decidable: convergence by
-`confluenceTest`, interreducedness by `interreducedTest`, so `noFree_of_tests` derives the
-condition from two `Bool`s.
+assumed. `Confluent ℛ` was the hypothesis this header called decidable in principle and not decided;
+it is now `confluenceTest R₀ ⋯ = true` in the four contracts, over the critical pair lemma
+(`Preliminaires.confluent_of_overlapJoinable`) at the tool's freshening (`Tool/Confluence.lean`) —
+the subterm property gives termination by `prop:term_theorie_st`, so convergence is *local*
+confluence, and that is one unification per overlap. So all four verdicts ask **nothing** of `ℛ`
+beyond what is tested. The last one to go was the free-symbol condition `hRfree`, and it went the
+way `hRvar` and `hvars` did (finding 184): §4.1 states it *without loss of generality* — "on peut
+supposer", procedure.tex:77, citing interreduction — and `prop:symb_libres_syst_canoniques` is why,
+a canonical system containing no free symbol (`Preliminaires.not_freeSem_of_canonical`). Both halves
+of canonical are decidable: convergence by `confluenceTest`, interreducedness by `interreducedTest`,
+so `noFree_of_tests` derives the condition from two `Bool`s.
 -/
 
 namespace Tool
@@ -256,8 +254,8 @@ theorem canonSol_spec_decideTool {R₀ : List (Rule sig var)}
 
 /-! ## And the witness is small (`prop:resume`'s first clause, at the tool)
 
-The verdict carries its derivation as §4.6's count reads it, so the size bound applies to the dag
-of the system it exhibits by an explicit polynomial in the input's own
+The verdict carries its derivation as §4.6's count reads it, so the size bound applies to the dag of
+the system it exhibits by an explicit polynomial in the input's own
 (`ncard_xStSys_le_of_decideSys_found`); and §4.1.1's construction at that system is a solution of
 the input whose dag is at most that one plus a vertex per variable read
 (`exists_xSatBy_small_of_derivation`). Composed, they are `prop:resume`'s first clause at what the
@@ -340,18 +338,18 @@ theorem small_sol_of_decideTool {R₀ : List (Rule sig var)} {Γ₀ : CSystem si
 
 /-! ## And the negative verdict
 
-`unsat` says the system has **no** solution. A solution would give, by Proposition 4.30 at the
+`unsat` says the system has **no** solution. A solution would give, by `prop:completude` at the
 enumerators' data (`exists_resolved_enum`), a standard derivation the enumerators make from the
-encoding to a resolved system — and the completeness of the pruning
-(`decideSys_unsat`, `lem:comp_std` at the search) says the search then does not answer `unsat`. The
+encoding to a resolved system — and the completeness of the pruning (`decideSys_unsat`,
+`lem:comp_std` at the search) says the search then does not answer `unsat`. The
 hypotheses are the chapter's own conditions on `ℛ`, those `exists_searchFirst_of_sol` asks. -/
 
 /-- **The tool's central claim, for the negative verdict**: `unsat` means the system the user wrote
-has no solution, under **one** hypothesis on `ℛ`, that it is confluent. The subterm property and
-the input's well-formedness are the two tests already passed; termination follows from the former
-(Proposition 2.8), and so do the two conditions on the rules' shape that the chapter states apart
-— no rule whose left side is a variable, no rule inventing a variable on its right — which is why
-they are derived here rather than assumed. -/
+has no solution, under **one** hypothesis on `ℛ`, that it is confluent. The subterm property and the
+input's well-formedness are the two tests already passed; termination follows from the former
+(`prop:term_theorie_st`), and so do the two conditions on the rules' shape that the chapter states
+apart — no rule whose left side is a variable, no rule inventing a variable on its right — which is
+why they are derived here rather than assumed. -/
 theorem not_sol_of_decideTool_unsat {R₀ : List (Rule sig var)}
     {Γ₀ : CSystem sig var Unit} {hwf : sysWFTest Γ₀ = true} {hsub : subtermPropertyTest R₀ = true}
     (hconf : confluenceTest R₀ (subtermProperty_of_test hsub) = true)
@@ -359,7 +357,7 @@ theorem not_sol_of_decideTool_unsat {R₀ : List (Rule sig var)}
     ¬ ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ := by
   replace hconf := confluent_of_confluenceTest hconf
   rintro ⟨θ, hsol⟩
-  -- the two conditions on the rules' shape are Definition 2.2's, which `hsub` decides
+  -- the two conditions on the rules' shape are `def:theorie_st`'s, which `hsub` decides
   have hRvar := lhs_ne_var_of_subtermProperty (subtermProperty_of_test hsub)
   have hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset := fun p hp =>
     rhs_varFinset_subset_of_subtermProperty (subtermProperty_of_test hsub) p

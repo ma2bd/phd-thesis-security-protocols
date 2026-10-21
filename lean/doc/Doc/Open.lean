@@ -24,9 +24,9 @@ the previous section sets out; what follows concerns statements of the chapter i
 
 The *first* clause is proved, and with nothing assumed of the derivation. `prop:terminaison`'s
 second clause — the size bound, that the system a derivation reaches is polynomially bounded in the
-one it starts from — holds along the derivations the construction builds, so §4.1.1's witness at
-the system reached is bounded by an explicit polynomial in the input's own dag. The four hypotheses
-the statement carries are arithmetic namings of that polynomial's pieces, each dischargeable by
+one it starts from — holds along the derivations the construction builds, so §4.1.1's witness at the
+system reached is bounded by an explicit polynomial in the input's own dag. The four hypotheses the
+statement carries are arithmetic namings of that polynomial's pieces, each dischargeable by
 `le_refl`.
 
 {docstring Compute.exists_small_sol_of_sol_enum}
@@ -118,8 +118,8 @@ through its replacement `κ` is a different form, and one the criterion's test d
 Every numbered statement of chapter 4 is cited from the Lean source that proves it, bar two, and
 neither is an omission.
 
-`th:decision`, the chapter's own theorem, says that satisfiability of intruder constraint systems
-is in NP and S-equivalence between positive systems in co-NP. That is a statement about a model of
+`th:decision`, the chapter's own theorem, says that satisfiability of intruder constraint systems is
+in NP and S-equivalence between positive systems in co-NP. That is a statement about a model of
 computation, and this development has none: it proves what the theorem rests on — the polynomial
 size bound `cor:taille_poly` and both small-witness clauses of `prop:resume` — and stops there.
 

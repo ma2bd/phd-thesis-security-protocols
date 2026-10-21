@@ -1,13 +1,12 @@
 import Preliminaires.JointFree
 
 /-!
-# Proposition 2.5: simultaneous replacements modulo `E`
+# `prop:symb_libre`: simultaneous replacements modulo `E`
 
-The thesis' general replacement `ρ = {S₁ ↦_E S₁', …, Sₙ ↦_E Sₙ'}` applies several
-elementary replacements at once, under a side condition ensuring that at most one of them
-can apply to a given term. Proposition 2.5 says that if all their head symbols are free,
-then `=_E` survives the replacement, "par la même démonstration" as (1) ⇒ (2) of
-Theorem-definition 2.2.
+The thesis' general replacement `ρ = {S₁ ↦_E S₁', …, Sₙ ↦_E Sₙ'}` applies several elementary
+replacements at once, under a side condition ensuring that at most one of them can apply to a given
+term. `prop:symb_libre` says that if all their head symbols are free, then `=_E` survives the
+replacement, "par la même démonstration" as (1) ⇒ (2) of Theorem-definition 2.2.
 
 As the review noted, that proof needs a single generating set avoiding *all* the head
 symbols at once, which freeness of each symbol separately does not provide;
@@ -164,8 +163,8 @@ section Main
 
 variable [∀ τ, Infinite (α τ)]
 
-/-- **Proposition 2.5.** A replacement modulo `E` all of whose head symbols are free
-preserves `E`-equality. -/
+/-- **`prop:symb_libre`.** A replacement modulo `E` all of whose head symbols are free preserves
+`E`-equality. -/
 theorem conv_multiReplaces {P : Repl E} (hfree : ∀ g, P.Heads g → FreeSem E g)
     {τ : S.Srt} {s t u v : Term S α τ} (hst : Conv E s t)
     (hsu : MultiReplaces E P s u) (htv : MultiReplaces E P t v) : Conv E u v := by

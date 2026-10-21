@@ -28,7 +28,7 @@ A resolved system the procedure reaches has only solutions the original system h
 
 # Completeness
 
-Proposition 4.30: from a solution of an initial system, a standard derivation to a resolved system
+`prop:completude`: from a solution of an initial system, a standard derivation to a resolved system
 the same solution satisfies.
 
 {docstring exists_resolved_of_initial_renClosure}
@@ -78,8 +78,8 @@ reads at `ℛ`.
 
 # S-equivalence: §4.1's criterion
 
-The second question is inclusion of solution sets, which §4.6 decides by the same search with a
-test pair appended. `prop:syst_resolus`(2)'s forward half turns a refuting equation of the resolved
+The second question is inclusion of solution sets, which §4.6 decides by the same search with a test
+pair appended. `prop:syst_resolus`(2)'s forward half turns a refuting equation of the resolved
 system into a solution of the first system that the second misses.
 
 {docstring SEquivAt}

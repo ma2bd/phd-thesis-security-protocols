@@ -372,8 +372,8 @@ theorem Joinable.of_congr_aux {R : Rules S α} (hcp : CriticalPairsJoinable R) :
           · rw [Function.update_of_ne hkj, ← hj₂ k hkj, hj k hki]
 
 /-- **The critical pair lemma, local-confluence half**: a system whose proper overlaps join is
-locally confluent. With `Preliminaires.newman` and the subterm property — Proposition 2.8, which
-gives termination — this is confluence. -/
+locally confluent. With `Preliminaires.newman` and the subterm property — `prop:term_theorie_st`,
+which gives termination — this is confluence. -/
 theorem locallyConfluent_of_criticalPairsJoinable {R : Rules S α}
     (hcp : CriticalPairsJoinable R) : LocallyConfluent R := by
   intro τ a b c h₁
@@ -383,7 +383,7 @@ theorem locallyConfluent_of_criticalPairsJoinable {R : Rules S α}
   | @congr υ f hf ts us i hstep hj ih =>
     exact fun c h₂ => Joinable.of_congr_aux hcp h₂ hf i hstep hj ih rfl
 
-/-! ## The condition is exact, and with Proposition 2.8 it decides convergence
+/-! ## The condition is exact, and with `prop:term_theorie_st` it decides convergence
 
 The converse costs nothing and is what makes `CriticalPairsJoinable` the *right* condition rather
 than merely a sufficient one: both terms of a critical peak are reducts of `l₁σ` in one step, so a
@@ -412,7 +412,7 @@ theorem criticalPairsJoinable_of_confluent {R : Rules S α} (hconf : Confluent R
   exact hconf τ _ _ _ (.single h₁) (.single h₂)
 
 /-- **Confluence, decided by the proper overlaps** — the critical pair lemma at a system with the
-subterm property, where Proposition 2.8 supplies the termination Newman's lemma asks for. -/
+subterm property, where `prop:term_theorie_st` supplies the termination Newman's lemma asks for. -/
 theorem confluent_iff_criticalPairsJoinable {R : Rules S α} (hsub : SubtermProperty R) :
     Confluent R ↔ CriticalPairsJoinable R :=
   ⟨criticalPairsJoinable_of_confluent,
@@ -538,7 +538,7 @@ It agrees with `σ` on `l₁`, so `p`, `r₁` and `D` do not notice the change �
 context of the **enumeration**, whose dead slot is one of `l₁`'s own arguments
 (`Ctx1.subst_congr_of_mem_properCtxs`) — and at a renamed variable `ρ x` of `l₂`, which
 `Apart.avoid` keeps out of `l₁`, it is `σ₂ (κ (ρ x)) = σ₂ x`. Beyond `Apart` it asks one thing of
-the rules: that `r₂`'s variables be among `l₂`'s, which is Definition 2.2
+the rules: that `r₂`'s variables be among `l₂`'s, which is `def:theorie_st`
 (`rhs_varFinset_subset_of_subtermProperty`) — the hypothesis the whole route rests on anyway.
 -/
 

@@ -3,10 +3,10 @@ import Preliminaires.CommonContext
 import Specification.Bounds
 
 /-!
-# Definition 4.5: the decompositions of a rewrite rule
+# `def:decomp`: the decompositions of a rewrite rule
 
-The two `Context` rules of Table 4.2 rest on a way of cutting the left-hand side of a rewrite rule
-in two: the part the attacker can build itself, and the parts it has to be given. A
+The two `Context` rules of `tab:proc_rules2` rest on a way of cutting the left-hand side of a
+rewrite rule in two: the part the attacker can build itself, and the parts it has to be given. A
 **decomposition** of `l` is a public context `D`, with parameters `w₁,…,w_{n+p+q}`, such that
 `l = D[l₁,…,lₙ,y₁,…,y_p,z₁,…,z_q]`, where the `lᵢ` are pairwise distinct non-variable terms, the
 `yᵢ` are distinct variables occurring in them, and the `z_j` are distinct variables not occurring in
@@ -22,11 +22,10 @@ variables, and a `z_j`'s variable is recoverable from the hole itself. What is l
 *split* into the three groups, which is data because the lists are what the rules insert into a
 system.
 
-This is also what makes Lemma 4.6 small: the greatest common context of a public context and `l`
+This is also what makes `lem:decomp` small: the greatest common context of a public context and `l`
 (`Preliminaires.exists_common_ctx`) *is* a decomposition of `l`, read on one side.
 
-`lem:decomp` is the matching half: a public context meeting `lσ` decomposes as the
-definition says.
+`lem:decomp` is the matching half: a public context meeting `lσ` decomposes as the definition says.
 -/
 
 namespace Procedure
@@ -266,9 +265,9 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 def HoleVarIn (q : Sigma (Hole S α)) {υ : S.Srt} (t : Term S α υ) : Prop :=
   ∃ y : α q.1, q.2 = .var y ∧ (⟨q.1, y⟩ : Sigma α) ∈ t.varFinset
 
-/-- **Definition 4.5**: a decomposition of the left-hand side `l` of a rewrite rule. The context's
-holes hold the terms they stand for, and the three lists are the thesis' three groups of
-parameters. -/
+/-- **`def:decomp`**: a decomposition of the left-hand side `l` of a rewrite rule. The context's
+holes hold the terms they stand for, and the three lists are the thesis' three groups of parameters.
+-/
 structure Decomp {τ₀ : S.Srt} (l : Term S α τ₀) where
   /-- The public context `D`, over holes that hold the terms they stand for. -/
   ctx : Term S (Hole S α) τ₀
@@ -300,7 +299,7 @@ variable {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
 /-- The holes of the decomposition, in the thesis' order. -/
 def pars : List (Sigma (Hole S α)) := d.ls ++ d.ys ++ d.zs
 
-/-- **Proper** (Definition 4.5): the context is not a bare hole. -/
+/-- **Proper** (`def:decomp`): the context is not a bare hole. -/
 def Proper : Prop := ∀ m : Term S α τ₀, d.ctx ≠ .var m
 
 /-- The variables of the `lᵢ`: the thesis' `var(l₁,…,lₙ)`. -/
@@ -751,7 +750,7 @@ end Decompositions
 
 The three groups are *readings* of the context, so a decomposition can be built from the context
 alone: list its holes, and split them by whether they hold a variable and whether that variable
-occurs in one of the other holes. This is what makes Lemma 4.6 land in `Decomp` with nothing in
+occurs in one of the other holes. This is what makes `lem:decomp` land in `Decomp` with nothing in
 between.
 -/
 
@@ -842,9 +841,9 @@ end OfCtx
 
 end Decomp
 
-/-! ## Lemma 4.6: a match of a rule against a public context comes from a decomposition
+/-! ## `lem:decomp`: a match of a rule against a public context comes from a decomposition
 
-Lemma 4.6 is the converse of Definition 4.5, and the reason decompositions are the right notion:
+`lem:decomp` is the converse of `def:decomp`, and the reason decompositions are the right notion:
 whenever a public context over known terms is an instance of a rule's left-hand side, the two have a
 **greatest common context** (`Preliminaires.exists_common_ctx`), and reading it on the rule's side
 *is* a decomposition of that side. The thesis states this with a shared context `D₀`, parameters
@@ -862,9 +861,9 @@ What the holes say is exactly the thesis' three "en particulier" clauses:
 
 section Lemma46
 
-/-- **A hole's left reading is a subterm of the whole left reading.** The descent of Lemma 4.6 goes
-down both terms at once, so what it leaves in a hole on the context side is a *sub-context* of the
-context it started from — not merely a public term over the same variables. That is what a step
+/-- **A hole's left reading is a subterm of the whole left reading.** The descent of `lem:decomp`
+goes down both terms at once, so what it leaves in a hole on the context side is a *sub-context* of
+the context it started from — not merely a public term over the same variables. That is what a step
 reading a recipe at one of the holes needs: the recipe it builds there is strictly smaller than the
 one it replaces, which is the occurs-check `Context-1` spends. -/
 theorem allHoles_mem_subterms_fst :
@@ -940,7 +939,7 @@ theorem ne_var_of_normal [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ : S.Sr
 
 variable [Kinds S]
 
-/-- **Lemma 4.6.** A public context over known terms that is an instance of `l` shares with `l` a
+/-- **`lem:decomp`.** A public context over known terms that is an instance of `l` shares with `l` a
 context whose holes hold, on the context side, a public sub-context, and on the rule side either a
 variable or a term the known terms match. -/
 theorem exists_decomp [DecidableEq (Sigma α)] {τ₀ : S.Srt} {C l : Term S α τ₀}
@@ -956,12 +955,12 @@ theorem exists_decomp [DecidableEq (Sigma α)] {τ₀ : S.Srt} {C l : Term S α 
   · exact allHoles_varFinset_fst D (by rw [hfst])
   · exact (allHoles_mem_subterms_fst D).mono fun q hq => hfst ▸ hq
 
-/-- **Lemma 4.6, as a decomposition.** A public context over known terms that is an instance of `l`
-gives a *decomposition* of `l` — proper, if the known terms are `R`-normal — in which every hole is
-matched by a public part of the context: at a hole holding a non-variable term (an `lᵢ`) that part
-is a parameter, so the term is one of the known ones; at a hole holding a variable (a `yᵢ` or a
-`z_j`) it is a public context over them. This is the thesis' three "en particulier" clauses, and
-the two readings of its `D₀` are `Ctx.fst` and `Ctx.snd`. -/
+/-- **`lem:decomp`, as a decomposition.** A public context over known terms that is an instance of
+`l` gives a *decomposition* of `l` — proper, if the known terms are `R`-normal — in which every hole
+is matched by a public part of the context: at a hole holding a non-variable term (an `lᵢ`) that
+part is a parameter, so the term is one of the known ones; at a hole holding a variable (a `yᵢ` or a
+`z_j`) it is a public context over them. This is the thesis' three "en particulier" clauses, and the
+two readings of its `D₀` are `Ctx.fst` and `Ctx.snd`. -/
 theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ : S.Srt}
     {C l r : Term S α τ₀} {ν σ : Subst S α α} (hC : PubTerm C) (heq : C.subst ν = l.subst σ)
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hnorm : ∀ p ∈ C.varFinset, Normal R (ν p.1 p.2))
@@ -1088,9 +1087,9 @@ theorem exists_subctx_redex [DecidableEq (Sigma α)] {R : Rules S α} {ν : Subs
 /-- **The data the two `Context` rules are guessed from.** The thesis' premise is a public context
 `C = f(C'₁,…,C'ₖ)` over the values of `m` environment rules whose instance has a redex — not
 `R`-normal, while each `C'ᵢ[t₁,…,tₘ]λ` is — and its first two steps are: the redex is at the root,
-so a rule `l → r` of `R` matches it (`exists_rule_of_not_normal`, the thesis'
-`C[t₁,…,tₘ]λ = lμ₀`), and Lemma 4.6 cuts `l` along it (`exists_decomp_of_match`). The last clause is
-the thesis' three "en particulier": at a hole holding one of the `lᵢ` the matching public part is a
+so a rule `l → r` of `R` matches it (`exists_rule_of_not_normal`, the thesis' `C[t₁,…,tₘ]λ = lμ₀`),
+and `lem:decomp` cuts `l` along it (`exists_decomp_of_match`). The last clause is the thesis' three
+"en particulier": at a hole holding one of the `lᵢ` the matching public part is a
 *parameter*, so `lᵢμ₀` is one of the known terms — the thesis' `t_{jᵢ}λ = lᵢμ₀`, which is what the
 unifier is then taken of — and at a hole holding a variable it is a public context over them. The
 one hypothesis the thesis leaves silent is that no rule's left-hand side is a variable; with an
@@ -1137,9 +1136,9 @@ end Lemma46
 The thesis' premise names the rules `M₁ ▷ t₁, …, Mₘ ▷ tₘ` and the public context `C₀` over them
 separately, and this is that premise on the list: the context is a public *term* whose variables
 stand for the rules — `rcp` gives each one's recipe and `vv` its value — so that the context's two
-readings are `C rcp` (the recipe) and the instance of `C` under the values. What comes out is
-the rule the redex uses, Lemma 4.6's decomposition of it, and, at each hole holding one of the
-`lᵢ`, *which* rule matches it — the thesis' `t_{jᵢ}λ = lᵢμ₀`, which is what the unifier of
+readings are `C rcp` (the recipe) and the instance of `C` under the values. What comes out is the
+rule the redex uses, `lem:decomp`'s decomposition of it, and, at each hole holding one of the `lᵢ`,
+*which* rule matches it — the thesis' `t_{jᵢ}λ = lᵢμ₀`, which is what the unifier of
 `Procedure/Diagonal.lean` is then taken of. -/
 
 section Redex

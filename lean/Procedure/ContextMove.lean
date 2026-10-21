@@ -9,11 +9,11 @@ zone** (`hzone`), where no constraint of the same arity follows it — otherwise
 run that follows can keep the block's constraint over the system's own in a `Coalesce`, and the
 list-exact order the stopping condition reads is lost. The search's enumerators take their cuts at
 zone ends only, so the construction's step has to be moved there, and moved *with* what the
-construction proves of its target: the levels, the solution, the measure, the stratification
-bundle. The two systems differ by the position of a `pub`-free block relative to a `pub`-free
-stretch, and every one of those readings is invariant under that move — the levels by
-`parLevel_move_block` and `dedLevel_move_block`, the solution by `xSatBy_move_block`, the rest
-because they are read through those or through membership.
+construction proves of its target: the levels, the solution, the measure, the stratification bundle.
+The two systems differ by the position of a `pub`-free block relative to a `pub`-free stretch, and
+every one of those readings is invariant under that move — the levels by `parLevel_move_block` and
+`dedLevel_move_block`, the solution by `xSatBy_move_block`, the rest because they are read through
+those or through membership.
 
 The step is moved at the level of its **premise bundle** (`XContext₂Prem.move`,
 `XContext₁Prem.move`): the enumerator's covering is proved from the bundle, with the unifier and

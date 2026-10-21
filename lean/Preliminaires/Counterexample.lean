@@ -2,9 +2,9 @@ import Preliminaires.Rewriting
 import Mathlib.Order.WellFounded
 
 /-!
-# A counterexample to Proposition 2.6 of the thesis
+# A counterexample to `prop:syst_canoniques` of the thesis
 
-Proposition 2.6 claims that for a convergent `R`,
+`prop:syst_canoniques` claims that for a convergent `R`,
 
   `R' = { l → r↓ | (l → r) ∈ R and l is (R \ {l → r})-reduced }`
 
@@ -133,7 +133,7 @@ theorem R₀_locallyConfluent : LocallyConfluent R₀ := by
   · exact absurd h.symm ca_ne_cb
   · exact ⟨cc, .refl, .refl⟩
 
-/-- `R₀` is convergent, so Proposition 2.6 applies to it. -/
+/-- `R₀` is convergent, so `prop:syst_canoniques` applies to it. -/
 theorem R₀_convergent : Convergent R₀ :=
   ⟨R₀_terminating, newman R₀_terminating R₀_locallyConfluent⟩
 
@@ -200,8 +200,8 @@ theorem conv_invariant {R : Rules three V} (P : G → Prop)
   | symm x y _ ih => exact ih.symm
   | trans x y z _ _ ihxy ihyz => exact ihxy.trans ihyz
 
-/-- **The counterexample.** `R₀` is convergent, but the system `R'` built by
-Proposition 2.6 does not generate the same equational theory. -/
+/-- **The counterexample.** `R₀` is convergent, but the system `R'` built by `prop:syst_canoniques`
+does not generate the same equational theory. -/
 theorem thesisReduct_changes_theory (nf : Normaliser three V) (hnf : nf () cc = cc) :
     Convergent R₀ ∧ Conv R₀ ca cc ∧ ¬ Conv (thesisReduct R₀ nf) ca cc := by
   refine ⟨R₀_convergent,

@@ -14,8 +14,8 @@ import Procedure.DiscardPhase
 means *not found within the bounds* and nothing about the problem. The search here recurses on
 §4.5's termination measure instead (`measT`, `Procedure/TermMeasure.lean`), which `lem:term_princ`
 makes drop along every phase of a standard derivation that respects the stopping condition
-(`measT_lt_of_phase`). So the recursion is total, and when it exhausts the space its answer is
-about the problem (`PLAN-TOOL.md`, layer 6f).
+(`measT_lt_of_phase`). So the recursion is total, and when it exhausts the space its answer is about
+the problem (`PLAN-TOOL.md`, layer 6f).
 
 **What a phase of the search is.** From a pre-resolved system `Γ` carrying the invariants the
 measure lemmas read — `XSysOk`, and the names of the reserved set absent (`SearchInv`) — one main
@@ -25,10 +25,9 @@ length (`discardAll`), which yields the systems `Δ'` the phase can end at. The 
 each `Δ'`.
 
 **Where the stopping condition is tested.** `lem:term_princ` spends it at two systems per phase and
-nowhere else (`measT_lt_of_phase_testedΔ_renClosureInj`,
-`measT_lt_context₁_cut_renClosureInj`): at `Δ`, and
-for a `Context-1` step at `Δ` **cut** at the item standing where the block's rule was inserted —
-the cut whose first half has as many non-slack items as the cut the step was made at
+nowhere else (`measT_lt_of_phase_testedΔ_renClosureInj`, `measT_lt_context₁_cut_renClosureInj`): at
+`Δ`, and for a `Context-1` step at `Δ` **cut** at the item standing where the block's rule was
+inserted — the cut whose first half has as many non-slack items as the cut the step was made at
 (`ruleCut`). A phase whose `Δ` the source subsumes is pruned, since nothing the measure lemmas prove
 is lost — its completeness, `lem:comp_std` (`exists_noLoop_xSubsumes`), is layer 6b's business.
 
@@ -48,8 +47,8 @@ where the derivation is built. The verdicts of a list are joined **in order and 
 derivations up to the first resolved system and only an unsatisfiable one the whole space. `unsat`
 says every phase was explored or pruned — the claim that the system has no solution rests on layer
 6b. There is no third verdict — the oracles are total, the unifier by well-founded recursion on
-§2.2's measure and the normaliser on Proposition 2.8's under the subterm property the search carries
-as a hypothesis — and no `stuck` one either: §4.5's `Context-1` case asks, when the
+§2.2's measure and the normaliser on `prop:term_theorie_st`'s under the subterm property the search
+carries as a hypothesis — and no `stuck` one either: §4.5's `Context-1` case asks, when the
 **first three components** of the measure have not moved across the phase — which the search
 computes (`narrFinset`, `cCount`, `levelSumTest`: `Compute/NarrTest.lean`,
 `Compute/LevelTest.lean`) — that the rule standing at the block's cut be one the thesis' clause (3)
@@ -620,8 +619,8 @@ structure TermData (R₀ : RuleList S α) (F : Set (Sigma α)) : Type where
 
 /-- **What the search carries from system to system**: §4.5's bundle, pre-resolvedness, no name of
 the avoided set, and the two invariants the `Context-1` case's discardability reads at the source —
-total stratification (Proposition 4.28) and the parameter-free invariant, read at the input's
-closure, which is the data's. -/
+total stratification (`prop:total_strat_regles`) and the parameter-free invariant, read at the
+input's closure, which is the data's. -/
 structure SearchInv (R₀ : RuleList S α) (F : Set (Sigma α)) (Γ : XSystem S α ι) : Prop where
   /-- `XSysOk`. -/
   ok : XSysOk Γ

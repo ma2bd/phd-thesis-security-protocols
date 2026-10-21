@@ -5,10 +5,10 @@ import Procedure.Decomp
 /-!
 # Enumerating the decompositions of a rule
 
-The two `Context` rules read a **decomposition** of a rewrite rule's left-hand side (Definition
-4.5): a public context `D` with `l = D[l₁,…,lₙ,y₁,…,y_p,z₁,…,z_q]`, the `lᵢ` non-variable terms, the
-`yᵢ` variables of them and the `z_j` variables of none. An enumerator has to produce them, and two
-things make that easier than the definition looks.
+The two `Context` rules read a **decomposition** of a rewrite rule's left-hand side (`def:decomp`):
+a public context `D` with `l = D[l₁,…,lₙ,y₁,…,y_p,z₁,…,z_q]`, the `lᵢ` non-variable terms, the `yᵢ`
+variables of them and the `z_j` variables of none. An enumerator has to produce them, and two things
+make that easier than the definition looks.
 
 First, **the holes hold the terms they stand for**, so a decomposition is determined by its context:
 cut `l` at an antichain of positions, with everything above the cut public. That is a plain
@@ -54,7 +54,7 @@ theorem nodup_holeList [DecidableEq (Sigma β)] {τ : S.Srt} (D : Term S β τ) 
 
 A hole is an `lᵢ` when it holds an application, a `yᵢ` when it holds a variable of one of those, and
 a `z_j` otherwise — so the split is a *function* of the context, and the five conditions of
-Definition 4.5 come out of the three filters' own predicates.
+`def:decomp` come out of the three filters' own predicates.
 -/
 
 /-- A hole holding an application holds no variable. -/

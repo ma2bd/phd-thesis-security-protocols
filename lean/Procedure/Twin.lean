@@ -10,7 +10,7 @@ The equivalence search (`Compute/Leaves.lean`) prunes a phase whose pre-resolved
 `Γ` subsumes with the renaming taken out (`XSubN Γ Δ`), and tests the equations `Δ` has and `Γ` has
 not at every leaf below `Γ` as **pending** equations. Refuting the inclusion at a failing pending
 equation (`Tool/Refute.lean`) asks that the equation be `Φ₀`-correct under the leaf's canonical
-solution, which Proposition 4.12 gives at `Δ` for any weak solution of `Δ`. This file carries the
+solution, which `prop:correction` gives at `Δ` for any weak solution of `Δ`. This file carries the
 leaf's solution there in two steps, neither of which replays anything:
 
 * **down to the source** — every weak solution of a system a derivation reaches is one of the system

@@ -8,10 +8,11 @@ set_option pp.rawOnError true
 
 #doc (Manual) "Transformation rules" =>
 
-Table 4.1's four rules act on the deduction constraints; Table 4.2's six act on everything else.
-The split is not presentational: §4.4's priority order puts the first four *above* the last six, so
-a derivation is a sequence of *phases*, each one main rule followed by a run of the priority
-rules, and almost every statement in the chapter is read along a phase rather than along a step.
+`tab:proc_rules1`'s four rules act on the deduction constraints; `tab:proc_rules2`'s six act on
+everything else. The split is not presentational: §4.4's priority order puts the first four *above*
+the last six, so a derivation is a sequence of *phases*, each one main rule followed by a run of the
+priority rules, and almost every statement in the chapter is read along a phase rather than along a
+step.
 
 # Pre-resolution rules
 
@@ -45,7 +46,7 @@ constructor of `XMainStep` with its premises named, interchangeable with it in b
 
 # Priority order, and standard derivations
 
-§4.4 reads the priority rules of a standard derivation as Table 4.1's *together with*
+§4.4 reads the priority rules of a standard derivation as `tab:proc_rules1`'s *together with*
 `Discard`. §4.4 needs that reading: saturation for all four is what gives `lem:comp_prio` its
 property (a), that no environment rule asks for a bare variable.
 
@@ -56,9 +57,9 @@ property (a), that no environment rule asks for a bare variable.
 {docstring XPrioStar}
 
 A phase runs the pre-resolution rules to saturation and *then* `Discard`, in that order, which is
-why `Discard` also has a run of its own: it removes a rule, so the transfer Corollaries 4.25 to
-4.27 rest on — every rule of the new system is the image of an old one — is not available across
-it.
+why `Discard` also has a run of its own: it removes a rule, so the transfer that `cor:appl_relate` to
+`cor:appl_narrowing` rest on — every rule of the new system is the image of an old one — is not
+available across it.
 
 {docstring XDiscardStep}
 

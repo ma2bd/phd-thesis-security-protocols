@@ -7,7 +7,7 @@ import Procedure.Travel
 /-!
 # The second mode: S-equivalence
 
-§4.6's second half decides **inclusion**, and the criterion it rests on is Proposition 4.5(2): a
+§4.6's second half decides **inclusion**, and the criterion it rests on is `prop:syst_resolus`(2): a
 standard derivation from `Σ` collects a set `Ψ` of *visible equations between recipes* — equations
 that hold in `Σ`'s own frame — and `Σ ⊆ Σ'` fails exactly when one of them **fails in `Σ'`'s**.
 
@@ -17,13 +17,13 @@ has collected. What it answers positively is the half that carries a witness:
 > here is a pair of recipes that compute the same value in `Σ` and different values in `Σ'`
 
 The pieces of that answer are proved, and the question is asked of a **standard** system. The test
-pair is appended at chapter 3's level, so the encoding is Definition 4.7's form (a)
+pair is appended at chapter 3's level, so the encoding is `def:step_inhand`'s form (a)
 (`xStdA_encodedTest`); the shape travels along the derivation (`XStandard.stdStar`); and only form
 (c) survives resolution, so the system the tool prints is in form (c) at one of its four readings
 (`xStdC_of_equivFind`). The equation's *failing* side is this file's business and is decided by
 layer 1's oracle — under the solution the criterion compares it under, which is what `fo` is doing
 here (`equivTest?_sound`). Its *holding* side is **not** proved: `XItemOk` makes an `eqn` item
-vacuous — Definition 4.3's only use of `Ψ` is condition (vi), which relates `θ` and `λ` through
+vacuous — `def:solutions_sce`'s only use of `Ψ` is condition (vi), which relates `θ` and `λ` through
 `⋈_Ψ` and does not say the equations are true in the frame — so "the equations of `Ψ` hold in `Σ`'s
 own frame" is an invariant the development still owes (`PLAN-CH4.md`'s finding 154). The forward
 half does not need it in that form; what it needs is the one condition on the witness' recipe below,
@@ -84,9 +84,9 @@ theorem mem_eqnPairs : ∀ {Λ : XSystem sig var Unit} {Zs : List (Sigma var)}
 
 `prop:syst_resolus`(2)'s witness puts a **recipe** at the test pair, and a recipe has no room for a
 variable an equation of `Ψ` universally quantifies. So the closing sends each binder to one of
-§3.1.1's public constants — which a recipe may mention and which `freeConstsInfinite_sig`
-supplies — indexed by the variable's own number, so distinct binders get distinct constants and no
-fresh supply has to be threaded through the test.
+§3.1.1's public constants — which a recipe may mention and which `freeConstsInfinite_sig` supplies —
+indexed by the variable's own number, so distinct binders get distinct constants and no fresh supply
+has to be threaded through the test.
 
 Closing **here**, before the equation is evaluated, rather than leaving it to the forward half, is
 what makes the test the right one. The inequality the criterion spends is between the two *closed*
@@ -112,9 +112,8 @@ reading asks for.
 And that reading is `Φ'λ₀'`, **not** `Φ'`: `prop:syst_resolus`(2) compares the two sides under the
 other system's first-order solution, which is `fo (csRead W Γ₂ θ₀) Γ₂` — the frame's published
 values instantiated by the recipes the first system's solution gives. Reading them under the
-identity instead is right only when the other frame's values are closed, which Definition 3.12 does
-not require, so the tool computes `fo`: `csRead` is decidable (`decidableMemCsPars`) and `fo` is a
-fold.
+identity instead is right only when the other frame's values are closed, which `def:sci` does not
+require, so the tool computes `fo`: `csRead` is decidable (`decidableMemCsPars`) and `fo` is a fold.
 -/
 
 /-- **A recipe evaluated in the other system's frame, under the solution the criterion compares it
@@ -146,10 +145,11 @@ def equivTest? (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRul
   (eqnPairs Λ).find? fun q =>
     !convDec E hsub (evalIn Γ₂ W σ.1 q.1 q.2.1) (evalIn Γ₂ W σ.1 q.1 q.2.2)
 
-/-- **And what a positive answer means**: the two recipes the tool prints are an equation the
-system has collected, and the instance of it the closing picks computes **inconvertible** values in
-the other frame. With Proposition 4.5(2)'s forward half that is a refutation of inclusion; here it
-is the oracle's business, and the oracle answers `false` only when the two normal forms differ. -/
+/-- **And what a positive answer means**: the two recipes the tool prints are an equation the system
+has collected, and the instance of it the closing picks computes **inconvertible** values in the
+other frame. With `prop:syst_resolus`(2)'s forward half that is a refutation of inclusion; here it
+is the oracle's business, and the oracle answers `false` only when the two normal forms differ.
+-/
 theorem equivTest?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
     {Λ : XSystem sig var Unit}
     {h : kindsTest Λ = true} {Γ₂ : CSystem sig var Unit}
@@ -166,7 +166,7 @@ theorem equivTest?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (Rule
   simp only [Bool.not_eq_true'] at htest
   exact ⟨mem_eqnPairs hmem, (convDec_eq_false hconf).mp htest⟩
 
-/-! ## Definition 4.7's test pair
+/-! ## `def:step_inhand`'s test pair
 
 §4.6's second half is stated for **standard** systems: the question `Σ ⊆ Σ'` is asked of `Σ` with a
 test appended — two constraints of maximal arity and the equality between what they deduce — and
@@ -176,7 +176,7 @@ redundant rules of the frame.
 
 The test is appended at **chapter 3's** level, to the system the user wrote, and the encoding then
 carries it over: `ofCSystemW_append` says the encoding of `Γ ++ sTest x y` *is* the encoding of `Γ`
-with the three items appended, so `xStdA_ofCSystemW` gives Definition 4.7's form (a) and
+with the three items appended, so `xStdA_ofCSystemW` gives `def:step_inhand`'s form (a) and
 `xSysOk_ofCSystemW` gives the invariant bundle a standard derivation carries — both for free, where
 appending the already-encoded test would have asked for each again. What the choice costs is that
 the test's two second-order names are the ones the encoding mints for its two constraints rather
@@ -324,8 +324,8 @@ theorem xStdC_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} {E
     (testW_notMem n Γ₀ (by simpa using not_lt_testFo_snd hn))
     (testFo_notMem_fst hn) (testFo_notMem_snd hn) (by simp [testFo]) hder hres
 
-/-- **And the arity clause holds there**, Definition 4.7's `ar(X*) = ar(Y*) = k₀`: it holds at the
-question chapter 3 poses, the test being appended last, and it travels
+/-- **And the arity clause holds there**, `def:step_inhand`'s `ar(X*) = ar(Y*) = k₀`: it holds at
+the question chapter 3 poses, the test being appended last, and it travels
 (`xStdArity_of_stdStar_ofCSystemW`). So the witness' recipe needs only to be a recipe of the
 *system*, not of the prefix before the test's constraint — nothing positional is left to assume or
 to decide. -/
@@ -370,10 +370,10 @@ def equivFind? (depth phases : Nat) (E : List (Rule sig var))
     else none
 
 /-- **And the system it stops at is standard, in form (c).** The search's own soundness gives the
-derivation (`stdFind?_mem`, `stdReach_sound`), the test it passed gives Definition 4.4's
-resolvedness (`resolved_of_test`), and the two together are the hypotheses
-`prop:syst_resolus`(2) makes about `Σ`. So the criterion's reading of the system the tool prints is
-not an assumption: it is what the search produces, from the question as chapter 3 poses it. -/
+derivation (`stdFind?_mem`, `stdReach_sound`), the test it passed gives `def:syst_particuliers`'s
+resolvedness (`resolved_of_test`), and the two together are the hypotheses `prop:syst_resolus`(2)
+makes about `Σ`. So the criterion's reading of the system the tool prints is not an assumption: it
+is what the search produces, from the question as chapter 3 poses it. -/
 theorem xStdC_of_equivFind {depth phases : Nat} {E : List (Rule sig var)}
     {hsub : SubtermProperty (RuleList.toRules E)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit} {Zs : List (Sigma var)}
@@ -479,14 +479,14 @@ theorem canonSol_spec_encodedTest {R : Rules sig var}
 The one condition on the recipe the witness puts on the `λ` side is three statements about a term
 the tool has in hand, and all three are **decidable** at the system it has in hand. So the tool
 decides them rather than assuming them, as it does for well-formedness (`sysWFTest`), for §4.1's
-kinds (`kindsTest`) and for Definition 4.4 (`resolvedTest`).
+kinds (`kindsTest`) and for `def:syst_particuliers` (`resolvedTest`).
 
 Taking the recipe to be the equation's own first side, closed, makes `hAeq` reflexivity. What is
 left is that the frame **derives** it to a value in normal form — `values` enumerates the values a
 recipe computes and `step?` decides normality, so this is a `find?` — and that it is a legal recipe,
-which is a public term over the system's parameters — and that is all of it, Definition 4.7's arity
-clause being a theorem about what the search reaches (`xStdArity_of_stdStar_encodedTest`) rather
-than something to assume or to decide.
+which is a public term over the system's parameters — and that is all of it, `def:step_inhand`'s
+arity clause being a theorem about what the search reaches (`xStdArity_of_stdStar_encodedTest`)
+rather than something to assume or to decide.
 -/
 
 /-- **The witness' derivation, decided**: the first value the frame derives the recipe to that is
@@ -540,8 +540,8 @@ theorem xRecipe_of_recipeTest {Λ : XSystem sig var Unit} {A : Term sig var ()}
 is the witness the criterion asks for: a solution of `Σ` under which the test's two constraints take
 the two sides of the refuting equation, and which therefore does *not* solve `Σ'` with the same test
 appended. The one hypothesis it still carries is the recipe the witness puts on the `λ` side, with
-its positional half decided rather than assumed; everything else about the question is
-discharged. -/
+its positional half decided rather than assumed; everything else about the question is discharged.
+-/
 theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →

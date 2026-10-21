@@ -3,16 +3,16 @@ import Procedure.Measure
 import Procedure.Nps
 
 /-!
-# §4.3.3's Lemma 4.20, second half: the dependency between the constraints decreases
+# §4.3.3's `lem:rank`, second half: the dependency between the constraints decreases
 
-Lemma 4.20's first half says that the first-order problem a satisfied system's constraints describe
+`lem:rank`'s first half says that the first-order problem a satisfied system's constraints describe
 is in DAG-solved form, which in this encoding is `XSysWF`'s positional discipline. Its second half
 is the *measure* that says so, and it is what §4.4's constructions need: along the dependency — a
 constraint asks for a value the derivation of another constraint computes — the recipes get smaller,
 either in the parameters they need or, those being equal, as subterms.
 
 The dependency is read on the values, the conclusion on the recipes, and what bridges them is
-Proposition 4.19 in its sharp form (`XStrat`): every variable an environment rule's value mentions
+`prop:inv_strat` in its sharp form (`XStrat`): every variable an environment rule's value mentions
 is covered by a constraint `X ⪯ M`, so either `X` occurs in the rule's recipe — and then `Xλ` is a
 *proper* subterm of the recipe the derivation builds, the rule's recipe not being a second-order
 variable — or its arity is below the parameters the rule needs, and `Xλ`, being legal at that arity,
@@ -32,7 +32,7 @@ section Rank
 variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
 
-/-- **Lemma 4.20's second half.** -/
+/-- **`lem:rank`'s second half.** -/
 theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hstrat : ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν), XRule Γf M t → XRuleOkOn Γ M t)
@@ -81,7 +81,7 @@ theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcO
 
 
 
-/-- **Lemma 4.20's second half, read off a derivation.** -/
+/-- **`lem:rank`'s second half, read off a derivation.** -/
 theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} (h : XDed (xFacts rc lv Γ) P v) :
@@ -99,7 +99,7 @@ end Rank
 
 `Narrowing`'s construction solves the first-order problem the constraints of a pre-resolved system
 describe: each constraint asks for a variable, and the value its derivation computes says what that
-variable is. Lemma 4.20's second half is what makes the problem *acyclic*, once the constraint that
+variable is. `lem:rank`'s second half is what makes the problem *acyclic*, once the constraint that
 covers a variable is read off pre-resolvedness — there each variable is asked by exactly one
 constraint.
 -/
@@ -141,10 +141,10 @@ theorem eq_of_xCovers_of_preResolved (hres : XPreResolved Γ) {τ : S.Srt} {Y y 
     · exact absurd hmem₁ (Set.disjoint_left.mp (hres.disj Δ₁ Δ₂ Δ₃ _ _ hs) hmem₂)
 
 /-- **The first-order problem a pre-resolved satisfied system describes is acyclic**: the value one
-constraint's derivation computes mentions only variables that constraints with a *smaller*
-recipe ask for — smaller in the parameters it needs or, those being equal, in size. This is
-Lemma 4.20's second half in the form `Narrowing`'s construction uses it: the measure is what
-lets the values be defined by an induction along the constraints. -/
+constraint's derivation computes mentions only variables that constraints with a *smaller* recipe
+ask for — smaller in the parameters it needs or, those being equal, in size. This is `lem:rank`'s
+second half in the form `Narrowing`'s construction uses it: the measure is what lets the values be
+defined by an induction along the constraints. -/
 theorem exists_val_lt_of_ded [Kinds S] {E R : Rules S α} {rc : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
     (hres : XPreResolved Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
@@ -181,7 +181,7 @@ theorem eq_of_asked_eq [Nonempty ι] (hres : XPreResolved Γ) {τ υ : S.Srt} {X
     exact Finset.mem_singleton_self _⟩
 
 /-- **A relation that decreases a pair of numbers lexicographically has no cycle.** This is how the
-measure of Lemma 4.20's second half gives the acyclicity an unfolding asks for. -/
+measure of `lem:rank`'s second half gives the acyclicity an unfolding asks for. -/
 theorem acyclic_of_lex {A : Type*} {Dep : A → A → Prop} {f g : A → ℕ}
     (h : ∀ a b : A, Dep a b → f a < f b ∨ (f a ≤ f b ∧ g a < g b)) (a : A) :
     ¬ Relation.TransGen Dep a a := by

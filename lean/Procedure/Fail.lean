@@ -6,17 +6,17 @@ import Procedure.Diagonal
 
 `Fail` sends the system to `⊥`, so it has no assignment to carry and no measure to lower: the
 thesis' `lem:comp_fail` says only that the rule **does not apply** to a system a solution satisfies.
-Its proof is the one place where the two halves of §4.4's machinery meet head on. The constraint
-`X ▷? f(t₁,…,tₙ)` has a derivation under the assignment (that is what satisfaction says) and `f` is
-not public, so the derivation cannot end with an application: it reads a fact, which is an
-environment rule `M ▷ t` with `Xλ = Mλ` and `t₀λ = tλ`
-(`Procedure/Witness.lean`'s `exists_xRule_of_not_pub`). Then
+Its proof is the one place where the two halves of §4.4's machinery meet head on. The constraint `X
+▷? f(t₁,…,tₙ)` has a derivation under the assignment (that is what satisfaction says) and `f` is not
+public, so the derivation cannot end with an application: it reads a fact, which is an environment
+rule `M ▷ t` with `Xλ = Mλ` and `t₀λ = tλ` (`Procedure/Witness.lean`'s `exists_xRule_of_not_pub`).
+Then
 
 * `Xλ = Mλ` and the well-formedness of `λ` bound `M`'s parameters by `ar(X)`, and total
   stratification turns that bound into *positional* legality — `Procedure/TotStrat.lean`'s
   `subset_vars_of_totStrat`, the thesis' "par bonne formation de `λ`, et comme `M` est totalement
   stratifié";
-* the same bound and Proposition 4.19's invariant put the constraints that cover `t`'s variables
+* the same bound and `prop:inv_strat`'s invariant put the constraints that cover `t`'s variables
   before the position too (`subset_xCovered_of_xRuleOk`);
 * and `t₀λ = tλ` makes `t₀` and `t` unifiable, which with one index is a unifier of *terms*
   (`Procedure/Diagonal.lean`'s `exists_unifier_of_isubst_eq`).
@@ -111,7 +111,7 @@ hands over — `Xλ = Mλ` and `tλ = t₀λ`:
 
 * `Xλ = Mλ` and the well-formedness of `λ` bound `M`'s parameters by `ar(X)`, and total
   stratification turns that bound into *positional* legality;
-* the same bound and Proposition 4.19's invariant put the constraints that cover `t`'s variables
+* the same bound and `prop:inv_strat`'s invariant put the constraints that cover `t`'s variables
   before the position too;
 * `t₀λ = tλ` makes the two values unifiable, and with one index that is a unifier of terms, whose
   support and images `hsep` keeps away from the variables the system introduces.
@@ -165,11 +165,11 @@ theorem comp_fail {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
       exists_project_data hwf hstrat hrc hsat hsep hrule (xTotStrat_of_xRule htot hrule) hXrc heq
     exact hnorule M t hrule hleg hXM hcovt μ xs hfo hsupp hxs hnd hfresh himg hvars hmgu hunif
 
-/-- **A satisfied system is pre-resolved or steps** — and never to `⊥`. Lemma 4.8 says a system is
-pre-resolved exactly when no pre-resolution rule applies, so a system that is not pre-resolved
-admits *some* rule; `comp_fail` rules out the one that fails. This is the form the progression
-lemmas open with: along a derivation from a satisfiable system the pre-resolution phase always has a
-rule to run, and `Fail` is not it. -/
+/-- **A satisfied system is pre-resolved or steps** — and never to `⊥`. `lem:preres_sat` says a
+system is pre-resolved exactly when no pre-resolution rule applies, so a system that is not
+pre-resolved admits *some* rule; `comp_fail` rules out the one that fails. This is the form the
+progression lemmas open with: along a derivation from a satisfiable system the pre-resolution phase
+always has a rule to run, and `Fail` is not it. -/
 theorem exists_xStep_of_not_preResolved [∀ τ : S.Srt, Infinite (α τ)] {Γ : XSystem S α ι}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)

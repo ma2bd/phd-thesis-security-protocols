@@ -7,10 +7,10 @@ import Procedure.Standard
 `Procedure/Standard.lean` controls the *terms* a run of pre-resolution rules leaves not
 pre-resolved. §4.3.5 also controls the *variables*: `vnps(Σ)` is the set of second-order variables
 whose constraint asks for a term that is not pre-resolved, or for a variable of one — a superset of
-the variables a pre-resolution rule can still substitute. Lemma 4.24 says a pre-resolution step can
-only lower it in the stratification pre-order, and Corollaries 4.25 and 4.26 read that along a whole
-run, which is what the completeness proof uses to bound the recipes a phase of pre-resolution can
-build.
+the variables a pre-resolution rule can still substitute. `lem:vnps` says a pre-resolution step can
+only lower it in the stratification pre-order, and `cor:appl_relate` and `cor:appl_context` read
+that along a whole run, which is what the completeness proof uses to bound the recipes a phase of
+pre-resolution can build.
 
 The pre-order has to be generalised to finite *sets* of recipes, which the thesis does by reading a
 set `{M₁,…,Mₙ}` as the term `f(M₁,…,Mₙ)`. Here the sets that occur are always the images of a finite
@@ -40,7 +40,7 @@ def maxparOf (Γ : XSystem S α ι) (Vs : Finset (Sigma α)) (θ : Subst S α α
 def varsOf (Vs : Finset (Sigma α)) (θ : Subst S α α) : Finset (Sigma α) :=
   Vs.biUnion fun q => (θ q.1 q.2).varFinset
 
-/-- **Definition 4.6 for finite sets of recipes**: the thesis' generalisation of `⪯`. -/
+/-- **`def:ordering` for finite sets of recipes**: the thesis' generalisation of `⪯`. -/
 def XPrecOf (Γ : XSystem S α ι) (As : Finset (Sigma α)) (θ : Subst S α α)
     (Bs : Finset (Sigma α)) (θ' : Subst S α α) : Prop :=
   maxparOf Γ As θ ≤ maxparOf Γ Bs θ' ∧
@@ -139,9 +139,9 @@ theorem mem_xDed_of_mem_xVnps {p : Sigma α} (h : p ∈ xVnps Γ) : p ∈ xDed �
 
 /-- **The cut the restricted frame is taken at, read off `X ⪯ M₀`.** Both readings of the pre-order
 put a constraint's arity under `max (maxpar M₀) (maxar M₀)`, which is the thesis' `k'` in
-`cor:appl_context`; so Corollaries 4.26 and 4.27's second conclusion is exactly the `arity` field
-the pre-resolution phase carries. `Narrowing`'s cut is the *strict* refinement of this, which total
-stratification buys. -/
+`cor:appl_context`; so `cor:appl_context` and `cor:appl_narrowing`'s second conclusion is exactly
+the `arity` field the pre-resolution phase carries. `Narrowing`'s cut is the *strict* refinement of
+this, which total stratification buys. -/
 theorem dedLevel_le_of_xPrec {τ₀ : S.Srt} {M₀ : Term S α τ₀}
     (hprec : ∀ Y ∈ xVnps Γ, Y ∈ M₀.varFinset ∨ dedLevel Γ Y < maxpar Γ M₀) :
     ∀ Y ∈ xVnps Γ, dedLevel Γ Y ≤ max (maxpar Γ M₀) (maxar Γ M₀) := by
@@ -150,7 +150,7 @@ theorem dedLevel_le_of_xPrec {τ₀ : S.Srt} {M₀ : Term S α τ₀}
   · exact le_trans (dedLevel_le_maxar hin) (le_max_right _ _)
   · omega
 
-/-- **The shape every case of Lemma 4.24 takes**: `vnps` is a set of constraint variables, which
+/-- **The shape every case of `lem:vnps` takes**: `vnps` is a set of constraint variables, which
 publish no parameter, so the `maxpar` half of `⪯` is free and only the second half is at stake. -/
 theorem xPrecOf_xVnps [Kinds S] (hwf : XSysWF Γ) {Bs : Finset (Sigma α)} {θ : Subst S α α}
     (h : ∀ p ∈ xVnps Γ, (∃ q ∈ Bs, p ∈ (θ q.1 q.2).varFinset) ∨
@@ -171,7 +171,7 @@ theorem xPrecOf_xVnps [Kinds S] (hwf : XSysWF Γ) {Bs : Finset (Sigma α)} {θ :
 
 end Vnps
 
-/-! ## Lemma 4.24 for `Coalesce` and `Imitate`
+/-! ## `lem:vnps` for `Coalesce` and `Imitate`
 
 Both rules keep the old constraints and add or remove nothing that was not already asked for: after
 `Coalesce` the variables are old ones, after `Imitate` they are old ones or the fresh variables the
@@ -299,7 +299,7 @@ end OldConstraint
 
 variable [Kinds S]
 
-/-- **Lemma 4.24 for `Coalesce`.** Its constraints are among the old ones, and the variable it
+/-- **`lem:vnps` for `Coalesce`.** Its constraints are among the old ones, and the variable it
 resolves is not one of them, so the substitution leaves every variable of the new `vnps` alone. -/
 theorem xPrecOf_xVnps_coalesce {A Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (A ++ XItem.ded X₂ t :: Γ₃))
@@ -339,7 +339,7 @@ theorem xPrecOf_xVnps_coalesce {A Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X�
 
 variable [Nonempty ι]
 
-/-- **Lemma 4.24 for `Imitate`.** A variable of the new `vnps` is an old one, or one of the fresh
+/-- **`lem:vnps` for `Imitate`.** A variable of the new `vnps` is an old one, or one of the fresh
 variables — and those are the variables of the recipe the step records for the constraint it
 resolved, whose value was not pre-resolved. -/
 theorem xPrecOf_xVnps_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
@@ -410,8 +410,8 @@ end CoalesceImitate
 /-! ## How `vnps` behaves under a substitution of the values
 
 The thesis' `lem:subst_vnps`: a variable of the new `vnps` either was one, or its constraint asks
-for a variable the substitution moves, or for a variable one of the images mentions. Lemma 4.14 is
-what does the work, applied twice — once to the constraint's own value, once to the value whose
+for a variable the substitution moves, or for a variable one of the images mentions. `lem:subst_nps`
+is what does the work, applied twice — once to the constraint's own value, once to the value whose
 variable it is. -/
 
 section SubstFo
@@ -520,14 +520,14 @@ theorem exists_val_of_dedVar {it : XItem S α ι} {p : Sigma α}
     exact ⟨s, rfl⟩
   | _ => exact absurd h (by simp [XItem.dedVar])
 
-/-! ## Lemma 4.24 for `Project`
+/-! ## `lem:vnps` for `Project`
 
 The case with content. The constraint the step resolves goes, and its variable `X` is the one the
 step substitutes — by the recipe `M` of the environment rule it uses. A variable of the new `vnps`
 is an old constraint's; `lem:subst_vnps` says that either it was already in `vnps`, or its
-constraint asks for a variable the unifier touches. Such a variable is one of the two terms
-unified: of the resolved value, and then the old `vnps` already had the constraint; or of the rule's
-value, and then Proposition 4.19 on that rule gives a constraint below `M`, which is `X`'s image. -/
+constraint asks for a variable the unifier touches. Such a variable is one of the two terms unified:
+of the resolved value, and then the old `vnps` already had the constraint; or of the rule's
+value, and then `prop:inv_strat` on that rule gives a constraint below `M`, which is `X`'s image. -/
 
 section Project
 
@@ -553,7 +553,7 @@ theorem mem_ded_project_iff {Γr : XSystem S α ι} {ρ : Subst S α α} {υ : S
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
 
-/-- **Lemma 4.24 for `Project`.** -/
+/-- **`lem:vnps` for `Project`.** -/
 theorem xPrecOf_xVnps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     {M : Term S α τ} {t : Val S α ι τ}
@@ -644,7 +644,7 @@ theorem xPrecOf_xVnps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : 
     have hyded : XItem.ded Y.2 (fun _ => Term.var y)
         ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := hdedr _ _ _ hy
     rcases hyvars with hyt | hyf
-    · -- a variable of the rule's value: Proposition 4.19 gives a constraint below `M`
+    · -- a variable of the rule's value: `prop:inv_strat` gives a constraint below `M`
       obtain ⟨Z, hZcov, hZdisj⟩ := (xRuleOk_of_xRule hstrat hrule).2 _ hyt
       obtain ⟨jt, hjt, hjd, hjcov⟩ := hZcov
       obtain ⟨s, rfl⟩ := exists_val_of_dedVar hjd
@@ -689,11 +689,12 @@ theorem xPrecOf_xVnps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : 
 
 end Project
 
-/-! ## Lemma 4.24
+/-! ## `lem:vnps`
 
 The three cases together. The substitution a pre-resolution step records leaves the parameters alone
 and gives each variable the system constrains a recipe legal at that variable's own arity — the
-conditions Lemma 4.17(3) asks for, which is what lets the corollaries compose the steps of a run. -/
+conditions `lem:ordering`(3) asks for, which is what lets the corollaries compose the steps of a
+run. -/
 
 section Rules
 
@@ -793,10 +794,10 @@ def XEqnFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
     ∃ M₀ N₀ : Term S α τ, XItem.eqn Zs M₀ N₀ ∈ Γ ∧ M = M₀.subst ρ ∧ N = N₀.subst ρ
 
 /-- **`Coalesce` offers the old rules and no other**: it replaces a constraint by a record, and a
-record is not a rule. Read with `xRecordOk_coalesce` this is what carries Proposition 4.28 in its
-excused form across the step (`xTotStratBut_of_keeps`), at the record the step actually makes rather
-than at an unnamed one — which is what a phase with a rule excused needs in order to take its next
-step. -/
+record is not a rule. Read with `xRecordOk_coalesce` this is what carries `prop:total_strat_regles`
+in its excused form across the step (`xTotStratBut_of_keeps`), at the record the step actually makes
+rather than at an unnamed one — which is what a phase with a rule excused needs in order to take its
+next step. -/
 theorem xKnowFrom_coalesce [DecidableEq (Sigma α)] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt}
     {X₁ X₂ : α τ} {t : Val S α ι τ} :
     XKnowFrom ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃)
@@ -898,8 +899,8 @@ section Lemma424
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 
-/-- **What a pre-resolution step's record satisfies**: the hypotheses of Lemma 4.17(3), read at the
-variables the *old* system constrains, with the images' levels read in the *new* one — which is
+/-- **What a pre-resolution step's record satisfies**: the hypotheses of `lem:ordering`(3), read at
+the variables the *old* system constrains, with the images' levels read in the *new* one — which is
 where they have to be read, because `Imitate`'s fresh variables have their arity only there. -/
 def XRecordOk (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
   (∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2) ∧
@@ -920,9 +921,9 @@ theorem xRecordOk_of_fixed {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hwf 
 
 /-- **The record a `Coalesce` step applies is legal at the arities**: it sends the constraint
 variable it resolves to the one that comes *before* it, whose arity is therefore no larger, and
-leaves every parameter and every other variable alone. This is the second conclusion of Lemma
-4.24 read for the one rule, and it is what lets the equations a phase carries be read at the system
-the step leaves, which Lemma 4.24's existential `ρ` cannot do. -/
+leaves every parameter and every other variable alone. This is the second conclusion of `lem:vnps`
+read for the one rule, and it is what lets the equations a phase carries be read at the system the
+step leaves, which `lem:vnps`'s existential `ρ` cannot do. -/
 theorem xRecordOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ}
     (hwf : XSysWF ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃))
@@ -973,7 +974,7 @@ theorem xRecordOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
 /-- **The record an `Imitate` step applies is legal at the arities**: it sends the constraint
 variable it resolves to the public symbol applied to *fresh* variables, which the step inserts at
 that very position, so each of them carries the resolved constraint's own arity. This is the second
-conclusion of Lemma 4.24 read for the one rule, at the `ρ` the rule applies rather than at an
+conclusion of `lem:vnps` read for the one rule, at the `ρ` the rule applies rather than at an
 existential one, which is what the equations a phase carries need. -/
 theorem xRecordOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
@@ -1048,10 +1049,9 @@ theorem xRecordOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
     · exact xRecordOk_of_fixed hwf hlev hp (oneSubst_of_ne X _ pv hpX)
 
 /-- **The record a `Project` step applies is legal at the arities**: the recipe it puts at the
-constraint it resolves is *legal at that constraint's position* — the thesis'
-`maxpar(M), maxar(M) ≤ ar(X)`, which is the rule's own premise — and every other variable is left
-alone. This is the second conclusion of Lemma 4.24 read for the one rule, at the `ρ` the rule
-applies. -/
+constraint it resolves is *legal at that constraint's position* — the thesis' `maxpar(M), maxar(M) ≤
+ar(X)`, which is the rule's own premise — and every other variable is left alone. This is the second
+conclusion of `lem:vnps` read for the one rule, at the `ρ` the rule applies. -/
 theorem xRecordOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
     {f : S.Op} {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     {μ : Subst S α α} {xs : List (Sigma α)}
@@ -1102,12 +1102,12 @@ theorem xRecordOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
 
 variable [Nonempty ι]
 
-/-- **What a pre-resolution step does, read for a replay that keeps one rule out.** Its frame
-list is the old one substituted, item by item; it resolves one constraint `X ▷? v`, the record
-fixing every other variable and carrying every other constraint across; and the recipe it puts at
-`X` derives `vμ` either from constraints alone (`Coalesce`, `Imitate`) or by a rule of the old
-system whose recipe is legal at the constraint's position and does not mention it (`Project`). The
-last clause is what lets a replay avoid a named rule: Corollary 4.26's second conclusion puts every
+/-- **What a pre-resolution step does, read for a replay that keeps one rule out.** Its frame list
+is the old one substituted, item by item; it resolves one constraint `X ▷? v`, the record fixing
+every other variable and carrying every other constraint across; and the recipe it puts at `X`
+derives `vμ` either from constraints alone (`Coalesce`, `Imitate`) or by a rule of the old system
+whose recipe is legal at the constraint's position and does not mention it (`Project`). The last
+clause is what lets a replay avoid a named rule: `cor:appl_context`'s second conclusion puts every
 constraint the run resolves `⪯` that rule's recipe, which no legal recipe at the constraint is. -/
 def XResolveData (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
   xFrameList Γ' = xSubstFo μ (xSubstSo ρ (xFrameList Γ)) ∧
@@ -1125,7 +1125,7 @@ def XResolveData (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
           (∀ x : α τ₀, v ≠ fun _ => Term.var x) ∧
           Val.isubst (diag μ) t = Val.isubst (diag μ) v)
 
-/-- **Lemma 4.24.** A pre-resolution step can only lower, in the stratification pre-order, the
+/-- **`lem:vnps`.** A pre-resolution step can only lower, in the stratification pre-order, the
 variables a further pre-resolution step could touch. -/
 theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ')) :
@@ -1548,11 +1548,11 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
         simp at this
 
 /-- **The arity bound on what a step leaves not pre-resolved travels along the step**, which is the
-second conclusion of Corollaries 4.26 and 4.27 read at one pre-resolution rule. Lemma 4.24 puts
-every variable the new system leaves unresolved below the old ones in the stratification pre-order,
-and the record the step applies is legal at *their* arities (`XRecordOk`), so either way the new
-arity is under the same bound. This is what lets the frame the phase reads `Rfun*` over stay
-restricted to the rules of `≤ k` parameters — the thesis' `Φ₁`. -/
+second conclusion of `cor:appl_context` and `cor:appl_narrowing` read at one pre-resolution rule.
+`lem:vnps` puts every variable the new system leaves unresolved below the old ones in the
+stratification pre-order, and the record the step applies is legal at *their* arities (`XRecordOk`),
+so either way the new arity is under the same bound. This is what lets the frame the phase reads
+`Rfun*` over stay restricted to the rules of `≤ k` parameters — the thesis' `Φ₁`. -/
 theorem dedLevel_le_of_step {Γ Γ' : XSystem S α ι} {k : ℕ} (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ'))
     (harity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k) : ∀ p ∈ xVnps Γ', dedLevel Γ' p ≤ k := by
@@ -1579,7 +1579,7 @@ end Lemma424
 
 Five of the six main rules move no level at all: they insert items that publish nothing and bind
 fresh variables, or replace one item by another of the same two selectors. These are the readings
-the two `prop:total_strat_*` and Corollary 4.27 use. -/
+the two `prop:total_strat_*` and `cor:appl_narrowing` use. -/
 
 section Levels
 
@@ -1786,7 +1786,7 @@ theorem xLevelsOk_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
 end Levels
 
 
-/-! ## Lemma 4.24 along a run
+/-! ## `lem:vnps` along a run
 
 The composition. A recipe that the variables of `vnps` lie below stays one when the step's record is
 applied to it: a variable of the new `vnps` comes from an old one, whose image the recipe's instance
@@ -1797,7 +1797,7 @@ section Run
 
 variable [DecidableEq (Sigma α)]
 
-/-- **One step of the induction of Corollaries 4.25 and 4.26.** -/
+/-- **One step of the induction of `cor:appl_relate` and `cor:appl_context`.** -/
 theorem xPrec_xVnps_step {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} {τ : S.Srt} {N : Term S α τ}
     (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
     (hprec : XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ)
@@ -1828,12 +1828,12 @@ theorem xPrec_xVnps_step {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} {τ : S
       omega
   · exact Or.inr (lt_of_lt_of_le hlt hbound)
 
-/-- **What a phase with one rule excused carries about that rule**, beyond Proposition 4.28 in its
-excused form: Corollary 4.25's second conclusion read at the excused recipe — everything the system
-leaves unresolved is `⪯` it — together with the one thing `lem:ordering`'s occurs-check needs, that
-a recipe which is a bare variable is a *parameter* and so no constraint's. Between them they are
-exactly the input `exists_dedF_of_xVnps` turns into the restricted derivation the dispatch inverts,
-and the arity bound they used to carry with them is the phase's own (`XPreData.arity`).
+/-- **What a phase with one rule excused carries about that rule**, beyond `prop:total_strat_regles`
+in its excused form: `cor:appl_relate`'s second conclusion read at the excused recipe — everything
+the system leaves unresolved is `⪯` it — together with the one thing `lem:ordering`'s occurs-check
+needs, that a recipe which is a bare variable is a *parameter* and so no constraint's. Between them
+they are exactly the input `exists_dedF_of_xVnps` turns into the restricted derivation the dispatch
+inverts, and the arity bound they used to carry with them is the phase's own (`XPreData.arity`).
 
 Nothing is asked where nothing is excused, which is why the three cases of `lem:comp_prio` that
 publish no recipe can hand this over for free. -/
@@ -1841,9 +1841,9 @@ def XAwayOk (Γ : XSystem S α ι) (exc : Option ((ν : S.Srt) × Term S α ν))
   ∀ q ∈ exc, (∀ Y ∈ xVnps Γ, Y ∈ q.2.varFinset ∨ dedLevel Γ Y < maxpar Γ q.2) ∧
     ∀ y : α q.1, q.2 = Term.var y → (⟨q.1, y⟩ : Sigma α) ∈ xPars Γ
 
-/-- **And it travels by the step's record.** The first clause is `xPrec_xVnps_step`, Corollary
-4.25's own induction; the second is the record leaving the parameters alone — so a recipe that was a
-parameter still is, and one that was an application still is. -/
+/-- **And it travels by the step's record.** The first clause is `xPrec_xVnps_step`,
+`cor:appl_relate`'s own induction; the second is the record leaving the parameters alone — so a
+recipe that was a parameter still is, and one that was an application still is. -/
 theorem xAwayOk_of_record {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hlev : XLevelsOk Γ Γ')
     (hrec : XRecordOk Γ Γ' ρ) (hprec : XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ)
     {exc : Option ((ν : S.Srt) × Term S α ν)} (h : XAwayOk Γ exc) :
@@ -1940,9 +1940,9 @@ theorem xStrat_of_prioStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat 
 
 /-- **A run of pre-resolution rules is a run of priority rules**, so both invariants travel along it
 for free. Proving them of the wider relation and reading them off here is what it costs to keep
-Table 4.1/4.2's split — by what a rule does to the answer — apart from the priority order, which is
-about when a rule may fire; `Discard` sits on the main side of the first and the priority side of
-the second. -/
+`tab:proc_rules1`/4.2's split — by what a rule does to the answer — apart from the priority order,
+which is about when a rule may fire; `Discard` sits on the main side of the first and the priority
+side of the second. -/
 theorem xSysWF_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hrun : XPreStar Γ Γ') :
     XSysWF Γ' := xSysWF_of_prioStar hwf hrun.toPrioStar
 
@@ -1951,7 +1951,7 @@ theorem xStrat_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat :
 
 variable [Nonempty ι]
 
-/-- **Lemma 4.24 along a run of pre-resolution rules**: the variables the run leaves stay below the
+/-- **`lem:vnps` along a run of pre-resolution rules**: the variables the run leaves stay below the
 recipe it started under, instantiated by what the run records. -/
 theorem exists_xPrec_xVnps_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hrun : XPreStar Γ Γ') {τ : S.Srt} {N : Term S α τ}
@@ -1977,13 +1977,13 @@ theorem exists_xPrec_xVnps_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF �
 
 end Run
 
-/-! ## Corollary 4.26's second conclusion
+/-! ## `cor:appl_context`'s second conclusion
 
 The run is handled; what is left is the system the `Context` step itself produces. Before the
 unifier that system is still pre-resolved — the constraints the step inserts ask for the variable
 holes of the decomposition, which are distinct and fresh for the system — so everything `vnps` can
 hold comes from the unifier; and the two terms it unifies are the matched values, whose own
-constraints Proposition 4.19 puts below the recipes the step reuses, and the matched left-hand
+constraints `prop:inv_strat` puts below the recipes the step reuses, and the matched left-hand
 sides, whose variables are the system's only through the fresh constraints, which the offered
 recipe mentions. -/
 
@@ -2104,8 +2104,8 @@ theorem xNps_context_eq_empty (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → �
         rw [xNps_eq_empty_of_preResolved hpre] at hmem'
         exact absurd hmem' (Set.notMem_empty _)
 
-/-- **Corollary 4.26's second conclusion, for the system the `Context` step itself builds**: every
-variable a further pre-resolution step could touch lies below the recipe the step offers. -/
+/-- **`cor:appl_context`'s second conclusion, for the system the `Context` step itself builds**:
+every variable a further pre-resolution step could touch lies below the recipe the step offers. -/
 theorem xPrec_xVnps_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp rcp' : Subst S (Hole S α) α}
     {Δ : XSystem S α ι} (hpre : XPreResolved (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂))
@@ -2194,7 +2194,7 @@ theorem xPrec_xVnps_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α 
       have hhole : HoleIn q d.ctx := d.holeIn_of_mem_pars hqpars
       have hrcp : rcp' q.1 q.2 = rcp q.1 q.2 := hsame q (List.mem_append_left _ hq)
       rcases hyq with hyt | hyl
-      · -- `y` is a variable of the matched value, and Proposition 4.19 covers it below `rcp q`
+      · -- `y` is a variable of the matched value, and `prop:inv_strat` covers it below `rcp q`
         obtain ⟨Z, hZcov, hZdisj⟩ := (xRuleOk_of_xRule hstrat (hrules q hq)).2 _ hyt
         obtain ⟨jt, hjt, hjd, hjcov⟩ := hZcov
         obtain ⟨sZ, rfl⟩ := exists_val_of_dedVar hjd
@@ -2219,10 +2219,9 @@ theorem xPrec_xVnps_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α 
         exact Finset.mem_coe.mpr (Finset.mem_singleton_self _)
     · exact Or.inl (hfreshvar _ _ _ hyfr)
 
-/-- **Corollary 4.26's second conclusion**: after a `Context` step and the run of pre-resolution
+/-- **`cor:appl_context`'s second conclusion**: after a `Context` step and the run of pre-resolution
 rules that follows it, every variable a further pre-resolution step could touch lies below the
-recipe the step offered, instantiated by what the run recorded — the thesis'
-`vnps(Σ') ⪯ M₀σ'`. -/
+recipe the step offered, instantiated by what the run recorded — the thesis' `vnps(Σ') ⪯ M₀σ'`. -/
 theorem exists_xPrec_xVnps_of_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp rcp' : Subst S (Hole S α) α}
     {Δ Γ' : XSystem S α ι} (hpre : XPreResolved (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂))
@@ -2251,7 +2250,7 @@ theorem exists_xPrec_xVnps_of_context (d : Decomp l) {Ys : (q : Sigma (Hole S α
 
 end Context
 
-/-! ## Corollary 4.27's second conclusion
+/-! ## `cor:appl_narrowing`'s second conclusion
 
 `Narrowing` is the third rule §4.3.5 reads this way, and the shortest: it inserts no block at all,
 only replaces a term inside the values and records the unifier. So the constraints of the system it
@@ -2259,7 +2258,7 @@ produces are the old ones — the redex is an application, and a pre-resolved sy
 for variables, which no replacement reaches — and everything `vnps` can hold comes from the unifier,
 whose support and images stay inside the redex and the rewrite rule's left-hand side. A variable of
 the latter the system does not mention; one of the former is a variable of the value of any rule
-whose value contains the redex, and Proposition 4.19 on that rule puts its constraint below the
+whose value contains the redex, and `prop:inv_strat` on that rule puts its constraint below the
 rule's recipe.
 -/
 
@@ -2307,9 +2306,9 @@ theorem valsIn_varImg_narrowing {ρ₀ : ElemRepl S α} {l : Term S α (S.resSor
 
 variable [Nonempty ι]
 
-/-- **Corollary 4.27's second conclusion, for the system the `Narrowing` step itself builds**: every
-variable a further pre-resolution step could touch lies below the recipe of any rule whose value
-contains the redex. -/
+/-- **`cor:appl_narrowing`'s second conclusion, for the system the `Narrowing` step itself builds**:
+every variable a further pre-resolution step could touch lies below the recipe of any rule whose
+value contains the redex. -/
 theorem xPrec_xVnps_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
     {l : Term S α (S.resSort ρ₀.head)} {τ₀ : S.Srt} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
     (hpre : XPreResolved Γ) (hstrat : XStrat Γ)
@@ -2407,9 +2406,9 @@ theorem xPrec_xVnps_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι
 
 variable [Kinds S]
 
-/-- **Corollary 4.27's second conclusion**: after a `Narrowing` step and the run of pre-resolution
-rules that follows it, every variable a further step could touch lies below the recipe of any rule
-whose value contained the redex, instantiated by what the run recorded. -/
+/-- **`cor:appl_narrowing`'s second conclusion**: after a `Narrowing` step and the run of
+pre-resolution rules that follows it, every variable a further step could touch lies below the
+recipe of any rule whose value contained the redex, instantiated by what the run recorded. -/
 theorem exists_xPrec_xVnps_of_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' Γ' : XSystem S α ι}
     {l : Term S α (S.resSort ρ₀.head)} {τ₀ : S.Srt} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
     (hpre : XPreResolved Γ) (hstrat : XStrat Γ)
@@ -2429,7 +2428,7 @@ theorem exists_xPrec_xVnps_of_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' Γ' : X
   exists_xPrec_xVnps_of_preStar hwf' hstrat' hrun
     (xPrec_xVnps_narrowing hpre hstrat hnar hrule₀ hredex hsupp hxs hμvars hlfresh)
 
-/-! ## Corollary 4.27's first conclusion
+/-! ## `cor:appl_narrowing`'s first conclusion
 
 `Narrowing` replaces the redex and records its arguments as normalised. The system it produces has
 nothing not pre-resolved but what the unifier put there — the redex is an application, and a
@@ -2439,8 +2438,8 @@ two terms it unifies became something strictly smaller than they did. Strict sub
 are subterms of its arguments, which are exactly the terms the step records.
 -/
 
-/-- **Corollary 4.27's first conclusion**: after a `Narrowing` step, nothing the system leaves not
-pre-resolved is more than an instance of a subterm of the arguments it recorded — and the
+/-- **`cor:appl_narrowing`'s first conclusion**: after a `Narrowing` step, nothing the system leaves
+not pre-resolved is more than an instance of a subterm of the arguments it recorded — and the
 pre-resolution rules that follow keep it so. -/
 theorem xNps_of_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' Γ' : XSystem S α ι}
     {l : Term S α (S.resSort ρ₀.head)} (hpre : XPreResolved Γ)
@@ -2524,7 +2523,7 @@ inductive XStdStar (R : Rules S α) : XSystem S α ι → XSystem S α ι → Pr
     start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdStar R Γ Λ
   | /-- One phase: a main rule on a pre-resolved system, then the priority rules to the end — the
     pre-resolution rules to saturation and then `Discard`, which is the order the thesis runs them
-    in and the one Corollaries 4.25 to 4.27 are stated for. -/
+    in and the one `cor:appl_relate` to `cor:appl_narrowing` are stated for. -/
     phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
       (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁)
       (hdisc : XDiscardStar Λ₁ Λ) : XStdStar R Γ Λ

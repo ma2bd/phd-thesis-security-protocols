@@ -5,10 +5,10 @@ import Specification.Constraints
 
 The open semantics of §3.3 still branches infinitely: the rule (recv) lets the attacker send
 *any* deducible message. §3.4 replaces that message by a fresh variable and records, in an
-intruder constraint system, what the run demands of it. A symbolic configuration
-`𝒥 = ℰ; 𝒫e; 𝒫a; Φ; 𝒞` is a configuration together with such a system (`SymbConfig`), the
-transitions of Table 3.9 are `SymbTransition`, and Table 3.10's single divergence rule
-(div-Σ) is `SymbDiverges`: the two projections of the system are not S-equivalent.
+intruder constraint system, what the run demands of it. A symbolic configuration `𝒥 = ℰ; 𝒫e; 𝒫a; Φ;
+𝒞` is a configuration together with such a system (`SymbConfig`), the transitions of `tab:sem_symb`
+are `SymbTransition`, and `tab:div_symb`'s single divergence rule (div-Σ) is `SymbDiverges`: the two
+projections of the system are not S-equivalent.
 
 Two points are worth noting.
 
@@ -118,16 +118,16 @@ structure SymbConfig.WF [DecidableEq (Sigma α)] (J : SymbConfig S α ι) : Prop
   /-- No process binds a variable of the system. -/
   bound : ∀ p ∈ J.config.boundVars, p ∉ csBound J.sys
 
-/-! ## Table 3.9: the symbolic transitions -/
+/-! ## `tab:sem_symb`: the symbolic transitions -/
 
 section Transitions
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
 
-/-- The symbolic semantics `→s` of Table 3.9. The rules (nil), (par), (repl), (new), (wait)
-and (next) are those of the open semantics; (comm), (test-1) and (test-2) record the equality
-or disequality they would have checked; (recv) replaces the attacker's message by a fresh
-variable, and (send) publishes the emitted message. -/
+/-- The symbolic semantics `→s` of `tab:sem_symb`. The rules (nil), (par), (repl), (new), (wait) and
+(next) are those of the open semantics; (comm), (test-1) and (test-2) record the equality or
+disequality they would have checked; (recv) replaces the attacker's message by a fresh variable, and
+(send) publishes the emitted message. -/
 inductive SymbTransition : SymbConfig S α ι → SymbConfig S α ι → Prop
   | /-- (nil): a process terminates. -/
     nil {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {Γ : CSystem S α ι} :
@@ -197,7 +197,7 @@ abbrev SymbTransitions : SymbConfig S α ι → SymbConfig S α ι → Prop :=
 
 end Transitions
 
-/-! ## Table 3.10: the divergent symbolic configurations -/
+/-! ## `tab:div_symb`: the divergent symbolic configurations -/
 
 section Diverges
 
@@ -768,7 +768,7 @@ def Inst (E : Rules S α) (I : ExtConfig S α ι) (J : SymbConfig S α ι) : Pro
   ∃ θ : Subst S α α, Sol E J.sys θ ∧ I.config = J.config.inst (fo θ J.sys) ∧
     I.knows = frameKnows (fo θ J.sys) J.sys
 
-/-- `ℐ(𝒦) ≼ 𝒥(𝒦)`, which is where Theorem 3.15 starts. -/
+/-- `ℐ(𝒦) ≼ 𝒥(𝒦)`, which is where `th:cc_sem_symb` starts. -/
 theorem inst_of (K : PreConfig S α ι) : Inst E (.of K) (.of K) :=
   ⟨Term.idSubst, Sol_nil, by simp, by simp⟩
 

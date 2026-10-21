@@ -3,11 +3,12 @@ import Preliminaires.Interreduction
 /-!
 # Subterm-convergent theories
 
-§2.7 of the thesis: Definition 2.2 (the subterm property: every right-hand side is a proper
-subterm of its left-hand side), Proposition 2.8 (the subterm property implies termination) and the
-part of Proposition 2.9 that does not depend on Proposition 2.7.
+§2.7 of the thesis: `def:theorie_st` (the subterm property: every right-hand side is a proper
+subterm of its left-hand side), `prop:term_theorie_st` (the subterm property implies termination)
+and the part of `prop:presentation_theorie_st` that does not depend on
+`prop:symb_libres_syst_canoniques`.
 
-Proposition 2.8 uses the thesis' measure — the number of non-normal positions — written
+`prop:term_theorie_st` uses the thesis' measure — the number of non-normal positions — written
 structurally, since the development has no positions.
 -/
 
@@ -17,8 +18,8 @@ open Relation
 
 variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
 
-/-- **Definition 2.2.** Every right-hand side is a proper subterm of the corresponding
-left-hand side. -/
+/-- **`def:theorie_st`.** Every right-hand side is a proper subterm of the corresponding left-hand
+side. -/
 def SubtermProperty (R : Rules S α) : Prop :=
   ∀ p ∈ R, IsProperSubterm p.rhs p.lhs
 
@@ -127,19 +128,19 @@ theorem mu_lt_of_step (hsub : SubtermProperty R) {τ : S.Srt} {s t : Term S α �
     simp only [mu_app, hif]
     split <;> omega
 
-/-- **Proposition 2.8.** A system with the subterm property terminates. -/
+/-- **`prop:term_theorie_st`.** A system with the subterm property terminates. -/
 theorem terminating_of_subtermProperty (hsub : SubtermProperty R) : Terminating R :=
   fun _ => Subrelation.wf (fun h => mu_lt_of_step hsub h) (InvImage.wf (mu R) wellFounded_lt)
 
 /-- Consequently such a system is convergent as soon as it is locally confluent. **And that is the
 most that can be said**: the subterm property does not imply confluence, which is §2.7's remark
-after Proposition 2.8 and is `Preliminaires.SubtermNotConfluent.not_confluent`. -/
+after `prop:term_theorie_st` and is `Preliminaires.SubtermNotConfluent.not_confluent`. -/
 theorem convergent_of_locallyConfluent (hsub : SubtermProperty R)
     (hloc : LocallyConfluent R) : Convergent R :=
   ⟨terminating_of_subtermProperty hsub,
     newman (terminating_of_subtermProperty hsub) hloc⟩
 
-/-! ## Proposition 2.9: interreduction preserves the subterm property -/
+/-! ## `prop:presentation_theorie_st`: interreduction preserves the subterm property -/
 
 /-- A kept rule already has a normal right-hand side, so normalising it changes nothing. -/
 theorem normal_rhs_of_kept (hsub : SubtermProperty R) {υ : S.Srt} {l r : Term S α υ}
@@ -175,7 +176,8 @@ theorem normal_rhs_of_kept (hsub : SubtermProperty R) {υ : S.Srt} {l r : Term S
       (show (⟨ν, l₂, r₂⟩ : Rule S α) ∈ R \ {(⟨υ, l, r⟩ : Rule S α)} from ⟨hmem₂, hlr₂⟩))
   exact hkept w' hw'
 
-/-- **Proposition 2.9** (the part not depending on Proposition 2.7). -/
+/-- **`prop:presentation_theorie_st`** (the part not depending on
+`prop:symb_libres_syst_canoniques`). -/
 theorem subtermConvergent_thesisReduct {nf : Normaliser S α} (hsc : SubtermConvergent R)
     (hvf : VariantFree R) (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (nf τ t)) :
     SubtermConvergent (thesisReduct R nf) ∧ Interreduced (thesisReduct R nf) ∧

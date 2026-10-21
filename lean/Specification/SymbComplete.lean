@@ -1,7 +1,7 @@
 import Specification.Symbolic
 
 /-!
-# Local completeness of the symbolic semantics (Lemma 3.13)
+# Local completeness of the symbolic semantics (`lem:compl_loc_symb`)
 
 An open run is matched, step by step, by a symbolic one: if `ℐ ≼ 𝒥` then every open
 divergence of `ℐ` makes `𝒥` reach a divergent symbolic configuration, and every open
@@ -14,10 +14,9 @@ Two things carry the proof.
   thing (`deducible_frameKnows_iff`). This is `exists_dsubst_of_deducible` of §3.3 read
   through the frame.
 * **A constraint that separates the projections is a divergence.** Each divergence rule of
-  the open semantics rests on two values the components disagree on. Recording that
-  disagreement as a constraint gives a system whose two projections have *different
-  solutions*, so they are not equivalent, and by Proposition 3.12(1) not S-equivalent
-  either: the rule (div-Σ) applies.
+  the open semantics rests on two values the components disagree on. Recording that disagreement as
+  a constraint gives a system whose two projections have *different solutions*, so they are not
+  equivalent, and by `prop:rel_sat_equiv`(1) not S-equivalent either: the rule (div-Σ) applies.
 -/
 
 namespace Specification
@@ -249,7 +248,7 @@ theorem not_cEquiv_append_neq {Γ : CSystem S α Bool} {τ : S.Srt} {u v : Val S
   rcases Bool.eq_false_or_eq_true i with rfl | rfl <;>
     rcases Bool.eq_false_or_eq_true j with rfl | rfl <;> simp_all
 
-/-- Incoherence is divergence: by Proposition 3.12(1) two systems that are not equivalent are
+/-- Incoherence is divergence: by `prop:rel_sat_equiv`(1) two systems that are not equivalent are
 not S-equivalent either, so the rule (div-Σ) applies. -/
 theorem symbDiverges_of_not_cEquiv [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)]
     (hinf : FreeConstsInfinite E) {J : SymbConfig S α Bool}
@@ -401,7 +400,7 @@ theorem sol_proj_append_send (i : ι) {Γ : CSystem S α ι} {τ υ : S.Srt} {u 
 
 end AppendRecipe
 
-/-! ## Lemma 3.13(1): an open divergence is matched symbolically -/
+/-! ## `lem:compl_loc_symb`(1): an open divergence is matched symbolically -/
 
 section Complete
 
@@ -434,7 +433,7 @@ theorem symbDiverges_of_recipe_div {Γ : CSystem S α Bool} {τ : S.Srt} {M N : 
 
 variable [DecidableEq S.Op] [Nonempty S.Srt]
 
-/-- **Lemma 3.13(1)**: an open divergence of `ℐ ≼ 𝒥` is matched by a symbolic one. -/
+/-- **`lem:compl_loc_symb`(1)**: an open divergence of `ℐ ≼ 𝒥` is matched by a symbolic one. -/
 theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α Bool}
     {J : SymbConfig S α Bool} (hwf : J.WF) (h : Inst E I J) (hdiv : OpenDiverges E I) :
     SymbDivergesStar E J := by
@@ -545,7 +544,7 @@ theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α 
 
 end Complete
 
-/-! ## Lemma 3.13(2): an open transition is matched symbolically -/
+/-! ## `lem:compl_loc_symb`(2): an open transition is matched symbolically -/
 
 section Step
 
@@ -553,7 +552,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, 
   {E : Rules S α}
 
 
-/-- **Lemma 3.13(2)**: an open transition of `ℐ ≼ 𝒥` is matched by a symbolic transition. -/
+/-- **`lem:compl_loc_symb`(2)**: an open transition of `ℐ ≼ 𝒥` is matched by a symbolic transition.
+-/
 theorem symbComplete_step {I I' : ExtConfig S α Bool} {J : SymbConfig S α Bool}
     (hwf : J.WF) (h : Inst E I J) (hstep : OpenTransition E I I') :
     ∃ J', SymbTransition J J' ∧ Inst E I' J' := by

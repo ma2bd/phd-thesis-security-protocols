@@ -3,10 +3,10 @@ import Specification.Semantics
 /-!
 # Process contexts and free variables (§3.2)
 
-The security properties of §3.2 are stated on a protocol `P = C[Q]` presented as a context
-`C` filled at the point `Q` where the property is to be observed. This file introduces those
-contexts, the set `scope(C)` of variables the context binds at its hole, the free variables
-of a process, and **Lemma 3.5**:
+The security properties of §3.2 are stated on a protocol `P = C[Q]` presented as a context `C`
+filled at the point `Q` where the property is to be observed. This file introduces those contexts,
+the set `scope(C)` of variables the context binds at its hole, the free variables of a process, and
+**`lem:vars_fill`**:
 
   `var(C[Q]) = var(C) ∪ (var(Q) - scope(C))`,
 
@@ -162,7 +162,7 @@ def freeVars : Ctx S α ι → Set (Sigma α)
   | .new x C => C.freeVars \ {⟨_, x⟩}
   | .wait C => C.freeVars
 
-/-- **Lemma 3.5.** The free variables of `C[Q]`: those of the context, and those of `Q` that
+/-- **`lem:vars_fill`.** The free variables of `C[Q]`: those of the context, and those of `Q` that
 the context does not bind at its hole. -/
 theorem freeVars_fill (C : Ctx S α ι) (Q : Proc S α ι) :
     (C.fill Q).freeVars = C.freeVars ∪ (Q.freeVars \ C.scope) := by
@@ -178,7 +178,7 @@ theorem freeVars_fill (C : Ctx S α ι) (Q : Proc S α ι) :
   | new x C ih => rw [fill, Proc.freeVars, ih, freeVars, scope]; ext z; simp; tauto
   | wait C ih => rw [fill, Proc.freeVars, ih, freeVars, scope]
 
-/-- **Lemma 3.5**, the consequence the thesis records: `C[Q]` is closed exactly when the
+/-- **`lem:vars_fill`**, the consequence the thesis records: `C[Q]` is closed exactly when the
 context is closed and the context binds every free variable of `Q`. -/
 theorem closed_fill_iff (C : Ctx S α ι) (Q : Proc S α ι) :
     (C.fill Q).Closed ↔ C.freeVars = ∅ ∧ Q.freeVars ⊆ C.scope := by

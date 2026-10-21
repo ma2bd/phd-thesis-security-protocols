@@ -2,9 +2,9 @@ import Procedure.Arity
 import Procedure.Strat
 
 /-!
-# §4.3.3's Proposition 4.19, in the sharp form
+# §4.3.3's `prop:inv_strat`, in the sharp form
 
-`Procedure/Strat.lean` proves Proposition 4.19 in the *positional* reading `XSysWF`: every item
+`Procedure/Strat.lean` proves `prop:inv_strat` in the *positional* reading `XSysWF`: every item
 mentions only first-order variables a constraint **earlier in the list** covers. That is what §4.1's
 applications need, and it is what chapter 3's regularity condition becomes. The thesis states the
 invariant in the pre-order instead: every variable of an environment rule `M ▷ t` is covered by a
@@ -53,21 +53,21 @@ mentioning `x`. -/
 def XCovers (Γ : XSystem S α ι) (p x : Sigma α) : Prop :=
   ∃ it ∈ Γ, XItem.dedVar it = some p ∧ x ∈ XItem.covered it
 
-/-- **Proposition 4.19's condition on one environment rule `M ▷ t`, in its sharp form**: `M` is
-not a second-order variable, and every first-order variable of `t` is covered by a constraint whose
-variable `X` satisfies `X ⪯ M` — spelled out, as the thesis spells it out, as `X ∈ var(M)` or
-`ar(X) < maxpar(M)`. For a second-order variable the third clause of `⪯` is free, and
-`xPrec_of_xRuleOk` reads the condition back as `X ⪯ M`. -/
+/-- **`prop:inv_strat`'s condition on one environment rule `M ▷ t`, in its sharp form**: `M` is not
+a second-order variable, and every first-order variable of `t` is covered by a constraint whose
+variable `X` satisfies `X ⪯ M` — spelled out, as the thesis spells it out, as `X ∈ var(M)` or `ar(X)
+< maxpar(M)`. For a second-order variable the third clause of `⪯` is free, and `xPrec_of_xRuleOk`
+reads the condition back as `X ⪯ M`. -/
 def XRuleOk (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
   (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
     ∀ x ∈ Val.vars t, ∃ p, XCovers Γ p x ∧
       (p ∈ M.varFinset ∨ dedLevel Γ p < maxpar Γ M)
 
-/-- **The same condition, read only at the variables the system already covers.** This is all Lemma
-4.20's ranking ever looks at — the clause it feeds quantifies over the variables a constraint of the
-system asks for — and it is what the rule a `Context` step *adds* satisfies **before** the unifier
-has run: that rule's value is the rewrite rule's own right-hand side, whose variables are fresh for
-the system, so the condition on them is vacuous. -/
+/-- **The same condition, read only at the variables the system already covers.** This is all
+`lem:rank`'s ranking ever looks at — the clause it feeds quantifies over the variables a constraint
+of the system asks for — and it is what the rule a `Context` step *adds* satisfies **before** the
+unifier has run: that rule's value is the rewrite rule's own right-hand side, whose variables are
+fresh for the system, so the condition on them is vacuous. -/
 def XRuleOkOn (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
   (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
     ∀ x ∈ Val.vars t, x ∈ xCovered Γ → ∃ p, XCovers Γ p x ∧
@@ -82,8 +82,8 @@ def XItem.StratOk (Γ : XSystem S α ι) : XItem S α ι → Prop
   | .know M t => XRuleOk Γ M t
   | _ => True
 
-/-- **Proposition 4.19's invariant, sharp**: every environment rule of the system satisfies
-Proposition 4.19's condition. -/
+/-- **`prop:inv_strat`'s invariant, sharp**: every environment rule of the system satisfies
+`prop:inv_strat`'s condition. -/
 def XStrat (Γ : XSystem S α ι) : Prop := ∀ it ∈ Γ, XItem.StratOk Γ it
 
 theorem xCovers_of_mem {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) {p x : Sigma α}
@@ -107,10 +107,10 @@ theorem mem_xDed_of_xCovers {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers
   obtain ⟨it, hit, hd, -⟩ := h
   exact List.mem_map.mpr ⟨it, hit, hd⟩
 
-/-- **At a pre-resolved stratified system, a constraint asks for an environment rule's value
-exactly when that value is a variable.** Pre-resolvedness makes every constraint's value a
-variable, which gives one direction; Proposition 4.19 gives the other, a rule's variable value
-being covered by a constraint whose own value is then that same variable.
+/-- **At a pre-resolved stratified system, a constraint asks for an environment rule's value exactly
+when that value is a variable.** Pre-resolvedness makes every constraint's value a variable, which
+gives one direction; `prop:inv_strat` gives the other, a rule's variable value being covered by a
+constraint whose own value is then that same variable.
 
 The point is that the premise one would put on a *one-shot* `Relate` — fire only on a rule whose
 value no constraint already asks for — is therefore nothing but the thesis' struck-out `t ∉ ᵯ`
@@ -143,7 +143,7 @@ theorem exists_ded_iff_varRhs [Nonempty ι] {Γ : XSystem S α ι}
     | _ => exact absurd hd (by simp [XItem.dedVar])
 
 /-- **The condition read as the pre-order.** A covering variable is not a parameter of a well-formed
-system, so the clause `maxpar(X) ≤ maxpar(M)` of Definition 4.6 is free. -/
+system, so the clause `maxpar(X) ≤ maxpar(M)` of `def:ordering` is free. -/
 theorem xPrec_of_xRuleOk [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt}
     {M : Term S α τ} {t : Val S α ι τ} (h : XRuleOk Γ M t) {x : Sigma α}
     (hx : x ∈ Val.vars t) :
@@ -345,7 +345,7 @@ theorem xCovers_substFo {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers Γ 
   · rw [XItem.covered_substFo]
     exact Set.mem_iUnion₂.mpr ⟨x, hx, hz⟩
 
-/-- **Proposition 4.19's condition survives a substitution of the values.** -/
+/-- **`prop:inv_strat`'s condition survives a substitution of the values.** -/
 theorem xRuleOk_substFo {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
     (h : XRuleOk Γ M t) (μ : Subst S α α) :
     XRuleOk (xSubstFo μ Γ) M (Val.isubst (diag μ) t) := by
@@ -600,7 +600,7 @@ theorem maxpar_le_append (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (M : Term 
     maxpar Γ₁ M ≤ maxpar (Γ₁ ++ Γ₂) M :=
   Finset.sup_mono_fun fun p _ => parLevel_le_append Γ₁ Γ₂ p
 
-/-- Proposition 4.19's condition survives the appending of items: the covering constraint stays, its
+/-- `prop:inv_strat`'s condition survives the appending of items: the covering constraint stays, its
 arity with it, and the recipe's parameters keep their levels. -/
 theorem xRuleOk_append {Γ Δ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
     (h : XRuleOk Γ M t) : XRuleOk (Γ ++ Δ) M t :=
@@ -709,7 +709,7 @@ theorem xCovers_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
 
 /-- **Replacing an item by one that publishes and introduces the same thing, and covers as much,
 keeps a system stratified** — as soon as the new item's own environment rule, if it is one,
-satisfies Proposition 4.19's condition. -/
+satisfies `prop:inv_strat`'s condition. -/
 theorem xStrat_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
     (h : XStrat (Γ₁ ++ it :: Γ₂)) (hpar : XItem.par it' = XItem.par it)
     (hded : XItem.dedVar it' = XItem.dedVar it) (hcov : XItem.covered it ⊆ XItem.covered it')
@@ -1032,12 +1032,12 @@ theorem not_mem_xDed_of_mem_xDed {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (
     (XItem.mem_intro_of_bound (bound_of_dedVar hdi))
 
 /-- **The first-order variables of a rule legal at a position are covered by that position's
-prefix.** This is Proposition 4.19's invariant read forwards: the constraint it produces for a
+prefix.** This is `prop:inv_strat`'s invariant read forwards: the constraint it produces for a
 variable of the value either occurs in the recipe — and then the prefix introduces it, the recipe
 being legal there — or has its arity below what the prefix publishes, and
 `nPars_le_dedLevel_of_not_mem` puts it in the prefix again. Either way the constraint that covers
-the variable stands before the position, which is `Project`'s and `Fail`'s side condition
-`var(t) ⊆ var(𝒞₁)`. -/
+the variable stands before the position, which is `Project`'s and `Fail`'s side condition `var(t) ⊆
+var(𝒞₁)`. -/
 theorem subset_xCovered_of_xRuleOk {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) {τ : S.Srt}
     {M : Term S α τ} {t : Val S α ι τ} (hok : XRuleOk (Γ₁ ++ Γ₂) M t)
     (hM : ↑M.varFinset ⊆ xPars Γ₁ ∪ xDed Γ₁) (hle : maxpar (Γ₁ ++ Γ₂) M ≤ nPars Γ₁) :
@@ -1463,9 +1463,8 @@ end Imitate
 The case the thesis spells out. The constraint the rule resolves vanishes, and what it covered is
 covered again through the environment rule the step uses: the unifier identifies the two values, so
 a variable of the constraint's value is, after the unifier, a variable of the rule's value — and
-Proposition 4.19 on *that* rule gives a constraint below its recipe `M`. Then the thesis' four
-cases,
-closed by the step's own side condition `XRecipeOpen Γ₁ M`, which is `maxpar(M) ≤ ar(X)` and
+`prop:inv_strat` on *that* rule gives a constraint below its recipe `M`. Then the thesis' four
+cases, closed by the step's own side condition `XRecipeOpen Γ₁ M`, which is `maxpar(M) ≤ ar(X)` and
 `maxar(M) ≤ ar(X)` together. -/
 
 section Project
@@ -1765,7 +1764,7 @@ end Constrain
 
 /-! ## Narrowing
 
-The replacement leaves the constraints alone — that is Proposition 4.16 — so the covering is
+The replacement leaves the constraints alone — that is `prop:inv_calN` — so the covering is
 untouched; and the variables it does introduce are the rule's right-hand side's, which the unifier
 sends inside the variables of the term it replaced, and those the old rule already carried. No
 recipe and no level moves. -/
@@ -1795,7 +1794,7 @@ theorem xStrat_narrowing {Γ Γ' : XSystem S α ι}
     (hok : XNpsOk Γ) (h : XStrat Γ) :
     XStrat (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
   classical
-  -- the replacement changes no constraint's term: Proposition 4.16
+  -- the replacement changes no constraint's term: `prop:inv_calN`
   have hcovitem : ∀ it ∈ Γ, ∀ jt : XItem S α ι, XItem.Narrows ρ it jt →
       XItem.covered jt = XItem.covered it := by
     intro it hit jt hnarrow
@@ -2195,7 +2194,7 @@ end Context2
 
 The block carries one environment rule: the recipe the context builds out of the reused ones, for
 the value the rewrite rule's right-hand side gives. Its variables are variables of the matched
-subterms, which the unifier identifies with the values of the reused rules — and Proposition 4.19 on
+subterms, which the unifier identifies with the values of the reused rules — and `prop:inv_strat` on
 *those* gives constraints below their recipes, which the context's recipe contains. This is the
 thesis' "ce cas se traite de la même manière que Narrowing, du fait que `var(r) ⊆ var(l₁,…,lₘ)`". -/
 
@@ -2485,10 +2484,10 @@ theorem xRulesLegal_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
       rw [(hzpub q hq).2]
       exact fun p hp => absurd hp (by simp)
 
-/-- **And it leaves every environment rule satisfying Proposition 4.19 at the variables the old
+/-- **And it leaves every environment rule satisfying `prop:inv_strat` at the variables the old
 system covers.** The rule the step derives satisfies it vacuously: its value is the rewrite rule's
 own right-hand side, whose variables the renaming convention keeps out of the old system. This, and
-not the new system's stratification, is what Lemma 4.20's ranking reads. -/
+not the new system's stratification, is what `lem:rank`'s ranking reads. -/
 theorem xRuleOkOn_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (d : Decomp l) (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α}
@@ -2508,19 +2507,19 @@ theorem xRuleOkOn_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l 
 
 end Context1
 
-/-! ## Proposition 4.19, sharp
+/-! ## `prop:inv_strat`, sharp
 
 Every system reachable from an initial one is stratified in the thesis' own sense: every environment
 rule's recipe is not a second-order variable, and every first-order variable of its value is covered
 by a constraint *below that recipe in the pre-order*. The three invariants of §4.3 travel together:
 `Coalesce`, `Imitate` and `Project` need well-formedness — a variable is introduced once — and
-`Narrowing` needs Proposition 4.16. -/
+`Narrowing` needs `prop:inv_calN`. -/
 
 section Prop419
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
 
-/-- **Proposition 4.19 (the stratification invariant), in the form the thesis states it.** -/
+/-- **`prop:inv_strat` (the stratification invariant), in the form the thesis states it.** -/
 theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
     {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) : XStrat Γ := by
   induction hder with

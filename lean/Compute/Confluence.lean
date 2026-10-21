@@ -200,17 +200,17 @@ theorem not_confluent_of_confluentTest_eq_false {R : RuleList S α}
 
 §4.1 asks one more thing of the rules, and the thesis asks it *without loss of generality*: that no
 symbol they mention be **free** for the theory they generate (procedure.tex:77, citing
-interreduction). Proposition 2.7 is why — a *canonical* system, convergent and interreduced,
-contains no free symbol (`Preliminaires.not_freeSem_of_canonical`) — and both halves of canonical
-are now decidable: convergence by `confluentTest` above with the subterm property, and
-interreducedness by Definition 2.1 read as a check, every right-hand side normal and no left-hand
-side reducible by the **other** rules.
+interreduction). `prop:symb_libres_syst_canoniques` is why — a *canonical* system, convergent and
+interreduced, contains no free symbol (`Preliminaires.not_freeSem_of_canonical`) — and both halves
+of canonical are now decidable: convergence by `confluentTest` above with the subterm property, and
+interreducedness by `def:interreduced` read as a check, every right-hand side normal and no
+left-hand side reducible by the **other** rules.
 
 The second is where the rule list's duplicates matter: `R \ {p}` removes *every* copy of `p`, so the
 list to normalise against is `R.filter (· ≠ p)` and not `R.erase p`, which drops one.
 -/
 
-/-- **Definition 2.1, as a check.** -/
+/-- **`def:interreduced`, as a check.** -/
 def interreducedTest (R : RuleList S α) : Bool :=
   R.all fun p =>
     (step? R p.rhs).isNone && (step? (R.filter fun q => decide (q ≠ p)) p.lhs).isNone

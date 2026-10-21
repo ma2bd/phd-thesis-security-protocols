@@ -76,8 +76,8 @@ equation of `Ψ` that fails in the *second* system's frame.
 # Witness' recipe, decided rather than assumed
 
 `prop:syst_resolus`(2)'s forward half has sixteen hypotheses. Fifteen come from the construction of
-the question. The sixteenth is a condition on the recipe the witness puts on the `λ` side, and it
-is three statements about a term the tool has in hand — so the tool decides them.
+the question. The sixteenth is a condition on the recipe the witness puts on the `λ` side, and it is
+three statements about a term the tool has in hand — so the tool decides them.
 
 {docstring dedNormTest?}
 
@@ -161,8 +161,8 @@ each part of it is either decided by the tool before the search or a consequence
 : termination of `ℛ`, no rule whose left-hand side is a variable, and no rule inventing a
   variable on its right
 
-  *not asked at all*: the first is Proposition 2.8 from the subterm property, and the other two
-  follow from it because a variable has no proper subterm and a proper subterm's variables are
+  *not asked at all*: the first is `prop:term_theorie_st` from the subterm property, and the other
+  two follow from it because a variable has no proper subterm and a proper subterm's variables are
   among the term's
 
 : no rule mentions one of §3.1.1's free public constants
@@ -176,8 +176,9 @@ each part of it is either decided by the tool before the search or a consequence
 
 : no symbol the rules mention is free for `E`
 
-  *not asked*: §4.1 states this one without loss of generality, and Proposition 2.7 is why — a
-  canonical system contains no free symbol — so interreducedness is what the tool decides instead
+  *not asked*: §4.1 states this one without loss of generality, and
+  `prop:symb_libres_syst_canoniques` is why — a canonical system contains no free symbol — so
+  interreducedness is what the tool decides instead
 
 {docstring noPcTest}
 

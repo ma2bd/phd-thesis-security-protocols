@@ -1,13 +1,13 @@
 import Procedure.Extended
 
 /-!
-# Pre-resolved and resolved systems, and Proposition 4.5(1)
+# Pre-resolved and resolved systems, and `prop:syst_resolus`(1)
 
-§4.1.1 singles out the systems the procedure aims at. A system is *pre-resolved* when the
-right-hand sides of its deduction constraints are pairwise distinct variables, and *resolved* when
-moreover it has no equality constraint, its disequality constraints hold outright, and the terms it
-asks to be normal are normal. Proposition 4.5(1) then says every resolved system is satisfiable —
-which is what makes the whole procedure worth running.
+§4.1.1 singles out the systems the procedure aims at. A system is *pre-resolved* when the right-hand
+sides of its deduction constraints are pairwise distinct variables, and *resolved* when moreover it
+has no equality constraint, its disequality constraints hold outright, and the terms it asks to be
+normal are normal. `prop:syst_resolus`(1) then says every resolved system is satisfiable — which is
+what makes the whole procedure worth running.
 
 The proof of §4.1.1 gives every variable a fresh free public constant, the second-order variable of
 a constraint getting the constant of the variable it deduces, so that its recipe is that constant
@@ -40,8 +40,9 @@ section Resolved
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **Pre-resolved** (Definition 4.4): the right-hand sides of the deduction constraints are
-pairwise distinct variables. Distinctness says the variables two constraints cover are disjoint. -/
+/-- **Pre-resolved** (`def:syst_particuliers`): the right-hand sides of the deduction constraints
+are pairwise distinct variables. Distinctness says the variables two constraints cover are disjoint.
+-/
 structure XPreResolved (Γ : XSystem S α ι) : Prop where
   /-- Every deduction constraint asks for a bare variable. -/
   varRhs : ∀ it ∈ Γ, XItem.VarRhs it
@@ -50,7 +51,7 @@ structure XPreResolved (Γ : XSystem S α ι) : Prop where
   disj : ∀ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (it it' : XItem S α ι),
     Γ = Γ₁ ++ it :: (Γ₂ ++ it' :: Γ₃) → Disjoint (XItem.covered it) (XItem.covered it')
 
-/-- **Resolved** (Definition 4.4). -/
+/-- **Resolved** (`def:syst_particuliers`). -/
 structure XResolved (E R : Rules S α) (Γ : XSystem S α ι) : Prop where
   /-- It is pre-resolved. -/
   pre : XPreResolved Γ
@@ -102,7 +103,7 @@ section PreResolvedEq
 
 variable [DecidableEq (Sigma α)]
 
-/-- **Definition 4.4's second half, read as the endgame's invariant asks for it**: at a
+/-- **`def:syst_particuliers`'s second half, read as the endgame's invariant asks for it**: at a
 pre-resolved system, two constraints asking for the same value **are** the same constraint. Both
 cover exactly that value's one variable, and the covered sets of two distinct items are disjoint —
 so the two cannot stand at two places of the list. This is the half `Coalesce` needs, and what
@@ -229,7 +230,7 @@ theorem xPreResolved_insert {Γ₁ Γ₂ Δ : XSystem S α ι} (hpre : XPreResol
 end Pairwise
 
 
-/-! ## Lemma 4.8: pre-resolved is saturated
+/-! ## `lem:preres_sat`: pre-resolved is saturated
 
 A system is pre-resolved exactly when no pre-resolution rule applies to it. The second half reads
 the shape of a constraint's right-hand side, so it is stated in the single-component setting of
@@ -266,7 +267,7 @@ theorem XSysWF.bound_ne (hwf : XSysWF Γ) {Γ₁ Γ₂ Γ₃ : XSystem S α ι} 
 
 variable [Nonempty ι]
 
-/-- **Lemma 4.8, the easy half**: no pre-resolution rule applies to a pre-resolved system. -/
+/-- **`lem:preres_sat`, the easy half**: no pre-resolution rule applies to a pre-resolved system. -/
 theorem not_xStep_of_preResolved (hres : XPreResolved Γ) {r : Option (XSystem S α ι)}
     (hstep : XStep Γ r) : False := by
   cases hstep with
@@ -382,7 +383,7 @@ theorem xDisj_of_not_xStep (hwf : XSysWF Γ) (h : ∀ r, ¬ XStep Γ r) :
     | _ => simp [XItem.covered] at hp'
   | _ => simp [XItem.covered] at hp
 
-/-- **Lemma 4.8**: a system is pre-resolved exactly when no pre-resolution rule applies. -/
+/-- **`lem:preres_sat`**: a system is pre-resolved exactly when no pre-resolution rule applies. -/
 theorem xPreResolved_iff (hwf : XSysWF Γ) : XPreResolved Γ ↔ ∀ r, ¬ XStep Γ r :=
   ⟨fun hres _ hstep => not_xStep_of_preResolved hres hstep,
     fun h => ⟨xVarRhs_of_not_xStep h, xDisj_of_not_xStep hwf h⟩⟩
@@ -522,8 +523,8 @@ def XItem.OccursOp (f : S.Op) : XItem S α ι → Prop
 /-- A symbol occurs in a system. -/
 def xOccursOp (f : S.Op) (Γ : XSystem S α ι) : Prop := ∃ it ∈ Γ, XItem.OccursOp f it
 
-/-- **Definition 4.1's condition on `σ`**: its support meets nothing else the system mentions, so
-that `Σσ = Σ` and `σ` is idempotent. -/
+/-- **`def:SCE`'s condition on `σ`**: its support meets nothing else the system mentions, so that
+`Σσ = Σ` and `σ` is idempotent. -/
 structure XSigmaOk (Γ : XSystem S α ι) : Prop where
   /-- No value of the system mentions a resolved variable. -/
   vals : ∀ it ∈ Γ, ∀ p ∈ XItem.valVars it, p ∉ xSolvedFo Γ
@@ -731,7 +732,7 @@ theorem XSysWF.not_mem_xSolvedSo_of_mem_xDed [Kinds S] [DecidableEq (Sigma α)]
     (fun it q hq => by cases it <;> simp_all [XItem.solvedSo, XItem.bound])
     (fun it q q' hq hq' => by cases it <;> simp_all [XItem.dedVar, XItem.solvedSo]) h p hp
 
-/-! ## Proposition 4.5(1): a resolved system is satisfiable -/
+/-! ## `prop:syst_resolus`(1): a resolved system is satisfiable -/
 
 section Main
 
@@ -864,7 +865,7 @@ theorem xSatBy_canonFrom
         subst_canonFrom hσ hc hit (fun _ h => h) hΘ]
     exact hgoal
 
-/-- **Proposition 4.5(1): a resolved system is satisfiable.** -/
+/-- **`prop:syst_resolus`(1): a resolved system is satisfiable.** -/
 theorem xSatisfiable_of_resolved {Y : Set (Sigma α)}
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hwf : XSysWF Γ) (hσ : XSigmaOk Γ) (hres : XResolved E R Γ) (hc : FreshConsts E Γ) :
@@ -966,10 +967,10 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α 
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **A satisfied pre-resolved system that is not resolved has an equality constraint.** Of
-Definition 4.4's three further conditions, two are met by the items themselves as soon as the
-assignment meets them — conversion and reduction are both stable under substitution — so what a
-solution leaves open is exactly `𝒞`'s equations. This is the entry point of `lem:comp_prio`'s
-second case, where `Constrain` is the rule that runs. -/
+`def:syst_particuliers`'s three further conditions, two are met by the items themselves as soon as
+the assignment meets them — conversion and reduction are both stable under substitution — so what a
+solution leaves open is exactly `𝒞`'s equations. This is the entry point of `lem:comp_prio`'s second
+case, where `Constrain` is the rule that runs. -/
 theorem exists_eq_of_not_resolved {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
     (hsat : XSatBy E R false rc lv Γ) (hres : ¬ XResolved E R Γ) :
     ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ), Γ = Γ₁ ++ XItem.eq u v :: Γ₂ := by

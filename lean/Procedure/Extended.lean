@@ -6,19 +6,19 @@ import Procedure.Values
 /-!
 # Extended constraint systems (§4.1.1)
 
-Chapter 4 solves the systems chapter 3 produced, by transforming *extended* constraint systems
-`Σ = Φ; Ψ; 𝒞; 𝒩; σ` (Definition 4.1): environment rules `M ▷ t` saying the attacker knows `t`
-by the recipe `M`, second-order equations `∀β. M ⋈ N`, chapter 3's constraints, terms required to
-be `R`-normal, and the substitution collecting the resolved variables.
+Chapter 4 solves the systems chapter 3 produced, by transforming *extended* constraint systems `Σ =
+Φ; Ψ; 𝒞; 𝒩; σ` (`def:SCE`): environment rules `M ▷ t` saying the attacker knows `t` by the recipe
+`M`, second-order equations `∀β. M ⋈ N`, chapter 3's constraints, terms required to be `R`-normal,
+and the substitution collecting the resolved variables.
 
 ## The encoding
 
 The thesis attaches an *arity* to every second-order variable `X`, and its conditions are
-`maxpar(M), maxar(M) ≤ ar(X)`. Chapter 3 avoids arities by *position*: a system is the
-chronological list of its items, the arity of a second-order variable is the number of `pub`
-items before it, and the discipline is enforced by asking the recipe to be a public term over the
-parameters of the **prefix** (`Specification.Recipe`). This file keeps that, and extends the item
-type with one constructor per remaining component of Definition 4.1:
+`maxpar(M), maxar(M) ≤ ar(X)`. Chapter 3 avoids arities by *position*: a system is the chronological
+list of its items, the arity of a second-order variable is the number of `pub` items before it, and
+the discipline is enforced by asking the recipe to be a public term over the parameters of the
+**prefix** (`Specification.Recipe`). This file keeps that, and extends the item type with one
+constructor per remaining component of `def:SCE`:
 
 * `pub w t` and the rest are chapter 3's items, with `ded X t` generalised: the thesis'
   constraints are `X ▷? t` for an arbitrary `t`, and only *pre-resolved* systems have a variable
@@ -30,7 +30,7 @@ type with one constructor per remaining component of Definition 4.1:
   legitimate because in every rule of §4.1.2 all the fresh variables of one application share one
   arity;
 * `norm t` is `t ∈ 𝒩`;
-* `solFo x t` and `solSo X M` are the two halves of `σ`, which Definition 4.1 keeps apart as well
+* `solFo x t` and `solSo X M` are the two halves of `σ`, which `def:SCE` keeps apart as well
   ("pour tout `x ∈ dom(σ)`, `xσ` est un terme du premier ordre; pour tout `X ∈ dom(σ)`, `Xσ` est
   un terme du second ordre").
 
@@ -45,9 +45,9 @@ condition on the list (`XSysWF`), the direct analogue of chapter 3's `SysWF`.
 The thesis' `λ` assigns first-order terms to first-order variables and second-order terms to
 second-order variables. Here, as in chapter 3, those are two different things: `rc` gives a
 *recipe* (a `Term`) to each second-order variable and `lv` a *value* (a `Val`) to each first-order
-variable and parameter — exactly chapter 3's `θ` and `ρ = fo θ Γ`. Definition 4.3 then reads item
-by item (`XItemOk`), along the prefixes of the system (`XRuns`), and the weak solutions of
-Definition 4.9 are the same conditions with `=_E` in place of `=` and the normalisation conditions
+variable and parameter — exactly chapter 3's `θ` and `ρ = fo θ Γ`. `def:solutions_sce` then reads
+item by item (`XItemOk`), along the prefixes of the system (`XRuns`), and the weak solutions of
+`def:std_deriv` are the same conditions with `=_E` in place of `=` and the normalisation conditions
 dropped, which is the `weak` flag below.
 
 ## One naming convention, stated once
@@ -125,7 +125,7 @@ theorem exists_fresh_family [∀ τ : S.Srt, Infinite (α τ)] :
 
 /-! ## Items -/
 
-/-- One line of an extended constraint system (Definition 4.1), in chronological order. -/
+/-- One line of an extended constraint system (`def:SCE`), in chronological order. -/
 inductive XItem (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
   | /-- `wₖ`: the frame publishes a **new parameter**, and nothing else. The rule `wₖ ▷ t` that
     goes with it is an ordinary `know` item beside it — the thesis' `Discard` removes `M ▷ t` from
@@ -528,7 +528,7 @@ end Recipe
 
 /-! ## Deducibility
 
-`M ▷_{Φ,𝒞} t` of Definition 4.2: a public context over the environment rules of `Φ` and the
+`M ▷_{Φ,𝒞} t` of `def:ded_phi_c`: a public context over the environment rules of `Φ` and the
 constraints of `𝒞`. Rather than quantify over contexts, this is the closure of the facts the
 system offers under public symbols, as chapter 3 does for `Deducible`. -/
 
@@ -541,10 +541,10 @@ abbrev XFact (S : Signature) (α : S.Srt → Type) (ι : Type) : Type :=
 
 section Ded
 
-/-- The fact an *environment rule* offers, under an assignment: the frame offers its parameter,
-a derived rule its recipe. Definition 4.3(i) reads `Xλ ▷_{Φλ} tλ`, over the rules of `Φ` alone —
-the relation `▷_{Φ,𝒞}`, which also uses the constraints, is `XItem.factC` below and serves the
-side conditions of the rules. -/
+/-- The fact an *environment rule* offers, under an assignment: the frame offers its parameter, a
+derived rule its recipe. `def:solutions_sce`(i) reads `Xλ ▷_{Φλ} tλ`, over the rules of `Φ` alone —
+the relation `▷_{Φ,𝒞}`, which also uses the constraints, is `XItem.factC` below and serves the side
+conditions of the rules. -/
 def XItem.fact (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     XItem S α ι → Option (XFact S α ι)
   | .know (τ := τ) M t => some ⟨τ, M.subst rc, Val.isubst lv t⟩
@@ -821,11 +821,11 @@ section Sol
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- What an item of a system asks of an assignment: Definition 4.3 for `weak = false`, and
-Definition 4.9's weak solutions for `weak = true`, which ask `▷^E` instead of `▷`, weaken the
-extension of `σ` to `=_E`, and drop the normalisation conditions. `Γ` is the whole system —
-`Φ` and `𝒞` are sets, so a recipe may use any of their facts — and `pre` the prefix before the
-item, which is what fixes the arity of its second-order variable. -/
+/-- What an item of a system asks of an assignment: `def:solutions_sce` for `weak = false`, and
+`def:std_deriv`'s weak solutions for `weak = true`, which ask `▷^E` instead of `▷`, weaken the
+extension of `σ` to `=_E`, and drop the normalisation conditions. `Γ` is the whole system — `Φ` and
+`𝒞` are sets, so a recipe may use any of their facts — and `pre` the prefix before the item, which
+is what fixes the arity of its second-order variable. -/
 def XItemOk (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ pre : XSystem S α ι) : XItem S α ι → Prop
   | .pub _ => True
@@ -856,9 +856,9 @@ def XRunsFrom (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
   | pre, it :: rest =>
       XItemOk E R weak rc lv Γ pre it ∧ XRunsFrom E R weak rc lv Γ (pre ++ [it]) rest
 
-/-- `θ, λ ⊨ Σ` (Definition 4.3) and `θ, λ ⊨♯ Σ` (Definition 4.9): the pair `(rc, lv)` satisfies
-every item of the system, each read in its own prefix. The remaining condition of Definition 4.3,
-relating `θ` to `λ` on `𝒴` through `⋈_Ψ`, comes with the equations. -/
+/-- `θ, λ ⊨ Σ` (`def:solutions_sce`) and `θ, λ ⊨♯ Σ` (`def:std_deriv`): the pair `(rc, lv)`
+satisfies every item of the system, each read in its own prefix. The remaining condition of
+`def:solutions_sce`, relating `θ` to `λ` on `𝒴` through `⋈_Ψ`, comes with the equations. -/
 def XSatBy (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) : Prop :=
   XRunsFrom E R weak rc lv Γ [] Γ
@@ -1322,8 +1322,8 @@ end Subst
 /-! ## The records `σ` keeps of a unifier
 
 A rule that unifies applies `μ` to the whole system and records its bindings in `σ`, on its support
-`xs`. The records are what let the soundness proofs keep the assignment fixed, as Definition 4.3's
-conditions (iv)–(v) do. -/
+`xs`. The records are what let the soundness proofs keep the assignment fixed, as
+`def:solutions_sce`'s conditions (iv)–(v) do. -/
 
 section Records
 
@@ -1693,7 +1693,7 @@ theorem xRecipe_subst {Γ Γ₁ : XSystem S α ι} (hrc : RcOk rc Γ₁)
 
 end RecipeSubst
 
-/-! ## The rules of Table 4.1
+/-! ## The rules of `tab:proc_rules1`
 
 The rules that act on the deduction constraints, in the positional encoding: a resolved second-order
 variable keeps its item — and so its arity — as a `solSo` record, and the fresh variables of Imitate
@@ -1710,8 +1710,8 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 def XRule (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
   XItem.know M t ∈ Γ
 
-/-- **The four rules of Table 4.1**: `Coalesce`, `Imitate` and `Project`, which transform the
-system, and `Fail`, which takes it to `none`. -/
+/-- **The four rules of `tab:proc_rules1`**: `Coalesce`, `Imitate` and `Project`, which transform
+the system, and `Fail`, which takes it to `none`. -/
 inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
   | /-- **Coalesce**: two constraints on the same term. Keep the one that comes first — the one of
     smaller arity — and resolve the other to it. -/
@@ -1738,7 +1738,7 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
     the variables of its images stay inside the variables of the two terms unified: that is §4.1's
     convention that the unification algorithm is chosen "never to create variables", of which
     the support half is `Preliminaires.exists_unifier_suppIn`. §4.3's invariants need both
-    halves — the support one for Proposition 4.16, the image one for Lemma 4.24. -/
+    halves — the support one for `prop:inv_calN`, the image one for `lem:vnps`. -/
     project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ}
       {f : S.Op} (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
       {μ : Subst S α α} {xs : List (Sigma α)}
@@ -2062,7 +2062,7 @@ end Sound
 
 /-! ## The congruence the equations generate
 
-`⋈_Ψ` of Definition 4.2: rewriting a second-order term by an equation `∀β. M ⋈ N` of `Ψ`, the bound
+`⋈_Ψ` of `def:ded_phi_c`: rewriting a second-order term by an equation `∀β. M ⋈ N` of `Ψ`, the bound
 variables instantiated by any well-formed substitution. The thesis defines it through positions;
 here it is the congruence closure, as chapter 2 does for `→_R`. The relation `⋈` being read as a
 commutative symbol, the closure is symmetric. -/
@@ -2099,22 +2099,22 @@ end Eqv
 
 /-! ## Solutions of a system
 
-Definition 4.3 in full: an assignment satisfying every item, and a solution `θ` on the fixed set
-`𝒴` of second-order variables of the initial problem, related to the assignment through the
-equations. Definition 4.9's weak solutions are the same with the `weak` flag set. -/
+`def:solutions_sce` in full: an assignment satisfying every item, and a solution `θ` on the fixed
+set `𝒴` of second-order variables of the initial problem, related to the assignment through the
+equations. `def:std_deriv`'s weak solutions are the same with the `weak` flag set. -/
 
 section Sol2
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- Definition 4.3(vi): `θ` is related to the assignment by the equations of `Ψλ`. -/
+/-- `def:solutions_sce`(vi): `θ` is related to the assignment by the equations of `Ψλ`. -/
 def XLinked (Y : Set (Sigma α)) (θ rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
   ∀ p ∈ Y, XEqv (xSubstSo rc Γ) (θ p.1 p.2) (rc p.1 p.2)
 
-/-- `θ ⊨ Σ` (Definition 4.3) and `θ ⊨♯ Σ` (Definition 4.9). The assignment leaves the parameters
-alone (`RcOk`): Definition 4.3 asks `θ` and `λ` to be substitutions of the *variables*, the
-parameters being constants, and this encoding — having one kind of unknown — has to say so. A
-marking discharges the condition once and for all (`Procedure/Marking.lean`). -/
+/-- `θ ⊨ Σ` (`def:solutions_sce`) and `θ ⊨♯ Σ` (`def:std_deriv`). The assignment leaves the
+parameters alone (`RcOk`): `def:solutions_sce` asks `θ` and `λ` to be substitutions of the
+*variables*, the parameters being constants, and this encoding — having one kind of unknown — has to
+say so. A marking discharges the condition once and for all (`Procedure/Marking.lean`). -/
 def XSol (E R : Rules S α) (weak : Bool) (Y : Set (Sigma α)) (θ : Subst S α α)
     (Γ : XSystem S α ι) : Prop :=
   ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
@@ -2710,10 +2710,10 @@ def XItem.sysVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
   | .solFo (τ := τ) _ t => [⟨τ, t⟩]
   | _ => []
 
-/-- **The thesis' `st(Σ)` and its size `|Σ|¹_st`**, at the index the values are read at: the
-nodes of every value the system carries. This is what `lem:term_princ`'s second and third
-conclusions and `prop:terminaison`'s second clause are stated at, and what §4.6 reads its witness
-off — `λ` on `var¹(Σ₀)` being the records. -/
+/-- **The thesis' `st(Σ)` and its size `|Σ|¹_st`**, at the index the values are read at: the nodes
+of every value the system carries. This is what `lem:term_princ`'s second and third conclusions and
+`prop:terminaison`'s second clause are stated at, and what §4.6 reads its witness off — `λ` on
+`var¹(Σ₀)` being the records. -/
 def xStSys (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
   ⋃ q ∈ Γ.flatMap XItem.sysVals, Term.subterms (q.2 i)
 

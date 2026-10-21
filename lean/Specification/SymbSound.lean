@@ -2,12 +2,12 @@ import Specification.OpenComplete
 import Specification.SymbComplete
 
 /-!
-# Local soundness of the symbolic semantics (Lemma 3.14)
+# Local soundness of the symbolic semantics (`lem:corr_loc_symb`)
 
-The converse of Lemma 3.13: a *coherent* symbolic configuration is realised by an open one.
-Coherence — the two projections of the system have the same solutions — is what makes a
-solution of one projection a solution of the other, so that a single double first-order
-solution `λ` reads the configuration on both sides at once.
+The converse of `lem:compl_loc_symb`: a *coherent* symbolic configuration is realised by an open
+one. Coherence — the two projections of the system have the same solutions — is what makes a
+solution of one projection a solution of the other, so that a single double first-order solution `λ`
+reads the configuration on both sides at once.
 
 Part (1) is here: a divergent coherent configuration has an instance that diverges by
 (div-static). The two recipes the failure of S-equivalence exhibits are deducible from the
@@ -65,7 +65,7 @@ theorem exists_recipe_div_of_symbDiverges {Γ : CSystem S α Bool} (hcoh : Coher
     exact ⟨fun _ => ⟨hsolF, hM, hN, hconv⟩,
       fun _ => ⟨(hcoh θ).mpr hsolF, hM, hN, hiff.mpr hconv⟩⟩
 
-/-- **Lemma 3.14(1)**: a coherent symbolic configuration that diverges has an instance that
+/-- **`lem:corr_loc_symb`(1)**: a coherent symbolic configuration that diverges has an instance that
 diverges, by the rule (div-static). -/
 theorem symbSound_diverges {J : SymbConfig S α Bool} (hwf : J.WF)
     (hcoh : SymbCoherent E J) (hdiv : SymbDiverges E J) :
@@ -220,7 +220,7 @@ theorem div_of_not_coherent_send {Γ : CSystem S α Bool} {τ υ : S.Srt} {u : V
   rw [hiffi true, hiffi false]
   exact hiff
 
-/-! ## Lemma 3.14(2): a step from a coherent configuration -/
+/-! ## `lem:corr_loc_symb`(2): a step from a coherent configuration -/
 
 variable [DecidableEq S.Op]
 
@@ -244,8 +244,8 @@ theorem symbSound_step_of_cases {J J' : SymbConfig S α Bool}
     exact hstep θ hsol
   · exact Or.inl (hdiv hcoh')
 
-/-- **Lemma 3.14(2)**: a step from a coherent symbolic configuration either exhibits an open
-divergence, or leaves the configuration coherent and is matched by an open transition into
+/-- **`lem:corr_loc_symb`(2)**: a step from a coherent symbolic configuration either exhibits an
+open divergence, or leaves the configuration coherent and is matched by an open transition into
 every instance of its target. -/
 theorem symbSound_step {J J' : SymbConfig S α Bool} (hwf : J.WF) (hcoh : SymbCoherent E J)
     (hstep : SymbTransition J J') :
@@ -555,7 +555,7 @@ theorem symbSound_step {J J' : SymbConfig S α Bool} (hwf : J.WF) (hcoh : SymbCo
 
 end Incoherent
 
-/-! ## Theorem 3.15 -/
+/-! ## `th:cc_sem_symb` -/
 
 section StarSound
 
@@ -600,9 +600,9 @@ theorem symbDivergesStar_of_openDivergesStar (hinf : FreeConstsInfinite E)
     obtain ⟨J₁, hJ₁, hinst₁⟩ := symbComplete_step hwf hinst hstep
     exact (ih (hJ₁.wf hwf) hinst₁ hdiv).of_transitions (.single hJ₁)
 
-/-- **Theorem 3.15, (ii) ⇔ (iii)**: the extended configuration `ℐ(𝒦)` reaches a divergent one
-exactly when the symbolic configuration `𝒥(𝒦)` does. With Theorem 3.10 this adds the third
-item to the characterisation of §3.3. -/
+/-- **`th:cc_sem_symb`, (ii) ⇔ (iii)**: the extended configuration `ℐ(𝒦)` reaches a divergent one
+exactly when the symbolic configuration `𝒥(𝒦)` does. With `th:cc_sem_ouv` this adds the third item
+to the characterisation of §3.3. -/
 theorem openDivergesStar_iff_symbDivergesStar (hinf : FreeConstsInfinite E)
     {K : PreConfig S α Bool} (hcl : K.AllClosed) :
     OpenDivergesStar E (.of K) ↔ SymbDivergesStar E (.of K) := by
@@ -622,9 +622,9 @@ theorem openDivergesStar_iff_symbDivergesStar (hinf : FreeConstsInfinite E)
     dsimp only at hcfg hknows
     simpa [hcfg, hknows, ExtConfig.of] using hd
 
-/-- **Theorem 3.15** in full: a public configuration makes `𝒦` diverge exactly when the
-extended configuration `ℐ(𝒦)` reaches a divergent one, and exactly when the symbolic
-configuration `𝒥(𝒦)` does. The first equivalence is Theorem 3.10. -/
+/-- **`th:cc_sem_symb`** in full: a public configuration makes `𝒦` diverge exactly when the extended
+configuration `ℐ(𝒦)` reaches a divergent one, and exactly when the symbolic configuration `𝒥(𝒦)`
+does. The first equivalence is `th:cc_sem_ouv`. -/
 theorem divergesStar_iff_symbDivergesStar (hinf : FreeConstsInfinite E)
     (hfreenm : FreeNames E) {K : PreConfig S α Bool} (hsimple : K.SimpleNames)
     (hcl : K.AllClosed) (hnm : K.AllNamesIn) :

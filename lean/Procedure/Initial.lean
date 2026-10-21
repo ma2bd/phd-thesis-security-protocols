@@ -4,17 +4,18 @@ import Specification.Access
 /-!
 # Initial systems: chapter 3's semantics is chapter 4's
 
-An *initial* extended constraint system is `Φ₀; ∅; 𝒞₀; ∅; {}` with chapter 3's regularity
-conditions — that is, an intruder constraint system of chapter 3, read through `ofCSystem`. This
-file proves that the reading is faithful *semantically*: the solutions chapter 3 gives such a
-system (`Runs`, `Sol`) are exactly the solutions Definition 4.3 gives it.
+An *initial* extended constraint system is `Φ₀; ∅; 𝒞₀; ∅; {}` with chapter 3's regularity conditions
+— that is, an intruder constraint system of chapter 3, read through `ofCSystem`. This file proves
+that the reading is faithful *semantically*: the solutions chapter 3 gives such a system (`Runs`,
+`Sol`) are exactly the solutions `def:solutions_sce` gives it.
 
-That is the theorem the whole encoding rests on, and three later pieces need it: Lemma 4.11 and
-Proposition 4.12 are stated for initial systems, Proposition 4.5(2) compares a resolved system with
-an initial one, and §4.6 composes the procedure with chapter 3's reduction.
+That is the theorem the whole encoding rests on, and three later pieces need it: `lem:sol_faibles`
+and `prop:correction` are stated for initial systems, `prop:syst_resolus`(2) compares a resolved
+system with an initial one, and §4.6 composes the procedure with chapter 3's reduction.
 
 The crux is that the two chapters read a deduction constraint differently. Chapter 3 *defines* the
-value of `x` in `X ▷? x` as the value of the recipe `θ X` in the frame (`fo`), while Definition 4.3
+value of `x` in `X ▷? x` as the value of the recipe `θ X` in the frame (`fo`), while
+`def:solutions_sce`
 *requires* `Xλ ▷_{Φλ} xλ`. They agree because, over a frame, deducibility is evaluation
 (`xDed_xEval`, `xDed_eq_xEval`).
 
@@ -252,7 +253,7 @@ end Frame
 /-! ## The recipes of a solution, with the parameters fixed
 
 Chapter 3 says nothing about a solution's recipes at a parameter — its conditions read `θ` at the
-constraints' variables only — while Definition 4.3 wants them fixed there, the parameters being
+constraints' variables only — while `def:solutions_sce` wants them fixed there, the parameters being
 constants. The two readings differ nowhere that matters, and this is the substitution that makes
 that precise. -/
 
@@ -284,7 +285,7 @@ section Sound
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {θ : Subst S α α}
 
-/-- Chapter 3's condition on an item gives Definition 4.3's, in the embedded system. -/
+/-- Chapter 3's condition on an item gives `def:solutions_sce`'s, in the embedded system. -/
 theorem xRunsFrom_ofItem {Γ₀ Γ Δ : CSystem S α ι} {it : Item S α ι} (hdec : Γ₀ = Γ ++ it :: Δ)
     (hwf : SysWF Γ₀) (hrc : RcOk θ (ofCSystem Γ₀)) (hok : ItemOk E θ Γ it) :
     XRunsFrom E R false θ (fo θ Γ₀) (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) := by
@@ -346,14 +347,14 @@ theorem xRunsFrom_ofCSystem {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
     have h2 := xRunsFrom_ofCSystem hwf hrc hsol (Γ := Γ ++ [it]) (Δ := Δ) hassoc
     rwa [ofCSystem_append, ofCSystem_singleton] at h2
 
-/-- **Every solution chapter 3 gives an intruder constraint system is a solution Definition 4.3
+/-- **Every solution chapter 3 gives an intruder constraint system is a solution `def:solutions_sce`
 gives the extended system it becomes.** -/
 theorem xSatBy_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) (hrc : RcOk θ (ofCSystem Γ))
     (hsol : Sol E Γ θ) : XSatBy E R false θ (fo θ Γ) (ofCSystem Γ) := by
   have h := xRunsFrom_ofCSystem (R := R) hwf hrc hsol (Γ := []) (Δ := Γ) (by simp)
   simpa [XSatBy, ofCSystem] using h
 
-/-- **And so it is a solution in the sense of Definition 4.3**: an initial system carries no
+/-- **And so it is a solution in the sense of `def:solutions_sce`**: an initial system carries no
 equation, so the link between `θ` and the assignment is reflexivity, and the solution's own recipes
 serve as the assignment's — at the constraints' variables, the parameters keeping themselves. -/
 theorem xSol_ofCSystem {Γ : CSystem S α ι} {Y : Set (Sigma α)} (hwf : SysWF Γ)
@@ -378,10 +379,11 @@ end Sound
 
 /-! ## And conversely: a weak solution of the extended system is one of chapter 3
 
-This is Lemma 4.11(2) for initial systems: over them the weak solutions of Definition 4.9 collapse
-to the solutions of Definition 4.3. The assignment of a weak solution need not be chapter 3's own
-`fo` — it is only `=ᴱ`-equal to it — which is exactly what the lemma says ("il existe `λ' =_E λ`
-tel que `θ, λ' ⊨ Σ`"), the strict solution being recovered by evaluating the recipes. -/
+This is `lem:sol_faibles`(2) for initial systems: over them the weak solutions of `def:std_deriv`
+collapse to the solutions of `def:solutions_sce`. The assignment of a weak solution need not be
+chapter 3's own `fo` — it is only `=ᴱ`-equal to it — which is exactly what the lemma says ("il
+existe `λ' =_E λ` tel que `θ, λ' ⊨ Σ`"), the strict solution being recovered by evaluating the
+recipes. -/
 
 section Weak
 
@@ -529,9 +531,9 @@ theorem sol_iff_xSol {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α
       fun τ x hx => xEqv_eq_of_noEqn hnoEqn (hlink ⟨τ, x⟩ hx)
     exact (Sol_congr hrc).mpr (sol_of_xSatBy hwf hrcok hsat)
 
-/-- **Lemma 4.11(2)**: over an initial system a weak solution is a solution — of the assignment
-chapter 3 computes, which the weak one is `=ᴱ`-equal to on everything the system deduces. (Part (1)
-of the lemma is `XSatBy.weaken`, and part (3) is elsewhere.) -/
+/-- **`lem:sol_faibles`(2)**: over an initial system a weak solution is a solution — of the
+assignment chapter 3 computes, which the weak one is `=ᴱ`-equal to on everything the system deduces.
+(Part (1) of the lemma is `XSatBy.weaken`, and part (3) is elsewhere.) -/
 theorem xSatBy_false_of_true {Γ : CSystem S α ι} (hwf : SysWF Γ) (hrc : RcOk rc (ofCSystem Γ))
     (h : XSatBy E R true rc lv (ofCSystem Γ)) :
     XSatBy E R false rc (fo rc Γ) (ofCSystem Γ) ∧
@@ -539,20 +541,20 @@ theorem xSatBy_false_of_true {Γ : CSystem S α ι} (hwf : SysWF Γ) (hrc : RcOk
   obtain ⟨hsol, heqv⟩ := sol_and_eqv_of_xSatBy hwf hrc h Γ [] (by simp)
   exact ⟨xSatBy_ofCSystem hwf hrc hsol, heqv⟩
 
-/-- So over an initial system the weak solutions of Definition 4.9 are the solutions of
-Definition 4.3. -/
+/-- So over an initial system the weak solutions of `def:std_deriv` are the solutions of
+`def:solutions_sce`. -/
 theorem xSol_true_iff_false {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α} :
     XSol E R true (csDed Γ) θ (ofCSystem Γ) ↔ XSol E R false (csDed Γ) θ (ofCSystem Γ) :=
   ⟨fun h => xSol_ofCSystem hwf subset_rfl ((sol_iff_xSol hwf).mpr h), XSol.weaken⟩
 
 end Weak
 
-/-! ## Changing the recipes along the equations (Lemma 4.11(3))
+/-! ## Changing the recipes along the equations (`lem:sol_faibles`(3))
 
-The last part of Lemma 4.11 replaces the recipes of a weak solution by any `θ'` the equations
+The last part of `lem:sol_faibles` replaces the recipes of a weak solution by any `θ'` the equations
 relate them to, keeping the first-order part. Over an initial system the only conditions that
-mention the recipes are the deduction constraints, and there Lemma 4.3 does the work: `⋈_Ψ`-related
-recipes evaluate to `=ᴱ`-equal values as soon as the equations are valid in the frame.
+mention the recipes are the deduction constraints, and there `lem:context_equations` does the work:
+`⋈_Ψ`-related recipes evaluate to `=ᴱ`-equal values as soon as the equations are valid in the frame.
 
 The one condition the thesis leaves to its "substitution bien formée" has to be stated here: `⋈_Ψ`
 does not by itself respect the arity of a recipe, so the legality of `θ'` at each constraint is a
@@ -582,8 +584,8 @@ theorem xFacts_ofCSystem_congr (Γ : CSystem S α ι)
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **Lemma 4.11(3)** over an initial system: a `θ'` the equations relate to the recipes of a weak
-solution is itself the recipe part of one, the first-order part unchanged. -/
+/-- **`lem:sol_faibles`(3)** over an initial system: a `θ'` the equations relate to the recipes of a
+weak solution is itself the recipe part of one, the first-order part unchanged. -/
 theorem xSatBy_of_xEqv {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) {θ' : Subst S α α}
     {Ψ : XSystem S α ι}
     (hvalid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), XItem.eqn Zs M N ∈ Ψ →

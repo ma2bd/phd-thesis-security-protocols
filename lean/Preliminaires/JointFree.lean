@@ -3,17 +3,17 @@ import Preliminaires.FreeSymbols
 /-!
 # Families of free symbols
 
-The review of §2.5 noted that Proposition 2.5 ("la démonstration est identique") needs more
-than the freeness of each head symbol separately: the proof of (1) ⇒ (2) uses a generating
-set `E₀` avoiding the head symbol, and for several symbols one needs a *single* `E₀`
-avoiding all of them at once.
+The review of §2.5 noted that `prop:symb_libre` ("la démonstration est identique") needs more than
+the freeness of each head symbol separately: the proof of (1) ⇒ (2) uses a generating set `E₀`
+avoiding the head symbol, and for several symbols one needs a *single* `E₀` avoiding all of them at
+once.
 
 This file supplies the missing lemma: the argument of `FreeSymbols` generalises from one
 symbol to an arbitrary family `P`, counting occurrences of all symbols of `P` together.
 
 As a concrete consequence, `conv_replaceConsts` proves what the thesis states after
-Proposition 2.5 and what later chapters use: an equational theory is stable under the
-simultaneous replacement of free constants by arbitrary terms.
+`prop:symb_libre` and what later chapters use: an equational theory is stable under the simultaneous
+replacement of free constants by arbitrary terms.
 -/
 
 namespace Preliminaires

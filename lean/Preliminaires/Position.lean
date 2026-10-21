@@ -8,10 +8,10 @@ import Mathlib.Data.Fintype.Fin
 `Preliminaires/Terms.lean` says positions are absent from this development, the rewrite relation
 being a congruence closure, and that chapter 2 needs them "only for critical pairs". This file is
 the start of exactly that: deciding `Confluent ℛ` is the one hypothesis of the tool's verdicts that
-is decidable in principle and not decided (`PLAN-CH4.md`, finding 186), the route is Proposition 2.8
-— the subterm property gives termination, so convergence reduces to *local* confluence — and local
-confluence of a terminating system is decided by its critical pairs. Critical pairs are about where
-two redexes sit relative to one another, which is what a position is for.
+is decidable in principle and not decided (`PLAN-CH4.md`, finding 186), the route is
+`prop:term_theorie_st` — the subterm property gives termination, so convergence reduces to *local*
+confluence — and local confluence of a terminating system is decided by its critical pairs. Critical
+pairs are about where two redexes sit relative to one another, which is what a position is for.
 
 What a position is here is a **one-hole context** `Ctx1 S α υ τ`: a term of sort `τ` with a single
 distinguished subterm of sort `υ` missing. That is not an arbitrary choice between equivalent

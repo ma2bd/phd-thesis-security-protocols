@@ -51,7 +51,7 @@ theorem recSubst_of_not_mem {Λ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     (h : (⟨τ, X⟩ : Sigma α) ∉ xSolvedSo Λ) : recSubst Λ τ X = Term.var X :=
   canonFrom_rc_of_not_mem h
 
-/-- **An assignment absorbing the records reads through `σ`**: `σλ = λ`, Definition 4.3(v). -/
+/-- **An assignment absorbing the records reads through `σ`**: `σλ = λ`, `def:solutions_sce`(v). -/
 theorem recSubst_absorb [Kinds S] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Λ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Λ)
     (τ : S.Srt) (X : α τ) : (recSubst Λ τ X).subst rc = rc τ X := by
@@ -336,7 +336,7 @@ theorem rcOk_rcOn (hrc : RcOk rc Λ) : RcOk (rcOn (XRcDom Λ) rc) Λ := fun p hp
 variable [Kinds S] {E R : Rules S α} {weak : Bool} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The recipes a satisfied well-formed system reads mention its parameters, or the variable
-itself when that is a parameter or a binder**: a constraint's by Definition 4.3's legality, a
+itself when that is a parameter or a binder**: a constraint's by `def:solutions_sce`'s legality, a
 record's by the absorption of the record, a parameter's and a binder's being themselves. -/
 theorem varFinset_rc_subset_of_satBy (hwf : XSysWF Λ) (hrc : RcOk rc Λ)
     (hsat : XSatBy E R weak rc lv Λ)

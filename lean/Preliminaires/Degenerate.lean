@@ -1,11 +1,11 @@
 import Preliminaires.FreeSymbols
 
 /-!
-# Degenerate sorts, and Corollaries 2.3 and 2.4
+# Degenerate sorts, and `cor:symb_libre1` and `cor:symb_libre2`
 
-A sort is *degenerate* for `E` when all its terms are `E`-equal. The thesis gives the
-equivalent test "two distinct variables of that sort are `E`-equal" (§2.3), which is what
-the proofs of Corollaries 2.3 and 2.4 produce.
+A sort is *degenerate* for `E` when all its terms are `E`-equal. The thesis gives the equivalent
+test "two distinct variables of that sort are `E`-equal" (§2.3), which is what the proofs of
+`cor:symb_libre1` and `cor:symb_libre2` produce.
 
 Both corollaries are about a free symbol `h` whose result sort is not degenerate.
 -/
@@ -39,7 +39,7 @@ theorem exists_two_vars (τ : S.Srt) : ∃ x y : α τ, x ≠ y := by
   obtain ⟨y, hy⟩ := exists_fresh_var ({⟨τ, x⟩} : Finset (Sigma α)) τ
   exact ⟨x, y, fun hc => hy (by simp [hc])⟩
 
-/-- **Corollary 2.3.** For a free symbol of non-degenerate result sort, applications are
+/-- **`cor:symb_libre1`.** For a free symbol of non-degenerate result sort, applications are
 `E`-equal exactly when their arguments are. -/
 theorem conv_args_of_conv_app {h : S.Op} (hfree : FreeSem E h)
     (hnd : ¬ Degenerate E (S.resSort h))
@@ -77,8 +77,8 @@ theorem conv_args_of_conv_app {h : S.Op} (hfree : FreeSem E h)
   -- hence the sort is degenerate
   exact hnd (degenerate_of_conv_var hxx' hstep₂)
 
-/-- **Corollary 2.4.** A term headed by a free symbol of non-degenerate sort is not
-`E`-equal to any term avoiding that symbol. -/
+/-- **`cor:symb_libre2`.** A term headed by a free symbol of non-degenerate sort is not `E`-equal to
+any term avoiding that symbol. -/
 theorem not_conv_app_of_not_occurs {h : S.Op} (hfree : FreeSem E h)
     (hnd : ¬ Degenerate E (S.resSort h))
     {ts : (i : Fin (S.arity h)) → Term S α (S.argSort h i)}

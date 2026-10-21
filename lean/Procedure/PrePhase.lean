@@ -7,9 +7,9 @@ import Procedure.PreTerm
 
 §4.1.3's termination (`Procedure/PreTerm.lean`) says the pre-resolution rules cannot run forever;
 §4.4's three lemmas (`comp_coalesce`, `comp_imitate`, `comp_project`) say each of them keeps a
-solution and does not raise the measure; and Lemma 4.8 (`xPreResolved_iff`) says a system no rule
-applies to is pre-resolved. Put together: **a satisfied system reaches a pre-resolved one by a run
-of the pre-resolution rules, keeping a solution and without raising the measure** — which is the
+solution and does not raise the measure; and `lem:preres_sat` (`xPreResolved_iff`) says a system no
+rule applies to is pre-resolved. Put together: **a satisfied system reaches a pre-resolved one by a
+run of the pre-resolution rules, keeping a solution and without raising the measure** — which is the
 second half of every phase of a standard derivation, and what `lem:comp_prio` adds to the main rule
 it opens with.
 
@@ -122,7 +122,7 @@ theorem exists_eqn_of_mem_project {Δ : XSystem S α ι} {μ : Subst S α α} {x
   · obtain ⟨q, -, hq⟩ := List.mem_map.mp hmem
     exact absurd hq (by simp)
 
-/-- **The constraint Lemma 4.8 names is a constraint of the system.** -/
+/-- **The constraint `lem:preres_sat` names is a constraint of the system.** -/
 theorem mem_ded_of_dec {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :
@@ -253,12 +253,13 @@ section Restrict
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **The third conclusion of Corollaries 4.25 to 4.27, its first half**: a constraint is derivable
-from the rules whose recipes need at most `ar(X)` parameters. With the corollary's *second*
-conclusion — which bounds `ar(X)` by `k'` for every variable the run leaves unresolved — this is the
-thesis' `Xλ' ⊢_{(Φ₁σ')λ'} tλ'` but for the exclusion of the rule the step published. It is the whole
-of the third conclusion for `cor:appl_relate` and `cor:appl_narrowing`, whose steps publish no
-recipe; `Context-1`'s needs the exclusion too, which is `exists_xDed_restricted_ne`. -/
+/-- **The third conclusion of `cor:appl_relate` to `cor:appl_narrowing`, its first half**: a
+constraint is derivable from the rules whose recipes need at most `ar(X)` parameters. With the
+corollary's *second* conclusion — which bounds `ar(X)` by `k'` for every variable the run leaves
+unresolved — this is the thesis' `Xλ' ⊢_{(Φ₁σ')λ'} tλ'` but for the exclusion of the rule the step
+published. It is the whole of the third conclusion for `cor:appl_relate` and `cor:appl_narrowing`,
+whose steps publish no recipe; `Context-1`'s needs the exclusion too, which is
+`exists_xDed_restricted_ne`. -/
 theorem exists_xDed_restricted {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotStratSys Λ)
     (hrc : RcOk rc Λ) (hsat : XSatBy E R false rc lv Λ)
     (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
@@ -276,14 +277,14 @@ theorem exists_xDed_restricted {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotSt
   rw [hN]
   exact le_trans (hlevels ⟨υ, Y⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)) hbound
 
-/-- **The third conclusion of Corollaries 4.25 to 4.27**, in full: in the middle of a
-pre-resolution phase a constraint on a value that is not pre-resolved is derivable from the rules
+/-- **The third conclusion of `cor:appl_relate` to `cor:appl_narrowing`**, in full: in the middle of
+a pre-resolution phase a constraint on a value that is not pre-resolved is derivable from the rules
 whose recipes need at most `k` parameters **and are not the one the step published**. The second
 half is the thesis' own argument: the rules the derivation reads are nodes of the constraint's own
-recipe, and Lemma 4.17(5) (`not_mem_subterms_subst_of_xPrec`) says the published recipe is not one
-of those, `X ⪯ M'σ'` holding and `M'` not being `X`.
+recipe, and `lem:ordering`(5) (`not_mem_subterms_subst_of_xPrec`) says the published recipe is not
+one of those, `X ⪯ M'σ'` holding and `M'` not being `X`.
 
-What this is *for* is that it asks of Proposition 4.28 only the **excused** form
+What this is *for* is that it asks of `prop:total_strat_regles` only the **excused** form
 (`XTotStratBut Λ (some ⟨τ₀, M₀⟩)`): the derivation is read first over the system's rules as written,
 where nothing is asked of them, then restricted, and only then are the rules it keeps shown to be
 totally stratified — which they are, the excused one being exactly the one the restriction has
@@ -304,7 +305,7 @@ theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Sr
   have hYd : (⟨υ, Y⟩ : Sigma α) ∈ xDed Λ := List.mem_map.mpr ⟨_, hit, rfl⟩
   -- the derivation as written, over the system's own rules
   obtain ⟨N, w, hN, hw, hded⟩ := exists_syn_of_xDed hrc (xDed_of_xSatBy hsat hit)
-  -- the published recipe is no node of the constraint's own, by Lemma 4.17(5)
+  -- the published recipe is no node of the constraint's own, by `lem:ordering`(5)
   have hout : (⟨τ₀, M₀.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc υ Y).subterms := by
     refine not_mem_subterms_subst_of_xPrec hprec (fun y hy hc => hne y hy ?_) hpar₀ hrc
       (fun p hp _ => ?_) (⟨υ, Y⟩ : Sigma α) (by simp)
@@ -392,11 +393,11 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
 
 /-- **The data `Discard` needs, from a rule whose value is a variable.** This is `lem:comp_prio`'s
 property (a) read as a step: if an environment rule asks for a bare variable, the stratification
-invariant (Proposition 4.19) hands over a constraint `X ▷? x` with `X ⪯ M`, which is exactly what
+invariant (`prop:inv_strat`) hands over a constraint `X ▷? x` with `X ⪯ M`, which is exactly what
 `Discard` reads — so no *saturated* system has such a rule.
 
 Where the two readings of the invariant meet is pre-resolvedness: well-formedness puts a constraint
-covering `x` in the prefix, and Proposition 4.19 puts one with `X ⪯ M` somewhere; a pre-resolved
+covering `x` in the prefix, and `prop:inv_strat` puts one with `X ⪯ M` somewhere; a pre-resolved
 system has at most one constraint covering `x`, so they are the same. -/
 theorem exists_discard_data {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ : Term S α τ₀} {x₀ : α τ₀}
     (hdec : Γ = Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
@@ -414,7 +415,7 @@ theorem exists_discard_data {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
   -- well-formedness puts a constraint covering `x₀` in the prefix
   obtain ⟨-, hv, -⟩ := hwf.at_pos (Γ₁ := Γ₁) (Γ₂ := Γ₂) rfl
   obtain ⟨jt, hjt, hcov⟩ := Set.mem_iUnion₂.mp (hv hx₀)
-  -- Proposition 4.19 puts one whose variable is `⪯ M₀`
+  -- `prop:inv_strat` puts one whose variable is `⪯ M₀`
   obtain ⟨-, hrule⟩ := hstrat _ hit
   obtain ⟨p, ⟨kt, hkt, hkd, hkcov⟩, hprec⟩ := hrule _ hx₀
   -- and a pre-resolved system has only one constraint covering it, so they agree
@@ -513,7 +514,7 @@ theorem SubClosed.arg {i₀ : ι} {P : SVal S α ι → Prop} (h : SubClosed i�
 
 variable [Subsingleton ι]
 
-/-- **The class travels along a step's `nps` transfer.** Lemma 4.15(i) says a pre-resolution step
+/-- **The class travels along a step's `nps` transfer.** `lem:nps`(i) says a pre-resolution step
 leaves not pre-resolved only *instances* of what was not pre-resolved before, so a class the old
 values lie in holds of the new ones too — the step's unifier costing nothing, the assignment
 absorbing it. -/
@@ -564,19 +565,20 @@ structure XPreData (P : SVal S α ι → Prop) (k : ℕ) (Ψ Γ : XSystem S α �
     (exc : Option ((ν : S.Srt) × Term S α ν)) : Prop where
   /-- The equations are the system's own, and totally stratified. -/
   eqns : XEqnsOk Ψ Γ
-  /-- Proposition 4.28 in its excused form, at the recipe the frame keeps out: this is where it
-  lives, because the recipe moves by each step's record just as the equations do. -/
+  /-- `prop:total_strat_regles` in its excused form, at the recipe the frame keeps out: this is
+  where it lives, because the recipe moves by each step's record just as the equations do. -/
   tot : XTotStratBut Γ exc
-  /-- And what the phase knows about that recipe itself — Corollary 4.25's second conclusion read
+  /-- And what the phase knows about that recipe itself — `cor:appl_relate`'s second conclusion read
   at it, which is what turns into the restricted derivations the dispatch inverts. -/
   away : XAwayOk Γ exc
   /-- Every constraint the system leaves unresolved has arity at most `k`, which is the second
-  conclusion of Corollaries 4.26 and 4.27 and what makes the restricted frame enough. -/
+  conclusion of `cor:appl_context` and `cor:appl_narrowing` and what makes the restricted frame
+  enough. -/
   arity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k
   /-- No quadruple at a value of the class is missing one of the equations, read over the frame
   restricted to the rules of at most `k` parameters other than the excused one — the thesis' `Φ₁`.
   It is asked only while a pre-resolution rule can still fire: on a pre-resolved system nothing
-  reads it, and the bound `k` Corollary 4.27 gives is vacuous there (`xVnps` being empty, the
+  reads it, and the bound `k` `cor:appl_narrowing` gives is vacuous there (`xVnps` being empty, the
   corollary says nothing about the arities of the rules whose value held the redex). -/
   empty : ¬ XPreResolved Γ →
     ∀ q : SVal S α ι, P q → rStar Γ rc lv (xFactsAway Γ k exc) Ψ q.2 = ∅
@@ -608,11 +610,11 @@ this reading is coarser than the thesis', whose `Rfun(λ,Σ,t) = ∅` is asked o
 one value.
 
 Everything is read on the **away-frame**: the rules of at most `k` parameters other than the one a
-`Context-1` step has published, with Proposition 4.28 asked only of those (`XTotStratBut Γ exc`).
-That is the one reading all three cases of `lem:comp_prio` share, and it is what lets the phase run
-in the middle of a `Context-1` phase. The price: with a rule excused the measure's own components
-are not comparable, so `MeasLe` and the `rFun` inequality come out only where nothing is excused,
-and the step hands on the excused recipe its record leaves. -/
+`Context-1` step has published, with `prop:total_strat_regles` asked only of those (`XTotStratBut Γ
+exc`). That is the one reading all three cases of `lem:comp_prio` share, and it is what lets the
+phase run in the middle of a `Context-1` phase. The price: with a rule excused the measure's own
+components are not comparable, so `MeasLe` and the `rFun` inequality come out only where nothing is
+excused, and the step hands on the excused recipe its record leaves. -/
 theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt}
     {X₁ X₂ : α τ} {t : Val S α ι τ} {k : ℕ}
     {exc : Option ((ν : S.Srt) × Term S α ν)}
@@ -1010,10 +1012,10 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       exact Set.image_empty _
 
 /-- **A satisfied system that is not pre-resolved admits a pre-resolution step**, keeping a solution
-and without raising the measure: Lemma 4.8 says which shape the system has, and the three lemmas
-settle each shape. This is the dispatch `lem:comp_prio` runs the priority phase on, and it runs it
-with one rule excused as well — the restricted derivations `hdedF` are what decides the shape, and
-on the away-frame the `Project` case lands at a rule the frame keeps. -/
+and without raising the measure: `lem:preres_sat` says which shape the system has, and the three
+lemmas settle each shape. This is the dispatch `lem:comp_prio` runs the priority phase on, and it
+runs it with one rule excused as well — the restricted derivations `hdedF` are what decides the
+shape, and on the away-frame the `Project` case lands at a rule the frame keeps. -/
 theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ}
     {exc : Option ((ν : S.Srt) × Term S α ν)}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hbut : XTotStratBut Γ exc) (haway : XAwayOk Γ exc)
@@ -1070,7 +1072,7 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι}
 /-- **The first pre-resolution step of the phase a `Relate` step opens.** `Relate` leaves exactly
 one value not pre-resolved and exactly one constraint asking for it, so `Coalesce` — the one rule
 that reads the class — cannot fire, and the step asks nothing of the quadruples at all. What it
-leaves not pre-resolved is *strictly* below that value, which is Lemma 4.15(ii), so the rest of the
+leaves not pre-resolved is *strictly* below that value, which is `lem:nps`(ii), so the rest of the
 phase runs in the class `sst(t₀)`, where `eq:rfun_zero_relate` is what the thesis has. That is the
 step the thesis never writes down: `cor:appl_relate` is stated for a run of **one or more** rules,
 and this is why the first of them needs no hypothesis. -/
@@ -1141,30 +1143,30 @@ section Invariant
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **What the three lemmas ask of the system and of the assignment, bar Proposition 4.29**,
-gathered: this is the invariant the pre-resolution phase carries. Six of the eight conditions are
-about the system alone and two are about the pair — the arity bound on the recipes and their
-avoidance of the equations' bound variables, which the thesis never states because its
-`θ, λ ⊨ Σ` is a solution of a *reachable* system.
+/-- **What the three lemmas ask of the system and of the assignment, bar
+`prop:total_strat_equations`**, gathered: this is the invariant the pre-resolution phase carries.
+Six of the eight conditions are about the system alone and two are about the pair — the arity bound
+on the recipes and their avoidance of the equations' bound variables, which the thesis never states
+because its `θ, λ ⊨ Σ` is a solution of a *reachable* system.
 
-Proposition 4.29 is **not** here, and the reason is this: the equation a `Relate` or a `Context`
-step records is not totally stratified until the constraint it created is resolved, so the phase
-those steps open cannot carry it. What it carries instead is the list of equations it reads `Rfun*`
-over (`XEqnsOk`), and Proposition 4.29 comes back at the pre-resolved end.
+`prop:total_strat_equations` is **not** here, and the reason is this: the equation a `Relate` or a
+`Context` step records is not totally stratified until the constraint it created is resolved, so the
+phase those steps open cannot carry it. What it carries instead is the list of equations it reads
+`Rfun*` over (`XEqnsOk`), and `prop:total_strat_equations` comes back at the pre-resolved end.
 
-Proposition 4.28 is **not** here either, for the same reason: the rule a `Context-1` step publishes
-is not totally stratified until the same moment. What the phase carries is its *excused* form, at
-the recipe it keeps out of its frame — and because that recipe moves by each step's record, it
-belongs with the frame data the phase carries (`XPreData.tot`), not with the conditions on the
+`prop:total_strat_regles` is **not** here either, for the same reason: the rule a `Context-1` step
+publishes is not totally stratified until the same moment. What the phase carries is its *excused*
+form, at the recipe it keeps out of its frame — and because that recipe moves by each step's record,
+it belongs with the frame data the phase carries (`XPreData.tot`), not with the conditions on the
 system alone. -/
 structure XPhaseOkBut (Γ : XSystem S α ι) (rc : Subst S α α) : Prop where
   /-- The system is well formed, which is §4.3's stratification invariant. -/
   wf : XSysWF Γ
-  /-- And stratified in the sense of Proposition 4.19. -/
+  /-- And stratified in the sense of `prop:inv_strat`. -/
   strat : XStrat Γ
   /-- §4.1's kinds of variable are separated. -/
   sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
-  /-- And what the system leaves not pre-resolved sits inside what it normalises (Lemma 4.15). -/
+  /-- And what the system leaves not pre-resolved sits inside what it normalises (`lem:nps`). -/
   nps : XNpsOk Γ
   /-- No value mentions a variable the records have resolved, which with well-formedness is all
   `XSigmaOk` asks (`xSigmaOk_of_vals`). -/
@@ -1175,13 +1177,14 @@ structure XPhaseOkBut (Γ : XSystem S α ι) (rc : Subst S α α) : Prop where
   avoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
     (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs
 
-/-- **And with Propositions 4.28 and 4.29 as well**: this is what `Discard` needs, and what a phase
-opened by a rule that publishes no recipe and records no equation keeps throughout. -/
+/-- **And with `prop:total_strat_regles` and `prop:total_strat_equations` as well**: this is what
+`Discard` needs, and what a phase opened by a rule that publishes no recipe and records no equation
+keeps throughout. -/
 structure XPhaseOk (Γ : XSystem S α ι) (rc : Subst S α α) : Prop extends
     XPhaseOkBut Γ rc where
-  /-- Its environment rules are totally stratified (Proposition 4.28). -/
+  /-- Its environment rules are totally stratified (`prop:total_strat_regles`). -/
   tot : XTotStratSys Γ
-  /-- The system's equations are totally stratified (Proposition 4.29). -/
+  /-- The system's equations are totally stratified (`prop:total_strat_equations`). -/
   toteqn : XTotStratEqns Γ
 
 /-- **And `σ` is well formed**, which is what `XSigmaOk` says: its other conditions are
@@ -1244,12 +1247,12 @@ theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
         exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
       · exact havoid' Zs υ A B (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
 
-/-- **`Constrain` keeps the whole invariant**, Proposition 4.29 included: it records no equation,
-only the first-order solution of the equality it solves, so the equations are the old ones read
-under a unifier the assignment absorbs. The arities do not move either — the item it removes is an
-equality constraint, which has neither a parameter nor a constraint variable
-(`dedLevel_constrain`) — and the assignment of recipes does not move at all, so the avoidance is
-the old one read at the old equations. -/
+/-- **`Constrain` keeps the whole invariant**, `prop:total_strat_equations` included: it records no
+equation, only the first-order solution of the equality it solves, so the equations are the old ones
+read under a unifier the assignment absorbs. The arities do not move either — the item it removes is
+an equality constraint, which has neither a parameter nor a constraint variable
+(`dedLevel_constrain`) — and the assignment of recipes does not move at all, so the avoidance is the
+old one read at the old equations. -/
 theorem XPhaseOk.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
     {μ : Subst S α α} {xs : List (Sigma α)} {rc : Subst S α α}
     (h : XPhaseOk (Γ₁ ++ XItem.eq u v :: Γ₂) rc)
@@ -1294,8 +1297,8 @@ theorem XPhaseOk.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : V
 
 /-- **And the equations it inherits are the ones it reads `Rfun*` over**: the step appends, so the
 levels do not move at any variable an old equation mentions — the one it introduces is fresh — and
-Proposition 4.29 travels to each of them. The equation the step *records* is not among them, which
-is the point. -/
+`prop:total_strat_equations` travels to each of them. The equation the step *records* is not among
+them, which is the point. -/
 theorem xEqnsOk_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
     {t₀ : Val S α ι τ} (hwf : XSysWF Γ) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
     (htot : XTotStratEqns Γ) :
@@ -1328,13 +1331,14 @@ theorem xEqnsOk_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ 
   rw [hd, maxpar_congr_levels xLevelsOk_relate, maxpar_congr_levels xLevelsOk_relate]
   exact htot _ hmem p hp hpZ
 
-/-- **`Relate` keeps the invariant bar Proposition 4.29** — which it breaks, by design: the equation
-it records relates the constraint it has just introduced, whose arity is the largest in the system,
-to the recipe of the rule it fired at, so that arity is not *below* the parameters the two sides
-need. Everything else travels: the three system-side conditions by their own per-rule lemmas, the
-kinds' separation because the value it publishes is one the system already had and the variable it
-introduces is fresh, the arity bound because the recipe the assignment gives that variable is a
-recipe at the end of the system, and the avoidance because the assignment moves only there. -/
+/-- **`Relate` keeps the invariant bar `prop:total_strat_equations`** — which it breaks, by design:
+the equation it records relates the constraint it has just introduced, whose arity is the largest in
+the system, to the recipe of the rule it fired at, so that arity is not *below* the parameters the
+two sides need. Everything else travels: the three system-side conditions by their own per-rule
+lemmas, the kinds' separation because the value it publishes is one the system already had and the
+variable it introduces is fresh, the arity bound because the recipe the assignment gives that
+variable is a recipe at the end of the system, and the avoidance because the assignment moves only
+there. -/
 theorem XPhaseOkBut.relate {Γ : XSystem S α ι} {rc rc' : Subst S α α} {τ : S.Srt}
     {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ} (h : XPhaseOkBut Γ rc)
     (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
@@ -1466,11 +1470,12 @@ theorem xEqnsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r 
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) :=
   xEqnsOk_block hwf hwf' (par_eq_none_of_mem_block₁ d) hfr htot
 
-/-- **A `Context-1` step keeps the invariant bar Propositions 4.28 and 4.29.** The seven conditions
-are the `*_context₁` lemmas of §4.3 and §4.1 read at the block it inserts, with the arity bound and
-the avoidance read off the step's own account of the assignment. Both propositions are exceptions —
-the rule it publishes and the equation it records are stratified only once the phase that follows
-has reached a pre-resolved system — and that is exactly why they are not fields here. -/
+/-- **A `Context-1` step keeps the invariant bar `prop:total_strat_regles` and
+`prop:total_strat_equations`.** The seven conditions are the `*_context₁` lemmas of §4.3 and §4.1
+read at the block it inserts, with the arity bound and the avoidance read off the step's own account
+of the assignment. Both propositions are exceptions — the rule it publishes and the equation it
+records are stratified only once the phase that follows has reached a pre-resolved system — and that
+is exactly why they are not fields here. -/
 theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc' : Subst S α α}
     (h : XPhaseOkBut Γ rc) (hstep : XContext₁Step R Γ Δ)
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
@@ -1506,11 +1511,12 @@ theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
       obtain ⟨q, hq, hpq⟩ := hrvars p (Finset.mem_coe.mp hp)
       exact Set.mem_biUnion hq (Finset.mem_coe.mpr hpq)
 
-/-- **A `Context-2` step keeps the invariant bar Proposition 4.29.** It adds no environment rule, so
-Proposition 4.28 survives it (`xTotStratSys_context₂`) and the phase it opens is the one the other
-branches run — which is why `Context-2` costs none of the excused machinery `Context-1` asks for.
-Proposition 4.29 is the exception, the step recording an equation between the two readings of its
-decomposition; `xEqnsOk_context₂` is what the phase carries instead. -/
+/-- **A `Context-2` step keeps the invariant bar `prop:total_strat_equations`.** It adds no
+environment rule, so `prop:total_strat_regles` survives it (`xTotStratSys_context₂`) and the phase
+it opens is the one the other branches run — which is why `Context-2` costs none of the excused
+machinery `Context-1` asks for. `prop:total_strat_equations` is the exception, the step recording an
+equation between the two readings of its decomposition; `xEqnsOk_context₂` is what the phase carries
+instead. -/
 theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc' : Subst S α α}
     (h : XPhaseOkBut Γ rc) (hstep : XContext₂Step R Γ Δ)
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
@@ -1615,9 +1621,9 @@ theorem XContext₁Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
         hleg hunif hcovls hYnew' hYinj hxsnd hxsfresh)
       (dedVar_block₁_fresh d fun q hq hc => hYnew' q hq (Or.inl hc)) htot
 
-/-- **A pre-resolution step keeps all of it.** Proposition 4.28 is not among the fields any more, so
-nothing here reads it: what the step does to the excused form is the dispatch's business, which
-knows the record. -/
+/-- **A pre-resolution step keeps all of it.** `prop:total_strat_regles` is not among the fields any
+more, so nothing here reads it: what the step does to the excused form is the dispatch's business,
+which knows the record. -/
 theorem XPhaseOkBut.step {Γ Δ : XSystem S α ι}
     {rc rc' : Subst S α α} (h : XPhaseOkBut Γ rc) (hstep : XStep Γ (some Δ))
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
@@ -1629,8 +1635,8 @@ theorem XPhaseOkBut.step {Γ Δ : XSystem S α ι}
 
 variable [Nonempty ι]
 
-/-- **And Proposition 4.29 comes back at the pre-resolved end of the phase it opens**, the equation
-it records being totally stratified once the constraints it created are resolved. -/
+/-- **And `prop:total_strat_equations` comes back at the pre-resolved end of the phase it opens**,
+the equation it records being totally stratified once the constraints it created are resolved. -/
 theorem XContext₂Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
     (hstep : XContext₂Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (htote : XTotStratEqns Γ)
@@ -1648,9 +1654,10 @@ theorem XContext₂Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α �
     exact xTotStratEqns_context₂ d hproper hrules hfresh hunif hvars' hYnew' hwf htot htote hwf'
       (xStrat_context₂ d hYnew' hstrat) hrun hpre
 
-/-- **And so does Proposition 4.28**, which a `Context-2` step keeps throughout — it publishes no
-recipe, so nothing has to be excused of it (`XTotStratBut Δ none`); the statement is read at the
-pre-resolved end only because that is where the `Discard` phase that follows wants it. -/
+/-- **And so does `prop:total_strat_regles`**, which a `Context-2` step keeps throughout — it
+publishes no recipe, so nothing has to be excused of it (`XTotStratBut Δ none`); the statement is
+read at the pre-resolved end only because that is where the `Discard` phase that follows wants it.
+-/
 theorem XContext₂Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
     (hstep : XContext₂Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (hrun : XPreStar Δ Θ) : XTotStratSys Θ := by
@@ -1672,13 +1679,13 @@ theorem XContext₂Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι
 The step publishes a rule and records an equation, neither of which is totally stratified yet, so
 the phase that follows runs with both **excused** — the rule out of its frame and the equation out
 of the list it reads `Rfun*` over. What the step has to supply beyond the invariant is therefore the
-excused form of Proposition 4.28 at the recipe it published (`xTotStratBut_context₁`) and what
-Corollary 4.25 says about that recipe (`xPrec_xVnps_context`); both propositions then come back at
-the pre-resolved end. -/
+excused form of `prop:total_strat_regles` at the recipe it published (`xTotStratBut_context₁`) and
+what `cor:appl_relate` says about that recipe (`xPrec_xVnps_context`); both propositions then come
+back at the pre-resolved end. -/
 
-/-- **And Proposition 4.28 comes back at the pre-resolved end of the phase it opens**, the rule it
-published becoming totally stratified as soon as the constraints it created are resolved — which is
-the reason the phase can run with it excused at all. -/
+/-- **And `prop:total_strat_regles` comes back at the pre-resolved end of the phase it opens**, the
+rule it published becoming totally stratified as soon as the constraints it created are resolved —
+which is the reason the phase can run with it excused at all. -/
 theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
     (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (hrun : XPreStar Δ Θ) (hpre : XPreResolved Θ) :
@@ -1706,8 +1713,8 @@ theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι
     obtain ⟨q, hq, hsub, -⟩ := hr
     exact ⟨q, hq, hsub⟩
 
-/-- **And so does Proposition 4.29**, the equation it records between the two readings of its
-decomposition. -/
+/-- **And so does `prop:total_strat_equations`**, the equation it records between the two readings
+of its decomposition. -/
 theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
     (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (htote : XTotStratEqns Γ)
@@ -1735,8 +1742,8 @@ theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α �
     obtain ⟨q, hq, hsub, -⟩ := hr
     exact ⟨q, hq, hsub⟩
 
-/-- **And with Propositions 4.28 and 4.29 it keeps those too**, which is the form a phase opened by
-a rule that publishes no recipe and records no equation uses. -/
+/-- **And with `prop:total_strat_regles` and `prop:total_strat_equations` it keeps those too**,
+which is the form a phase opened by a rule that publishes no recipe and records no equation uses. -/
 theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
     {rc rc' : Subst S α α} (h : XPhaseOk Γ rc) (hstep : XStep Γ (some Δ))
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
@@ -1774,7 +1781,7 @@ theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : 
         rFun Δ rc' lv ≤ rFun Γ rc lv) ∧
       MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Δ := by
   obtain ⟨Ψ, exc, hdata, hb⟩ := hdata
-  -- the restricted derivations the dispatch inverts: Corollary 4.25's third conclusion, read
+  -- the restricted derivations the dispatch inverts: `cor:appl_relate`'s third conclusion, read
   -- with the published recipe excluded where there is one
   have hdedF : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ →
       (⟨υ, u⟩ : XVal S α ι) ∈ xNps Γ →
@@ -1918,9 +1925,9 @@ theorem xPreRun_of_preResolved {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} 
 variable [Fintype ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
   {rc : Subst S α α}
 
-/-- **Saturated for the priority rules** (§4.4): pre-resolved, and no environment rule the
-procedure has published asks for a bare variable — `lem:comp_prio`'s property (a). The second
-condition is what `Discard` is for, and what the phase delivers by running it to exhaustion. -/
+/-- **Saturated for the priority rules** (§4.4): pre-resolved, and no environment rule the procedure
+has published asks for a bare variable — `lem:comp_prio`'s property (a). The second condition is
+what `Discard` is for, and what the phase delivers by running it to exhaustion. -/
 structure XPrioResolved (Γ : XSystem S α ι) : Prop where
   /-- No pre-resolution rule applies. -/
   pre : XPreResolved Γ
@@ -2073,8 +2080,8 @@ the pre-resolution rules, keeping a solution, all three, and the measure in both
 is `lem:comp_prio`'s second half, discharged — and discharged for all three of its cases at once,
 the class and the equations being the only things that separate them.
 
-Proposition 4.29 is *not* carried: the phase a `Relate` or a `Context` step opens cannot, and what
-the equations it carries give instead is exactly what `Coalesce` reads. -/
+`prop:total_strat_equations` is *not* carried: the phase a `Relate` or a `Context` step opens
+cannot, and what the equations it carries give instead is exactly what `Coalesce` reads. -/
 theorem exists_preResolved_of_preData [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
     {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} (hP : SubClosed i₀ P) (Γ : XSystem S α ι)
     (rc : Subst S α α)
@@ -2108,14 +2115,15 @@ section Seq
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **The priority phase of a standard derivation, as the thesis runs it**: the pre-resolution
-rules to saturation, and then `Discard` to exhaustion. What comes out is saturated for all four
-priority rules — pre-resolved *and* with no published rule asking for a bare variable, which is
+/-- **The priority phase of a standard derivation, as the thesis runs it**: the pre-resolution rules
+to saturation, and then `Discard` to exhaustion. What comes out is saturated for all four priority
+rules — pre-resolved *and* with no published rule asking for a bare variable, which is
 `lem:comp_prio`'s property (a) — with the solution, the invariant, the class and the measure in both
 its readings.
 
-Running them in this order is what keeps Corollaries 4.25 to 4.27 applicable: they are stated for
-runs of the three, `Discard` removing a rule and so breaking the transfer they rest on. -/
+Running them in this order is what keeps `cor:appl_relate` to `cor:appl_narrowing` applicable: they
+are stated for runs of the three, `Discard` removing a rule and so breaking the transfer they rest
+on. -/
 theorem exists_prioResolved_seq_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop}
     (hP : SubClosed i₀ P) (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOkBut Γ rc)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b)
@@ -2171,10 +2179,10 @@ theorem exists_prioResolved_seq_policy (i₀ : ι) {P : SVal S α ι → Prop} {
 
 /-- **The pre-resolution phase of the progression lemma's first case.** `Relate` has fired, so the
 quadruples are missing an equation only *above* the value it fired at — read over the equations the
-system had before the step, which is the half Proposition 4.29 covers — and the system has exactly
-one value not pre-resolved with exactly one constraint asking for it. The first step is then free
-(`exists_pre_step_of_single`) and brings everything the system leaves not pre-resolved strictly
-below that value, which is the class the rest of the phase runs in. -/
+system had before the step, which is the half `prop:total_strat_equations` covers — and the system
+has exactly one value not pre-resolved with exactly one constraint asking for it. The first step is
+then free (`exists_pre_step_of_single`) and brings everything the system leaves not pre-resolved
+strictly below that value, which is the class the rest of the phase runs in. -/
 theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc : Subst S α α)
     {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {k : ℕ} (hinv : XPhaseOkBut Γ rc)
     (htot : XTotStratSys Γ) (heqn : XEqnsOk Ψ Γ)
@@ -2232,8 +2240,8 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
 
 /-- **The priority phase of the progression lemma's first case**, run as the thesis runs it: the
 pre-resolution rules to saturation and then `Discard` to exhaustion, all of it inside `sst(t₀)`.
-Proposition 4.29 comes back at the pre-resolved end — that is `xTotStratEqns_relate`, and it is
-what the `Discard` phase that follows reads. -/
+`prop:total_strat_equations` comes back at the pre-resolved end — that is `xTotStratEqns_relate`,
+and it is what the `Discard` phase that follows reads. -/
 theorem exists_prioResolved_seq_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc : Subst S α α)
     {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {k : ℕ} (hinv : XPhaseOkBut Γ rc)
     (htot : XTotStratSys Γ) (heqn : XEqnsOk Ψ Γ)

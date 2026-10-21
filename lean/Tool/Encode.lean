@@ -186,7 +186,7 @@ theorem canonSol_spec_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List 
 search *finds* a resolved system — at some depth and number of phases.
 
 Nothing is assumed here beyond the chapter's own hypotheses about `ℛ`. The standard derivation
-Proposition 4.30 builds is **one the enumerators make** (`exists_resolved_enum`): every choice the
+`prop:completude` builds is **one the enumerators make** (`exists_resolved_enum`): every choice the
 ten rules leave free is settled the enumeration's way — the record list each of the six rules that
 unify keeps is §2.2's own answer, the decomposition the two `Context` rules read is the one
 `decompList` lists, and the cut their block goes at is one of `cuts` — so no renaming and no
@@ -196,17 +196,18 @@ There is no fuel anywhere: the unifier and the normaliser are well-founded recur
 resolved endpoint passes the test outright (`test_of_resolved`).
 
 The rest is the chapter's: `ℛ` confluent — termination following from the subterm property,
-Proposition 2.8 — and the input well formed, which `sysWFTest` decides; and, as everywhere here, `ℛ`
-read as both the theory and the rewrite system, so the two agreement conditions hold of themselves.
-The two conditions on the rules' *shape* — no rule whose left side is a variable, no rule inventing
-a variable on its right — are not assumed: both follow from the subterm property, which is
-Definition 2.2 (`lhs_ne_var_of_subtermProperty`, `rhs_varFinset_subset_of_subtermProperty`). -/
+`prop:term_theorie_st` — and the input well formed, which `sysWFTest` decides; and, as everywhere
+here, `ℛ` read as both the theory and the rewrite system, so the two agreement conditions hold of
+themselves. The two conditions on the rules' *shape* — no rule whose left side is a variable, no
+rule inventing a variable on its right — are not assumed: both follow from the subterm property,
+which is `def:theorie_st` (`lhs_ne_var_of_subtermProperty`,
+`rhs_varFinset_subset_of_subtermProperty`). -/
 theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (Rule sig var)}
     (hsub : SubtermProperty (RuleList.toRules R₀)) (hconf : Confluent (RuleList.toRules R₀))
     (hwf : SysWF Γ₀) (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
     ∃ (depth phases : ℕ) (Λ : XSystem sig var Unit),
       searchFirst? depth phases R₀ R₀ hsub (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
-  -- the two conditions on the rules' shape are Definition 2.2's, which `hsub` is
+  -- the two conditions on the rules' shape are `def:theorie_st`'s, which `hsub` is
   have hRvar := lhs_ne_var_of_subtermProperty hsub
   have hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset := fun p hp =>
     rhs_varFinset_subset_of_subtermProperty hsub p (RuleList.mem_toRules.mpr hp)

@@ -14,14 +14,14 @@ that drops.
 The chain runs like this. The constraint's derivation is read as a public context over the rules it
 uses and the redex is cut out of it (`exists_context_data`); the rules the context stands over are
 legal at the constraint's own position (`xRecipeOpen_of_pub_ctx`); the hole data is assembled with
-the fresh second-order variables (`exists_hole_data`), each carrying the public sub-context Lemma
-4.6 left at its hole; the assignment is extended at the rewrite rule's own variables by the matcher
-(`exists_lv_match`) and at the hole by the redex's value; the unifier of the matched subterms with
-the matched rules' values is taken (`exists_unifier_context`); the fresh variables get the holes'
-own contexts for recipes (`exists_rc_fam`); the premise structure is built (`exists_ctxHole`); the
-pair the step moves to is built (`exists_xSatBy_context`); the block's own two conditions are
-checked (`xItemOk_ded_hole`, `xItemOk_norm_hole`) and glued to the old items' (`xSatBy_block₁`/`₂`);
-and the thesis' two lemmas (`comp_context₁`, `comp_context₂`) close it.
+the fresh second-order variables (`exists_hole_data`), each carrying the public sub-context
+`lem:decomp` left at its hole; the assignment is extended at the rewrite rule's own variables by the
+matcher (`exists_lv_match`) and at the hole by the redex's value; the unifier of the matched
+subterms with the matched rules' values is taken (`exists_unifier_context`); the fresh variables get
+the holes' own contexts for recipes (`exists_rc_fam`); the premise structure is built
+(`exists_ctxHole`); the pair the step moves to is built (`exists_xSatBy_context`); the block's own
+two conditions are checked (`xItemOk_ded_hole`, `xItemOk_norm_hole`) and glued to the old items'
+(`xSatBy_block₁`/`₂`); and the thesis' two lemmas (`comp_context₁`, `comp_context₂`) close it.
 
 Both `Context` rules are here, dispatched on `decomp_rule_cases`: the reduct is a public context
 over the decomposition's holes — and then no rule is learnt — or it sits strictly inside one of
@@ -246,11 +246,11 @@ theorem mem_pars_or_ded_of_mem_eqn {Γ : XSystem S α ι} (hwf : XSysWF Γ) {Zs 
 /-- **An identification by equations below a hole survives the replacement at the hole.** The
 recipes the replacement moves contain the replaced one, so by the arity bound their constraints'
 arities are at least its `maxpar`; an equation whose sides are bounded by that `maxpar` mentions, by
-total stratification (Proposition 4.29), only variables of strictly smaller arity, none of which
-moved; its binders are their own recipes under both assignments. So the equations of the family
-read the same under both, and whatever they identified they still identify in any system carrying
-them. This is the thesis' inequality `eq:sigma_tot_strat` in `lem:comp_context`, put to the use the
-link needs. -/
+total stratification (`prop:total_strat_equations`), only variables of strictly smaller arity, none
+of which moved; its binders are their own recipes under both assignments. So the equations of the
+family read the same under both, and whatever they identified they still identify in any system
+carrying them. This is the thesis' inequality `eq:sigma_tot_strat` in `lem:comp_context`, put to the
+use the link needs. -/
 theorem xEqv_of_unmoved {Γ Δ Ψ₀ : XSystem S α ι} {rc₁ rc₂ : Subst S α α} {υ₀ : S.Srt}
     {M₀ : Term S α υ₀} (hwf : XSysWF Γ) (htoteqn : XTotStratEqns Γ) (hrc₁ : RcOk rc₁ Γ)
     (hrc₂ : RcOk rc₂ Γ) (hlevel₁ : ∀ p ∈ xDed Γ, maxpar Γ (rc₁ p.1 p.2) ≤ dedLevel Γ p)
@@ -438,7 +438,7 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
   -- the designated constraint's position in the list
   obtain ⟨Γ₁, Γ₂, hsplit⟩ := List.append_of_mem hit
   subst hsplit
-  -- the constraint's derivation read as a public context, and Lemma 4.6's cut along it
+  -- the constraint's derivation read as a public context, and `lem:decomp`'s cut along it
   subst hf
   -- the rules the context stands over are legal and covered at the insertion point
   have hlegvv : ∀ p ∈ C.varFinset,
@@ -2270,9 +2270,9 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
 
 
 /-- **`lem:comp_prio`'s third case at a variable a constraint asks for.** The system has a
-constraint `X₀ ▷? x₀` whose value still reduces, and no term of the system below it does
-(`hmin`, `hsame` are the minimality the dispatch chose it with); then one of the two `Context` rules
-applies, the pair it moves to satisfies the system it produces, and the measure drops. -/
+constraint `X₀ ▷? x₀` whose value still reduces, and no term of the system below it does (`hmin`,
+`hsame` are the minimality the dispatch chose it with); then one of the two `Context` rules applies,
+the pair it moves to satisfies the system it produces, and the measure drops. -/
 theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     (hsubp : SubtermProperty R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
@@ -2330,7 +2330,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
         MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Δ := by
   classical
-  -- the constraint's derivation read as a public context, and Lemma 4.6's cut along it
+  -- the constraint's derivation read as a public context, and `lem:decomp`'s cut along it
   obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, -,
     hmemC, hCspub, hCsred, hCsargs, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars,
     hholes⟩ :=
