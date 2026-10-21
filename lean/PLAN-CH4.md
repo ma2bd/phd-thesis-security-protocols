@@ -11977,35 +11977,45 @@ the principal item's position fixed. §3e called that "branching the problem rea
 is; what §3b got wrong was the *reason*, and `ambig k`'s measurement (the scan keeps all `k`) was
 already the evidence that it cannot be localised.
 
-**What it costs the phase theorem.** This is why "a phase ends when the middle segment empties"
-cannot be read off the state alone. `XPreResolved` is structural — every constraint asks for a
-variable, and no two share a term (`xNps_eq_empty_iff`, Lemma 4.8 being
-`xPreResolved_iff : XPreResolved Γ ↔ ∀ r, ¬ XStep Γ r`) — so a scan could hope to retire an item
-once nothing applies to it and conclude pre-resolvedness item by item. It cannot: retiring a `know`
-item adds an environment rule, which can make a constraint **already behind the frontier**
-resolvable again. In a system straight from an input this does not arise, since the frame precedes
-the constraints; `Context-1`, which inserts a rule at a position of its choosing, is what makes it
-arise.
+**What it does *not* cost.** The first draft of this section inferred a third source of rewind from
+the table — that retiring a `know` item "publishes" an environment rule and so can make a constraint
+behind the frontier resolvable again. That is wrong twice over, and measuring it is what showed it.
+A `retire` does not change the system at all (`flatten_retire`), and the scan's `Project` branch
+already searches the **whole flattened system** for its rule, `todo` included. Measured on a system
+whose usable rule stands *after* the constraint, its recipe nonetheless legal at the constraint's
+position: `segPreSteps` offers **2** options, the `Imitate` and the `Project` that uses the later
+rule — the same two the full `preSteps` offers on the flattening. Nothing is lost and nothing needs
+rewinding.
 
-So the phase theorem needs `rewind` after a retire that publishes a rule, exactly as it needs one
-after a `Narrowing` whose redex lies behind the frontier or a `Project` whose unifier does. Three
-sources of rewind, all now identified:
+So the retire guard is **local after all**, and the phase theorem is within reach. `XPreResolved` is
+structural — every constraint asks for a variable, and no two share a term (`xNps_eq_empty_iff`,
+with Lemma 4.8 as `xPreResolved_iff : XPreResolved Γ ↔ ∀ r, ¬ XStep Γ r`) — and the guard
+"`segPreSteps` offers nothing at the item in hand" gives both halves: nothing applies to a
+constraint whose value is an application (`Imitate` would, if the head is public; `Fail` would, if
+not), so the value is a variable; and no partner behind the frontier carries the same term, since
+`Coalesce` would have fired. `Coalesce` searching only behind the frontier loses nothing either,
+because the rule keeps the *earlier* of the two constraints, so a partner still in `todo` will find
+this one behind the frontier when the scan reaches it.
+
+The three sources of rewind, correctly identified:
 
 | source | bound |
 |---|---|
 | `Narrowing`'s redex behind the frontier | `XSeg.seen_eq_of_narrows_free` (`eq_of_synReplaces`) |
 | `Project`'s unifier moving a value behind the frontier | `flatten_projectTo`'s `hfo` (`xSubstFo_eq_self_of_fix`) |
-| a retire that puts an **environment rule** behind the frontier | not yet bounded |
+| `Context-1`/`Context-2` inserting their block behind the frontier | not yet bounded |
 
-The third is the one to do next, and it is narrower than it looks: only a `know` item can trigger
-it, and only for constraints whose recipes could use it.
+All three are **main rules changing the system**, which is the clean statement: *the frontier moves
+only when a rule changes something behind it*, and no bookkeeping move ever does. The third is
+narrower than the other two, since the step itself chooses where to insert: the position is the
+step's own datum, not something to be searched for.
 
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
-| `8db5fb4` | 3 (separators) | **Correction.** §3b's "the rules never read ahead of the scan" is false: the arity discipline bounds the *recipe*, not the rule's **position**, so `Project`'s `hrule`, `Fail`'s `hnorule`, `Discard`'s `hded` and the `Context` rules' `hrules` all read the whole system. The scan localises the principal item and the legality check and cannot localise which environment rules exist. `Compute.segPreSteps` was already written that way, so the code was right and the justification was not. §3i has the corrected table and the consequence: a retire that publishes a rule is a third source of rewind. |
+| `8db5fb4` | 3 (separators) | **Correction.** §3b's "the rules never read ahead of the scan" is false: the arity discipline bounds the *recipe*, not the rule's **position**, so `Project`'s `hrule`, `Fail`'s `hnorule`, `Discard`'s `hded` and the `Context` rules' `hrules` all read the whole system. The scan localises the principal item and the legality check and cannot localise which environment rules exist. `Compute.segPreSteps` was already written that way, so the code was right and the justification was not. §3i has the corrected table. That section's own first draft then over-corrected, positing a retire as a third source of rewind; measured false — a retire changes nothing and the scan's `Project` already searches `todo`. The third source is `Context-1`/`Context-2` inserting their block behind the frontier. |
 | `0c6ef33` | 3 (separators) | **Correction.** "Pre-resolution never rewinds" holds of `Coalesce` and `Imitate`, which do nothing but record a second-order recipe, and **not** of `Project`, whose first-order unifier acts on values everywhere and whose support is confined only to the two values it unifies. Measured: `norm g(y)` behind the frontier becomes `norm g(n)`. Bounded by `xSubstFo_eq_self_of_fix`: `substFoFresh`, `seen_substFoFresh`, `saturated_substFoFresh_iff`, `flatten_substFoFresh`, records to `todo`. |
 | `c1036cc` | 3 (separators) | **`Coalesce` with one position**: `coalesceFrom`, `coalesceTo`, `seen_coalesceTo` (the frontier does not move) and `xStep_coalesceSeg` (the one-directional step is, after flattening, exactly a step of `XStep.coalesce`). First use of §3d's freshness bridge. |
 | `6fd2936` | 3 (separators) | **The rewind is bounded.** `XItem.narrowSubterms`, `XItem.Narrows.eq_of_free`, `forall₂_narrows_eq_of_free` and `XSeg.seen_eq_of_narrows_free`: a `Narrowing` whose redex occurs nowhere behind the frontier leaves the first `seen.length` items pointwise alone, so the segmentation carries over by position and `rewind` is not needed. `List.forall₂_take` applies because `XItem.Narrows` is a `List.Forall₂`. |
