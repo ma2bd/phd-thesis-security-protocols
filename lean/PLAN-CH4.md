@@ -12279,11 +12279,59 @@ What is in hand without it: the drain phase, the guard, both halves of Lemma 4.8
 measure that says the first phase terminates, and soundness of everything into `XPreStar`. What is
 missing is one strategy choice.
 
+### 3p · Option 3, the rewind-free scan: what works and where it pinches
+
+The decision is to make the scan **never rewind**: a rule move must leave the frontier where it is,
+and the scan positions itself first. The user's note — *"perhaps Narrowing needs to be scheduled
+very carefully indeed"* — is exactly right, and measuring the other rules shows it is not alone.
+
+**Why a frontier reset is the answer for the main rules.** All three sources of rewind ask the same
+question: does the step reach *behind* the frontier? With nothing behind it, no. `e01f7aa` has
+`flatten_projectTo_nil` and `flatten_contextSeg_nil`; for `Narrowing` there is nothing to prove at
+all, `XSeg.seen_eq_of_narrows_free`'s hypothesis quantifying over the items of `seen`. So a phase
+advances the frontier only, and a phase *boundary* resets it to the start and applies the main rule
+there. For `Narrowing` this is the only place it fits, not an optimisation: at the end of a phase
+`seen` is the whole system, so **any** redex occurs behind the frontier. The reset is free in the
+accounting — a main rule spends `XSeg.meas`' leading component, which dominates the two the reset
+gives back.
+
+**Where it pinches: a mid-phase `Project`.** Measured on two constraints sharing a first-order
+variable — the earlier asking for `y` itself, so pre-resolved and retirable, the later asking for
+`f(y)`:
+
+| the move offered at the later constraint | `seen` unchanged? | `seen` still pre-resolved? |
+|---|---|---|
+| `Imitate` | yes | yes |
+| `Project`, meeting `f(y)` with the ground rule `w ▷ f(n0)` | **no** | **no** |
+
+The `Project` unifies `y := n0`, and `ded X₁ ▷? y` behind the frontier becomes `ded X₁ ▷? n0` —
+whose value is no longer a variable, so `XPreResolved` fails, not merely changes. A mid-phase
+`Project` therefore has to be scheduled too, and the obvious fix has a catch:
+
+* **Strengthen the retire guard**: retire `ded X' ▷? y` only when `y` occurs in no value *ahead* of
+  the frontier, so no later unifier can touch it. Local and decidable. But then, in the measured
+  system, the scan can neither retire the earlier constraint (`y` occurs ahead) nor apply a rule to
+  it (it is pre-resolved, nothing applies) — it is **stuck**.
+
+So option 3 needs one more decision, and three ways out suggest themselves:
+
+| way out | cost |
+|---|---|
+| **reorder**: move a pre-resolved constraint behind whatever might unify its variable | needs the move to be arity-neutral, which it is — `dedLevel` counts `pub` items, and moving a `ded` past another crosses none — but the reordering has to be proved sound |
+| **weaken the invariant** to something `Project` preserves, and recover `XPreResolved` only at the phase's end | changes what the retire guard checks, and `XScanRun.preResolved` with it |
+| **allow the bounded rewind** for `Project` alone, keeping option 3 for `Narrowing` and the `Context` rules | the smallest change, but gives up "never rewinds" as a clean statement |
+
+There is a further subtlety to settle whichever is chosen: `Project`'s unifier can reach `seen`
+through the **rule's** value as well as the constraint's, since `hcovt` puts that value's variables
+in `xCovered Γ₁`. So a guard phrased only about the constraint in hand may not be sufficient; this
+wants measuring before it is relied on.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `e01f7aa` | 3 (separators) | **Every rule is frontier-stable at the start.** `flatten_projectTo_nil`, `flatten_contextSeg_nil`, and nothing to prove for `Narrowing`. So a phase boundary resets the frontier and applies the main rule there — the only place `Narrowing` fits, since at a phase's end `seen` is the whole system. Measured that a **mid-phase `Project` breaks the invariant** behind the frontier, not merely changes it, so it needs scheduling too; §3p has the three ways out. |
 | `0ffa0b7` | 3 (separators) | **The drain phase.** `exists_scanRun_drain`: with no rule applying, the scan pushes and retires to the end, guards discharged by §3n and termination by `2·|todo| + |fresh|`; `exists_preResolved_of_drain` reads off pre-resolvedness. Also dropped a needless freshness hypothesis — the chapter's `Coalesce` asks only that the two constraints differ — via `exists_partner_of_covered`. |
 | `cd41104` | 3 (separators) | `XScanRun` gains `ruleRewind`, carrying a guard like `retire`'s, so the relation can express every scan and not only the frontier-stable ones. `exists_retire_of_no_xStep`: when no rule applies, whatever is in hand can be retired, both halves of the guard coming from that one hypothesis. |
 | `dee6cef` | 3 (separators) | **Lemma 4.8's other half was already proved.** `Procedure/Resolved.lean`'s `xVarRhs_of_not_xStep` builds only steps whose principal item is the constraint in question, so the one-position restriction loses nothing: `exists_xStep_at_of_not_varRhs`, `varRhs_of_no_xStep_at`. And `xPreResolved_append_of_no_xStep` **discharges the guard** from the scan's own three checks, completing the chain from "nothing applies at the item in hand" to "this item may be retired". |
