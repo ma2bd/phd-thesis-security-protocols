@@ -2169,6 +2169,59 @@ always satisfies, so that nothing is lost where the condition applies.
 % d'ordre associées à $\Phi\rho$ et $\Phi'$ soient égales, le renommage
 % $\rho$ étant défini comme précédemment.
 
+\subsubsection{The algorithm}\label{subsec:algorithm}
+
+A derivation satisfying the definition above says what the procedure may
+do; the scan of subsection~\ref{subsec:scan} says what it does. It runs in
+two phases.
+
+\begin{enumerate}
+\item \emph{The rules.} Starting from \scanst{\emptyset}{\Sigma_0}{\emptyset},
+  apply scan steps while any applies, moving the frontier forward as
+  needed to bring each item in turn into the fresh part. Nothing is
+  claimed of the seen part during this phase.
+\item \emph{The drain.} When no rule applies to the system, return the
+  frontier to the start and walk once through: take each item into the
+  fresh part in turn, and put it behind the frontier once the check below
+  succeeds.
+\end{enumerate}
+
+The check is the algorithm's one obligation, and it is what definition~\ref{def:syst_particuliers}'s pre-resolvedness costs when it is \emph{reached}
+rather than tested. An item passes behind the frontier only if what stands
+there remains pre-resolved with it added, which asks nothing at all of an
+item other than a deduction constraint ---~no other kind has a right-hand
+side or covers a variable~--- and of a constraint asks exactly two things:
+that its right-hand side be a variable, and that no constraint already
+behind the frontier ask for that same variable.
+
+Both are what ``no rule applies'' gives. A constraint whose right-hand
+side is not a variable is an application, and then \Imitate{} applies if
+its head is public and \Project{} or \Fail{} if it is not; and a
+constraint asking for a variable some constraint behind the frontier
+already asks for is one \Coalesce{} applies to. So in the drain, where no
+rule applies by hypothesis, every check succeeds, and what the drain
+leaves is a pre-resolved system.
+
+The two phases are what let the scan run without ever returning a suffix
+of the seen part to the fresh part. Three of the rules can reach behind
+the frontier ---~\Narrowing{} replaces a term throughout, \Project{}
+applies a first-order unifier to the whole system, and \Contextb{\{1,2\}}
+insert their items at a position of their choosing~--- and the frontier
+would have to come back to whatever they disturbed. It never has to,
+because nothing depends on what lies behind the frontier until the rules
+are exhausted, and the drain then starts from the frontier at the
+beginning.
+
+\begin{rem}
+  This is also where the main rules of table~\ref{tab:proc_rules2} are
+  applied: at the end of a phase, with the frontier returned to the
+  start. With nothing behind the frontier there is no item for a
+  replacement to reach, no value for a unifier to move and no position to
+  insert before, so each of the three is safe there. For \Narrowing{} it
+  is safe \emph{nowhere else}: at the end of a phase the whole system
+  stands behind the frontier, so any term it rewrites lies there.
+\end{rem}
+
 \subsubsection{Termination of the priority rules}
 
 We close the description of the transformation rules by
