@@ -837,6 +837,50 @@ inductive XScanStar : XSeg S α ι → XSeg S α ι → Prop
   | /-- One move more, at the run's end. -/
     tail {s u v : XSeg S α ι} (h : XScanStar s u) (hstep : XScanStep u (some v)) : XScanStar s v
 
+/-- Runs compose. -/
+theorem XScanStar.trans {s u v : XSeg S α ι} (h : XScanStar s u) (h' : XScanStar u v) :
+    XScanStar s v := by
+  induction h' with
+  | refl => exact h
+  | tail _ hstep ih => exact ih.tail hstep
+
+/-- **The scan can take everything unreached into hand.** -/
+theorem XScanStar.pushAll : ∀ (A B C : XSystem S α ι),
+    XScanStar (⟨A, B, C⟩ : XSeg S α ι) ⟨A, B ++ C, []⟩
+  | A, B, [] => by simpa using XScanStar.refl (⟨A, B, []⟩ : XSeg S α ι)
+  | A, B, it :: C => by
+    have h := (XScanStar.refl (⟨A, B, it :: C⟩ : XSeg S α ι)).tail (XScanStep.push rfl)
+    simpa using h.trans (XScanStar.pushAll A (B ++ [it]) C)
+
+/-- **And it can put any prefix of what it holds behind the frontier.** `retire` carries no guard
+in `XScanStep` — the guard belongs to the drain (`XScanRun`) — so during the rules the frontier
+moves freely. -/
+theorem XScanStar.retireN : ∀ (k : ℕ) (A B C : XSystem S α ι),
+    XScanStar (⟨A, B, C⟩ : XSeg S α ι) ⟨A ++ B.take k, B.drop k, C⟩
+  | 0, A, B, C => by simpa using XScanStar.refl (⟨A, B, C⟩ : XSeg S α ι)
+  | _ + 1, A, [], C => by simpa using XScanStar.refl (⟨A, [], C⟩ : XSeg S α ι)
+  | k + 1, A, b :: B, C => by
+    have h := (XScanStar.refl (⟨A, b :: B, C⟩ : XSeg S α ι)).tail (XScanStep.retire rfl)
+    simpa [List.append_assoc] using h.trans (XScanStar.retireN k (A ++ [b]) B C)
+
+/-- **So the scan can put any item of the system in hand.** This is what says the restriction to
+one position costs nothing in what the scan can reach: the frontier is free during the rules, so
+for any split of the system the scan has a run that stands exactly there, with the item after the
+split at the head of what it holds.
+
+It is also what settles in which sense the scan is *complete*. The question is not whether the
+scan reaches the same systems as an unrestricted search — nothing needs that — but Proposition
+4.30: that for every solution of the initial system the procedure reaches a resolved system
+preserving it. Since the chapter's own progress argument produces, at each stage, a step at *some*
+position, and the scan can stand at any position, the scan can follow such a derivation step for
+step. What the one-position restriction removes is the redundant paths to a system already
+reachable, not the systems. -/
+theorem XScanStar.toSplit (Γ : XSystem S α ι) (k : ℕ) :
+    XScanStar (XSeg.ofSystem Γ) ⟨Γ.take k, Γ.drop k, []⟩ := by
+  have h₁ : XScanStar (XSeg.ofSystem Γ) ⟨[], Γ, []⟩ := by
+    simpa [XSeg.ofSystem] using XScanStar.pushAll ([] : XSystem S α ι) [] Γ
+  simpa using h₁.trans (XScanStar.retireN k [] Γ [])
+
 /-- **A run of the scan is a run of the pre-resolution rules.** So everything §4.3 and §4.4 prove
 about such a run — the invariants, the measure, the termination — applies to a scan, without being
 reproved for it. This is the whole point of keeping the scan's moves sound into `XStep` rather than
