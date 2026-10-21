@@ -11720,11 +11720,58 @@ Still owed on item 3, in order: the rules restated on `XSeg` with `Coalesce` one
 computed per main rule, bounded by `eq_of_synReplaces`; and the theorem that a scan's phases are the
 chapter's.
 
+### 3e · The n! collapses: measured, pinned, and sound
+
+§3a measured that `preSat` returns `n!` identical systems for `n` independent constraints. §3c and
+§3d established that the frontier is sound and that pre-resolution never moves it. This closes the
+loop: the `n!` was **the choice of which item to work on**, and nothing else.
+
+`Compute/Segments.lean` carries `segPreSteps`, which is `preSteps` with the principal item fixed to
+the head of `fresh`. All three enumerators have the shape `(splits Γ).flatMap fun s => …`, so the
+restriction is literally the body at one split:
+
+| enumerator | position loops | after the restriction |
+|---|---|---|
+| `stepCoalesce` | two (`splits Γ`, then `splits` of the suffix) | **one** — the search for the partner behind the frontier |
+| `stepImitate` | one | **none** |
+| `stepProject` | one, plus `Γ.flatMap` over environment rules | **none**, and the rule search stays — choosing which rule meets a constraint is branching the problem really has |
+
+Because the restriction is a restriction, `segPreSteps_subset` (only `mem_splits_of_eq` is needed)
+gives `segPreSteps_sound` for free: no new soundness argument, and no risk of the segmented rules
+admitting something the chapter's do not. `segPreSteps_of_saturated` is the chapter's saturation as
+a computation — an empty middle segment means no principal item, so nothing to offer.
+
+Pinned in `Tool/SegPins.lean` on `indep n`, the system that isolates the effect: `n` parameters,
+each known to be a distinct name, and `n` constraints asking for those names, pairwise independent
+and each met by exactly one environment rule, so there is nothing to decide except an order.
+
+| `n` | `|preSteps|` | `|segPreSteps|` | `|preSat|` | distinct | scan leaves |
+|---|---|---|---|---|---|
+| 2 | 2 | **1** | 2 | 1 | **1** |
+| 3 | 3 | **1** | 6 | 1 | **1** |
+| 4 | 4 | **1** | 24 | 1 | **1** |
+| 5 | 5 | **1** | 120 | 1 | **1** |
+
+The branching factor is 1 at *every* step of the scan, not only the first, so the `n!` — the product
+of the `n` factors the full enumerator offers — becomes `1`.
+
+**Not claimed:** that the restriction is *complete*, i.e. that some scan reaches every pre-resolved
+system the full search reaches. That is the statement item 3 still owes and it is where
+`XSeg.rewind` will be needed, since a main rule can put an item back in hand. The measurement above
+says only that on `indep n` nothing is lost because there was nothing there to lose: `preSat`'s `n!`
+leaves were one system.
+
+**Build note.** `Tool` is **not** in `lakefile.toml`'s `defaultTargets`, so a plain `lake build`
+runs neither `Tool/Pins.lean`'s nor `Tool/SegPins.lean`'s `#guard_msgs` pins. Verification is
+`lake build` *and* `lake build Tool` (3013 and 1325 jobs). `Compute` is a default target, so
+`Compute/Segments.lean` is covered by the first.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `f6995d6` | 3 (separators) | `Compute.segPreSteps`: `preSteps` with the principal item fixed to the head of `fresh`. Being a restriction, `segPreSteps_subset` gives soundness for free; `segPreSteps_of_saturated` is saturation as a computation. Pinned in `Tool/SegPins.lean`: on `n` independent constraints the full enumerator offers `n` steps and `preSat` returns `n!` systems of which one is distinct, the scan offers one step and returns one leaf, branching 1 at every step. The `n!` was the choice of which item to work on. Completeness of the restriction is not claimed. |
 | `d98ee5e` | 3 (separators) | The freshness bridge, two of three disjuncts proved: `not_mem_xVars_of_ded_later` derives `X ∉ xVars seen` from `XSysWF` of the flattened system plus `X ∉ xValVars seen`, the `xIntro` disjunct by `not_mem_xIntro_of_intro` and the `recipeVars` one by `exists_intro_of_mem_recipeVars` collapsing into it. `flatten_substSoFresh_head` closes the chain from "principal item is the head of `fresh`" to "`seen` is untouched". `xValVars` stays a hypothesis, as it already is at its other caller in `Twin.lean` — see §3d for why it is not a consequence of stratification. |
 | `e69db5c` | 3 (separators) | Pre-resolution is **segment-local**: the `oneSubst X M` a `Coalesce`, `Imitate` or `Project` step records fixes `seen` pointwise when the constraint resolved is the one in hand, since `X` is then a variable `fresh` introduces. `substSoFresh`, `flatten_substSoFresh`, `flatten_substSoFresh_oneSubst`, `saturated_substSoFresh_iff`; `Fail` produces no system, so the four rules are covered and **pre-resolution never rewinds**. The freshness `X ∉ xVars seen` is a hypothesis; §3d tables the three obligations deriving it from `XSysWF` and which of them the development already treats as an input. |
 | `a8c2608` | 3 (separators) | The frontier is sound by **newness**, not permanence: a rule instance that reads only unchanged items was applicable before, so each instance is considered once, at the step making its last ingredient new. Checked by counting the negative premises — 22 on the system across the ten rules, twenty freshness (immaterial up to renaming; `xIntro`, `xSolved` only grow), two genuine: `Fail`'s `hnorule`, protected by `lem:inv_deduc_local`, and `Narrowing`'s `hnorm`, by `xNormVals_mono`. `Discard` has none. Segments renamed `seen | fresh | todo`; `rewind` added with `flatten_rewind`, `rewind_length_seen`, `saturated_rewind_iff`, its reach bounded by `eq_of_synReplaces`. |
