@@ -1,4 +1,5 @@
 import Procedure.Covering
+import Procedure.Deduc
 
 /-!
 # The system as three segments
@@ -182,6 +183,65 @@ what reopens a phase. -/
 theorem saturated_rewind_iff {k : ℕ} {s : XSeg S α ι} :
     Saturated (rewind k s) ↔ s.seen.length ≤ k ∧ Saturated s := by
   simp [Saturated, rewind, List.drop_eq_nil_iff]
+
+/-! ## A pre-resolution step does not disturb what the scan has seen
+
+The claim that makes the pre-resolution rules segment-local. Each of `Coalesce`, `Imitate` and
+`Project` resolves one constraint and records a recipe for its variable, leaving behind the
+second-order substitution `oneSubst X M`. If the constraint is the one the scan has in hand, `X` is
+a variable `fresh` introduces, and a well-formed system mentions it nowhere earlier — so the
+substitution is the identity on `seen`, which is carried across the step untouched. The scan does
+not rewind for a pre-resolution step; only a main rule can make it rewind.
+
+What is taken as a hypothesis here is the freshness itself, `X ∉ xVars seen`, which is the honest
+statement of what the segmentation needs. Deriving it from `XSysWF` of the flattened system is the
+next obligation: `xVars` is `xValVars ∪ recipeVars ∪ xIntro`, and the three disjuncts want,
+respectively, that a well-formed system mentions no introduced variable in a value, that
+`not_mem_varFinset_of_xRecipeOpen` covers a recipe standing in `seen`, and that each variable is
+introduced once (`XSysWF.intro_ne`). `Twin.lean`'s `not_mem_xVars_of_mem_xSolved_xExtras` is the
+same argument for a variable the richer twin *solves*, and it takes the first of the three as a
+separate hypothesis rather than deriving it — so that one is an input, not a consequence.
+-/
+
+section Substitution
+
+/-- **The segmentation after a step that records a recipe**: the substitution acts on what the scan
+has in hand and on what is ahead of it, and `seen` is carried across unchanged. -/
+def substSoFresh (θ : Subst S α α) (s : XSeg S α ι) : XSeg S α ι :=
+  ⟨s.seen, xSubstSo θ s.fresh, xSubstSo θ s.todo⟩
+
+@[simp] theorem seen_substSoFresh (θ : Subst S α α) (s : XSeg S α ι) :
+    (substSoFresh θ s).seen = s.seen := rfl
+
+/-- **Recording a recipe neither ends a phase nor reopens one.** -/
+@[simp] theorem saturated_substSoFresh_iff {θ : Subst S α α} {s : XSeg S α ι} :
+    Saturated (substSoFresh θ s) ↔ Saturated s := by
+  simp [Saturated, substSoFresh, xSubstSo]
+
+section Fix
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A substitution that fixes `seen`'s variables leaves the segmentation in place**: the
+flattened system is the substituted one, and the frontier has not moved. -/
+theorem flatten_substSoFresh {θ : Subst S α α} {s : XSeg S α ι}
+    (h : ∀ p ∈ xVars s.seen, θ p.1 p.2 = Term.var p.2) :
+    (substSoFresh θ s).flatten = xSubstSo θ s.flatten := by
+  have hs : List.map (XItem.substSo θ) s.seen = s.seen := xSubstSo_eq_self_of_fix h
+  simp only [flatten, substSoFresh, xSubstSo, List.map_append, hs]
+
+/-- **And so does the substitution a pre-resolution step records**, as soon as the variable it
+resolves is one the scan has not seen — which is the case when the constraint resolved is the one in
+hand, since that constraint is what introduces the variable. -/
+theorem flatten_substSoFresh_oneSubst {τ : S.Srt} {X : α τ} {N : Term S α τ} {s : XSeg S α ι}
+    (h : (⟨τ, X⟩ : Sigma α) ∉ xVars s.seen) :
+    (substSoFresh (oneSubst X N) s).flatten = xSubstSo (oneSubst X N) s.flatten :=
+  flatten_substSoFresh fun p hp =>
+    oneSubst_of_ne X N p.2 fun hc => h (by rw [← hc]; exact hp)
+
+end Fix
+
+end Substitution
 
 /-! ## The readings §4.1 needs are local to the prefix
 
