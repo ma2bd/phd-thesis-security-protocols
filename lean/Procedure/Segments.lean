@@ -809,6 +809,18 @@ inductive XScanStep : XSeg S α ι → Option (XSeg S α ι) → Prop
       (h : XStep (inHand A F T X t).flatten
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: (F ++ T))) ++ recs))) :
       XScanStep (inHand A F T X t) (some (projectTo A F T X M μ recs))
+  | /-- **A rule applied to the item in hand, the result taken wholly as new.** The three
+    constructors above are the *optimised* forms: each keeps the frontier where it is, and each
+    carries the freshness or the unifier condition that lets it. This one carries none, and
+    re-segments the result from scratch — which is what the rules phase does anyway, nothing being
+    claimed of `seen` there (`PLAN-CH4.md`, §3q). It is what makes the scan's completeness
+    *inherited*: whatever derivation the chapter's progress argument builds, the scan follows it,
+    standing at the split the step needs by `XScanStar.toSplit'`. The restriction to **one
+    position** is carried by `Compute.segPreSteps` and by the three `xStep_*Seg` lemmas, not by
+    this constructor. -/
+    atHand {A F T : XSystem S α ι} {it : XItem S α ι} {Δ : XSystem S α ι}
+      (h : XStep (A ++ it :: (F ++ T)) (some Δ)) :
+      XScanStep ⟨A, it :: F, T⟩ (some ⟨[], Δ, []⟩)
   | /-- **`Fail`**: the system has no solution, and the scan stops. -/
     fail {s : XSeg S α ι} (h : XStep s.flatten none) : XScanStep s none
 
@@ -824,6 +836,13 @@ theorem XScanStep.sound {s t : XSeg S α ι} (h : XScanStep s (some t)) :
   | imitate hf hpub Xs ts hXs hXsnd hfree =>
       exact Or.inr (xStep_imitateSeg _ _ _ _ hf hpub Xs ts hXs hXsnd hfree)
   | project hso hfo hst => exact Or.inr (xStep_projectSeg _ _ _ _ _ _ _ _ hso hfo hst)
+  | @atHand A F T it Δ h =>
+    refine Or.inr ?_
+    have hfl : (⟨A, it :: F, T⟩ : XSeg S α ι).flatten = A ++ it :: (F ++ T) := by
+      simp [XSeg.flatten]
+    have hfl' : (⟨[], Δ, []⟩ : XSeg S α ι).flatten = Δ := by simp [XSeg.flatten]
+    rw [hfl, hfl']
+    exact h
 
 /-- **And a `fail` is the rule's own `Fail`.** -/
 theorem XScanStep.sound_none {s : XSeg S α ι} (h : XScanStep s none) : XStep s.flatten none := by
@@ -880,6 +899,52 @@ theorem XScanStar.toSplit (Γ : XSystem S α ι) (k : ℕ) :
   have h₁ : XScanStar (XSeg.ofSystem Γ) ⟨[], Γ, []⟩ := by
     simpa [XSeg.ofSystem] using XScanStar.pushAll ([] : XSystem S α ι) [] Γ
   simpa using h₁.trans (XScanStar.retireN k [] Γ [])
+
+/-- **And from any state, not only from the start.** A `rewind 0` returns everything to the fresh
+part, from where `pushAll` and `retireN` reach any split of the system the state carries. So the
+frontier is free at every point of a run, which is what the simulation below needs. -/
+theorem XScanStar.toSplit' (s : XSeg S α ι) (k : ℕ) :
+    XScanStar s ⟨s.flatten.take k, s.flatten.drop k, []⟩ := by
+  have h₀ : XScanStar s (XSeg.rewind 0 s) :=
+    (XScanStar.refl s).tail (XScanStep.rewind 0 s)
+  have h₁ : XScanStar (XSeg.rewind 0 s) ⟨[], s.flatten, []⟩ := by
+    have := XScanStar.pushAll ([] : XSystem S α ι) (s.seen ++ s.fresh) s.todo
+    simpa [XSeg.rewind, XSeg.flatten] using this
+  have h₂ := XScanStar.retireN k ([] : XSystem S α ι) s.flatten []
+  exact (h₀.trans h₁).trans (by simpa using h₂)
+
+/-- **Every rule needs an item**: all four act on a deduction constraint. -/
+theorem xStep_source_ne_nil {Γ : XSystem S α ι} {r : Option (XSystem S α ι)} (h : XStep Γ r) :
+    Γ ≠ [] := by
+  cases h <;> simp
+
+/-- **So no rule fires at the empty system.** -/
+theorem not_xStep_nil {r : Option (XSystem S α ι)} : ¬ XStep ([] : XSystem S α ι) r :=
+  fun h => xStep_source_ne_nil h rfl
+
+/-- **The scan follows any run of the pre-resolution rules.** This is the direction completeness
+needs, and it is where the freedom of the frontier is spent: at each step the scan stands at the
+split the step wants — `toSplit'` — and takes it. Nothing about *which* systems an unrestricted
+search would reach enters into it. Proposition 4.30 asks for a resolved system preserving a given
+solution, so whatever derivation the chapter's own progress argument builds, the scan follows it
+step for step, and the solution is preserved because the systems are the same ones. -/
+theorem exists_scanStar_of_preStar : ∀ {Γ Δ : XSystem S α ι}, XPreStar Γ Δ →
+    ∃ t : XSeg S α ι, XScanStar (XSeg.ofSystem Γ) t ∧ t.flatten = Δ := by
+  intro Γ Δ h
+  induction h with
+  | refl => exact ⟨XSeg.ofSystem Γ, .refl _, by simp⟩
+  | @tail Δ₀ Θ hrun hstep ih =>
+    obtain ⟨t, hscan, hfl⟩ := ih
+    -- stand at the very start of the system the run has reached
+    have hpos : XScanStar t ⟨[], Δ₀, []⟩ := by
+      have := XScanStar.toSplit' t 0
+      simpa [hfl] using this
+    cases Δ₀ with
+    | nil => exact absurd hstep not_xStep_nil
+    | cons it F =>
+      refine ⟨⟨[], Θ, []⟩, (hscan.trans hpos).tail (XScanStep.atHand (A := []) (F := F)
+        (T := []) ?_), by simp [XSeg.flatten]⟩
+      simpa using hstep
 
 /-- **A run of the scan is a run of the pre-resolution rules.** So everything §4.3 and §4.4 prove
 about such a run — the invariants, the measure, the termination — applies to a scan, without being
