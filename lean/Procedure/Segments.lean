@@ -450,4 +450,77 @@ end XSeg
 
 end Narrowing
 
+/-! ## `Coalesce`, one-directional
+
+`XStep.coalesce` is stated at **two** positions: it finds `ded X₁ t` and, somewhere after it,
+`ded X₂ t`, keeps the first — the one of smaller arity — and resolves the second to it. Its
+enumerator `Compute.stepCoalesce` accordingly carries two `splits` loops, and §3a of
+`PLAN-CH4.md` measured what that costs.
+
+Segmented, the rule has one position. The constraint resolved is the one the scan has **in hand**,
+the head of `fresh`; the partner is a constraint **behind the frontier**, which is the only place a
+constraint on the same term can already stand, since the scan has worked over everything there. So
+the step is one-directional: the principal item is not searched for at all, and only the partner is.
+What the step records is a recipe for the variable the constraint in hand introduces, so by
+`flatten_substSoFresh_oneSubst` it leaves `seen` untouched.
+
+`xStep_coalesceSeg` is the statement that this is no new rule: the one-directional step on a
+segmentation is, after flattening, exactly a step of `XStep.coalesce`.
+-/
+
+section Coalesce
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The scan in hand of a constraint whose partner it has already seen.** -/
+def coalesceFrom (A B F T : XSystem S α ι) {τ : S.Srt} (X₁ X₂ : α τ) (t : Val S α ι τ) :
+    XSeg S α ι :=
+  ⟨A ++ XItem.ded X₁ t :: B, XItem.ded X₂ t :: F, T⟩
+
+/-- **And after the step**: `seen` untouched, the constraint in hand replaced by the record of the
+recipe that resolves it, and the recipe substituted through what is still ahead. -/
+def coalesceTo (A B F T : XSystem S α ι) {τ : S.Srt} (X₁ X₂ : α τ) (t : Val S α ι τ) :
+    XSeg S α ι :=
+  ⟨A ++ XItem.ded X₁ t :: B,
+    xSubstSo (oneSubst X₂ (Term.var X₁)) (XItem.solSo X₂ (Term.var X₁) :: F),
+    xSubstSo (oneSubst X₂ (Term.var X₁)) T⟩
+
+/-- **The step does not move the frontier.** -/
+@[simp] theorem seen_coalesceTo (A B F T : XSystem S α ι) {τ : S.Srt} (X₁ X₂ : α τ)
+    (t : Val S α ι τ) :
+    (coalesceTo A B F T X₁ X₂ t).seen = (coalesceFrom A B F T X₁ X₂ t).seen := rfl
+
+section Sound
+
+variable [Kinds S]
+
+/-- **The one-directional step is a `Coalesce` step.** The only hypotheses are the rule's own — the
+two constraints are distinct — and the freshness that `not_mem_xVars_of_ded_later` supplies for a
+well-formed system: the variable the constraint in hand introduces is mentioned nowhere behind the
+frontier, which is what makes the recorded recipe the identity on `seen`. -/
+theorem xStep_coalesceSeg (A B F T : XSystem S α ι) {τ : S.Srt} (X₁ X₂ : α τ) (t : Val S α ι τ)
+    (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
+    (hfree : (⟨τ, X₂⟩ : Sigma α) ∉ xVars (A ++ XItem.ded X₁ t :: B)) :
+    XStep (coalesceFrom A B F T X₁ X₂ t).flatten
+      (some (coalesceTo A B F T X₁ X₂ t).flatten) := by
+  have hseen : xSubstSo (oneSubst X₂ (Term.var X₁)) (A ++ XItem.ded X₁ t :: B)
+      = A ++ XItem.ded X₁ t :: B :=
+    xSubstSo_eq_self_of_fix fun p hp =>
+      oneSubst_of_ne X₂ (Term.var X₁) p.2 fun hc => hfree (by rw [← hc]; exact hp)
+  have hfrom : (coalesceFrom A B F T X₁ X₂ t).flatten
+      = A ++ XItem.ded X₁ t :: (B ++ XItem.ded X₂ t :: (F ++ T)) := by
+    simp [coalesceFrom, XSeg.flatten]
+  have hto : (coalesceTo A B F T X₁ X₂ t).flatten
+      = xSubstSo (oneSubst X₂ (Term.var X₁))
+          (A ++ XItem.ded X₁ t :: (B ++ XItem.solSo X₂ (Term.var X₁) :: (F ++ T))) := by
+    simp only [coalesceTo, XSeg.flatten]
+    conv_lhs => rw [← hseen]
+    simp [xSubstSo]
+  rw [hfrom, hto]
+  exact XStep.coalesce hne
+
+end Sound
+
+end Coalesce
+
 end Procedure
