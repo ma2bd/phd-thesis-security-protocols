@@ -41,9 +41,16 @@ projections* of the ordered list, then every sentence that reads a component —
 
 | site | count |
 |---|---|
-| openings binding a system to its components | **56**, swept to `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` |
-| `\var(Φ;Ψ;𝒞₀;𝒩;σ)` — `var` of a list of components, sometimes modified ones | 9, left alone: not the projections of any system |
-| sites that **construct** a system from components | **7**, the substantive remainder: the ordered representation leaves them owing an order |
+| bindings of a system to its components | **80**, all swept to `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` |
+| `\var(Φ;Ψ;𝒞₀;𝒩;σ)` — `var` of a list of components, sometimes modified ones | 8, left alone: not the projections of any system |
+| sites that **construct** a system from components | **10**, the substantive remainder: the ordered representation leaves them owing an order |
+
+The bindings came in four shapes, and only the first was obvious: the bare
+`Σ = Φ;Ψ;𝒞;𝒩;σ`; bindings with *specific* component values (`Σ₀ = Φ₀;∅;𝒞₀;∅;{}`); bindings
+embedded in a derivation chain, where the binding sits mid-expression rather than filling its own
+math span; and one whose separators were mixed. The last of these turned up a **pre-existing typo**
+at line 686 — `Φ';∅;𝒞';∅,{}`, a comma for the fourth separator — which the sweep's own pattern is
+what exposed.
 | definitions | 15 |
 | "finite set" of a component | 5 |
 
@@ -94,5 +101,6 @@ the chapter's own relation, the phases, the termination) and name the rest as op
 
 | commit | stage | what the text now says |
 |---|---|---|
+| `89cf1eb` | 1 | **The rest of the bindings.** The first sweep matched only the bare shape; 24 further sites — specific component values, bindings embedded in a derivation chain, mixed separators — now name the projection too, seven reworded by hand. Fixed a pre-existing separator typo at line 686. What stays quintuple-shaped: 10 constructions (stage 3) and 8 `var(…)`-of-components. Overfull `\hbox` 58 → 62 across 87 reworded sentences. |
 | `4522ef3` | 1 | **The openings name the projection.** Definition 4.1 introduces `comp(Σ) = (Φ,Ψ,𝒞,𝒩,σ)` outright, and the 56 openings that used the `Σ = Φ;Ψ;𝒞;𝒩;σ` abbreviation say so. Two reworded by hand where the sentence had become a long inline run. The nine `var(…)`-of-components sites are a different idiom and left alone. Overfull `\hbox` 58 → 60: the clause is wider than the abbreviation. The tuple sits to the **right** of the operator, which typesets six hboxes better than the left. |
 | `db5733d` | 1 | **A system is an ordered sequence of items**, nine kinds, with `Φ`, `Ψ`, `𝒞`, `𝒩`, `σ` named as its projections — which is what the Lean has always had. The order carries the arities: each parameter published once in index order, a constraint `X ▷? t` standing after exactly `ar(X)` of them, so chapter 3's intrinsic `ar(X)` is *agreed with* rather than redefined. The projection reading is what makes it cheap: every sentence that reads a component keeps its meaning, and so do the fifty remaining "let `Σ = Φ; Ψ; 𝒞; 𝒩; σ`" openings. New macro `\pubit`. |
