@@ -1071,6 +1071,70 @@ theorem xPreResolved_append_ded {Γ : XSystem S α ι} (hpre : XPreResolved Γ) 
 
 end Guard
 
+/-! ## Lemma 4.8's `Coalesce` half, localised
+
+§3l reduced the retire guard to two conditions on the constraint in hand, and said which rule not
+applying gives each. This proves the second: if a constraint **behind the frontier** covers the
+variable the constraint in hand asks for, then the two ask for the same term and `Coalesce` applies
+to them — with the partner behind the frontier, which is exactly where the one-position rule looks.
+
+So the guard's second condition and "no `Coalesce` applies" are the same thing, and the scan has
+nothing extra to check. The ingredients are all local: `seen` being pre-resolved makes the partner's
+value a *variable* (so covering that variable means carrying it), and well-formedness makes the two
+constraints' second-order variables distinct, which is `Coalesce`'s own premise.
+-/
+
+section CoalesceHalf
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A constraint behind the frontier covering what the constraint in hand asks for gives a
+`Coalesce`.** The partner is found in `seen`, which is where `coalesceFrom` puts it, so this is a
+move of the scan and not only of the chapter's relation. -/
+theorem exists_coalesce_of_covered {s : XSeg S α ι} {τ : S.Srt} {X x : α τ}
+    {F : XSystem S α ι} (hhead : s.fresh = XItem.ded X (fun _ => Term.var x) :: F)
+    (hpre : XPreResolved s.seen) (hwf : XSysWF s.flatten)
+    (hval : (⟨τ, X⟩ : Sigma α) ∉ xValVars s.seen)
+    {jt : XItem S α ι} (hjt : jt ∈ s.seen) (hcov : (⟨τ, x⟩ : Sigma α) ∈ XItem.covered jt) :
+    ∃ (X' : α τ) (A B : XSystem S α ι),
+      s = coalesceFrom A B F s.todo X' X (fun _ => Term.var x) ∧
+        XScanStep s (some (coalesceTo A B F s.todo X' X (fun _ => Term.var x))) := by
+  -- the flattened system, cut at the constraint in hand
+  have hflat : s.seen ++ XItem.ded X (fun _ : ι => Term.var x) :: (F ++ s.todo) = s.flatten := by
+    simp only [XSeg.flatten, hhead, List.append_assoc, List.cons_append]
+  -- the partner is a constraint, and on the same term
+  obtain ⟨X', rfl⟩ : ∃ X' : α τ, jt = XItem.ded X' (fun _ : ι => Term.var x) := by
+    cases jt with
+    | @ded υ Y t =>
+      obtain ⟨y, rfl⟩ := hpre.varRhs _ hjt
+      obtain ⟨i, hp⟩ := Set.mem_iUnion.mp hcov
+      simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton, Sigma.mk.injEq] at hp
+      obtain ⟨rfl, hxy⟩ := hp
+      exact ⟨Y, by rw [eq_of_heq hxy]⟩
+    | _ => simp [XItem.covered] at hcov
+  -- and it stands behind the frontier, so the system splits there
+  obtain ⟨A, B, hseen⟩ := List.append_of_mem hjt
+  -- the two constraints are distinct, `X` being introduced by the one in hand
+  have hXintro : (⟨τ, X⟩ : Sigma α) ∉ xIntro s.seen :=
+    (not_mem_xIntro_of_intro (hflat ▸ hwf) (by simp [XItem.intro, XItem.bound])).1
+  have hne : (⟨τ, X'⟩ : Sigma α) ≠ ⟨τ, X⟩ := by
+    intro hc
+    refine hXintro (hc ▸ mem_xIntro_of_mem hjt ?_)
+    simp [XItem.intro, XItem.bound]
+  -- and the recipe the step records is fresh for what the scan has seen
+  have hfree : (⟨τ, X⟩ : Sigma α) ∉ xVars s.seen :=
+    XSeg.not_mem_xVars_of_ded_later (hflat ▸ hwf) hval
+  refine ⟨X', A, B, ?_, ?_⟩
+  · obtain ⟨A₀, F₀, T₀⟩ := s
+    simp_all [coalesceFrom, inHand]
+  · have hs : s = coalesceFrom A B F s.todo X' X (fun _ : ι => Term.var x) := by
+      obtain ⟨A₀, F₀, T₀⟩ := s
+      simp_all [coalesceFrom, inHand]
+    rw [hs]
+    exact XScanStep.coalesce hne (by rw [← hseen]; exact hfree)
+
+end CoalesceHalf
+
 /-! ## `Discard`, folded into a `Context-1` variant
 
 The last piece of the original sketch. Read off `Procedure/Decomp.lean`'s two blocks, the three
