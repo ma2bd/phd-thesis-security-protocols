@@ -12359,11 +12359,51 @@ indeed"* — is right and is the one scheduling constraint that survives: a main
 frontier reset, and for `Narrowing` that is the *only* place it fits, since at the end of a phase
 `seen` is the whole system and any redex lies behind the frontier.
 
+## Item 2 · The stopping condition, localised (21 October 2026)
+
+Item 2 of the simplification plan was to "localise the stopping condition per phase". It turned out
+to be a change to the **text alone**: the Lean had encoded the localised form for some time, and
+measuring where the condition is consulted is what showed the text was asking for more.
+
+**What the text asked.** Clause (2) of §4.4's standard derivations: `Σᵢ ≱ Σⱼ` for every pair
+`1 ≤ i < j ≤ n`. And `lem:term_princ`'s hypothesis, separately: `Σ ≱ Σ''` for *every intermediate
+system* `Σ''` of the phase.
+
+**What the proofs consult.** Two places per phase, which is `XStopTested Δ Λ₁` in
+`XStdTermPhase` — the first system after the main rule saturated for the priority rules, and that
+system's `Discard` successors, the second being read only by the `Context-1` case
+(`measT_lt_of_phase_tested`). `xStopTested_of_prioStar` shows the universal form implies it. So the
+Lean already proved `lem:term_princ` from the localised condition, and the text's extra generality
+was never used.
+
+**Both passages now say it**, and `lem:term_princ`'s separate "suppose `Σ'` is the first saturated
+system" sentence folds into its hypothesis. The paragraph after the definition says why: a weaker
+condition admits **more** derivations, which costs the termination argument nothing and leaves
+`lem:comp_std` less to establish. That is the same direction as item 1's two-level priority order —
+weaken what the definition demands to what the proofs use, so the search has more freedom.
+
+**And what it leaves of §4.4's standard derivations.** All three clauses are now reduced:
+
+| clause | was | is |
+|---|---|---|
+| (1) priority order | nine printed lines, ten relations, one printed twice | **two levels** (`e60f9d0`) |
+| (2) stopping condition | every pair `i < j` | **two places per phase** (`f449fc9`) |
+| (3) `Discard` preference | a creation order on `Φ` to name "the rule most recently added" | **the position the `Context-1` step inserted at** (`c28e659`), and fusable away entirely (`baa458a`) |
+
+`Procedure/Subsume.lean` recited the three points and two had gone stale — clause (1) as an
+unstratified order, clause (3) as "the rules most recently added". It now states the current
+definition, and notes that the file proves the **universal** form, which implies the localised one,
+so nothing in its argument changes: what the weakening buys is on the termination side.
+
+Verified: 294 pages, 0 errors, 0 undefined refs, overfull `\hbox` unchanged at 58; `lake build`
+3013 jobs clean.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `f449fc9` | 2 | **The stopping condition, localised.** Clause (2) asked `Σᵢ ≱ Σⱼ` at every pair and `lem:term_princ` at every intermediate system; the proofs consult two places per phase, which the Lean had encoded as `XStopTested` all along. Both passages now say it, the universal form implying the localised one. With items 1 and 3, **all three clauses of §4.4's standard derivations are reduced to what the proofs use.** |
 | `e0e74f7` | 3 (separators) | **The scan never rewinds.** Measured that no local guard can save a mid-phase `Project` — its unifier reaches behind the frontier through the *rule's* value, so even a ground constraint in hand can break the prefix's pre-resolvedness. Resolution: the invariant is only wanted at the end. The rule phase is the **ungated** `XScanStar`, the frontier advancing freely; the drain establishes pre-resolvedness from a reset, where no rule applies. `exists_complete_scan` is the composite. No strengthened guard, no reordering, no bounded rewind — one extra linear pass. |
 | `e01f7aa` | 3 (separators) | **Every rule is frontier-stable at the start.** `flatten_projectTo_nil`, `flatten_contextSeg_nil`, and nothing to prove for `Narrowing`. So a phase boundary resets the frontier and applies the main rule there — the only place `Narrowing` fits, since at a phase's end `seen` is the whole system. Measured that a **mid-phase `Project` breaks the invariant** behind the frontier, not merely changes it, so it needs scheduling too; §3p has the three ways out. |
 | `0ffa0b7` | 3 (separators) | **The drain phase.** `exists_scanRun_drain`: with no rule applying, the scan pushes and retires to the end, guards discharged by §3n and termination by `2·|todo| + |fresh|`; `exists_preResolved_of_drain` reads off pre-resolvedness. Also dropped a needless freshness hypothesis — the chapter's `Coalesce` asks only that the two constraints differ — via `exists_partner_of_covered`. |
