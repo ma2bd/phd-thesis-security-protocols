@@ -12166,11 +12166,58 @@ system, which is what the tool needs, and it is weaker and much more tractable t
 leaf-by-leaf semantic completeness of §3f. Worth doing in that order: existence first, then the
 comparison with the full search.
 
+### 3m · The `Coalesce` half, and why the scan stops
+
+Two more of §3l's obligations.
+
+**Lemma 4.8's `Coalesce` half, localised** (`3a66bf9`). `exists_coalesce_of_covered`: if a constraint
+behind the frontier covers the variable the constraint in hand asks for, the two ask for the **same
+term** and `Coalesce` applies to them — with the partner behind the frontier, which is exactly where
+`coalesceFrom` looks, so this is a move of the *scan* and not only of the chapter's relation. So the
+guard's second condition and "no `Coalesce` applies" are the same thing and the scan checks nothing
+extra. Every ingredient is local: `seen` pre-resolved makes the partner's value a *variable*, so
+covering that variable means carrying it; `not_mem_xIntro_of_intro` makes the two second-order
+variables distinct, which is `Coalesce`'s own premise; `not_mem_xVars_of_ded_later` makes the
+recorded recipe fresh for `seen`.
+
+**Why the scan stops** (`89dd7ed`). `XScanStar.toPreStar` gives the chapter's termination for the
+*rule* moves and nothing at all for the bookkeeping ones — `push`, `retire` and `rewind` leave the
+system alone, so the chapter's measure does not move, and a scan that only pushed and rewound would
+never stop. So the scan carries its own measure:
+
+```
+XSeg.meas s = (prioMeas s.flatten, s.todo.length, s.fresh.length)
+```
+
+read lexicographically (`ScanLt`).
+
+| move | what it spends |
+|---|---|
+| a rule | `prioMeas`, by `prioMeas_lt_of_xPrioStep` (`meas_lt_of_prioStep`) |
+| `push` | the unreached segment (`meas_lt_of_push`) |
+| `retire` | what is in hand, the unreached segment untouched (`meas_lt_of_retire`) |
+| `rewind` | **nothing** — the third component grows |
+
+That last row is correct rather than a gap, and it is worth stating as a design constraint. A
+`rewind` is never a move in its own right: it is *forced* by a rule step that changed something
+behind the frontier, and that step has already spent the dominating component. So the accounting
+works exactly when a rewind is bundled with the rule move that caused it — which is how `XScanRun`
+is already stated, its `rule` constructor requiring the frontier not to move and a rewinding step
+being a different constructor. **The measure is what says that constraint on the relation is not
+arbitrary.**
+
+Still owed on item 3: Lemma 4.8's other half localised — a constraint whose value is an application
+admits `Imitate`, `Project` or `Fail`, the `Imitate` branch wanting a fresh family and the other two
+a classical split on `Fail`'s premise — and then the existence theorem, which is those two halves
+plus the measure. After that, the leaf-by-leaf comparison of §3f.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `89dd7ed` | 3 (separators) | **Why the scan stops.** `XSeg.meas` = the priority measure on the system, then the unreached segment, then what is in hand, read lexicographically: a rule spends the first, `push` the second, `retire` the third. `rewind` spends nothing, which is why it must be bundled with the rule move that forced it — the measure is what makes that constraint on `XScanRun` non-arbitrary. |
+| `3a66bf9` | 3 (separators) | **Lemma 4.8's `Coalesce` half, localised.** `exists_coalesce_of_covered`: a constraint behind the frontier covering what the one in hand asks for means the two ask for the same term, so `Coalesce` applies with the partner where `coalesceFrom` looks for it. The guard's second condition and "no `Coalesce`" coincide. |
 | `dff94ac` | 3 (separators) | **The retire guard decomposed.** `xPreResolved_append`: appending an item keeps pre-resolvedness exactly when its right-hand side is a variable and its covered variables are new. `xPreResolved_append_of_covered_empty` — free for every kind but a constraint. `xPreResolved_append_ded` — the constraint case asks the two local things, one given by no `Imitate`/`Project`/`Fail`, the other by no `Coalesce`. Both decidable. §3l has what remains, and notes that **existence** of a scan reaching a pre-resolved system is both what the tool needs and far more tractable than leaf-by-leaf completeness. |
 | `baa458a` | 3 (separators) | **`Discard` folded into a `Context-1` variant.** `Context-1` is `Context-2` plus the rule it derives, and `Discard` is the converse move, so `Decomp.block₁'` fuses a `Context-1` whose derived rule is already derivable with the `Discard` that would remove it: the same constraints, norms and equation, plus the equation recording the redundancy, and not the rule. `xDiscardStep_block₁` checks the fused block is what a `Discard` makes of `block₁`. **Clause (3) of §4.4 then has nothing left to require.** `Discard` itself stays, for rules that become redundant later. |
 | `d74666f` | 3 (separators) | **The phase, as the scan's own state.** `XScanRun` is the run with its `retire` guarded; `XScanRun.seenResolved` carries the invariant that what is behind the frontier is pre-resolved, and `XScanRun.preResolved` concludes that a scan which runs out has reached Definition 4.4 — **reached rather than checked**. `rewind` is deliberately not a move of `XScanRun`: a run of it is within a phase and a rewind is what ends one. Answers the user's "phases should emerge from this formalism". |
