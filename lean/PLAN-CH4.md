@@ -12313,24 +12313,58 @@ whose value is no longer a variable, so `XPreResolved` fails, not merely changes
   system, the scan can neither retire the earlier constraint (`y` occurs ahead) nor apply a rule to
   it (it is pre-resolved, nothing applies) — it is **stuck**.
 
-So option 3 needs one more decision, and three ways out suggest themselves:
+Three ways out suggested themselves — reorder the pre-resolved constraint, weaken the invariant, or
+allow the bounded rewind for `Project` alone — and the subtlety flagged for measurement first
+decided against all three by dissolving the problem. See §3q.
 
-| way out | cost |
-|---|---|
-| **reorder**: move a pre-resolved constraint behind whatever might unify its variable | needs the move to be arity-neutral, which it is — `dedLevel` counts `pub` items, and moving a `ded` past another crosses none — but the reordering has to be proved sound |
-| **weaken the invariant** to something `Project` preserves, and recover `XPreResolved` only at the phase's end | changes what the retire guard checks, and `XScanRun.preResolved` with it |
-| **allow the bounded rewind** for `Project` alone, keeping option 3 for `Narrowing` and the `Context` rules | the smallest change, but gives up "never rewinds" as a clean statement |
+### 3q · The invariant is only wanted at the end, so the scan never rewinds
 
-There is a further subtlety to settle whichever is chosen: `Project`'s unifier can reach `seen`
-through the **rule's** value as well as the constraint's, since `hcovt` puts that value's variables
-in `xCovered Γ₁`. So a guard phrased only about the constraint in hand may not be sufficient; this
-wants measuring before it is relied on.
+The subtlety §3p flagged is real, and measuring it settles option 3 outright.
+
+**No local guard can save a mid-phase `Project`.** Its unifier reaches behind the frontier through
+the **rule's** value as well as the constraint's — `hcovt` puts the rule's value's variables in
+`xCovered Γ₁`. Measured: the environment rule `w0 ▷ f(y)` mentions `y`, a retired constraint
+`ded X₁ ▷? y` covers it, and the constraint in hand is the **ground** `f(n0)`. The `Project` that
+meets them unifies `y := n0` and the prefix stops being pre-resolved — while a guard phrased about
+the constraint in hand sees no variables at all to object to. So strengthening the retire guard
+cannot work, and neither does reordering the constraint, since the `Project` that unifies `y` can
+sit at any later position.
+
+**The resolution is that the invariant was never needed while the rules ran.** Ask for it only at
+the end:
+
+| phase | relation | what it needs |
+|---|---|---|
+| the rules | `XScanStar` — `XScanStep.retire` carries **no** guard, so the frontier advances freely | soundness (`XScanStar.toPreStar`) and termination (`XSeg.meas`) |
+| the drain | `XScanRun`, from a frontier reset to the start | the guard, discharged because **no rule applies** (§3n, §3o) |
+
+`exists_complete_scan` is the composite: a run of the chapter's pre-resolution rules from the system
+the scan started at, together with a pre-resolved system the scan reaches. And the drain is exactly
+the phase in which nothing can break the invariant, no rule applying — which is why the guard
+discharges there and only there.
+
+So the scan **never rewinds**, and not because rewinding was scheduled away: the frontier never has
+to come back, because nothing depends on what lies behind it until the rules are exhausted. No
+strengthened guard, no reordering, no bounded rewind. The cost is one extra pass over the system at
+the end, which is linear.
+
+**What this says about `XScanRun`'s `ruleRewind`** (`cd41104`): it is still the right constructor for
+a relation meant to express *every* scan, but the algorithm does not use it, and `XSeg.rewind` is
+used only for the phase boundary's reset to the start. The three rewind bounds of §3g, §3h and
+`rewind_contextSeg` are therefore not load-bearing for the algorithm — they remain as the account of
+*why* the reset is the only place a main rule fits, which is `e01f7aa`'s content.
+
+**And `Narrowing`.** The user's instinct — *"perhaps `Narrowing` needs to be scheduled very carefully
+indeed"* — is right and is the one scheduling constraint that survives: a main rule is applied at a
+frontier reset, and for `Narrowing` that is the *only* place it fits, since at the end of a phase
+`seen` is the whole system and any redex lies behind the frontier.
 
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `e0e74f7` | 3 (separators) | **The scan never rewinds.** Measured that no local guard can save a mid-phase `Project` — its unifier reaches behind the frontier through the *rule's* value, so even a ground constraint in hand can break the prefix's pre-resolvedness. Resolution: the invariant is only wanted at the end. The rule phase is the **ungated** `XScanStar`, the frontier advancing freely; the drain establishes pre-resolvedness from a reset, where no rule applies. `exists_complete_scan` is the composite. No strengthened guard, no reordering, no bounded rewind — one extra linear pass. |
 | `e01f7aa` | 3 (separators) | **Every rule is frontier-stable at the start.** `flatten_projectTo_nil`, `flatten_contextSeg_nil`, and nothing to prove for `Narrowing`. So a phase boundary resets the frontier and applies the main rule there — the only place `Narrowing` fits, since at a phase's end `seen` is the whole system. Measured that a **mid-phase `Project` breaks the invariant** behind the frontier, not merely changes it, so it needs scheduling too; §3p has the three ways out. |
 | `0ffa0b7` | 3 (separators) | **The drain phase.** `exists_scanRun_drain`: with no rule applying, the scan pushes and retires to the end, guards discharged by §3n and termination by `2·|todo| + |fresh|`; `exists_preResolved_of_drain` reads off pre-resolvedness. Also dropped a needless freshness hypothesis — the chapter's `Coalesce` asks only that the two constraints differ — via `exists_partner_of_covered`. |
 | `cd41104` | 3 (separators) | `XScanRun` gains `ruleRewind`, carrying a guard like `retire`'s, so the relation can express every scan and not only the frontier-stable ones. `exists_retire_of_no_xStep`: when no rule applies, whatever is in hand can be retired, both halves of the guard coming from that one hypothesis. |
