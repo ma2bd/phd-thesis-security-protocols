@@ -12517,6 +12517,42 @@ for them. Whatever is built should be switched on the question asked, not on the
 
 ## Where the plan stands (21 October 2026)
 
+### The thesis numbers in the docstrings, audited
+
+The docstrings cite the thesis by number 1,172 times, over 92 distinct numbered results, and
+nothing had ever checked those numbers. The check is mechanical: the `.aux` files give label →
+number, and the `.tex` sources give the environment each label sits in, so a citation can be
+tested for the right kind at the right number.
+
+Three groups of errors, nineteen sites.
+
+* **`Proposition 4.30` for termination, five sites** (`Procedure/TermPrinc.lean`,
+  `Procedure/ClosureCover.lean`). Two of them wrote the number and the label together ---
+  "Proposition 4.30 (`prop:terminaison`)" --- and that is the contradiction: `prop:completude` is
+  4.30, `prop:terminaison` is **4.57**. All five state that the systems a standard derivation
+  reaches are finitely many up to renaming, which is termination. The label was right and the
+  number wrong.
+* **`Table 4.3`, ten sites** (seven in the development, two in `doc/`, one spelled
+  "Tables 4.1–4.3"). Chapter 4 has **two** tables, `tab:proc_rules1` and `tab:proc_rules2`. The
+  priority order is not a table: it is §4.4's prose and a `gather*` display. The references now
+  name §4.4, and the two "Tables 4.1–4.3" name Tables 4.1 and 4.2.
+* **`Proposition 4.24`, four sites** (`Procedure/Vnps.lean`, one of them wrapped across a line and
+  so missed by a first grep). 4.24 is `lem:vnps`, a `lem` environment --- Lemma 4.24, which is what
+  the same file calls it fifteen times elsewhere.
+
+Two things the audit had to get right to be worth running.
+
+* **The kind must come from the environment, not the label prefix.** `lem:inv_deduc_global` is a
+  `\begin{prop}`, so Proposition 4.22 is correct and a prefix-based check calls it an error.
+* **Chapter 4 has two counters**, one for `defn` and one shared by `thm`/`lem`/`cor`/`prop`, each
+  producing numbers of the form 4.N. So "Definition 4.5" and "Proposition 4.5" both exist and both
+  are right; a check that pools them reports fifteen false errors. The same goes for the unlabelled
+  results --- Definition 4.9 (standard derivations) and Proposition 3.21 (the 3-SAT encoding) carry
+  no label at all, and are cited correctly 13 and 8 times.
+
+After the fixes: of the 117 numbers whose environment can be read, **zero** citations disagree,
+counting citations that wrap across a line.
+
 ### The plans were still written in the old names
 
 A sweep after the rename, because the ledgers below were recording declarations that no longer

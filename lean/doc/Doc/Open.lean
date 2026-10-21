@@ -64,7 +64,7 @@ the conditions by computing a leaf whose binders are an α-renamed block above b
 
 # `Discard` as a main rule
 
-Table 4.3 makes `Discard` a priority rule, so in the thesis' derivations it belongs to a phase's
+§4.4 makes `Discard` a priority rule, so in the thesis' derivations it belongs to a phase's
 tail. On lists the encoding has to say so, and it is said as a condition on the derivation. The
 completeness construction delivers it, so the termination results hold for every derivation the
 development builds; the general case stays open, a `Discard` phase being a legitimate reading of

@@ -45,7 +45,7 @@ constructor of `XMainStep` with its premises named, interchangeable with it in b
 
 # Priority order, and standard derivations
 
-Table 4.3 reads the priority rules of a standard derivation as Table 4.1's *together with*
+§4.4 reads the priority rules of a standard derivation as Table 4.1's *together with*
 `Discard`. §4.4 needs that reading: saturation for all four is what gives `lem:comp_prio` its
 property (a), that no environment rule asks for a bare variable.
 
