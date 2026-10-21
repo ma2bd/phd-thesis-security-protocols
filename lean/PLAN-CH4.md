@@ -11685,7 +11685,8 @@ variable the middle segment introduces, so the substitution fixes `seen` pointwi
 flattened system is the substituted one, the frontier unmoved), `flatten_substSoFresh_oneSubst` (the
 same for the substitution a pre-resolution step actually records) and `saturated_substSoFresh_iff`
 (recording a recipe neither ends a phase nor reopens one). `Fail` produces no system, so the four
-are covered. **Pre-resolution never rewinds.**
+are covered. **Corrected in `0c6ef33`: this holds of `Coalesce` and `Imitate`, not of `Project`** —
+see §3h.
 
 What is taken as a hypothesis, and not yet derived, is the freshness itself: `⟨τ, X⟩ ∉ xVars seen`.
 That is the honest statement of what the segmentation needs, and deriving it from `XSysWF` of the
@@ -11882,17 +11883,70 @@ and `Project` in one-position form, as `Coalesce` now is; and the theorem that a
 the chapter's, which wants the scan as a *relation* on `XSeg` and not only the enumerator
 `segPreSteps`.
 
+### 3h · `Project` rewinds after all, and the text is now downstream
+
+**A correction first.** §3d concluded "pre-resolution never rewinds" from the fact that the recipe a
+step records is the identity on `seen`. That inference is wrong for `Project`.
+
+| rule | what the step does to the system | moves the frontier? |
+|---|---|---|
+| `Coalesce` | `xSubstSo (oneSubst X₂ (var X₁))` of a system otherwise only rearranged | **no** |
+| `Imitate` | `xSubstSo (oneSubst X M)`, new constraints inserted at the position — into `fresh` | **no** |
+| `Project` | that, **and** `xSubstFo μ` on the whole system, **and** `xRecordsFo xs μ` appended past everything | **yes**, when `μ` moves a value behind the frontier |
+| `Fail` | produces no system | — |
+| `Narrowing` | replaces the redex throughout | yes, when the redex occurs behind the frontier |
+
+`Coalesce` and `Imitate` really do nothing but record a recipe, and a recipe is second-order, so it
+lives in the *recipes* and the variable it resolves is one `fresh` introduces. `Project`'s unifier is
+**first-order**: it acts on *values*, and its support is confined only to the variables of the two
+values it unifies — the constraint's and the rule's — with nothing about position in the side
+conditions. So it can reach behind the frontier, and measurably does. With `norm g(y)` behind the
+frontier and `f(y)` in hand, the step meeting `f(y)` with the ground rule `w ▷ f(n)` leaves
+`norm g(n)`; the `Imitate` alternative at the same position leaves `seen` alone, as claimed.
+
+`Project` is therefore bounded the way `Narrowing` is, and by the matching lemma —
+`xSubstFo_eq_self_of_fix`, "a unifier that fixes a system's values fixes the system". The reading of
+the step is `substFoFresh`, with `seen_substFoFresh`, `saturated_substFoFresh_iff` and
+`flatten_substFoFresh`; the records go to `todo` because they are appended past everything.
+
+What this costs the design: nothing structural, but the slogan has to be *the frontier moves only
+when a step's **unifier or redex** reaches behind it*, and three of the five rules that produce a
+system can never do so. It also says which rule to watch when the scan is built: `Project`, not
+`Narrowing`, is the common case.
+
+**And the ground has shifted.** The user has authorised the algorithm to **diverge from the thesis'
+rules** where the segmented design is more elegant or more efficient, with `procedure.tex` to be
+rewritten afterwards to describe the new algorithm and the tool. So a segmented rule no longer has
+to be shown *equal* to the chapter's: soundness — every segmented step is a step of the relation the
+chapter's theorems are about — together with semantic completeness is enough, and the one-position
+forms may drop cases the chapter's rules admit.
+
+This makes the list of departures part of the deliverable, since it is the specification for the
+rewrite. So far:
+
+| departure | status |
+|---|---|
+| the priority order is two levels, not ten relations | applied to the text (`e60f9d0`) |
+| clause (3) is localised; `Φ`'s creation order `<_Φ` is gone | applied to the text (`c28e659`) |
+| the system carries the scan's position: `seen \| fresh \| todo` | in Lean, not in the text |
+| `Coalesce` has one position, the partner searched for behind the frontier | in Lean (`c1036cc`), not in the text |
+| a rule instance must read something new; saturation is `fresh = []` | in Lean, not in the text |
+
+Still owed: `Imitate` and `Project` in one-position form; the scan as a **relation** on `XSeg`, which
+the phases theorem needs; and semantic completeness.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `0c6ef33` | 3 (separators) | **Correction.** "Pre-resolution never rewinds" holds of `Coalesce` and `Imitate`, which do nothing but record a second-order recipe, and **not** of `Project`, whose first-order unifier acts on values everywhere and whose support is confined only to the two values it unifies. Measured: `norm g(y)` behind the frontier becomes `norm g(n)`. Bounded by `xSubstFo_eq_self_of_fix`: `substFoFresh`, `seen_substFoFresh`, `saturated_substFoFresh_iff`, `flatten_substFoFresh`, records to `todo`. |
 | `c1036cc` | 3 (separators) | **`Coalesce` with one position**: `coalesceFrom`, `coalesceTo`, `seen_coalesceTo` (the frontier does not move) and `xStep_coalesceSeg` (the one-directional step is, after flattening, exactly a step of `XStep.coalesce`). First use of §3d's freshness bridge. |
 | `6fd2936` | 3 (separators) | **The rewind is bounded.** `XItem.narrowSubterms`, `XItem.Narrows.eq_of_free`, `forall₂_narrows_eq_of_free` and `XSeg.seen_eq_of_narrows_free`: a `Narrowing` whose redex occurs nowhere behind the frontier leaves the first `seen.length` items pointwise alone, so the segmentation carries over by position and `rewind` is not needed. `List.forall₂_take` applies because `XItem.Narrows` is a `List.Forall₂`. |
 | `acac0d7` | 3 (separators) | **Completeness of the restriction is semantic, not syntactic**, and measured so rather than chosen. `recs n` — the first family in which `Project` records anything — has the scan reach 4, 8, 16 leaves where the full search reaches 6, 24, 120 distinct, and neither canonical renaming nor sorting the record block closes the gap at `n = 3` (8 against 14); what differs besides is the position of the items `Imitate` inserted. The **solutions** agree exactly, `2ⁿ` of them, so the scan's leaf count is exactly the number of answers while the full search's is `(n+1)!`. Pinned as `segSolCompare`. |
 | `2a4f986` | 3 (separators) | Two more families pinned: `dup n`, `n` constraints on the same term, where the full search returns 3, 18 and 180 identical leaves and the scan returns one; and `ambig k`, one constraint met by `k` environment rules, where the `k` leaves differ in `σ` and the scan **keeps all `k`**. `segCompare` asserts both inclusions and `preResolvedTest` at every leaf, so each pin says the scan reaches exactly the distinct pre-resolved systems the full search reaches. The sixteen examples' initial systems all have `preSat = 1/1`, so they exercise none of this. |
 | `f6995d6` | 3 (separators) | `Compute.segPreSteps`: `preSteps` with the principal item fixed to the head of `fresh`. Being a restriction, `segPreSteps_subset` gives soundness for free; `segPreSteps_of_saturated` is saturation as a computation. Pinned in `Tool/SegPins.lean`: on `n` independent constraints the full enumerator offers `n` steps and `preSat` returns `n!` systems of which one is distinct, the scan offers one step and returns one leaf, branching 1 at every step. The `n!` was the choice of which item to work on. Completeness of the restriction is not claimed. |
 | `d98ee5e` | 3 (separators) | The freshness bridge, two of three disjuncts proved: `not_mem_xVars_of_ded_later` derives `X ∉ xVars seen` from `XSysWF` of the flattened system plus `X ∉ xValVars seen`, the `xIntro` disjunct by `not_mem_xIntro_of_intro` and the `recipeVars` one by `exists_intro_of_mem_recipeVars` collapsing into it. `flatten_substSoFresh_head` closes the chain from "principal item is the head of `fresh`" to "`seen` is untouched". `xValVars` stays a hypothesis, as it already is at its other caller in `Twin.lean` — see §3d for why it is not a consequence of stratification. |
-| `e69db5c` | 3 (separators) | Pre-resolution is **segment-local**: the `oneSubst X M` a `Coalesce`, `Imitate` or `Project` step records fixes `seen` pointwise when the constraint resolved is the one in hand, since `X` is then a variable `fresh` introduces. `substSoFresh`, `flatten_substSoFresh`, `flatten_substSoFresh_oneSubst`, `saturated_substSoFresh_iff`; `Fail` produces no system, so the four rules are covered and **pre-resolution never rewinds**. The freshness `X ∉ xVars seen` is a hypothesis; §3d tables the three obligations deriving it from `XSysWF` and which of them the development already treats as an input. |
+| `e69db5c` | 3 (separators) | Pre-resolution is **segment-local**: the `oneSubst X M` a `Coalesce`, `Imitate` or `Project` step records fixes `seen` pointwise when the constraint resolved is the one in hand, since `X` is then a variable `fresh` introduces. `substSoFresh`, `flatten_substSoFresh`, `flatten_substSoFresh_oneSubst`, `saturated_substSoFresh_iff`; `Fail` produces no system. **Corrected in `0c6ef33`**: the inference from this to "pre-resolution never rewinds" was wrong for `Project`, which also unifies — see §3h. The freshness `X ∉ xVars seen` is a hypothesis; §3d tables the three obligations deriving it from `XSysWF` and which of them the development already treats as an input. |
 | `a8c2608` | 3 (separators) | The frontier is sound by **newness**, not permanence: a rule instance that reads only unchanged items was applicable before, so each instance is considered once, at the step making its last ingredient new. Checked by counting the negative premises — 22 on the system across the ten rules, twenty freshness (immaterial up to renaming; `xIntro`, `xSolved` only grow), two genuine: `Fail`'s `hnorule`, protected by `lem:inv_deduc_local`, and `Narrowing`'s `hnorm`, by `xNormVals_mono`. `Discard` has none. Segments renamed `seen | fresh | todo`; `rewind` added with `flatten_rewind`, `rewind_length_seen`, `saturated_rewind_iff`, its reach bounded by `eq_of_synReplaces`. |
 | `e60f9d0` | 1 | §4.4's priority order is a **two-level stratification** — the four pre-resolution rules above `Discard`, `Discard` above the five main rules — in place of nine printed lines generating ten relations, one of them printed twice. The four dropped (`Coalesce > Project`, `Project > Fail`, `Coalesce > Imitate`, `Imitate > Fail`) are read by nothing: the chapter's proofs ask for *saturation* of the pool, the priority rules' termination is argued rule by rule, and `Fail`'s own premises are self-contained, so it does not rely on `Project` and `Imitate` having been tried. The text now says what the order is for and what it deliberately does not fix. `doc/Doc/Rules.lean` said "the order in full — `Coalesce > Project > Fail` …"; it now says two levels, which is what `XStep` and `XPrioStep` have always encoded. Weakening the order *admits more* standard derivations, so termination becomes a stronger claim — and the one already proved, the Lean's `XPrioStep` having only `pre` and `discard`; the thesis' completeness, by the same token, no longer claims a refinement nothing establishes. |
