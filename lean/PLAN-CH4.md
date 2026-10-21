@@ -12570,6 +12570,41 @@ Reading §3f and §3q with that in mind: their measurements are sound and their 
 4.30 for the scan as such — which is now visibly a matter of following the chapter's progress
 argument with `toSplit` in hand, rather than a comparison requiring a new notion.
 
+### 3s · Completeness, closed
+
+§3r said what was left: Proposition 4.30 for the scan, as a matter of following the chapter's
+progress argument rather than comparing leaf sets. That is now done, and it took the shape the
+correction predicted.
+
+| piece | what it says |
+|---|---|
+| `XScanStar.toSplit'` | from **any** state, the scan reaches any split of the system it carries — `rewind 0`, then `pushAll`, then `retireN` |
+| `XScanStep.atHand` | a rule applied to the item in hand, the result taken wholly as new; carries none of the optimised forms' conditions |
+| `exists_scanStar_of_preStar` | the scan follows any **pre-resolution** run, from any starting state |
+| `XScanDeriv` | the scan with **main** rules, applied at the frontier reset that ends a phase |
+| `XScanDeriv.toTransStar` | such a derivation is a derivation of the chapter's own relation |
+| `exists_scanDeriv_of_stdStar` | **the scan follows any standard derivation** |
+
+So completeness is **inherited, not re-proved**. Proposition 4.30 produces, for a given solution, a
+standard derivation to a resolved system preserving it; `exists_scanDeriv_of_stdStar` says the scan
+can take that derivation; and the system it ends at preserves the solution because it *is* the same
+system. Nothing about which systems an unrestricted search would reach enters anywhere.
+
+Two things worth recording about how it went.
+
+* The freedom that pays for it was already in the relation and I had not noticed:
+  `XScanStep.retire` carries **no guard**, the guard belonging to the drain. Three lemmas, and the
+  one-position restriction costs nothing in reach.
+* `exists_scanStar_of_preStar` had to be **generalised to start from any state**, because a phase's
+  pre-resolution run begins where its main rule left the scan — at `⟨[], Θ, []⟩` — and not at a
+  fresh `ofSystem Θ`. The `ofSystem` form survives as a corollary.
+
+**What §3f and §3q's measurements are now for.** Not completeness. They measure the *strategy* —
+scan left to right, retire when nothing applies, never revisit — and what they show is how much
+duplicate work it avoids: `n!` paths to one system become one, `180` become one, and on `recs n` the
+strategy visits `2ⁿ` systems, one per solution, where enumerating every path visits `(n+1)!`. That
+is the right thing to measure and it stands; only the gloss put on it was wrong.
+
 ### Ledger
 
 | commit | item | what changed |
@@ -12579,6 +12614,7 @@ argument with `toSplit` in hand, rather than a comparison requiring a new notion
 | `2ea1822` | 4 | `Tool/Stats.lean` reports `psiSize` beside the item count, so what a sink saves is measurable. On `decrypt` and `declared-key` — the two examples needing `Context-1` — **Ψ reaches one item** against 13 and 15, and the seven pinned examples carry none at all. |
 | `f720041` | 4 | **Satisfiability is blind to Ψ**, which is what makes a sink sound. `XItemOk` on an `.eqn` is `True`, and `xSatisfiable_iff` discharges Definition 4.3(vi) by reflexivity, so `xSatisfiable_eqn_iff`: an equation may be dropped or put back without changing satisfiability. Unsound the moment a *solution* is wanted. |
 | `f449fc9` | 2 | **The stopping condition, localised.** Clause (2) asked `Σᵢ ≱ Σⱼ` at every pair and `lem:term_princ` at every intermediate system; the proofs consult two places per phase, which the Lean had encoded as `XStopTested` all along. Both passages now say it, the universal form implying the localised one. With items 1 and 3, **all three clauses of §4.4's standard derivations are reduced to what the proofs use.** |
+| `1a18812` | 3 (separators) | **Completeness, closed.** `XScanDeriv` is the scan with main rules at the frontier reset; `toTransStar` makes it a derivation of the chapter's relation; `exists_scanDeriv_of_stdStar` says **the scan follows any standard derivation**, so Proposition 4.30 transfers unchanged. Built on `XScanStar.toSplit'`, `XScanStep.atHand` and `exists_scanStar_of_preStar` generalised to any starting state. |
 | `6c98a29` | 3 (separators) | **Correction.** "Completeness of the scan" as a comparison with an unrestricted search is a notion nothing needs; the question is Proposition 4.30. Against it the restriction costs nothing: `retire` is unguarded during the rules, so `XScanStar.toSplit` puts any item in hand, and the scan can follow the chapter's progress argument step for step. §3f's figures measured a **strategy**, not the relation. Also `XScanStar.trans`. |
 | `e0e74f7` | 3 (separators) | **The scan never rewinds.** Measured that no local guard can save a mid-phase `Project` — its unifier reaches behind the frontier through the *rule's* value, so even a ground constraint in hand can break the prefix's pre-resolvedness. Resolution: the invariant is only wanted at the end. The rule phase is the **ungated** `XScanStar`, the frontier advancing freely; the drain establishes pre-resolvedness from a reset, where no rule applies. `exists_complete_scan` is the composite. No strengthened guard, no reordering, no bounded rewind — one extra linear pass. |
 | `e01f7aa` | 3 (separators) | **Every rule is frontier-stable at the start.** `flatten_projectTo_nil`, `flatten_contextSeg_nil`, and nothing to prove for `Narrowing`. So a phase boundary resets the frontier and applies the main rule there — the only place `Narrowing` fits, since at a phase's end `seen` is the whole system. Measured that a **mid-phase `Project` breaks the invariant** behind the frontier, not merely changes it, so it needs scheduling too; §3p has the three ways out. |
