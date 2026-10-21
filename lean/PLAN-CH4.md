@@ -12540,6 +12540,36 @@ Handshake running example, chapter 3's coverage, and the open title-scope decisi
 that does not render — 143 quoted passages in 57 Lean files and 181 lines in the `PLAN-*.md`
 ledgers.
 
+### 3r · Correction: "completeness of the scan" was the wrong question
+
+§3f and §3q framed completeness as a comparison between the scan and an unrestricted search —
+does it reach the same *systems*? — and concluded that the answer is semantic, with the `recs 3`
+normalisation figures as evidence. **Nothing needs that notion.** The user's correction: what
+matters is the *algorithm's* completeness, which is Proposition 4.30 — for every solution of the
+initial system, the procedure reaches a resolved system preserving it.
+
+Against that question the restriction costs **nothing**, and for a reason already in the relation:
+`XScanStep.retire` carries no guard, the guard belonging to the drain (`XScanRun`), so during the
+rules the frontier moves freely. `XScanStar.toSplit` (`6c98a29`) makes it precise — for any split of
+the system the scan has a run standing exactly there, with the item after the split at the head of
+what it holds, built from `XScanStar.pushAll` and `XScanStar.retireN`. The chapter's own progress
+argument produces a step at *some* position; the scan can stand at any position; so it can follow
+such a derivation step for step. **What one position removes is the redundant paths to a system
+already reachable, not the systems.**
+
+So the §3f measurement was measuring a **strategy** — scan left to right, retire when nothing
+applies, never revisit — and not the relation. That is the right thing to measure, since it is what
+a tool would run, and what it shows stands: on `recs n` the strategy visits `2ⁿ` systems, one per
+solution, where enumerating every path visits `(n+1)!`, and the solutions agree. What does *not*
+stand is the gloss put on it, that the scan is incomplete up to renaming and record order: the
+relation is not incomplete at all, and the strategy's smaller leaf set is the point rather than a
+deficiency.
+
+Reading §3f and §3q with that in mind: their measurements are sound and their conclusion about
+*which equivalence* is moot, because no equivalence is needed. What is still unproved is Proposition
+4.30 for the scan as such — which is now visibly a matter of following the chapter's progress
+argument with `toSplit` in hand, rather than a comparison requiring a new notion.
+
 ### Ledger
 
 | commit | item | what changed |
@@ -12549,6 +12579,7 @@ ledgers.
 | `2ea1822` | 4 | `Tool/Stats.lean` reports `psiSize` beside the item count, so what a sink saves is measurable. On `decrypt` and `declared-key` — the two examples needing `Context-1` — **Ψ reaches one item** against 13 and 15, and the seven pinned examples carry none at all. |
 | `f720041` | 4 | **Satisfiability is blind to Ψ**, which is what makes a sink sound. `XItemOk` on an `.eqn` is `True`, and `xSatisfiable_iff` discharges Definition 4.3(vi) by reflexivity, so `xSatisfiable_eqn_iff`: an equation may be dropped or put back without changing satisfiability. Unsound the moment a *solution* is wanted. |
 | `f449fc9` | 2 | **The stopping condition, localised.** Clause (2) asked `Σᵢ ≱ Σⱼ` at every pair and `lem:term_princ` at every intermediate system; the proofs consult two places per phase, which the Lean had encoded as `XStopTested` all along. Both passages now say it, the universal form implying the localised one. With items 1 and 3, **all three clauses of §4.4's standard derivations are reduced to what the proofs use.** |
+| `6c98a29` | 3 (separators) | **Correction.** "Completeness of the scan" as a comparison with an unrestricted search is a notion nothing needs; the question is Proposition 4.30. Against it the restriction costs nothing: `retire` is unguarded during the rules, so `XScanStar.toSplit` puts any item in hand, and the scan can follow the chapter's progress argument step for step. §3f's figures measured a **strategy**, not the relation. Also `XScanStar.trans`. |
 | `e0e74f7` | 3 (separators) | **The scan never rewinds.** Measured that no local guard can save a mid-phase `Project` — its unifier reaches behind the frontier through the *rule's* value, so even a ground constraint in hand can break the prefix's pre-resolvedness. Resolution: the invariant is only wanted at the end. The rule phase is the **ungated** `XScanStar`, the frontier advancing freely; the drain establishes pre-resolvedness from a reset, where no rule applies. `exists_complete_scan` is the composite. No strengthened guard, no reordering, no bounded rewind — one extra linear pass. |
 | `e01f7aa` | 3 (separators) | **Every rule is frontier-stable at the start.** `flatten_projectTo_nil`, `flatten_contextSeg_nil`, and nothing to prove for `Narrowing`. So a phase boundary resets the frontier and applies the main rule there — the only place `Narrowing` fits, since at a phase's end `seen` is the whole system. Measured that a **mid-phase `Project` breaks the invariant** behind the frontier, not merely changes it, so it needs scheduling too; §3p has the three ways out. |
 | `0ffa0b7` | 3 (separators) | **The drain phase.** `exists_scanRun_drain`: with no rule applying, the scan pushes and retires to the end, guards discharged by §3n and termination by `2·|todo| + |fresh|`; `exists_preResolved_of_drain` reads off pre-resolvedness. Also dropped a needless freshness hypothesis — the chapter's `Coalesce` asks only that the two constraints differ — via `exists_partner_of_covered`. |
