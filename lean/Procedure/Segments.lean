@@ -1,5 +1,6 @@
 import Procedure.Covering
 import Procedure.Deduc
+import Procedure.Twin
 
 /-!
 # The system as three segments
@@ -222,6 +223,35 @@ section Fix
 
 variable [DecidableEq (Sigma α)]
 
+/-- **The variable a constraint ahead of the frontier introduces is mentioned nowhere behind
+it** — which is the freshness `flatten_substSoFresh_oneSubst` wants, for the variable a
+pre-resolution step resolves.
+
+`xVars` is `xValVars ∪ recipeVars ∪ xIntro`, and two of the three disjuncts come from
+well-formedness. For `xIntro` it is `not_mem_xIntro_of_intro`: what an item introduces is introduced
+neither before nor after it. For `recipeVars` it is `exists_intro_of_mem_recipeVars`, which sends a
+variable of a recipe of `Γ₁` back to an item of `Γ₁` that introduces it — `XSysWF.append_inv`
+supplying the well-formedness of the prefix — so that disjunct collapses into the first.
+
+The third, `xValVars`, is a **hypothesis**: `XSysWF` constrains an item's `ruleVars` and its
+recipes, not the variables of a constraint's own value, so that a second-order variable never
+occurs in a value is the separation of §4.1's three kinds of variable and not a consequence of
+stratification. `Twin.lean`'s `not_mem_xVars_of_mem_xSolved_xExtras` takes the same condition as its
+own separate hypothesis `hsep`, for the same reason. -/
+theorem not_mem_xVars_of_ded_later [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t :: Γ₂))
+    (hval : (⟨τ, X⟩ : Sigma α) ∉ xValVars Γ₁) :
+    (⟨τ, X⟩ : Sigma α) ∉ xVars Γ₁ := by
+  have hintro : (⟨τ, X⟩ : Sigma α) ∉ xIntro Γ₁ :=
+    (not_mem_xIntro_of_intro hwf (by simp [XItem.intro, XItem.bound])).1
+  rintro ((hp | hp) | hp)
+  · exact hval hp
+  · obtain ⟨jt, hjt, hp'⟩ := Set.mem_iUnion₂.mp hp
+    obtain ⟨it, hit, hpi, -⟩ :=
+      exists_intro_of_mem_recipeVars (XSysWF.append_inv hwf) hjt hp'
+    exact hintro (mem_xIntro_of_mem hit hpi)
+  · exact hintro hp
+
 /-- **A substitution that fixes `seen`'s variables leaves the segmentation in place**: the
 flattened system is the substituted one, and the frontier has not moved. -/
 theorem flatten_substSoFresh {θ : Subst S α α} {s : XSeg S α ι}
@@ -238,6 +268,22 @@ theorem flatten_substSoFresh_oneSubst {τ : S.Srt} {X : α τ} {N : Term S α τ
     (substSoFresh (oneSubst X N) s).flatten = xSubstSo (oneSubst X N) s.flatten :=
   flatten_substSoFresh fun p hp =>
     oneSubst_of_ne X N p.2 fun hc => h (by rw [← hc]; exact hp)
+
+/-- **A pre-resolution step on the constraint in hand leaves `seen` alone.** The principal item is
+the head of `fresh`, so the variable the step resolves is one the middle segment introduces, and
+`not_mem_xVars_of_ded_later` makes the recipe the step records the identity behind the frontier: the
+scan's position is where it was, and `saturated_substSoFresh_iff` says the phase is where it was
+too. This is the design claim of the segmentation, for the three pre-resolution rules that produce a
+system; `Fail` produces none. -/
+theorem flatten_substSoFresh_head [Kinds S] {s : XSeg S α ι} {τ : S.Srt} {X : α τ}
+    {t : Val S α ι τ} {B : XSystem S α ι} {N : Term S α τ}
+    (hhead : s.fresh = XItem.ded X t :: B) (hwf : XSysWF s.flatten)
+    (hval : (⟨τ, X⟩ : Sigma α) ∉ xValVars s.seen) :
+    (substSoFresh (oneSubst X N) s).flatten = xSubstSo (oneSubst X N) s.flatten := by
+  have hf : s.seen ++ XItem.ded X t :: (B ++ s.todo) = s.flatten := by
+    simp only [flatten, hhead, List.append_assoc, List.cons_append]
+  exact flatten_substSoFresh_oneSubst
+    (not_mem_xVars_of_ded_later (Γ₂ := B ++ s.todo) (hf ▸ hwf) hval)
 
 end Fix
 
