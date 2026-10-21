@@ -11938,9 +11938,10 @@ rewrite. So far:
 |---|---|
 | the priority order is two levels, not ten relations | applied to the text (`e60f9d0`) |
 | clause (3) is localised; `Φ`'s creation order `<_Φ` is gone | applied to the text (`c28e659`) |
-| the system carries the procedure's position: `seen \| fresh \| todo` | in Lean, not in the text |
-| `Coalesce` has one position, the partner searched for behind the frontier | in Lean (`c1036cc`), not in the text |
-| a rule instance must read something new; saturation is `fresh = []` | in Lean, not in the text |
+| the system carries the procedure's position: `seen \| fresh \| todo` | applied to the text (`d998c2e`, `8080c88`) |
+| `Coalesce` has one position, the partner searched for behind the frontier | in Lean (`c1036cc`), applied to the text (`21041e2`, `8080c88`) |
+| a rule instance must read something new; saturation is `fresh = []` | applied to the text (`d998c2e`) |
+| the pre-resolution rules write their record **in place of** the constraint they resolve, so `σ` gains it | in Lean from the start (`XStep.coalesce`); applied to the rule tables (`fcdab43`) and covered for the proofs by §4.1's abbreviations clause |
 
 Still owed: `Imitate` and `Project` in one-position form; the procedure as a **relation** on `XSeg`,
 which the phases theorem needs; and semantic completeness.
