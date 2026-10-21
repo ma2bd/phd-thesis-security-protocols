@@ -12061,6 +12061,7 @@ Departures from the text, updated:
 | all four pre-resolution rules have **one** position | in Lean (`c1036cc`, `76f6b62`) |
 | a rule instance must read something new; saturation is `fresh = []` | in Lean |
 | a phase ends when `fresh` empties; the retire is guarded | in Lean (`d74666f`) |
+| clause (3) is **removed**: `Context-1` fuses with the `Discard` of its own rule | in Lean (`baa458a`) |
 | the frontier moves only when a rule changes something behind it | in Lean, **all three bounded** (`7d0b9dc`) |
 
 The third rewind bound landed in `7d0b9dc`. `Project`, `Context-1` and `Context-2` share one
@@ -12082,11 +12083,53 @@ being untouched by the insertion and, by `hfo`, by the unifier too.
 Still owed on item 3: semantic completeness as a theorem, and `Discard` folded into a `Context-1`
 variant, which was in the original sketch and has not been looked at.
 
+### 3k · `Discard` folded into a `Context-1` variant
+
+The last piece of the original sketch — *"Perhaps `Discard` could be removed in favor of a
+`Context-1` variant"* — and reading `Procedure/Decomp.lean`'s two blocks settles what the fusion is.
+
+```
+block₂ = constraints ++ norms ++ [eqn Zs (ctx·rcp) (ctx'·rcp)]
+block₁ = constraints ++ norms ++ [know (ctx·rcp') r, eqn Zs (ctx·rcp) (ctx·rcp')]
+```
+
+**`Context-1` is `Context-2` plus the rule it derives**, and `Discard` is the converse move: it
+takes a rule away and leaves the equation that makes it redundant. So a `Context-1` step whose
+derived rule is *already* derivable adds precisely what the next `Discard` takes away — which is
+what clause (3) of §4.4's standard derivations exists to say, and the only reason it has to be said
+is that the two steps are separate.
+
+`Decomp.block₁'` fuses them: the same constraints, normalisation conditions and equation, plus the
+equation recording that the derived rule's value is already reachable by a recipe `N` no larger than
+the one `Context-1` would have given it — and **not** the rule. `xDiscardStep_block₁` is the check
+that this is no new rule either: the fused block is what a `Discard` makes of `block₁`, read at the
+position the rule occupies inside it, so a step to `block₁'` is `Context-1` followed by `Discard` in
+one move. **Clause (3) then has nothing left to require.**
+
+What the fusion does **not** do is remove `Discard`. A rule can become redundant long after it was
+added — `Narrowing` substitutes, and an initial frame may be redundant to begin with — and `Discard`
+is still the rule for that. What it removes is the *interleaving obligation*: `Context-1` no longer
+adds a rule it already knows to be redundant, so no derivation has to be ordered so that a `Discard`
+follows a `Context-1`.
+
+Note also what the fusion is *not*. It is not "use `Context-2` instead": `Context-2`'s premise is
+**syntactic** — the reduct fits the *same* decomposition, `r = D'[l₁,…,lₙ,y₁,…,y_p,z₁,…,z_q]` —
+where the discardability of `Context-1`'s rule is **semantic**, the value being derivable by some
+recipe from the rest of the system. The two conditions are different, which is why the fusion needs
+its own block and not just a change of rule.
+
+**Consequences for the text.** With clause (3) gone, §4.4's standard derivations keep only clauses
+(1) and (2) — the priority order, itself now two levels (item 1), and the stopping condition. Item 2
+of the simplification plan was "localise the stopping condition per phase"; if that lands, clause
+(2) goes the same way and the definition of a standard derivation reduces to the priority order
+alone. Worth noting before item 2 is started.
+
 ### Ledger
 
 | commit | item | what changed |
 |---|---|---|
 | `c28e659` | 3 (narrow half) | Clause (3) is localised: it names the rule a `Context-1` step adds, by position, with the non-variable-recipe proviso the development already carried, and `Φ`'s creation order `<_Φ` is deleted along with the "for simplicity" hedge. Three citations checked, all wanting the local form. `Procedure/Standard.lean`'s docstring quoted the removed clause in French at a stale line; corrected, with what the clause used to ask recorded. The separator redesign is not started. |
+| `baa458a` | 3 (separators) | **`Discard` folded into a `Context-1` variant.** `Context-1` is `Context-2` plus the rule it derives, and `Discard` is the converse move, so `Decomp.block₁'` fuses a `Context-1` whose derived rule is already derivable with the `Discard` that would remove it: the same constraints, norms and equation, plus the equation recording the redundancy, and not the rule. `xDiscardStep_block₁` checks the fused block is what a `Discard` makes of `block₁`. **Clause (3) of §4.4 then has nothing left to require.** `Discard` itself stays, for rules that become redundant later. |
 | `d74666f` | 3 (separators) | **The phase, as the scan's own state.** `XScanRun` is the run with its `retire` guarded; `XScanRun.seenResolved` carries the invariant that what is behind the frontier is pre-resolved, and `XScanRun.preResolved` concludes that a scan which runs out has reached Definition 4.4 — **reached rather than checked**. `rewind` is deliberately not a move of `XScanRun`: a run of it is within a phase and a rewind is what ends one. Answers the user's "phases should emerge from this formalism". |
 | `ce7f461` | 3 (separators) | **The scan as a relation.** `XScanStep` with six moves; `XScanStep.sound` (each leaves the system alone or is a step of Table 4.1) and `XScanStar.toPreStar` (**a run of the scan is a run of the pre-resolution rules**), so §4.3's invariants and §4.4's termination apply to a scan unreproved. |
 | `76f6b62` | 3 (separators) | **`Imitate` and `Project` with one position**, on the shared `inHand` state whose `flatten_inHand` puts the constraint where the chapter's rules expect their principal item. `Imitate`'s arguments land in `fresh`, not `todo`. `Project`'s thirteen premises are transported by `xStep_projectSeg` rather than restated. |
