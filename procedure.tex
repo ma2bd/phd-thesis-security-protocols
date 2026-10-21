@@ -1805,6 +1805,80 @@ We now comment on the role of each rule more precisely.
   \end{eqnarray*}
 \end{exemple}
 
+\subsubsection{The scan}\label{subsec:scan}
+
+The rules of tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2} are
+stated as patterns on a system: \Coalesce{} reads it as two constraints on
+one term, \Project{} as a constraint preceded by the rules that may meet
+it. Every component of such a pattern is an existential ---~there is
+\emph{some} way of cutting the system here~--- and an algorithm
+enumerating the successors of a system has to try them all. We now remove
+those existentials, by making the algorithm's own position in the system
+part of its state.
+
+\begin{defn}\label{def:scan}
+  A \emph{scan state} is a triple of sequences of items, written
+  \[\scanst{S}{F}{T},\]
+  whose concatenation $S\,F\,T$ is a constraint system. Its three segments
+  are called the \emph{seen}, the \emph{fresh} and the \emph{unreached}
+  part of the state, and the two places where they meet its
+  \emph{frontiers}.
+\end{defn}
+
+What the three segments claim is not symmetric. The segment $T$ is simply
+what the algorithm has not reached, and $F$ is what is \emph{new} since it
+last passed ---~an item it has not yet worked on, or one a rule has just
+produced. The segment $S$ is what it has worked over, and this does
+\emph{not} claim that those items are settled: a main rule may substitute
+into them (\Narrowing{}) or insert items before them (\Contextb{1}). It
+claims only that
+\begin{quote}
+  every instance of a rule reading $S$ alone has already been considered.
+\end{quote}
+The algorithm moves a frontier in one of three ways, none of which changes
+the system $S\,F\,T$: it takes the first item of $T$ into $F$, or puts the
+first item of $F$ at the end of $S$, or returns a suffix of $S$ to the
+front of $F$. The position moves; the system does not.
+
+That reading of $S$ is what makes the first two moves sound, and it rests
+on a property of the rules rather than of the segments.
+
+\begin{rem}
+  A rule instance applicable to a system, all of whose items were already
+  present and unchanged before a step, was already applicable before that
+  step. Re-examining what has not changed therefore buys nothing, and each
+  instance may be considered once: at the step that makes the last of its
+  ingredients new.
+
+  The only way this could fail is a side condition satisfied now because
+  something was \emph{removed}. Of the premises of the ten rules that
+  mention the system negatively there are twenty-two, and twenty of them
+  constrain the \emph{name} a rule gives to what it introduces: freshness
+  for the variables of the system, for those it has already bound, or for
+  those $\sigma$ has solved. These bear on the choice of a name and not on
+  the existence of the instance, so they are immaterial up to renaming;
+  and the last two sets only grow, so those conditions pass from true to
+  false and never back. Two premises remain:
+  \begin{itemize}
+  \item that of \Fail{}, that no environment rule meets the constraint,
+    which lemma~\ref{lem:inv_deduc_local} protects ---~no fact is ever
+    lost, a step of \Discard{} replaying by a smaller recipe whatever it
+    removes; and
+  \item that of \Narrowing{}, that the term it rewrites is a subterm of no
+    normalised term, which is protected because $\calN$ only grows.
+  \end{itemize}
+  \Discard{} itself has no negative premise: rather than assert an
+  absence, it exhibits the recipe that makes the rule it removes
+  redundant.
+\end{rem}
+
+The middle segment is finally what tells the algorithm where it stands in a
+phase. The pre-resolution rules have nothing left to do exactly when $F$ is
+empty, since by the remark above an instance of one of them has to read an
+item of $F$; so ``saturated for the pre-resolution rules'' is read off the
+state rather than quantified over the rules, and a phase is ``scan until
+the middle segment empties''.
+
 \subsubsection{Standard{} derivations} %Stratégies standard{} de dérivation
 \label{subsec:termination}
 
