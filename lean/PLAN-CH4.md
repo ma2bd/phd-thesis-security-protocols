@@ -12835,6 +12835,53 @@ Owed next, in order: the stability of the two predicates under each rule, with t
 `Context` step including every item that mentions the moved variable; then the pre-phase that
 follows a step, which `SemiInv` must survive; then the second version's `Relate` check.
 
+**The write set, checked (22 October 2026) — and it is not syntactic.** Stability was to say: a
+step that leaves an item's read set untouched leaves its neededness untouched. Checked against the
+firing lemmas, that is false for the two rules that matter, and the reason is the assignment.
+
+* `NarrowNeeded` reads the item's own subterms *under the assignment*: `f(ws)λ` reducible with the
+  `wsλ` normal. A `Narrowing` step does not keep `λ` on the old variables. `exists_lv_narrows`
+  (`Procedure/Narrow.lean`) builds `λ'` as a **reduct** of `λ` at every variable, equal to `λ` on
+  the free variables, and equal to `λ` on a set `V` only when `V` is closed under "the rules the
+  constraint's recipe uses (`M.subst rc ∈ (rc X).subterms`) have their variables in `V` and do not
+  contain the redex". That closure runs through the **solution's** recipes, which the procedure
+  does not have. The failing picture: `know N (h x)` retired because `xλ` was reducible (so `h x`
+  was not innermost); the needed `Narrowing` fires on a fact `x`'s derivation reads; `xλ'` is now
+  normal and `h(xλ')` a redex; the item is unchanged and retired, and nothing re-opens it.
+* `ContextNeeded` has the same exposure through `norm` (the facts' values normal under `λ`) and the
+  `Context` rules move `λ` the same way (`exists_lv_of_symb`'s last clause is the same `V`).
+  `Relate` and `Constrain` keep `λ`, so for them the write set *is* the rewritten items.
+
+So a complete restriction must **re-open** items whose variables' values may have moved, and it
+can only over-approximate. The sound, computable approximation is by levels:
+`maxpar M ≤ maxpar (M.subst rc) ≤ maxpar (rc X) ≤ dedLevel X` for every fact `M` a constraint `X`
+uses — the first step is `maxpar_le_maxpar_subst` with `RcOk` (parameters are fixed by `rc`), the
+last is `hlevel` — so a fact at `maxpar M = k` can only move constraints at `dedLevel ≥ k`. The
+stable set is the greatest `V₀` with: `p ∈ V₀` constrained by `X` ⇒ every rule `(M, u)` with
+`maxpar M ≤ dedLevel X` is redex-free and has `vars u ⊆ V₀`; the write set is its complement, as
+constraints (the clean phrasing: a `Narrowing` at `u` *reads* `u` and the constraints of `u`'s
+variables; a step *writes* the items it rewrites and the constraints in the complement of `V₀`).
+Two caveats on how much that prunes: without `Context-1` facts, `V₀` is simply "constrained below
+`k`", so a change at stage `k` re-opens every item with a variable of stage `≥ k`; and a `Context-1`
+fact `M' = D[…, Yᵢ, …]` mentions its constraint variables `Yᵢ` in the recipe (`XRuleOk`'s
+`Z ∈ M.varFinset`), whose `dedLevel` is unrelated to `maxpar M'`, so the cone of a low `X'` using
+`M'` can reach a high `Yᵢ` and drag `k` down. The pruning is real for early-stage items after a
+late-stage change and nothing is known about it otherwise; it would have to be measured.
+
+What building it would cost, in Lean: `ContextNeeded` restated on the *facts* of the derivation
+(`K ⊆ Γ`, `XDed (xFacts rc lv K) (rc X₀) (lv x₀)`, `K`'s values normal) instead of a context with
+fresh hole names — stability has no freshness to carry then, and `exists_pub_ctx_of_xDed` applied
+at `K` gives the context back for firing; the `V`-stability clause threaded through
+`exists_context_step_of_data`'s conclusion (it is in `exists_lv_of_symb`, two theorems below);
+`V₀ ⊆ V` as a lemma; per-rule preservation of `SemiInv` with the level-based `F'`; the pre-phase
+(which keeps `λ`, so its write set is the rewritten items); then the `(Γ, F)` induction, the
+driver, and the text. Several thousand lines, against a pruning that is level-based at best.
+
+**Decision owed by the user**: build the level-based restriction (A), or keep the main rules
+unrestricted — a search order only, which the first-half (pre-resolution) semi-naive design does
+not depend on — and spend the effort there (B). `SemiNaive.lean` as it stands is correct under
+either: its lemmas are about what a step is guessed from, which (B) still uses to order the search.
+
 ### Open with the user
 
 1. ~~The main-rule layering: a search order, or the restriction.~~ Answered 22 October 2026: the
