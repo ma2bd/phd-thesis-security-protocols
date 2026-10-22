@@ -12758,6 +12758,39 @@ dispatch's two global conditions, and pruning every `Narrowing`/`Context` instan
 The `Relate` check is the second version. The retirement order is where "degree" enters: it is free
 for completeness, so it can be by level.
 
+**The `Context` check (22 October 2026).** The two global conditions are consumed in exactly one
+place, `exists_context_data` (`Procedure/Context.lean:2312–2313`), and for exactly one purpose: to
+prove `hnormvv`, that the values of the facts the recipe `rc X₀ = C[M₁,…,Mₘ]` stands over are
+`R`-normal under `lv`. Those values are subterms of `lv x₀`, so minimality (proper subterms) and
+"no non-variable term computes the same value" (the equal case) give their normality. That is the
+thesis' own hypothesis in `lem:comp_context` — "les `tᵢλ` sont réduits" — and nothing else: the
+measure drop `hstrict` is `multiLt_tMulti_context` from the move of `lv x₀` alone
+(`Procedure/ContextStep.lean:985`, `:1697`), and `comp_context₁/₂` take only local normality.
+
+So `Context`'s neededness **is local**: a constraint `X₀ ▷? x₀` with `lv x₀` reducible, a public
+context over facts whose values are normal, an innermost redex in `C[t₁,…,tₘ]λ`. Read set
+`{X₀ ▷? x₀} ∪ {M₁ ▷ t₁, …, Mₘ ▷ tₘ}`, and every condition is a property of those items and of
+`lv` on their variables. The refactor that makes this usable is a generalisation, not a change:
+`exists_context_data` with `hnormvv` as its hypothesis in place of `hmin`/`hsame`, the current
+statement becoming a corollary through the subterm argument.
+
+One caveat the check surfaced: the `Context` step *moves the assignment* at `x₀` (`hmoved`), and
+`x₀` can occur in old facts (`hcovt` lets fact values mention covered variables). An unchanged old
+fact's instance then changes, and may acquire a redex. So the step's write set is "every item
+mentioning `x₀`", and those become fresh; the same for eager moves on free variables, which only
+ever concern fresh items (a free variable with a non-normal value is new, so it sits in the items
+the step just produced).
+
+**The strengthened progression lemma, as it now reads.** State `(Σ, F)` with `F` the fresh items,
+`u` the in-hand one. Invariant: no locally-needed `Narrowing` or `Context` instance reads only
+retired items, and `lv` is normal on free variables. Step: if a `Relate` is needed, fire it
+(unrestricted, as `lem:comp_prio`'s case 1 has priority for `hempty`'s sake); else if `tMulti = 0`,
+`Constrain` (exempt); else if some locally-needed instance reads `u`, fire it —
+`exists_narrowing_of_redex` and the generalised `Context` lemma both lower the measure without
+minimality; else retire `u`. Existence of a needed instance reading *some* fresh item is the
+dispatch's own choice plus the invariant. Preservation is the stability of local neededness under a
+step that leaves the read set untouched, with changed and moved items re-freshened.
+
 ### Open with the user
 
 1. The main-rule layering: a search order (built as above), or the restriction with its
