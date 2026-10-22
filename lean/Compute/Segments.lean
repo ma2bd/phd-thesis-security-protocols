@@ -21,9 +21,12 @@ Nothing is lost by the restriction in the sense that matters here: `segPreSteps_
 restricted enumerator only ever offers what the full one offers, so `segPreSteps_sound` is immediate
 and no new soundness argument is needed. What is gained is measured in `Tool/Pins.lean`.
 
-Completeness is a different question and is not settled here: that some run reaches every
-pre-resolved system the full search reaches is the statement `PLAN-CH4.md`'s item 3 still owes, and
-it is where `XSeg.rewind` will be needed.
+Completeness is inherited rather than re-proved (`exists_inHandDeriv_of_stdStar`): `retire` is
+unguarded during the rules, so the procedure can follow any standard derivation. What this
+enumerator does **not** yet do is drive the executable — `decide-constraints` still searches with
+`preSteps` — and it hands every rule `B ++ s.todo`, which is the review's finding that the second
+frontier does no work here (`PLAN-CH4.md`, "Item 3, reviewed"). Both are to change with the
+rule-keyed segments agreed there.
 -/
 
 namespace Compute

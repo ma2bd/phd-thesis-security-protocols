@@ -12509,6 +12509,75 @@ the main-rule branching when the question is satisfiability — is worth it.
 the oracle at every leaf and *does* read `Ψ`, so neither the sink nor dropping `Context-2` is sound
 for them. Whatever is built should be switched on the question asked, not on the input.
 
+## Item 3, reviewed: the second frontier does no work (21 October 2026)
+
+The user asked for a review of the three-segment design, surprised that the text starts an initial
+system at `∅ | Σ₀ | ∅` and that the rules are not stated on the triplet. Both surprises were
+warranted, and both have one root cause.
+
+**Findings.**
+
+1. *The start state is inconsistent.* Text: `∅ | Σ₀ | ∅` (all fresh), and the drain restarts there.
+   Lean: `ofSystem Γ = ⟨[], [], Γ⟩` (all todo); `atHand` and a main rule yield `⟨[], Δ, []⟩`;
+   `Tool/SegPins.lean`'s `runAll` uses `⟨take k, drop k, []⟩`, todo always empty. Four conventions.
+2. *The second frontier does no work.* `Compute.segPreSteps` hands every rule `B ++ s.todo` — the
+   tail of fresh concatenated with todo. The enumerator cannot tell them apart. `toSplit'` opens
+   with `rewind 0; pushAll`, emptying todo before doing anything. `fresh` and `todo` were both
+   defined as "not yet worked on", differing only in whether the sweep had reached them, and a
+   one-segment sweep with `retire` does that alone.
+3. *The rules are not on the triplet.* `tab:proc_rules1` and `tab:proc_rules2` are on `Γ₁ it Γ₂`; `def:step_inhand`
+   restates four pre-resolution rules on the triplet as a restriction; the main rules are applied
+   "at a phase boundary in `∅ | Σ | ∅`" with no segment role. Phases are imposed by the drain,
+   which the author's design note explicitly did not want.
+4. *The tool does not run the algorithm.* `decide-constraints` searches with `preSteps`, every rule
+   at every position; `segPreSteps` is referenced only by `SegPins.lean`, where it is measured.
+   `Compute/Segments.lean`'s module docstring also still said completeness was owed.
+
+**Root cause.** The segments were keyed to the *sweep* (worked-over / new / unreached) instead of
+to the *two rule classes*. The user's correction, in one sentence: the analogy is datalog's
+semi-naive saturation — to derive, apply a clause to old facts and **at least one recent one** —
+and that discipline gates nothing; every rule, main rules included, needs a recent item.
+
+**The design that follows**, agreed in principle on 21 October 2026. Each frontier is the
+old/recent boundary of one rule class:
+
+```
+seen            │ fresh                          │ todo
+considered by   │ pre-resolved, not yet          │ not yet pre-resolved
+every rule      │ considered by a main rule      │
+                │   = main rules' recent items   │   = pre-resolution's recent items
+```
+
+* **Pre-resolution** takes the head of `todo` as its recent item; Coalesce's partner is any
+  pre-resolved constraint (`seen ++ fresh`); Imitate's new constraints go to the head of `todo`.
+  When no pre-resolution rule applies to the item it moves to `fresh`.
+* **Main rules** take the head of `fresh` as their recent item, reading `seen`; what they create
+  goes to `todo`. When none applies, the item retires to `seen`.
+* **Phases emerge**: `todo = ∅` *is* saturation for the pre-resolution rules, and a main rule can
+  only have a recent item then — so every derivation is standard with nothing re-proved. The end
+  state `fresh = todo = ∅` is a resolved system.
+* **Unifiers** are the one rightward move: Project, Narrowing and Constrain apply a first-order
+  `μ`, and the pre-resolved constraints `X ▷? x` with `x ∈ supp μ` return to `todo` **as part of
+  the rule's conclusion** — a filter, local, computable. `seen ++ fresh` stays pre-resolved by
+  construction; there is no `rewind`. Narrowing's `t₀ ↦ r` never touches a pre-resolved constraint
+  (variable right-hand side, `t₀` a redex), so the remark calling it safe "nowhere else" defended
+  the wrong design.
+* **Priority** collapses to "an item is processed by the class whose segment it is in". Whether
+  Discard keeps a position above the other main rules is to be settled by building; the
+  formalisation already localised it to one lemma.
+
+**What survives**: `flatten` and its preservation; the one-position rule forms; the 22-premise
+census; the pruning measurements; completeness by simulation (`toSplit'` needs only free
+`push`/`retire`). **What goes**: `rewind`, `XInHandRun`'s guard and `ruleRewind`, the drain, the
+two-phase subsubsection, `def:step_inhand` as a restriction, `Saturated` being trivially true of an
+input.
+
+**Order of work**: Lean first (`Procedure/Segments.lean` loses roughly its second half and gains
+one moved-back lemma per unifying rule), then the tables and the two subsubsections restated on
+the triplet, then a state-level driver in `Compute`/`Tool` so the executable runs what the text
+describes. Two points to show the user along the way: the exact conclusion shape of the unifying
+rules, and whether Discard keeps any priority.
+
 ## Where the plan stands (21 October 2026)
 
 ### Citations by label, and a check that keeps them that way
