@@ -12697,6 +12697,67 @@ layered algorithm as a search order, complete trivially, and measurable.
 * **Manual and artifact.** `Doc/InHand.lean` and the "Standard Derivations" page describe the cut
   design and are rewritten after the Lean.
 
+### The restriction, explored (22 October 2026)
+
+The user wants the restriction, not the search order. So: what theorem does a semi-naive discipline
+on the main rules need, and is it within reach? The answer comes from how `lem:comp_prio` picks its
+step (`exists_main_of_not_resolved`, `Procedure/Progress.lean`), which is a case analysis in a fixed
+order, each case backed by a per-rule lemma:
+
+1. a *reduced* value misses an equation (`rSet Γ rc lv q ≠ ∅`) → `Relate`
+   (`exists_relate_of_rSet_nonempty`), at a value **minimal** for the subterm order;
+2. nothing reduces (`tMulti = 0`) → `Constrain` on a remaining equality;
+3. some term still reduces → the dispatch picks a **minimal** reducing term: a non-variable term is
+   narrowed at an innermost redex (`exists_narrowing_of_redex`); a free variable gets its
+   assignment normalised (`comp_norm_free_vars`, a move, not a rule); a variable a constraint
+   asks for is where `Context` fires (the `hcontext` branch).
+
+**The shape of the theorem.** Give each main-rule instance a *read set* of items, and allow it only
+when one of them is fresh (not yet retired). Completeness of the restricted procedure is a
+strengthened progression lemma with one invariant: *no instance the proof needs reads only
+retired items*. Retiring the in-hand item `u` keeps it when no needed instance reads `u`; a step
+keeps it when the proof's **neededness is stable** — an instance needed after a step that left
+its read set untouched was needed before the step too. That stability is the whole theorem, and it
+is a per-rule question answered by the per-rule lemmas' hypotheses:
+
+* **`Narrowing`** — local. `exists_narrowing_of_redex` asks only `it ∈ Γ`, a non-variable subterm
+  of `it` whose instance is an innermost redex (`hoccur`, `hargs`, `hred`). Read set `{it}`.
+  Stable, modulo the assignment: `lv` on an old variable changes only by a move.
+* **`Context`** — local *in the per-rule lemma*: `comp_context₁/₂` (`Procedure/Context.lean`) ask
+  the hole terms' instances to be normal (`hysnorm`, `hrnorm`), nothing global. The two global
+  conditions — minimality over `xSt Γ` and "no non-variable term computes the same value" — are
+  added by the dispatch (`hcontext`, `Progress.lean:1026`), to choose between `Narrowing` and
+  `Context` and for the measure. Read set `{X ▷? x} ∪ d.ls`. Stable *if* the measure drop survives
+  without the two conditions — the first thing to check.
+* **`Relate`** — the hard one. Its syntactic premise is one fact `M₀ ▷ t₀`, but neededness is
+  `rSet ≠ ∅`: a *second* derivation `N ▷ w` of the same value from the system's totally stratified
+  facts, not yet identified by the equations. A new fact anywhere can make an old fact's `Relate`
+  needed. A read set of `{M₀ ▷ t₀}` is therefore **incomplete**, provably by that mechanism. The
+  honest read set is `{M₀ ▷ t₀} ∪ facts(N ▷ w)`, which the procedure does not know — but the
+  pre-resolution of `X₀ ▷? t₀` that follows resolves it *along* `N` (the `Project`s it fires read
+  exactly those facts), so the check can be made at the end of the phase: the branch survives only
+  if `M₀ ▷ t₀` was fresh or some fact a `Project` of that phase used was. Stability then rests on
+  monotonicity: equations only accumulate (identification only grows), facts only accumulate, and
+  what can flip is total stratification (`sCount`, which `prop:total_strat_regles` bounds by one).
+  Also, `Relate`'s minimality is load-bearing: the pre-resolution lemmas take `hempty`, "no missing
+  equation below", so `Relate` has priority over everything for a reason, and the restriction must
+  not delay a needed `Relate` — which the read set above does not.
+* **`Constrain`**, **`Discard`** — exempt. Neither branches (one equation, one unifier; one rule,
+  one equation) and `Constrain`'s neededness is the global `tMulti = 0`; exempting them costs no
+  pruning and removes a global condition.
+* **Moves.** A move normalises `lv x` for a free `x` and can create an innermost redex in an *old*
+  item (`f(g(x))` with `lv x` reducing to what `f(g(·))` matches). Moves are not steps and must be
+  taken eagerly — before any retirement — or the invariant breaks on an unchanged item.
+
+**What this says.** The restriction is not one theorem but one stability lemma per branching rule,
+and the Lean has already localised the per-rule conditions far enough to see which are stable
+(`Narrowing`, `Context` modulo the measure) and which need a read set the rule does not mention
+(`Relate`). A first version worth attempting: freshness on `Narrowing` and `Context` only, `Relate`
+unrestricted, `Constrain`/`Discard` exempt — complete if `Context`'s measure drop holds without the
+dispatch's two global conditions, and pruning every `Narrowing`/`Context` instance on retired items.
+The `Relate` check is the second version. The retirement order is where "degree" enters: it is free
+for completeness, so it can be by level.
+
 ### Open with the user
 
 1. The main-rule layering: a search order (built as above), or the restriction with its
