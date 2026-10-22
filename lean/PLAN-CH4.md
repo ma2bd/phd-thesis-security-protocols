@@ -12806,15 +12806,39 @@ step that leaves the read set untouched, with changed and moved items re-freshen
   second quantifies the caller's unifier and coverings over the decomposition, since that is now
   found inside.
 
-Owed next, in order: the strengthened progression lemma over `(Γ, F)` assembled from these two,
-`exists_relate_of_rSet_nonempty` and `exists_constrain_of_not_resolved`; then the stability of the
-two predicates under each rule, with the write set of a `Context` step including every item that
-mentions the moved variable; then the pre-phase that follows a step, which `SemiInv` must survive.
+**The strengthened progression lemma (22 October 2026).** `exists_semi_main_of_not_resolved`
+(`Procedure/SemiNaive.lean`, section `Cases`): `exists_main_of_not_resolved`'s hypotheses plus
+`SemiInv R rc lv i₀ Γ F`, and its conclusion with two changes — the `Δ = Γ` alternative is gone, and
+a last conjunct `SemiReads R rc lv i₀ F Γ Δ` names the read that justifies the step: a value missing
+an equation (`Relate`), `tMulti = 0` (`Constrain`), a `NarrowNeeded` item of `F` with
+`XNarrowStep`, or a `ContextNeeded` constraint whose `ctxReads` meets `F` with a `Context` step.
+Three lemmas carry it:
+
+* `exists_contextNeeded_of_min` — the first half of the old `exists_context_data` on its own: the
+  dispatch's constraint, with `hmin`/`hsame`, is a `ContextNeeded`.
+* `exists_needed_of_tMulti_ne_zero` — under the invariant, `exists_mem_xSt_min_cases`'s three
+  branches land on a fresh read: the non-variable term's item is `NarrowNeeded`, hence in `F`; the
+  constrained variable gives a `ContextNeeded` whose read set meets `F`; and the **free-variable
+  branch is closed** by `SemiInv.free` — its value is already normal, so it cannot be the reducing
+  term. This is where the eager moves pay: the thesis' "normalise the assignment, system unchanged"
+  move never occurs under the invariant.
+* `exists_context_step_of_contextNeeded` — the plain form of `exists_context_of_contextNeeded`,
+  with `exists_context_step`'s instantiation (unifier from `exists_unifier_context_fix`, trivial
+  coverings, `normal_of_mem_solFo`) and `exists_context_step`'s conclusion word for word, so the
+  phase lemmas `exists_phase_of_context₁/₂` take it unchanged.
+
+Recorded as owed in `SemiReads`'s docstring: the `Narrowing` clause says the step is a `Narrowing`
+and that a fresh item needs one, not that the step's redex is the one that item carries —
+`XNarrowStep` packs the replacement existentially. The driver will need that tie.
+
+Owed next, in order: the stability of the two predicates under each rule, with the write set of a
+`Context` step including every item that mentions the moved variable; then the pre-phase that
+follows a step, which `SemiInv` must survive; then the second version's `Relate` check.
 
 ### Open with the user
 
-1. The main-rule layering: a search order (built as above), or the restriction with its
-   reordering theorem attempted — the one open question of the design, not an engineering step.
+1. ~~The main-rule layering: a search order, or the restriction.~~ Answered 22 October 2026: the
+   restriction (user: "I was interested in restrictions if possible"); built as above.
 2. "Degree": is it the parameter level (`dedLevel`), or the insertion point of a `Context` block?
    Both are orderings the driver can take; they differ.
 3. `Discard` stays where `XPrioStep` puts it, above the five main rules, since nothing here
