@@ -12791,6 +12791,26 @@ minimality; else retire `u`. Existence of a needed instance reading *some* fresh
 dispatch's own choice plus the invariant. Preservation is the stability of local neededness under a
 step that leaves the read set untouched, with changed and moved items re-freshened.
 
+**Built (22 October 2026).** Two things, both compiled under the zero-warning rule.
+
+* `exists_context_data` is split: `exists_context_data_of_ctx` (`Procedure/Context.lean`) takes the
+  public context and the normality of the rules' values in its holes as hypotheses and needs
+  neither `hmin` nor `hsame`; the old statement is a corollary of it through the subterm argument.
+  Nothing downstream changed.
+* `Procedure/SemiNaive.lean`: `NarrowNeeded` (one item, an innermost redex in one of its values),
+  `ContextNeeded` (a constraint, a public context over rules of the system whose values are
+  normal), the read set `ctxReads`, the invariant `SemiInv` (needed `Narrowing` and `Context` steps
+  read a fresh item; the assignment is normal on free variables), and the two local firing lemmas
+  `exists_narrowing_of_narrowNeeded` and `exists_context_of_contextNeeded`: each needed step
+  fires at its own item with the solution kept and `tMulti` lowered, **no minimality asked**. The
+  second quantifies the caller's unifier and coverings over the decomposition, since that is now
+  found inside.
+
+Owed next, in order: the strengthened progression lemma over `(Γ, F)` assembled from these two,
+`exists_relate_of_rSet_nonempty` and `exists_constrain_of_not_resolved`; then the stability of the
+two predicates under each rule, with the write set of a `Context` step including every item that
+mentions the moved variable; then the pre-phase that follows a step, which `SemiInv` must survive.
+
 ### Open with the user
 
 1. The main-rule layering: a search order (built as above), or the restriction with its

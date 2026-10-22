@@ -39,6 +39,7 @@ import Procedure.ContextStep
 import Procedure.FreeVars
 import Procedure.RuleFresh
 import Procedure.Progress
+import Procedure.SemiNaive
 import Procedure.Correct
 import Procedure.LinkStep
 import Procedure.Initial

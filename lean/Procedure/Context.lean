@@ -2232,14 +2232,75 @@ theorem decomp_rule_cases [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
 section Redex
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
-  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **The data the two `Context` rules are guessed from, read on the system.** `hfresh` is §4.1's
-"fresh rule drawn from `R`" read where it is used — the same hypothesis
-`exists_fresh_match` takes for case 3(c) — and `Decomp.varFinset_subset_of_mem_pars` carries it from
-the rule to every hole of the decomposition, which is the freshness the two rules' premises ask of
-the `lᵢ`, the `yⱼ` and the `z_k`. -/
+/-- **The data the two `Context` rules are guessed from, read on the system — from the context.**
+The constraint's recipe is already in hand as a public context `C` over environment rules whose
+values are `R`-normal (`hnormvv`): that is `lem:comp_context`'s "the `tᵢλ` are reduced", taken as a
+hypothesis rather than derived, and besides the redex itself it is all the data needs — so what
+the two rules are guessed from is a property of the constraint, of the rules in `C`'s holes and of
+the assignment on their variables, and of nothing else in the system. `exists_context_data` below
+derives `hnormvv` from the minimality the dispatch chooses the constraint with. `hfresh` is §4.1's
+"fresh rule drawn from `R`" read where it is used — the same hypothesis `exists_fresh_match` takes
+for case 3(c) — and `Decomp.varFinset_subset_of_mem_pars` carries it from the rule to every hole of
+the decomposition, which is the freshness the two rules' premises ask of the `lᵢ`, the `yⱼ` and
+the `z_k`. -/
+theorem exists_context_data_of_ctx {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {x₀ : α τ₀}
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hnn : ¬ Normal R (lv τ₀ x₀ i₀))
+    {C : Term S α τ₀} {vv : ∀ υ : S.Srt, α υ → Val S α ι υ} (hC : PubTerm C)
+    (hCval : Val.isubst lv (dsubst vv C) = lv τ₀ x₀)
+    (hnormvv : ∀ p ∈ C.varFinset, Normal R (Val.isubst lv (vv p.1 p.2) i₀)) :
+    ∃ (υ₁ : S.Srt) (f : S.Op) (hf : S.resSort f = υ₁)
+      (Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+      (l r : Term S α υ₁) (σ : Subst S α α) (d : Decomp l),
+      (⟨υ₁, Term.app f hf Cs⟩ : (ν : S.Srt) × Term S α ν) ∈ C.subterms ∧
+        PubTerm (Term.app f hf Cs) ∧
+        ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (∀ i, Normal R ((Cs i).subst fun υ y => Val.isubst lv (vv υ y) i₀)) ∧
+        (⟨υ₁, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
+        l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧ ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
+        (∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
+          Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ) ∧
+        (∀ q ∈ d.pars, Normal R ((q.2).subst σ)) ∧
+        ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
+          ∃ c : Term S α q.1, PubTerm c ∧
+            ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+            (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
+            c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ ∧
+            (q ∈ d.ls → ∃ w : α q.1, c = Term.var w) := by
+  classical
+  -- the value side, read at the one index: `x₀λ = C₀[t₁,…,tₘ]λ`
+  have hinst : C.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = lv τ₀ x₀ i₀ := by
+    have h1 : Val.isubst lv (dsubst vv C) i₀ = lv τ₀ x₀ i₀ := by
+      rw [hCval]
+    rwa [Val.isubst, dsubst, Term.subst_subst] at h1
+  -- the sub-context the reduction happens at, and `lem:decomp`'s cut of the rule along it
+  obtain ⟨υ₁, f, hf, Cs, hmemC, hCspub, hCsred, hCsargs⟩ :=
+    exists_subctx_redex (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hnormvv
+      (by rw [hinst]; exact hnn)
+  have hvars : ∀ p ∈ (Term.app f hf Cs).varFinset, p ∈ C.varFinset :=
+    fun p hp => Term.varFinset_subset_of_mem_subterms hmemC hp
+  obtain ⟨l, r, σ, d, hR, hproper, hmatch, hlfresh, hrvars, hls, hholes⟩ :=
+    exists_decomp_of_rules_redex i₀ hCspub hRvar hfresh (fun p hp => hnormvv p (hvars p hp))
+      hCsargs hCsred
+  exact ⟨υ₁, f, hf, Cs, l, r, σ, d, hmemC, hCspub, hCsred, hCsargs, hR, hproper, hmatch,
+    hlfresh, hrvars, hls, fun q hq => d.normal_subst_of_mem_pars hproper hmatch hCsargs hq, hholes⟩
+
+variable [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **The data the two `Context` rules are guessed from, read on the system.** The constraint's
+derivation is read as a public context over the rules it uses, and the minimality the dispatch chose
+the constraint with (`hmin`, `hsame`) makes those rules' values normal — which is all
+`exists_context_data_of_ctx` then asks. -/
 theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
@@ -2311,19 +2372,11 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
     rcases eq_or_isProperSubterm_of_mem_subterms hsub with heq | hlt
     · exact hsame _ hst hnv heq
     · exact hmin _ hst hlt
-  -- the sub-context the reduction happens at, and `lem:decomp`'s cut of the rule along it
-  obtain ⟨υ₁, f, hf, Cs, hmemC, hCspub, hCsred, hCsargs⟩ :=
-    exists_subctx_redex (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hnormvv
-      (by rw [hinst]; exact hnn)
-  have hvars : ∀ p ∈ (Term.app f hf Cs).varFinset, p ∈ C.varFinset :=
-    fun p hp => Term.varFinset_subset_of_mem_subterms hmemC hp
-  obtain ⟨l, r, σ, d, hR, hproper, hmatch, hlfresh, hrvars, hls, hholes⟩ :=
-    exists_decomp_of_rules_redex i₀ hCspub hRvar hfresh (fun p hp => hnormvv p (hvars p hp))
-      hCsargs hCsred
+  obtain ⟨υ₁, f, hf, Cs, l, r, σ, d, hmemC, hCspub, hCsred, hCsargs, hR, hproper, hmatch,
+    hlfresh, hrvars, hls, hpars, hholes⟩ :=
+    exists_context_data_of_ctx i₀ hRvar hfresh hnn hC hCval hnormvv
   exact ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
-    hmemC, hCspub, hCsred, hCsargs, hR, hproper, hmatch, hlfresh, hrvars,
-    hls, fun q hq => d.normal_subst_of_mem_pars hproper hmatch hCsargs hq, hholes⟩
-
+    hmemC, hCspub, hCsred, hCsargs, hR, hproper, hmatch, hlfresh, hrvars, hls, hpars, hholes⟩
 end Redex
 
 end Procedure
