@@ -12538,8 +12538,10 @@ to the *two rule classes*. The user's correction, in one sentence: the analogy i
 semi-naive saturation — to derive, apply a clause to old facts and **at least one recent one** —
 and that discipline gates nothing; every rule, main rules included, needs a recent item.
 
-**The design that follows**, agreed in principle on 21 October 2026. Each frontier is the
-old/recent boundary of one rule class:
+**The design that followed** (agreed in principle on 21 October 2026, **superseded** the same day by
+"Item 3, design (A) validated" below: it moved items between segments, which changes what
+precedes them and so their arity). Each frontier was to be the old/recent boundary of one rule
+class:
 
 ```
 seen            │ fresh                          │ todo
@@ -12577,6 +12579,132 @@ one moved-back lemma per unifying rule), then the tables and the two subsubsecti
 the triplet, then a state-level driver in `Compute`/`Tool` so the executable runs what the text
 describes. Two points to show the user along the way: the exact conclusion shape of the unifying
 rules, and whether Discard keeps any priority.
+
+## Item 3, design (A) validated: marks, not cuts (21 October 2026)
+
+The user's question "are the items still ordered when we remove the boundaries?" is what retired
+the design above. Correctness is `XSysWF`: a telescope, each item checked against the items before
+it (`hb`, `hv`, `hr`), and the arity of a constraint is the number of `pub` items before it. An
+item that changes segment changes position, and so what it is checked against. The two coherent
+options were (A) keep the sequence, add a status per item, and (B) give arities intrinsically and
+free the order, which refounds `XSysWF`, `dedLevel`, `xCovered` and `XRecipeOpen`. The user chose
+to explore (A). This section is that exploration, checked claim by claim against the Lean and the
+text; the verdict is in two halves.
+
+### The half that holds: pre-resolution under one mark
+
+**State.** A system of `def:SCE`, unchanged, plus a set of *pending* constraints. A constraint is
+identified by its second-order variable — `XSysWF.hb` makes it unique — so the state is
+`(Σ, P)` with `P : Finset (Sigma α)` of constraint variables, position-free and so untouched by
+insertions and removals elsewhere. (Not "marked": `Procedure/Marking.lean` already owns `xMarked`
+for §4.1's kinds of unknown; the Lean name is *pending*.) Nothing but constraints needs a status:
+every pre-resolution rule has a constraint as principal item, and an old constraint can never
+form a new instance with a new fact, because old constraints have variable right-hand sides and
+`Imitate`, `Project`, `Fail` match `ded X (fun j => .app f hf …)` — the application shape is in
+the constructor (`Procedure/Extended.lean`, `XStep`).
+
+**The sweep.** Let `c = X ▷? t` be the leftmost pending constraint.
+
+* If another constraint `X' ▷? t` has the *same value* — any value, `XStep.coalesce` takes an
+  arbitrary `t`, not only a variable — `Coalesce` resolves the later of the two to the earlier,
+  whatever its status. (Checked: the constructor keeps `X₁`, the one that comes first, and
+  records `X₂ ↦ X₁`.)
+* Else if `t` is an application: `Imitate`, `Project` or `Fail` at `c`'s position, the chapter's
+  rules verbatim; `Imitate`'s constraints `Xᵢ ▷? tᵢ` are born pending, its record is not.
+* Else `t` is a variable no other constraint covers: `c` leaves `P`. No rule applies to it —
+  `Coalesce` needs an equal value, the other three an application — so this is the only move.
+
+**Re-opening**, one clause on every rule that unifies. `Project`, `Narrowing`, `Constrain`,
+`Context-1/2` all carry `(μ, xs)` with `hsupp : p ∉ xs → μ p = var p`. The clause: *every
+constraint whose covered variable is in `xs` becomes pending*. It is exact — `covered (ded X t)
+= Val.vars t`, and `XItem.covered_substFo` (`Procedure/Covering.lean`) gives
+`covered (substFo μ it) = imgVars μ (covered it)` — and it is all a unifier can do to a
+pre-resolved constraint. `Narrowing`'s other effect, the redex replacement `t₀ ↦ r`, cannot touch
+one: the constructor has `hl : ∀ y, l ≠ .var y`, so `t₀ = l μ` is an application and
+`SynReplaces` leaves a bare variable alone. New constraints — `Imitate`'s, `Relate`'s `X₀ ▷? t₀`,
+the `Yᵢ`/`Zⱼ` of a `Context` block — are pending at birth. `Discard` changes no constraint.
+
+**The invariant** `I(Σ, P)`: every constraint not in `P` has a variable right-hand side, and two
+such constraints cover disjoint variables. Since `covered` is `∅` off constraints and
+`XPreResolved.disj` ranges over all positions, `I(Σ, ∅) ⇔ XPreResolved Σ` — the phase boundary
+*is* the chapter's saturation, nothing imposed. Preservation, rule by rule, from the result shapes
+in `Procedure/Extended.lean` and `Procedure/Main.lean`:
+
+* `Coalesce`: values untouched (`xSubstSo` rewrites recipes only); one constraint fewer.
+* `Imitate`: likewise; the new constraints are in `P`.
+* `Project`, `Constrain`, `Narrowing`, `Context`: a non-pending constraint `Y ▷? y` with `y ∉ xs`
+  is unchanged (`hsupp`); with `y ∈ xs` it is re-opened. Disjointness among the survivors is
+  inherited. If `μ y` is itself a variable another non-pending constraint covers, `Y` is pending
+  and the sweep's first case `Coalesce`s it — which is why that case must come first.
+* `Relate`, `Discard`: nothing non-pending changes.
+
+**Completeness is reassembled, not inherited — and the pieces are already per-position.**
+`exists_pre_step_of_same` takes `hdec : Γ = Γ₁ ++ ded X₁ t :: (Γ₂ ++ ded X₂ t :: Γ₃)` and
+`exists_pre_step_of_app` takes `hdec : Γ = Γ₁ ++ ded X f(ts) :: Γ₂` as *hypotheses*
+(`Procedure/PrePhase.lean`): a solution-keeping step exists at any constraint the caller names.
+Only the dispatch `exists_pre_step_of_not_preResolved` chooses a position, through
+`exists_dec_of_not_preResolved`; the sweep replaces it with the three cases above at the leftmost
+pending constraint, threading the same hypothesis bundle (`hwf hstrat hbut haway heqn hrc hsat
+hsep hwfrc havoid hPclosed hempty hPnps hdedF hspec`). The induction `exists_preResolved_of_steps`
+abstracts its run as `Run : XSystem → XSystem → Prop` and lets `hstep` pick the position, so it
+cannot be instantiated as is: the sweep's choice depends on `P`. A sibling over `(Σ, P)`, by
+induction on (§4.1.3's measure, `|P|`), with `I` in its invariant and the three-case step, is the
+one new proof; its size is the dispatch plus bookkeeping, and the enumerator's coverage (`Cov`)
+is unchanged because the step found is at the position the enumerator also searches. Overall
+completeness is then `exists_resolved_of_phase` with this run in place of the old one. Nothing
+about `XStep`, `XSysWF` or the invariants of §4.3 changes, because no position ever moves.
+
+**Termination.** A pre-resolution step lowers §4.1.3's measure (`Procedure/PreTerm.lean`); leaving
+`P` lowers `|P|` with the system fixed; main rules fire only at `P = ∅`, which is exactly a phase
+boundary of `def:std_deriv`, so `prop:terminaison` (`Procedure/TermPrinc.lean`,
+`Procedure/TermSize.lean`) is untouched.
+
+**Tool.** A driver over `(Σ, P)`: `preSteps` restricted to the leftmost pending position, then the
+main rules at `P = ∅`. `decide-constraints` finally runs the described algorithm.
+
+### The half that does not: a frontier for the main rules
+
+Semi-naive evaluation is a discipline for *monotone saturation*: every instance eventually fires,
+so an instance all of whose premises are old can be skipped, having fired already. The procedure
+is a *branching rewriting*. At a pre-resolved system the main-rule instances are alternatives; a
+derivation takes one, and the rest are other branches of the search, not consequences already
+drawn. Marking a fact *seen* after a main rule reads it would, on that branch, forbid every other
+instance that reads only seen items — and a derivation may need two of them in sequence on the
+same fact: `Relate` (`hrule : XRule Γ M₀ t₀`, one fact) and a `Context` rule (`hrules : ∀ q ∈
+d.ls, XRule …`, a list of facts) both read `know` items, and nothing in `lem:comp_prio`'s case
+analysis (`exists_main_of_not_resolved`) excludes firing both on one fact. Since main rules
+rewrite in place (`Narrowing`, the unifiers), the instance skipped is not even the same instance
+later. So a second frontier is a restriction whose completeness is a reordering theorem for
+standard derivations that the chapter does not have. That is what the enumerator was saying by
+concatenating `fresh` and `todo`: there was only ever one justified boundary.
+
+What *is* free is the **order**: the search explores every main-rule instance regardless, so
+trying them by increasing degree — `Context` by insertion point, facts by level — is the user's
+layered algorithm as a search order, complete trivially, and measurable.
+
+### What changes where
+
+* **Text.** `def:SCE` loses the frontiers paragraph and gains one sentence (a pending set);
+  `subsec:inhand` and `def:step_inhand` become the sweep and the re-opening clause, the four
+  pre-resolution rules stated with their principal constraint "the leftmost pending one";
+  `subsec:algorithm` loses the drain and `∅|Σ₀|∅`; the remark calling `Narrowing` safe "nowhere
+  else" goes (18 `\segs` sites, lines 221–305 and 1858–1945 and 2259–2305 of `procedure.tex`).
+* **Lean.** `Procedure/Segments.lean`: `XSeg`, `push`/`retire`/`rewind`, the drain, `XInHandRun`
+  go; the first half (`substSoFresh`, `substFoFresh`, the one-position lemmas, `xPreResolved_append`
+  and `varRhs_of_no_xStep_at`) stays and serves `I`'s preservation. New: `XPend`, the sweep
+  relation, the re-opening clause as a definition, `I`, the `(Σ, P)` induction in
+  `Procedure/PrePhase.lean`. `Compute/Segments.lean` becomes the `(Σ, P)` driver.
+* **Manual and artifact.** `Doc/InHand.lean` and the "Standard Derivations" page describe the cut
+  design and are rewritten after the Lean.
+
+### Open with the user
+
+1. The main-rule layering: a search order (built as above), or the restriction with its
+   reordering theorem attempted — the one open question of the design, not an engineering step.
+2. "Degree": is it the parameter level (`dedLevel`), or the insertion point of a `Context` block?
+   Both are orderings the driver can take; they differ.
+3. `Discard` stays where `XPrioStep` puts it, above the five main rules, since nothing here
+   depends on it; to be confirmed.
 
 ## Where the plan stands (21 October 2026)
 
