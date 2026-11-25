@@ -842,7 +842,7 @@ collection has to run over every system the search reaches, not over the first r
 them will do: the criterion's forward half reads the equation off **a** system a standard
 derivation reaches).
 And the **test** §4.6 appends is not decoration: it is what gives the procedure anything to do at a
-pair of frames. So the mode appends it, and what it appends really is `def:step_inhand`'s form (a) —
+pair of frames. So the mode appends it, and what it appends really is `def:syst_particuliers`'s form (a) —
 `xStdA_withTest`, over the fresh supply, which gives the four names pairwise distinct and outside
 the system's variables in one step, and those are exactly the conditions
 `prop:syst_resolus`(2) asks of the test pair.
@@ -1232,7 +1232,7 @@ forward half (5b) refutes it. Four facts this reading settled:
 
 1. *Legality is the solution's own.* Chapter 3's `Runs.ded` carries `Recipe Γ (θ x)`, so the
    backward half's `hrec` is not a hypothesis once the two systems' constraints have the same
-   arities at the variables `Σ'` reads — the test's two variables of maximal arity by `def:step_inhand` (`XStdArity`), and `𝒞₀`'s at their positions. **The half to instantiate is not
+   arities at the variables `Σ'` reads — the test's two variables of maximal arity by `def:syst_particuliers` (`XStdArity`), and `𝒞₀`'s at their positions. **The half to instantiate is not
    `sol_of_canonical_sol`** (`PLAN-CH4.md`, finding 165): its `hlink` asks the equations under the
    solution's `λ` to hold in `Σ'`'s canonical frame, where the test gives their canonical
    instances, and its `hlevel` cannot be met. The half at the test is `sol_csRead_of_test`

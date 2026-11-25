@@ -2,14 +2,14 @@ import Procedure.Inclusion
 import Procedure.TermPrinc
 
 /-!
-# `def:step_inhand`'s test pair travels along a derivation
+# `def:syst_particuliers`'s test pair travels along a derivation
 
 `prop:syst_resolus`(2) is stated for a **standard** system: its `Σ'` carries the test as chapter 3
 writes it — two constraints of maximal arity and the equality between what they deduce, which is
 `sTest` — and its `Σ` carries it in the shape a derivation has left it in. Three shapes are possible
-(`def:step_inhand`, `XStandard`), and the thesis' claim is that the first *travels* into the third:
-`Constrain` solves the equality and `Coalesce` merges the two constraints, and no other rule touches
-the test.
+(`def:syst_particuliers`, `XStandard`), and the thesis' claim is that the first *travels* into the
+third: `Constrain` solves the equality and `Coalesce` merges the two constraints, and no other rule
+touches the test.
 
 This file is that claim. What makes it provable is the clause the three shapes carry,
 `XTestOnly`: **nothing but the listed items mentions the four names.** Every rule but `Constrain`
@@ -2989,10 +2989,10 @@ theorem XStandard.discardStar {Γ Δ : XSystem S α ι} (hrun : XDiscardStar Γ 
     cases hstep with
     | mk hded hN hprec => exact ih.discard hded
 
-/-- **`def:step_inhand` travels along a standard derivation** (the travelling proof, assembled).
-Each phase is a main rule on a pre-resolved system, then the pre-resolution rules to saturation,
-then `Discard`; the shape survives all three, so a derivation from a system in one of the three
-forms lands on a system in one of them. -/
+/-- **`def:syst_particuliers` travels along a standard derivation** (the travelling proof,
+assembled). Each phase is a main rule on a pre-resolved system, then the pre-resolution rules to
+saturation, then `Discard`; the shape survives all three, so a derivation from a system in one of
+the three forms lands on a system in one of them. -/
 theorem XStandard.stdStar {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
     (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) (hder : XStdStar R Γ Λ)
     (h : XStandard X Y x y Γ) : XStandard X Y x y Λ := by
@@ -3067,11 +3067,10 @@ end Resolved
 /-! ## The S-equivalence question, read at the system the derivation reaches
 
 The chapter's statement, assembled. Chapter 3's reduction appends `sTest x y`; the encoding carries
-that over as `def:step_inhand`'s form (a); the shape travels along the derivation; and at a resolved
-system only form (c) survives. So the hypothesis `prop:syst_resolus`(2) makes about `Σ` — resolved
-**and standard** — is not an extra assumption on what the procedure produces: it is what the
-procedure produces, from the question as chapter 3 poses it.
--/
+that over as `def:syst_particuliers`'s form (a); the shape travels along the derivation; and at a
+resolved system only form (c) survives. So the hypothesis `prop:syst_resolus`(2) makes about `Σ` —
+resolved **and standard** — is not an extra assumption on what the procedure produces: it is what
+the procedure produces, from the question as chapter 3 poses it. -/
 
 section Capstone
 
@@ -3110,12 +3109,12 @@ theorem xStdC_of_stdStar_ofCSystemW {Γ₀ : CSystem S α ι} {τ : S.Srt} {x y 
 
 end Capstone
 
-/-! ## `def:step_inhand`'s arity condition travels
+/-! ## `def:syst_particuliers`'s arity condition travels
 
-`XStdArity` is the clause of `def:step_inhand` the three forms leave out: a constraint the test owns
-has **maximal** arity. It is what the forward half spends on the witness' recipe, which has to be
-legal *at* the surviving constraint and not merely at the system (`xRecipe_at_of_dedLevel_eq`). The
-base case is `xStdArity_ofCSystemW`; this section is the travel.
+`XStdArity` is the clause of `def:syst_particuliers` the three forms leave out: a constraint the
+test owns has **maximal** arity. It is what the forward half spends on the witness' recipe, which
+has to be legal *at* the surviving constraint and not merely at the system
+(`xRecipe_at_of_dedLevel_eq`). The base case is `xStdArity_ofCSystemW`; this section is the travel.
 
 Two numbers carry it, and §4.3's measure work computes both rule by rule: `nPars`, the number of
 parameters the system publishes, and `dedLevel`, the number published before a given constraint. No
@@ -3421,7 +3420,7 @@ theorem XStdArity.preStar [Nonempty ι] {Γ Δ : XSystem S α ι} {τ : S.Srt} {
   | @tail Δ Θ hr hstep ih =>
     exact ih.step (xSysWF_of_preStar hwf hr) (hstd.preStar hwf hxy hr).mem_xVars_pair hstep
 
-/-- **`def:step_inhand`'s arity clause travels along a standard derivation.** With
+/-- **`def:syst_particuliers`'s arity clause travels along a standard derivation.** With
 `xStdArity_ofCSystemW` for the base case, the test's constraints are of maximal arity at every
 system the search reaches — which is what `xRecipe_at_of_dedLevel_eq` spends to make the witness'
 recipe legal *at* the surviving constraint and not merely at the system. -/
@@ -3439,7 +3438,7 @@ theorem XStdArity.stdStar [Nonempty ι] {Γ Λ : XSystem S α ι} {R : Rules S �
 
 /-- **And the arity clause holds at everything the derivation reaches**, from the question chapter 3
 poses: `xStdArity_ofCSystemW` is the base case and `XStdArity.stdStar` the travel. This is
-`def:step_inhand`'s `ar(X*) = ar(Y*) = k₀` discharged rather than assumed, and with
+`def:syst_particuliers`'s `ar(X*) = ar(Y*) = k₀` discharged rather than assumed, and with
 `xRecipe_at_of_dedLevel_eq` it is what makes the witness' recipe legal *at* the test's surviving
 constraint. -/
 theorem xStdArity_of_stdStar_ofCSystemW [Nonempty ι] {W : ∀ υ : S.Srt, α υ → α υ}

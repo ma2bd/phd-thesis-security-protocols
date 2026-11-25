@@ -11,8 +11,8 @@ import Specification.SatReduce
 `Tool/Equiv.lean` refutes inclusion: an equation a resolved system has collected fails in the other
 system's frame. This file is the other half — what a run of the pruned equivalence search
 (`Compute/Leaves.lean`) that finds **no** failure says: every solution of the first system with
-`def:step_inhand`'s test appended is a solution of the second with the test appended, which is one
-of the two inclusions S-equivalence consists of (`Tool.sol_of_includeTest`, layer 7c of
+`def:syst_particuliers`'s test appended is a solution of the second with the test appended, which is
+one of the two inclusions S-equivalence consists of (`Tool.sol_of_includeTest`, layer 7c of
 `PLAN-TOOL.md`).
 
 The leaf the verdict tests is the leaf the search reaches with its equations stripped (`xCore`), and

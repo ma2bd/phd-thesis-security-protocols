@@ -10,8 +10,8 @@ exactly when the canonical solution `prop:syst_resolus`(1) builds from `Σ` eith
 outright or makes one of `Σ`'s own equations fail in `Σ'`'s frame.
 
 This file starts with what "standard" is, because it is not a side condition but a **shape**
-(`def:step_inhand`, procedure.tex:536–557): the system carries a distinguished pair `X*, Y*` of
-second-order variables of maximal arity, and the test `x =? y` between the values they deduce, in
+(`def:syst_particuliers`, procedure.tex:536–557): the system carries a distinguished pair `X*, Y*`
+of second-order variables of maximal arity, and the test `x =? y` between the values they deduce, in
 one of three forms — (a) as it is written, (b) after `Constrain` has unified the two values, (c)
 after `Coalesce` has merged the two constraints as well. The three are the shapes a derivation from
 form (a) can reach, which is why the definition lists them.
@@ -122,9 +122,9 @@ end Commute
 section Spent
 
 /-- **An item at the test that every assignment settles, or that the forms do not have to list**.
-`Constrain` leaves two kinds of item behind that no reading of `def:step_inhand` lists: the equality
-it fires at, substituted, when its two sides were already the same variable — which is what a
-*second* copy of the test's equality becomes — and the normalisation condition it appends on the
+`Constrain` leaves two kinds of item behind that no reading of `def:syst_particuliers` lists: the
+equality it fires at, substituted, when its two sides were already the same variable — which is what
+a *second* copy of the test's equality becomes — and the normalisation condition it appends on the
 value it keeps, when it fires at such an equality.
 
 Tolerating them is what makes the three forms closed under the ten rules with no multiplicity
@@ -193,8 +193,8 @@ def XTestOnly (X Y x y : α τ) (Γ : XSystem S α ι) (L : List (XItem S α ι)
   ∀ it ∈ Γ, it ∉ L → ¬ XItem.IsTestSpent it →
     ∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars it
 
-/-- **`def:step_inhand`, form (a)**: the test is still written as it was — two constraints and the
-equality between what they deduce. This is `sTest`, encoded. -/
+/-- **`def:syst_particuliers`, form (a)**: the test is still written as it was — two constraints and
+the equality between what they deduce. This is `sTest`, encoded. -/
 def XStdA (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
   XItem.ded X (fun _ : ι => Term.var x) ∈ Γ ∧
     XItem.ded Y (fun _ : ι => Term.var y) ∈ Γ ∧
@@ -234,8 +234,8 @@ def XStdC (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
       [XItem.ded X (fun _ : ι => Term.var x), XItem.solFo y (fun _ : ι => Term.var x),
         XItem.solSo Y (Term.var X), XItem.norm (fun _ : ι => Term.var x)]
 
-/-- **`def:step_inhand`'s `standard`**: one of the three forms, with the roles of `X*` and `Y*`
-interchangeable at the last — "quitte à inverser les rôles de `X*` et de `Y*`".
+/-- **`def:syst_particuliers`'s `standard`**: one of the three forms, with the roles of `X*` and
+`Y*` interchangeable at the last — "quitte à inverser les rôles de `X*` et de `Y*`".
 
 The disjunction is read at **every** way the two pairs can be inverted, and that is forced: the two
 swaps come apart, because `Constrain` takes an arbitrary mgu of `x ≟ y` and so may record `x ↦ y` as
@@ -252,17 +252,17 @@ def XStandard (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
     (XStdB X Y x y Γ ∨ XStdB X Y y x Γ) ∨
     (XStdC X Y x y Γ ∨ XStdC X Y y x Γ ∨ XStdC Y X x y Γ ∨ XStdC Y X y x Γ)
 
-/-- **`def:step_inhand`'s arity condition**, which the three forms above leave out: the test's
+/-- **`def:syst_particuliers`'s arity condition**, which the three forms above leave out: the test's
 constraints are of **maximal** arity, `ar(X*) = ar(Y*) = k₀` — every parameter of the system is
 published before them (procedure.tex:541–556). It is read as a condition on a *position*, which is
 how this development reads every arity (`Procedure/Arity.lean`): the number of parameters published
 before the constraint is all of them.
 
 It is kept beside the three forms rather than inside them for two reasons. It is the one clause of
-`def:step_inhand` that is not about *which* items the test owns but about where they stand, so every
-form reads it the same way; and form (c) has no constraint on `Y*` at all — `Coalesce` has replaced
-it by the record `Y* ↦ X*` — so the condition has to be read only where a constraint is still there,
-which is what `p ∈ xDed Γ` says.
+`def:syst_particuliers` that is not about *which* items the test owns but about where they stand, so
+every form reads it the same way; and form (c) has no constraint on `Y*` at all — `Coalesce` has
+replaced it by the record `Y* ↦ X*` — so the condition has to be read only where a constraint is
+still there, which is what `p ∈ xDed Γ` says.
 
 The forward half spends it on the witness' recipe, which `def:solutions_sce`(i) asks to be legal
 **at** the surviving constraint and not merely at the system (`xRecipe_at_of_dedLevel_eq`). -/
@@ -273,9 +273,10 @@ def XStdArity (X Y : α τ) (Γ : XSystem S α ι) : Prop :=
 /-! ### Form (a) is chapter 3's `sTest`, encoded
 
 `SEquivAt` asks whether appending `sTest x y` to the two systems leaves them with the same
-solutions; the test's three items are exactly `def:step_inhand`'s form (a). So the S-equivalence
-question chapter 3 poses is already a question about *standard* systems, and the encoding carries
-that over with no work beyond the freshness the test's two variables are chosen with. -/
+solutions; the test's three items are exactly `def:syst_particuliers`'s form (a). So the
+S-equivalence question chapter 3 poses is already a question about *standard* systems, and the
+encoding carries that over with no work beyond the freshness the test's two variables are chosen
+with. -/
 
 section OfCSystem
 
@@ -986,8 +987,8 @@ of what is positional.
 `XRecipe` is `PubTerm` plus "the variables are parameters of the prefix", and that is the thesis'
 `maxpar(A) ≤ ar(X*)` — `subset_xPars_iff_maxpar_le` says the two readings agree. So a recipe of the
 *whole* system is a recipe at the position as soon as the constraint's arity is **maximal**, which
-is `XStdArity`, `def:step_inhand`'s own clause. That is `xRecipe_at_of_dedLevel_eq`, and it is all
-that is needed from the arity reading.
+is `XStdArity`, `def:syst_particuliers`'s own clause. That is `xRecipe_at_of_dedLevel_eq`, and it is
+all that is needed from the arity reading.
 
 And `XStdArity` is an invariant: it holds at the system the question is asked of, the test being
 appended **last** (`xStdArity_ofCSystemW`), and it travels along a standard derivation

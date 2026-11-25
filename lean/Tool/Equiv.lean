@@ -17,7 +17,7 @@ has collected. What it answers positively is the half that carries a witness:
 > here is a pair of recipes that compute the same value in `Σ` and different values in `Σ'`
 
 The pieces of that answer are proved, and the question is asked of a **standard** system. The test
-pair is appended at chapter 3's level, so the encoding is `def:step_inhand`'s form (a)
+pair is appended at chapter 3's level, so the encoding is `def:syst_particuliers`'s form (a)
 (`xStdA_encodedTest`); the shape travels along the derivation (`XStandard.stdStar`); and only form
 (c) survives resolution, so the system the tool prints is in form (c) at one of its four readings
 (`xStdC_of_equivFind`). The equation's *failing* side is this file's business and is decided by
@@ -166,7 +166,7 @@ theorem equivTest?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (Rule
   simp only [Bool.not_eq_true'] at htest
   exact ⟨mem_eqnPairs hmem, (convDec_eq_false hconf).mp htest⟩
 
-/-! ## `def:step_inhand`'s test pair
+/-! ## `def:syst_particuliers`'s test pair
 
 §4.6's second half is stated for **standard** systems: the question `Σ ⊆ Σ'` is asked of `Σ` with a
 test appended — two constraints of maximal arity and the equality between what they deduce — and
@@ -176,7 +176,7 @@ redundant rules of the frame.
 
 The test is appended at **chapter 3's** level, to the system the user wrote, and the encoding then
 carries it over: `ofCSystemW_append` says the encoding of `Γ ++ sTest x y` *is* the encoding of `Γ`
-with the three items appended, so `xStdA_ofCSystemW` gives `def:step_inhand`'s form (a) and
+with the three items appended, so `xStdA_ofCSystemW` gives `def:syst_particuliers`'s form (a) and
 `xSysOk_ofCSystemW` gives the invariant bundle a standard derivation carries — both for free, where
 appending the already-encoded test would have asked for each again. What the choice costs is that
 the test's two second-order names are the ones the encoding mints for its two constraints rather
@@ -324,8 +324,8 @@ theorem xStdC_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} {E
     (testW_notMem n Γ₀ (by simpa using not_lt_testFo_snd hn))
     (testFo_notMem_fst hn) (testFo_notMem_snd hn) (by simp [testFo]) hder hres
 
-/-- **And the arity clause holds there**, `def:step_inhand`'s `ar(X*) = ar(Y*) = k₀`: it holds at
-the question chapter 3 poses, the test being appended last, and it travels
+/-- **And the arity clause holds there**, `def:syst_particuliers`'s `ar(X*) = ar(Y*) = k₀`: it holds
+at the question chapter 3 poses, the test being appended last, and it travels
 (`xStdArity_of_stdStar_ofCSystemW`). So the witness' recipe needs only to be a recipe of the
 *system*, not of the prefix before the test's constraint — nothing positional is left to assume or
 to decide. -/
@@ -484,10 +484,9 @@ kinds (`kindsTest`) and for `def:syst_particuliers` (`resolvedTest`).
 Taking the recipe to be the equation's own first side, closed, makes `hAeq` reflexivity. What is
 left is that the frame **derives** it to a value in normal form — `values` enumerates the values a
 recipe computes and `step?` decides normality, so this is a `find?` — and that it is a legal recipe,
-which is a public term over the system's parameters — and that is all of it, `def:step_inhand`'s
-arity clause being a theorem about what the search reaches (`xStdArity_of_stdStar_encodedTest`)
-rather than something to assume or to decide.
--/
+which is a public term over the system's parameters — and that is all of it,
+`def:syst_particuliers`'s arity clause being a theorem about what the search reaches
+(`xStdArity_of_stdStar_encodedTest`) rather than something to assume or to decide. -/
 
 /-- **The witness' derivation, decided**: the first value the frame derives the recipe to that is
 in normal form. -/

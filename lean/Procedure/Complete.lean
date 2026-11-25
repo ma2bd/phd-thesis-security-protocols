@@ -293,7 +293,7 @@ theorem mem_ofCSystem_of_mem_ofCSystemW {Γ : CSystem S α ι} {it : XItem S α 
 
 /-- **So the encoding mentions the system's own variables and the names it gives the constraints,
 and nothing else.** This is what the freshness §4.1 asks of a name is read against, and what a
-caller choosing the test pair of `def:step_inhand` has to beat. -/
+caller choosing the test pair of `def:syst_particuliers` has to beat. -/
 theorem xVars_ofCSystemW_subset [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
     xVars (ofCSystemW W Γ) ⊆
       xVars (ofCSystem Γ) ∪ {p : Sigma α | ∃ q ∈ csDed Γ, p = ⟨q.1, W q.1 q.2⟩} := by
