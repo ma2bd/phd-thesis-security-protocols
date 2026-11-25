@@ -97,7 +97,11 @@ jobs:
         run: df -h /
 
   docs:
-    runs-on: ubuntu-latest
+    # Pinned, not `ubuntu-latest`: when that label moved from Ubuntu 24.04 to 26.04 in November
+    # 2026, doc-gen4 began dying here with `resource exhausted (error code: 12, not enough
+    # memory)` on the `srcUri.github` targets, which fork `git` from a process holding all of
+    # Mathlib. The same inputs — Mathlib, toolchain and doc-gen4 revision — passed on 24.04.
+    runs-on: ubuntu-24.04
     # The API documentation is a push-time product, as `docgen-action` also had it.
     if: github.event_name == 'push'
 
