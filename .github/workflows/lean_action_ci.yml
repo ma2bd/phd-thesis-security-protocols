@@ -1,0 +1,174 @@
+name: Lean Action CI
+
+# The Lean development lives in `lean`, a subdirectory of this repository, so every action
+# below is pointed at that package. Four things are checked on each push.
+#
+#   1. The development builds, and a warning is an error: `lakefile.toml` sets
+#      `weak.warningAsError = true`, so the zero-warning rule is enforced by the build rather than
+#      by reading the log. The build itself also enforces no `sorry`, the signature pins of
+#      `Procedure/Contract.lean` and the compile-time example pins of `Tool/Pins.lean`.
+#   2. Its declarations depend on no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
+#   3. The executable answers every input in `examples/` as recorded — all sixteen, where the
+#      compile-time pins cover seven.
+#   4. The Verso manual in `lean/doc` — whose `{docstring}` references fail the build on a
+#      renamed or undocumented declaration — still builds and renders.
+#
+# The work is split over two jobs because of **disk**, not because of ordering: a full `.lake` tree
+# for this package is about 9 GB, the manual is a sibling package with its own mathlib and so its
+# own 9 GB, and the API documentation builds a third tree. One runner cannot
+# hold all three — every run before 19 October 2026 failed, three of them with
+# `No space left on device` (one disguised as a `clang: Bus error` while linking, which is what a
+# full filesystem looks like to the linker). So `build` carries the development and the manual and
+# `docs` carries the API documentation, and both start by reclaiming the preinstalled toolchains
+# neither of them uses, which leaves 35 GB where the development alone takes 12.
+
+on:
+  push:
+    paths:
+      - 'lean/**'
+      - '.github/workflows/lean_action_ci.yml'
+  pull_request:
+    paths:
+      - 'lean/**'
+      - '.github/workflows/lean_action_ci.yml'
+  workflow_dispatch:
+
+# Permissions for the GitHub Pages deployment docgen-action performs.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Frees on the order of 25 GB. `df -h /` is printed after each heavy step so that the next
+      # space failure, if there is one, is diagnosable from the log rather than from a core dump.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup
+          df -h /
+
+      # `Tool` is **not** among `lakefile.toml`'s `defaultTargets`, so a bare `lake build` reaches
+      # neither `Tool/Pins.lean` nor `Tool.olean` — which is how the run of 15 October 2026 failed,
+      # at the audit step below, with "object file '…/Tool.olean' of module Tool does not exist".
+      - name: Build the development
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          build-args: Preliminaires Specification Procedure Compute Tool decide-constraints
+
+      - name: Disk after the development
+        run: df -h /
+
+      # `lean-action`'s own `axiom-audit` covers a single module root and this development has
+      # five, so the audit is the development's own `Audit.lean`, run over the compiled
+      # environment. It imports `Tool`, so the build above has to have reached it.
+      - name: Axiom audit
+        working-directory: lean
+        run: lake env lean Audit.lean
+
+      # The compile-time pins of `Tool/Pins.lean` cover seven of the sixteen inputs. This covers
+      # all sixteen, against the verdict first lines recorded in `examples/expected.tsv`, which is
+      # what catches a verdict changing by accident rather than by intent. Updating it is part of
+      # changing a message: `./examples/check.sh --update`.
+      - name: Examples
+        working-directory: lean
+        run: ./examples/check.sh
+
+      # `rm -rf _out` because the renderer writes the pages it has and does not remove the ones it
+      # no longer has: an incremental render keeps serving a deleted section at its old URL. A
+      # fresh checkout has no `_out`, so this only matters if one is ever cached.
+      - name: Build the Verso manual
+        working-directory: lean/doc
+        run: |
+          lake exe cache get
+          lake build
+          rm -rf _out
+          ./.lake/build/bin/doc --output _out
+          test -f _out/html-multi/index.html
+
+      - name: Disk after the manual
+        run: df -h /
+
+  docs:
+    runs-on: ubuntu-latest
+    # The API documentation is a push-time product, as `docgen-action` also had it.
+    if: github.event_name == 'push'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup
+          df -h /
+
+      # For elan, the mathlib olean cache, and the oleans the `:docs` facets are built from.
+      - name: Build the development
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          build-args: Preliminaires Specification Procedure Compute Tool decide-constraints
+
+      # `leanprover-community/docgen-action` cannot do this: its `build_docs.sh` hard-codes the Lake
+      # package at the **repository root** — `packagesDir = "../.lake/packages"`, `path = "../"` and
+      # a `lean-toolchain` read from the working directory — while this package is in `lean`,
+      # and its `lake_package_directory` input is forwarded only to `lean-action`, never to that
+      # script. So run the same steps from `lean`, where all three assumptions line up. The
+      # facets are the five libraries: the action derived its own list from `defaultTargets`, which
+      # is how it came to leave `Tool` out.
+      - name: API documentation
+        working-directory: lean
+        env:
+          NAME: Preliminaires
+          DOCS_FACETS: >-
+            Preliminaires:docs Specification:docs Procedure:docs Compute:docs Tool:docs
+          HOMEPAGE: docs
+        run: |
+          set -euo pipefail
+          mkdir -p docbuild
+          cat << EOF > docbuild/lakefile.toml
+          name = "docbuild"
+          reservoir = false
+          version = "0.1.0"
+          packagesDir = "../.lake/packages"
+
+          [[require]]
+          name = "$NAME"
+          path = "../"
+
+          [[require]]
+          scope = "leanprover"
+          name = "doc-gen4"
+          rev = "$(< lean-toolchain cut -f 2 -d: )"
+          EOF
+          cat docbuild/lakefile.toml
+          cd docbuild
+          # The flag disables mathlib's post-update cache hook, as upstream's script does.
+          MATHLIB_NO_CACHE_ON_UPDATE=1 ~/.elan/bin/lake update "$NAME"
+          ~/.elan/bin/lake build $DOCS_FACETS
+          cd ../
+          mkdir -p "$HOMEPAGE"
+          cp -r docbuild/.lake/build/doc "$HOMEPAGE/docs"
+
+      - name: Disk after the documentation
+        run: df -h /
+
+      # Downloadable from the run, and in the shape a Pages deployment wants.
+      - name: Upload the documentation
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: lean/docs
+
+      # GitHub Pages is **not enabled** on this repository, so deploying would fail. To publish:
+      # Settings → Pages → Source "GitHub Actions", then uncomment the two lines below. The
+      # `pages: write` and `id-token: write` permissions above are already in place.
+      # - name: Deploy to GitHub Pages
+      #   uses: actions/deploy-pages@v4

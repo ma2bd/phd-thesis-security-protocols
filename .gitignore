@@ -1,0 +1,33 @@
+# Subversion metadata (kept on disk, not versioned)
+.svn/
+
+# LaTeX intermediates
+*.aux
+*.log
+*.dvi
+*.bbl
+*.blg
+*.toc
+*.lof
+*.lot
+*.out
+*.nav
+*.snm
+*.bmt
+*.maf
+*.mtc
+*.mtc[0-9]*
+auto/
+build/
+
+# OCaml build products
+*.cm[iox]
+*.o
+*.annot
+.depend*
+
+# Editor / backup files
+TAGS
+*~
+*.bak
+.DS_Store
