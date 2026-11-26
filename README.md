@@ -1,0 +1,75 @@
+# Sécurité des protocoles cryptographiques : aspects logiques et calculatoires
+
+[![Lean Action CI](https://github.com/ma2bd/phd-thesis-security-protocols/actions/workflows/lean_action_ci.yml/badge.svg)](https://github.com/ma2bd/phd-thesis-security-protocols/actions/workflows/lean_action_ci.yml)
+
+Mathieu Baudet's PhD thesis, *Security of cryptographic protocols: logical and computational
+aspects*, defended on 16 January 2007 at the École Normale Supérieure de Cachan — together with a
+Lean 4 formalisation of its decidability results.
+
+The thesis has two parts. The first specifies security properties (secrecy, authentication,
+resistance to dictionary attacks) in a process calculus close to the applied pi-calculus, equipped
+with a symbolic semantics that works for any equational theory, and proves that for a bounded
+number of sessions each of these properties is decidable in (co-)NP for the class of
+*subterm-convergent* theories. The second studies the computational soundness of static
+equivalence: when a logical proof that two messages are indistinguishable implies that they are
+indistinguishable to a polynomial-time attacker.
+
+## What is here
+
+| Directory | Contents |
+|---|---|
+| [`book/`](book/) | The LaTeX sources of the thesis. `make` builds `book/build/main.pdf`. |
+| [`lean/`](lean/) | A Lean 4 + Mathlib formalisation of chapters 2–4, and an executable decision procedure built on it. Its own [README](lean/README.md) explains how to build and run it. |
+
+The thesis has seven chapters: introduction; preliminaries on equational logic and rewriting;
+specification of cryptographic protocols in a process algebra; solving intruder constraint systems;
+comparing logical and cryptographic formalisms in the passive case; applications; conclusion. The
+Lean development covers chapters 2 to 4, that is the whole first part up to the decision procedure
+and its NP bound. Nothing in it is `sorry`ed, and no declaration depends on an axiom beyond
+`propext`, `Classical.choice` and `Quot.sound`.
+
+## This is not the text as defended
+
+The text was set in English in October 2026; the cover page, the French résumé and the
+acknowledgements stay in French, as the record of the defence. More importantly, the
+formalisation found places in chapters 2–4 where a definition was imprecise, a case was missing or a
+lemma did not say quite what its proof used, and the text has been **repaired** where that happened,
+in the thesis' own voice and without erratum marks. Each repair is recorded, with the finding that
+caused it and the Lean declarations that now back it, in the working notes
+[`lean/PLAN-CH2.md`](lean/PLAN-CH2.md), [`lean/PLAN-CH3.md`](lean/PLAN-CH3.md) and
+[`lean/PLAN-CH4.md`](lean/PLAN-CH4.md); the last ends with a commit-by-commit ledger of the changes
+to chapter 4. The text before any of this is the first commit of the history, the import of the
+2009 Subversion working copy.
+
+## How the two halves are tied together
+
+Every Lean declaration that formalises a result of the thesis cites it by its LaTeX **label**
+(`prop:completude`, `def:syst_particuliers`, …), never by its number, since a number moves whenever
+a chapter gains a result. Two scripts in `lean/doc/` keep this honest:
+
+- `check-citations.py` fails if the Lean sources or the working notes cite a label the `.tex`
+  sources do not define;
+- `gen-numbers.py` reads `book/build/*.aux` after a `make` and regenerates `lean/doc/Doc/Numbers.lean`,
+  the page of the manual that lists every cited label with its current number and page.
+
+So to find the Lean behind a result of the thesis, grep its label under `lean/`; to find the
+thesis behind a Lean declaration, read its docstring. The Verso manual in
+[`lean/doc/`](lean/doc/) is the report: it states, result by result, what has been proved, and
+what is not covered.
+
+## Building the thesis
+
+```sh
+cd book && make
+```
+
+This needs a TeX Live with `latex`, `bibtex`, `dvips` and `ps2pdf`, and the PSTricks, minitoc,
+hyperref, fancybox and framed packages among the usual ones (`breakurl.sty` is bundled). PSTricks is
+why the route is DVI, `dvips` and `ps2pdf` rather than pdfLaTeX; the Makefile runs LaTeX, BibTeX,
+then three more LaTeX passes. Everything lands in `book/build/`, which git ignores.
+
+## Branches
+
+`main` follows the algorithm as the thesis presents it. `experiment` is a parked redesign of
+chapter 4's procedure (scan order, segments, a semi-naive restriction) kept for reference; it is
+not the development the thesis is tied to.
