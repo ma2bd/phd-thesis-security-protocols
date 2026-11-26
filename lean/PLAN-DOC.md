@@ -72,7 +72,7 @@ Cheap, independent of everything else, and it is what makes the rest findable.
   part before it.
 * ~~**A thesis-number index**~~ **done**, in the other direction: the docstrings now cite the
   thesis by **label**, so what a reader with the PDF needs is label to number.
-  `doc/gen-numbers.py` writes `doc/Doc/Numbers.lean` from `these/build/*.aux` and the `.tex`
+  `doc/gen-numbers.py` writes `doc/Doc/Numbers.lean` from `book/build/*.aux` and the `.tex`
   sources — all 124 labels the development cites, with the result each names, its page and its
   citation count.
 * ~~**A notation glossary**~~ **done**: `doc/Doc/Notation.lean`, the first part, nine item kinds
