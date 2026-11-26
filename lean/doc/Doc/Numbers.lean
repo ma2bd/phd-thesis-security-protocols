@@ -138,10 +138,10 @@ lem:comp_fail                     Lemma 4.37           p. 161  cited 7×
 lem:comp_norm_free_vars           Lemma 4.38           p. 161  cited 2×
 lem:comp_narrowing                Lemma 4.39           p. 161  cited 2×
 lem:comp_constrain                Lemma 4.40           p. 163  cited 1×
-lem:comp_context                  Lemma 4.41           p. 164  cited 7×
+lem:comp_context                  Lemma 4.41           p. 164  cited 9×
 lem:comp_relate                   Lemma 4.42           p. 170  cited 1×
 lem:comp_discard                  Lemma 4.43           p. 171  cited 1×
-lem:comp_prio                     Lemma 4.44           p. 173  cited 63×
+lem:comp_prio                     Lemma 4.44           p. 173  cited 68×
 lem:comp_std                      Lemma 4.45           p. 175  cited 18×
 lem:subst_phiN                    Lemma 4.47           p. 181  cited 25×
 lem:nres_idempot                  Lemma 4.48           p. 181  cited 6×
@@ -149,7 +149,7 @@ lem:secrets                       Lemma 4.49           p. 182  cited 47×
 lem:comp_ell                      Lemma 4.50           p. 184  cited 16×
 lem:term_preres                   Lemma 4.51           p. 185  cited 17×
 lem:term_discard                  Lemma 4.52           p. 186  cited 8×
-lem:preres_nounif                 Lemma 4.53           p. 186  cited 13×
+lem:preres_nounif                 Lemma 4.53           p. 186  cited 14×
 lem:term_princ                    Lemma 4.54           p. 188  cited 119×
 lem:term_raffine                  Lemma 4.55           p. 195  cited 6×
 lem:term_comp                     Lemma 4.56           p. 195  cited 1×
