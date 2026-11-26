@@ -469,7 +469,7 @@ equivalences of §3.1.3 coincide. Three implications are `equiv_incl`; the fourt
 `hiddenOffline_diffEquiv_of_mayEquiv`, which turns a failure of the diff-equivalence into a
 may-test that separates the two projections (`exists_barb_and_not_barb`).
 
-**The write-up is done** (`these/specification.tex`, rebuilt with `make` in `these/`). `prop:equiv_att_dict`'s proof in §3.2 is now three lines — it cites the may-test — and the construction of that
+**The write-up is done** (`book/specification.tex`, rebuilt with `make` in `book/`). `prop:equiv_att_dict`'s proof in §3.2 is now three lines — it cites the may-test — and the construction of that
 may-test has moved to §3.3, where it is the second item of `lem:att_dict`, sharing its induction. Both
 normal-form displays of the old sketch are gone, and with them the `new y₁ … new yₙ`: fresh public
 constants do its work. The signal's two conditions are stated and justified where the constant is
@@ -579,7 +579,7 @@ characterisation inside `th:dec_access`, and the three reductions of `prop:sat_r
 with the size of what they build.
 
 **Two errors in the proof of `th:dec_sem_symb`(2)**, found by trying to formalise it, and now
-corrected in `these/specification.tex`. The thesis argues (*) — a positive configuration that
+corrected in `book/specification.tex`. The thesis argues (*) — a positive configuration that
 diverges does so without (test-2) — by a simulation `≼` that defers the test. Its first step,
 "`𝒥₁ ↑s` implies `𝒥₂ ↑s`", is false: with `Γ = [ded x]` and the constraint
 `x ≠ᴱ? diff[c₀,c₁]`, the two projections of `Γ` have the *same* solutions, while adding the
@@ -589,7 +589,7 @@ disequality stays in `𝒥₁`'s system for ever. The repair, now in the write-u
 divergence witness `θ` first and then rewrites the run: each (test-2) step becomes either
 nothing — the test stays pending — or (test-1) on the same test, and `θ` decides which.
 
-**Three further imprecisions of §3.5, also corrected in `these/specification.tex`.** The
+**Three further imprecisions of §3.5, also corrected in `book/specification.tex`.** The
 opening of §3.5.1 justifies strong termination by "chaque transition consomme au moins une
 instruction", which (next) does not: it consumes the phase change a (wait) prepared, and the
 measure that decreases is the one `SymbConfig.measure` formalises. The proof of `th:dec_sem_symb`(1)
