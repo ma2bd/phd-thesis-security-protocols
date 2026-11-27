@@ -1,9 +1,17 @@
 % The cover page is the record of the defence at the École Normale Supérieure de Cachan and
 % stays in French, so French typography is selected for it explicitly; `preambule.tex' selects
-% English again before the table of contents.
-\selectlanguage{french}
+% English again before the table of contents. Since the 2026 revision it is preceded by an
+% English front page saying what this edition is, and followed by a colophon naming the branch
+% and commit the PDF was built from (`build/version.tex', written by the Makefile).
+\InputIfFileExists{build/version.tex}{}{}
+\providecommand{\editionbranch}{unknown}
+\providecommand{\editioncommit}{unknown}
+\providecommand{\editiondate}{unknown}
+% Branch names may contain `_': typeset them verbatim.
+\newcommand{\editiontt}[1]{\texttt{\expandafter\detokenize\expandafter{#1}}}
 
 \ifbrouillon
+\selectlanguage{french}
 
 \begin{titlepage}
 \ \vfill
@@ -26,6 +34,33 @@
 
 \else
 
+% --- The front page of this edition (English) ---
+\selectlanguage{english}
+\begin{titlepage}
+\null\vfill
+\begin{center}
+{\huge\bfseries Sécurité des protocoles cryptographiques:\\[0.4em]
+  aspects logiques et calculatoires\par}
+\vspace{1.2em}
+{\Large\itshape Security of cryptographic protocols:\\
+  logical and computational aspects\par}
+\vfill
+{\Large Mathieu Baudet\par}
+\vfill
+{\large\bfseries Revised edition\par}
+\vspace{1em}
+\begin{minipage}{.82\textwidth}\centering
+  Thesis defended on 16 January 2007 at the École Normale Supérieure de Cachan,
+  set in English in 2026 and repaired against a Lean formalisation of chapters~2 to~4.
+  This is not the text as defended, which is deposited on TEL as \texttt{tel-00140916};
+  the note on page~\pageref{chap:edition} says what differs.
+\end{minipage}
+\vfill
+\end{center}
+\end{titlepage}
+
+% --- The cover of the defended text (French), reproduced as it was ---
+\selectlanguage{french}
 \begin{titlepage}
 \null\hfill\huge{\bfseries TH\`ESE} \hfill\null
 
@@ -100,11 +135,16 @@ INRIA Futurs, ENS Cachan, CNRS\\
 }
 \end{titlepage}
 
+% --- Colophon (English) ---
+\selectlanguage{english}
 \thispagestyle{empty}
-\vspace*{18cm}
-\begin{center}
-%\small
-Généré par \LaTeX{} le \today{}.
+\vspace*{\fill}
+\begin{center}\small
+The text as defended is deposited on TEL as \texttt{tel-00140916}:\\
+\url{https://theses.hal.science/tel-00140916}\\[0.8em]
+This edition was built from the \editiontt{\editionbranch} branch of\\
+\url{https://github.com/ma2bd/phd-thesis-security-protocols}\\
+at commit \editiontt{\editioncommit} (\editiondate).
 \end{center}
 \bigskip\bigskip
 

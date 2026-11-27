@@ -1,0 +1,88 @@
+% The note on this edition: what separates this text from the one defended in January 2007. It
+% is the only place in the thesis that speaks about the thesis; the body carries no erratum marks.
+%
+% Keep it current: a repair that changes a *statement* (a definition, a hypothesis, a conclusion,
+% a numbered result added or removed) gets a line below. A repair that changes only a proof is
+% recorded in the plan files of `lean/` and does not belong here.
+\selectlanguage{english}
+
+\chapter*{Note on this edition\markboth{Note on this edition}{Note on this edition}}
+\label{chap:edition}
+
+This document is a revised edition of the thesis defended on 16~January 2007 at the École
+Normale Supérieure de Cachan. It is not the text as defended. That text is deposited in the
+French thesis archive TEL under the identifier \texttt{tel-00140916}, at
+\url{https://theses.hal.science/tel-00140916}, and it remains the record of the defence. The
+cover reproduced on the preceding pages is that of the defended text; the French résumé and the
+acknowledgements that follow this note are kept as they were written.
+
+The edition differs from the defended text in two respects.
+
+\paragraph{Language.}
+The body of the thesis was set in English in October 2026. Chapters, sections, tables and
+examples keep their numbering, and so do the numbered results of chapters~2, 3, 5 and~6. In
+chapter~\ref{chap:procedure} three results were added to
+section~\ref{sec:terminaison}~--- lemmas~\ref{lem:term_raffine} and~\ref{lem:term_comp} and
+corollary~\ref{cor:taille_poly}~--- so the results after them are numbered differently from
+the defended text: proposition~\ref{prop:terminaison} was Proposition~4.55,
+proposition~\ref{prop:resume} was Proposition~4.56 and theorem~\ref{th:deduc_equiv_stc} was
+Theorem~4.57.
+
+\paragraph{Repairs.}
+Chapters~\ref{chap:preliminaires} to~\ref{chap:procedure}, that is the first part up to the
+decision procedure and its complexity bound, have been formalised in Lean~4 with Mathlib, in
+whole for chapters~\ref{chap:preliminaires} and~\ref{chap:procedure} and for the decidability
+results of chapter~\ref{chap:specification}, whose complexity statements are outside the
+formalisation's scope. The development, its manual and the sources of this text are kept
+together at \url{https://github.com/ma2bd/phd-thesis-security-protocols}. The manual lists, for
+each result of these chapters, the declaration that proves it and the places where the proved
+statement is weaker than the chapter's.
+
+Where the formalisation found a definition imprecise, a case missing, or a lemma not saying
+quite what its proof used, the text has been repaired in place, in the thesis' own voice and
+without erratum marks. Most repairs concern proofs and leave the statements unchanged. The
+following change what is claimed, and a reader of the defended text should know of them.
+\begin{itemize}
+\item \textbf{Chapter~\ref{chap:preliminaires}.} Definition~\ref{def:theorie_st} asks every
+  right-hand side of a subterm-convergent system to be a proper subterm of its left-hand side.
+  The defended text also admitted ground $\calR$-normal right-hand sides over public symbols;
+  the termination proof of section~\ref{sec:terminaison} does not go through for them as it
+  stands, and the class is narrowed instead. The discussion after the definition says what
+  falls outside the class as a consequence, and table~\ref{tab:ex_primitives1} encodes its
+  success tests with a test variable returned on success, in place of a success constant, so
+  that its theories stay in the class. Propositions~\ref{prop:syst_canoniques}
+  and~\ref{prop:presentation_theorie_st} carry the hypothesis that no two distinct rules have
+  left-hand sides that are variants of one another, which the chapter assumes without loss of
+  generality.
+\item \textbf{Chapter~\ref{chap:specification}.} Lemma~\ref{lem:compl_loc} states its second
+  conclusion as an implication on the open divergence, the transition form being false for the
+  rule (next). Lemma~\ref{lem:corr_loc} asks the image of the naming substitution to lie in
+  the attacker's knowledge. Lemma~\ref{lem:att_dict} states that the signal channel is public.
+  The characterisation inside theorem~\ref{th:dec_access} also allows the double term to sit
+  in an equation, which is the case the encoding of safety properties produces.
+  Proposition~\ref{prop:3sat} is stated as the two directions it has.
+  Example~\ref{ex:handshake_guessing} is strengthened to the full cipher theory of
+  example~\ref{ex:handshake}, and records the simplification it makes to
+  definition~\ref{def:att_dict}.
+\item \textbf{Chapter~\ref{chap:procedure}.} Proposition~\ref{prop:syst_resolus}(2) is stated
+  relative to the initial system, and proposition~\ref{prop:syst_equiv_sub}(6) in the direction
+  its use requires. A totally stratified recipe is one whose every variable has arity below its
+  maximal parameter, which admits the closed rules that {\bfseries Context-1} adds. In
+  definition~\ref{def:std_deriv}, the priority order is the stratification the proofs read~---
+  the pre-resolution rules above {\bfseries Discard}, {\bfseries Discard} above the main rules~--- without an
+  order inside each level; clause~(2) asks its stopping condition at the systems the proofs
+  consult; and clause~(3) names the rule that a {\bfseries Context-1} step adds, so that the environment
+  no longer carries a creation order. The set of secrets $\operatorname{Secr}$ reads its witness rule off
+  $\Phi$ rather than $\Phi^{\calN}$. Proposition~\ref{prop:terminaison} states the
+  finiteness of the derivations and an explicit count of the first-order nodes; the polynomial
+  bound on the size of reachable systems, which the defended text stated inside that
+  proposition, is corollary~\ref{cor:taille_poly}, proved by a count that the two added lemmas
+  carry.
+\end{itemize}
+Chapters~\ref{chap:introduction}, \ref{chap:cadre_justif} and~\ref{chap:applications_justif}
+and the conclusion are translated and otherwise unchanged.
+
+Every change to the text, with the finding that caused it and the Lean declarations that now
+back it, is recorded in the working notes of the repository, and the history of the repository
+begins with the defended text, up to the spelling of Kerckhoffs' name. The colophon on the
+verso of the cover names the branch and the commit this document was built from.

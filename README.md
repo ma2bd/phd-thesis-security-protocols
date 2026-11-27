@@ -31,16 +31,23 @@ and its NP bound. Nothing in it is `sorry`ed, and no declaration depends on an a
 
 ## This is not the text as defended
 
+The thesis as defended is deposited on TEL, the French thesis archive, as
+[tel-00140916](https://theses.hal.science/tel-00140916); that is the record of the defence. The
+history of this repository begins with that text: the first commit imports the 2009 Subversion
+working copy, whose 2008 build matches the deposit character for character, except for the spelling
+of Kerckhoffs' name. Everything since is the work described here.
+
 The text was set in English in October 2026; the cover page, the French résumé and the
 acknowledgements stay in French, as the record of the defence. More importantly, the
 formalisation found places in chapters 2–4 where a definition was imprecise, a case was missing or a
 lemma did not say quite what its proof used, and the text has been **repaired** where that happened,
-in the thesis' own voice and without erratum marks. Each repair is recorded, with the finding that
-caused it and the Lean declarations that now back it, in the working notes
+in the thesis' own voice and without erratum marks. The PDF opens with a *Note on this edition*
+([`book/edition.tex`](book/edition.tex)) listing the repairs that change a statement, and the verso
+of the cover names the branch and commit it was built from. Each repair is recorded, with the
+finding that caused it and the Lean declarations that now back it, in the working notes
 [`lean/PLAN-CH2.md`](lean/PLAN-CH2.md), [`lean/PLAN-CH3.md`](lean/PLAN-CH3.md) and
 [`lean/PLAN-CH4.md`](lean/PLAN-CH4.md); the last ends with a commit-by-commit ledger of the changes
-to chapter 4. The text before any of this is the first commit of the history, the import of the
-2009 Subversion working copy.
+to chapter 4.
 
 ## How the two halves are tied together
 
