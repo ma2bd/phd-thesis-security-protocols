@@ -19,7 +19,7 @@ indistinguishable to a polynomial-time attacker.
 
 | Directory | Contents |
 |---|---|
-| [`book/`](book/) | The LaTeX sources of the thesis. `make` builds `book/build/main.pdf`; the current build of `main` is **[`main.pdf` on the `pdf` branch](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf/main.pdf)**. |
+| [`book/`](book/) | The LaTeX sources of the thesis. `make` builds `book/build/main.pdf`; the current build of `main` is **[`main.pdf` on the `pdf-main` branch](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-main/main.pdf)**. |
 | [`lean/`](lean/) | A Lean 4 + Mathlib formalisation of chapters 2–4, and an executable decision procedure built on it. Its own [README](lean/README.md) explains how to build and run it. |
 
 The thesis has seven chapters: introduction; preliminaries on equational logic and rewriting;
@@ -71,9 +71,11 @@ then three more LaTeX passes. Everything lands in `book/build/`, which git ignor
 
 You do not need to build it to read it. The *Thesis PDF* workflow compiles the sources on every
 push that touches `book/`, fails if the final log still reports an undefined or unstable reference,
-and on `main` publishes the result as the single commit of the orphan branch
-[`pdf`](https://github.com/ma2bd/phd-thesis-security-protocols/tree/pdf), rewritten each time. So
-the PDF there is always the one built from the current `main`, and nothing else ever writes it.
+and publishes the result as the single commit of an orphan branch named after the source branch,
+rewritten each time: [`pdf-main`](https://github.com/ma2bd/phd-thesis-security-protocols/tree/pdf-main)
+for `main`, [`pdf-experiment`](https://github.com/ma2bd/phd-thesis-security-protocols/tree/pdf-experiment)
+for `experiment`. So the PDF on `pdf-main` is always the one built from the current `main`, each
+branch has its own, and nothing else ever writes them.
 
 ## Branches
 
