@@ -8,12 +8,27 @@ BUILD   := build
 LATEX   := latex -interaction=nonstopmode -halt-on-error -output-directory=$(BUILD)
 SOURCES := $(wildcard *.tex) macros.sty breakurl.sty main.bib
 
-.PHONY: all clean
+# The colophon on the verso of the cover names the branch and commit the PDF was built from.
+# `titre.tex' reads them from $(BUILD)/version.tex, rewritten on every run but only replaced when
+# it changes, so an unchanged tree does not trigger the four passes. CI sets GIT_BRANCH itself,
+# since a pull-request checkout is detached.
+GIT_BRANCH ?= $(shell git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
+GIT_COMMIT ?= $(shell git describe --always --dirty 2>/dev/null || echo unknown)
+GIT_DATE   ?= $(shell git log -1 --format=%cs 2>/dev/null || echo unknown)
+
+.PHONY: all clean FORCE
 
 all: $(BUILD)/main.pdf
 
-$(BUILD)/main.dvi: $(SOURCES)
+$(BUILD)/version.tex: FORCE
 	mkdir -p $(BUILD)
+	printf '\\def\\editionbranch{%s}\n\\def\\editioncommit{%s}\n\\def\\editiondate{%s}\n' \
+	  '$(GIT_BRANCH)' '$(GIT_COMMIT)' '$(GIT_DATE)' > $@.tmp
+	if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+
+FORCE:
+
+$(BUILD)/main.dvi: $(SOURCES) $(BUILD)/version.tex
 	$(LATEX) main.tex
 	cd $(BUILD) && BIBINPUTS=..: bibtex main
 	$(LATEX) main.tex

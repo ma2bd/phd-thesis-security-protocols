@@ -45,6 +45,10 @@ jobs:
             texlive-fonts-recommended lmodern texlive-lang-french ghostscript poppler-utils
 
       - name: Build the thesis
+        # The colophon names the source branch; a pull-request checkout is detached, so the
+        # Makefile cannot read it from git.
+        env:
+          GIT_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: make -C book
 
       # `make` exiting 0 is not enough: LaTeX in nonstop mode leaves undefined references and
