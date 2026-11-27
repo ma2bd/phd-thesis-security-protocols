@@ -1,6 +1,7 @@
 # Sécurité des protocoles cryptographiques : aspects logiques et calculatoires
 
 [![Lean Action CI](https://github.com/ma2bd/phd-thesis-security-protocols/actions/workflows/lean_action_ci.yml/badge.svg)](https://github.com/ma2bd/phd-thesis-security-protocols/actions/workflows/lean_action_ci.yml)
+[![Thesis PDF](https://github.com/ma2bd/phd-thesis-security-protocols/actions/workflows/thesis_pdf.yml/badge.svg)](https://github.com/ma2bd/phd-thesis-security-protocols/actions/workflows/thesis_pdf.yml)
 
 Mathieu Baudet's PhD thesis, *Security of cryptographic protocols: logical and computational
 aspects*, defended on 16 January 2007 at the École Normale Supérieure de Cachan — together with a
@@ -18,7 +19,7 @@ indistinguishable to a polynomial-time attacker.
 
 | Directory | Contents |
 |---|---|
-| [`book/`](book/) | The LaTeX sources of the thesis. `make` builds `book/build/main.pdf`. |
+| [`book/`](book/) | The LaTeX sources of the thesis. `make` builds `book/build/main.pdf`; the current build of `main` is **[`main.pdf` on the `pdf` branch](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf/main.pdf)**. |
 | [`lean/`](lean/) | A Lean 4 + Mathlib formalisation of chapters 2–4, and an executable decision procedure built on it. Its own [README](lean/README.md) explains how to build and run it. |
 
 The thesis has seven chapters: introduction; preliminaries on equational logic and rewriting;
@@ -67,6 +68,12 @@ This needs a TeX Live with `latex`, `bibtex`, `dvips` and `ps2pdf`, and the PSTr
 hyperref, fancybox and framed packages among the usual ones (`breakurl.sty` is bundled). PSTricks is
 why the route is DVI, `dvips` and `ps2pdf` rather than pdfLaTeX; the Makefile runs LaTeX, BibTeX,
 then three more LaTeX passes. Everything lands in `book/build/`, which git ignores.
+
+You do not need to build it to read it. The *Thesis PDF* workflow compiles the sources on every
+push that touches `book/`, fails if the final log still reports an undefined or unstable reference,
+and on `main` publishes the result as the single commit of the orphan branch
+[`pdf`](https://github.com/ma2bd/phd-thesis-security-protocols/tree/pdf), rewritten each time. So
+the PDF there is always the one built from the current `main`, and nothing else ever writes it.
 
 ## Branches
 
