@@ -1,5 +1,6 @@
 import VersoManual
-import Procedure.Segments
+import Procedure.PreSweep
+import Compute.PreSweep
 import Compute.Strip
 
 open Verso.Genre Manual
@@ -13,7 +14,7 @@ build would not otherwise check them. This list is the check: the double-backquo
 name at elaboration time, so renaming any of them fails this file.
 -/
 private def notationGuard : List Lean.Name :=
-  [``XSystem, ``XItem, ``XSeg, ``XSeg.flatten,
+  [``XSystem, ``XItem, ``xDedVars, ``XPendInv, ``findPending, ``pendSat,
    ``XItem.pub, ``XItem.know, ``XItem.ded, ``XItem.eq, ``XItem.neq,
    ``XItem.eqn, ``XItem.norm, ``XItem.solFo, ``XItem.solSo,
    ``xPars, ``xDed, ``xDedList, ``xEqns, ``xNormVals, ``xNps,
@@ -32,8 +33,7 @@ is one, the projection that collects it.
 
 : `Σ` — a constraint system
 
-  `XSystem`, which is `List XItem`. With the procedure's position in it, `XSeg`, whose
-  `XSeg.flatten` is the system again.
+  `XSystem`, which is `List XItem`.
 
 : `wₖ` — the frame publishes a parameter
 
@@ -47,8 +47,8 @@ is one, the projection that collects it.
 
 : `X ▷? t` — a deduction constraint: the attacker must build `t`
 
-  `XItem.ded`. Its second-order variables are `xDed` as a set and `xDedList` in
-  order. The thesis' `𝒞` is the constraints of the sequence.
+  `XItem.ded`. Its second-order variables are `xDed` as a set, `xDedList` in order,
+  and `xDedVars` as a `Finset`. The thesis' `𝒞` is the constraints of the sequence.
 
 : `u =ᴱ? v` and `u ≠ᴱ? v` — side conditions on first-order terms
 
@@ -78,9 +78,11 @@ is one, the projection that collects it.
   `XSatBy`, and `XSatisfiable` for the existence of one. A value is an `XVal` and
   what a rule states of one is an `XFact`.
 
-: `seen │ fresh │ todo` — the three segments
+: `(Σ, P)` — pending-set pre-resolution state
 
-  The fields of `XSeg`. The item in hand is the head of `fresh`; see _The item in hand_.
+  A system `XSystem` paired with a pending set `P : Finset (Sigma α)` satisfying `XPendInv`.
+  `findPending` picks the leftmost pending constraint and `pendSat` runs the sweep to saturation;
+  see _Pending-set pre-resolution_.
 
 Two conventions that are not glyphs. A name beginning `x` is the extended-system counterpart of a
 chapter-3 notion (`xDed` against the frame's own), and a capitalised name is a `Prop` or a `Set`

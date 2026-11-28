@@ -99,6 +99,63 @@ theorem preCovSpec_trivial [Nonempty ι] [Subsingleton ι] (Γ : XSystem S α ι
   imitate _ _ _ _ := trivial
   coalesce _ _ := trivial
 
+/-- **Position-scoped coverage for a single application constraint**: the three clauses
+`exists_pre_step_of_app` actually consumes, read at one fixed split `Γ₁ ++ ded X (f ts) :: Γ₂`.
+`PreCovSpec.atApp` projects the global bundle onto any split, while the pending-set sweep
+(`Procedure/PreSweep.lean`) supplies it at the leftmost pending constraint only. -/
+structure PreCovAt (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (X : α τ) {f : S.Op}
+    (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (lvv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop)
+    (Cov : XSystem S α ι → XSystem S α ι → Prop) : Prop where
+  /-- The unifier `Project` records, with what the caller asks of it. -/
+  unifier : ∀ {υ : S.Srt} {t t₀ : Val S α ι υ}, Val.isubst lvv t = Val.isubst lvv t₀ →
+    ∃ (μ : Subst S α α) (xs : List (Sigma α)), QP t t₀ μ xs ∧
+      Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
+      compFo μ lvv = lvv ∧ ∀ i : ι, Mgu μ [(⟨υ, t i, t₀ i⟩ : Rule S α)]
+  /-- `Project`'s step at this split is covered. -/
+  project : ∀ {t : Val S α ι τ} {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)},
+    QP t (fun j => Term.app f hf fun i => ts i j) μ xs →
+    XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t →
+    XRecipeOpen Γ₁ M → (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → Val.vars t ⊆ xCovered Γ₁ →
+    (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) →
+    (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) →
+    (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) →
+    (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) →
+    FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
+    Cov (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ)
+  /-- `Imitate`'s step at this split is covered. -/
+  imitate : ∀ {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}, Kinds.Pub f →
+    (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) →
+    (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) →
+    Cov (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+
+/-- Projecting the global coverage bundle onto one split. -/
+theorem PreCovSpec.atApp {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {lvv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : PreCovSpec Γ lvv QP Cov)
+    (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :
+    PreCovAt Γ₁ Γ₂ X hf ts lvv QP Cov where
+  unifier := hspec.unifier
+  project hQ hrule hleg hXM hcovt hsupp himgdom hintro himgsol hμ :=
+    hdec ▸ hspec.project hdec ⟨f, hf, ts, rfl⟩ hQ (hdec ▸ hrule) hleg hXM hcovt hsupp himgdom
+      (hdec ▸ hintro) (hdec ▸ himgsol) hμ
+  imitate hpub hXs hXsnd :=
+    hdec ▸ hspec.imitate hdec hpub (hdec ▸ hXs) hXsnd
+
 end Spec
 
 section Pieces
@@ -636,8 +693,9 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
       ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
         Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsAway Γ k exc) N w)
     (hsat : XSatBy E R false rc lv Γ)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hcov : Cov Γ (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
@@ -685,7 +743,7 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
     (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
   have hrstar := hrstar₀
   have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
-  refine ⟨_, rc', hstep, hspec.coalesce rfl hne, hrc', hsat', hmeas,
+  refine ⟨_, rc', hstep, hcov, hrc', hsat', hmeas,
     MultiLe.of_le tMulti_le_coalesce, ?_, ?_,
     ⟨Term.idSubst, ?_, compFo_id lv⟩, hlink, xSubstSo (oneSubst X₂ (Term.var X₁)) Ψ,
     eSubst (oneSubst X₂ (Term.var X₁)) exc, ⟨isEqn_substSo heqn.isEqn, ?_, ?_⟩,
@@ -777,7 +835,8 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       Val.isubst lv w = Val.isubst lv (fun j => Term.app f hf fun i => ts i j) ∧
       XDed (xFactsAway Γ k exc) N w)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : PreCovAt Γ₁ Γ₂ X hf ts lv QP Cov) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
@@ -827,7 +886,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
     refine ⟨_, rc, hstep,
-      hspec.project rfl ⟨f, hf, ts, rfl⟩ hQ hrule hleg hXM hcovt hsupp himg hfresh
+      hspec.project hQ hrule hleg hXM hcovt hsupp himg hfresh
         (fun p hp q hq => (himgsol p hp q hq).2) hμ,
       ?_, hsat', hmeas, MultiLe.of_le (tMulti_le_project hlv), ?_, ?_,
       ⟨μ, xNps_project hunif hsupp hxs, hlv, fun _ _ hsingle hone hΦ =>
@@ -918,7 +977,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
     have hXd : (⟨τ, X⟩ : Sigma α)
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
-    refine ⟨_, rc₁, hstep, hspec.imitate rfl hpub hXs hXsnd, ?_, hsat', ?_, tMulti_le_imitate,
+    refine ⟨_, rc₁, hstep, hspec.imitate hpub hXs hXsnd, ?_, hsat', ?_, tMulti_le_imitate,
       ?_, ?_,
       ⟨Term.idSubst, ?_, compFo_id lv,
         fun _ _ hsingle hone _ => xNps_strict_imitate rfl hwf hsingle hone⟩,
@@ -1037,7 +1096,8 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι}
         Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsAway Γ k exc) N w)
     (hres : ¬ XPreResolved Γ)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : PreCovSpec Γ lv QP Cov) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
@@ -1056,7 +1116,7 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι}
   · -- a constraint asking for an application, whose own derivation decides the rule
     obtain ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids, hvals, hlink, hΨ'⟩ :=
       exists_pre_step_of_app i₀ hdec hwf hstrat hbut haway hrc hsat hsep hwfrc havoid heqn
-        (hdedF τ X _ (mem_ded_of_dec hdec) (nps_of_dec i₀ hdec)) hspec
+        (hdedF τ X _ (mem_ded_of_dec hdec) (nps_of_dec i₀ hdec)) (hspec.atApp hdec)
     exact ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids,
       ⟨hvals.imp fun μ h => ⟨h.1, h.2.1⟩, hlink, hΨ'⟩⟩
   · have hPt : P ⟨τ, Val.isubst lv t⟩ := by
@@ -1067,7 +1127,7 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι}
         exact List.mem_append_right _
           (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
     exact exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc hbut haway heqn hwfrc
-      havoid hPclosed hempty hPt hdedF hsat hspec
+      havoid hPclosed hempty hPt hdedF hsat (hspec.coalesce hdec hne)
 
 /-- **The first pre-resolution step of the phase a `Relate` step opens.** `Relate` leaves exactly
 one value not pre-resolved and exactly one constraint asking for it, so `Coalesce` — the one rule
@@ -1091,7 +1151,8 @@ theorem exists_pre_step_of_single (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ
       ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
     (hres : ¬ XPreResolved Γ)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : PreCovSpec Γ lv QP Cov) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
@@ -1112,7 +1173,7 @@ theorem exists_pre_step_of_single (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ
       exists_pre_step_of_app i₀ (exc := none) hdec hwf hstrat htot.but (by simp [XAwayOk]) hrc
         hsat hsep hwfrc havoid heqn
         (exists_xDed_restricted htot hrc hsat hwfrc hit
-          (harity ⟨τ, X⟩ (mem_xVnps.mpr ⟨_, hit, Or.inl hnps⟩))) hspec
+          (harity ⟨τ, X⟩ (mem_xVnps.mpr ⟨_, hit, Or.inl hnps⟩))) (hspec.atApp hdec)
     obtain ⟨hle, hr⟩ := hmeas rfl
     obtain rfl : exc' = none := hnone' rfl
     refine ⟨Δ, rc', hstep, hcov, hrc', hsat', hle, hr, ht, hlevels, havoids, fun q hq => ?_,
@@ -1773,7 +1834,8 @@ theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : 
     (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b)
     (hres : ¬ XPreResolved Γ)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : PreCovSpec Γ lv QP Cov) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧
       XPhaseOkBut Δ rc' ∧
       RcOk rc' Δ ∧ XSatBy E R false rc' lv Δ ∧ XPreRun P k Δ rc' lv b ∧

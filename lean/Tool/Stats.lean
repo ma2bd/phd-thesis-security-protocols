@@ -8,7 +8,7 @@ question `PLAN-CH4.md`'s finding 120 leaves open: whether the first-order dag si
 systems a standard derivation reaches stays polynomial in the input (§4.6's size bound). The
 mode walks the **decision's** tree level by level — the systems reached by exactly `k` phases, a
 phase being a main step at a pre-resolved system saturated by `Discard`, the pre-resolution rules to
-saturation (`preSat`), the stopping condition (`subsumesTest`, and clause (3)'s `policyPrune` after
+saturation (`pendSat`), the stopping condition (`subsumesTest`, and clause (3)'s `policyPrune` after
 `Context-1`), and `Discard` run to saturation — which is the thesis' standard derivation: its
 priority order puts `Discard` above every main rule (procedure.tex:1921–1933), so a main rule fires
 only where no `Discard` applies, and the bounded search of `Compute/Search.lean`, which lets a
@@ -113,9 +113,9 @@ pruning — their `Discard` runs taken to saturation. -/
 def nextLevel (R₀ : List (Rule sig var)) (Γ : XSystem sig var Unit) : List (XSystem sig var Unit) :=
   if phaseStart Γ then
     ((mainSteps₄ R₀ Γ).flatMap fun Θ =>
-      (preSat Θ).flatMap fun Δ => if subsumesTest Γ Δ then [] else saturate Δ) ++
+      (pendSat Θ).flatMap fun Δ => if subsumesTest Γ Δ then [] else saturate Δ) ++
     ((stepContext₁Data R₀ Γ).flatMap fun c =>
-      (preSat c.2.2).flatMap fun Δ =>
+      (pendSat c.2.2).flatMap fun Δ =>
         if subsumesTest Γ Δ || policyPrune Γ (xFrameList c.1).length Δ then []
         else saturateAt (xFrameList c.1).length Δ)
   else []

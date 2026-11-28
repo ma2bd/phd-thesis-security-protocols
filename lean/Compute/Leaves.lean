@@ -235,9 +235,9 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 leave that `z` has not — the recorded equation among them. -/
 def prunedExtras (R₀ : RuleList S α) (z : XSystem S α ι) : XSystem S α ι :=
   ((mainSteps₄ R₀ z).flatMap fun Θ =>
-    (preSat Θ).flatMap fun Δ₁ => if subNTest z Δ₁ then eqnsNotIn Δ₁ z else []) ++
+    (pendSat Θ).flatMap fun Δ₁ => if subNTest z Δ₁ then eqnsNotIn Δ₁ z else []) ++
   (stepContext₁Data R₀ z).flatMap fun x =>
-    (preSat x.2.2).flatMap fun Δ₁ =>
+    (pendSat x.2.2).flatMap fun Δ₁ =>
       (if subNTest z Δ₁ then eqnsNotIn Δ₁ z else []) ++
       match policyCut (xFrameList x.1).length Δ₁ with
       | some (Λ₁, jt, Λ₂) =>
@@ -246,14 +246,14 @@ def prunedExtras (R₀ : RuleList S α) (z : XSystem S α ι) : XSystem S α ι 
       | none => []
 
 theorem mem_prunedExtras_of_pruned₄ {R₀ : RuleList S α} {z Θ Δ₁ : XSystem S α ι}
-    (hΘ : Θ ∈ mainSteps₄ R₀ z) (hΔ : Δ₁ ∈ preSat Θ) (hsub : subNTest z Δ₁ = true)
+    (hΘ : Θ ∈ mainSteps₄ R₀ z) (hΔ : Δ₁ ∈ pendSat Θ) (hsub : subNTest z Δ₁ = true)
     {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₁ z) : e ∈ prunedExtras R₀ z := by
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨Θ, hΘ, List.mem_flatMap.mpr ⟨Δ₁, hΔ, ?_⟩⟩)
   simp only [hsub, ↓reduceIte]
   exact he
 
 theorem mem_prunedExtras_of_pruned₁ {R₀ : RuleList S α} {z c₁ Θ Δ₁ : XSystem S α ι}
-    {it : XItem S α ι} (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ preSat Θ)
+    {it : XItem S α ι} (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ pendSat Θ)
     (hsub : subNTest z Δ₁ = true) {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₁ z) :
     e ∈ prunedExtras R₀ z := by
   refine List.mem_append_right _ (List.mem_flatMap.mpr
@@ -263,7 +263,7 @@ theorem mem_prunedExtras_of_pruned₁ {R₀ : RuleList S α} {z c₁ Θ Δ₁ : 
 
 theorem mem_prunedExtras_of_cut {R₀ : RuleList S α}
     {z c₁ Θ Δ₁ Λ₁ Λ₂ Δ₂ : XSystem S α ι} {it jt : XItem S α ι}
-    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ preSat Θ)
+    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ pendSat Θ)
     (hpc : policyCut (xFrameList c₁).length Δ₁ = some (Λ₁, jt, Λ₂))
     (hsub : subNTest z (Λ₁ ++ Λ₂) = true) (hΔ₂ : Δ₂ ∈ discardAt Λ₁ jt Λ₂) {e : XItem S α ι}
     (he : e ∈ eqnsNotIn Δ₂ z) : e ∈ prunedExtras R₀ z := by
@@ -341,11 +341,11 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 
 theorem measT_lt_of_mainSteps₄N (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
     (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hknow : xKnowSize Θ ≤ xKnowSize Γ)
-    (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subNTest Γ Δ = false) :
+    (hΔ : Δ ∈ pendSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subNTest Γ Δ = false) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
-  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
   refine measT_lt_of_phase_testedΔ_renClosureInj default D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
     (hΓ.ok.mainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ)))
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_mainSteps₄ hΘ) hΔ hΔ') hphase hresΔ
@@ -355,14 +355,14 @@ theorem measT_lt_of_mainSteps₄N (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem 
 
 theorem measT_lt_of_context₁DataN (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι}
     {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ)
-    (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
+    (hΔ : Δ ∈ pendSat Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
     (hstop : subNTest Γ Δ = false)
     (hpol : policyPruneN Γ (xFrameList c₁).length Δ = false) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
-  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
       (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hprem.hr
   have hdisc := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
@@ -419,21 +419,27 @@ theorem oldOrMinted_trans {Γ Θ Δ : XSystem S α ι} (h₁ : ∀ p ∈ xVars �
     (h₂ : ∀ p ∈ xVars Δ, OldOrMinted Θ p) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := fun p hp =>
   (h₂ p hp).elim (fun h => h₁ p h) fun h => Or.inr h
 
-theorem preSat_names : ∀ {Θ Δ : XSystem S α ι}, Δ ∈ preSat Θ →
-    ∀ p ∈ xVars Δ, OldOrMinted Θ p := by
-  intro Θ
-  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat Θ →
-    ∀ p ∈ xVars Δ, OldOrMinted Θ p) ?_ Θ
-  intro Θ ih Δ h
-  rw [preSat, List.mem_append, List.mem_flatMap] at h
-  rcases h with h | ⟨x, -, h⟩
-  · split at h
-    case isTrue =>
-      rw [List.mem_singleton] at h
-      subst h
-      exact fun p hp => Or.inl hp
-    case isFalse => exact absurd h (by simp)
-  · exact oldOrMinted_trans (preSteps_names x.2) (ih x h)
+theorem pendSatGo_names : ∀ {Θ Δ : XSystem S α ι} {P : Finset (Sigma α)},
+    Δ ∈ pendSatGo Θ P → ∀ p ∈ xVars Δ, OldOrMinted Θ p := by
+  intro Θ Δ P h
+  induction Θ, P using pendSatGo.induct with
+  | case1 Θ P hfp hpre =>
+    rw [pendSatGo] at h
+    simp only [hfp, hpre, ↓reduceIte, List.mem_singleton] at h; subst h
+    exact fun p hp => Or.inl hp
+  | case2 Θ P hfp hpre =>
+    rw [pendSatGo] at h; simp [hfp, hpre] at h
+  | case3 Θ P hfp hdrop ih =>
+    rw [pendSatGo] at h; simp only [hfp, hdrop, ↓reduceIte, ↓reduceDIte] at h
+    exact ih h
+  | case4 Θ P hfp hdrop ih =>
+    rw [pendSatGo] at h; simp only [hfp, hdrop, ↓reduceIte] at h
+    obtain ⟨x, -, hx⟩ := List.mem_flatMap.mp h
+    exact oldOrMinted_trans (pendStepsAt_names x.2) (ih x hx)
+
+theorem pendSat_names {Θ Δ : XSystem S α ι} (h : Δ ∈ pendSat Θ) :
+    ∀ p ∈ xVars Δ, OldOrMinted Θ p :=
+  pendSatGo_names h
 
 omit [Fresh S α] [Nonempty ι] in
 theorem discardAt_names {Λ₁ Λ₂ Δ : XSystem S α ι} {jt : XItem S α ι}
@@ -484,17 +490,17 @@ theorem exists_twin_of_mem_prunedExtras {z : XSystem S α ι} (hinv : SearchInv 
     by_cases hsub : subNTest z Δ₁ = true
     · simp only [hsub, ↓reduceIte] at he
       have hΘm := mem_mainSteps_of_mainSteps₄ hΘ
-      obtain ⟨hrun, hres⟩ := preSat_sound hΔ₁
+      obtain ⟨hrun, hres⟩ := pendSat_sound hΔ₁
       exact ⟨Δ₁, .phase (.refl z) hinv.pre (mainSteps_sound hΘm) hrun hres (.refl Δ₁),
         subNTest_iff.mp hsub, (mem_eqnsNotIn_iff.mp he).1,
-        oldOrMinted_trans (mainSteps_names hΘm) (preSat_names hΔ₁)⟩
+        oldOrMinted_trans (mainSteps_names hΘm) (pendSat_names hΔ₁)⟩
     · simp only [hsub] at he
       exact absurd he List.not_mem_nil
   · obtain ⟨⟨c₁, it, Θ⟩, hΘ, he⟩ := List.mem_flatMap.mp he
     obtain ⟨Δ₁, hΔ₁, he⟩ := List.mem_flatMap.mp he
     have hΘm := mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)
-    obtain ⟨hrun, hres⟩ := preSat_sound hΔ₁
-    have hnames := oldOrMinted_trans (mainSteps_names hΘm) (preSat_names hΔ₁)
+    obtain ⟨hrun, hres⟩ := pendSat_sound hΔ₁
+    have hnames := oldOrMinted_trans (mainSteps_names hΘm) (pendSat_names hΔ₁)
     simp only at he
     rcases List.mem_append.mp he with he | he
     · by_cases hsub : subNTest z Δ₁ = true
@@ -536,7 +542,7 @@ theorem pendOk_prunedExtras_of_inv {z : XSystem S α ι} (hinv : SearchInv R₀ 
     · simp only [hsub, ↓reduceIte] at he
       have hwf : XSysWF Δ₁ :=
         ((hinv.ok.mainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ'))).preStar
-          (preSat_sound hΔ₁).1).wf
+          (pendSat_sound hΔ₁).1).wf
       exact pendOk_of_pruned hwf (subNTest_iff.mp hsub) he
     · simp only [hsub] at he
       exact absurd he List.not_mem_nil
@@ -544,7 +550,7 @@ theorem pendOk_prunedExtras_of_inv {z : XSystem S α ι} (hinv : SearchInv R₀ 
     obtain ⟨Δ₁, hΔ₁, he⟩ := List.mem_flatMap.mp he
     have hwf : XSysWF Δ₁ :=
       ((hinv.ok.mainStep (mainSteps_sound (mem_mainSteps_of_context₁
-        (mem_stepContext₁_of_data hΘ')))).preStar (preSat_sound hΔ₁).1).wf
+        (mem_stepContext₁_of_data hΘ')))).preStar (pendSat_sound hΔ₁).1).wf
     simp only at he
     rcases List.mem_append.mp he with he | he
     · by_cases hsub : subNTest z Δ₁ = true
@@ -921,13 +927,13 @@ def leavesFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
     (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E hsubE Γ) :
     Leaves E R₀ hsubE Γ P :=
   depFlatMap (mainSteps₄ R₀ Γ) fun x =>
-    depFlatMap (preSat x.1) fun y =>
+    depFlatMap (pendSat x.1) fun y =>
       if hsub : subNTest Γ y.1 = true then []
       else
         depFlatMap (discardTree R₀ P y.1) fun z =>
           have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1 := mainSteps_sound hΘ
-          have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
+          have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := pendSat_sound y.2
           have hz : z.1.1 ∈ discardAll y.1 := mem_discardAll_of_mem_discardTree z.2
           have hall : ∀ z' ∈ discardAll y.1, SearchInv R₀ F z' := fun _ hz' =>
             hΓ.phase D hΘ y.2 hz'
@@ -949,7 +955,7 @@ def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R
     (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E hsubE Γ) :
     Leaves E R₀ hsubE Γ P :=
   depFlatMap (stepContext₁Data R₀ Γ) fun x =>
-    depFlatMap (preSat x.1.2.2) fun y =>
+    depFlatMap (pendSat x.1.2.2) fun y =>
       if hsub : subNTest Γ y.1 = true then []
       else if hpol : policyPruneN Γ (xFrameList x.1.1).length y.1 = true then []
       else
@@ -957,7 +963,7 @@ def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R
           have hΘ : x.1.2.2 ∈ mainSteps R₀ Γ :=
             mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1.2.2 := mainSteps_sound hΘ
-          have hrun : XPreStar x.1.2.2 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
+          have hrun : XPreStar x.1.2.2 y.1 ∧ XPreResolved y.1 := pendSat_sound y.2
           have hzp : z.1.1 ∈ policyAll (xFrameList x.1.1).length y.1 :=
             mem_policyAll_of_mem_policyTree z.2
           have hz : z.1.1 ∈ discardAll y.1 := mem_discardAll_of_policyAll hzp
@@ -1016,13 +1022,13 @@ def findFour? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀
     (test : XSystem S α ι → XSystem S α ι → Bool) (rec : RecF D E hsubE Γ) :
     Option {x // LeafGood E R₀ hsubE Γ P x} :=
   depFindSome? (mainSteps₄ R₀ Γ) fun x =>
-    depFindSome? (preSat x.1) fun y =>
+    depFindSome? (pendSat x.1) fun y =>
       if hsub : subNTest Γ y.1 = true then none
       else
         depFindSome? (discardTree R₀ P y.1) fun z =>
           have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1 := mainSteps_sound hΘ
-          have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
+          have hrun : XPreStar x.1 y.1 ∧ XPreResolved y.1 := pendSat_sound y.2
           have hz : z.1.1 ∈ discardAll y.1 := mem_discardAll_of_mem_discardTree z.2
           have hall : ∀ z' ∈ discardAll y.1, SearchInv R₀ F z' := fun _ hz' =>
             hΓ.phase D hΘ y.2 hz'
@@ -1046,7 +1052,7 @@ def findCtx₁? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
     (test : XSystem S α ι → XSystem S α ι → Bool) (rec : RecF D E hsubE Γ) :
     Option {x // LeafGood E R₀ hsubE Γ P x} :=
   depFindSome? (stepContext₁Data R₀ Γ) fun x =>
-    depFindSome? (preSat x.1.2.2) fun y =>
+    depFindSome? (pendSat x.1.2.2) fun y =>
       if hsub : subNTest Γ y.1 = true then none
       else if hpol : policyPruneN Γ (xFrameList x.1.1).length y.1 = true then none
       else
@@ -1054,7 +1060,7 @@ def findCtx₁? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
           have hΘ : x.1.2.2 ∈ mainSteps R₀ Γ :=
             mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ x.1.2.2 := mainSteps_sound hΘ
-          have hrun : XPreStar x.1.2.2 y.1 ∧ XPreResolved y.1 := preSat_sound y.2
+          have hrun : XPreStar x.1.2.2 y.1 ∧ XPreResolved y.1 := pendSat_sound y.2
           have hzp : z.1.1 ∈ policyAll (xFrameList x.1.1).length y.1 :=
             mem_policyAll_of_mem_policyTree z.2
           have hz : z.1.1 ∈ discardAll y.1 := mem_discardAll_of_policyAll hzp

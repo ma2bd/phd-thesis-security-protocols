@@ -1,5 +1,6 @@
 import Compute.Steps
 import Compute.Search
+import Compute.PreSweep
 import Procedure.TermPrinc
 import Procedure.Resume
 
@@ -342,6 +343,21 @@ theorem preReach_complete :
     obtain ⟨Θ', hΘ', hΘ⟩ := hcov ∅ (Set.empty_subset _) Δ' hΔ
     exact ⟨n + 1, Θ', mem_preReach_succ n hmem hΘ', hΘ⟩
 
+/-- **Every pending-set sweep run is an enumerated pre-resolution run** (`pendStepsAt ⊆ preSteps`).
+-/
+theorem XPendEnum.toPreEnum [Subsingleton ι] {Γ Λ : XSystem S α ι} {P : Finset (Sigma α)}
+    (h : XPendEnum Γ P Λ) : XPreEnum Γ Λ := by
+  induction h with
+  | done => exact XPreEnum.refl _
+  | drop _ _ _ ih => exact ih
+  | head hstep hcov _ ih =>
+    refine XPreEnum.head hstep ?_ ih
+    intro V hV Γ' hren
+    obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
+    obtain ⟨Δ', ρ', σ', hΔ', hinv', hagree, rfl⟩ := hcov ρ σ hinv
+    exact ⟨xRen ρ' _, pendStepsAt_subset_preSteps hΔ',
+      ⟨ρ', σ', hinv', fun p hp => by rw [hagree p (hV hp), hfix p hp], rfl⟩⟩
+
 end PreRun
 
 /-! ## The phase, and the derivation
@@ -406,12 +422,12 @@ inductive XStdEnum (E : Rules S α) (R₀ : RuleList S α) :
   | /-- The opening run of `Discard` steps. -/
     start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdEnum E R₀ Γ Λ
   | /-- One phase of one of the four rules that add no environment rule, at a system a phase is due
-    at (`XOpen`: pre-resolved, not resolved), whose main step and whose pre-resolution steps the
-    enumerators make. -/
+    at (`XOpen`: pre-resolved, not resolved), whose main step and whose pending-set pre-resolution
+    sweep the enumerators make. -/
     phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdEnum E R₀ Γ Δ)
       (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
       (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCovered₄ R₀ Δ Θ)
-      (hrun : XPreEnum Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) :
+      (hrun : XPendEnum Θ (xDedVars Θ) Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) :
       XStdEnum E R₀ Γ Λ
   | /-- One `Context-1` phase: the step covered with its cut, and the `Discard` run respecting
     clause (3) at that cut. -/
@@ -419,7 +435,7 @@ inductive XStdEnum (E : Rules S α) (R₀ : RuleList S α) :
       (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
       (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCovered₁ R₀ k Δ Θ)
       (howed : XCtxOwed₁ R₀.toRules k Δ Θ)
-      (hrun : XPreEnum Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XPolicyRun k Λ₁ Λ) :
+      (hrun : XPendEnum Θ (xDedVars Θ) Λ₁) (hres : XPreResolved Λ₁) (hdisc : XPolicyRun k Λ₁ Λ) :
       XStdEnum E R₀ Γ Λ
 
 /-- **And it is a standard derivation.** -/
@@ -1995,7 +2011,7 @@ theorem stdReach_complete {E : Rules S α} {R₀ : RuleList S α} :
     intro Γ' hren
     obtain ⟨depth₀, phases₀, Δ', hmemΔ, hΔ⟩ := ih hren
     obtain ⟨depth₁, Λ', hmemΛ, hΛ⟩ :=
-      phaseReach_complete hpres.pre hcovm.toCovered hrun hres hdisc hΔ
+      phaseReach_complete hpres.pre hcovm.toCovered hrun.toPreEnum hres hdisc hΔ
     refine ⟨max depth₀ depth₁, phases₀ + 1, Λ', ?_, hΛ⟩
     rw [stdReach]
     refine List.mem_flatMap.mpr
@@ -2005,7 +2021,7 @@ theorem stdReach_complete {E : Rules S α} {R₀ : RuleList S α} :
     intro Γ' hren
     obtain ⟨depth₀, phases₀, Δ', hmemΔ, hΔ⟩ := ih hren
     obtain ⟨depth₁, Λ', hmemΛ, hΛ⟩ :=
-      phaseReach_complete hpres.pre hcovm.toCovered hrun hres hdisc.toStar hΔ
+      phaseReach_complete hpres.pre hcovm.toCovered hrun.toPreEnum hres hdisc.toStar hΔ
     refine ⟨max depth₀ depth₁, phases₀ + 1, Λ', ?_, hΛ⟩
     rw [stdReach]
     refine List.mem_flatMap.mpr

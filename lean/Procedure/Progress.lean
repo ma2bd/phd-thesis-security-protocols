@@ -1,5 +1,5 @@
 import Procedure.ContextStep
-import Procedure.PrePhase
+import Procedure.PreSweep
 import Procedure.RuleFresh
 
 /-!
@@ -320,14 +320,14 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 /-- **What a phase of a standard derivation reports, and what reporting it buys.** -/
 structure XStdSpec (E R : Rules S α)
     (QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop)
-    (PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop) : Prop where
-  /-- An empty run of the pre-resolution rules is reported. -/
-  preRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ
-  /-- And a covered step prepended to a reported run gives one. -/
-  preHead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → PCov Θ Δ → PRun Δ Λ → PRun Θ Λ
-  /-- What each pre-resolution rule reports, and what it asks of the caller to say so. -/
-  preSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
-    PreCovSpec Θ lv₂ QP PCov
+    (PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop)
+    (nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α))
+    (MCov : XSystem S α ι → XSystem S α ι → Prop)
+    (PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop)
+    (Std : XSystem S α ι → XSystem S α ι → Prop) : Prop where
+  /-- What the pending-set pre-resolution sweep reports, and what it asks of the caller. -/
+  preSweep : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    PreSweepSpec lv₂ QP PCov nextP PRun
   /-- An empty standard derivation is reported. -/
   stdRefl : ∀ Θ : XSystem S α ι, Std Θ Θ
   /-- Two reported ones compose. -/
@@ -336,7 +336,8 @@ structure XStdSpec (E R : Rules S α)
   stdStart : ∀ {Θ Λ : XSystem S α ι}, XDiscardStar Θ Λ → Std Θ Λ
   /-- And so is one phase: a covered main step, then a reported pre-resolution run and `Discard`. -/
   stdPhase : ∀ {Θ Δ Λ₁ Λ : XSystem S α ι}, XOpen E R Θ → XMainStep R Θ Δ →
-    ¬ XDiscardStep Θ Δ → MCov Θ Δ → PRun Δ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ → Std Θ Λ
+    ¬ XDiscardStep Θ Δ → MCov Θ Δ → PRun Δ (xDedVars Δ) Λ₁ → XPreResolved Λ₁ →
+    XDiscardStar Λ₁ Λ → Std Θ Λ
   /-- `Relate`'s step is covered: the rule invents one name and records no list, so its clause
   asks for nothing but the environment rule and the name's freshness. -/
   covRelate : ∀ {Θ : XSystem S α ι} {υ : S.Srt} {X : α υ} {M : Term S α υ}
@@ -364,11 +365,10 @@ structure XStdSpec (E R : Rules S α)
 the abstract one `exists_mgu` builds. This is what the chapter's own callers pass, so that §4.4's
 statements stay as they were. -/
 theorem xStdSpec_trivial [Nonempty ι] [Subsingleton ι] (E R : Rules S α) :
-    XStdSpec (ι := ι) E R (fun _ _ _ _ => True) (fun _ _ => True) (fun _ _ => True)
-      (fun _ _ => True) (fun _ _ => True) where
-  preRefl _ := trivial
-  preHead _ _ _ := trivial
-  preSpec lv₂ Θ := preCovSpec_trivial Θ lv₂
+    XStdSpec (ι := ι) E R (fun _ _ _ _ => True) (fun _ _ _ => True) (fun _ Δ _ => xDedVars Δ)
+      (fun _ _ => True) (fun _ _ _ => True) (fun _ _ => True) where
+  preSweep lv₂ := PreSweepSpec.ofPreCovSpec (fun _ => trivial) (fun _ _ _ => trivial)
+    (fun Θ => preCovSpec_trivial Θ lv₂)
   stdRefl _ := trivial
   stdTrans _ _ := trivial
   stdStart _ := trivial
@@ -382,11 +382,10 @@ records is that no phase takes `Discard` as its main rule — which is one of th
 `exists_finite_cover_stdStar` assumes of a derivation, and the one the construction can discharge,
 none of `lem:comp_prio`'s five rules dropping the number of environment rules. -/
 theorem xStdSpec_noDisc [Nonempty ι] [Subsingleton ι] (E R : Rules S α) :
-    XStdSpec (ι := ι) E R (fun _ _ _ _ => True) (fun _ _ => True) (fun _ _ => True) XPreStar
-      (XStdNoDisc R) where
-  preRefl := XPreStar.refl
-  preHead hstep _ hrun := XPreStar.head hstep hrun
-  preSpec lv₂ Θ := preCovSpec_trivial Θ lv₂
+    XStdSpec (ι := ι) E R (fun _ _ _ _ => True) (fun _ _ _ => True) (fun _ Δ _ => xDedVars Δ)
+      (fun _ _ => True) (fun Θ _ Λ => XPreStar Θ Λ) (XStdNoDisc R) where
+  preSweep lv₂ := PreSweepSpec.ofPreCovSpec XPreStar.refl
+    (fun hstep _ hrun => XPreStar.head hstep hrun) (fun Θ => preCovSpec_trivial Θ lv₂)
   stdRefl := XStdNoDisc.refl
   stdTrans := XStdNoDisc.trans
   stdStart := XStdNoDisc.start
@@ -591,14 +590,16 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
     (hsat : XSatBy E R false rc lv Γ)
     (hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
-    (hpreHead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → PCov Θ Δ → PRun Δ Λ → PRun Θ Λ)
-    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
-      PreCovSpec Θ lv₂ QP PCov)
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α ι → XSystem S α ι → Prop}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hpreSweep : ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      PreSweepSpec lv₂ QP PCov nextP PRun)
     (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XOpen E R Γ' → XMainStep R Γ' Θ →
-      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ →
-      Std Γ' Λ)
+      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ (xDedVars Θ) Λ₁ → XPreResolved Λ₁ →
+      XDiscardStar Λ₁ Λ → Std Γ' Λ)
     (hcovRelate : ∀ {Γ' : XSystem S α ι} {υ : S.Srt} {X : α υ} {M : Term S α υ}
       {t : Val S α ι υ}, XRule Γ' M t → (⟨υ, X⟩ : Sigma α) ∉ xVars Γ' →
       MCov Γ' (Γ' ++ [XItem.ded X t, XItem.eqn [] (Term.var X) M, XItem.norm t])) :
@@ -615,7 +616,7 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
   have hokΔ := hinv.toXPhaseOkBut.relate hrule hX₀ hrcne (xRecipe_open hrecipe)
   obtain ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hle, -, -,
       hlink₂⟩ :=
-    exists_prioResolved_seq_of_single i₀ _ (Γ.filter XItem.isEqn) rc₁ hokΔ
+    exists_pendPrio_seq_of_single i₀ _ (Γ.filter XItem.isEqn) rc₁ hokΔ
       (xTotStratSys_relate hinv.wf hokΔ.wf hinv.tot)
       (xEqnsOk_relate hinv.wf hX₀ hinv.toteqn) hrc₁ hsat₁
       (fun p hp => Finset.le_sup hp)
@@ -625,7 +626,7 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
         (xTotStratSys_relate hinv.wf hokΔ.wf hinv.tot))
       (fun _ hrun' hpre' => xTotStratEqns_relate hrule hinv.wf hinv.tot hinv.toteqn
         hokΔ.wf hokΔ.strat hrun' hpre')
-      hpreRefl hpreHead (hpreSpec lv)
+      (hpreSweep lv)
   exact ⟨Λ, rc₂, .phase (.refl Γ) hpre.pre hstep hrun hpre₁ hdisc,
     hstdPhase hopen hstep (not_discardStep_of_xKnowSize_le xKnowSize_le_relate)
       (hcovRelate hrule hX₀) hrunc hpre₁ hdisc,
@@ -655,14 +656,16 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
     (hopen : XOpen E R Γ) (hz : tMulti R lv Γ = 0)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
-    (hpreHead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → PCov Θ Δ → PRun Δ Λ → PRun Θ Λ)
-    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
-      PreCovSpec Θ lv₂ QP PCov)
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α ι → XSystem S α ι → Prop}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hpreSweep : ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      PreSweepSpec lv₂ QP PCov nextP PRun)
     (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XOpen E R Γ' → XMainStep R Γ' Θ →
-      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ →
-      Std Γ' Λ)
+      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ (xDedVars Θ) Λ₁ → XPreResolved Λ₁ →
+      XDiscardStar Λ₁ Λ → Std Γ' Λ)
     (hcovConstrain : ∀ {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {w₁ w₂ : Val S α ι υ}
       {μ : Subst S α α} {zs : List (Sigma α)}, QP w₁ w₂ μ zs →
       (∀ i : ι, Mgu μ [(⟨υ, w₁ i, w₂ i⟩ : Rule S α)]) →
@@ -680,7 +683,7 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
   obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, rfl, hnu, heq⟩ :=
     exists_eq_isubst_of_not_resolved hER hconf hsat hpre.pre hopen.notRes hz
   obtain ⟨μ, zs, hQ, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
-    (hpreSpec lv (Γ₁ ++ XItem.eq w₁ w₂ :: Γ₂)).unifier heq
+    (hpreSweep lv).unifier heq
   obtain ⟨hfo, hfresh, hμimg, hstep, hrc', hsat', hlt, hle⟩ :=
     exists_constrain_of_unifier hinv.wf hrc hinv.tot hinv.sep i₀ hsat hnu hunif hsupp hxs hnd
       himg hvars hlv hmgu
@@ -698,11 +701,11 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
         (fun u _ j k => by rw [Subsingleton.elim j k]) hq i
   obtain ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -,
       hlink₂⟩ :=
-    exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) _ rc hinv'.toXPhaseOkBut hrc'
+    exists_pendPrio_seq_of_preData i₀ (subClosed_normal i₀ R) _ rc hinv'.toXPhaseOkBut hrc'
       hsat' hdata
       (fun _ hrun' _ => xTotStratSys_of_preStar hinv'.wf hinv'.strat hrun' hinv'.tot)
       (fun _ hrun' _ => xTotStratEqns_of_preStar hinv'.wf hinv'.strat hrun' hinv'.toteqn)
-      hpreRefl hpreHead (hpreSpec lv)
+      (hpreSweep lv)
   exact ⟨Λ, rc₂, .phase (.refl _) hpre.pre hstep hrun hpre₁ hdisc,
     hstdPhase hopen hstep (not_discardStep_of_xKnowSize_le xKnowSize_le_constrain)
       (hcovConstrain hQ hmgu hsupp himg hfresh (fun p hp q hq => (hμimg p hp q hq).2) hfo)
@@ -749,14 +752,16 @@ theorem exists_phase_of_narrowing (i₀ : ι) (hsub : SubtermProperty R)
     (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀))
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
-    (hpreHead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → PCov Θ Δ → PRun Δ Λ → PRun Θ Λ)
-    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
-      PreCovSpec Θ lv₂ QP PCov)
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α ι → XSystem S α ι → Prop}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hpreSweep : ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      PreSweepSpec lv₂ QP PCov nextP PRun)
     (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XOpen E R Γ' → XMainStep R Γ' Θ →
-      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ →
-      Std Γ' Λ)
+      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ (xDedVars Θ) Λ₁ → XPreResolved Λ₁ →
+      XDiscardStar Λ₁ Λ → Std Γ' Λ)
     (hcovNarrow : ∀ {Γ' : XSystem S α ι} {ρ : ElemRepl S α}
       {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {xs : List (Sigma α)}
       {Γ'' : XSystem S α ι},
@@ -771,7 +776,7 @@ theorem exists_phase_of_narrowing (i₀ : ι) (hsub : SubtermProperty R)
   obtain ⟨Δ, lv', hstep, hcovΔ, hrcΔ, hsatΔ, hlt, htr⟩ :=
     exists_narrowing_of_redex_cov i₀ hsub hRE hRvar hfresh hinv.wf hinv.strat hinv.tot hpre.pre
       hrc hinv.nps hinv.levels hsat hinv.sep hit hq hoccur hargs hred
-      (fun lv₂ _ _ _ heq => (hpreSpec lv₂ Γ).unifier heq) hcovNarrow
+      (fun lv₂ _ _ _ heq => (hpreSweep lv₂).unifier heq) hcovNarrow
   have hinvΔ : XPhaseOk Δ rc := hinv.narrowing hstep
   have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i))
       ((xVnps Δ).sup (dedLevel Δ)) Δ rc lv' True := by
@@ -785,11 +790,11 @@ theorem exists_phase_of_narrowing (i₀ : ι) (hsub : SubtermProperty R)
         (fun u _ j l => by rw [Subsingleton.elim j l]) hq' i
   obtain ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -,
       hlink₂⟩ :=
-    exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc hinvΔ.toXPhaseOkBut hrcΔ
+    exists_pendPrio_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc hinvΔ.toXPhaseOkBut hrcΔ
       hsatΔ hdata
       (fun _ hrun' _ => xTotStratSys_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.tot)
       (fun _ hrun' _ => xTotStratEqns_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.toteqn)
-      hpreRefl hpreHead (hpreSpec lv')
+      (hpreSweep lv')
   exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc,
     hstdPhase hopen hstep.toMainStep (not_discardStep_of_narrowStep hstep) hcovΔ hrunc
       hpre₁ hdisc, hinv₂, hres,
@@ -868,16 +873,17 @@ theorem exists_phase_of_context₂ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
     (hlt : MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ))
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α ι → XSystem S α ι → Prop}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
     (hcov : MCov Γ Δ)
-    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
-    (hpreHead : ∀ {Θ Δ' Λ : XSystem S α ι}, XStep Θ (some Δ') → PCov Θ Δ' → PRun Δ' Λ →
-      PRun Θ Λ)
-    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
-      PreCovSpec Θ lv₂ QP PCov)
+    (hpreSweep : ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      PreSweepSpec lv₂ QP PCov nextP PRun)
     (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XOpen E R Γ' → XMainStep R Γ' Θ →
-      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ →
-      Std Γ' Λ) :
+      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ (xDedVars Θ) Λ₁ → XPreResolved Λ₁ →
+      XDiscardStar Λ₁ Λ → Std Γ' Λ) :
     ∃ (Λ : XSystem S α ι) (rc₂ : Subst S α α) (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ Std Γ Λ ∧ XPhaseOk Λ rc₂ ∧ XPrioResolved Λ ∧ RcOk rc₂ Λ ∧
       XSatBy E R false rc₂ lv₂ Λ ∧ MeasLt R (measOf R rc₂ lv₂ Λ) (measOf R rc lv Γ) ∧
@@ -895,10 +901,10 @@ theorem exists_phase_of_context₂ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
         (fun u _ j l => by rw [Subsingleton.elim j l]) hq i
   obtain ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -,
       hlink₂⟩ :=
-    exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
+    exists_pendPrio_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
       (fun _ hrun' _ => hstep.totStratSys hinv.wf hinv.strat hinv.tot hrun')
       (fun _ hrun' hpre' => hstep.totStratEqns hinv.wf hinv.strat hinv.tot hinv.toteqn hrun' hpre')
-      hpreRefl hpreHead (hpreSpec lv')
+      (hpreSweep lv')
   exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc,
     hstdPhase hopen hstep.toMainStep (not_discardStep_of_context₂Step hstep) hcov
       hrunc hpre₁ hdisc, hinv₂, hres,
@@ -939,16 +945,16 @@ theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
     (hlt : MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ))
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
     {k₁ : ℕ} {MCov₁ : ℕ → XSystem S α ι → XSystem S α ι → Prop} (hcov : MCov₁ k₁ Γ Δ)
-    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
-    (hpreHead : ∀ {Θ Δ' Λ : XSystem S α ι}, XStep Θ (some Δ') → PCov Θ Δ' → PRun Δ' Λ →
-      PRun Θ Λ)
-    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
-      PreCovSpec Θ lv₂ QP PCov)
+    (hpreSweep : ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      PreSweepSpec lv₂ QP PCov nextP PRun)
     (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι} {k : ℕ}, XOpen E R Γ' → XMainStep R Γ' Θ →
-      ¬ XDiscardStep Γ' Θ → MCov₁ k Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XPolicyRun k Λ₁ Λ →
-      Std Γ' Λ) :
+      ¬ XDiscardStep Γ' Θ → MCov₁ k Γ' Θ → PRun Θ (xDedVars Θ) Λ₁ → XPreResolved Λ₁ →
+      XPolicyRun k Λ₁ Λ → Std Γ' Λ) :
     ∃ (Λ : XSystem S α ι) (rc₂ : Subst S α α) (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ Std Γ Λ ∧ XPhaseOk Λ rc₂ ∧ XPrioResolved Λ ∧ RcOk rc₂ Λ ∧
       XSatBy E R false rc₂ lv₂ Λ ∧ MeasLt R (measOf R rc₂ lv₂ Λ) (measOf R rc lv Γ) ∧
@@ -966,11 +972,11 @@ theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
         (fun u _ j l => by rw [Subsingleton.elim j l]) hq i
   obtain ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, -, ht₂,
       hlink₂⟩ :=
-    exists_prioResolved_seq_policy i₀ k₁ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
+    exists_pendPrio_seq_policy i₀ k₁ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
       (fun _ hrun' hpre' => hstep.totStratSys hinv.wf hinv.strat hinv.tot hrun' hpre')
       (fun _ hrun' hpre' => hstep.totStratEqns hinv.wf hinv.strat hinv.tot hinv.toteqn hrun'
         hpre')
-      hpreRefl hpreHead (hpreSpec lv')
+      (hpreSweep lv')
   exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc.toStar,
     hstdPhase hopen hstep.toMainStep (not_discardStep_of_context₁Step hstep) hcov
       hrunc hpre₁ hdisc, hinv₂, hres,
@@ -1007,15 +1013,17 @@ theorem exists_phase_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
     (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α ι → XSystem S α ι → Prop}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
     (hstdRefl : ∀ Θ : XSystem S α ι, Std Θ Θ)
-    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
-    (hpreHead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → PCov Θ Δ → PRun Δ Λ → PRun Θ Λ)
-    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
-      PreCovSpec Θ lv₂ QP PCov)
+    (hpreSweep : ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      PreSweepSpec lv₂ QP PCov nextP PRun)
     (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XOpen E R Γ' → XMainStep R Γ' Θ →
-      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ →
-      Std Γ' Λ)
+      ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ (xDedVars Θ) Λ₁ → XPreResolved Λ₁ →
+      XDiscardStar Λ₁ Λ → Std Γ' Λ)
     (hcovNarrow : ∀ {Γ' : XSystem S α ι} {ρ : ElemRepl S α}
       {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {xs : List (Sigma α)}
       {Γ'' : XSystem S α ι},
@@ -1055,8 +1063,7 @@ theorem exists_phase_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
         rw [Term.subst_app]
         exact IsProperSubterm.direct rfl (fun j => (ws j).subst fun υ y => lv υ y i₀) i
     exact exists_phase_of_narrowing i₀ hsub hRE hRvar hfresh hinv hpre hopen hrc hsat hit hqit
-      hoccur
-      hargs hred hempty hpreRefl hpreHead hpreSpec hstdPhase hcovNarrow
+      hoccur hargs hred hempty hpreSweep hstdPhase hcovNarrow
   obtain ⟨τ₀, x₀, hst, hnn, hminw, hsame⟩ := hvar
   by_cases hded : ∃ X₀ : α τ₀, XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ
   · -- a variable a constraint asks for: the `Context` rules
@@ -1140,13 +1147,15 @@ theorem xContextPhase_of_data {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
-    (hpreHead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → PCov Θ Δ → PRun Δ Λ → PRun Θ Λ)
-    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
-      PreCovSpec Θ lv₂ QP PCov)
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hpreSweep : ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      PreSweepSpec lv₂ QP PCov nextP PRun)
     (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XOpen E R Γ' → XMainStep R Γ' Θ →
-      ¬ XDiscardStep Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ → Std Γ' Λ) :
+      ¬ XDiscardStep Γ' Θ → PRun Θ (xDedVars Θ) Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ →
+      Std Γ' Λ) :
     XContextPhase E R i₀ Γ rc lv Std := by
   intro hopen τ₀ X₀ x₀ hit hnn hmin hsame
   -- the assignment trimmed to where the system reads it, which the `Context` rules need
@@ -1176,14 +1185,13 @@ theorem xContextPhase_of_data {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr⟩
   · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
       exists_phase_of_context₂ i₀ hinv₀ hpre hopen hstep₂ hlevels havoids harity htr hrc' hsat'
-        hlink hlt hempty₀ (MCov := fun _ _ => True) trivial hpreRefl hpreHead hpreSpec
+        hlink hlt hempty₀ (MCov := fun _ _ => True) trivial hpreSweep
         (fun hpre' hstep' hnd' _ hrun' hres' hdisc' =>
           hstdPhase hpre' hstep' hnd' hrun' hres' hdisc')
     exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
   · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
       exists_phase_of_context₁ i₀ hinv₀ hpre hopen hstep₁ hlevels havoids harity hbut haway htr
-        hrc' hsat' hlink hlt hempty₀ (k₁ := 0) (MCov₁ := fun _ _ _ => True) trivial hpreRefl
-        hpreHead hpreSpec
+        hrc' hsat' hlink hlt hempty₀ (k₁ := 0) (MCov₁ := fun _ _ _ => True) trivial hpreSweep
         (fun hpre' hstep' hnd' _ hrun' hres' hdisc' =>
           hstdPhase hpre' hstep' hnd' hrun' hres' hdisc'.toStar)
     exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
@@ -1209,8 +1217,12 @@ theorem exists_phase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : Sub
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hnotres : ¬ XResolved E R Γ)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hspec : XStdSpec E R QP PCov MCov PRun Std)
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α ι → XSystem S α ι → Prop}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : XStdSpec E R QP PCov nextP MCov PRun Std)
     (hcontext : (∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) →
       XContextPhase E R i₀ Γ rc lv Std) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
@@ -1222,8 +1234,8 @@ theorem exists_phase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : Sub
   by_cases hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty
   · -- **case 1**: a reduced value misses an equation, and `Relate` retires the quadruple
     obtain ⟨Λ, rc', hrun, hstd, hinv', hres', hrc', hsat', hlt, hlink⟩ :=
-      exists_phase_of_relate i₀ hinv hpre hopen hrc hsat hmiss hspec.preRefl hspec.preHead
-        hspec.preSpec hspec.stdPhase hspec.covRelate
+      exists_phase_of_relate i₀ hinv hpre hopen hrc hsat hmiss hspec.preSweep hspec.stdPhase
+        hspec.covRelate
     exact ⟨Λ, rc', lv, hrun, hstd, hinv', hres', hrc', hsat', hlt, hlink⟩
   have hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅ := by
     intro q hq
@@ -1233,11 +1245,11 @@ theorem exists_phase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : Sub
   · -- **case 2**: everything is reduced, so what is left is an equality constraint
     obtain ⟨Λ, rc', hrun, hstd, hinv', hres', hrc', hsat', hlt, hlink⟩ :=
       exists_phase_of_constrain i₀ hER hconf hinv hpre hrc hsat hempty hopen hz
-        hspec.preRefl hspec.preHead hspec.preSpec hspec.stdPhase hspec.covConstrain
+        hspec.preSweep hspec.stdPhase hspec.covConstrain
     exact ⟨Λ, rc', lv, hrun, hstd, hinv', hres', hrc', hsat', hlt, hlink⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     exact exists_phase_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hinv hpre hopen hrc hsat
-      hempty hspec.stdRefl hspec.preRefl hspec.preHead hspec.preSpec hspec.stdPhase
+      hempty hspec.stdRefl hspec.preSweep hspec.stdPhase
       hspec.covNarrow (hcontext hempty hopen) hz
 
 /-- **`lem:comp_prio`, assembled**: the same statement with nothing reported, which is the chapter's
@@ -1260,8 +1272,8 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     exists_phase_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar hfresh hinv hpre hrc hsat
       hnotres (xStdSpec_trivial E R)
       (fun hempty => xContextPhase_of_data i₀ hsub hterm hRE hRvar hfresh hcst hinv hpre hrc
-        hsat hempty (Std := fun _ _ => True) (fun _ => trivial) (fun _ _ _ => trivial)
-        (fun lv₂ Θ => preCovSpec_trivial Θ lv₂) (fun _ _ _ _ _ _ => trivial))
+        hsat hempty (Std := fun _ _ => True) (xStdSpec_trivial E R).preSweep
+        (fun _ _ _ _ _ _ => trivial))
   exact ⟨Λ, rc', lv', hrun, hinv', hres', hrc', hsat', hlt, hlink⟩
 
 set_option linter.unusedFintypeInType false in
@@ -1283,8 +1295,12 @@ theorem exists_resolved_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : 
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ)
     {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
-    (hspec : XStdSpec E R QP PCov MCov PRun Std)
+    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α ι → XSystem S α ι → Prop}
+    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : XStdSpec E R QP PCov nextP MCov PRun Std)
     (hcontext : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
       (Θ : XSystem S α ι), XStdStar R Γ Θ → XPhaseOk Θ rc₀ → XPrioResolved Θ → RcOk rc₀ Θ →
       XSatBy E R false rc₀ lv₀ Θ →
@@ -1333,8 +1349,8 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
       (xStdSpec_trivial E R)
       (fun _ _ Θ hstd hinvΘ hpreΘ hrcΘ hsatΘ hempty =>
         xContextPhase_of_data i₀ hsub hterm hRE hRvar (hfresh Θ hstd) hcst hinvΘ hpreΘ hrcΘ
-          hsatΘ hempty (Std := fun _ _ => True) (fun _ => trivial) (fun _ _ _ => trivial)
-        (fun lv₂ Θ => preCovSpec_trivial Θ lv₂) (fun _ _ _ _ _ _ => trivial))
+          hsatΘ hempty (Std := fun _ _ => True) (xStdSpec_trivial E R).preSweep
+          (fun _ _ _ _ _ _ => trivial))
   exact ⟨Λ, rc', lv', hrun, hres, hrc', hsat', hlink⟩
 
 set_option linter.unusedFintypeInType false in
@@ -1365,8 +1381,7 @@ theorem exists_resolved_of_cases_noDisc {Γ : XSystem S α ι} (i₀ : ι) (hsub
       (xStdSpec_noDisc E R)
       (fun _ _ Θ hstdΘ hinvΘ hpreΘ hrcΘ hsatΘ hempty =>
         xContextPhase_of_data i₀ hsub hterm hRE hRvar (hfresh Θ hstdΘ) hcst hinvΘ hpreΘ hrcΘ
-          hsatΘ hempty XPreStar.refl (fun hstep _ hrun => XPreStar.head hstep hrun)
-          (fun lv₂ Θ' => preCovSpec_trivial Θ' lv₂)
+          hsatΘ hempty (xStdSpec_noDisc E R).preSweep
           (fun hopen' hstep' hnd' hrun' hres' hdisc' =>
             (XStdNoDisc.refl _).phase hopen'.pre hstep' hnd' hrun' hres' hdisc'))
   exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat', hlink⟩

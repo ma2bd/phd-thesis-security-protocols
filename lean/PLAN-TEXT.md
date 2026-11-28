@@ -138,10 +138,34 @@ Three things the build caught rather than the author:
   which turned `XPreStar.trans` into nonsense; those are `hmv`.
 * "procedure" is five characters longer than "scan", which pushed six lines past the column limit.
 
+## Revision (28 November 2026): retiring the three segments for the pending set
+
+Stages 1 and 5 stay — the ordered sequence of items with `comp(Σ)`, positional arities, the
+two-level priority order, the localised stopping condition, the localised clause (3), and
+`Context-1'`. Stages 2–4's three-segment presentation (`\segs{S}{F}{T}`, `push`/`retire`/`rewind`,
+and the two-phase rules-then-drain algorithm) are replaced by **Design (A)'s pending set**
+(`PLAN-CH4.md`, "Item 3, design (A) validated"):
+
+* **`def:SCE`**: drop the frontiers paragraph (`\segs{S}{F}{T}`); keep the ordered sequence and
+  `comp(Σ)`.
+* **`subsec:inhand` & `def:step_inhand`**: state pre-resolution over `(Σ, P)` where `P` is the
+  finite set of pending constraint variables — sweeping the leftmost pending constraint (`Coalesce`
+  against any partner on the same term → `Imitate`/`Project`/`Fail` on an application → remove from
+  `P` on a bare variable with no partner) — together with the single syntactic re-opening clause on
+  unifying steps (`x ∈ supp(μ)` re-opens its constraint; newly created constraints are born
+  pending). The invariant `I(Σ, P)` makes `P = ∅` coincide with `def:syst_particuliers`'s
+  pre-resolvedness directly.
+* **`subsec:algorithm`**: drop the drain, `\segs{\emptyset}{\Sigma_0}{\emptyset}`, and the
+  `Narrowing`-at-reset remark; the executable (`decide-constraints`) runs this exact pending-set
+  sweep.
+* **`book/macros.sty`, `book/edition.tex`, `lean/doc/`**: remove `\segs`, update the edition note,
+  and update `Doc/InHand.lean` and `Doc/Notation.lean` to match the pending-set declarations.
+
 ## Ledger
 
 | commit | stage | what the text now says |
 |---|---|---|
+| (pending) | 7 | **Pending-set pre-resolution `(Σ, P)` replaces the three segments and drain.** Dropped `\segs{S}{F}{T}` from `book/macros.sty` and `def:SCE`; rewrote `subsec:inhand`, `def:step_inhand`, and `subsec:algorithm` around `(Σ, P)` with invariant `I(Σ, P)`, leftmost-pending selection (`Coalesce` → settled-variable drop → `Imitate`/`Project`/`Fail`), syntactic re-opening on unifying steps, and direct pre-resolvedness at `P = ∅`; updated `book/edition.tex` and `lean/doc/Doc/{InHand,Notation}.lean`. Backed by `Procedure/PreSweep.lean`, `Compute/PreSweep.lean`, and `Tool/SweepPins.lean` (with `decide-constraints` running `pendSat` directly). |
 | (this) | 6 | **The quintuple-shaped proof displays are licensed, and the correction to saying otherwise.** The previous commit's message said twelve of them "assert that the result is determined by its five components, which `def:SCE` no longer supports" --- wrong: §4.1's own abbreviations paragraph licenses exactly them, reading `(Φ;Ψ;𝒞;𝒩;σ)ρ` as the system those components project from. There are **61**, not 32, a first count having used a regex that stopped at a line break. What the rewrite *did* break is narrower and real: the rule tables now write `Coalesce`'s record `(X₂ ↦ X₁)` **in place of** the constraint, where the thesis' old table and its §4.3–§4.5 proofs both wrote `σ` unchanged --- internally consistent before, disagreeing after. One clause in the abbreviations paragraph covers all 61 sites instead of editing them, and `σ'` is what the proofs name where it matters. 298 pages, overfull `\hbox` unchanged at 64. |
 | `8080c88` | 6 | **The separators now carry the algorithm.** `\segs{}` had four occurrences in the chapter: introduced, named, then unused, with everything that happens to the segments described in prose that said "behind the frontier" and never showed where the frontier was. Now 21. The four pre-resolution rules are **displayed** in segmented form, which is what makes the restriction legible rather than asserted; the three frontier moves get a display of their own, the point being that each leaves `S F T` alone; both phases name their states; the drain's check reads "`u` retires only if `S u` is still pre-resolved"; and the no-rewind argument says what it is about — *rewind* is used only at a phase boundary, where it empties `S` outright. Also fixed an imprecision the prose had hidden: the remark on `Narrowing` called two different states "a phase boundary", one with `S = ∅` and one with `S = Σ`. 298 pages, overfull `\hbox` unchanged at 64. |
 | `c5f5754` | 5 | **Clause (3) is an ordering obligation.** Comparing the two `Context` rules' blocks shows it: `Context-1` is `Context-2` plus the rule it derives, `Discard` the converse. The text gives the fused rule `Context-1'`, sound because a step of it is `Context-1` then `Discard`, which leaves item (3) nothing to require. `Discard` stays. The rewind bounds this stage was also to carry are **deliberately not** in the text: the algorithm never returns the frontier, so they are not load-bearing. |

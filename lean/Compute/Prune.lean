@@ -261,7 +261,7 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 
 /-- **A derivation of `n` phases the enumerators make**, read front to back from a system a phase
 starts at: the main step is a member of `mainSteps₄`, or a `Context-1` step listed with its data,
-the pre-run's end a member of `preSat`, the `Discard` run's end a member of `discardAll` — of
+the pre-run's end a member of `pendSat`, the `Discard` run's end a member of `discardAll` — of
 `policyAll` at the step's cut after a `Context-1` step — and the rest a chain from there. -/
 inductive Lit (E : RuleList S α) (R₀ : RuleList S α) :
     Nat → XSystem S α ι → XSystem S α ι → Prop
@@ -271,13 +271,13 @@ inductive Lit (E : RuleList S α) (R₀ : RuleList S α) :
     at, then the rest. -/
     phase {n : Nat} {Γ Θ Δ Δ' Λ : XSystem S α ι}
       (hopen : XOpen E.toRules (renClosureInj R₀.toRules) Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ)
-      (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hrest : Lit E R₀ n Δ' Λ) :
+      (hΔ : Δ ∈ pendSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hrest : Lit E R₀ n Δ' Λ) :
       Lit E R₀ (n + 1) Γ Λ
   | /-- One `Context-1` phase, its `Discard` run respecting clause (3) at the step's cut, then
     the rest. -/
     phase₁ {n : Nat} {Γ c₁ Θ Δ Δ' Λ : XSystem S α ι} {it : XItem S α ι}
       (hopen : XOpen E.toRules (renClosureInj R₀.toRules) Γ)
-      (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+      (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ pendSat Θ)
       (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ) (hrest : Lit E R₀ n Δ' Λ) :
       Lit E R₀ (n + 1) Γ Λ
 
@@ -285,7 +285,7 @@ inductive Lit (E : RuleList S α) (R₀ : RuleList S α) :
 theorem Lit.snoc {E : RuleList S α} {R₀ : RuleList S α} :
     ∀ {n : Nat} {Γ Δ₀ Θ Δ Δ' : XSystem S α ι}, Lit E R₀ n Γ Δ₀ →
       XOpen E.toRules (renClosureInj R₀.toRules) Δ₀ → Θ ∈ mainSteps₄ R₀ Δ₀ →
-      Δ ∈ preSat Θ → Δ' ∈ discardAll Δ → Lit E R₀ (n + 1) Γ Δ'
+      Δ ∈ pendSat Θ → Δ' ∈ discardAll Δ → Lit E R₀ (n + 1) Γ Δ'
   | _, _, _, _, _, _, .zero _, ho, hΘ, hΔ, hΔ' => .phase ho hΘ hΔ hΔ' (.zero _)
   | _, _, _, _, _, _, .phase ho₀ hΘ₀ hΔ₀ hΔ₀' hrest, ho, hΘ, hΔ, hΔ' =>
     .phase ho₀ hΘ₀ hΔ₀ hΔ₀' (hrest.snoc ho hΘ hΔ hΔ')
@@ -296,7 +296,7 @@ theorem Lit.snoc {E : RuleList S α} {R₀ : RuleList S α} :
 theorem Lit.snoc₁ {E : RuleList S α} {R₀ : RuleList S α} :
     ∀ {n : Nat} {Γ Δ₀ c₁ Θ Δ Δ' : XSystem S α ι} {it : XItem S α ι}, Lit E R₀ n Γ Δ₀ →
       XOpen E.toRules (renClosureInj R₀.toRules) Δ₀ → (c₁, it, Θ) ∈ stepContext₁Data R₀ Δ₀ →
-      Δ ∈ preSat Θ → Δ' ∈ policyAll (xFrameList c₁).length Δ → Lit E R₀ (n + 1) Γ Δ'
+      Δ ∈ pendSat Θ → Δ' ∈ policyAll (xFrameList c₁).length Δ → Lit E R₀ (n + 1) Γ Δ'
   | _, _, _, _, _, _, _, _, .zero _, ho, hΘ, hΔ, hΔ' => .phase₁ ho hΘ hΔ hΔ' (.zero _)
   | _, _, _, _, _, _, _, _, .phase ho₀ hΘ₀ hΔ₀ hΔ₀' hrest, ho, hΘ, hΔ, hΔ' =>
     .phase ho₀ hΘ₀ hΔ₀ hΔ₀' (hrest.snoc₁ ho hΘ hΔ hΔ')
@@ -305,11 +305,11 @@ theorem Lit.snoc₁ {E : RuleList S α} {R₀ : RuleList S α} :
 
 /-- **An enumerated derivation is a literal chain from an end of the opening `Discard` run**, at
 any renaming of its start, up to a renaming of its end: each covering supplies the enumerator's own
-step at the renamed system — for `Context-1`, with its cut — and the runs follow (`preSat_complete`,
-`discardAll_complete`, `policyAll_complete` with the run renamed by `xPolicyRun_ren`). The renaming
-of the end fixes any set of second-order variables the start has introduced (`xSoDom`), which no
-rule loses — so the input's own variables, and a solution read at them, travel to the literal
-chain's end unchanged. -/
+step at the renamed system — for `Context-1`, with its cut — and the runs follow
+(`pendSat_complete`, `discardAll_complete`, `policyAll_complete` with the run renamed by
+`xPolicyRun_ren`). The renaming of the end fixes any set of second-order variables the start has
+introduced (`xSoDom`), which no rule loses — so the input's own variables, and a solution read at
+them, travel to the literal chain's end unchanged. -/
 theorem exists_lit_of_xStdEnum {E : RuleList S α} {R₀ : RuleList S α}
     {Γ₀ Λ : XSystem S α ι} (h : XStdEnum E.toRules R₀ Γ₀ Λ) {V : Set (Sigma α)}
     (hV : V ⊆ xKeep Γ₀) :
@@ -322,12 +322,12 @@ theorem exists_lit_of_xStdEnum {E : RuleList S α} {R₀ : RuleList S α}
     obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
     exact ⟨_, discardAll_complete (xDiscardStar_ren hinv hdisc), 0, _, .zero _,
       xRenEq_xRen_of_fix hinv hfix _⟩
-  | phase hstd hopen _ hcov hrun hres hdisc ih =>
+  | phase hstd hopen _ hcov hrun _ hdisc ih =>
     intro Γ₀' hren
     obtain ⟨Γ₁, hΓ₁, n, Δ', hlit, hΔ⟩ := ih hren
     have hVΔ : V ⊆ xKeep _ := hV.trans (xKeep_mono_of_xStdStar hstd.toStdStar)
     obtain ⟨Θ', hΘ', hΘ⟩ := hcov V (hVΔ.trans (xKeep_subset_xVars _)) Δ' hΔ
-    obtain ⟨Λ₁', hΛ₁', hΛ₁⟩ := preSat_complete hrun hres
+    obtain ⟨Λ₁', hΛ₁', hΛ₁⟩ := pendSat_complete hrun
       (hVΔ.trans (xKeep_mono_of_xMainStep (by assumption))) hΘ
     have hopen' := hopen.of_subsumes
       (xSubsumes_of_renEq_subN (hΔ.mono (Set.empty_subset _)) (XSubN.refl _))
@@ -335,12 +335,12 @@ theorem exists_lit_of_xStdEnum {E : RuleList S α} {R₀ : RuleList S α}
     exact ⟨Γ₁, hΓ₁, n + 1, _,
       hlit.snoc hopen' hΘ' hΛ₁' (discardAll_complete (xDiscardStar_ren hinv₁ hdisc)),
       xRenEq_xRen_of_fix hinv₁ hfix₁ _⟩
-  | phaseCtx₁ hstd hopen _ hcov _ hrun hres hdisc ih =>
+  | phaseCtx₁ hstd hopen _ hcov _ hrun _ hdisc ih =>
     intro Γ₀' hren
     obtain ⟨Γ₁, hΓ₁, n, Δ', hlit, hΔ⟩ := ih hren
     have hVΔ : V ⊆ xKeep _ := hV.trans (xKeep_mono_of_xStdStar hstd.toStdStar)
     obtain ⟨c₁, it, Θ', hΘ', hk, hΘ⟩ := hcov V (hVΔ.trans (xKeep_subset_xVars _)) Δ' hΔ
-    obtain ⟨Λ₁', hΛ₁', hΛ₁⟩ := preSat_complete hrun hres
+    obtain ⟨Λ₁', hΛ₁', hΛ₁⟩ := pendSat_complete hrun
       (hVΔ.trans (xKeep_mono_of_xMainStep (by assumption))) hΘ
     have hopen' := hopen.of_subsumes
       (xSubsumes_of_renEq_subN (hΔ.mono (Set.empty_subset _)) (XSubN.refl _))
@@ -1747,48 +1747,405 @@ theorem preSteps_subsumes {Γ Δ Θ : XSystem S α ι} (h : XSubsumes Γ Δ)
     preSteps_subsumesV (xSubsumesV_empty_of_subsumes h) (Set.empty_subset _) hΘ
   ⟨Θ', hmem, h'.toSubsumes⟩
 
+/-- **Every pending-set pre-resolution step replays**, at a system with fewer slack items:
+`ded` items are non-slack, so `findPending` and `findPartnerIn` agree on both systems. -/
+theorem pendStepsAt_subN {Γ Δ Θ : XSystem S α ι} {P : Finset (Sigma α)}
+    (h : XSubN Γ Δ) (hΘ : Θ ∈ pendStepsAt Δ P) :
+    ∃ Θ' : XSystem S α ι, PendCovered Γ P Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
+  unfold pendStepsAt at hΘ
+  cases hfp : findPending Δ P with
+  | none => rw [hfp] at hΘ; simp at hΘ
+  | some s =>
+    obtain ⟨Δ₁, it, Δ₂⟩ := s
+    rw [hfp] at hΘ
+    obtain ⟨hdec, ⟨τ, X, t, rfl, hXP⟩, -⟩ := findPending_eq_some hfp
+    dsimp only at hΘ
+    obtain ⟨A, B, hfpΓ, hΓdec, hA, hB⟩ := findPending_subN_some h.1 hfp
+    have hsAB : ∀ jt ∈ A ++ B, XItem.isSlack jt = true → jt ∈ Δ₁ ++ Δ₂ := by
+      intro jt hjt hnjt
+      have hΓjt : jt ∈ Γ := by
+        rw [hΓdec]; simp only [List.mem_append, List.mem_cons] at hjt ⊢; tauto
+      have hΔjt := h.2 jt hΓjt hnjt
+      rw [hdec] at hΔjt; simp only [List.mem_append, List.mem_cons] at hΔjt ⊢
+      rcases hΔjt with hc | rfl | hc
+      · exact Or.inl hc
+      · simp [XItem.isSlack] at hnjt
+      · exact Or.inr hc
+    cases hL : findPartnerIn X t Δ₁ with
+    | some sL =>
+      obtain ⟨Δ₁a, X', Δ₁b⟩ := sL
+      rw [hL, List.mem_singleton] at hΘ; subst hΘ
+      obtain ⟨hΔ₁, hne, -⟩ := findPartnerIn_eq_some.mp hL
+      obtain ⟨Aa, Ab, hLΓ, hAdec, hAa, hAb⟩ := findPartnerIn_subN_some hA hL
+      refine ⟨_, pendCovered_coalLeft hfpΓ (isLeftPartner_iff_findPartnerIn.mpr hLΓ),
+        XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_, ?_⟩
+      · simp only [xDropSlack_append,
+          xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.ded X' t) = false),
+          xDropSlack_cons_slack (rfl : XItem.isSlack (XItem.solSo X (Term.var X')) = true),
+          hAa, hAb, hB]
+      · intro jt hjt hnjt
+        by_cases hrec : jt = XItem.solSo X (Term.var X')
+        · subst hrec; simp only [List.mem_append, List.mem_cons]; tauto
+        have hΓjt : jt ∈ Γ := by
+          rw [hΓdec, hAdec]; simp only [List.mem_append, List.mem_cons] at hjt ⊢
+          rcases hjt with hc | rfl | hc | rfl | hc
+          · tauto
+          · simp [XItem.isSlack] at hnjt
+          · tauto
+          · exact absurd rfl hrec
+          · tauto
+        have hΔjt := h.2 jt hΓjt hnjt
+        rw [hdec, hΔ₁] at hΔjt; simp only [List.mem_append, List.mem_cons] at hΔjt ⊢
+        rcases hΔjt with (hc | rfl | hc) | rfl | hc
+        · tauto
+        · simp [XItem.isSlack] at hnjt
+        · tauto
+        · simp [XItem.isSlack] at hnjt
+        · tauto
+      · refine xEqnTrack_of_map (f := XItem.substSo (oneSubst X (Term.var X')))
+          (L := Aa ++ XItem.ded X' t :: (Ab ++ XItem.solSo X (Term.var X') :: B))
+          (L' := Δ₁a ++ XItem.ded X' t :: (Δ₁b ++ XItem.solSo X (Term.var X') :: Δ₂)) ?_ ?_
+          (fun _ he => XItem.IsEqn.of_substSo he) ?_
+        · intro e he heqn
+          refine Or.inr ?_
+          rw [hdec, hΔ₁]; simp only [List.mem_append, List.mem_cons] at he ⊢
+          rcases he with he | rfl | he | rfl | he
+          · tauto
+          · exact (heqn : False).elim
+          · tauto
+          · exact (heqn : False).elim
+          · tauto
+        · intro e he heqn
+          rw [hΓdec, hAdec] at he; simp only [List.mem_append, List.mem_cons] at he ⊢
+          rcases he with (he | rfl | he) | rfl | he
+          · tauto
+          · exact (heqn : False).elim
+          · tauto
+          · exact (heqn : False).elim
+          · tauto
+        · intro rc hrc e _ _
+          have hX : rc τ X = (Term.var X').subst rc := by
+            have h' := hrc τ X ((Term.var X').subst (oneSubst X (Term.var X')))
+              (List.mem_map.mpr ⟨XItem.solSo X (Term.var X'),
+                by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩)
+            rwa [Term.subst_var, oneSubst_of_ne _ _ _ hne] at h'
+          rw [XItem.substSo_substSo, compSo_oneSubst_eq hX]
+    | none =>
+      rw [hL] at hΘ
+      have hLΓ : findPartnerIn X t A = none := (findPartnerIn_subN_none hA).mpr hL
+      cases hR : findPartnerIn X t Δ₂ with
+      | some sR =>
+        obtain ⟨Δ₂a, X', Δ₂b⟩ := sR
+        rw [hR, List.mem_singleton] at hΘ; subst hΘ
+        obtain ⟨hΔ₂, hne, -⟩ := findPartnerIn_eq_some.mp hR
+        obtain ⟨Ba, Bb, hRΓ, hBdec, hBa, hBb⟩ := findPartnerIn_subN_some hB hR
+        refine ⟨_, pendCovered_coalRight hfpΓ (isRightPartner_iff_findPartnerIn.mpr ⟨hLΓ, hRΓ⟩),
+          XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_, ?_⟩
+        · simp only [xDropSlack_append,
+            xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.ded X t) = false),
+            xDropSlack_cons_slack (rfl : XItem.isSlack (XItem.solSo X' (Term.var X)) = true),
+            hA, hBa, hBb]
+        · intro jt hjt hnjt
+          by_cases hrec : jt = XItem.solSo X' (Term.var X)
+          · subst hrec; simp only [List.mem_append, List.mem_cons]; tauto
+          have hΓjt : jt ∈ Γ := by
+            rw [hΓdec, hBdec]; simp only [List.mem_append, List.mem_cons] at hjt ⊢
+            rcases hjt with hc | rfl | hc | rfl | hc
+            · tauto
+            · simp [XItem.isSlack] at hnjt
+            · tauto
+            · exact absurd rfl hrec
+            · tauto
+          have hΔjt := h.2 jt hΓjt hnjt
+          rw [hdec, hΔ₂] at hΔjt; simp only [List.mem_append, List.mem_cons] at hΔjt ⊢
+          rcases hΔjt with hc | rfl | hc | rfl | hc
+          · tauto
+          · simp [XItem.isSlack] at hnjt
+          · tauto
+          · simp [XItem.isSlack] at hnjt
+          · tauto
+        · refine xEqnTrack_of_map (f := XItem.substSo (oneSubst X' (Term.var X)))
+            (L := A ++ XItem.ded X t :: (Ba ++ XItem.solSo X' (Term.var X) :: Bb))
+            (L' := Δ₁ ++ XItem.ded X t :: (Δ₂a ++ XItem.solSo X' (Term.var X) :: Δ₂b)) ?_ ?_
+            (fun _ he => XItem.IsEqn.of_substSo he) ?_
+          · intro e he heqn
+            refine Or.inr ?_
+            rw [hdec, hΔ₂]; simp only [List.mem_append, List.mem_cons] at he ⊢
+            rcases he with he | rfl | he | rfl | he
+            · tauto
+            · exact (heqn : False).elim
+            · tauto
+            · exact (heqn : False).elim
+            · tauto
+          · intro e he heqn
+            rw [hΓdec, hBdec] at he; simp only [List.mem_append, List.mem_cons] at he ⊢
+            rcases he with he | rfl | he | rfl | he
+            · tauto
+            · exact (heqn : False).elim
+            · tauto
+            · exact (heqn : False).elim
+            · tauto
+          · intro rc hrc e _ _
+            have hX : rc τ X' = (Term.var X).subst rc := by
+              have h' := hrc τ X' ((Term.var X).subst (oneSubst X' (Term.var X)))
+                (List.mem_map.mpr ⟨XItem.solSo X' (Term.var X),
+                  by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩)
+              rwa [Term.subst_var, oneSubst_of_ne _ _ _ hne.symm] at h'
+            rw [XItem.substSo_substSo, compSo_oneSubst_eq hX]
+      | none =>
+        rw [hR] at hΘ
+        have hnoΓ : NoPartner A B X t :=
+          noPartner_iff_findPartnerIn.mpr ⟨hLΓ, (findPartnerIn_subN_none hB).mpr hR⟩
+        cases ht : t default with
+        | var x => rw [ht] at hΘ; simp at hΘ
+        | app f hf args =>
+          rw [ht, List.mem_append] at hΘ
+          have hts : t = fun j => Term.app f hf fun i => (fun i (_ : ι) => args i) i j := by
+            rw [val_eq_diag t default, ht]
+          rcases hΘ with hIm | hPr
+          · rw [show imitateAt (xVarsFinset Δ) Δ₁ (XItem.ded X t) Δ₂ =
+                imitateOne (xVarsFinset Δ) Δ₁ X hf (fun i (_ : ι) => args i) Δ₂ by
+              simp only [imitateAt, ht]] at hIm
+            rw [imitateOne] at hIm
+            split at hIm
+            case isFalse => exact absurd hIm (by simp)
+            case isTrue hpub =>
+              rw [List.mem_singleton] at hIm; subst hIm
+              set Xs := freshFam (xVarsFinset Δ) fun i => S.argSort f i
+              have hXnot : (⟨τ, X⟩ : Sigma α) ∉
+                  (Term.app f hf fun i => Term.var (Xs i)).varFinset := by
+                intro hc
+                rw [Term.varFinset_app, Finset.mem_biUnion] at hc
+                obtain ⟨i, -, hi⟩ := hc
+                rw [Term.varFinset_var, Finset.mem_singleton] at hi
+                refine freshFam_notMem (fun i => S.argSort f i) (xVarsFinset Δ) i
+                  (mem_xVarsFinset.mpr ?_)
+                rw [← hi, hdec]
+                exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _
+                  (by simp only [xDed_append, mem_xDed_cons, Set.mem_union, XItem.dedVar]; tauto)))
+              refine ⟨_, pendCovered_imitate (hts ▸ hfpΓ) (hts ▸ hnoΓ) hpub
+                (fun i hc => freshFam_notMem (fun i => S.argSort f i) (xVarsFinset Δ) i
+                  (mem_xVarsFinset.mpr (xVars_mono_of_subset h.subset hc)))
+                (freshFam_inj (fun i => S.argSort f i) (xVarsFinset Δ)),
+                XSubN.of_map (XItem.isSlack_substSo _)
+                  (XSubN.block_mid hA hB hsAB _ _).1 (XSubN.block_mid hA hB hsAB _ _).2,
+                xEqnTrack_of_map
+                  (f := XItem.substSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))))
+                  (L := A ++ (List.ofFn fun i => XItem.ded (Xs i) (fun _ => args i)) ++
+                    XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: B)
+                  (L' := Δ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (fun _ => args i)) ++
+                    XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Δ₂) ?_ ?_
+                  (fun _ he => XItem.IsEqn.of_substSo he) ?_⟩
+              · intro e he heqn
+                refine Or.inr ?_
+                rw [hdec]; simp only [List.mem_append, List.mem_cons] at he ⊢
+                rcases he with (he | he) | rfl | he
+                · tauto
+                · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp he; exact (heqn : False).elim
+                · exact (heqn : False).elim
+                · tauto
+              · intro e he heqn
+                rw [hΓdec] at he; simp only [List.mem_append, List.mem_cons] at he ⊢
+                rcases he with he | rfl | he
+                · tauto
+                · exact (heqn : False).elim
+                · tauto
+              · intro rc hrc e _ _
+                have hX : rc τ X = (Term.app f hf fun i => Term.var (Xs i)).subst rc := by
+                  have h' := hrc τ X _ (List.mem_map.mpr
+                    ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)),
+                      by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩)
+                  rwa [subst_oneSubst_self hXnot] at h'
+                rw [XItem.substSo_substSo, compSo_oneSubst_eq hX]
+          · obtain ⟨itR, hitR, hPr⟩ := List.mem_flatMap.mp hPr
+            cases itR with
+            | @know τR M u =>
+              by_cases hτ : τR = τ
+              case neg =>
+                rw [projectAt_ded_know_of_ne _ _ _ _ _ _ _ hτ] at hPr
+                exact absurd hPr (by simp)
+              case pos =>
+                subst hτ
+                rw [projectAt_ded_know] at hPr
+                simp only [ht, isApp, ↓reduceIte] at hPr
+                cases hu : unify [(⟨_, u default, t default⟩ : Rule S α)] [] with
+                | fail => rw [projectOne_fail hu] at hPr; exact absurd hPr (by simp)
+                | success σ =>
+                  rw [projectOne_success hu] at hPr
+                  split at hPr
+                  case isFalse => exact absurd hPr (by simp)
+                  case isTrue htests =>
+                    obtain ⟨hleg, hX, hcov, hintro, himgsol, hfosol⟩ := htests
+                    rw [List.mem_singleton] at hPr; subst hPr
+                    have hsub' : XSubN (A ++ XItem.solSo X M :: B)
+                        (Δ₁ ++ XItem.solSo X M :: Δ₂) := XSubN.cons_mid hA hB hsAB _
+                    have hsub'' : XSubN (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: B))
+                        (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂)) :=
+                      XSubN.of_map (XItem.isSlack_substSo _) hsub'.1 hsub'.2
+                    have hu' : unify [(⟨_, u default,
+                        Term.app f hf fun i => args i⟩ : Rule S α)] [] = .success σ := by
+                      rwa [ht] at hu
+                    refine ⟨_, pendCovered_project (hts ▸ hfpΓ) (hts ▸ hnoΓ) hu'
+                      (unify_spec hu').1 (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp)
+                      (fun p hp q hq => unify_img_not_mem_dom hu' hp hq)
+                      (h.mem_of_not_slack hitR rfl) (xRecipeOpen_congr hA.symm hleg) hX ?_ ?_ ?_ ?_,
+                      XSubN.of_map_append (XItem.isSlack_substFo _) hsub''.1 hsub''.2, ?_⟩
+                    rotate_left 4
+                    · unfold xSubstFo xSubstSo
+                      rw [List.map_map, List.map_map]
+                      refine xEqnTrack_of_map_append ?_ ?_
+                        (fun _ he => XItem.IsEqn.of_substSo (XItem.IsEqn.of_substFo he)) ?_
+                      · intro e he heqn
+                        refine Or.inr ?_
+                        rw [hdec]; simp only [List.mem_append, List.mem_cons] at he ⊢
+                        rcases he with he | rfl | he
+                        · tauto
+                        · exact (heqn : False).elim
+                        · tauto
+                      · intro e he heqn
+                        rw [hΓdec] at he; simp only [List.mem_append, List.mem_cons] at he ⊢
+                        rcases he with he | rfl | he
+                        · tauto
+                        · exact (heqn : False).elim
+                        · tauto
+                      · intro rc hrc e _ heqn
+                        have hXM : rc τR X = M.subst rc := by
+                          have h' := hrc τR X (M.subst (oneSubst X M)) (List.mem_append_left _
+                            (List.mem_map.mpr ⟨XItem.solSo X M,
+                              by simp only [List.mem_append, List.mem_cons]; tauto, rfl⟩))
+                          rwa [subst_oneSubst_self hX] at h'
+                        change XItem.substSo rc (XItem.substFo _ (XItem.substSo _ e)) = _
+                        rw [XItem.substFo_of_isEqn (XItem.IsEqn.substSo heqn),
+                          XItem.substSo_substSo, compSo_oneSubst_eq hXM]
+                    · intro p hp
+                      rw [xCovered_congr hA]
+                      exact mem_xCoveredFinset.mp (hcov p (Val.mem_varsFinset hp))
+                    · exact fun p hp hc =>
+                        hintro p hp (mem_xIntroFinset.mpr (xIntro_mono h.subset hc))
+                    · exact fun p hp q hq hc =>
+                        himgsol p hp q hq (mem_xSolvedFinset.mpr (xSolved_mono h.subset hc))
+                    · intro p hp
+                      refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
+                      exact hfosol p hc (mem_xSolvedFinset.mpr (xSolved_mono hsub''.subset hp))
+            | _ => exact absurd hPr (by simp [projectAt])
+
+theorem pendStepsAt_repl {V : Set (Sigma α)} {ρ σ : Ren S α} {Γ Δ Θ : XSystem S α ι}
+    {P : Finset (Sigma α)} (h : XRepl V ρ σ Γ Δ) (hV : V ⊆ xKeep Γ) (hP : P ⊆ xDedVars Δ)
+    (hΘ : Θ ∈ pendStepsAt Δ P) :
+    ∃ Θ' ∈ pendStepsAt Γ (renFinset σ P), ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Θ' Θ ∧
+      XEqnTrack (xRen ρ Γ) Δ (xRen ρ' Θ') Θ ∧
+      pendNext Δ Θ P = renFinset ρ' (pendNext Γ Θ' (renFinset σ P)) := by
+  obtain ⟨Θ'', hcov, hsub', htrack⟩ := pendStepsAt_subN h.sub hΘ
+  obtain ⟨Θ', ρ₂, σ₂, hmem, hinv₂, hagree₂, rfl⟩ := hcov σ ρ h.inv.symm
+  rw [xRen_xRen h.inv.left] at hmem
+  have hfix' : ∀ p ∈ V, σ₂ p.1 p.2 = p.2 := by
+    intro p hp
+    have hp' : p ∈ xVars (xRen ρ Γ) :=
+      subset_xVars_xRen_of_fix (hV.trans (xKeep_subset_xVars _)) h.fix hp
+    have h1 : ρ₂ p.1 p.2 = p.2 := (hagree₂ p hp').trans (h.inv.fix_symm h.fix p hp)
+    exact (congrArg (σ₂ p.1) h1.symm).trans (hinv₂.left p.1 p.2)
+  have hσ₂Γ : xRen σ₂ Γ = xRen ρ Γ := by
+    refine xRen_congr_vars fun p hp => ?_
+    have hq : (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∈ xVars (xRen ρ Γ) := by
+      rw [xVars_xRen]; exact ⟨p, hp, rfl⟩
+    have h1 : ρ₂ p.1 (ρ p.1 p.2) = p.2 := by
+      rw [hagree₂ ⟨p.1, ρ p.1 p.2⟩ hq, h.inv.left]
+    exact (congrArg (σ₂ p.1) h1.symm).trans (hinv₂.left p.1 (ρ p.1 p.2))
+  have hσ₂P : renFinset σ₂ (renFinset σ P) = P := by
+    ext q
+    rw [mem_renFinset_iff hinv₂.symm, mem_renFinset_iff h.inv.symm]
+    constructor
+    · intro hq
+      have hq' : (⟨q.1, ρ q.1 (ρ₂ q.1 q.2)⟩ : Sigma α) ∈ xVars (xRen ρ Γ) := by
+        rw [← xDedVars_congr h.sub.1] at hP
+        exact xDedVars_subset_xVars (hP hq)
+      have h1 : ρ₂ q.1 (ρ q.1 (ρ₂ q.1 q.2)) = ρ₂ q.1 q.2 := by
+        rw [hagree₂ _ hq', h.inv.left]
+      have h2 : ρ q.1 (ρ₂ q.1 q.2) = q.2 := by
+        rw [← hinv₂.left q.1 (ρ q.1 (ρ₂ q.1 q.2)), h1, hinv₂.left]
+      rwa [h2] at hq
+    · intro hq
+      have hq' : q ∈ xVars (xRen ρ Γ) := by
+        rw [← xDedVars_congr h.sub.1] at hP
+        exact xDedVars_subset_xVars (hP hq)
+      have h1 : ρ₂ q.1 q.2 = σ q.1 q.2 := hagree₂ q hq'
+      rw [h1, h.inv.right]
+      exact hq
+  refine ⟨xRen ρ₂ Θ'', hmem, σ₂, ρ₂, ⟨hinv₂.symm, hfix', ?_⟩, ?_, ?_⟩
+  · rw [xRen_xRen hinv₂.left]; exact hsub'
+  · rw [xRen_xRen hinv₂.left]; exact htrack
+  · rw [← pendNext_ren hinv₂.symm, hσ₂Γ, xRen_xRen hinv₂.left, hσ₂P]
+    exact pendNext_congr h.sub.1.symm hsub'.1.symm P
+
 variable [Nonempty ι]
 
-/-- **The run to saturation replays**: step by step, the pre-resolved end being pre-resolved at
-the poorer side too (`XSubsumes.preResolved`), and the fixed set staying inside the domain
-(`xSoDom_mono_of_xStep`). -/
-theorem preSat_repl {V : Set (Sigma α)} : ∀ {Θ Δ : XSystem S α ι},
-    Δ ∈ preSat Θ → ∀ {ρ σ : Ren S α} {Θ' : XSystem S α ι}, XRepl V ρ σ Θ' Θ →
-      V ⊆ xKeep Θ' → ∃ Δ' ∈ preSat Θ', ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Δ' Δ ∧
-        XEqnTrack (xRen ρ Θ') Θ (xRen ρ' Δ') Δ := by
-  intro Θ
-  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat Θ →
-    ∀ {ρ σ : Ren S α} {Θ' : XSystem S α ι}, XRepl V ρ σ Θ' Θ → V ⊆ xKeep Θ' →
-      ∃ Δ' ∈ preSat Θ', ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Δ' Δ ∧
-        XEqnTrack (xRen ρ Θ') Θ (xRen ρ' Δ') Δ) ?_ Θ
-  intro Θ ih Δ h ρ σ Θ' hrep hV
-  rw [preSat, List.mem_append, List.mem_flatMap] at h
-  rcases h with h | ⟨x, -, h⟩
-  · split at h
-    case isTrue hres =>
-      rw [List.mem_singleton] at h
-      subst h
-      exact ⟨Θ', self_mem_preSat (test_of_preResolved
-        (hrep.toSubsumesV.toSubsumes.preResolved (preResolved_of_test hres))), ρ, σ, hrep,
-        XEqnTrack.refl _ _⟩
-    case isFalse => exact absurd h (by simp)
-  · obtain ⟨Θ₁', hmem, ρ₁, σ₁, hrep₁, htrack₁⟩ := preSteps_repl hrep hV x.2
+/-- **The pending-set pre-resolution sweep replays**, step by step and drop by drop, keeping the
+fixed set and the equation tracking. -/
+theorem pendSatGo_repl {V : Set (Sigma α)} :
+    ∀ {Θ Δ : XSystem S α ι} {P : Finset (Sigma α)},
+      Δ ∈ pendSatGo Θ P → P ⊆ xDedVars Θ →
+      ∀ {ρ σ : Ren S α} {Θ' : XSystem S α ι}, XRepl V ρ σ Θ' Θ → V ⊆ xKeep Θ' →
+        ∃ Δ' ∈ pendSatGo Θ' (renFinset σ P), ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Δ' Δ ∧
+          XEqnTrack (xRen ρ Θ') Θ (xRen ρ' Δ') Δ := by
+  intro Θ Δ P h hP ρ σ Θ' hrep hV
+  induction Θ, P using pendSatGo.induct generalizing Δ ρ σ Θ' with
+  | case1 Θ P hfp hpre =>
+    rw [pendSatGo] at h
+    simp only [hfp, hpre, ↓reduceIte, List.mem_singleton] at h; subst h
+    have hfp' : findPending Θ' (renFinset σ P) = none := by
+      rw [← xRen_xRen hrep.inv.left Θ', findPending_ren hrep.inv.symm,
+        (findPending_subN_none hrep.sub.1 P).mpr hfp]; rfl
+    exact ⟨Θ', self_mem_pendSatGo hfp' (test_of_preResolved
+      (hrep.toSubsumesV.toSubsumes.preResolved (preResolved_of_test hpre))),
+      ρ, σ, hrep, XEqnTrack.refl _ _⟩
+  | case2 Θ P hfp hpre =>
+    rw [pendSatGo] at h; simp [hfp, hpre] at h
+  | case3 Θ P hfp hdrop ih =>
+    rw [pendSatGo] at h
+    simp only [hfp, hdrop, ↓reduceIte, ↓reduceDIte] at h
+    set p := (pendDropVar Θ P).get hdrop
+    have hdv : pendDropVar Θ P = some p := (Option.some_get hdrop).symm
     obtain ⟨Δ', hΔ', ρ', σ', hrep', htrack'⟩ :=
-      ih x h hrep₁ (hV.trans (xKeep_mono_of_xStep (preSteps_sound hmem)))
-    exact ⟨Δ', mem_preSat_of_step hmem hΔ', ρ', σ', hrep',
-      htrack₁.trans htrack' fun _ hrc => xAbsorbs_of_xPreStar (preSat_sound h).1 hrc⟩
+      ih h ((Finset.erase_subset ..).trans hP) hrep hV
+    have hfp' : findPending Θ' (renFinset σ P) ≠ none := by
+      rw [← xRen_xRen hrep.inv.left Θ', findPending_ren hrep.inv.symm]
+      intro hc
+      rw [Option.map_eq_none_iff, findPending_subN_none hrep.sub.1 P] at hc
+      exact hfp hc
+    have hdv' : pendDropVar Θ' (renFinset σ P) = some ⟨p.1, σ p.1 p.2⟩ := by
+      rw [← xRen_xRen hrep.inv.left Θ', pendDropVar_ren hrep.inv.symm,
+        pendDropVar_subN hrep.sub.1 P, hdv]; rfl
+    rw [renFinset_erase hrep.inv.symm] at hΔ'
+    refine ⟨Δ', ?_, ρ', σ', hrep', htrack'⟩
+    rw [pendSatGo]
+    simp only [hfp', hdv', Option.isSome_some, Option.get_some, ↓reduceIte, ↓reduceDIte]
+    exact hΔ'
+  | case4 Θ P hfp hdrop ih =>
+    rw [pendSatGo] at h
+    simp only [hfp, hdrop, ↓reduceIte] at h
+    obtain ⟨x, -, hx⟩ := List.mem_flatMap.mp h
+    obtain ⟨Θ₁', hmem, ρ₁, σ₁, hrep₁, htrack₁, hnext⟩ := pendStepsAt_repl hrep hV hP x.2
+    obtain ⟨Δ', hΔ', ρ', σ', hrep', htrack'⟩ :=
+      ih x hx (pendNext_subset_xDedVars Θ x.1 P) hrep₁
+        (hV.trans (xKeep_mono_of_xStep (pendStepsAt_sound hmem)))
+    have hnext' : renFinset σ₁ (pendNext Θ x.1 P) = pendNext Θ' Θ₁' (renFinset σ P) := by
+      rw [hnext]
+      ext q
+      rw [mem_renFinset_iff hrep₁.inv.symm, mem_renFinset_iff hrep₁.inv]
+      simp [hrep₁.inv.left]
+    rw [hnext'] at hΔ'
+    exact ⟨Δ', mem_pendSatGo_of_step hmem hΔ', ρ', σ', hrep',
+      htrack₁.trans htrack' fun _ hrc => xAbsorbs_of_xPreStar (pendSatGo_sound hx).1 hrc⟩
 
-theorem preSat_subsumesV {V : Set (Sigma α)} {Θ Δ : XSystem S α ι}
-    (h : Δ ∈ preSat Θ) {Θ' : XSystem S α ι} (hsub : XSubsumesV V Θ' Θ) (hV : V ⊆ xKeep Θ') :
-    ∃ Δ' ∈ preSat Θ', XSubsumesV V Δ' Δ :=
-  let ⟨_, _, h'⟩ := exists_xRepl_of_subsumesV hsub
-  let ⟨Δ', hmem, _, _, hrep, _⟩ := preSat_repl h h' hV
-  ⟨Δ', hmem, hrep.toSubsumesV⟩
-
-theorem preSat_subsumes {Θ Δ : XSystem S α ι} (h : Δ ∈ preSat Θ)
-    {Θ' : XSystem S α ι} (hsub : XSubsumes Θ' Θ) : ∃ Δ' ∈ preSat Θ', XSubsumes Δ' Δ :=
-  let ⟨Δ', hmem, h'⟩ := preSat_subsumesV h (xSubsumesV_empty_of_subsumes hsub) (Set.empty_subset _)
-  ⟨Δ', hmem, h'.toSubsumes⟩
+theorem pendSat_repl {V : Set (Sigma α)} {Θ Δ : XSystem S α ι} (h : Δ ∈ pendSat Θ)
+    {ρ σ : Ren S α} {Θ' : XSystem S α ι} (hrep : XRepl V ρ σ Θ' Θ) (hV : V ⊆ xKeep Θ') :
+    ∃ Δ' ∈ pendSat Θ', ∃ ρ' σ' : Ren S α, XRepl V ρ' σ' Δ' Δ ∧
+      XEqnTrack (xRen ρ Θ') Θ (xRen ρ' Δ') Δ := by
+  obtain ⟨Δ', hΔ', ρ', σ', hrep', htrack⟩ := pendSatGo_repl h Finset.Subset.rfl hrep hV
+  have hded : renFinset σ (xDedVars Θ) = xDedVars Θ' := by
+    rw [← xDedVars_congr hrep.sub.1, ← xDedVars_xRen hrep.inv.symm, xRen_xRen hrep.inv.left]
+  rw [hded] at hΔ'
+  exact ⟨Δ', hΔ', ρ', σ', hrep', htrack⟩
 
 /-- **An assignment absorbing a chain's end absorbs its start**, each phase being sound. -/
 theorem Lit.absorbs {E R₀ : RuleList S α} {rc : Subst S α α} :
@@ -1796,12 +2153,12 @@ theorem Lit.absorbs {E R₀ : RuleList S α} {rc : Subst S α α} :
   | _, _, _, .zero _, h => h
   | _, _, _, .phase _ hΘ hΔ hΔ' hrest, h =>
     xAbsorbs_of_xMainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ))
-      (xAbsorbs_of_xPreStar (preSat_sound hΔ).1
+      (xAbsorbs_of_xPreStar (pendSat_sound hΔ).1
         (xAbsorbs_of_xDiscardStar (discardAll_sound hΔ') (Lit.absorbs hrest h)))
   | _, _, _, .phase₁ _ hΘ hΔ hΔ' hrest, h =>
     xAbsorbs_of_xMainStep
       (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)))
-      (xAbsorbs_of_xPreStar (preSat_sound hΔ).1
+      (xAbsorbs_of_xPreStar (pendSat_sound hΔ).1
         (xAbsorbs_of_xDiscardStar (policyAll_sound hΔ').toStar (Lit.absorbs hrest h)))
 
 /-- **A literal chain replays**, phase by phase, with the same number of phases: the renaming at
@@ -1818,14 +2175,14 @@ theorem Lit.repl {E R₀ : RuleList S α} (hvarsR : ∀ p ∈ R₀, p.rhs.varFin
     obtain ⟨Θ', hΘ', ρ₁, σ₁, hrepΘ, htrackΘ⟩ := mainSteps₄_repl hvarsR h hV hΘ
     have hVΘ : V ⊆ xKeep Θ' :=
       hV.trans (xKeep_mono_of_xMainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ')))
-    obtain ⟨Δ₁', hΔ₁', ρ₂, σ₂, hrepΔ, htrackΔ⟩ := preSat_repl hΔ hrepΘ hVΘ
-    have hVΔ : V ⊆ xKeep Δ₁' := hVΘ.trans (xKeep_mono_of_xPreStar (preSat_sound hΔ₁').1)
+    obtain ⟨Δ₁', hΔ₁', ρ₂, σ₂, hrepΔ, htrackΔ⟩ := pendSat_repl hΔ hrepΘ hVΘ
+    have hVΔ : V ⊆ xKeep Δ₁' := hVΘ.trans (xKeep_mono_of_xPreStar (pendSat_sound hΔ₁').1)
     obtain ⟨Δ₂', hΔ₂', hrepΔ', htrackΔ'⟩ := discardAll_repl hΔ' hrepΔ
     obtain ⟨Λ', ρ', σ', hrest', hrepΛ, htrackΛ⟩ := Lit.repl hvarsR hrest hrepΔ'
       (hVΔ.trans (xKeep_mono_of_xDiscardStar (discardAll_sound hΔ₂')))
     refine ⟨Λ', ρ', σ', .phase (hopen.of_subsumes h.toSubsumesV.toSubsumes) hΘ' hΔ₁' hΔ₂' hrest',
       hrepΛ, ?_⟩
-    refine ((htrackΘ.trans htrackΔ fun _ hrc => xAbsorbs_of_xPreStar (preSat_sound hΔ).1 hrc).trans
+    refine ((htrackΘ.trans htrackΔ fun _ hrc => xAbsorbs_of_xPreStar (pendSat_sound hΔ).1 hrc).trans
       htrackΔ' fun _ hrc => xAbsorbs_of_xDiscardStar (discardAll_sound hΔ') hrc).trans htrackΛ
       fun _ hrc => hrest.absorbs hrc
   | _, _, _, .phase₁ hopen hΘ hΔ hΔ' hrest, ρ, σ, Γ', h, hV => by
@@ -1833,15 +2190,15 @@ theorem Lit.repl {E R₀ : RuleList S α} (hvarsR : ∀ p ∈ R₀, p.rhs.varFin
       stepContext₁Data_repl hvarsR h hV hΘ
     have hVΘ : V ⊆ xKeep Θ' := hV.trans (xKeep_mono_of_xMainStep
       (mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ'))))
-    obtain ⟨Δ₁', hΔ₁', ρ₂, σ₂, hrepΔ, htrackΔ⟩ := preSat_repl hΔ hrepΘ hVΘ
-    have hVΔ : V ⊆ xKeep Δ₁' := hVΘ.trans (xKeep_mono_of_xPreStar (preSat_sound hΔ₁').1)
+    obtain ⟨Δ₁', hΔ₁', ρ₂, σ₂, hrepΔ, htrackΔ⟩ := pendSat_repl hΔ hrepΘ hVΘ
+    have hVΔ : V ⊆ xKeep Δ₁' := hVΘ.trans (xKeep_mono_of_xPreStar (pendSat_sound hΔ₁').1)
     obtain ⟨Δ₂', hΔ₂', hrepΔ', htrackΔ'⟩ := policyAll_repl hΔ' hrepΔ
     obtain ⟨Λ', ρ', σ', hrest', hrepΛ, htrackΛ⟩ := Lit.repl hvarsR hrest hrepΔ'
       (hVΔ.trans (xKeep_mono_of_xDiscardStar (policyAll_sound hΔ₂').toStar))
     rw [← hk] at hΔ₂'
     refine ⟨Λ', ρ', σ', .phase₁ (hopen.of_subsumes h.toSubsumesV.toSubsumes) hΘ' hΔ₁' hΔ₂'
       hrest', hrepΛ, ?_⟩
-    refine ((htrackΘ.trans htrackΔ fun _ hrc => xAbsorbs_of_xPreStar (preSat_sound hΔ).1 hrc).trans
+    refine ((htrackΘ.trans htrackΔ fun _ hrc => xAbsorbs_of_xPreStar (pendSat_sound hΔ).1 hrc).trans
       htrackΔ' fun _ hrc => xAbsorbs_of_xDiscardStar (policyAll_sound hΔ').toStar hrc).trans
       htrackΛ fun _ hrc => hrest.absorbs hrc
 
@@ -1920,7 +2277,7 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 some `Discard`-run end is not. -/
 theorem phaseFour_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E hsubE Γ) {Θ Δ₁ Γ₂ : XSystem S α ι} (hΘ : Θ ∈ mainSteps₄ R₀ Γ)
-    (hΔ₁ : Δ₁ ∈ preSat Θ) (hsub : subsumesTest Γ Δ₁ = false) (hΓ₂ : Γ₂ ∈ discardAll Δ₁)
+    (hΔ₁ : Δ₁ ∈ pendSat Θ) (hsub : subsumesTest Γ Δ₁ = false) (hΓ₂ : Γ₂ ∈ discardAll Δ₁)
     (hrec : ∀ (hinv : SearchInv R₀ F Γ₂)
       (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
       (rec Γ₂ hinv hlt).1 ≠ .unsat) :
@@ -1941,7 +2298,7 @@ pre-resolved system nor at the cut — once its recursion at some end of a run r
 is not. -/
 theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E hsubE Γ) {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ Δ₁ Γ₂ : XSystem S α ι}
-    (hx : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ₁ : Δ₁ ∈ preSat Θ)
+    (hx : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ₁ : Δ₁ ∈ pendSat Θ)
     (hsub : subsumesTest Γ Δ₁ = false) (hpol : policyPrune Γ (xFrameList c₁).length Δ₁ = false)
     (hΓ₂ : Γ₂ ∈ policyAll (xFrameList c₁).length Δ₁)
     (hrec : ∀ (hinv : SearchInv R₀ F Γ₂)

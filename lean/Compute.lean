@@ -13,6 +13,7 @@ import Compute.Narrow
 import Compute.Steps
 import Compute.Decomp
 import Compute.Context
+import Compute.PreSweep
 import Compute.Complete
 import Compute.Enum
 import Compute.Lists
@@ -29,4 +30,3 @@ import Compute.Carry
 import Compute.Leaf
 import Compute.Strip
 import Compute.Smoke
-import Compute.Segments

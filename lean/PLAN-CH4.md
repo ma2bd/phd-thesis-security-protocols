@@ -12877,19 +12877,38 @@ at `K` gives the context back for firing; the `V`-stability clause threaded thro
 (which keeps `λ`, so its write set is the rewritten items); then the `(Γ, F)` induction, the
 driver, and the text. Several thousand lines, against a pruning that is level-based at best.
 
-**Decision owed by the user**: build the level-based restriction (A), or keep the main rules
-unrestricted — a search order only, which the first-half (pre-resolution) semi-naive design does
-not depend on — and spend the effort there (B). `SemiNaive.lean` as it stands is correct under
-either: its lemmas are about what a step is guessed from, which (B) still uses to order the search.
+**Decision taken (28 November 2026)**: **option (B)** — stop short of the main-rule semi-naive
+restriction, and build **Design (A)'s first half** (pending-set pre-resolution `(Σ, P)`) end to end
+across `Procedure/`, `Compute/`, `Tool/`, `book/procedure.tex`, and `lean/doc/`.
+
+* **Retire `XSeg` and the drain**: three segments (`seen | fresh | todo`), `rewind`, `XInHand*`,
+  the two-phase drain, and `\segs` go. The ordered item sequence stays; the state for
+  pre-resolution is `(Σ, P)` with `P : Finset (Sigma α)` of pending constraint variables, sweeping
+  the leftmost pending constraint (`Coalesce` against any partner → `Imitate`/`Project`/`Fail` on an
+  application → drop from `P` on a bare variable with no partner), with one syntactic re-opening
+  clause on unifying rules (`x ∈ xs` becomes pending) and new constraints pending at birth.
+  `decide-constraints` switches from `preSat` to the pending-set sweep, so the executable runs what
+  the text describes and collapses the `n!` pre-resolution blowup with a proved completeness theorem.
+* **Keep `Procedure/SemiNaive.lean` as a finding, not a restriction**: the level-cone write-set
+  over-approximation complicates both the Lean proof (several thousand lines) and the thesis
+  presentation for an unmeasured and likely modest gain. Any main-rule layering stays a search order
+  only (trivially complete).
+* **Follow-up main-rule target (Item 4a, satisfiability-only)**: once `(Σ, P)` lands, revisit
+  dropping `Context-2` (and `Relate`/`Ψ`) when only satisfiability is asked. Because `rSet = ∅` and
+  `XEqv` are spent solely to preserve `XLinked` (a *fixed* `θ` modulo `⋈_Ψ`, needed for
+  S-equivalence), a `Context-2` redex for satisfiability alone is a pure semantic move
+  `(rc, lv) ↦ (rc', lv')` lowering `tMulti` on the unchanged system `Γ` — replacing `D[…]` with
+  `D'[…]` inside the witness recipe `rc X₀` — cutting roughly half the main-rule branching on
+  `decrypt` without complicating the unified S-equivalence procedure.
 
 ### Open with the user
 
-1. ~~The main-rule layering: a search order, or the restriction.~~ Answered 22 October 2026: the
-   restriction (user: "I was interested in restrictions if possible"); built as above.
-2. "Degree": is it the parameter level (`dedLevel`), or the insertion point of a `Context` block?
-   Both are orderings the driver can take; they differ.
-3. `Discard` stays where `XPrioStep` puts it, above the five main rules, since nothing here
-   depends on it; to be confirmed.
+1. ~~The main-rule layering: a search order, or the restriction.~~ Settled 28 November 2026: stop
+   short of the main-rule semi-naive restriction; build Design (A)'s pending-set pre-resolution
+   `(Σ, P)` first, then revisit Item 4a (satisfiability-only drop of `Context-2`/`Relate`/`Ψ`).
+2. "Degree": if a main-rule search ordering is added later, whether by `dedLevel` or by `Context`
+   insertion point (purely a heuristic; completeness is unaffected).
+3. `Discard` stays where `XPrioStep` puts it, above the five main rules.
 
 ## Where the plan stands (21 October 2026)
 
@@ -12998,10 +13017,11 @@ reaches a verdict. The experiment that would settle the last point is written do
 |---|---|
 | 1 · unused priorities | **done**, text and Lean (`e60f9d0`) |
 | 2 · the stopping condition | **done**, text and Lean (`f449fc9`) |
-| 3 · separators | **done**: the procedure, its rules, its phases, its termination, soundness into `XPreStar`, and completeness in the form that matters (§3a–§3q) |
-| 4 · the Ψ writer | **parked**: soundness of the sink proved, `Ψ`'s size measured, the `Context-2` conjecture evidenced but not settled |
+| 3 · pre-resolution sweep (Design A, pending set `(Σ, P)`) | **done**: `Procedure/PreSweep.lean`, `Compute/PreSweep.lean`, `Tool/SweepPins.lean`, `decide-constraints` wired to `pendSat`, `XSeg`/drain retired, `book/procedure.tex`/`edition.tex`/`macros.sty` and `lean/doc/` updated |
+| 3 (main-rule semi-naive restriction) | **closed**: `Procedure/SemiNaive.lean` kept as a finding; level-cone write set rejected as net complexity |
+| 4 · the Ψ writer / satisfiability-only rules (4a) | **queued after Design A**: `xSatisfiable_eqn_iff` proved; satisfiability-only drop of `Context-2`/`Relate`/`Ψ` next |
 | 5 · completeness as progress | **closed** by decision, residual done (`0c5cf68`) |
-| 6 · — | closed with reasons recorded |
+| 6 · arity layer | **closed** with reasons recorded |
 
 Item 5's residual was the last text debt: the remark after `prop:completude` said that proving
 completeness independently of termination is "more instructive", a matter of taste. It is a property

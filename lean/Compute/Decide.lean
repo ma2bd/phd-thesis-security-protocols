@@ -663,29 +663,29 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 /-- **The phase carries §4.1's reservations** (`XPhaseResvd`), the enumerators minting only names
 the supply avoids. -/
 theorem xPhaseResvd_of_sat (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
-    (hΓ : XAvoids F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+    (hΓ : XAvoids F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ pendSat Θ)
     (hΔ' : Δ' ∈ discardAll Δ) : XPhaseResvd D.R D.Z Θ Δ Δ' where
   start := xResvd_of_xAvoids D.resvd (xAvoids_of_names D.avoid hΓ (mainSteps_names hΘ))
-  pre := preSat_resvdRun D.avoid D.resvd hΔ (xAvoids_of_names D.avoid hΓ (mainSteps_names hΘ))
+  pre := pendSat_resvdRun D.avoid D.resvd hΔ (xAvoids_of_names D.avoid hΓ (mainSteps_names hΘ))
   disc := discardAll_resvdRun D.resvd hΔ'
-    (preSat_avoids D.avoid hΔ (xAvoids_of_names D.avoid hΓ (mainSteps_names hΘ)))
+    (pendSat_avoids D.avoid hΔ (xAvoids_of_names D.avoid hΓ (mainSteps_names hΘ)))
 
 /-- **And the invariants travel along it**: total stratification is restored at the pre-resolved
 system by every main rule (`xTotStratSys_phase`), and the parameter-free invariant is kept by every
 rule (`XParFreePub.mainStep`). -/
 theorem SearchInv.phase (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
-    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ pendSat Θ)
     (hΔ' : Δ' ∈ discardAll Δ) : SearchInv R₀ F Δ' where
-  ok := ((hΓ.ok.mainStep (mainSteps_sound hΘ)).preStar (preSat_sound hΔ).1).discardStar
+  ok := ((hΓ.ok.mainStep (mainSteps_sound hΘ)).preStar (pendSat_sound hΔ).1).discardStar
     (discardAll_sound hΔ')
-  pre := xPreResolved_of_discardStar (discardAll_sound hΔ') (preSat_sound hΔ).2
+  pre := xPreResolved_of_discardStar (discardAll_sound hΔ') (pendSat_sound hΔ).2
   avoid := discardAll_avoids hΔ'
-    (preSat_avoids D.avoid hΔ (xAvoids_of_names D.avoid hΓ.avoid (mainSteps_names hΘ)))
+    (pendSat_avoids D.avoid hΔ (xAvoids_of_names D.avoid hΓ.avoid (mainSteps_names hΘ)))
   tot := xTotStratSys_of_discardStar
-    ((hΓ.ok.mainStep (mainSteps_sound hΘ)).preStar (preSat_sound hΔ).1).wf (discardAll_sound hΔ')
-    (xTotStratSys_phase hΓ.ok hΓ.tot (mainSteps_sound hΘ) (preSat_sound hΔ).1 (preSat_sound hΔ).2)
+    ((hΓ.ok.mainStep (mainSteps_sound hΘ)).preStar (pendSat_sound hΔ).1).wf (discardAll_sound hΔ')
+    (xTotStratSys_phase hΓ.ok hΓ.tot (mainSteps_sound hΘ) (pendSat_sound hΔ).1 (pendSat_sound hΔ).2)
   pf := ((hΓ.pf.mainStep (mainSteps_sound hΘ)).preStar
-    (hΓ.ok.mainStep (mainSteps_sound hΘ)).wf (preSat_sound hΔ).1).discardStar
+    (hΓ.ok.mainStep (mainSteps_sound hΘ)).wf (pendSat_sound hΔ).1).discardStar
     (discardAll_sound hΔ')
 
 end PhaseInv
@@ -756,7 +756,7 @@ theorem policyCut_eq_some_of_context₁Data [Kinds S] [DecidablePred (Kinds.Pub 
     [Fintype ι] [Nonempty ι] [Subsingleton ι] {R₀ : RuleList S α} {F : Set (Sigma α)}
     (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι} {it : XItem S α ι}
     (hΓ : SearchInv R₀ F Γ)
-    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ pendSat Θ)
     (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
     (hn : (narrFinset R₀ Δ' default).card = (narrFinset R₀ Γ default).card)
     (hl : levelSumTest R₀ Δ' = levelSumTest R₀ Γ) :
@@ -765,7 +765,7 @@ theorem policyCut_eq_some_of_context₁Data [Kinds S] [DecidablePred (Kinds.Pub 
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, -, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
-  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
   obtain ⟨⟨Λ₁, Λ₂, ρ, ν, hΔeq, hlen⟩, hdisc⟩ := context₁Data_disc D hΓ hprem rfl hmain hphase
     hresΔ (policyAll_sound hΔ').1
     (by rw [← xNarr_data_eq_card D, ← xNarr_data_eq_card D] at hn; exact hn)
@@ -796,11 +796,11 @@ reads (`XSizePhase`), and the size bound holds along the search's own exploratio
 
 /-- **A phase of one of the four rules that add no environment rule is one the count reads.** -/
 theorem xSizePhase_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
-    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hΔ : Δ ∈ pendSat Θ)
     (hΔ' : Δ' ∈ discardAll Δ) : XSizePhase (renClosureInj D.R) default Γ Δ' := by
   have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
-  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
   exact ⟨Θ, Δ, hΓ.pre, D.clos ▸ mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ), hphase, hresΔ,
     discardAll_sound hΔ', hside.toW⟩
 
@@ -813,13 +813,13 @@ third components have not moved (`context₁Data_disc`) — which is exactly the
 the reading asks for. -/
 theorem xSizePhase_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι}
     {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ)
-    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+    (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ pendSat Θ)
     (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ) :
     XSizePhase (renClosureInj D.R) default Γ Δ' := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
-  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
   have hside : XTermSideW (renClosureInj D.R) default (c₁ ++ Γ₂)
       (xSubstFo μ (c₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' := by
     rw [D.clos]
@@ -836,11 +836,11 @@ theorem xSizePhase_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : 
 pre-resolved system the pre-run reaches. -/
 theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
     (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hknow : xKnowSize Θ ≤ xKnowSize Γ)
-    (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subsumesTest Γ Δ = false) :
+    (hΔ : Δ ∈ pendSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subsumesTest Γ Δ = false) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
-  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
   refine measT_lt_of_phase_testedΔ_renClosureInj default D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
     (hΓ.ok.mainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ)))
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_mainSteps₄ hΘ) hΔ hΔ') hphase hresΔ
@@ -857,14 +857,14 @@ rule being discardable (`context₁Data_disc`). When one of the three dropped no
 the measure dropping with it. -/
 theorem measT_lt_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι}
     {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ)
-    (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
+    (hΔ : Δ ∈ pendSat Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
     (hstop : subsumesTest Γ Δ = false)
     (hpol : policyPrune Γ (xFrameList c₁).length Δ = false) :
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
-  obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
+  obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
       (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hprem.hr
   -- the clause's premise at the cut, under the two equalities
@@ -997,7 +997,7 @@ a `Discard` run of any length, and the recursion at every system reached. That t
 def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
   Ver.joinOver (mainSteps₄ R₀ Γ) fun x =>
-    Ver.joinOver (preSat x.1) fun y =>
+    Ver.joinOver (pendSat x.1) fun y =>
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
       else Ver.joinOver (discardAll y.1) fun z =>
         have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
@@ -1015,7 +1015,7 @@ discarded first, left a system the source does not subsume, the phase having pas
 That the clause then names a rule at the cut is `policyCut_eq_some_of_context₁Data`; the search no
 longer has a case to answer `stuck` at. -/
 def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (rec : Rec D E hsubE Γ)
-    (x : {x // x ∈ stepContext₁Data R₀ Γ}) (y : {y // y ∈ preSat x.1.2.2})
+    (x : {x // x ∈ stepContext₁Data R₀ Γ}) (y : {y // y ∈ pendSat x.1.2.2})
     (hsub : subsumesTest Γ y.1 = false) (hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = false)
     (z : {z // z ∈ policyAll (xFrameList x.1.1).length y.1}) : Ver E R₀ hsubE Γ :=
   Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_context₁Data D hΓ x.2 y.2 z.2)
@@ -1029,7 +1029,7 @@ of a `Discard` run respecting the clause from there (`policyAll`, `ctx₁End`). 
 def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
   Ver.joinOver (stepContext₁Data R₀ Γ) fun x =>
-    Ver.joinOver (preSat x.1.2.2) fun y =>
+    Ver.joinOver (pendSat x.1.2.2) fun y =>
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
       else if hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = true then
         Ver.silent .unsat fun _ h => nomatch h

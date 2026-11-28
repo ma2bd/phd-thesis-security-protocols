@@ -846,6 +846,33 @@ theorem preCovSpec_enum (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → V
     rintro τ X₁ X₂ Γ₁ Γ₂ Γ₃ t rfl hne
     exact preCovered_coalesce hne
 
+/-- **The pending-set sweep bundle at the enumerators' data**: every step acts on the leftmost
+pending constraint via `pendStepsAt` and updates `P` via `pendNext`. -/
+theorem preSweepSpec_enum (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    PreSweepSpec lv PreQ PendCovered pendNext XPendEnum where
+  unifier heq := by
+    obtain ⟨σ, hans, h⟩ := exists_unify_of_isubst_eq heq
+    exact ⟨Assoc.toSubst σ, Assoc.dom σ, ⟨σ, hans, rfl, rfl⟩, h⟩
+  next P _ := xPendNext_pendNext _ _ P
+  done := XPendEnum.done
+  drop := XPendEnum.drop
+  head := XPendEnum.head
+  coalLeft hfp hpart := pendCovered_coalLeft hfp hpart
+  coalRight hfp hpart := pendCovered_coalRight hfp hpart
+  atApp hfp hno :=
+    { unifier := fun heq => by
+        obtain ⟨σ, hans, h⟩ := exists_unify_of_isubst_eq heq
+        exact ⟨Assoc.toSubst σ, Assoc.dom σ, ⟨σ, hans, rfl, rfl⟩, h⟩
+      project := by
+        rintro t M μ xs ⟨σ, hans, rfl, rfl⟩ hrule hleg hX hcovt hsupp himg hintro himgsol hμ
+        obtain ⟨rfl, -, -⟩ := findPending_eq_some hfp
+        exact pendCovered_project hfp hno hans (unify_spec hans).1 hsupp himg
+          hrule hleg hX hcovt hintro himgsol hμ
+      imitate := by
+        rintro Xs hpub hXs hXsnd
+        obtain ⟨rfl, -, -⟩ := findPending_eq_some hfp
+        exact pendCovered_imitate hfp hno hpub hXs hXsnd }
+
 end Spec
 
 end PreRun
@@ -865,17 +892,16 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 variable {E : Rules S α}
 
 /-- **The bundle at the enumerators' data.** The five main rules' clauses read at what the
-construction has, and the four closure facts of `XPreEnum` and `XStdEnum` — so a phase built from
-this bundle is one the enumerators make. The two `Context` rules are *not* here:
+construction has, and the closure facts of `XPendEnum` and `XStdEnum` — so a phase built from
+this bundle is one the enumerators make, with pre-resolution running the pending-set sweep. The
+two `Context` rules are *not* here:
 their choices are made at a decomposition the caller lists, which no clause of a bundle can carry,
 so that branch is `exists_context_step_covered`'s business and the lemma below's hypothesis. -/
 theorem xStdSpec_enum [Subsingleton ι] {R₀ : RuleList S α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) :
-    XStdSpec (ι := ι) E (renClosureInj R₀.toRules) PreQ PreCovered (MainCovered₄ R₀) XPreEnum
-      (XStdEnum E R₀) where
-  preRefl := XPreEnum.refl
-  preHead hs hc hr := XPreEnum.head hs hc hr
-  preSpec lv₂ Θ := preCovSpec_enum Θ lv₂
+    XStdSpec (ι := ι) E (renClosureInj R₀.toRules) PreQ PendCovered pendNext (MainCovered₄ R₀)
+      XPendEnum (XStdEnum E R₀) where
+  preSweep lv₂ := preSweepSpec_enum lv₂
   stdRefl Θ := XStdEnum.start (.refl Θ)
   stdTrans h h' := h.trans h'
   stdStart := XStdEnum.start
@@ -957,9 +983,7 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
     ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr, k, hcov⟩
   · obtain ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hl⟩ :=
       exists_phase_of_context₂ i₀ hinv₀ hpre hopen hstep₂ hlevels havoids harity htr hrc' hsat'
-        hlink hlt hempty₀ (MCov := MainCovered₄ R₀) hcov XPreEnum.refl
-        (fun hs hc hr => XPreEnum.head hs hc hr)
-        (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
+        hlink hlt hempty₀ (MCov := MainCovered₄ R₀) hcov preSweepSpec_enum
         (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
           XStdEnum.phase (XStdEnum.start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
     exact ⟨Λ, rc₂, lv₂, h₁, h₂, h₃, h₄, h₅, h₆, h₇, hlink₀.trans hl⟩
@@ -967,9 +991,7 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
       exists_phase_of_context₁ i₀ hinv₀ hpre hopen hstep₁ hlevels havoids harity hbut haway htr
         hrc' hsat' hlink hlt hempty₀
         (MCov₁ := fun k Δ' Θ' => MainCovered₁ R₀ k Δ' Θ' ∧ XCtxOwed₁ R₀.toRules k Δ' Θ')
-        hcov XPreEnum.refl
-        (fun hs hc hr => XPreEnum.head hs hc hr)
-        (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
+        hcov preSweepSpec_enum
         (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
           XStdEnum.phaseCtx₁ (XStdEnum.start (.refl _)) hpre' hstep' hcov'.1 hcov'.2 hrun' hres'
             hdisc')

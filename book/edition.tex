@@ -78,10 +78,11 @@ following change what is claimed, and a reader of the defended text should know 
   finiteness of the derivations and an explicit count of the first-order nodes; the polynomial
   bound on the size of reachable systems, which the defended text stated inside that
   proposition, is corollary~\ref{cor:taille_poly}, proved by a count that the two added lemmas
-  carry. This branch of the repository (\editiontt{\editionbranch}) also redesigns the
-  derivations of section~\ref{sec:completude} around in-hand steps; that redesign is recorded
-  in the repository's working notes and not described here.
-  % TODO (experiment branch): describe the redesign's changes to statements in this bullet.
+  carry. This branch of the repository (\editiontt{\editionbranch}) also adds pending-set
+  pre-resolution (subsections~\ref{subsec:inhand} and~\ref{subsec:algorithm},
+  definition~\ref{def:step_inhand}), fixing the principal constraint during each pre-resolution
+  phase to the leftmost pending constraint while preserving soundness, termination and
+  completeness of standard derivations.
 \end{itemize}
 Chapters~\ref{chap:introduction}, \ref{chap:cadre_justif} and~\ref{chap:applications_justif}
 and the conclusion are translated and otherwise unchanged.

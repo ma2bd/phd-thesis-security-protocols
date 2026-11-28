@@ -7,4 +7,4 @@ import Tool.Include
 import Tool.Refute
 import Tool.Main
 import Tool.Pins
-import Tool.SegPins
+import Tool.SweepPins

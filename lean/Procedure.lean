@@ -13,7 +13,6 @@ import Procedure.Invariant
 import Procedure.Strat
 import Procedure.KindsInv
 import Procedure.Covering
-import Procedure.Segments
 import Procedure.Deduc
 import Procedure.Standard
 import Procedure.PreTerm
@@ -34,6 +33,7 @@ import Procedure.Resolve
 import Procedure.Diagonal
 import Procedure.Fail
 import Procedure.PrePhase
+import Procedure.PreSweep
 import Procedure.Context
 import Procedure.ContextStep
 import Procedure.FreeVars

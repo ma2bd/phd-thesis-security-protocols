@@ -351,12 +351,12 @@ theorem Lit.xKeep_mono : ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Lit E R₀ n �
   | _, _, _, .zero _ => subset_rfl
   | _, _, _, .phase _ hΘ hΔ hΔ' hrest =>
     (xKeep_mono_of_xMainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ))).trans
-      ((xKeep_mono_of_xPreStar (preSat_sound hΔ).1).trans
+      ((xKeep_mono_of_xPreStar (pendSat_sound hΔ).1).trans
         ((xKeep_mono_of_xDiscardStar (discardAll_sound hΔ')).trans (Lit.xKeep_mono hrest)))
   | _, _, _, .phase₁ _ hΘ hΔ hΔ' hrest =>
     (xKeep_mono_of_xMainStep (mainSteps_sound (mem_mainSteps_of_context₁
       (mem_stepContext₁_of_data hΘ)))).trans
-      ((xKeep_mono_of_xPreStar (preSat_sound hΔ).1).trans
+      ((xKeep_mono_of_xPreStar (pendSat_sound hΔ).1).trans
         ((xKeep_mono_of_xDiscardStar (policyAll_sound hΔ').toStar).trans (Lit.xKeep_mono hrest)))
 
 /-- **What the walk asks of a tree of nodes** — a `Discard` run's systems with their pending
@@ -373,7 +373,7 @@ def TreeOk (R₀ : RuleList S α) (F : Set (Sigma α))
 /-- **A phase's `Discard` tree is one**, the phase starting at a system carrying the invariant with
 pending equations legal there. -/
 theorem treeOk_discardTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
-    (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ preSat Θ) {P : XSystem S α ι}
+    (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ pendSat Θ) {P : XSystem S α ι}
     (hP : ∀ e ∈ P, PendOk Δ e) : TreeOk R₀ F (discardTree R₀ P Δ) :=
   have hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z' := fun _ hz' => hΓ.phase D hΘ hΔ hz'
   ⟨fun _ hx _ hz'' => exists_mem_discardTree_below hx hz'',
@@ -382,7 +382,7 @@ theorem treeOk_discardTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} (h
     fun _ hx => (mem_of_mem_discardTree hx).2.1⟩
 
 theorem treeOk_policyTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} {k : Nat}
-    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ preSat Θ)
+    (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ pendSat Θ)
     {P : XSystem S α ι} (hP : ∀ e ∈ P, PendOk Δ e) :
     TreeOk R₀ F (policyTree R₀ k P Δ) :=
   have hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z' := fun _ hz' => hΓ.phase D hΘ hΔ hz'
@@ -483,7 +483,7 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
       · -- explored: the leaf is below a node of the phase's `Discard` tree
         have hΘm : Θ ∈ mainSteps R₀ Γ' := mem_mainSteps_of_mainSteps₄ hΘ
         have hstep : XMainStep (renClosureInj R₀.toRules) Γ' Θ := mainSteps_sound hΘm
-        have hrun : XPreStar Θ Δ₁ ∧ XPreResolved Δ₁ := preSat_sound hΔ₁
+        have hrun : XPreStar Θ Δ₁ ∧ XPreResolved Δ₁ := pendSat_sound hΔ₁
         have hkeepΔ₁ : xKeep Γ' ⊆ xKeep Δ₁ :=
           (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
         have hT' : TreeOk R₀ F (discardTree R₀ Q Δ₁) :=
@@ -558,7 +558,7 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
             (hcarry'.extendBelow hT hR hkeepΛ' ((hV.trans hkeep).trans hkeepΛ'))
         · -- explored
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ' Θ := mainSteps_sound hΘm
-          have hrun : XPreStar Θ Δ₁ ∧ XPreResolved Δ₁ := preSat_sound hΔ₁
+          have hrun : XPreStar Θ Δ₁ ∧ XPreResolved Δ₁ := pendSat_sound hΔ₁
           have hkeepΔ₁ : xKeep Γ' ⊆ xKeep Δ₁ :=
             (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
           have hT' : TreeOk R₀ F (policyTree R₀ (xFrameList c₁).length Q Δ₁) :=

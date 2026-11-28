@@ -218,18 +218,6 @@ A recipe legal for that constraint is then one over the parameters
 published before it, which is what makes the arity discipline a condition
 on \emph{position} rather than a side condition to be carried along.
 
-A system also carries two \emph{frontiers}, which record how far the
-procedure has worked through it. They cut it into three consecutive segments,
-and we write
-\[\Sigma = \segs{S}{F}{T}\]
-when they matter, keeping $\Sigma$ for the whole sequence when they do not;
-$S$, $F$ and $T$ are the \emph{seen}, the \emph{fresh} and the
-\emph{unreached} part of $\Sigma$. In an initial system both frontiers stand
-at the beginning. What they are for is
-subsection~\ref{subsec:inhand}; until there they play no part, and every
-statement about a system that does not mention them holds of it wherever they
-stand.
-
 We put $\var(\Sigma) = \var(\Phi,\Psi,\calC,\calN,\sigma) \cup \calY$. (The
 variables of $\calY$ are added for convenience, with a view to the
 definition of solutions to come.)
@@ -1844,140 +1832,94 @@ We now comment on the role of each rule more precisely.
   \end{eqnarray*}
 \end{exemple}
 
-\subsubsection{The item in hand}\label{subsec:inhand}
+\subsubsection{Pending-set pre-resolution}\label{subsec:inhand}
 
-The rules of tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2} are
-stated as patterns on a system: \Coalesce{} reads it as two constraints on
-one term, \Project{} as a constraint preceded by the rules that may meet
-it. Every component of such a pattern is an existential ---~there is
-\emph{some} way of cutting the system here~--- and an algorithm
-enumerating the successors of a system has to try them all. We now remove
-those existentials, by making the algorithm's own position in the system
-part of its state.
+The pre-resolution rules of table~\ref{tab:proc_rules1} are stated as
+patterns on a system: \Coalesce{} reads it as two constraints on one term,
+\Imitate{} and \Project{} as a constraint whose right-hand side is an
+application. Every such pattern carries an existential choice of
+\emph{which} constraint to act on, so an algorithm enumerating all
+pre-resolution steps explores every ordering of independent constraints ---~a
+factorial blowup even when every branch reaches the same pre-resolved
+system. We eliminate that choice during pre-resolution without changing the
+notion of constraint system, by pairing $\Sigma$ with a finite set
+$P \subseteq \var_2(\calC(\Sigma))$ of \emph{pending} constraints (identified
+by their second-order variable).
 
-The position is already in the system: it is the two frontiers of
-definition~\ref{def:SCE}, cutting $\Sigma$ into \segs{S}{F}{T}. Nothing
-further has to be introduced, and in particular there is no second notion of
-state to keep in step with the first --- what the procedure works on is the
-system, read with its frontiers.
-
-What the three segments claim is not symmetric. The segment $T$ is simply
-what the algorithm has not reached, and $F$ is what is \emph{new} since it
-last passed ---~an item it has not yet worked on, or one a rule has just
-produced. The segment $S$ is what it has worked over, and this does
-\emph{not} claim that those items are settled: a main rule may substitute
-into them (\Narrowing{}) or insert items before them (\Contextb{1}). It
-claims only that
+The pair $(\Sigma, P)$ maintains the invariant $I(\Sigma, P)$:
 \begin{quote}
-  every instance of a rule reading $S$ alone has already been considered.
+  for every constraint $(X \cded t)$ of $\Sigma$ with $X \notin P$, the term
+  $t$ is a first-order variable, and no distinct constraint $(Y \cded t)$ of
+  $\Sigma$ with $Y \notin P$ has the same right-hand side $t$.
 \end{quote}
-The algorithm moves a frontier in one of three ways, none of which changes
-$\Sigma$ itself:
-\begin{align*}
-  \text{\emph{push}} \;&:\;
-    \segs{S}{F}{u\, T} \;\longrightarrow\; \segs{S}{F\, u}{T}\\
-  \text{\emph{retire}} \;&:\;
-    \segs{S}{u\, F}{T} \;\longrightarrow\; \segs{S\, u}{F}{T}\\
-  \text{\emph{rewind}} \;&:\;
-    \segs{S_1\, S_2}{F}{T} \;\longrightarrow\; \segs{S_1}{S_2\, F}{T}
-\end{align*}
-The position moves; the system does not: the concatenation $S\,F\,T$ is the
-same before and after each of the three.
-
-That reading of $S$ is what makes the first two moves sound, and it rests
-on a property of the rules rather than of the segments.
-
-\begin{rem}
-  A rule instance applicable to a system, all of whose items were already
-  present and unchanged before a step, was already applicable before that
-  step. Re-examining what has not changed therefore buys nothing, and each
-  instance may be considered once: at the step that makes the last of its
-  ingredients new.
-
-  The only way this could fail is a side condition satisfied now because
-  something was \emph{removed}. Of the premises of the ten rules that
-  mention the system negatively there are twenty-two, and twenty of them
-  constrain the \emph{name} a rule gives to what it introduces: freshness
-  for the variables of the system, for those it has already bound, or for
-  those $\sigma$ has solved. These bear on the choice of a name and not on
-  the existence of the instance, so they are immaterial up to renaming;
-  and the last two sets only grow, so those conditions pass from true to
-  false and never back. Two premises remain:
-  \begin{itemize}
-  \item that of \Fail{}, that no environment rule meets the constraint,
-    which lemma~\ref{lem:inv_deduc_local} protects ---~no fact is ever
-    lost, a step of \Discard{} replaying by a smaller recipe whatever it
-    removes; and
-  \item that of \Narrowing{}, that the term it rewrites is a subterm of no
-    normalised term, which is protected because $\calN$ only grows.
-  \end{itemize}
-  \Discard{} itself has no negative premise: rather than assert an
-  absence, it exhibits the recipe that makes the rule it removes
-  redundant.
-\end{rem}
-
-Applying a rule to a system read with its frontiers means applying it with
-the principal item fixed: the rule acts on the first item of $F$, and that item is not
-searched for.
+When $P = \var_2(\calC(\Sigma))$, the invariant holds vacuously; when
+$P = \emptyset$, $I(\Sigma, \emptyset)$ holds if and only if $\Sigma$ is
+pre-resolved (definition~\ref{def:syst_particuliers}).
 
 \begin{defn}\label{def:step_inhand}
-  A \emph{step at the item in hand} applies one of the rules of
-  table~\ref{tab:proc_rules1} with the first item of $F$ for the constraint
-  it acts on. Writing $t_0 = f(t_1,\ldots,t_n)$ and keeping each rule's own
-  premises, the four read
-  \begin{align*}
-    \text{\Project{}} \;&:\;
-      \segs{S}{(X \cded t_0)\, F}{T} \;\Longrightarrow\;
-      \segs{S}{(X \mapsto M)\, F}{T \,\recsof{\mu}}\\
-    \text{\Imitate{}} \;&:\;
-      \segs{S}{(X \cded t_0)\, F}{T}\\
-    &\phantom{:\;} \Longrightarrow\;
-      \segs{S}{(X_1 \cded t_1) \cdots (X_n \cded t_n)\,
-        (X \mapsto f(X_1,\ldots,X_n))\, F}{T}\\
-    \text{\Coalesce{}} \;&:\;
-      \segs{S_1\, (X_1 \cded t)\, S_2}{(X_2 \cded t)\, F}{T}\\
-    &\phantom{:\;} \Longrightarrow\;
-      \segs{S_1\, (X_1 \cded t)\, S_2}{(X_2 \mapsto X_1)\, F}{T}\\
-    \text{\Fail{}} \;&:\;
-      \segs{S}{(X \cded t_0)\, F}{T} \;\Longrightarrow\; \bot
-  \end{align*}
-  each conclusion carrying, applied throughout, the substitution its rule
-  records. Three things are visible there and are what the frontiers are for:
-  the constraint acted on is the first item of $F$ and is not searched for;
-  \Coalesce{}'s partner stands in $S$, which is where a constraint on the
-  same term must already be; and the constraints \Imitate{} creates go to the
-  head of $F$, so they are what the procedure takes up next. \Project{}'s
-  environment rule may stand anywhere in the system, and its recipe is over
-  the parameters published in $S$.
+  A \emph{pending-set pre-resolution step} from $(\Sigma, P)$ with
+  $P \neq \emptyset$ selects the leftmost constraint $(X \cded t)$ of
+  $\Sigma$ such that $X \in P$ ---~writing
+  $\Sigma = \Sigma_1 \, (X \cded t) \, \Sigma_2$ with no constraint of
+  $\Sigma_1$ in $P$~--- and acts on it according to three mutually exclusive
+  cases:
+  \begin{enumerate}
+  \item \emph{Coalescing.} If another constraint $(X' \cded t)$ ($X' \neq X$)
+    occurs in $\Sigma$, apply \Coalesce{} deterministically to the leftmost
+    such partner in $\Sigma_1$ if one exists (eliminating $X$ into $X'$), and
+    otherwise to the leftmost such partner in $\Sigma_2$ (eliminating $X'$
+    into $X$).
+  \item \emph{Settled variable.} If no partner exists and $t$ is a
+    first-order variable, leave $\Sigma$ unchanged and drop $X$ from the
+    pending set: $(\Sigma, P) \longrightarrow (\Sigma, P \setminus \{X\})$.
+  \item \emph{Application.} If no partner exists and
+    $t = f(t_1,\ldots,t_n)$, apply every applicable instance of \Imitate{}
+    (when $f$ is public) and \Project{} at $(X \cded t)$, or \Fail{} when
+    none applies.
+  \end{enumerate}
+  After any rule step $\Sigma \Longrightarrow \Sigma'$ in cases~(1) and~(3),
+  the pending set is updated to
+  \[
+    P' \;=\; \bigl(P \cup \{ Y \mid (Y \cded u) \in \Sigma' \text{ and }
+      (Y \cded u) \notin \Sigma \}\bigr) \cap \var_2(\calC(\Sigma')).
+  \]
 \end{defn}
 
-Such a step is thus a step of~$\Longrightarrow$ by construction, and
-nothing established of that relation in the sections to come has to be
-re-established for it. What the restriction removes is the search for the
-principal item, and with it the premises that were comparing arities:
-\Coalesce{}'s $\ar(X_1) \leq \ar(X_2)$ holds of itself, the constraint in
-$S$ standing before the constraint in hand, and \Project{}'s $\maxpar(M),
-\maxar(M) \leq \ar(X)$ says exactly that $M$ is a recipe over the
-parameters published in~$S$.
+Every rule step in definition~\ref{def:step_inhand} is a step of
+$\Longrightarrow$ by construction, so soundness and every invariant of
+table~\ref{tab:proc_rules1} carry over unchanged. The update formula for
+$P'$ keeps still-present pending constraints pending, marks the sub-goals
+created by \Imitate{} as pending, and re-opens any constraint whose
+right-hand side was instantiated by \Project{}'s first-order unifier $\mu$.
+Consequently, any two distinct constraints $(X \cded t_1)$ and
+$(Y \cded t_2)$ of $\Sigma'$ with $X, Y \notin P'$ were already present
+unchanged in $\Sigma$ with $X, Y \notin P$, so $I(\Sigma, P)$ is preserved
+automatically by every rule step; and in case~(2), the absence of any partner
+in $\Sigma_1$ or $\Sigma_2$ guarantees that dropping $X$ from $P$ preserves
+$I(\Sigma, P)$ as well.
 
 \begin{rem}
-  \Coalesce{} searching only $S$ loses nothing: the rule keeps the
-  constraint of smaller arity, so of two constraints on one term it is
-  always the later that is resolved, and a partner still in $T$ will find
-  this one in $S$ when the procedure reaches it. \Project{} searching the whole
-  system for its environment rule, on the other hand, cannot be
-  restricted: the arity discipline bounds the \emph{recipe} and not the
-  position of the rule carrying it, so a rule standing after a constraint
-  may perfectly well meet it ---~which is what a \Contextb{1} step, free
-  to insert its rule where it chooses, can bring about.
+  Checking $\Sigma_1$ before $\Sigma_2$ for a \Coalesce{} partner respects
+  the arity ordering of table~\ref{tab:proc_rules1} ($\ar(X_1) \leq \ar(X_2)$
+  follows from position in the sequence) while ensuring that an existing
+  settled variable in $\Sigma_1$ is never duplicated when a pending
+  constraint collides with it. \Project{}, on the other hand, still searches
+  the whole system for its environment rule: the arity discipline bounds the
+  \emph{recipe} $M$ (which must be over parameters published in $\Sigma_1$)
+  and not the position of the rule carrying it, so a rule standing in
+  $\Sigma_2$ ---~for instance one inserted by a \Contextb{1} step~--- may
+  still meet $(X \cded t)$.
 \end{rem}
 
-The middle segment is finally what tells the algorithm where it stands in a
-phase. The pre-resolution rules have nothing left to do exactly when $F$ is
-empty, since by the remark above an instance of one of them has to read an
-item of $F$; so ``saturated for the pre-resolution rules'' is read off the
-state rather than quantified over the rules: a phase runs until the middle
-segment is empty.
+Fixing the principal constraint at the leftmost member of $P$ also preserves
+completeness: given any solution of $\Sigma$, the constraint $(X \cded t)$
+in hand must be satisfied by that solution, so if a partner exists the unique
+\Coalesce{} step preserves the solution; if $t$ is a variable with no partner
+dropping $X$ from $P$ changes nothing; and if $t$ is an application, the
+witness recipe either imitates its public head or projects an environment
+rule, yielding a step at $(X \cded t)$ that preserves the solution. Thus the
+completeness proof of section~\ref{sec:completude} builds every
+pre-resolution phase using pending-set steps alone.
 
 \subsubsection{Standard{} derivations} %Stratégies standard{} de dérivation
 \label{subsec:termination}
@@ -2251,61 +2193,41 @@ or be eliminable in an initial frame.
 
 \subsubsection{The algorithm}\label{subsec:algorithm}
 
-A derivation satisfying the definition above says what the procedure may
-do; subsection~\ref{subsec:inhand} says what it does. It runs in two
-phases.
-
+A standard derivation (definition~\ref{def:std_deriv}) alternates priority
+phases with main rules of table~\ref{tab:proc_rules2}. Executing each
+priority phase with definition~\ref{def:step_inhand} gives the algorithm
+directly:
 \begin{enumerate}
-\item \emph{The rules.} Starting from \segs{\emptyset}{\Sigma_0}{\emptyset},
-  apply steps at the item in hand while any applies, \emph{push}ing and
-  \emph{retire}ing as needed to bring each item in turn to the head of $F$.
-  Nothing is claimed of $S$ during this phase, so \emph{retire} is
-  unconditional here.
-\item \emph{The drain.} When no rule applies, \emph{rewind} all the way ---~to
-  \segs{\emptyset}{\Sigma}{\emptyset} for the system $\Sigma$ the rules
-  left~--- and \emph{retire} once through, each item passing only if the check
-  below succeeds. The phase ends at \segs{\Sigma}{\emptyset}{\emptyset}.
+\item \emph{Pre-resolution sweep.} Given a system $\Sigma$, initialise the
+  pending set to $P = \var_2(\calC(\Sigma))$, where $I(\Sigma, P)$ holds
+  vacuously. While $P \neq \emptyset$, apply a pending-set pre-resolution
+  step (definition~\ref{def:step_inhand}) at the leftmost constraint in~$P$.
+  When $P = \emptyset$, the invariant $I(\Sigma, \emptyset)$ guarantees that
+  $\Sigma$ is pre-resolved.
+\item \emph{Pruning and \Discard{}.} Check the stopping condition of
+  definition~\ref{def:std_deriv}(2) (and clause~(3) after a \Contextb{1}
+  step), and run \Discard{} while applicable. Because \Discard{} modifies
+  only environment rules and equations, the system remains pre-resolved.
+\item \emph{Main step.} If the system is not yet resolved, branch over the
+  applicable main rules of table~\ref{tab:proc_rules2} (\Constrain{},
+  \Narrowing{}, \Relate{}, \Contextb{1}, \Contextb{2}) and return to
+  step~(1) on each successor.
 \end{enumerate}
 
-The check is the algorithm's one obligation, and it is what definition~\ref{def:syst_particuliers}'s pre-resolvedness costs when it is \emph{reached}
-rather than tested. An item $u$ at the head of $F$ retires only if $S\, u$
-is still pre-resolved, which asks nothing at all of an item other than a
-deduction constraint ---~no other kind has a right-hand side or covers a
-variable~--- and of a constraint $X \cded t$ asks exactly two things: that
-$t$ be a variable, and that no constraint of $S$ ask for that same
-variable.
-
-Both are what ``no rule applies'' gives. A constraint whose right-hand
-side is not a variable is an application, and then \Imitate{} applies if
-its head is public and \Project{} or \Fail{} if it is not; and a
-constraint asking for a variable some constraint of $S$ already asks for
-is one \Coalesce{} applies to ---~which is exactly the \Coalesce{} of
-definition~\ref{def:step_inhand}, with its partner in $S$ and the
-constraint in hand at the head of $F$. So in the drain, where no rule
-applies by hypothesis, every check succeeds, and \segs{\Sigma}{\emptyset}{\emptyset}
-is reached with $\Sigma$ pre-resolved.
-
-The two phases are what let the procedure run without ever using
-\emph{rewind} except at a phase boundary, where it empties $S$ outright.
-Three of the rules can reach into $S$ ---~\Narrowing{} replaces a term
-throughout, \Project{} applies a first-order unifier to the whole system,
-and \Contextb{\{1,2\}} insert their items at a position of their
-choosing~--- and a \emph{rewind} of just the disturbed suffix of $S$ would
-otherwise be owed after each. It never is, because nothing depends on $S$
-until the rules are exhausted, and the drain then starts from $S =
-\emptyset$.
+Step~(1) terminates along every branch: each rule step (\Coalesce{},
+\Imitate{}, \Project{}) strictly decreases the priority measure established
+in the next subsubsection, while dropping a settled variable leaves
+$\Sigma$ unchanged and strictly decreases $|P|$.
 
 \begin{rem}
-  This is also where the main rules of table~\ref{tab:proc_rules2} are
-  applied: at a phase boundary, in the state
-  \segs{\emptyset}{\Sigma}{\emptyset}. With $S$ empty there is no item for a
-  replacement to reach, no value for a unifier to move and no position to
-  insert before, so each of the three is safe there. For \Narrowing{} it is
-  safe \emph{nowhere else}: a phase ends at
-  \segs{\Sigma}{\emptyset}{\emptyset}, with the whole system in $S$, and a
-  \Narrowing{} applied \emph{there} would rewrite terms throughout $S$. The
-  \emph{rewind} that opens the next phase is what buys the rule its
-  position.
+  Only pre-resolution carries a pending set; the main rules of
+  table~\ref{tab:proc_rules2} are left unrestricted. A single-sweep
+  restriction on the main rules does not carry over: \Contextb{1} may
+  insert a rule anywhere in the system, and \Discard{} removes environment
+  rules, so a main-rule instance cannot in general be delayed until a
+  frontier passes its last ingredient. Restarting $P = \var_2(\calC(\Sigma'))$
+  after each main step keeps the state small and requires no bookkeeping
+  across phase boundaries.
 \end{rem}
 
 \subsubsection{Termination of the priority rules}
