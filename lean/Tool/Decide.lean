@@ -363,8 +363,8 @@ theorem not_sol_of_decideTool_unsat {R₀ : List (Rule sig var)}
     rhs_varFinset_subset_of_subtermProperty (subtermProperty_of_test hsub) p
       (RuleList.mem_toRules.mpr hp)
   let _ : Fresh sig var := freshNatAbove (reserved R₀ Γ₀)
-  obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
-    exists_resolved_enum (i₀ := ()) hvars (subtermProperty_of_test hsub)
+  obtain ⟨Λ, -, -, hstd, hres, -, -⟩ :=
+    exists_resolved_sat_enum (i₀ := ()) hvars (subtermProperty_of_test hsub)
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) (sysWF_of_test hwf) hsol

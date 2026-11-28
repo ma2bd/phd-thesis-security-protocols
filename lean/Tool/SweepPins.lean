@@ -127,4 +127,37 @@ def sweepSolCompare (n : ℕ) : ℕ × ℕ × ℕ × ℕ × Bool × Bool :=
 #guard_msgs in
 #eval [2, 3, 4].map sweepSolCompare
 
+/-! ## Three-rule satisfiability branching (`mainStepsSat` vs `mainSteps₄`)
+
+For satisfiability alone (`Procedure/SatComplete.lean`), `Relate` and `Context-2` are omitted,
+leaving only `Constrain` and `Narrowing` (`mainStepsSat`) plus `Context-1`. Below we compare
+`(mainSteps₄.length, mainStepsSat.length, stepContext₁Data.length)` at the encoded initial system
+of `decrypt.txt`, `declared-key.txt`, and `unsat-decrypt` (`Tool/Pins.lean`). -/
+
+/-- Compare 5-rule (`mainSteps₄` + `Context-1`) vs 3-rule (`mainStepsSat` + `Context-1`) main-step
+branching at the encoded initial system of a parsed problem. -/
+def satMainCompare (src : String) : Option (ℕ × ℕ × ℕ × ℕ × ℕ) :=
+  match parseProblem src with
+  | .error _ => none
+  | .ok p =>
+    letI : Fresh sig var := freshNatAbove (reserved p.rules p.system)
+    let Γ := encoded p
+    let c4 := (mainSteps₄ p.rules Γ).length
+    let csat := (mainStepsSat p.rules Γ).length
+    let c1 := (stepContext₁Data p.rules Γ).length
+    some (c4, csat, c1, c4 + c1, csat + c1)
+
+-- **Root branching drop on `decrypt`, `declared-key`, and `unsat-decrypt`**:
+-- `(mainSteps₄, mainStepsSat, ctx₁, total₅, total₃)` drops from 12→5 (58%) and 21→5 (76%).
+/-- info: [some (8, 1, 4, 12, 5), some (17, 1, 4, 21, 5), some (8, 1, 4, 12, 5)] -/
+#guard_msgs in
+#eval [
+  "fun enc/2\nfun dec/2\nrule dec(enc(x0,x1),x1) x0\n" ++
+    "pub w0 enc(n1,n2)\npub w1 n2\nded x2\neq x2 n1",
+  "fun pk/1\nfun aenc/2\nfun adec/2\nrule adec(aenc(x0,pk(x1)),x1) x0\n" ++
+    "pub w0 pk(n1)\npub w1 aenc(n2,pk(n1))\npub w2 n1\nded x3\neq x3 n2",
+  "fun enc/2\nfun dec/2\nrule dec(enc(x0,x1),x1) x0\n" ++
+    "pub w0 enc(n1,n2)\npub w1 n2\nded x2\neq x2 n3"
+].map satMainCompare
+
 end Tool

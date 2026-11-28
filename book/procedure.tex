@@ -2211,7 +2211,9 @@ directly:
 \item \emph{Main step.} If the system is not yet resolved, branch over the
   applicable main rules of table~\ref{tab:proc_rules2} (\Constrain{},
   \Narrowing{}, \Relate{}, \Contextb{1}, \Contextb{2}) and return to
-  step~(1) on each successor.
+  step~(1) on each successor. When deciding satisfiability alone (without
+  static equivalence), \Relate{} and \Contextb{2} may be omitted (see the
+  second remark after proposition~\ref{prop:completude}).
 \end{enumerate}
 
 Step~(1) terminates along every branch: each rule step (\Coalesce{},
@@ -4535,6 +4537,29 @@ section~\ref{sec:proc_decision}).
   syntactic termination (section~\ref{sec:terminaison}), which assumes
   $\calR$ finite as well. Keeping the two apart is what the result needs:
   completeness holds whether~$\calR$ is finite or not.
+\end{rem}
+
+\begin{rem}
+  When deciding satisfiability alone~--- that is, asking whether some
+  solution of $\Sigma_0$ exists rather than preserving a fixed
+  solution~$\theta$ modulo the equations $\Psi$ for static equivalence~---
+  the main rules \Relate{} and \Contextb{2} are not needed:
+  \begin{itemize}
+  \item \Relate{} is fired in the completeness proof solely to empty the
+    relation set governing $\bowtie_\Psi$-equivalence between a fixed
+    solution and the witness built by \Coalesce{} or \Contextb{\{1,2\}}.
+    Dropping preservation of a fixed~$\theta$ removes this obligation.
+  \item \Contextb{2} adds no environment rule; in its branch of the
+    decomposition case split, the public context over existing
+    sub-contexts already derives the reduced term from the unchanged
+    system~$\Sigma$, yielding a new solution of~$\Sigma$ itself with
+    strictly smaller term multiset in zero syntactic steps.
+  \end{itemize}
+  Soundness, termination and satisfiability completeness therefore hold
+  with only \Constrain{}, \Narrowing{} and \Contextb{1} as main rules
+  (together with pending-set pre-resolution and \Discard{}), while the
+  full five-rule procedure remains necessary for S-equivalence, which
+  reads~$\Psi$.
 \end{rem}
 
 \subsection{Semantic termination measure}

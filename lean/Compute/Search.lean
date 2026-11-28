@@ -357,6 +357,33 @@ theorem mem_mainSteps_of_mainSteps₄ {R₀ : RuleList S α} {Γ Θ : XSystem S 
   · exact mem_mainSteps_of_relate h
   · exact mem_mainSteps_of_context₂ h
 
+/-- **The two main rules that add no environment rule and are needed for satisfiability**:
+`Constrain` and `Narrowing` (`Procedure/SatComplete.lean`). `Relate` and `Context-2` are
+omitted because satisfiability drops `XLinkStep` / `Ψ`. -/
+def mainStepsSat (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  stepConstrain Γ ++ stepNarrow R₀ Γ
+
+omit [Kinds S] [DecidablePred (Kinds.Pub (S := S))] in
+theorem mem_mainStepsSat_of_constrain {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepConstrain Γ) : Δ ∈ mainStepsSat R₀ Γ :=
+  List.mem_append_left _ h
+
+omit [Kinds S] [DecidablePred (Kinds.Pub (S := S))] in
+theorem mem_mainStepsSat_of_narrow {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepNarrow R₀ Γ) : Δ ∈ mainStepsSat R₀ Γ :=
+  List.mem_append_right _ h
+
+theorem mem_mainSteps₄_of_mainStepsSat {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
+    (h : Θ ∈ mainStepsSat R₀ Γ) : Θ ∈ mainSteps₄ R₀ Γ := by
+  rw [mainStepsSat, List.mem_append] at h
+  rcases h with h | h
+  · exact mem_mainSteps₄_of_constrain h
+  · exact mem_mainSteps₄_of_narrow h
+
+theorem mem_mainSteps_of_mainStepsSat {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
+    (h : Θ ∈ mainStepsSat R₀ Γ) : Θ ∈ mainSteps R₀ Γ :=
+  mem_mainSteps_of_mainSteps₄ (mem_mainSteps₄_of_mainStepsSat h)
+
 end MainStepsDef
 
 section Search

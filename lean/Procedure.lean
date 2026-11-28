@@ -44,6 +44,7 @@ import Procedure.Correct
 import Procedure.LinkStep
 import Procedure.Initial
 import Procedure.Complete
+import Procedure.SatComplete
 import Procedure.Decomp
 import Procedure.Examples
 import Procedure.DecompFinite

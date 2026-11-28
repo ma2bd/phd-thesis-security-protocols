@@ -1,6 +1,8 @@
 import VersoManual
 import Procedure.PreSweep
+import Procedure.SatComplete
 import Compute.PreSweep
+import Compute.Enum
 
 open Verso.Genre Manual
 open Preliminaires Specification Procedure Compute
@@ -119,3 +121,24 @@ a `Discard` step is kept here for reference alongside the sweep.
 {docstring Decomp.block₁'}
 
 {docstring xDiscardStep_block₁}
+
+# Three-rule satisfiability completeness
+
+When the decision question is satisfiability alone (rather than S-equivalence, which reads `Ψ`
+modulo `XLinkStep`), both `Relate` and `Context-2` drop out: `Relate` exists solely to discharge
+`rSet = ∅` for `XLinkStep`, and `Context-2` becomes a zero-step semantic move on the unchanged
+system (`exists_sat_context_of_data`). The completeness proof (`Procedure/SatComplete.lean`)
+runs on the two-component measure `(tMulti, cCount)` using only `Constrain`, `Narrowing`
+(`Compute.mainStepsSat`), and `Context-1` as main rules (together with `pendSat` and `Discard`),
+and is wired directly into `Compute.decideSys` and `Tool.not_sol_of_decideTool_unsat` while
+leaving S-equivalence (`Compute.leavesSys` over `mainSteps₄`) untouched.
+
+{docstring XSatOk}
+
+{docstring exists_sat_context_of_data}
+
+{docstring exists_satResolved_of_initial_renClosureInj_cov}
+
+{docstring mainStepsSat}
+
+{docstring exists_resolved_sat_enum}

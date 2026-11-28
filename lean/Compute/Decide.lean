@@ -990,22 +990,23 @@ abbrev Rec (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.
   ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
     measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default → Ver E R₀ hsubE Δ'
 
-/-- **One phase of each of the four main rules that add no environment rule**: the pre-resolution
-rules to saturation, the stopping condition tested at the pre-resolved system, `Discard` to
-a `Discard` run of any length, and the recursion at every system reached. That the four add no rule
-(`xKnowSize_le_of_mem_mainSteps₄`) is what reads the stopping condition there alone. -/
+/-- **One phase of the two non-rule-adding rules needed for satisfiability** (`Constrain` and
+`Narrowing`, omitting `Relate` and `Context-2` per `Procedure/SatComplete.lean`): pending-set
+pre-resolution to saturation, the stopping condition tested at the pre-resolved system, `Discard`
+to any length, and recursion at every system reached. -/
 def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
-  Ver.joinOver (mainSteps₄ R₀ Γ) fun x =>
+  Ver.joinOver (mainStepsSat R₀ Γ) fun x =>
     Ver.joinOver (pendSat x.1) fun y =>
       if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
       else Ver.joinOver (discardAll y.1) fun z =>
-        have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
+        have h₄ : x.1 ∈ mainSteps₄ R₀ Γ := mem_mainSteps₄_of_mainStepsSat x.2
+        have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ h₄
         have hinv : SearchInv R₀ F z.1 := hΓ.phase D hΘ y.2 z.2
         have hlt : measT D.R D.Z D.Cst z.1 default < measT D.R D.Z D.Cst Γ default :=
-          measT_lt_of_mainSteps₄ D hΓ x.2 (xKnowSize_le_of_mem_mainSteps₄ x.2) y.2 z.2
+          measT_lt_of_mainSteps₄ D hΓ h₄ (xKnowSize_le_of_mem_mainSteps₄ h₄) y.2 z.2
             (Bool.eq_false_iff.mpr hsub)
-        Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ x.2 y.2 z.2)
+        Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ h₄ y.2 z.2)
           (rec z.1 hinv hlt)
 
 /-- **One end of a `Context-1` phase's `Discard` run respecting clause (3)**: the recursion at the

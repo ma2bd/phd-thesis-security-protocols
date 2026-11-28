@@ -1,5 +1,6 @@
 import Compute.Complete
 import Procedure.Complete
+import Procedure.SatComplete
 import Procedure.ContextMove
 import Procedure.Resume
 
@@ -1070,5 +1071,186 @@ theorem exists_resolved_enum_sol {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSy
   exact ⟨Λ, hstd, hres, hlink.xSol (fun _ hp => hp) (xLinked_self _ _ _) hrc' hsat'⟩
 
 end Enumerable
+
+/-! ## Three-rule satisfiability completeness at the enumerators' data
+
+Mirror of the section above for satisfiability alone (`Procedure/SatComplete.lean`): `Relate` and
+`Context-2` drop out, leaving only `Constrain`, `Narrowing` (`mainStepsSat`), and `Context-1`. -/
+
+section SatEnumerable
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι] [Inhabited ι]
+  [∀ τ : S.Srt, Infinite (α τ)] [Fresh S α] {E : Rules S α}
+
+omit [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] in
+/-- **The 3-rule reporting bundle at the enumerators' data** (`Constrain`, `Narrowing`, and
+pending-set pre-resolution; no `Relate`). -/
+theorem xSatSpec_enum {R₀ : RuleList S α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) :
+    XSatSpec (ι := ι) E (renClosureInj R₀.toRules) PreQ PendCovered pendNext (MainCoveredSat R₀)
+      XPendEnum (XStdSatEnum E R₀) where
+  preSweep lv₂ := preSweepSpec_enum lv₂
+  stdRefl Θ := XStdSatEnum.start (.refl Θ)
+  stdTrans h h' := h.trans h'
+  stdStart := XStdSatEnum.start
+  stdPhase hopen hstep _ hcov hrun hres hdisc :=
+    XStdSatEnum.phase (XStdSatEnum.start (.refl _)) hopen hstep hcov hrun hres hdisc
+  covConstrain := by
+    rintro Γ₁ Γ₂ υ w₁ w₂ μ zs ⟨σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
+    exact mainCoveredSat_constrain hans (hmgu default) hsupp himg hintro himgsol hfo
+  covNarrow := by
+    rintro Θ ρ l μ xs Δ ⟨σ, hans, rfl, rfl⟩ hprem
+    obtain ⟨i, hst⟩ := hprem.ht₀st
+    obtain rfl : Δ = narrowSys ρ Θ := eq_narrowSys_of_forall₂ hprem.hnar
+    exact mainCoveredSat_narrow hvarsR hprem.hR hprem.hl hans
+      hprem.hmgu hprem.hsupp (fun p hp q hq => (hprem.hμimg p hp q hq).1) hprem.hnorm hprem.hvfo
+      hprem.ht₀vars hprem.hxsfresh (fun p hp q hq => (hprem.hμimg p hp q hq).2) hprem.hlfresh
+      hprem.hμ (by rw [Subsingleton.elim (default : ι) i]; exact hst)
+
+/-- **The `Context` branch for 3-rule satisfiability at the enumerators' data**: `Context-2` is
+discharged as a zero-step semantic move on the unchanged system, while `Context-1` moves its block
+to the end of the arity zone and runs a covered `Context-1` phase. -/
+theorem xSatContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i₀ : ι)
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsub : SubtermProperty (renClosureInj R₀.toRules))
+    (hRE : ∀ p ∈ renClosureInj R₀.toRules, Conv E p.lhs p.rhs)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ),
+      (⟨υ, l', r'⟩ : Rule S α) ∈ renClosureInj R₀.toRules → ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : XRulesFresh (renClosureInj R₀.toRules) Γ)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hinv : XSatOk Γ rc) (htot : XTotStratSys Γ) (hpre : XPrioResolved Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E (renClosureInj R₀.toRules) false rc lv Γ) :
+    XSatContextPhase E (renClosureInj R₀.toRules) i₀ Γ lv (XStdSatEnum E R₀) := by
+  intro hopen τ₀ X₀ x₀ hit hnn hmin hsame
+  obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, -, hCrec, hCval, hrules, -,
+    hmemC, -, -, -, hR, hproper, hmatch, hlfresh, hrvars, -, hnormpars, hholes,
+    hdls, hdys, hdzs⟩ :=
+    exists_context_data_canon i₀ hrc hsat hRvar hfresh hpre.rules hit hnn hmin hsame
+  rcases exists_sat_context_of_data i₀ hsub (terminating_of_subtermProperty hsub) hcst hinv hpre.pre
+      htot hrc hsat hRE
+      (fun υ y t hit' i => normal_of_mem_solFo hsat hinv.nps
+        (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i)
+      hit hnn hf d hC hCrec hCval hrules hmemC hR hproper hmatch hlfresh hrvars hnormpars hholes
+      (Q := ContextQ d) (fun h₁ h₂ h₃ h₄ => exists_unify_context_fix d h₁ h₂ h₃ h₄)
+      (Cov₁ := fun Γ₁ Γ₂ Θ => ∃ (rp rp' : Subst S (Hole S α) α) (zc : Subst S α α)
+        (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+        (μ : Subst S α α) (xs : List (Sigma α)), ContextQ d tv μ xs ∧
+          XContext₁Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d rp rp' zc tv Ys μ xs ∧
+          Θ = xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      (fun hQ hprem => ⟨_, _, _, _, _, _, _, hQ, hprem, rfl⟩) with
+    ⟨rc', lv', hinv', hrc', hsat', hlt⟩ |
+    ⟨Δ, rc', lv', -, hinvΔ, hrc', hsat', hlt, ⟨ν₀, M₀, hdata⟩, Γ₁, Γ₂, hcut, rp, rp', zc, tv, Ys,
+      μ, xs, hQ, hprem, hΔ⟩
+  · exact ⟨Γ, rc', lv', .refl Γ, XStdSatEnum.start (.refl Γ), hinv', htot, hpre, hrc', hsat',
+      Or.inl hlt⟩
+  · subst hcut hΔ
+    obtain ⟨Cz, Bz, hCB, hCpar, hzone, hprem'⟩ := hprem.move hinv.wf
+    subst hCB
+    have hbpar : ∀ it ∈ xSubstFo μ (d.block₁ (ι := ι) Ys rp rp' r), XItem.par it = none := by
+      intro it hit'
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit'
+      rw [XItem.par_substFo]
+      exact par_eq_none_of_mem_block₁ d jt hjt
+    have hzpar : ∀ it ∈ xSubstFo μ Cz, XItem.par it = none := by
+      intro it hit'
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit'
+      rw [XItem.par_substFo]
+      exact hCpar jt hjt
+    have hold : xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++ xRecordsFo xs μ
+        = xSubstFo μ Γ₁ ++ xSubstFo μ (d.block₁ Ys rp rp' r) ++ xSubstFo μ Cz ++
+          (xSubstFo μ Bz ++ xRecordsFo xs μ) := by
+      simp only [xSubstFo, List.map_append, List.append_assoc]
+    have hnew : xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ
+        = xSubstFo μ Γ₁ ++ xSubstFo μ Cz ++ xSubstFo μ (d.block₁ Ys rp rp' r) ++
+          (xSubstFo μ Bz ++ xRecordsFo xs μ) := by
+      simp only [xSubstFo, List.map_append, List.append_assoc]
+    have hperm : (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++ xRecordsFo xs μ).Perm
+        (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) := by
+      rw [hold, hnew]
+      exact perm_move_block _ _ _ _
+    have hpar : ∀ q, parLevel (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++
+        xRecordsFo xs μ) q = parLevel (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++
+          xRecordsFo xs μ) q := by
+      rw [hold, hnew]; exact parLevel_move_block hbpar hzpar
+    have hded : ∀ q, dedLevel (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++
+        xRecordsFo xs μ) q = dedLevel (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++
+          xRecordsFo xs μ) q := by
+      rw [hold, hnew]; exact dedLevel_move_block hbpar hzpar
+    have hmaxpar : ∀ {τ : S.Srt} (M : Term S α τ),
+        maxpar (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) M =
+          maxpar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++ (Cz ++ Bz)) ++
+            xRecordsFo xs μ) M := by
+      intro τ M; rw [hold, hnew]; exact maxpar_move_block hbpar hzpar M
+    have hstep' := hprem'.toStep
+    rw [List.append_assoc] at hstep'
+    have hlevels' : ∀ p ∈ xDed (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++
+        xRecordsFo xs μ),
+        maxpar (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ)
+          (rc' p.1 p.2) ≤
+        dedLevel (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) p := by
+      intro p hp
+      rw [← xDed_perm hperm] at hp
+      rw [hmaxpar, hded]
+      exact hinvΔ.levels p hp
+    have hinvΔ' : XSatOk (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++
+        xRecordsFo xs μ) rc' :=
+      hinv.context₁ hstep' hlevels'
+    have hrc'' : RcOk rc' (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++
+        xRecordsFo xs μ) := fun p hp => hrc' p ((xPars_perm hperm).symm ▸ hp)
+    have hsat'' : XSatBy E (renClosureInj R₀.toRules) false rc' lv'
+        (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) := by
+      rw [hold] at hsat'; rw [hnew]; exact xSatBy_move_block hbpar hsat'
+    have hdata' : XSatPreData (dedLevel (Γ₁ ++ (Cz ++ Bz)) ⟨τ₀, X₀⟩) (some ⟨ν₀, M₀⟩)
+        (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) :=
+      ⟨xTotStratBut_congr_of_levels hperm hpar hded hdata.tot,
+        xAwayOk_congr_of_levels hperm hpar hded hdata.away,
+        fun p hp => by rw [hded]; exact hdata.arity p ((xVnps_perm hperm).symm ▸ hp)⟩
+    have hcov := contextCov₁_of_prem hvarsR hdls hdys hdzs hQ hprem' hzone
+    unfold ContextCov₁ at hcov
+    have hcov' : MainCovered₁ R₀ (xFrameList (Γ₁ ++ Cz)).length (Γ₁ ++ (Cz ++ Bz))
+        (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) ∧
+        XCtxOwed₁ R₀.toRules (xFrameList (Γ₁ ++ Cz)).length (Γ₁ ++ (Cz ++ Bz))
+          (xSubstFo μ (Γ₁ ++ Cz ++ d.block₁ Ys rp rp' r ++ Bz) ++ xRecordsFo xs μ) :=
+      ⟨by rwa [List.append_assoc] at hcov,
+        ⟨Γ₁ ++ Cz, Bz, _, _, _, d, _, _, _, _, _, _, _, (List.append_assoc _ _ _).symm, rfl, rfl,
+          hzone, hprem'⟩⟩
+    exact exists_satPhase_of_context₁ hinv htot hpre hopen hstep' hinvΔ' hrc'' hsat''
+      (by rw [← tMulti_perm hperm]; exact hlt) hdata'
+      (MCov₁ := fun k Δ' Θ' => MainCovered₁ R₀ k Δ' Θ' ∧ XCtxOwed₁ R₀.toRules k Δ' Θ')
+      hcov' preSweepSpec_enum
+      (fun hopen' hstep'' _ hcov'' hrun' hres' hdisc' =>
+        XStdSatEnum.phaseCtx₁ (XStdSatEnum.start (.refl _)) hopen' hstep'' hcov''.1 hcov''.2
+          hrun' hres' hdisc')
+
+/-- **3-rule satisfiability completeness at the enumerators' data**: a satisfiable initial system
+reaches a resolved system by `XStdSatEnum` (only `Constrain`, `Narrowing`, `Context-1`, pending-set
+pre-resolution, and `Discard`). -/
+theorem exists_resolved_sat_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem S α ι}
+    {W : ∀ τ : S.Srt, α τ → α τ} {θ : Subst S α α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsub : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs)
+    (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdSatEnum E R₀ (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ ∧
+      RcOk rc' Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc' lv' Λ := by
+  obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat'⟩ :=
+    exists_satResolved_of_initial_renClosureInj_cov i₀ hsub hRE hER hconf
+      (terminating_of_subtermProperty hsub) hRvar hW hwf hsol
+      (xSatSpec_enum hvarsR)
+      (fun _ _ Θ _ hinvΘ htotΘ hpreΘ hrcΘ hsatΘ =>
+        xSatContextPhase_covered i₀ hvarsR (subtermProperty_renClosureInj hsub)
+          (conv_of_mem_renClosureInj hRE) (lhs_ne_var_renClosureInj hRvar)
+          (xRulesFresh_renClosureInj_of_subtermProperty hsub Θ) hcst hinvΘ htotΘ hpreΘ hrcΘ hsatΘ)
+  exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat'⟩
+
+end SatEnumerable
 
 end Compute

@@ -386,10 +386,26 @@ def MainCovered (R₀ : RuleList S α) (Δ Θ : XSystem S α ι) : Prop :=
     ∃ Θ' ∈ mainSteps R₀ Δ', XRenEq V Θ Θ'
 
 /-- **The same by one of the four rules that add no environment rule** (`mainSteps₄`), which is the
-form the decision's phases of those rules consume. -/
+form the S-equivalence search's phases of those rules consume. -/
 def MainCovered₄ (R₀ : RuleList S α) (Δ Θ : XSystem S α ι) : Prop :=
   ∀ V : Set (Sigma α), V ⊆ xVars Δ → ∀ Δ' : XSystem S α ι, XRenEq V Δ Δ' →
     ∃ Θ' ∈ mainSteps₄ R₀ Δ', XRenEq V Θ Θ'
+
+/-- **The same by the two non-rule-adding rules needed for satisfiability** (`mainStepsSat`:
+`Constrain` and `Narrowing`, omitting `Relate` and `Context-2`). -/
+def MainCoveredSat (R₀ : RuleList S α) (Δ Θ : XSystem S α ι) : Prop :=
+  ∀ V : Set (Sigma α), V ⊆ xVars Δ → ∀ Δ' : XSystem S α ι, XRenEq V Δ Δ' →
+    ∃ Θ' ∈ mainStepsSat R₀ Δ', XRenEq V Θ Θ'
+
+theorem MainCoveredSat.toMainCovered₄ {R₀ : RuleList S α} {Δ Θ : XSystem S α ι}
+    (h : MainCoveredSat R₀ Δ Θ) : MainCovered₄ R₀ Δ Θ := fun V hV Δ' hren =>
+  let ⟨Θ', hΘ', h'⟩ := h V hV Δ' hren
+  ⟨Θ', mem_mainSteps₄_of_mainStepsSat hΘ', h'⟩
+
+theorem MainCoveredSat.toCovered {R₀ : RuleList S α} {Δ Θ : XSystem S α ι}
+    (h : MainCoveredSat R₀ Δ Θ) : MainCovered R₀ Δ Θ := fun V hV Δ' hren =>
+  let ⟨Θ', hΘ', h'⟩ := h V hV Δ' hren
+  ⟨Θ', mem_mainSteps_of_mainStepsSat hΘ', h'⟩
 
 /-- **And by `Context-1`, with its cut**: at any renaming of the system, the data enumerator lists
 the step at a cut with `k` frame items before it — the position §4.5's case tests the stopping
@@ -463,6 +479,53 @@ theorem XStdEnum.discard {E : Rules S α} {R₀ : RuleList S α} :
 theorem XStdEnum.trans {E : Rules S α} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
     (h : XStdEnum E R₀ Γ Δ) : ∀ {Λ : XSystem S α ι},
     XStdEnum E R₀ Δ Λ → XStdEnum E R₀ Γ Λ
+  | _, .start hdisc => h.discard hdisc
+  | _, .phase h' hpre hstep hcov hrun hres hdisc => .phase (h.trans h') hpre hstep hcov hrun hres
+      hdisc
+  | _, .phaseCtx₁ h' hpre hstep hcov howed hrun hres hdisc =>
+    .phaseCtx₁ (h.trans h') hpre hstep hcov howed hrun hres hdisc
+
+/-- **A 3-rule enumerated standard derivation for satisfiability**: phases use only
+`mainStepsSat` (`Constrain` and `Narrowing`) and `Context-1`, with no `Relate` or `Context-2`. -/
+inductive XStdSatEnum (E : Rules S α) (R₀ : RuleList S α) :
+    XSystem S α ι → XSystem S α ι → Prop
+  | /-- The opening run of `Discard` steps. -/
+    start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdSatEnum E R₀ Γ Λ
+  | /-- One phase of `Constrain` or `Narrowing`. -/
+    phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdSatEnum E R₀ Γ Δ)
+      (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
+      (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCoveredSat R₀ Δ Θ)
+      (hrun : XPendEnum Θ (xDedVars Θ) Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) :
+      XStdSatEnum E R₀ Γ Λ
+  | /-- One `Context-1` phase, its `Discard` run respecting clause (3) at the cut. -/
+    phaseCtx₁ {Γ Δ Θ Λ₁ Λ : XSystem S α ι} {k : ℕ} (h : XStdSatEnum E R₀ Γ Δ)
+      (hopen : XOpen E (renClosureInj R₀.toRules) Δ)
+      (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCovered₁ R₀ k Δ Θ)
+      (howed : XCtxOwed₁ R₀.toRules k Δ Θ)
+      (hrun : XPendEnum Θ (xDedVars Θ) Λ₁) (hres : XPreResolved Λ₁) (hdisc : XPolicyRun k Λ₁ Λ) :
+      XStdSatEnum E R₀ Γ Λ
+
+theorem XStdSatEnum.toStdStar {E : Rules S α} {R₀ : RuleList S α}
+    {Γ Λ : XSystem S α ι} (h : XStdSatEnum E R₀ Γ Λ) :
+    XStdStar (renClosureInj R₀.toRules) Γ Λ := by
+  induction h with
+  | start hdisc => exact .start hdisc
+  | phase _ hopen hstep _ hrun hres hdisc ih =>
+    exact .phase ih hopen.pre hstep hrun.toPreStar hres hdisc
+  | phaseCtx₁ _ hopen hstep _ _ hrun hres hdisc ih =>
+    exact .phase ih hopen.pre hstep hrun.toPreStar hres hdisc.toStar
+
+theorem XStdSatEnum.discard {E : Rules S α} {R₀ : RuleList S α} :
+    ∀ {Γ Δ Λ : XSystem S α ι}, XStdSatEnum E R₀ Γ Δ → XDiscardStar Δ Λ → XStdSatEnum E R₀ Γ Λ
+  | _, _, _, .start hdisc, hdisc' => .start (hdisc.trans hdisc')
+  | _, _, _, .phase h hpre hstep hcov hrun hres hdisc, hdisc' =>
+    .phase h hpre hstep hcov hrun hres (hdisc.trans hdisc')
+  | _, _, _, .phaseCtx₁ h hpre hstep hcov howed hrun hres hdisc, hdisc' =>
+    .phaseCtx₁ h hpre hstep hcov howed hrun hres (hdisc.trans hdisc')
+
+theorem XStdSatEnum.trans {E : Rules S α} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : XStdSatEnum E R₀ Γ Δ) : ∀ {Λ : XSystem S α ι},
+    XStdSatEnum E R₀ Δ Λ → XStdSatEnum E R₀ Γ Λ
   | _, .start hdisc => h.discard hdisc
   | _, .phase h' hpre hstep hcov hrun hres hdisc => .phase (h.trans h') hpre hstep hcov hrun hres
       hdisc
@@ -629,6 +692,7 @@ theorem preCovered_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α 
   · rw [heq]
     exact hΔ.mono (subset_xVars_xRen_of_fix hV₀ hfix)
 
+omit [Kinds S] [DecidablePred (Kinds.Pub (S := S))] in
 /-- **`Constrain`'s covering**, at the record list the enumerator's own unifier makes. The rule
 branches on the nose there (`constrainAt_complete`), and the renamed reading is the same reading
 because the unifier is equivariant (`unify_ren`) and every condition the rule tests travels
@@ -637,7 +701,7 @@ because the unifier is equivariant (`unify_ren`) and every condition the rule te
 What the hypothesis `xs = Assoc.dom σa` is doing is this: the rule allows the records in any order,
 the enumerator makes one, and no renaming relates two orders — so the covering is the rule read at
 the order the enumerator makes. -/
-theorem mainCovered_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+theorem mainCoveredSat_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α} {σa : Assoc S α}
     (hu : unify (eqnOf u v) [] = .success σa) (hmgu : Mgu μ (eqnOf u v))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
@@ -646,7 +710,7 @@ theorem mainCovered_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
     (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
     (hfo : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u])) :
-    MainCovered₄ R₀ (Γ₁ ++ XItem.eq u v :: Γ₂)
+    MainCoveredSat R₀ (Γ₁ ++ XItem.eq u v :: Γ₂)
       (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo (Assoc.dom σa) μ) := by
   intro V₀ _ Γ' hren
   obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
@@ -677,7 +741,7 @@ theorem mainCovered_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
       simp [hinv.right]
   refine ⟨_, ?_, xRenEq_xRen_of_fix hinv hfix _⟩
   -- the enumerator makes the renamed step at the renamed split
-  refine mem_mainSteps₄_of_constrain ?_
+  refine mem_mainStepsSat_of_constrain ?_
   rw [stepConstrain_eq, List.mem_flatMap]
   refine ⟨(xRen ρ Γ₁, XItem.eq u' v', xRen ρ Γ₂), ?_, ?_⟩
   · have : xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂) = xRen ρ Γ₁ ++ XItem.eq u' v' :: xRen ρ Γ₂ := by
@@ -726,6 +790,19 @@ theorem mainCovered_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
     · have := foOk_ren hinv.left hfo
       simp only [xRen_append, xRen_cons, XItem.ren, hu'def] at this ⊢
       exact this
+
+theorem mainCovered_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+    {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α} {σa : Assoc S α}
+    (hu : unify (eqnOf u v) [] = .success σa) (hmgu : Mgu μ (eqnOf u v))
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
+    (hintro : ∀ p ∈ Assoc.dom σa, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hfo : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u])) :
+    MainCovered₄ R₀ (Γ₁ ++ XItem.eq u v :: Γ₂)
+      (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo (Assoc.dom σa) μ) :=
+  (mainCoveredSat_constrain hu hmgu hsupp himgdom hintro himgsol hfo).toMainCovered₄
 
 /-- **`Project`'s covering**, at the record list the enumerator's own unifier makes — the same
 reading as `Constrain`'s, with the environment rule and the position the rule names carried along:
@@ -854,6 +931,7 @@ theorem preCovered_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α 
         simp only [xRen_append, xRen_cons, XItem.ren, hM'] at hf ⊢
         exact hf
 
+omit [Kinds S] [DecidablePred (Kinds.Pub (S := S))] in
 /-- **`Narrowing`'s covering**, at the record list the enumerator's own unifier makes. This is the
 first of the three rules that read a fresh copy of a *rewrite rule*, and what it adds to `Project`'s
 reading is exactly that: the derivation picks one copy of the rule and the enumerator mints another,
@@ -864,7 +942,7 @@ the induction carries leaves one renaming to replay under.
 Everything else is the transport `Procedure/Rename.lean` already does for the rule: the replacement
 renames with the rule (`xRen_narrows`, `xNorms_ren`), the redex's variables are the frame's and are
 left alone, and the unifier is equivariant. -/
-theorem mainCovered_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
+theorem mainCoveredSat_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
     {e : ElemRepl S α} {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {σa : Assoc S α}
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
@@ -882,7 +960,7 @@ theorem mainCovered_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
     (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
     (hμ : FoOk μ (narrowSys e Γ ++ xNorms e))
     (ht₀st : (⟨S.resSort e.head, redex e⟩ : STerm S α) ∈ xSt Γ (default : ι)) :
-    MainCovered₄ R₀ Γ
+    MainCoveredSat R₀ Γ
       (xSubstFo μ (narrowSys e Γ ++ xNorms e) ++ xRecordsFo (Assoc.dom σa) μ) := by
   intro V₀ hV₀ Δ' hren
   obtain ⟨ρ₀, σ₀, hinv₀, hfix₀, rfl⟩ := hren
@@ -951,7 +1029,7 @@ theorem mainCovered_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
       eq_narrowSys_of_forall₂ (xRen_narrows (ρ := χ) (σ := χ') hinvχ.left
         (forall₂_narrowSys e Γ))]
   rw [hshape]
-  refine mem_mainSteps₄_of_narrow ?_
+  refine mem_mainStepsSat_of_narrow ?_
   -- the rule and the node the enumerator looks at
   have happ : isApp l₀ = true := by
     cases l₀ with
@@ -1035,6 +1113,29 @@ theorem mainCovered_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
       eq_narrowSys_of_forall₂ (xRen_narrows (ρ := χ) (σ := χ') hinvχ.left
         (forall₂_narrowSys e Γ))] at h
     exact h
+
+theorem mainCovered_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
+    {e : ElemRepl S α} {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {σa : Assoc S α}
+    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
+    (hl : ∀ y : α (S.resSort e.head), l ≠ Term.var y)
+    (hu : unify [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)] [] = .success σa)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)])
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
+    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort e.head, redex e⟩ : STerm S α) ∉ (t i).subterms)
+    (hvfo : ∀ p ∈ (redex e).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
+    (ht₀vars : ∀ p ∈ (redex e).varFinset, p ∈ xPhiVars Γ)
+    (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro Γ)
+    (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved Γ)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (hμ : FoOk μ (narrowSys e Γ ++ xNorms e))
+    (ht₀st : (⟨S.resSort e.head, redex e⟩ : STerm S α) ∈ xSt Γ (default : ι)) :
+    MainCovered₄ R₀ Γ
+      (xSubstFo μ (narrowSys e Γ ++ xNorms e) ++ xRecordsFo (Assoc.dom σa) μ) :=
+  (mainCoveredSat_narrow hvars hR hl hu hmgu hsupp himgdom hnorm hvfo ht₀vars hxsfresh himgsol
+    hlfresh hμ ht₀st).toMainCovered₄
 
 /-- **`Context-2`'s covering**, at any cut of the system that ends an arity zone, and at the record
 list and the hole order the enumerator makes. The cut is read where the step puts it because the
