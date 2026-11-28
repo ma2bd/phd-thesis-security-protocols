@@ -222,11 +222,13 @@ order is what \emph{defines} the arities:
   dropping the subscript $\Sigma$
   when it is clear from context.
 \end{itemize}
-Given a prefix $\Gamma_1$ of $\Sigma$, we say that a second-order term
+Given a prefix $\Gamma_1$ of $\Sigma$, writing $\calC_\ded(\Gamma_1)$
+for the set of deduction constraints $X \cded t$ appearing in $\Gamma_1$,
+we say that a second-order term
 $M$ is \emph{legal over $\Gamma_1$} (or simply \emph{over $\Gamma_1$})
 when $M$ is a public term over the parameters published in $\Gamma_1$
-and the second-order variables introduced by deduction constraints in
-$\Gamma_1$, that is,
+and the second-order variables introduced by $\calC_\ded(\Gamma_1)$,
+that is,
 \[M \in \calFpub[\param(\Gamma_1) \cup \var^2(\calC_\ded(\Gamma_1))]\]
 (which in particular implies $\maxpar(M), \maxar_\Sigma(M) \leq
 |\param(\Gamma_1)|$). A system $\Sigma$ is \emph{well formed} when
@@ -323,7 +325,9 @@ to collect the values of the \emph{solved variables} of the problem.
   % 
   We write $M \ded_\Phi t$ if $M \ded_{\Phi,\emptyset} t$, and $M
   \ded_{\Phi}^E t$ if there is a $t'$ such that $M \ded_\Phi t'$ and
-  $t'=_E t$.
+  $t'=_E t$. For any sequence of items $\Delta$ whose projections are
+  $\Phi_\Delta$ and $\calC_\Delta$, we also abbreviate $M \ded_\Delta t$
+  for $M \ded_{\Phi_\Delta,\calC_\Delta} t$.
   
   Note that $M \ded_{\Phi,\calC} t$ implies $\var(M,t) \subseteq
   \var(\Phi,\calC)$, since $C$ is closed.
@@ -1379,7 +1383,7 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
   \centering
   \begin{align*}
     &\text{\Project{}}\\
-    &\frac{\begin{array}{l} (M \ded t) \in \Phi \qquad \mu = \mgu(t,
+    &\frac{\begin{array}{l} (M \ded t) \in \Gamma_1 \, \Gamma_2 \qquad \mu = \mgu(t,
         f(t_1, \ldots, t_n)) \\
         X \not\in \var(M) \qquad M \text{ legal over } \Gamma_1 \qquad
         \var^1(t) \subseteq \var^1(\calC_\ded(\Gamma_1))
@@ -1425,7 +1429,7 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
     &\text{\Fail{}}\\
     &\frac{\begin{array}{l}
         t_0=f(t_1,\ldots,t_n) \qquad f \not\in\calFpub \\
-        \text{for every } (M \ded t)\in \Phi,\;\text{ if }\begin{cases}
+        \text{for every } (M \ded t)\in \Gamma_1 \, \Gamma_2,\;\text{ if }\begin{cases}
           &X \not\in \var(M)\\
           &M \text{ legal over } \Gamma_1\\
           &\var^1(t) \subseteq \var^1(\calC_\ded(\Gamma_1))
@@ -1455,7 +1459,8 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
   \begin{align*}
     &\text{\Narrowing{}}\\
     &\frac{\begin{array}{l}
-        l \rightarrow r \text{ fresh rule drawn from }\calR\\
+        l \rightarrow r \text{ fresh rule drawn from }\calR \qquad
+        \components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)\\
         t_0 = f(t_1,\ldots,t_n) \in \st^1(\Phi,\calC) - \st(\calN) - \calX
         \qquad \mu = \mgu(t_0, l)
       \end{array}}
@@ -1471,7 +1476,7 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         l=D[l_1,\ldots,l_n,y_1,\ldots,y_p,z_1,\ldots,z_q] \text{ proper decomposition}\\
         \qquad \text{ such that } %\var(r) \subseteq \var(l_1,\ldots,l_n)\\
         r \in \sst(l_1,\ldots,l_n)\\
-        (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Phi \qquad
+        (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Gamma_1 \, \Gamma_2 \qquad
         \mu = \mgu(\,(t_1,\ldots,t_n),\,(l_1,\ldots,l_n)\,)\\
         M_1,\ldots,M_n \text{ legal over } \Gamma_1 \qquad
         \var^1(t_1,\ldots,t_n) \subseteq \var^1(\calC_\ded(\Gamma_1))\\
@@ -1492,7 +1497,7 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         l \rightarrow r \text{ fresh rule drawn from }\calR\\
         l=D[l_1,\ldots,l_n,y_1,\ldots,y_p,z_1,\ldots,z_q] \text{ proper decomposition}\\
         \qquad \text{ such that } r = D'[l_1,\ldots,l_n,y_1,\ldots,y_p,z_1,\ldots,z_q]\\
-        (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Phi \qquad
+        (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Gamma_1 \, \Gamma_2 \qquad
         \mu = \mgu(\,(t_1,\ldots,t_n),\,(l_1,\ldots,l_n)\,)\\
         M_1,\ldots,M_n \text{ legal over } \Gamma_1 \qquad
         \var^1(t_1,\ldots,t_n) \subseteq \var^1(\calC_\ded(\Gamma_1))\\
@@ -1509,13 +1514,13 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
     \end{array}}
   \\[0.3cm]
   &\text{\Relate{}}\\
-  &\frac{(M \ded t) \in \Phi % \qquad t \not\in \calX
+  &\frac{(M \ded t) \in \Sigma % \qquad t \not\in \calX
     \qquad X \text{ fresh variable}
   } {\Sigma \Longrightarrow \Sigma \, (X \cded t) \, (X \qded M) \, (t \in \calN)}\\[0.3cm]
   &\text{\Discard{}}\\
   &\frac{
-    N \ded_{\Phi - \{M \ded t\},\,\calC} t \qquad
-    N \text{ legal over } \Gamma_1 \qquad N\preceq_\Sigma M
+    N \ded_{\Gamma_1 \Gamma_2} t \qquad
+    N \text{ legal over } \Gamma_1 \qquad N\preceq_{\Gamma_1 \Gamma_2} M
   }{\Gamma_1 \, (M \ded t) \, \Gamma_2 \Longrightarrow
     \Gamma_1 \, (N \qded M) \, \Gamma_2}
   \end{align*}
