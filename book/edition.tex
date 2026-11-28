@@ -64,7 +64,11 @@ following change what is claimed, and a reader of the defended text should know 
   Proposition~\ref{prop:3sat} is stated as the two directions it has.
   Example~\ref{ex:handshake_guessing} is strengthened to the full cipher theory of
   example~\ref{ex:handshake}, and records the simplification it makes to
-  definition~\ref{def:att_dict}.
+  definition~\ref{def:att_dict}. On this branch (\editiontt{\editionbranch}), intruder
+  constraint systems (definition~\ref{def:sci}) and symbolic transitions
+  (table~\ref{tab:sem_symb}) are presented as ordered sequences of items with positional
+  arities rather than attaching static arities to second-order variables, matching the Lean
+  formalisation.
 \item \textbf{Chapter~\ref{chap:procedure}.} Proposition~\ref{prop:syst_resolus}(2) is stated
   relative to the initial system, and proposition~\ref{prop:syst_equiv_sub}(6) in the direction
   its use requires. A totally stratified recipe is one whose every variable has arity below its
@@ -78,11 +82,16 @@ following change what is claimed, and a reader of the defended text should know 
   finiteness of the derivations and an explicit count of the first-order nodes; the polynomial
   bound on the size of reachable systems, which the defended text stated inside that
   proposition, is corollary~\ref{cor:taille_poly}, proved by a count that the two added lemmas
-  carry. This branch of the repository (\editiontt{\editionbranch}) also adds pending-set
-  pre-resolution (subsections~\ref{subsec:inhand} and~\ref{subsec:algorithm},
+  carry. This branch of the repository (\editiontt{\editionbranch}) also completes the move to
+  positional arities without static arity on $\calX^2$ across definition~\ref{def:SCE}, the
+  transformation rules (tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}), the
+  stratification preorder (definition~\ref{def:ordering}), subsumption and
+  $\operatorname{sar}(\Sigma)$ to
+  match the Lean formalisation; adds pending-set pre-resolution
+  (subsections~\ref{subsec:inhand} and~\ref{subsec:algorithm},
   definition~\ref{def:step_inhand}), fixing the principal constraint during each pre-resolution
   phase to the leftmost pending constraint while preserving soundness, termination and
-  completeness of standard derivations, and records that satisfiability alone (without static
+  completeness of standard derivations; and records that satisfiability alone (without static
   equivalence) is complete with only {\bfseries Constrain}, {\bfseries Narrowing} and
   {\bfseries Context-1} as main rules (omitting {\bfseries Relate} and {\bfseries Context-2};
   second remark after proposition~\ref{prop:completude}).

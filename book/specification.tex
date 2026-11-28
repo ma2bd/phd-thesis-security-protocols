@@ -2760,11 +2760,10 @@ the symbolic semantics of our language rests.
 \subsubsection{Notation}
 
 Let $\calX^2$ be a new set of variables called \emph{second-order}
-variables, written $X,Y\ldots$, each equipped with an arity $\ar(X) \in
-\mathbb{N}$ and a sort $\sort(X)\in \calT$. We assume that
-infinitely many variables $X$ are available for each arity and
-each sort.  In what follows, the variables of $\calX^1$, still
-written $x,y\ldots$, are called \emph{first-order} variables. We
+variables, written $X,Y\ldots$, each equipped with a sort
+$\sort(X)\in \calT$. We assume that infinitely many variables $X$ are
+available for each sort.  In what follows, the variables of $\calX^1$,
+still written $x,y\ldots$, are called \emph{first-order} variables. We
 write $\calX \eqdef \calX^1 \cup \calX^2$.
 
 We extend the signature by a set \[\calW = \bigcup_{\tau \in
@@ -2785,21 +2784,19 @@ terms contain neither names nor private symbols.
 Given an arbitrary term $T \in \calF[\calW \cup
 \calX]$, we write $\var(T)$ for the set of variables of
 $T$, $\param(T)$ for the set of parameters appearing in $T$,
-$\maxpar(T)$ for the maximal rank of those parameters, and $\maxar(T)$ for the maximal
-arity of the second-order variables of $T$:
+and $\maxpar(T)$ for the maximal rank of those parameters:
 \begin{eqnarray*}
   \param(T) &\eqdef & \st(T) \cap \calW \\
-  \maxpar(T) & \eqdef & \max\{k \,|\, w_k^\tau \in \param(T)\}\\
-  \maxar(T) & \eqdef & \max\{\ar(X) \,|\, X \in \var(T)\}
+  \maxpar(T) & \eqdef & \max\bigl(\{0\} \cup \{k \,|\, w_k^\tau \in \param(T)\}\bigr)
 \end{eqnarray*}
-with the usual convention $\max(\emptyset)=-\infty$.
+(so that $\maxpar(T) = 0$ if and only if $\param(T) = \emptyset$).
 We also use the following abbreviations:
 \begin{eqnarray*}
   \var^1(T) &\eqdef& \var(T) \cap \calX^1\\
   \var^2(T) &\eqdef& \var(T) \cap \calX^2
 \end{eqnarray*}
 All these notations ($\var(.)$, $\var^1(.)$, $\var^2(.)$,
-$\param(.)$, $\maxpar(.)$ and $\maxar(.)$)
+$\param(.)$ and $\maxpar(.)$)
 are extended to sets and
 $n$-tuples of terms in the obvious way.
 %  Un terme $T$ est \emph{%   public} ssi $T \in \calFpub[\calW \cup \calX]$.
@@ -2833,14 +2830,11 @@ A partial substitution $\sigma$ whose domain is included in $\calX = \calX^1
 \dom(\sigma)$, $x\sigma$ is a first-order term of the same sort
 as~$x$, and for every $X \in % \calX^2 \cap
 \dom(\sigma)$, $X\sigma$ is a second-order term of the same sort
-as~$X$, satisfying \[\maxpar(X\sigma) \leq \ar(X) \text{ and }
-\maxar(X\sigma) \leq \ar(X),\] in other words,
-$\forall w_k^\tau\in \param(T)$, $k \leq \ar(X)$ and $\forall Y\in \var(T)$,
-$\ar(Y) \leq \ar(X)$.
+as~$X$.
 
-We call an \emph{invertible well-formed renaming} a well-formed
-renaming $\rho$ such that $\rho^{-1}$ is well formed, that is, such that
-for every $X \in \dom(\rho)$, $\ar(X\rho) = \ar(X)$.
+We call an \emph{invertible well-formed renaming} a bijective
+well-formed renaming $\rho$ (whose inverse $\rho^{-1}$ is therefore
+also well formed).
 
 In what follows, unless explicitly stated otherwise, we
 consider only well-formed substitutions and renamings.
@@ -2887,17 +2881,15 @@ formalism adopted.
 
 Still in a cryptographic context, the second-order
 variables $X$ are meant to be instantiated by the attacker's
-computations. By the preceding remark%  concernant ces
-% calculs
-, it is convenient to regard the arity of the variables $X$ as an
-integer $\ar(X)=k$ rather than as a signature $\tau_1 \times \cdots
-\times \tau_k \rightarrow \tau$, given that in practice the $\tau_i$
-will be fixed by the problem and that $\tau$ is redundant with the
-notation $\sort(X)$.
-
-Under these conditions, the well-formedness constraint on
-substitutions is to be read as a type-preservation property
-of the underlying $\lambda$-terms.
+computations. Rather than attaching a static arity to each variable
+$X \in \calX^2$, a constraint system is written as a chronological
+sequence of published messages and constraints, so that the number of
+messages available when $X$ is introduced~--- its \emph{arity}
+$\ar_\Sigma(X)$ in the system $\Sigma$~--- is read directly from the
+position of its constraint. The recipe condition in
+definition~\ref{def:sci} below (asking $X\theta$ to mention only the
+parameters published before $X$) then plays the role of type
+preservation for the underlying $\lambda$-terms.
 
 \subsubsection{Intruder constraint systems}
 
@@ -2914,40 +2906,56 @@ $\neq^?_E$ be binary symbols (in infix notation)% , destinés à réprésenter d
   Let $E$ be an equational theory% , $\calY$ un ensemble fini de
 %   variables du second-ordre et $q$ un entier positif tel que
 %   $\maxar(\calY) \leq q$
-  . An \emph{intruder constraint system} over $E$ is a pair
-  $\Sigma = \Phi;\, \calC$ such that
+  . An \emph{intruder constraint system} over $E$ is a finite
+  \emph{sequence} $\Sigma$ of items, each of one of four kinds:
   \begin{itemize}
-  \item $\Phi$ is a sequence of first-order terms, represented
-    as a set
-    \[\Phi = \{w^{\tau_1}_1 \ded t_1, \ldots,
-    w^{\tau_n}_n \ded t_n \}\]
-    where for every $1 \leq i \leq n$, $\tau_i = \sort(t_i)$, and we write $|\Phi|=n=\maxpar(\Phi)$;
-  \item $\calC$ is a set of constraints of the form $X \cded
-    x$, where the variables $X$ and $x$ %  $X \in \calX^2$ et $x \in \calX^1$
-    have the same sort and $\ar(X) \leq n$, or else
-    of the form $s =_E^? s'$ or $s\neq^?_E s'$, where $s,s'$ denote
-    first-order terms of the same sort;
+  \item $w^{\tau_k}_k \ded t_k$ (a \emph{published message}), where
+    $\tau_k = \sort(t_k)$ and the parameters occurring in $\Sigma$ are
+    $w^{\tau_1}_1, \ldots, w^{\tau_n}_n$, each appearing once in index
+    order;
+  \item $X \cded x$ (a \emph{deduction constraint}), where $X \in \calX^2$
+    and $x \in \calX^1$ have the same sort;
+  \item $s =_E^? s'$ or $s\neq^?_E s'$ (an \emph{equality} or
+    \emph{difference constraint}), where $s,s'$ denote first-order terms
+    of the same sort;
   \end{itemize}
-  and such that the following conditions, called the \emph{regularity}
+  such that the following conditions, called the \emph{regularity}
   conditions, hold:
   \begin{enumerate}[(1)]
-  \item for every $x \in \var(\calC)$ there is a unique $X%  \in
-%     \calX^2
-    $ such that $(X \cded x) \in \calC$, and conversely each variable $X
-%     \in \calX^2
-    $ appears at most once in $\calC$;
-  \item for all $1 \leq k \leq |\Phi|$ and $x\in \var(t_k)$, there
-    is a constraint $(X \cded x) \in \calC$ with $\ar(X) < k$.
+  \item for every $x \in \var^1(\Sigma)$ there is a unique constraint
+    $X \cded x$ in $\Sigma$, and conversely each variable $X \in \calX^2$
+    appears at most once in $\Sigma$;
+  \item every first-order variable $x$ occurring in a published message
+    $w_k^{\tau_k} \ded t_k$ (or in an equality or difference constraint)
+    is introduced by a constraint $X \cded x$ \emph{preceding} it in
+    $\Sigma$.
   \end{enumerate}
-%
+
+  We write $\Phi$ for the set of published messages
+  $\{w^{\tau_1}_1 \ded t_1, \ldots, w^{\tau_n}_n \ded t_n\}$ of $\Sigma$
+  (with $|\Phi| = n = \maxpar(\Phi)$) and $\calC$ for its set of
+  constraints, and we abbreviate $\Sigma = \Phi;\,\calC$ when the
+  sequence order is clear from context. For each constraint $X \cded x$
+  of $\Sigma$, the \emph{arity} $\ar_\Sigma(X)$ of $X$ in $\Sigma$ is
+  defined as the number of published messages $w_k^{\tau_k} \ded t_k$
+  preceding $X \cded x$ in $\Sigma$; for any term $T$ whose second-order
+  variables are introduced in $\Sigma$, we put
+  \[\maxar_\Sigma(T) \;\eqdef\; \max\bigl(\{0\} \cup \{\ar_\Sigma(X) \,|\, X \in \var^2(T)\}\bigr),\]
+  dropping the subscript $\Sigma$
+  when it is clear from context. Condition~(2) then implies in particular
+  that for all $1 \leq k \leq |\Phi|$ and $x \in \var(t_k)$, the unique
+  constraint $X \cded x$ satisfies $\ar_\Sigma(X) < k$.
+
   A \emph{solution} of such a system $\Sigma$ is a closed well-formed
   partial substitution $\theta$ with domain $\dom(\theta) =
-  \var^2(\Sigma)$ such that there is a closed well-formed partial
-  substitution $\lambda$ with domain $\dom(\lambda) =
-  \var^1(\Sigma)$ satisfying the following conditions:
+  \var^2(\Sigma)$ such that $\maxpar(X\theta) \leq \ar_\Sigma(X)$ for
+  every $X \in \var^2(\Sigma)$ (that is, $X\theta$ uses only the
+  parameters published before $X \cded x$), and such that there is a
+  closed well-formed partial substitution $\lambda$ with domain
+  $\dom(\lambda) = \var^1(\Sigma)$ satisfying the following conditions:
   \begin{enumerate}[(i)]
   \item for every $X \cded x$ in $\calC$, $(X \theta)[t_1 \lambda,
-    \ldots, t_{\ar(X)} \lambda] = x \lambda$;
+    \ldots, t_{\ar_\Sigma(X)} \lambda] = x \lambda$;
   \item for $s =_E^? s'$ in $\calC$, $s \lambda =_E s' \lambda$;
   \item for $s \neq_E^? s'$ in $\calC$, $s \lambda \neq_E s' \lambda$.
   \end{enumerate}
@@ -2955,9 +2963,9 @@ $\neq^?_E$ be binary symbols (in infix notation)% , destinés à réprésenter d
     solution of $\Sigma$ associated with $\theta$}.
   
   We call the \emph{structure of $\Sigma$} the data of
-  $\var^2(\Sigma)$ and $\param(\Sigma)$, that is, the
-  data of $\var^2(\Sigma)$ and of the types $\tau_1$, \ldots,
-  $\tau_n$.
+  $\var^2(\Sigma)$ and $\param(\Sigma)$ together with the positional
+  arities $\ar_\Sigma(X)$ ($X \in \var^2(\Sigma)$) and the parameter
+  types $\tau_1, \ldots, \tau_n$.
   %
   An intruder constraint system $\Sigma$ is \emph{positive}
   if it has no difference constraint $s \neq^?_E s'$.
@@ -2970,31 +2978,35 @@ Note that the regularity conditions imply % que pour toute
 that for every possible solution $\theta$ there is at most one
 first-order solution $\lambda$ associated with $\theta$. Indeed, those
 conditions (1) and (2), condition~(i) and the data of $\theta$ determine
-the values $x \lambda$ uniquely, by induction on $\ar(X)$ where $(X
-\cded x) \in \calC$. Given a decision procedure for the
+the values $x \lambda$ uniquely, by induction along the sequence $\Sigma$
+(equivalently, by induction on $\ar_\Sigma(X)$ where $X \cded x$ is in
+$\Sigma$). Given a decision procedure for the
 word problem over $E$, it is therefore immediate to check whether a
 given $\theta$ is a solution of $\Sigma$.
 
 \begin{defn}\label{def:sat}
   The set of solutions of an intruder constraint system
   $\Sigma$ is written $\sol(\Sigma)$. A system $\Sigma$ is \emph{satisfiable} if and only if $\sol(\Sigma) \neq \emptyset$. It is \emph{universal} if and only if $\sol(\Sigma)$ is the set of closed
-  substitutions with domain $\var^2(\Sigma)$.
+  substitutions $\theta$ with domain $\var^2(\Sigma)$ satisfying
+  $\maxpar(X\theta) \leq \ar_\Sigma(X)$ for every $X \in \var^2(\Sigma)$.
 
   Two systems $\Sigma_1$ and $\Sigma_2$ with the same structure
   are \emph{equivalent} if and only if $\sol(\Sigma_1)=\sol(\Sigma_2)$.
   % 
-  Put $\Sigma_i = \Phi_i;\, \calC_i$.  We say that $\Sigma_1$ and
+  We say that $\Sigma_1$ and
   $\Sigma_2$ are \emph{S-equivalent} if and only if, for every sort $\tau \in
-  \calT$, given variables $X,x,Y,y \not\in
-  \var(\Sigma_1,\Sigma_2)$ of sort $\tau$ with
-  $\ar(X)=\ar(Y)=\maxpar(\Sigma_i)$, the constraint systems
+  \calT$, given fresh variables $X,x,Y,y \not\in
+  \var(\Sigma_1,\Sigma_2)$ of sort $\tau$, the constraint systems
+  obtained by appending $X \cded x,\, Y \cded y,\, x =_E^? y$ at the end
+  of $\Sigma_1$ and $\Sigma_2$,
   \begin{equation}\label{eq:sigma'}
     \begin{disparray}{rcl}
-      \Sigma_1' &=& \Phi_1;\, \calC_1 \cup \{X \cded x,\,Y \cded y,\, x=_E^?  y\}\\
-      \text{and}\quad \Sigma_2' &=& \Phi_2;\, \calC_2 \cup \{X \cded x,\,Y \cded y,\, x=_E^?  y\}
+      \Sigma_1' &=& \Sigma_1,\; X \cded x,\; Y \cded y,\; x=_E^?  y\\
+      \text{and}\quad \Sigma_2' &=& \Sigma_2,\; X \cded x,\; Y \cded y,\; x=_E^?  y
     \end{disparray}
   \end{equation}
-  are equivalent. (Naturally, this last equivalence does not
+  (so that $\ar_{\Sigma_i'}(X)=\ar_{\Sigma_i'}(Y)=\maxpar(\Sigma_i)$ by
+  position), are equivalent. (Naturally, this last equivalence does not
   depend on the choice of the variables $X,x,Y,y$ of type $\tau$.)
 \end{defn}
 
@@ -3013,14 +3025,14 @@ that we develop below.
   \[ \dec(\enc(x,y),y) \eqq x \qquad \enc(\dec(x,y),y) \eqq x \]
 
   We can model the feasibility of the main session of this
-  protocol ``by hand'' by the following system $\Sigma = \Phi;\,\calC$:
-  \begin{eqnarray*}
-    \Phi &=& \{ w_1 \ded \enc(n,\kfun),\quad w_2 \ded \enc(\ffun(\dec(x_1, \kfun)),\kfun) \, \}\\
-    \calC &=&
-    \{ X_1 \cded x_1,\quad  X_2 \cded x_2,\quad \dec(x_2, \kfun) \ceqE \ffun(n) \}
-  \end{eqnarray*}
-  where $\ar(X_1)=1$, $\ar(X_2)=2$, $n\in \calN$ and $\kfun$ is a
-  private constant.
+  protocol ``by hand'' by the following sequence $\Sigma$:
+  \[
+    w_1 \ded \enc(n,\kfun),\quad X_1 \cded x_1,\quad
+    w_2 \ded \enc(\ffun(\dec(x_1, \kfun)),\kfun),\quad
+    X_2 \cded x_2,\quad \dec(x_2, \kfun) \ceqE \ffun(n)
+  \]
+  so that $\ar_\Sigma(X_1)=1$ and $\ar_\Sigma(X_2)=2$ by position,
+  where $n\in \calN$ and $\kfun$ is a private constant.
 
   $\Sigma$ admits as a solution the substitution
   corresponding to the normal course of the protocol: $\theta = \{ X_1 \mapsto
@@ -3035,24 +3047,22 @@ that we develop below.
   The system $\Sigma$ is therefore satisfiable.
 \end{exemple}  
 \begin{exemple}\label{ex:handshake_equiv}
-  We resume the notation above. Let $\Sigma_1 = \Phi_1;\,\calC$
-  and $\Sigma_2 = \Phi_2;\,\calC$ be the systems defined by
-  \begin{eqnarray*}
-    \Phi_1 &=& \Phi \cup \{ w_3 \ded \kfun \}\\
-    \Phi_2 &=& \Phi \cup \{ w_3 \ded \kfun' \}
-  \end{eqnarray*}
+  We resume the notation above. Let $\Sigma_1$
+  and $\Sigma_2$ be the systems obtained by appending $w_3 \ded \kfun$
+  and $w_3 \ded \kfun'$ respectively at the end of $\Sigma$,
   where $\kfun'$ is another private constant.
 
-  Inasmuch as $\var^2(\Sigma_i)$ contains no variable
-  of arity $3$ or more, $\Sigma_1$ and $\Sigma_2$ are clearly equivalent.
+  Inasmuch as no constraint in $\Sigma_i$ follows $w_3$ (so
+  $\ar_{\Sigma_i}(X) \leq 2$ for every $X \in \var^2(\Sigma_i)$),
+  $\Sigma_1$ and $\Sigma_2$ are clearly equivalent.
   % 
   These two systems are not $S$-equivalent, however. Indeed,
   the corresponding systems $\Sigma_1'$ and $\Sigma_2'$ read:
   \begin{eqnarray*}
-    \Sigma_1' &=& \Phi_1;\, \calC \cup \{X \cded x,\,Y \cded y,\, x=_E^?  y\}\\
-    \Sigma_2' &=& \Phi_2;\, \calC \cup \{X \cded x,\,Y \cded y,\, x=_E^?  y\}
+    \Sigma_1' &=& \Sigma_1,\; X \cded x,\; Y \cded y,\; x=_E^?  y\\
+    \Sigma_2' &=& \Sigma_2,\; X \cded x,\; Y \cded y,\; x=_E^?  y
   \end{eqnarray*}
-  where $\ar(X)=\ar(Y)=3$.
+  where $\ar_{\Sigma_i'}(X)=\ar_{\Sigma_i'}(Y)=3$ by position.
 
   Let $\theta'= \theta \uplus \{ X \mapsto \ffun(\dec(w_1,
   w_3)),\quad Y \mapsto \dec(w_2, w_3)\}$. In the case of
@@ -3106,11 +3116,11 @@ that we develop below.
   systems are S-equivalent if and only if the following systems $\Sigma_1'$ and
   $\Sigma_2'$ are equivalent:
   \begin{eqnarray*}
-    \Sigma_1' &=& \Phi_1;\, \{X \cded x,\,Y \cded y,\, x=_E^?  y\}\\
-    \Sigma_2' &=& \Phi_2;\, \{X \cded x,\,Y \cded y,\, x=_E^?  y\}
+    \Sigma_1' &=& \Phi_1,\; X \cded x,\; Y \cded y,\; x=_E^?  y\\
+    \Sigma_2' &=& \Phi_2,\; X \cded x,\; Y \cded y,\; x=_E^?  y
   \end{eqnarray*}
-  where $\var(\Phi_1)=\var(\Phi_2)=\emptyset$ and
-  $\ar(X)=\ar(Y)=\maxpar(\Phi_1)=\maxpar(\Phi_2)$.
+  where $\var(\Phi_1)=\var(\Phi_2)=\emptyset$ (so
+  $\ar_{\Sigma_i'}(X)=\ar_{\Sigma_i'}(Y)=\maxpar(\Phi_i)$).
 
   Put $\Phi_i = \{w^{\tau_1}_1 \ded t^i_1, \ldots, w^{\tau_n}_n
   \ded t^i_n \}$. By definition of the solutions of $\Sigma_1'$ and
@@ -3232,13 +3242,14 @@ particular kind of second-order
 $E$-(dis)unification problem~\cite{Dowek_HAR01_HO_unification,Otto_Narendran_Dougherty_TCS98_SO_equational_unification}.
 
 Indeed, let $\Sigma = \Phi;\, \calC$ be an intruder constraint
-system.  Suppose for simplicity that $\maxar(\calC)=\maxpar(\Phi)$,
-an assumption one may always arrange by adding to
-$\calC$ useless constraints $X \cded x$ (that is, ones in which
+system.  Suppose for simplicity that $\maxar_\Sigma(\calC)=\maxpar(\Phi)$,
+an assumption one may always arrange by appending to
+$\Sigma$ a useless constraint $X \cded x$ (that is, one in which
 $X$ and $x$ appear nowhere else in $\Sigma$).
 
-Let $X_1$, \ldots, $X_m$ be the second-order variables of $\Sigma$ and
-$a_i = \ar(X_i)$. Suppose $0 \leq a_1 \leq a_2 \leq \ldots \leq
+Let $X_1$, \ldots, $X_m$ be the second-order variables of $\Sigma$ in
+their order of appearance and $a_i = \ar_\Sigma(X_i)$. Then
+$0 \leq a_1 \leq a_2 \leq \ldots \leq
 a_m = n$, $\Phi = \{w_1^{\tau_1} \ded t_1,\ldots, w_n^{\tau_n} \ded
 t_n\}$ and
 \[\calC = \{X_1 \cded x_1,\,\ldots,X_m \cded x_m,\;
@@ -3301,16 +3312,17 @@ simple intruder constraint systems $\fst(\Sigma)$ and
 $\snd(\Sigma)$~---~a fortiori having the same structure.
 
 \begin{defn}
-A \emph{double symbolic configuration} is a quintuple
-$\calJ = \calE;\,\calPe;\,\calPa;\,\Phi;\,\calC$ where
+A \emph{double symbolic configuration} is a quadruple
+$\calJ = \calE;\,\calPe;\,\calPa;\,\Sigma$ (also written
+$\calE;\,\calPe;\,\calPa;\,\Phi;\,\calC$ via the projections of $\Sigma$) where
 \begin{itemize}
 \item $\calE$ is a set of names;
 \item $\calPe$ and $\calPa$ are multisets of double processes;
-\item $\Phi;\, \calC$ is a double intruder constraint system;
+\item $\Sigma = \Phi;\, \calC$ is a double intruder constraint system;
 \end{itemize}
 such that the following conditions hold:
 \begin{enumerate}[(1)]
-\item $\names(\calPe,\calPa,\Phi,\calC) \subseteq \calE$;
+\item $\names(\calPe,\calPa,\Sigma) \subseteq \calE$;
 \item for every $x \in \var(\calJ)$ there is a unique variable $X$ such
   that $(X \cded x) \in \calC$.
 \end{enumerate}
@@ -3318,7 +3330,7 @@ such that the following conditions hold:
 
 A double configuration $\calK = \calE; \calPe; \calPa$ is seen as
 a double symbolic configuration
-\[\calJ(\calK) \eqdef \calE; \calPe; \calPa; \emptyset; \emptyset.\]
+\[\calJ(\calK) \eqdef \calE; \calPe; \calPa; \emptyset.\]
 
 We define the transition relation between symbolic configurations
 $\rightarrow_s$ and the corresponding divergence predicate $\uparrow_s$
@@ -3328,18 +3340,18 @@ predicate $\rightarrow^*_s \uparrow_s$.
 \begin{table}
 \[\hspace*{-1.1em} % nécessaire ??
 \begin{disparray}[1.5]{r@{\;}c@{\;}lr}
-  \calE;\, \{ 0 \}\uplus\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& \calE;\,\calPe;\,\calPa;\,\Phi;\,\calC &\text{(nil)}\\
-  \calE;\,\{P \,|\, Q\,\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& \calE;\,\{P,\,Q\,\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC  &\text{(par)}\\
- \calE;\,\{!\,P\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& \calE;\,\{P,\,!\,P\,\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC   &\text{(repl)}\\
+  \calE;\, \{ 0 \}\uplus\calPe;\,\calPa;\,\Sigma &\rightarrow_s& \calE;\,\calPe;\,\calPa;\,\Sigma &\text{(nil)}\\
+  \calE;\,\{P \,|\, Q\,\}\uplus\calPe;\,\calPa;\,\Sigma &\rightarrow_s& \calE;\,\{P,\,Q\,\}\uplus\calPe;\,\calPa;\,\Sigma  &\text{(par)}\\
+ \calE;\,\{!\,P\}\uplus\calPe;\,\calPa;\,\Sigma &\rightarrow_s& \calE;\,\{P,\,!\,P\,\}\uplus\calPe;\,\calPa;\,\Sigma   &\text{(repl)}\\
 %  \calE;\,\{ !\,P \}\uplus\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& \calE;\,\calPe;\,\calPa;\,\Phi;\,\calC  &\text{(repl)}\\
 %
 \left(\begin{array}{l}
     \calE;\,\{u(x).\,P,\; \bar v\langle t \rangle.\,Q\}\uplus\calPe;\\
-    \qquad\calPa;\,\Phi;\,\calC
+    \qquad\calPa;\,\Sigma
 \end{array}\right)
 &\rightarrow_s& \left(\begin{array}{l}
     \calE;\,\{P\{x \mapsto t\},\, Q\}\uplus\calPe;\\
-    \qquad\calPa;\,\Phi;\,\calC \cup \{u \ceqE v\}
+    \qquad\calPa;\,\Sigma,\; u \ceqE v
   \end{array}\right) &\text{(comm)}\\
   &&  \quad \text{if } \begin{cases}
     &\sort(u)=\sort(v)\\
@@ -3348,52 +3360,52 @@ predicate $\rightarrow^*_s \uparrow_s$.
   \end{cases}\\
  \left(\begin{array}{l}
    \calE;\,\{\pif u=v \pthen P \pelse Q\}\\
-   \qquad \uplus \calPe;\,\calPa;\,\Phi;\,\calC
+   \qquad \uplus \calPe;\,\calPa;\,\Sigma
  \end{array}\right)
  &\rightarrow_s&
  \left(\begin{array}{l}
      \calE;\,\{P\}\uplus\calPe;\,\calPa;\\
-     \qquad\Phi;\,\calC  \cup \{u \ceqE v\}
+     \qquad\Sigma,\; u \ceqE v
    \end{array}\right)  &\text{(test-1)}
 \\
   \left(\begin{array}{l}
       \calE;\,\{\pif u=v \pthen P \pelse Q\}\\
-      \qquad\uplus\calPe;\calPa;\Phi;\,\calC
+      \qquad\uplus\calPe;\calPa;\,\Sigma
     \end{array}\right)
-    &\rightarrow_s& \calE;\,\{Q\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC \cup \{u \not\ceqE v\}  &\text{(test-2)}\\
-  \calE;\,\{\pnew x. P\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& \{n\}\cup\calE;\,\{ P\{x \mapsto n\}\,\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC  &\text{(new)} \\
+    &\rightarrow_s& \calE;\,\{Q\}\uplus\calPe;\,\calPa;\,\Sigma,\; u \not\ceqE v  &\text{(test-2)}\\
+  \calE;\,\{\pnew x. P\}\uplus\calPe;\,\calPa;\,\Sigma &\rightarrow_s& \{n\}\cup\calE;\,\{ P\{x \mapsto n\}\,\}\uplus\calPe;\,\calPa;\,\Sigma  &\text{(new)} \\
   && \quad \text{if } \begin{cases}
     &\sort(n)=\sort(x)\\
     &n \in \calN - \calE
   \end{cases}\\
-  \calE;\,\{\pwait. P \}\uplus\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& \calE;\,\calPe;\,\{P\}\uplus\calPa;\,\Phi;\,\calC  &\text{(wait)}\\
+  \calE;\,\{\pwait. P \}\uplus\calPe;\,\calPa;\,\Sigma &\rightarrow_s& \calE;\,\calPe;\,\{P\}\uplus\calPa;\,\Sigma  &\text{(wait)}\\
   \calE;\,%\emptyset
-\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& \calE;\,\calPa;\,\emptyset;\,\Phi;\,\calC \qquad
+\calPe;\,\calPa;\,\Sigma &\rightarrow_s& \calE;\,\calPa;\,\emptyset;\,\Sigma \qquad
   \text{if } \calPa \neq \emptyset &\text{(next)}\\[1.5em]
 %   \calE;\,\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& \calE';\,\calPe';\,\calPa';\,\Phi;\,\calC\\
 %   &&\quad \text{si } \calE;\,\calPe;\,\calPa \rightarrow \calE';\,\calPe';\,\calPa'\\
-  \calE;\,\{u(x).\,P\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s&
+  \calE;\,\{u(x).\,P\}\uplus\calPe;\,\calPa;\,\Sigma &\rightarrow_s&
   \left(\begin{array}{l}
-      \calE;\,\{P\{x \mapsto y\}\,\}\uplus\calPe;\,\calPa;\,\Phi;\\
-%      \qquad
-\calC \cup \{ Y \cded y,\,Z\cded z,\, z \ceqE u\}
-    \end{array} \right)  &\text{(recv)}\\
+      \calE;\,\{P\{x \mapsto y\}\,\}\uplus\calPe;\,\calPa;\\
+      \qquad \Sigma,\; Y \cded y,\; Z\cded z,\; z \ceqE u
+    \end{array}\right)
+    &\text{(recv)}\\
   && \quad \text{if } \begin{cases}
-    &y,Y,z,Z \not\in\var(\calC)\\%\text{ fraîches}\\
-    &\ar(Y)=\ar(Z)=|\Phi|\\
+    &y,Y,z,Z \not\in\var(\Sigma)\\%\text{ fraîches}\\
     &\sort(y)=\sort(Y)=\sort(x)\\
     &\sort(z)=\sort(Z)=\sort(u)\\
   \end{cases}\\
 %
-  \calE;\,\{\bar u\langle t \rangle.\,Q\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC &\rightarrow_s& 
-\left(\begin{array}{l}
-    \calE;\,\{Q\}\uplus\calPe;\,\calPa;\,\Phi \cup \{w_{n}^\tau \ded t\}\,;\\
-    \qquad\calC \cup \{ Z \cded z,\, z \ceqE u \}
-  \end{array}\right)  &\text{(send)}
+  \calE;\,\{\bar u\langle t \rangle.\,Q\}\uplus\calPe;\,\calPa;\,\Sigma &\rightarrow_s& 
+  \left(\begin{array}{l}
+      \calE;\,\{Q\}\uplus\calPe;\,\calPa;\\
+      \qquad \Sigma,\; Z \cded z,\; z \ceqE u,\; w_{n}^\tau \ded t
+    \end{array}\right)
+    &\text{(send)}
   \\
   && \quad \text{if }  \begin{cases}
-    & z,Z\not\in\var(\calC),\;\ar(Z)=|\Phi|\\% \text{ fraîches}\\
-    & n=|\Phi|+1,\quad \tau=\sort(t)\\
+    & z,Z\not\in\var(\Sigma)\\% \text{ fraîches}\\
+    & n=\maxpar(\Sigma)+1,\quad \tau=\sort(t)\\
     & \sort(z)=\sort(Z)=\sort(u)\\
   \end{cases}
 \end{disparray}\]
@@ -3402,7 +3414,7 @@ predicate $\rightarrow^*_s \uparrow_s$.
 \end{table}
 \begin{table}
 \[\begin{disparray}[1.4]{rclr}
-  \calE;\,\calPe;\,\calPa;\,\Phi;\,\calC &\uparrow_s& \qquad \text{if }\Sigma = \Phi;\,\calC \text{ is such that }\fst(\Sigma) \text{ and } \snd(\Sigma) &\qquad\;\;\;\text{(div-$\Sigma$)}\\
+  \calE;\,\calPe;\,\calPa;\,\Sigma &\uparrow_s& \qquad \text{if }\fst(\Sigma) \text{ and } \snd(\Sigma) &\qquad\;\;\;\text{(div-$\Sigma$)}\\
   && \qquad \quad \text{are not S-equivalent.}
 \end{disparray}\]
 \caption{Divergent double symbolic configurations}
@@ -3498,10 +3510,10 @@ the open and symbolic semantics.
         &\neq_E& N[\snd(t_1 \lambda), \ldots, \snd(t_n \lambda)].
       \end{eqnarray*}
     
-      Let $X,x,Y,y \not\in\var(\calC)$ be variables of the same sort as $u$
-      and $v$, where $\ar(X)=\ar(Y)=|\Phi|$. Let $\Sigma'$ be the double
-      system defined by $\Sigma' = \Phi;\,\calC \cup \{X \cded x,\,Y
-      \cded y,\, x=_E^? y\}$.  Let $\theta' = \theta \uplus \{X
+      Let $X,x,Y,y \not\in\var(\calC)$ be fresh variables of the same sort as $u$
+      and $v$. Let $\Sigma'$ be the double
+      system obtained by appending $X \cded x,\,Y \cded y,\, x=_E^? y$
+      at the end of $\Sigma$ (so $\ar_{\Sigma'}(X)=\ar_{\Sigma'}(Y)=|\Phi|$).  Let $\theta' = \theta \uplus \{X
       \mapsto M,\, Y\mapsto N\}$. Then $\theta'$ is a solution of
       $\fst(\Sigma')$ but not of $\snd(\Sigma')$. Consequently the
       two systems $\fst(\Sigma)$ and $\snd(\Sigma)$ are not
@@ -3579,11 +3591,11 @@ that is, have the same sets of solutions (possibly empty).
   $\Sigma=\Phi;\,\calC$.
   \begin{enumerate}[(1)]
   \item Suppose $\calJ$ coherent and $\calJ \uparrow_s$. There are
-    therefore a type $\tau$, variables $X,Y,x,y \not\in\var(\calC)$ of
-    sort $\tau$ and arity $\ar(X)=\ar(Y)=|\Phi|$, and a closed
-    partial substitution $\theta'$ such that, given
-    $\Sigma' = \Phi; \calC \cup \{ X \cded x,\, Y\cded y,\, x=^?_E
-    y\}$, $\theta'$ is (say) a solution of $\fst(\Sigma')$
+    therefore a type $\tau$, fresh variables $X,Y,x,y \not\in\var(\calC)$ of
+    sort $\tau$, and a closed
+    partial substitution $\theta'$ such that, letting
+    $\Sigma' = \Sigma,\; X \cded x,\; Y\cded y,\; x=^?_E y$
+    (so $\ar_{\Sigma'}(X)=\ar_{\Sigma'}(Y)=|\Phi|$), $\theta'$ is (say) a solution of $\fst(\Sigma')$
     but not of $\snd(\Sigma')$.
 
     Given the form of $\Sigma'$, in particular $\theta =
@@ -4056,8 +4068,9 @@ there is a converse to theorem~\ref{th:dec_access}.
     \Phi &=& \{w_1^{\tau_1} \ded t_1,\ldots, w_n^{\tau_n} \ded t_n\}\\
     \calC &=& \{X_1 \cded x_1,\,\ldots,X_m \cded x_m,\; s_1 \sim_1 s_1',\,\ldots,s_q \sim_n s_q'\}
   \end{eqnarray*}
-  where $\sim_j \;\in \{=^?_E,\,\neq^?_E\}$ and $0 \leq \ar(X_1) \leq
-  \ldots \leq \ar(X_m) \leq n$.
+  where $\sim_j \;\in \{=^?_E,\,\neq^?_E\}$ and, listing
+  $X_1,\ldots,X_m$ in their order of appearance in $\Sigma$,
+  $0 \leq \ar_\Sigma(X_1) \leq \ldots \leq \ar_\Sigma(X_m) \leq n$.
 
   Let us provisionally identify the symbols $=^?_E$ and $\neq^?_E$ with
   $=$ and $\neq$ respectively.  Let $\bad$ be a free private
@@ -4075,7 +4088,7 @@ there is a converse to theorem~\ref{th:dec_access}.
   \begin{itemize}
   \item $0 = i_0 \leq i_1 \leq \ldots \leq i_{n+1} = m$,
   \item for all $0 \leq k \leq n$ and all $i_{k}+1 \leq j \leq
-    i_k$, $\ar(X_j)=k$.
+    i_{k+1}$, $\ar_\Sigma(X_j)=k$.
   \end{itemize}
 %
   One checks that $P(\Sigma) \rightarrow_s^* \downarrow_{\bad}$ if and only if $\Sigma$
@@ -4125,12 +4138,12 @@ systems.
 
   Let $x_1,\ldots,x_m$ be the (pairwise distinct) variables
   appearing in $u$ and $v$. Let $X_1,\ldots,X_m$ be pairwise
-  distinct variables of arity $0$ and of the appropriate
+  distinct second-order variables of the appropriate
   sorts.
 %
-  Then the equation $u =^?_E v$ is satisfiable if and only if the following system is:
-  \[ \Sigma_{u,v} = \emptyset;\,\{X_i \cded x_i\}_{1 \leq i \leq m}
-  \cup \{ u =^?_E v\} \]
+  Then the equation $u =^?_E v$ is satisfiable if and only if the following system
+  (whose variables $X_i$ have positional arity $0$) is:
+  \[ \Sigma_{u,v} = X_1 \cded x_1,\;\ldots,\; X_m \cded x_m,\; u =^?_E v \]
 \end{prop}
 \begin{dem}
   Since infinitely many free public constants are
@@ -4171,8 +4184,7 @@ problem $3$-SAT can be encoded in this problem.
 
   Let $m$ and $n$ be two positive integers.  Let $X_1, \ldots, X_n$,
   $Y_1,\ldots,Y_m$ and $x_1, \ldots, x_n$, $y_1,\ldots,y_m$ be
-  pairwise distinct variables with $\ar(X_j) = 2$ and
-  $\ar(Y_i) = 3m + 2$.
+  pairwise distinct variables.
 
   Suppose given indices $j_{ik} \in \{1,\ldots,n\}$ and
   terms $s_{ik} \in \{c_0, c_1\}$ for all $1 \leq i \leq m$ and $1
@@ -4185,7 +4197,11 @@ problem $3$-SAT can be encoded in this problem.
     &\wedge & \left(\pm_{s_{m1}} x_{j_{m1}} \vee \ldots \vee \pm_{s_{m3}} x_{j_{m3}}\right)
   \end{eqnarray*}
   
-  Consider the system $\Sigma = \Phi;\,\calC$ defined by
+  Consider the system $\Sigma = \Phi;\,\calC$ ordered so that
+  $X_1 \cded x_1, \ldots, X_n \cded x_n$ follow $w_1 \ded c_0,\, w_2 \ded c_1$
+  (giving $\ar_\Sigma(X_j) = 2$) and $Y_1 \cded y_1, \ldots, Y_m \cded y_m$
+  follow the remaining $3m$ published messages (giving $\ar_\Sigma(Y_i) = 3m + 2$),
+  defined by
   \begin{multline*}
     \Phi = \{ w_1 \ded c_0,\, w_2 \ded c_1,\,\\
     \ w_3 \ded \hash(k_1, x_{j_{11}}),\; w_4 \ded \hash(\hash(k_1, s_{11}),x_{j_{12}}),\;  w_5 \ded \hash(\hash(\hash(k_1, s_{11}),s_{12}), x_{j_{13}})\\

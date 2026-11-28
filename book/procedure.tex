@@ -82,14 +82,12 @@ V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge}.
   We also fix a certain structure of intruder constraint
   system, that is, parameters~$w_1^{\tau^*_1}$,
   \ldots, $w_{k_0}^{\tau^*_{k_0}}$ and a finite set of second-order
-  variables~$\calY \subseteq \calX$ such that $\maxar(\calY) \leq
-  k_0$. % ** k_0 -> k^* ou k_0^* ??
+  variables~$\calY \subseteq \calX^2$ introduced in the initial system. % ** k_0 -> k^* ou k_0^* ??
 
   To lighten the notation, in what follows we write simply
   $w_i$ for the $i$-th fixed parameter $w_i^{\tau^*_i}$. Moreover, we
   reserve the letters $M$, $N$\ldots{} for second-order terms such
-  that $\param(M) \subseteq \{ w_1, \ldots, w_{k_0} \}$ and $\maxar(M)
-  \leq k_0$.
+  that $\param(M) \subseteq \{ w_1, \ldots, w_{k_0} \}$.
   
   In addition, for simplicity, we place ourselves under the
   hypotheses of item~(4) of proposition~\ref{prop:rel_sat_equiv}:
@@ -99,19 +97,20 @@ V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge}.
     $h_\tau: \tau \rightarrow \tau_0^*$.
   \end{quote}
   This reduces the problem of the S-equivalence of two
-  systems $\Sigma_1 = \Phi_1;\,\calC_1$ and $\Sigma_2 =
-  \Phi_2;\,\calC_2$ to the equivalence of % deux systèmes
-  $\Sigma_1'$ and $\Sigma_2'$ defined by
-  \[ \Sigma_i' \eqdef \Phi_i;\,\calC_i \cup \{ X^* \cded x,\,Y^* \cded
-  y,\,x=^?_E y\} \qquad (i\in\{1,2\})\] where $X^*,Y^*,x,y \in
-  \var(\Sigma_i)$ are variables of sort $\tau^*_0$, and
-  $\ar(X^*)=\ar(Y^*)=\maxpar(\Sigma_i)=k_0$.
+  systems $\Sigma_1$ and $\Sigma_2$ to the equivalence of % deux systèmes
+  $\Sigma_1'$ and $\Sigma_2'$ obtained by appending $X^* \cded x,\,
+  Y^* \cded y,\, x=^?_E y$ at the end of $\Sigma_1$ and $\Sigma_2$:
+  \[ \Sigma_i' \eqdef \Sigma_i,\; X^* \cded x,\; Y^* \cded y,\; x=^?_E y \qquad (i\in\{1,2\})\] where $X^*,Y^*,x,y \not\in
+  \var(\Sigma_i)$ are fresh variables of sort $\tau^*_0$ (so that
+  $\ar_{\Sigma_i'}(X^*)=\ar_{\Sigma_i'}(Y^*)=\maxpar(\Sigma_i)=k_0$ by
+  position).
 
   In what follows we fix two variables $X^*, Y^*% \in \calY
-  $ of sort $\tau^*_0$ and arity $k_0$, and we call
+  $ of sort $\tau^*_0$, and we call
   \emph{standard{}} the intruder constraint systems $\Sigma$
-  having the form of $\Sigma_i'$ above, that is, containing
-  constraints $X^* \cded x$, $Y^* \cded y$, $x=^?_E y$ in which the
+  having the form of $\Sigma_i'$ above, that is, ending with the
+  constraints $X^* \cded x$, $Y^* \cded y$, $x=^?_E y$ (giving
+  $\ar_\Sigma(X^*)=\ar_\Sigma(Y^*)=k_0$) in which the
   variables $X^*,Y^*,x,y$ appear nowhere else in
   $\Sigma$.
 \end{conv}
@@ -167,13 +166,16 @@ $\var(\sigma) \eqdef \supp(\sigma) \cup
 % $\var(\var(\sigma)\sigma) \subseteq \var(\supp(\sigma)\sigma)$ (en effet, $\var(\supp(\sigma)\,\sigma)-\supp(\sigma)$ est fixé par $\sigma$).
 Unless stated otherwise, all the (partial) substitutions
 $\sigma$, $\lambda$, $\mu\ldots$ considered in what follows are well
-formed, that is, they satisfy by
-convention: %(en l'accord avec les conventions sur les termes du second ordre):
+formed, that is, they respect sorts and first-/second-order kinds:
 \begin{itemize}
-\item for every $x \in \dom(\sigma)$, $x\sigma$ is a first-order term;
-\item for every $X \in \dom(\sigma)$, $X\sigma$ is a second-order term
-  such that $\param(X\sigma) \subseteq \{ w_1,\ldots, w_{\ar(X)}\}$.
+\item for every $x \in \dom(\sigma)$, $x\sigma$ is a first-order term of
+  the same sort as~$x$;
+\item for every $X \in \dom(\sigma)$, $X\sigma$ is a second-order term of
+  the same sort as~$X$.
 \end{itemize}
+As in section~\ref{sec:sem_symb}, second-order variables carry no static
+arity; arities are determined by position in a constraint system as
+defined next.
 
 %\paragraph{Syntaxe.}
 \begin{defn}\label{def:SCE}
@@ -205,18 +207,40 @@ idempotent with support disjoint from $\var(\Phi,\Psi,\calC,\calN)$, in
 other words $\Sigma\sigma = \Sigma$.
 
 What the sequence adds to the five components is an \emph{order}, and the
-order is there to carry the arities. We ask of a system that
+order is what \emph{defines} the arities:
 \begin{itemize}
-\item each parameter is published once, in the order of its index, and
-\item a deduction constraint $X \cded t$ stands after exactly $\ar(X)$
-  published parameters,
+\item each parameter $w_1, \ldots, w_{k_0}$ is published at most once, in
+  the order of its index;
+\item the \emph{arity} $\ar_\Sigma(X)$ of a second-order variable $X$
+  introduced by a constraint $X \cded t$ (or a record $X \mapsto M$) in
+  $\Sigma$ is the number of $\pubit{w}$ items \emph{preceding} that item
+  in $\Sigma$; likewise, the arity of a bound variable $Z \in \beta$ in
+  an equation $\forall \beta. M \qded N$ is the number of $\pubit{w}$
+  items preceding that equation item;
+\item for any second-order term $M$, we put
+  $\maxar_\Sigma(M) \eqdef \max\bigl(\{0\} \cup \{\ar_\Sigma(X) \mid X \in \var^2(M)\}\bigr)$,
+  dropping the subscript $\Sigma$
+  when it is clear from context.
 \end{itemize}
-so that the arity a second-order variable carries
-(section~\ref{sec:sem_symb}) is also read off the system: $\ar(X)$ is the
-number of parameters published before the constraint that introduces $X$.
-A recipe legal for that constraint is then one over the parameters
-published before it, which is what makes the arity discipline a condition
-on \emph{position} rather than a side condition to be carried along.
+Given a prefix $\Gamma_1$ of $\Sigma$, we say that a second-order term
+$M$ is \emph{legal over $\Gamma_1$} (or simply \emph{over $\Gamma_1$})
+when $M$ is a public term over the parameters published in $\Gamma_1$
+and the second-order variables introduced by deduction constraints in
+$\Gamma_1$, that is,
+\[M \in \calFpub[\param(\Gamma_1) \cup \var^2(\calC_\ded(\Gamma_1))]\]
+(which in particular implies $\maxpar(M), \maxar_\Sigma(M) \leq
+|\param(\Gamma_1)|$). A system $\Sigma$ is \emph{well formed} when
+every parameter and every deduction-constraint or record variable is
+introduced at most once, and at every decomposition
+$\Sigma = \Gamma_1 \, it \, \Gamma_2$:
+\begin{itemize}
+\item if $it$ is $(M \ded t)$, then $M$ is legal over $\Gamma_1$;
+\item if $it$ is $(\forall \beta. M \qded N)$, then $M$ and $N$ are
+  public terms over $\param(\Gamma_1) \cup \var^2(\calC_\ded(\Gamma_1))
+  \cup \beta$.
+\end{itemize}
+Thus the arity discipline is a condition on \emph{position} rather than
+a static attribute of variables.
 
 We put $\var(\Sigma) = \var(\Phi,\Psi,\calC,\calN,\sigma) \cup \calY$. (The
 variables of $\calY$ are added for convenience, with a view to the
@@ -408,16 +432,18 @@ We now give a formal semantics to constraint
 systems by means of the following notion of solution.
 
 \begin{defn}\label{def:solutions_sce}
-  A closed (well-formed) partial substitution $\theta$ with domain
+  A closed well-formed partial substitution $\theta$ with domain
   $% \dom(\theta)=
   \mathcal{Y}%  \subseteq \calX^2
-  $ is a \emph{solution} of $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$, which we write $\theta
-  \models \Sigma$, if and only if there is a closed (well-formed) partial
+  $ (satisfying $\maxpar(X\theta) \leq \ar_{\Sigma_0}(X)$ for every
+  $X \in \calY$) is a \emph{solution} of $\Sigma$ with $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$, which we write $\theta
+  \models \Sigma$, if and only if there is a closed well-formed partial
   substitution $\lambda$ with domain $% \dom(\lambda) =
   \var(\Sigma) \cup \calY$ such that:
   \begin{enumerate}[(i)]
-  \item for each constraint $X \cded t$ in $\calC$, $X \lambda
-    \ded_{\Phi\lambda} t\lambda$;
+  \item for each constraint $X \cded t$ at $\Sigma = \Gamma_1 \, (X \cded t) \, \Gamma_2$,
+    $\param(X\lambda) \subseteq \param(\Gamma_1)$ (that is, $\maxpar(X\lambda) \leq \ar_\Sigma(X)$)
+    and $X \lambda \ded_{\Phi\lambda} t\lambda$;
   \item for each $t_1 \ceqE t_2$ in $\calC$, $t_1
     \lambda \eqE t_2 \lambda$;
   \item for each $t_1 \cneqE t_2$ in $\calC$, $t_1
@@ -496,13 +522,15 @@ $\sim_i \,\in \{ \ceqE,\cneqE\}$ and the following \emph{regularity
 %   $ tel que $(X \cded x) \in \calC$, et réciproquement chaque variable $X
 %   % \in \calX^2
 %   $ apparaît au plus une fois dans $\calC$;
-\item for all $1 \leq k \leq k_0$ and $x\in \var(t_k)$, there
-  is a constraint $(X_i \cded x_i) \in \calC$ with $\ar(X_i) < k$.
+\item for every parameter $w_k \ded t_k$ ($1 \leq k \leq k_0$) and every
+  $x\in \var(t_k)$, the constraint $(X_i \cded x_i)$ with $x_i = x$
+  precedes $w_k \ded t_k$ in $\Sigma$ (in particular, $\ar_\Sigma(X_i) < k$).
 \end{enumerate}
-Moreover, assuming without loss of generality that $0 \leq \ar(X_1)
-\leq \ldots \leq \ar(X_m) \leq k_0$, condition~(2) is equivalent to:
+Moreover, listing $X_1, \ldots, X_m$ in their order of appearance in
+$\Sigma$, we have $0 \leq \ar_\Sigma(X_1)
+\leq \ldots \leq \ar_\Sigma(X_m) \leq k_0$, and condition~(2) implies:
 for every $1 \leq i \leq m$,
-\[\var(t_1,\ldots,t_{\ar(X_i)}) \subseteq \{ x_1,\ldots,x_{i-1}\}.\]
+\[\var(t_1,\ldots,t_{\ar_\Sigma(X_i)}) \subseteq \{ x_1,\ldots,x_{i-1}\}.\]
 
 This convention is justified by the following fact.
 \begin{fait}\label{fact:solutions_sci}
@@ -517,13 +545,13 @@ This convention is justified by the following fact.
 \end{fait}
 \begin{dem}
   Let $\theta$ be a solution of $\Sigma$ seen as an intruder
-  constraint system, with the notation above, where we
-  assume $0 \leq \ar(X_1) \leq \ldots \leq \ar(X_{m}) \leq k_0$. There is
+  constraint system, with the notation above, where $X_1,\ldots,X_m$
+  appear in order so that $0 \leq \ar_\Sigma(X_1) \leq \ldots \leq \ar_\Sigma(X_{m}) \leq k_0$. There is
   a first-order solution $\lambda^1$ associated with
   $\theta$:% telle que $\dom(\theta') = \{x_1, \ldots, x_m\}$:
   \begin{itemize}
   \item for every $1\leq i \leq m$, $(X_i \,\theta)[t_1 \lambda^1,
-    \ldots, t_{\ar(X_i)} \lambda^1] = x_i \,\lambda^1$, and
+    \ldots, t_{\ar_\Sigma(X_i)} \lambda^1] = x_i \,\lambda^1$, and
   \item for every $1\leq j \leq n$, $s_j \,\lambda^1 =_E s'_j
     \,\lambda^1$ if and only if $(\sim_j) = (\ceqE)$.
   \end{itemize}
@@ -535,8 +563,8 @@ This convention is justified by the following fact.
   \models \Sigma$.
 
   For every $1 \leq i \leq m$, we have $X_i \lambda
-  \ded_{\Phi\lambda} x_i\lambda$, in other words \[x_i\lambda = (X_i
-  \lambda)[t_1\lambda, \ldots, t_{\ar(X_i)}\lambda].\]
+  \ded_{\Phi\lambda} x_i\lambda$ with $\maxpar(X_i\lambda) \leq \ar_\Sigma(X_i)$, in other words \[x_i\lambda = (X_i
+  \lambda)[t_1\lambda, \ldots, t_{\ar_\Sigma(X_i)}\lambda].\]
 
   Now, by the last condition, for every $i$, $X_i \lambda = X_i
   \theta$. Consequently $\theta$ is indeed a solution of $\Sigma$ as
@@ -544,7 +572,7 @@ This convention is justified by the following fact.
 
   Finally, given the regularity conditions satisfied by $\Sigma$,
   the uniqueness of $\lambda$ follows, by induction on $i$, from the equations $x_i
-  \,\lambda = (X_i \,\theta)[t_1 \lambda, \ldots, t_{\ar(X_i)}
+  \,\lambda = (X_i \,\theta)[t_1 \lambda, \ldots, t_{\ar_\Sigma(X_i)}
   \lambda]$ and $X_i\lambda = X_i\theta$.
 \end{dem}
 \subsubsection{Particular constraint systems}
@@ -568,7 +596,7 @@ distinguish the \emph{pre-resolved}, \emph{resolved} and \emph{standard{}} syste
   \end{enumerate}
 
   Finally, a system $\Sigma$ with $\components(\Sigma) =
-  (\Phi,\Psi,\calC,\calN,\sigma)$ is \emph{standard} (still for $X^*$ and $Y^*$ fixed of arity~$k_0$)
+  (\Phi,\Psi,\calC,\calN,\sigma)$ is \emph{standard} (still for $X^*$ and $Y^*$ fixed, placed after the parameters of $\Phi$ so that $\ar_\Sigma(X^*) = \ar_\Sigma(Y^*) = k_0$)
   if and only if one of the following conditions holds:
   \begin{enumerate}[(a)]
   \item $\calC$ is of the form
@@ -1218,9 +1246,9 @@ property.
 
 \newcommand{\sst}{\st_{\neq}}
 
-Recall that $k_0 \eqdef \max\{ \ar(Y) \,|\, Y \in \calY\}$ denotes the
-maximal rank of the parameters and of the arity of the second-order
-variables of the problem.
+Recall that $k_0 = |\param(\Phi_1)| = |\param(\Phi_2)|$ denotes the
+number of parameters (and hence the maximal positional arity of
+second-order variables) of the problem.
 
 In what follows we fix a special symbol $\bot$ distinct from the
 other values of the computation%  (systèmes de contraintes, substitutions\ldots etc)
@@ -1283,16 +1311,21 @@ written $\preceq$, which we call the \emph{stratification relation
   (or preorder)}, for reasons that will appear in the following
 sections.
 \begin{defn}\label{def:ordering}
-  The stratification relation $\preceq$ is defined by $M_1 \preceq
-  M_2$ if and only if
+  Relative to a constraint system $\Sigma$, the stratification relation
+  $\preceq_\Sigma$ (written simply $\preceq$ when $\Sigma$ is clear from
+  context) is defined by $M_1 \preceq_\Sigma M_2$ if and only if
   \begin{itemize}
   \item $\maxpar(M_1) \leq \maxpar(M_2)$, and
-  \item for every $Y \in \var(M_1)$, either $Y \in \var(M_2)$ or
-    $\ar(Y) < \maxpar(M_2)$.
+  \item for every $Y \in \var^2(M_1)$, either $Y \in \var^2(M_2)$ or
+    $\ar_\Sigma(Y) < \maxpar(M_2)$.
   \end{itemize}
 \end{defn}
 Note that in the present case we do not require $M_1$ and $M_2$
-to have the same sort.  We detail below
+to have the same sort. Moreover, every transformation rule of
+tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2} preserves the
+published parameters and the positional arities of all existing
+constraints, so $\ar_\Sigma$ and $\preceq_\Sigma$ remain unchanged along
+a derivation on existing variables. We detail below
 (section~\ref{sec:lemmas}) several useful properties of the
 stratification relation~$\preceq$, in particular the fact that it is a (partial)
 preorder, closed under application of contexts and of well-formed
@@ -1348,7 +1381,8 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
     &\text{\Project{}}\\
     &\frac{\begin{array}{l} (M \ded t) \in \Phi \qquad \mu = \mgu(t,
         f(t_1, \ldots, t_n)) \\
-        X \not\in \var(M)\qquad \maxpar(M), \maxar(M) \leq \ar(X)
+        X \not\in \var(M) \qquad M \text{ legal over } \Gamma_1 \qquad
+        \var^1(t) \subseteq \var^1(\calC_\ded(\Gamma_1))
     \end{array}
   }{\begin{array}{l} \Gamma_1 \, (X \cded f(t_1, \ldots, t_n)) \, \Gamma_2 \\
       \Longrightarrow \bigl(\Gamma_1 \, (X \mapsto M) \, \Gamma_2\bigr)
@@ -1393,8 +1427,8 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         t_0=f(t_1,\ldots,t_n) \qquad f \not\in\calFpub \\
         \text{for every } (M \ded t)\in \Phi,\;\text{ if }\begin{cases}
           &X \not\in \var(M)\\
-          &\maxpar(M) \leq \ar(X)\\
-          &\maxar(M) \leq \ar(X)
+          &M \text{ legal over } \Gamma_1\\
+          &\var^1(t) \subseteq \var^1(\calC_\ded(\Gamma_1))
         \end{cases}
         \text{ then } \mgu(t,t_0)=\bot
     \end{array}}
@@ -1439,6 +1473,8 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         r \in \sst(l_1,\ldots,l_n)\\
         (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Phi \qquad
         \mu = \mgu(\,(t_1,\ldots,t_n),\,(l_1,\ldots,l_n)\,)\\
+        M_1,\ldots,M_n \text{ legal over } \Gamma_1 \qquad
+        \var^1(t_1,\ldots,t_n) \subseteq \var^1(\calC_\ded(\Gamma_1))\\
         Y_1,\ldots,Y_p,\, Z_1,\ldots,Z_q \text{ fresh variables} \\
         M = D[M_1,\ldots, M_n,Y_1,\ldots,Y_p, Z_1,\ldots, Z_q] \\
         M'= M\{Z_j \mapsto \cst c_{\sort(Z_j)}\}_{1 \leq j \leq q}
@@ -1458,6 +1494,8 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
         \qquad \text{ such that } r = D'[l_1,\ldots,l_n,y_1,\ldots,y_p,z_1,\ldots,z_q]\\
         (M_1 \ded t_1), \ldots, (M_n \ded t_n) \in \Phi \qquad
         \mu = \mgu(\,(t_1,\ldots,t_n),\,(l_1,\ldots,l_n)\,)\\
+        M_1,\ldots,M_n \text{ legal over } \Gamma_1 \qquad
+        \var^1(t_1,\ldots,t_n) \subseteq \var^1(\calC_\ded(\Gamma_1))\\
         Y_1,\ldots,Y_p,\, Z_1,\ldots,Z_q \text{ fresh variables} \\
         M = D[M_1,\ldots, M_n,Y_1,\ldots,Y_p, Z_1,\ldots, Z_q] \\
         M' = D'[M_1,\ldots, M_n,Y_1,\ldots,Y_p, Z_1,\ldots, Z_q]
@@ -1472,12 +1510,12 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
   \\[0.3cm]
   &\text{\Relate{}}\\
   &\frac{(M \ded t) \in \Phi % \qquad t \not\in \calX
-    \qquad X \text{ fresh variable of arity } % \ar(X)=
-    k_0
+    \qquad X \text{ fresh variable}
   } {\Sigma \Longrightarrow \Sigma \, (X \cded t) \, (X \qded M) \, (t \in \calN)}\\[0.3cm]
   &\text{\Discard{}}\\
   &\frac{
-    N \ded_{\Phi,\calC} t \qquad N\preceq M
+    N \ded_{\Phi - \{M \ded t\},\,\calC} t \qquad
+    N \text{ legal over } \Gamma_1 \qquad N\preceq_\Sigma M
   }{\Gamma_1 \, (M \ded t) \, \Gamma_2 \Longrightarrow
     \Gamma_1 \, (N \qded M) \, \Gamma_2}
   \end{align*}
@@ -1487,15 +1525,21 @@ tables~\ref{tab:proc_rules1} and~\ref{tab:proc_rules2}% et~\ref{tab:proc_rules3}
 
 The rules are read on a \emph{decomposition} of the system: $\Gamma_1 \, it \,
 \Gamma_2$ is the sequence with the item $it$ between the two parts, so that
-each rule says where the items it inserts go. Three conventions of §4.1 become
-positional in this reading and are therefore no longer premises.
-\Coalesce{} needed $\ar(X_1) \leq \ar(X_2)$ to say which of the two
-constraints it keeps; the one it keeps is now simply the one that comes first.
-\Imitate{} needed its fresh variables to be ``of arity $\ar(X)$''; they
-inherit that arity from the position of the constraint they replace.
-And \Contextb{\{1,2\}} needed theirs to be ``of arity $k \in
-\{0,\ldots,k_0\}$'': that free arity is the \emph{insertion point}, the
-choice of the split $\Gamma_1 \, \Gamma_2$. We write $\recsof{\mu}$ for the
+each rule says where the items it inserts go, and every arity constraint
+becomes positional. \Coalesce{} keeps the constraint that comes first (which
+has the smaller positional arity). \Imitate{} inserts its fresh variables
+$X_1,\ldots,X_n$ in place of $X \cded f(t_1,\ldots,t_n)$, giving them
+positional arity $\ar_\Sigma(X)$. \Project{} and \Fail{} require $M$ to be
+legal over $\Gamma_1$ (and $\var^1(t) \subseteq \var^1(\calC_\ded(\Gamma_1))$),
+which in particular enforces $\maxpar(M), \maxar_\Sigma(M) \leq \ar_\Sigma(X)$
+and preserves well-formedness locally. \Contextb{\{1,2\}} choose an insertion
+split $\Gamma_1 \, \Gamma_2$ (fixing the positional arity $|\param(\Gamma_1)|
+\in \{0,\ldots,k_0\}$ of $Y_1,\ldots,Y_p,Z_1,\ldots,Z_q$) over which
+$M_1,\ldots,M_n$ are legal and $\var^1(t_1,\ldots,t_n) \subseteq
+\var^1(\calC_\ded(\Gamma_1))$. \Relate{} appends $X \cded t$ at the end of
+$\Sigma$, giving $X$ maximal positional arity~$k_0$. Finally, \Discard{}
+derives $t$ from $\Gamma_1 \, \Gamma_2$ (without $M \ded t$) by a recipe $N$
+legal over $\Gamma_1$ with $N \preceq_\Sigma M$. We write $\recsof{\mu}$ for the
 records $x \mapsto x\mu$ of a unifier's support, appended at the end of the
 system, and $\Sigma\{t_0 \mapsto r\}$ for the replacement of $t_0$ by $r$ in
 the environment rules and the constraints of $\Sigma$ ---~its normalisation
@@ -1666,18 +1710,21 @@ We now comment on the role of each rule more precisely.
   innermost reduction strategy justified by the completeness
   proof.
 
-  Note that the arity of the fresh variables $Y_1$, \ldots, $Y_p$,
-  $Z_1$, \ldots, $Z_q$ is a value $k\in\{0,\ldots,k_0\}$, left
-  free. The different values of $k$ are not interchangeable:
-  a constraint $Y_i \cded y_i$ of arity $k$ expresses that $y_i$ is
-  deducible from the first $k$ messages, so that $k=k_0$ is the
-  weakest of these requirements; but the environment rule
-  added by \Contextb{1} can be used by \Project{} only on the
-  constraints $X \cded t$ satisfying $\maxar(M') \leq \ar(X)$, so
-  that with $k = k_0$ it would serve only the constraints of
-  maximal arity. The value $k = k_0$ therefore does not subsume the others, and
-  it is the completeness proof (lemma~\ref{lem:comp_context}) that
-  fixes $k$ as a function of the solution considered.
+  Note that the insertion split $\Sigma = \Gamma_1 \, \Gamma_2$ is left
+  free (provided $M_1, \ldots, M_n$ are legal over $\Gamma_1$), fixing
+  the positional arity $k = |\param(\Gamma_1)| \in \{0,\ldots,k_0\}$ of
+  the fresh variables $Y_1$, \ldots, $Y_p$, $Z_1$, \ldots, $Z_q$. The
+  different insertion points are not interchangeable: a constraint
+  $Y_i \cded y_i$ placed after $k$ published parameters expresses that
+  $y_i$ is deducible from the first $k$ messages, so that placing the
+  block at the end ($k = k_0$) is the weakest of these requirements;
+  but the environment rule $(M' \ded r)$ added by \Contextb{1} can be
+  used by \Project{} only on constraints positioned after it in
+  $\Gamma_2$ (where $M'$ is legal over the prefix), so that placing the
+  block at the end would serve only constraints of maximal arity.
+  Inserting at the end therefore does not subsume earlier positions,
+  and it is the completeness proof (lemma~\ref{lem:comp_context}) that
+  fixes the insertion point as a function of the solution considered.
 
   We detail below various examples of applications of the
   rules~\Contextb{\{1,2\}}.
@@ -1784,11 +1831,14 @@ We now comment on the role of each rule more precisely.
 %   traite comme l'exemple précédent.)
 
   The decomposition $D_2$ satisfies $r = x = w_3[\pub(y),y,x,z]$. This
-  therefore leads to the following instance of the rule \Contextb{2}:
+  therefore leads to the following instance of the rule \Contextb{2}
+  (at a chosen split $\Sigma = \Gamma_1 \, \Gamma_2$ with $M_1$ legal
+  over $\Gamma_1$, giving $Y_1,Z_1,Z_2$ positional arity
+  $k = |\param(\Gamma_1)|$):
   \[\frac{\begin{array}{l}
       (M_1 \ded t_1) \in \Phi \qquad
       \mu = \mgu(t_1,\pub(y_1))\\
-      Y_1,Z_1,Z_2,y_1 \text{ fresh variables} \qquad (Y_1,Z_1,Z_2 \text{ of arity } k)
+      Y_1,Z_1,Z_2,y_1 \text{ fresh variables}
     \end{array}
   } {\begin{array}{l}
       \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma\\
@@ -1800,9 +1850,8 @@ We now comment on the role of each rule more precisely.
   \]
   or again, solving the unification:
   \[\frac{\begin{array}{l}
-      (M_1 \ded \pub(s_1) \in \Phi \qquad
-      Y_1,Z_1,Z_2 \text{ fresh variables
-       of arity } k% \in \{0,1,\ldots,k_0\}
+      (M_1 \ded \pub(s_1)) \in \Phi \qquad
+      Y_1,Z_1,Z_2 \text{ fresh variables}
     \end{array}
   } {\begin{array}{l}
       \Phi;\, \Psi;\, \calC;\,\calN;\, \sigma\\
@@ -1951,7 +2000,9 @@ notions of equivalence and subsumption between systems.
     up to renaming}, which we write
 %  noté
   $\Sigma \equiv \Sigma'$, if and only if there is a substitution $\rho$ such
-  that $\rho|_{\var^*(\Sigma)}$ is an invertible well-formed renaming,
+  that $\rho|_{\var^*(\Sigma)}$ is an invertible well-formed renaming
+  preserving positional arities ($\ar_{\Sigma'}(X\rho) = \ar_\Sigma(X)$
+  for every $X \in \var^2(\calC)$, equivalently mapping items in order),
   such that
   \[ (\Phi,\Psi,\calC,\calN,\sigma|_{\calY})\, \rho
   \;=\;
@@ -1964,7 +2015,9 @@ notions of equivalence and subsumption between systems.
 
   Finally, $\Sigma$ \emph{subsumes} $\Sigma'$, which we write $\Sigma
   \geq \Sigma'$, if and only if there is a substitution $\rho$ such that
-  $\rho|_{\var^*(\Sigma)}$ is an invertible well-formed renaming and
+  $\rho|_{\var^*(\Sigma)}$ is an invertible well-formed renaming
+  preserving positional arities ($\ar_{\Sigma'}(X\rho) = \ar_\Sigma(X)$
+  for every $X \in \var^2(\calC)$) and
   \[ \Phi \rho = \Phi',\;\Psi \rho =\Psi',\; \calC \rho =\calC',\;
   \calN \rho \subseteq \calN',\;\sigma|_\calY\, \rho = \sigma'|_\calY\]
 %  et tels
@@ -2673,7 +2726,8 @@ system.
   \end{multline*}
   where $(M_0 \ded t_0) \in \Phi$ % $t_0 \not \in \calX$
   and $X_0$ is
-  a fresh variable of arity $k_0$. %  (notée $X$ dans la
+  a fresh variable (appended at the end of $\Sigma$, so of positional
+  arity $k_0$). %  (notée $X$ dans la
 %   table~\ref{tab:proc_rules3})
   
   Suppose $\theta, \lambda' \models^\sharp \Sigma'$. Let $\lambda =
@@ -3230,8 +3284,10 @@ This notion enjoys the following properties.
     $1\leq i\leq n$, $M_i \preceq M_i'$ and $\sort(M_i)=\sort(M_i')$,
     then
     \[C[M_1, \ldots, M_n] \preceq C[M_1', \ldots, M_n']\]
-  \item $\preceq$ is closed under application of (well-formed)
-    substitutions: for every $\lambda$,
+  \item $\preceq$ is closed under application of arity-respecting
+    substitutions: for every well-formed $\lambda$ with
+    $\maxpar(X\lambda), \maxar(X\lambda) \leq \ar(X)$ for all
+    $X \in \dom(\lambda)$,
     \[ M_1 \preceq M_2
     \;\text{ implies }\; M_1\lambda \preceq M_2\lambda \]
   \item for all $M, X$,
@@ -3243,7 +3299,8 @@ This notion enjoys the following properties.
   \item the following two conditions are equivalent:
     \begin{enumerate}[(i)]
     \item $M_1 \preceq M_2$ and $M_2 \not\in \var(M_1)$,
-    \item for every (well-formed) substitution $\lambda$,
+    \item for every arity-respecting substitution $\lambda$ (satisfying
+      $\maxpar(X\lambda), \maxar(X\lambda) \leq \ar(X)$),
       $\maxpar(M_1\lambda) \leq \maxpar(M_2\lambda)$, and $M_2\lambda
       \not\in \st(\var(M_1)\lambda)$% , that is, $M_2\lambda$ is not a
 %       subterm of some $X\lambda$, $X \in \var(M_1)$
@@ -3272,8 +3329,8 @@ This notion enjoys the following properties.
     \var(C[M_1', \ldots, M_n']),\] or $\ar(Y) < \maxpar(M_i')
     \leq \maxpar(C[M_1', \ldots, M_n'])$.
 
-  \item Suppose $M_1 \preceq M_2$ and let $\lambda$ be a well-formed
-    substitution.
+  \item Suppose $M_1 \preceq M_2$ and let $\lambda$ be an
+    arity-respecting substitution.
 
     Let $w_i \in \param(M_1 \lambda)$. (a)~If $w_i \in \param(M_1)$,
     then $i \leq \maxpar(M_1) \leq \maxpar(M_2) \leq \maxpar(M_2
@@ -3281,41 +3338,43 @@ This notion enjoys the following properties.
     \in \param(Y \lambda)$. By hypothesis, either $Y \in \var(M_2)$
     or $\ar(Y) < \maxpar(M_2)$. In the first case we deduce
     $w_i \in \param(M_2 \lambda)$, and $i \leq \maxpar(M_2
-    \lambda)$. In the second case, as $\lambda$ is well formed,
+    \lambda)$. In the second case, as $\lambda$ respects arities,
     $i \leq \ar(Y) < \maxpar(M_2) \leq \maxpar(M_2 \lambda)$.
 
     Let $Y \in \var(M_1\lambda)$. There is an $X \in \var(M_1)$ with
     $Y \in \var(X \lambda)$. By hypothesis, therefore, $X \in
     \var(M_2)$ or $\ar(X) < \maxpar(M_2)$. In the first case,
     $Y \in \var(M_2 \lambda)$. In the second case, as 
-    $\lambda$ is well formed, $\ar(Y) \leq \ar(X) <
+    $\lambda$ respects arities, $\ar(Y) \leq \ar(X) <
     \maxpar(M_2) \leq \maxpar(M_2 \lambda)$.
 
   \item Both properties follow directly from the definitions.
 
   \item Suppose that $M_1 \preceq M_2$ and $M_2$ is not a
-    variable of $M_1$. Let $\lambda$ be a well-formed
+    variable of $M_1$. Let $\lambda$ be an arity-respecting
     substitution. By property~(3), $\maxpar(M_1 \lambda) \leq
     \maxpar(M_2\lambda)$. Suppose there is a variable $X \in
     \var(M_1)$ such that $M_2 \lambda$ is a subterm of
     $X\lambda$. Then, by hypothesis, either $X \in \var(M_2)$ or
     $\ar(X) < \maxpar(M_2)$. As $M_2\lambda$ is a subterm
     of $X \lambda$, the first case implies $X=M_2$, hence $M_2 \in
-    \var(M_1)$; a contradiction. In the second case, as $\lambda$ is
-    well formed, $\maxpar(X\lambda) \leq \ar(X) < \maxpar(M_2) \leq
+    \var(M_1)$; a contradiction. In the second case, as $\lambda$
+    respects arities, $\maxpar(X\lambda) \leq \ar(X) < \maxpar(M_2) \leq
     \maxpar(M_2\lambda)$, which contradicts the fact that $M_2 \lambda$
     is a subterm of $X \lambda$.
 
-    Conversely, suppose that for every $\lambda$,
+    Conversely, suppose that for every arity-respecting $\lambda$,
     $\maxpar(M_1\lambda) \leq \maxpar(M_2\lambda)$ and $M_2 \lambda
     \not \in \st(\var(M_1)\lambda)$. First, taking $\lambda
     = \{\}$, we obtain that $M_2$ is not a variable of $M_1$, and
     $\maxpar(M_1) \leq \maxpar(M_2)$. Moreover, for every $Y \in
     \var(M_1)$, $Y \in \var(M_2)$ or $\ar(Y) < \maxpar(M_2)$. Indeed,
     suppose there is a $Y \in \var(M_1)$ with $Y \not\in
-    \var(M_2)$ and $\ar(Y) \geq \maxpar(M_2)$. The well-formed
-    substitution $\lambda = \{Y \mapsto M_2\}$ is such that $M_2 \lambda =
-    M_2 = Y\lambda \in \st(\var(M_1)\lambda)$.\qedhere
+    \var(M_2)$ and $\ar(Y) \geq \maxpar(M_2)$. Let $\lambda_0$ map
+    every $Z \in \var(M_2)$ to $\cst c_{\sort(Z)}$; then
+    $\lambda = \lambda_0\{Y \mapsto M_2\lambda_0\}$ is arity-respecting
+    and satisfies $M_2 \lambda = M_2\lambda_0 = Y\lambda \in
+    \st(\var(M_1)\lambda)$.\qedhere
   \end{enumerate}
 \end{dem}
 
@@ -3509,9 +3568,10 @@ the regularity condition~(2) of initial systems
   \end{multline*}
   with the notation of table~\ref{tab:proc_rules1}.
 %  Notons que la condition sur $X$ et $M$ s'écrit $X \not\preceq M$.
-  In particular, $X \in \var(M)$, $\ar(X) \geq \maxpar(M)$, and
+  In particular, $X \not\in \var(M)$, and since $M$ is legal over
+  $\Gamma_1$, $\ar(X) \geq \maxpar(M)$ and
   $\ar(X) \geq \maxar(M)$. Let $\rho = \{ X \mapsto M \}$.  Then $\mu$ and
-  $\rho$ are well formed and act respectively on the first- and
+  $\rho$ are well formed (and $\rho$ respects positional arities) and act respectively on the first- and
   second-order variables. In particular, $\rho\mu=\mu\rho$.
   
   Let $M_0 \ded s_0$ be a rule of $\Phi \cup \{M \ded t\}$ and $x\in
@@ -4723,17 +4783,20 @@ As regards the notations $\Phi^{\Sfun}$, $\Rfun(\lambda, \Sigma, t)$ and
 $\Rfun^*(\lambda, \Phi_0, \Psi_0, t)$, we use below the
 following technical lemmas.
 \begin{lem}\label{lem:phi_strat}
-  Let $\Phi$ be a set of environment rules and $\sigma$ a
-  (well-formed) substitution. Then \[ (\Phi\sigma)^{\Sfun} \supseteq
+  Let $\Phi$ be a set of environment rules and $\sigma$ an
+  arity-respecting substitution (satisfying
+  $\maxpar(X\sigma), \maxar(X\sigma) \leq \ar(X)$). Then \[ (\Phi\sigma)^{\Sfun} \supseteq
   (\Phi^{\Sfun})\sigma\]
 
   Likewise, if $\Psi$ is a set of totally stratified
   equations, then so is $\Psi\sigma$.
 \end{lem}
 \begin{dem}
-  Let $M \ded t$ be a totally stratified rule of $\Phi$:
-  $\maxar(M) < \maxpar(M)$. As $\sigma$ is well formed,
-  \[\maxar(M\sigma) \leq \maxar(M) < \maxpar(M) \leq \maxpar(M\sigma)\]
+  Let $M \ded t$ be a totally stratified rule of $\Phi$: for every
+  $Y \in \var(M)$, $\ar(Y) < \maxpar(M)$. For any $X \in
+  \var(M\sigma)$, there is a $Y \in \var(M)$ with $X \in
+  \var(Y\sigma)$; as $\sigma$ respects arities,
+  \[\ar(X) \leq \ar(Y) < \maxpar(M) \leq \maxpar(M\sigma),\]
   whence $(M \ded t)\sigma \in (\Phi\sigma)^{\Sfun}$.
 
   The case of $\Psi\sigma$ is proved identically.
@@ -4877,11 +4940,10 @@ $\Sigma_0$ with $\Sigma_0 \Longrightarrow^*
     with $X \lambda=M\lambda$ and $f(t_1,\ldots,t_n)\lambda
     = t\lambda$.
   \end{itemize}
-  Then
+  Then, writing $\Sigma = \Gamma_1 \, (X \cded f(t_1, \ldots, t_n)) \, \Gamma_2$,
   \begin{itemize}
   \item $X \not\in \var(M)$;
-  \item $\maxpar(M) \leq \ar(X)$;
-  \item $\maxar(M) \leq \ar(X)$;
+  \item $M$ is legal over $\Gamma_1$ (in particular $\maxpar(M), \maxar_\Sigma(M) \leq \ar_\Sigma(X)$) and $\var^1(t) \subseteq \var^1(\calC_\ded(\Gamma_1))$;
   \item there is a $\mu = \mgu(t,f(t_1, \ldots, t_n))$.
   \end{itemize}
   Let \[\Sigma'= (\,\Phi;\, \Psi;\, \calC;\, \calN;\,\sigma\,)\, \{X
@@ -4901,9 +4963,18 @@ $\Sigma_0$ with $\Sigma_0 \Longrightarrow^*
 \begin{dem}
   The condition $X \not\in \var(M)$ follows from the hypothesis
   $X\lambda=M\lambda$ and from the invariant $M \not\in\calX$
-  (proposition~\ref{prop:inv_strat}). The condition $\maxpar(M) \leq
-  \ar(X)$ comes from the well-formedness of $\lambda$. We deduce
-  $\maxar(M) \leq \ar(X)$ since $M$ is totally stratified.
+  (proposition~\ref{prop:inv_strat}). By definition of solutions,
+  $\maxpar(M) \leq \maxpar(M\lambda) = \maxpar(X\lambda) \leq
+  \ar_\Sigma(X)$, so every parameter in $M$ is published in $\Gamma_1$.
+  Since $M$ is totally stratified, $\maxar_\Sigma(M) < \maxpar(M) \leq
+  \ar_\Sigma(X)$, so every second-order variable in $M$ is introduced
+  strictly before the $\ar_\Sigma(X)$-th parameter and hence in
+  $\Gamma_1$; thus $M$ is legal over $\Gamma_1$. Moreover, by
+  stratification of $M \ded t$ (proposition~\ref{prop:inv_strat}), every
+  first-order variable of $t$ is covered by a constraint $Y \cded s$
+  with $Y \preceq_\Sigma M$, hence $\ar_\Sigma(Y) < \maxpar(M) \leq
+  \ar_\Sigma(X)$ (or $Y \in \var(M)$), which puts $Y \cded s$ in
+  $\Gamma_1$ and yields $\var^1(t) \subseteq \var^1(\calC_\ded(\Gamma_1))$.
 
   Moreover, $t\lambda = f(t_1,\ldots,t_n)\lambda$ implies that $t$ and
   $f(t_1,\ldots,t_n)$ are unifiable and $\mu\lambda=\lambda$. Thus
@@ -4971,7 +5042,8 @@ $\Sigma_0$ with $\Sigma_0 \Longrightarrow^*
   \end{itemize}
 %
   Then $f \in \calFpub$. Let $X_1, \ldots, X_n$ be fresh variables
-  of arity $\ar(X)$, and \[\Sigma'= (\,\Phi;\, \Psi;\, \calC
+  (inserted at the position of $X \cded f(t_1, \ldots, t_n)$, so that
+  $\ar_{\Sigma'}(X_i) = \ar_\Sigma(X)$), and \[\Sigma'= (\,\Phi;\, \Psi;\, \calC
   \cup \{ X_1 \cded t_1, \ldots, X_n \cded t_n\};\, \calN;\,
   \sigma\,)\, \{X \mapsto f(X_1, \ldots, X_n)\}.\]
   % 
@@ -5008,7 +5080,7 @@ $\Sigma_0$ with $\Sigma_0 \Longrightarrow^*
   \item $\theta,\lambda \models \Sigma$;
   \item $\Sigma = \Phi;\, \Psi;\, \calC \uplus \{X_1 \cded t, X_2
     \cded t \};\, \calN;\,\sigma$;
-  \item $\ar(X_1) \leq \ar(X_2)$.
+  \item $(X_1 \cded t)$ precedes $(X_2 \cded t)$ in $\Sigma$ (in particular $\ar_\Sigma(X_1) \leq \ar_\Sigma(X_2)$).
   \end{itemize}
   Suppose moreover fixed subsets of rules $\Phi_0
   \subseteq \Phi$ and of equations $\Psi_0 \subseteq \Psi$ such that
@@ -5295,7 +5367,7 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
 \end{lem}
 \begin{dem}
   Suppose \Fail{} applies to a constraint $X \cded t_0$ of
-  $\calC$. In particular $t_0=f(t_1,\ldots,t_n) \in \nps(\calC)$ and
+  $\Sigma = \Gamma_1 \, (X \cded t_0) \, \Gamma_2$. In particular $t_0=f(t_1,\ldots,t_n) \in \nps(\calC)$ and
   $f\not\in\calFpub$.
   
   By hypothesis, $X\lambda \cded_{\Phi^{\Sfun}\lambda}
@@ -5303,9 +5375,11 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
   is an $M \ded t$ in $\Phi^{\Sfun}$ with $X \lambda = M\lambda$ and $t_0
   \lambda = t\lambda$.
 
-  By well-formedness of $\lambda$, and as $M$ is totally
-  stratified, $X\lambda = M\lambda$ implies $\maxar(M) < \maxpar(M)
-  \leq \ar(X)$. Now the terms $t_0$ and $t$ are unifiable, since
+  As in the proof of lemma~\ref{lem:comp_project}, the legality of
+  $\lambda$ together with total stratification of $M$ yields
+  $X \not\in \var(M)$, $\maxar_\Sigma(M) < \maxpar(M) \leq
+  \ar_\Sigma(X)$ --- hence $M$ is legal over $\Gamma_1$ --- and
+  $\var^1(t) \subseteq \var^1(\calC_\ded(\Gamma_1))$. Now the terms $t_0$ and $t$ are unifiable, since
   $t_0 \lambda = t\lambda$; which contradicts the premisses of the
   rule.
 \end{dem}
@@ -5547,9 +5621,9 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
   There is a most general unifier $\mu =
   \mgu(\,(t_{j_1},\ldots,t_{j_n}),\,(l_1,\ldots,l_n)\,)$.
   % 
-  Let $Y_1,\ldots,Y_p$, $Z_1,\ldots,Z_q$ be fresh variables
-  of arity $% k=  %% ** clash...
-  \ar(X_0)$.
+  Let $Y_1,\ldots,Y_p$, $Z_1,\ldots,Z_q$ be fresh variables, inserted
+  at the position of $X_0$ in $\Sigma$ (so that each has positional
+  arity $\ar_\Sigma(X_0)$).
    
   We distinguish two cases.
   \begin{enumerate}[(1)]
@@ -6011,7 +6085,8 @@ implies the existence of a $\lambda^1$ solution of the system ${\cal
     \[M\lambda \qded_{\Psi_0\lambda} N\lambda \quad\text{}\quad
     \maxpar(\Psi_0\lambda) \leq \maxpar(M\lambda,N\lambda)\]
   \end{itemize}
-  Let $X$ be a fresh variable of arity $k_0$, and \[\Sigma'= \Phi;\, \Psi
+  Let $X$ be a fresh variable (appended at the end of $\Sigma$, so of
+  positional arity $k_0$), and \[\Sigma'= \Phi;\, \Psi
   \cup \{X \qded M \};\, \calC \cup \{X \cded t\};\,\calN \cup
   \{t\};\, \sigma.\]
   % 
@@ -6611,11 +6686,13 @@ term $N$ such that
 \end{itemize}
 %
 Note that this notion is understood in the empty equational theory,
-and concerns only the narrowed environment rules.
+and concerns only the narrowed environment rules. Moreover, since
+$\maxar(N) \geq 0$, no term is visible at level~$0$.
 
 The \emph{level} of a term $t$ in $\Sigma$ is defined by
 \[ \ell(\Sigma,t) \eqdef \min \;\{ k \;|\; t \text{ is visible at
   level $k$ in }\Sigma \} \cup \{k_0 + 1\}. \] We therefore have
+$\ell(\Sigma,t) \geq 1$ for every $t$, and
 $\ell(\Sigma,t)=k_0+1$ if and only if $t$ is visible at no level in
 $\Sigma$.
 
@@ -6668,7 +6745,7 @@ does not belong to $\Psi$ and is of one of the following forms:
   \item $\supp(\mu) \subseteq \var(l)-\{z_1,\ldots,z_q\}$,
   \item $\var( \{l_1, \ldots, l_n, y_1,\ldots,y_p\}\mu) \subseteq \var(\Sigma)$,
   \item the variables $Z_1$, \ldots, $Z_q$ are pairwise
-    distinct, of arity $k_0$ and of sorts $\sort(Z_i)=\sort(z_i)$ respectively,
+    distinct and of sorts $\sort(Z_i)=\sort(z_i)$ respectively,
   \item $M$ is of the form $D[M_1,\ldots,M_n,N_1,\ldots,N_p,Z_1\ldots
     Z_q]$ where for every $1 \leq i \leq n$, $M_i \ded l_i\mu$ is in $\Phi$, and
     for every $1 \leq j \leq p$, $N_j \ded_{\Phi,\,\calC} y_j\mu$,
@@ -6684,7 +6761,7 @@ does not belong to $\Psi$ and is of one of the following forms:
   \item $\supp(\mu) \subseteq \var(l)-\{z_1,\ldots,z_q\}$,
   \item $\var( \{l_1, \ldots, l_n, y_1,\ldots,y_p\}\mu) \subseteq \var(\Sigma)$,
   \item the variables $Z_1$, \ldots, $Z_q$ are pairwise
-    distinct, of arity $k_0$ and of sorts $\sort(Z_i)=\sort(z_i)$ respectively,
+    distinct and of sorts $\sort(Z_i)=\sort(z_i)$ respectively,
   \item $M$ is of the form $D[M_1,\ldots,M_n,N_1,\ldots,N_p,Z_1\ldots
     Z_q]$ where for every $1 \leq i \leq n$, $M_i \ded l_i\mu$ is in $\Phi$, and
     for every $1 \leq j \leq p$, $N_j \ded_{\Phi,\,\calC} y_j\mu$,
@@ -6733,10 +6810,10 @@ $\var^1(\Phi)$).
 In what follows we write $\qadd(\Sigma) \eqdef \card(\Qadd(\Sigma))$.
 
 \subsubsection{Arity of the second-order variables}
-Finally, the sum of the arities of the unsolved second-order variables
+Finally, the sum of the positional arities of the unsolved second-order variables
 of $\Sigma$ is written
 \[\sar(\Sigma) \eqdef  \sum_{X\in
-  \var^*(\Sigma)} \ar(X) \]
+  \var^*(\Sigma) \cap \calX^2} \ar_\Sigma(X) \]
 %
 where we defined earlier
 (subsection~\ref{subsec:rules_convergent}): $\var^*(\Sigma) \eqdef
@@ -6980,9 +7057,10 @@ system, in the following cases:
   \var(s_0)$ and $X_0 \preceq M_i$.
 
   We therefore have $X_0 \in \sst(M_i)$ or $\ar(X_0) < \maxpar(M_i)$. In both
-  cases, knowing that $\sigma'$ is well formed (that is, that
+  cases, knowing that $\sigma'$ respects positional arities (that is,
   $\max(\maxpar(X\sigma'),\maxar(X\sigma')) \leq \ar(X)$ for every
-  variable $X$: this is the only use of that hypothesis here,
+  variable $X$, since every step substitutes each variable only by recipes
+  legal at its position: this is the only use of that hypothesis here,
   needed because $\sigma'$ may move recipes) and that
   $M_i\sigma'
   \in \st(M_0\sigma')$, we obtain $X_0\sigma' \in \sst(M_0 \sigma')$
@@ -7116,12 +7194,14 @@ system, in the following cases:
   $\maxpar(N) \leq k$, $\maxar(N) < k$.
   % 
   By hypothesis, this implies $N\sigma' \succeq N'
-  \ded_{{\Phi'}^{\calN'},\calC'} t\sigma'$ for some $N'$.  By
-  well-formedness of $\sigma'$, and by definition of $\preceq$, we
+  \ded_{{\Phi'}^{\calN'},\calC'} t\sigma'$ for some $N'$. Since
+  $\sigma'$ respects positional arities, and by definition of $\preceq$, we
   deduce
   \[\maxpar(N')\leq \maxpar(N\sigma') \leq \maxpar(N) \leq  k\]
-  and \[\maxar(N') \leq \max(\maxpar(N\sigma')-1,\maxar(N\sigma')) <
-  k\] that is, finally, $\ell(\Sigma',t\sigma')\leq k = \ell(\Sigma,t)$.
+  and, for every $Y \in \var(N')$, either $Y \in \var(N\sigma')$ so
+  $\ar(Y) \leq \maxar(N\sigma') \leq \maxar(N) < k$, or
+  $\ar(Y) < \maxpar(N\sigma') \leq k$; since $k \geq 1$, this gives
+  $\maxar(N') < k$, that is, finally, $\ell(\Sigma',t\sigma')\leq k = \ell(\Sigma,t)$.
   
   Consequently we have the chain of inequalities
   \begin{equation*}%\label{eq:maj_ell}
@@ -7257,7 +7337,10 @@ distinct.
   \item $\sigma'= \sigma \rho$,
   \item $\supp(\rho) \subseteq
     \calX^2$, %(\calX^2 - \var(\Sigma)) \cup \var^2(\calC)$,
-  \item $\rho|_{\var(\Sigma)-\var^2(\calC_1)}$ is a well-formed renaming,
+  \item $\rho|_{\var(\Sigma)-\var^2(\calC_1)}$ is a well-formed
+    renaming that does not increase positional arities
+    ($\ar_{\Sigma'}(Y\rho) \leq \ar_\Sigma(Y)$ for every $Y \in
+    \var^2(\Sigma)-\var^2(\calC_1)$),
   \item $\calC'$ reads $\calC'= \calC_0'\uplus\calC_1'$ where
     $\calC_0'=\calC_0\rho$ is pre-resolved, $\var^2(\calC_1') \cap
     \var(\Sigma) \subseteq \var^2(\calC_1)$ and $\var^2(\calC_1')
@@ -7334,8 +7417,9 @@ distinct.
     \end{itemize}
 
   \item \Coalesce{}. Let $X_1$ and $X_2$ be the two variables
-    involved: $\ar(X_1) \leq \ar(X_2)$, the replacement applied being
-    $\{X_2 \mapsto X_1\}$.
+    involved, with $(X_1 \cded t)$ preceding $(X_2 \cded t)$ in
+    $\Sigma'$ (so $\ar_{\Sigma'}(X_1) \leq \ar_{\Sigma'}(X_2)$), the
+    replacement applied being $\{X_2 \mapsto X_1\}$.
 
     Put $\rho'=\rho\{X_2 \mapsto X_1\}$. We do have $\sigma''=
     \sigma \rho'$, and $\supp(\rho') \subseteq \calX^2$.
@@ -7350,7 +7434,7 @@ distinct.
     \begin{itemize}
     \item $\rho'|_{\var(\Sigma)-\var^2(\calC_1)} =
       \rho|_{\var(\Sigma)-\var^2(\calC_1)}$ is a well-formed
-      renaming,
+      renaming that does not increase positional arities,
     \item $\calC''$ reads $\calC''= \calC_0''\uplus\calC_1''$ where
       $\calC_0''=\calC_0\rho'=\calC_0\rho$ is pre-resolved, and
       $\calC_1''=\calC_1' -\{X_2 \cded t\}$ does satisfy
@@ -7368,7 +7452,8 @@ distinct.
       \rho|_{\var(\Sigma)-\var^2(\calC_1)}\{X_2 \mapsto X_1\}$ is a
       well-formed renaming%  (car $X_1\not\in
 %       \var((\var(\Sigma)-\var^2(\calC_1))\rho)$)
-      ,
+      , and $\ar_{\Sigma''}(X_1) = \ar_{\Sigma'}(X_1) \leq
+      \ar_{\Sigma'}(X_2)$ so positional arities do not increase,
     \item $\calC''$ reads $\calC''= \calC_0''\uplus\calC_1''$ where
       $\calC_0''=\calC_0\rho'=\calC_0\rho\{X_2 \mapsto X_1\}$ is
       pre-resolved, and $\calC_1''=\calC_1' -\{X_1 \cded t\}$ satisfies
@@ -7569,7 +7654,8 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \begin{itemize}
   \item $\sigma_2=\sigma\rho$,
   \item $\supp(\rho) \subseteq \calX^2$,
-  \item $\rho|_{\var(\Sigma_1)-\{X\}}=\rho|_{\var(\Sigma)}$ is a well-formed renaming,
+  \item $\rho|_{\var(\Sigma_1)-\{X\}}=\rho|_{\var(\Sigma)}$ is a
+    well-formed renaming that does not increase positional arities,
   \item $\calC_2$ reads $\calC_2= \calC_0'\uplus\calC_1'$ where
     $\calC_0'=\calC\rho$ is pre-resolved,%  et $\var^2(\calC_1') \cap
 %     \var^2(\Sigma) \subseteq \{X\}$,
@@ -7596,9 +7682,11 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \[\components(\Sigma_2) =
   (\Phi\rho,\Psi\rho,\calC\rho,\calN\rho,\sigma\rho)\]
   Knowing that $\var^*(\Sigma) \subseteq \var(\Sigma)$, if the renaming
-  $\rho|_{\var^*(\Sigma)}$ is well formed and invertible, then $\Sigma
-  \geq \Sigma_2$; a contradiction. Otherwise there is a $Y \in
-  \var^*(\Sigma)$ with $\ar(Y\rho) < \ar(Y)$. Consequently, using
+  $\rho|_{\var^*(\Sigma)}$ preserves positional arities
+  ($\ar_{\Sigma_2}(Y\rho) = \ar_\Sigma(Y)$ for every $Y \in \var^*(\Sigma) \cap \calX^2$), then $\Sigma
+  \geq \Sigma_2$; a contradiction. Otherwise, since
+  $\rho|_{\var(\Sigma)}$ does not increase positional arities, there is a $Y \in
+  \var^*(\Sigma) \cap \calX^2$ with $\ar_{\Sigma_2}(Y\rho) < \ar_\Sigma(Y)$. Consequently, using
   lemma~\ref{lem:term_discard}% , et le fait que $\Sigma$ et
 %   $\Sigma_1$ sont pré-résolus, 
   , \[\sar(\Sigma') \leq \sar(\Sigma_2)
@@ -7753,24 +7841,22 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   $N \ded_{\Phi\sigma_2,\calC_2} r\sigma_2$.
 
   Otherwise, $r\sigma_2 \in\Secr(\Sigma_2^-) \subseteq
-  \Secr(\Sigma) \sigma_2$. Let $k'\eqdef \maxpar(M'\sigma_2)$. As
+  \Secr(\Sigma) \sigma_2$. Let $k'\eqdef \maxpar(M'\sigma_2)$ (so
+  $k' \geq 1$, as $M'$ contains a parameter). As
   the system $\Sigma_2$ is pre-resolved and reachable by a
   derivation respecting the priorities between rules,
   proposition~\ref{prop:total_strat_regles} implies that the rule
   $M'\sigma_2 \ded r\sigma_2$ of $\Phi_2$ is totally stratified:
   $\maxar(M'\sigma_2) < k'$, and the recipe $M'\sigma_2$ itself
-  shows $\ell(\Sigma_2, r\sigma_2) \leq k'$. If $\ell(\Sigma_2^-,
-  r\sigma_2) = 0$, there is a closed parameter-free recipe $N$
-  deducing $r\sigma_2$ in $(\Phi\sigma_2)^{\calN_2},\calC_2$, which
-  will do. Otherwise, by what precedes, $r\sigma_2$ is a secret
-  of $\Sigma_2$ and $\ell(\Sigma_2^-,r\sigma_2) = \ell(\Sigma_2,
-  r\sigma_2) \leq k'$. Let $t_0 \in \Secr(\Sigma)$ be such that $r\sigma_2
-  = t_0\sigma_2$; by what precedes, $\ell(\Sigma,t_0) =
-  \ell(\Sigma_2^-, t_0\sigma_2) \leq k'$.
+  shows $\ell(\Sigma_2, r\sigma_2) \leq k'$. Since $\ell(\Sigma_2^-)
+  = \ell(\Sigma_2)$ and every level is at least~$1$, $r\sigma_2$ is
+  also a secret of $\Sigma_2$ and $\ell(\Sigma_2^-,r\sigma_2) =
+  \ell(\Sigma_2, r\sigma_2) \leq k'$. Let $t_0 \in \Secr(\Sigma)$ be
+  such that $r\sigma_2 = t_0\sigma_2$; by what precedes,
+  $\ell(\Sigma,t_0) = \ell(\Sigma_2^-, t_0\sigma_2) \leq k'$.
 
   So let $N_0$ be such that $N_0 \ded_{\Phi^\calN,\calC} t_0$ and
-  $\max(\maxpar(N_0),\maxar(N_0)+1) \leq k'$ (with the convention
-  $-\infty + 1 = -\infty$).
+  $\max(\maxpar(N_0),\maxar(N_0)+1) \leq k'$.
 
   Along the sequence of pre-resolution rules leading from
   $\Sigma_1^-$ to $\Sigma_2^-$, lemma~\ref{lem:inv_deduc_local}
@@ -7778,7 +7864,7 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
 
   Thus, setting $N=N_0\sigma_2$, we have $N
   \ded_{\Phi\sigma_2,\calC_2} t_0\sigma_2=r\sigma_2$ and, as
-  $\sigma_2$ is well formed, $\max(\maxpar(N),\maxar(N)+1) \leq k'$.
+  $\sigma_2$ respects positional arities, $\max(\maxpar(N),\maxar(N)+1) \leq k'$.
   %
   Consequently, since $k'= \maxpar(M'\sigma_2)$, we have
   $N \preceq M'\sigma_2$.
@@ -7885,7 +7971,8 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   to give a substitution $\rho$ such that \begin{itemize}
   \item $\sigma_2=\sigma\rho$,
   \item $\supp(\rho) \subseteq \calX^2$,
-  \item $\rho|_{\var(\Sigma_1)-\{Y_1,\ldots,Y_n\}}=\rho|_{\var(\Sigma)}$ is a well-formed renaming,
+  \item $\rho|_{\var(\Sigma_1)-\{Y_1,\ldots,Y_p\}}=\rho|_{\var(\Sigma)}$ is a
+    well-formed renaming that does not increase positional arities,
   \item $\calC_2$ reads $\calC_2= \calC_0'\uplus\calC_1'$ where
     $\calC_0'=\calC\rho$ is pre-resolved,%  et $\var^2(\calC_1') \cap
 %     \var^2(\Sigma) \subseteq \{X\}$,
@@ -7930,15 +8017,17 @@ rules, namely \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   and $\sigma_2'|_\calY = (\sigma\rho)|_\calY = \sigma|_\calY\,\rho$.
 
   Knowing that $\var^*(\Sigma) \subseteq \var(\Sigma)$, if the renaming
-  $\rho|_{\var^*(\Sigma)}$ is well formed and invertible, then $\Sigma
-  \geq \Sigma_2'$ by definition of $\geq$; a contradiction. Otherwise there
-  is a $Y \in \var^*(\Sigma)$ with $\ar(Y\rho) < \ar(Y)$. Now,
+  $\rho|_{\var^*(\Sigma)}$ preserves positional arities
+  ($\ar_{\Sigma_2'}(Y\rho) = \ar_\Sigma(Y)$ for every $Y \in
+  \var^*(\Sigma) \cap \calX^2$), then $\Sigma
+  \geq \Sigma_2'$ by definition of $\geq$; a contradiction. Otherwise,
+  since $\rho|_{\var(\Sigma)}$ does not increase positional arities, there
+  is a $Y \in \var^*(\Sigma) \cap \calX^2$ with $\ar_{\Sigma_2'}(Y\rho) < \ar_\Sigma(Y)$. Now,
   by the form of $\Sigma_2'$, we have $\var^*(\Sigma_2') \subseteq
   \var^*(\Sigma)\rho$ (the variables of the $l_i\mu\rho = t_i\rho$ are
   those of $\Phi\rho$), $\rho$ is injective on $\var^*(\Sigma)$ and
-  increases no arity ($\rho|_{\var(\Sigma)}$ being a well-formed
-  renaming): the sum of the arities over $\var^*(\Sigma_2')$ is therefore at
-  most that over $\var^*(\Sigma)$, and strictly less since
+  increases no positional arity: the sum of the arities over $\var^*(\Sigma_2') \cap \calX^2$ is therefore at
+  most that over $\var^*(\Sigma) \cap \calX^2$, and strictly less since
   the arity of $Y$ decreases. Consequently, using
   lemma~\ref{lem:term_discard}% , et le fait que $\Sigma$ et
 %   $\Sigma_1$ sont pré-résolus,
