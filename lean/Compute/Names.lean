@@ -347,44 +347,35 @@ end Coalesce
 
 section Constrain
 
-variable [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι]
+variable [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι] [Subsingleton ι]
 
 /-- **`Constrain` mints nothing either**: its unifier's domain and images are variables of the two
 values unified, and the normalisation condition it appends is on one of them. -/
 theorem stepConstrain_names {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain Γ) :
     ∀ p ∈ xVars Δ, p ∈ xVars Γ := by
-  rw [stepConstrain_eq, List.mem_flatMap] at h
-  obtain ⟨s, hs, h⟩ := h
-  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
-  rw [hΓ]
-  obtain ⟨Γ₁, it, Γ₂⟩ := s
-  dsimp only at h ⊢
-  cases it with
-  | eq u v =>
-    change Δ ∈ constrainAt Γ₁ u v Γ₂ at h
-    cases hu : unify (eqnOf u v) [] with
-    | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
-    | success σ =>
-      rw [constrainAt_success hu] at h
-      split at h
-      case isFalse => exact absurd h (by simp)
-      case isTrue =>
-        rw [List.mem_singleton] at h
-        subst h
-        intro p hp
-        have huv : ∀ q ∈ Val.vars u ∪ Val.vars v,
-            q ∈ xVars (Γ₁ ++ XItem.eq u v :: Γ₂) := fun q hq =>
-          mem_xVars_append.mpr (Or.inr (mem_xVars_cons.mpr (Or.inl (mem_allVars_eq.mpr hq))))
-        rcases mem_xVars_unifResult hu hp with hp | hp
-        · rw [mem_xVars_append, mem_xVars_append, mem_xVars_cons] at hp
-          rcases hp with (hp | hp) | hp | hp
-          · exact mem_xVars_append.mpr (Or.inl hp)
-          · exact mem_xVars_append.mpr (Or.inr (mem_xVars_cons.mpr (Or.inr hp)))
-          · exact huv p (Or.inl (mem_allVars_norm.mp hp))
-          · exact absurd hp not_mem_xVars_nil
-        · rw [eqnOf, eqnVars_cons, eqnVars_nil, Finset.union_empty, Finset.mem_union] at hp
-          exact huv p (hp.imp (mem_vars_of_apply u default) (mem_vars_of_apply v default))
-  | _ => exact absurd h (by simp)
+  obtain ⟨Γ₁, Γ₂, _, u, v, rfl, -, h⟩ := exists_firstEq_of_mem_stepConstrain h
+  cases hu : unify (eqnOf u v) [] with
+  | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [constrainAt_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue =>
+      rw [List.mem_singleton] at h
+      subst h
+      intro p hp
+      have huv : ∀ q ∈ Val.vars u ∪ Val.vars v,
+          q ∈ xVars (Γ₁ ++ XItem.eq u v :: Γ₂) := fun q hq =>
+        mem_xVars_append.mpr (Or.inr (mem_xVars_cons.mpr (Or.inl (mem_allVars_eq.mpr hq))))
+      rcases mem_xVars_unifResult hu hp with hp | hp
+      · rw [mem_xVars_append, mem_xVars_append, mem_xVars_cons] at hp
+        rcases hp with (hp | hp) | hp | hp
+        · exact mem_xVars_append.mpr (Or.inl hp)
+        · exact mem_xVars_append.mpr (Or.inr (mem_xVars_cons.mpr (Or.inr hp)))
+        · exact huv p (Or.inl (mem_allVars_norm.mp hp))
+        · exact absurd hp not_mem_xVars_nil
+      · rw [eqnOf, eqnVars_cons, eqnVars_nil, Finset.union_empty, Finset.mem_union] at hp
+        exact huv p (hp.imp (mem_vars_of_apply u default) (mem_vars_of_apply v default))
 
 end Constrain
 
@@ -506,7 +497,7 @@ end Imitate
 section Project
 
 variable [DecidableEq (Sigma α)] [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
-  [DecidableEq S.Op] [DecidableEq S.Srt] [Inhabited ι] [Fintype ι]
+  [DecidableEq S.Op] [DecidableEq S.Srt] [Inhabited ι] [Fintype ι] [Subsingleton ι]
 
 /-- **`Project` mints nothing**: the recipe it resolves the constraint to is an environment rule's,
 and the unifier's variables are the two values'. -/
@@ -633,7 +624,7 @@ end Discard
 section Narrowing
 
 variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι]
-  [Fresh S α]
+  [Fresh S α] [Subsingleton ι]
 
 /-- **`Narrowing` mints the copy of the rule it matches**: the redex is a node of the system, the
 replacement puts the copy's right-hand side in its place, the normalisation conditions are on the
@@ -989,7 +980,7 @@ variable [Inhabited ι] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sig
 
 section PreRun
 
-variable [Fresh S α]
+variable [Fresh S α] [Subsingleton ι]
 
 theorem preSteps_names {Γ Δ : XSystem S α ι} (h : Δ ∈ preSteps Γ) :
     ∀ p ∈ xVars Δ, OldOrMinted Γ p := by

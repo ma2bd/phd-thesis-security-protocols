@@ -345,7 +345,8 @@ structure XStdSpec (E R : Rules S α)
     MCov Θ (Θ ++ [XItem.ded X t, XItem.eqn [] (Term.var X) M, XItem.norm t])
   /-- `Constrain`'s is, its problem being the two values the solution makes equal. -/
   covConstrain : ∀ {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {w₁ w₂ : Val S α ι υ}
-    {μ : Subst S α α} {zs : List (Sigma α)}, QP w₁ w₂ μ zs →
+    {μ : Subst S α α} {zs : List (Sigma α)},
+    (∀ jt ∈ Γ₁, ¬ XItem.IsEq jt) → QP w₁ w₂ μ zs →
     (∀ i : ι, Mgu μ [(⟨υ, w₁ i, w₂ i⟩ : Rule S α)]) →
     (∀ p : Sigma α, p ∉ zs → μ p.1 p.2 = Term.var p.2) →
     (∀ p ∈ zs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ zs) →
@@ -374,7 +375,7 @@ theorem xStdSpec_trivial [Nonempty ι] [Subsingleton ι] (E R : Rules S α) :
   stdStart _ := trivial
   stdPhase _ _ _ _ _ _ _ := trivial
   covRelate _ _ := trivial
-  covConstrain _ _ _ _ _ _ _ := trivial
+  covConstrain _ _ _ _ _ _ _ _ := trivial
   covNarrow _ _ := trivial
 
 /-- **The reading §4.5 asks for**: nothing is reported of the *unifiers*, and what the derivation
@@ -392,7 +393,7 @@ theorem xStdSpec_noDisc [Nonempty ι] [Subsingleton ι] (E R : Rules S α) :
   stdPhase hopen hstep hnd _ hrun hres hdisc :=
     (XStdNoDisc.refl _).phase hopen.pre hstep hnd hrun hres hdisc
   covRelate _ _ := trivial
-  covConstrain _ _ _ _ _ _ _ := trivial
+  covConstrain _ _ _ _ _ _ _ _ := trivial
   covNarrow _ _ := trivial
 
 end Spec
@@ -667,7 +668,8 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
       ¬ XDiscardStep Γ' Θ → MCov Γ' Θ → PRun Θ (xDedVars Θ) Λ₁ → XPreResolved Λ₁ →
       XDiscardStar Λ₁ Λ → Std Γ' Λ)
     (hcovConstrain : ∀ {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {w₁ w₂ : Val S α ι υ}
-      {μ : Subst S α α} {zs : List (Sigma α)}, QP w₁ w₂ μ zs →
+      {μ : Subst S α α} {zs : List (Sigma α)},
+      (∀ jt ∈ Γ₁, ¬ XItem.IsEq jt) → QP w₁ w₂ μ zs →
       (∀ i : ι, Mgu μ [(⟨υ, w₁ i, w₂ i⟩ : Rule S α)]) →
       (∀ p : Sigma α, p ∉ zs → μ p.1 p.2 = Term.var p.2) →
       (∀ p ∈ zs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ zs) →
@@ -680,7 +682,7 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XStdStar R Γ Λ ∧ Std Γ Λ ∧ XPhaseOk Λ rc' ∧
       XPrioResolved Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       MeasLt R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ XLinkStep rc Γ rc' Λ := by
-  obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, rfl, hnu, heq⟩ :=
+  obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, rfl, hnoEq, hnu, heq⟩ :=
     exists_eq_isubst_of_not_resolved hER hconf hsat hpre.pre hopen.notRes hz
   obtain ⟨μ, zs, hQ, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
     (hpreSweep lv).unifier heq
@@ -708,7 +710,7 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
       (hpreSweep lv)
   exact ⟨Λ, rc₂, .phase (.refl _) hpre.pre hstep hrun hpre₁ hdisc,
     hstdPhase hopen hstep (not_discardStep_of_xKnowSize_le xKnowSize_le_constrain)
-      (hcovConstrain hQ hmgu hsupp himg hfresh (fun p hp q hq => (hμimg p hp q hq).2) hfo)
+      (hcovConstrain hnoEq hQ hmgu hsupp himg hfresh (fun p hp q hq => (hμimg p hp q hq).2) hfo)
       hrunc hpre₁ hdisc,
     hinv₂, hres, hrc₂, hsat₂, MeasLe.trans_lt (hmeas₂ trivial).1 hlt,
     xLinkStep_constrain.trans hlink₂⟩

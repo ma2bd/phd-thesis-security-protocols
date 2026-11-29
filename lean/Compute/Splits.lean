@@ -16,15 +16,35 @@ namespace Compute
 
 variable {β : Type}
 
-/-- **Every way of writing a list as `pre ++ x :: post`.** -/
-def splits : List β → List (List β × β × List β)
+/-- Accumulator helper for `splits`: builds decompositions in a single linear pass instead of
+re-mapping the tail at every cons. -/
+def splitsAux (rpre : List β) : List β → List (List β × β × List β)
   | [] => []
-  | b :: l => ([], b, l) :: (splits l).map fun s => (b :: s.1, s.2.1, s.2.2)
+  | b :: l => (rpre.reverse, b, l) :: splitsAux (b :: rpre) l
+
+/-- **Every way of writing a list as `pre ++ x :: post`.** -/
+def splits (l : List β) : List (List β × β × List β) := splitsAux [] l
+
+theorem splitsAux_eq (rpre : List β) :
+    ∀ l : List β,
+      splitsAux rpre l = (splitsAux [] l).map fun s => (rpre.reverse ++ s.1, s.2.1, s.2.2)
+  | [] => rfl
+  | b :: l => by
+    simp only [splitsAux, List.map_cons, List.reverse_nil, List.append_nil]
+    congr 1
+    rw [splitsAux_eq (b :: rpre) l, splitsAux_eq [b] l, List.map_map]
+    refine List.map_congr_left fun s _ => ?_
+    simp only [Function.comp_def, List.reverse_cons, List.reverse_nil, List.nil_append,
+      List.append_assoc, List.singleton_append]
 
 @[simp] theorem splits_nil : splits ([] : List β) = [] := rfl
 
 theorem splits_cons (b : β) (l : List β) :
-    splits (b :: l) = ([], b, l) :: (splits l).map fun s => (b :: s.1, s.2.1, s.2.2) := rfl
+    splits (b :: l) = ([], b, l) :: (splits l).map fun s => (b :: s.1, s.2.1, s.2.2) := by
+  simp only [splits, splitsAux, List.reverse_nil]
+  congr 1
+  rw [splitsAux_eq [b] l]
+  rfl
 
 /-- **Soundness**: each one is a decomposition. -/
 theorem eq_of_mem_splits : ∀ {l : List β} {s : List β × β × List β},
@@ -60,15 +80,33 @@ not slack: a constraint's arity is its content, so the remark that `k = k₀` "s
 false. An enumerator that took one cut would be incomplete, so it takes them all.
 -/
 
+/-- Accumulator helper for `cuts`. -/
+def cutsAux (rpre : List β) : List β → List (List β × List β)
+  | [] => [(rpre.reverse, [])]
+  | b :: l => (rpre.reverse, b :: l) :: cutsAux (b :: rpre) l
+
 /-- **Every way of cutting a list in two.** -/
-def cuts : List β → List (List β × List β)
-  | [] => [([], [])]
-  | b :: l => ([], b :: l) :: (cuts l).map fun c => (b :: c.1, c.2)
+def cuts (l : List β) : List (List β × List β) := cutsAux [] l
+
+theorem cutsAux_eq (rpre : List β) :
+    ∀ l : List β, cutsAux rpre l = (cutsAux [] l).map fun c => (rpre.reverse ++ c.1, c.2)
+  | [] => by simp [cutsAux]
+  | b :: l => by
+    simp only [cutsAux, List.map_cons, List.reverse_nil, List.append_nil]
+    congr 1
+    rw [cutsAux_eq (b :: rpre) l, cutsAux_eq [b] l, List.map_map]
+    refine List.map_congr_left fun c _ => ?_
+    simp only [Function.comp_def, List.reverse_cons, List.reverse_nil, List.nil_append,
+      List.append_assoc, List.singleton_append]
 
 @[simp] theorem cuts_nil : cuts ([] : List β) = [([], [])] := rfl
 
 theorem cuts_cons (b : β) (l : List β) :
-    cuts (b :: l) = ([], b :: l) :: (cuts l).map fun c => (b :: c.1, c.2) := rfl
+    cuts (b :: l) = ([], b :: l) :: (cuts l).map fun c => (b :: c.1, c.2) := by
+  simp only [cuts, cutsAux, List.reverse_nil]
+  congr 1
+  rw [cutsAux_eq [b] l]
+  rfl
 
 /-- **Soundness**: each one is a cut. -/
 theorem eq_of_mem_cuts : ∀ {l : List β} {c : List β × List β}, c ∈ cuts l → l = c.1 ++ c.2

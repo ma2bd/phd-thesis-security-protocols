@@ -237,12 +237,12 @@ def constrainAt (Γ₁ : XSystem S α ι) {τ : S.Srt} (u v : Val S α ι τ)
         (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
           q ∉ xSolvedFinset (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
         (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
-    then [xSubstFo (Assoc.toSubst σ) (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++
+    then [xSubstFoAssoc σ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++
       xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
     else []
   | _ => []
 
-theorem constrainAt_success {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem constrainAt_success [Subsingleton ι] {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
     {Γ₂ : XSystem S α ι} {σ : Assoc S α} (h : unify (eqnOf u v) [] = .success σ) :
     constrainAt Γ₁ u v Γ₂ =
       (if (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
@@ -253,19 +253,85 @@ theorem constrainAt_success {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S 
           xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
         else []) := by
   rw [constrainAt, h]
+  dsimp only
+  rw [xSubstFoAssoc_eq]
 
-/-- **The enumerator**: every equation of the system. -/
-def stepConstrain (Γ : XSystem S α ι) : List (XSystem S α ι) := by
-  exact (splits Γ).flatMap fun s =>
-    match s.2.1 with
-    | .eq u v => constrainAt s.1 u v s.2.2
-    | _ => []
+omit [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι] in
+/-- **The leftmost equality constraint** of the system, together with the items before and after. -/
+def firstEq : XSystem S α ι → Option (XSystem S α ι × XItem S α ι × XSystem S α ι)
+  | [] => none
+  | .eq u v :: rest => some ([], .eq u v, rest)
+  | it :: rest => (firstEq rest).map fun s => (it :: s.1, s.2.1, s.2.2)
+
+omit [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι] in
+theorem firstEq_eq_some :
+    ∀ {Γ Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι},
+      firstEq Γ = some (Γ₁, it, Γ₂) →
+        Γ = Γ₁ ++ it :: Γ₂ ∧ XItem.IsEq it ∧ ∀ jt ∈ Γ₁, ¬ XItem.IsEq jt
+  | [], _, _, _, h => by simp [firstEq] at h
+  | it₀ :: rest, Γ₁, Γ₂, it, h => by
+    cases it₀ with
+    | eq u v =>
+      simp only [firstEq, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      exact ⟨rfl, trivial, fun _ h => absurd h List.not_mem_nil⟩
+    | pub w | ded X t | neq u v | know M t | eqn Zs M N | norm t | solFo x t | solSo X M =>
+      simp only [firstEq, Option.map_eq_some_iff] at h
+      obtain ⟨⟨Δ₁, it', Δ₂⟩, hfe, heq⟩ := h
+      rw [Prod.mk.injEq, Prod.mk.injEq] at heq
+      obtain ⟨rfl, rfl, rfl⟩ := heq
+      obtain ⟨rfl, hiseq, hno⟩ := firstEq_eq_some hfe
+      refine ⟨rfl, hiseq, fun jt hjt => ?_⟩
+      rcases List.mem_cons.mp hjt with rfl | hjt
+      · simp [XItem.IsEq]
+      · exact hno jt hjt
+
+omit [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι] in
+theorem firstEq_of_eq {τ : S.Srt} (u v : Val S α ι τ) :
+    ∀ {Γ₁ : XSystem S α ι} (Γ₂ : XSystem S α ι),
+      (∀ jt ∈ Γ₁, ¬ XItem.IsEq jt) →
+        firstEq (Γ₁ ++ XItem.eq u v :: Γ₂) = some (Γ₁, XItem.eq u v, Γ₂)
+  | [], Γ₂, _ => rfl
+  | it :: rest, Γ₂, hno => by
+    cases it with
+    | eq u' v' => exact absurd trivial (hno _ (List.mem_cons_self ..))
+    | pub w | ded X t | neq u' v' | know M t | eqn Zs M N | norm t | solFo x t | solSo X M =>
+      simp only [List.cons_append, firstEq]
+      rw [firstEq_of_eq u v Γ₂ fun jt hjt => hno jt (List.mem_cons_of_mem _ hjt)]
+      rfl
+
+/-- **The enumerator**: the leftmost equality constraint of the system. -/
+def stepConstrain (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  match firstEq Γ with
+  | some (Γ₁, .eq u v, Γ₂) => constrainAt Γ₁ u v Γ₂
+  | _ => []
 
 theorem stepConstrain_eq (Γ : XSystem S α ι) :
-    stepConstrain Γ = (splits Γ).flatMap fun s =>
-      match s.2.1 with
-      | .eq u v => constrainAt s.1 u v s.2.2
+    stepConstrain Γ =
+      match firstEq Γ with
+      | some (Γ₁, .eq u v, Γ₂) => constrainAt Γ₁ u v Γ₂
       | _ => [] := rfl
+
+theorem exists_firstEq_of_mem_stepConstrain {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain Γ) :
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ),
+      Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧ (∀ jt ∈ Γ₁, ¬ XItem.IsEq jt) ∧
+      Δ ∈ constrainAt Γ₁ u v Γ₂ := by
+  rw [stepConstrain_eq] at h
+  cases hfe : firstEq Γ with
+  | none => rw [hfe] at h; exact absurd h List.not_mem_nil
+  | some s =>
+    rw [hfe] at h
+    obtain ⟨Γ₁, it, Γ₂⟩ := s
+    obtain ⟨hΓ, -, hno⟩ := firstEq_eq_some hfe
+    cases it with
+    | eq u v => exact ⟨Γ₁, Γ₂, _, u, v, hΓ, hno, h⟩
+    | _ => exact absurd h List.not_mem_nil
+
+theorem mem_stepConstrain_of_constrainAt {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {Δ : XSystem S α ι} (hno : ∀ jt ∈ Γ₁, ¬ XItem.IsEq jt)
+    (h : Δ ∈ constrainAt Γ₁ u v Γ₂) : Δ ∈ stepConstrain (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+  rw [stepConstrain_eq, firstEq_of_eq u v Γ₂ hno]
+  exact h
 
 
 theorem constrainAt_fail {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
@@ -309,14 +375,8 @@ theorem constrainAt_sound [Kinds S] [Subsingleton ι] {R : Rules S α}
 /-- **Soundness of the enumerator.** -/
 theorem stepConstrain_sound [Kinds S] [Subsingleton ι] {R : Rules S α}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain Γ) : XMainStep R Γ Δ := by
-  rw [stepConstrain_eq, List.mem_flatMap] at h
-  obtain ⟨s, hs, h⟩ := h
-  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
-  rw [hΓ]
-  obtain ⟨Γ₁, it, Γ₂⟩ := s
-  cases it with
-  | eq u v => exact constrainAt_sound h
-  | _ => exact absurd h (by simp)
+  obtain ⟨Γ₁, Γ₂, _, u, v, rfl, -, h⟩ := exists_firstEq_of_mem_stepConstrain h
+  exact constrainAt_sound h
 
 /-! ### What completeness says here
 
@@ -522,13 +582,13 @@ def projectOne (Γ Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) (tX : Val S
         (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ xSolvedFinset Γ) ∧
         (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset
           (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
-    then [xSubstFo (Assoc.toSubst σ)
+    then [xSubstFoAssoc σ
       (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
     else []
   | _ => []
 
-theorem projectOne_success {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+theorem projectOne_success [Subsingleton ι] {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {Γ₂ : XSystem S α ι} {σ : Assoc S α}
     (h : unify [⟨τ, t default, tX default⟩] [] = .success σ) :
     projectOne Γ Γ₁ X tX M t Γ₂ =
@@ -543,6 +603,8 @@ theorem projectOne_success {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
             xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
         else []) := by
   rw [projectOne, h]
+  dsimp only
+  rw [xSubstFoAssoc_eq]
 
 theorem projectOne_fail {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {Γ₂ : XSystem S α ι}

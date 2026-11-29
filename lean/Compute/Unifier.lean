@@ -210,4 +210,80 @@ theorem toSubst_eq_var_of_match [Subsingleton ι] {V : Set (Sigma α)} {σ : Ass
 
 end Problem
 
+/-! ## Eager first-order substitution
+
+Over a single index (`Subsingleton ι`), `XItem.substFo` stores `Val.isubst (diag μ) t` — a closure
+that re-runs `Term.subst` on every access to `t ()` and stacks linearly with the number of
+unifications along a derivation. Evaluating `(t default).subst μ` strictly once per item (and
+skipping the pass outright when the unifier `σ` is empty) gives the same system propositionally. -/
+
+section EagerSubst
+
+variable [Inhabited ι]
+
+omit [DecidableEq (Sigma α)] in
+/-- Eager first-order substitution on a single item. -/
+def xItemSubstFoEager (μ : Subst S α α) : XItem S α ι → XItem S α ι
+  | .pub w => .pub w
+  | .ded X t => let t' := (t default).subst μ; .ded X fun _ => t'
+  | .eq u v =>
+    let u' := (u default).subst μ
+    let v' := (v default).subst μ
+    .eq (fun _ => u') (fun _ => v')
+  | .neq u v =>
+    let u' := (u default).subst μ
+    let v' := (v default).subst μ
+    .neq (fun _ => u') (fun _ => v')
+  | .know M t => let t' := (t default).subst μ; .know M fun _ => t'
+  | .eqn Zs M N => .eqn Zs M N
+  | .norm t => let t' := (t default).subst μ; .norm fun _ => t'
+  | .solFo x t => let t' := (t default).subst μ; .solFo x fun _ => t'
+  | .solSo X M => .solSo X M
+
+omit [DecidableEq (Sigma α)] in
+/-- Eager first-order substitution on a system. -/
+def xSubstFoEager (μ : Subst S α α) (Γ : XSystem S α ι) : XSystem S α ι :=
+  Γ.map (xItemSubstFoEager μ)
+
+/-- Eager first-order substitution by an association list, short-circuiting the empty unifier. -/
+def xSubstFoAssoc (σ : Assoc S α) (Γ : XSystem S α ι) : XSystem S α ι :=
+  match σ with
+  | [] => Γ
+  | _ => xSubstFoEager (Assoc.toSubst σ) Γ
+
+omit [DecidableEq (Sigma α)] in
+theorem xItemSubstFoEager_eq [Subsingleton ι] (μ : Subst S α α) (it : XItem S α ι) :
+    xItemSubstFoEager μ it = XItem.substFo μ it := by
+  have hval : ∀ {τ : S.Srt} (t : Val S α ι τ),
+      (fun _ : ι => (t default).subst μ) = Val.isubst (Procedure.diag μ) t := by
+    intro τ t
+    funext i
+    simp only [Val.isubst, Procedure.diag, Subsingleton.elim i default]
+  cases it <;> simp only [xItemSubstFoEager, XItem.substFo, hval]
+
+omit [DecidableEq (Sigma α)] in
+theorem xSubstFoEager_eq [Subsingleton ι] (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xSubstFoEager μ Γ = xSubstFo μ Γ := by
+  unfold xSubstFoEager xSubstFo
+  exact List.map_congr_left fun it _ => xItemSubstFoEager_eq μ it
+
+theorem xSubstFoAssoc_eq [Subsingleton ι] (σ : Assoc S α) (Γ : XSystem S α ι) :
+    xSubstFoAssoc σ Γ = xSubstFo (Assoc.toSubst σ) Γ := by
+  cases σ with
+  | nil =>
+    have hid : ∀ it : XItem S α ι, XItem.substFo (Assoc.toSubst ([] : Assoc S α)) it = it := by
+      intro it
+      have hval : ∀ {τ : S.Srt} (t : Val S α ι τ),
+          Val.isubst (Procedure.diag (Assoc.toSubst ([] : Assoc S α))) t = t := by
+        intro τ t
+        funext i
+        exact Term.subst_eq_self_of_eq_var fun _ _ => rfl
+      cases it <;> simp only [XItem.substFo, hval]
+    simp only [xSubstFoAssoc, xSubstFo]
+    rw [List.map_congr_left (fun it _ => hid it), List.map_id']
+  | cons p rest =>
+    exact xSubstFoEager_eq (Assoc.toSubst (p :: rest)) Γ
+
+end EagerSubst
+
 end Compute

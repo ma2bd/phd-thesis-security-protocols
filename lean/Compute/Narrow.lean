@@ -1,6 +1,6 @@
 import Compute.Deduce
 import Compute.Lists
-import Compute.Unify
+import Compute.Unifier
 import Compute.Rewrite
 import Compute.Fresh
 
@@ -236,12 +236,12 @@ def narrowOne (Γ : XSystem S α ι) (ρ : ElemRepl S α)
   match unify [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
   | .success σ =>
     if NarrowOk Γ ρ l σ then
-      [xSubstFo (Assoc.toSubst σ) (narrowSys ρ Γ ++ xNorms ρ) ++
+      [xSubstFoEager (Assoc.toSubst σ) (narrowSys ρ Γ ++ xNorms ρ) ++
         xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
     else []
   | _ => []
 
-theorem narrowOne_success {Γ : XSystem S α ι} {ρ : ElemRepl S α}
+theorem narrowOne_success [Subsingleton ι] {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)} {σ : Assoc S α}
     (h : unify [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .success σ) :
     narrowOne Γ ρ l =
@@ -250,6 +250,8 @@ theorem narrowOne_success {Γ : XSystem S α ι} {ρ : ElemRepl S α}
           xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
       else []) := by
   rw [narrowOne, h]
+  dsimp only
+  rw [xSubstFoEager_eq]
 
 theorem narrowOne_fail {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)}

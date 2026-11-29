@@ -185,6 +185,313 @@ theorem neqv_of_neqTest [Subsingleton ι] {E : RuleList S α} {hsub : SubtermPro
         have h₂ : neqTest E hsub rest = true := h
         exact neqv_of_neqTest hconf h₂ hit'
 
+/-- Whether a term contains no variables (avoids building a `Finset`). -/
+def termIsClosed : {τ : S.Srt} → Term S α τ → Bool
+  | _, .var _ => false
+  | _, .app f _ args => (List.finRange (S.arity f)).all fun i => termIsClosed (args i)
+
+omit [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] in
+theorem subst_eq_self_of_termIsClosed (σ : Subst S α α) :
+    ∀ {τ : S.Srt} (t : Term S α τ), termIsClosed t = true → t.subst σ = t
+  | _, .var _, h => Bool.noConfusion h
+  | _, .app f hf args, h => by
+    rw [termIsClosed, List.all_eq_true] at h
+    rw [Term.subst_app]
+    congr 1
+    funext i
+    exact subst_eq_self_of_termIsClosed σ (args i) (h i (List.mem_finRange i))
+
+omit [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] in
+theorem conv_subst {R : Rules S α} {τ : S.Srt} {s t : Term S α τ} (h : Conv R s t)
+    (σ : Subst S α α) : Conv R (s.subst σ) (t.subst σ) := by
+  induction h with
+  | rel _ _ hs => exact .rel _ _ (hs.subst σ)
+  | refl _ => exact .refl _
+  | symm _ _ _ ih => exact .symm _ _ ih
+  | trans _ _ _ _ _ ih1 ih2 => exact .trans _ _ _ ih1 ih2
+
+/-- Whether an operator is a constructor of `E` (never the root of any rule's left-hand side). -/
+def isCtorOp (E : RuleList S α) (f : S.Op) : Bool :=
+  E.all fun p => match p.2.1 with
+    | .app g _ _ => decide (g ≠ f)
+    | .var _ => false
+
+/-- Necessary condition for two terms to be `E`-convertible under some substitution: constructor
+root symbols must match recursively. -/
+def ctorCompat (E : RuleList S α) : {τ : S.Srt} → Term S α τ → Term S α τ → Bool
+  | _, .app f _ args₁, .app g _ args₂ =>
+    if isCtorOp E f && isCtorOp E g then
+      if hfg : f = g then
+        let args₂' : (i : Fin (S.arity f)) → Term S α (S.argSort f i) := hfg ▸ args₂
+        (List.finRange (S.arity f)).all fun i => ctorCompat E (args₁ i) (args₂' i)
+      else false
+    else true
+  | _, _, _ => true
+
+/-- Necessary condition for `Conv E (t₁.subst σ) (t₂.subst σ)`: constructor compatibility plus
+direct `E`-convertibility when both terms are closed. -/
+def pairEqTest (E : RuleList S α) (hsub : SubtermProperty E.toRules) {τ : S.Srt}
+    (t₁ t₂ : Term S α τ) : Bool :=
+  ctorCompat E t₁ t₂ &&
+    if termIsClosed t₁ && termIsClosed t₂ then convDec E hsub t₁ t₂ else true
+
+/-- Variable-to-term bindings extracted from a single equality item (both orientations if both
+sides are variables). -/
+def eqVarBindings : XItem S α ι → List ((τ : S.Srt) × α τ × Term S α τ)
+  | .eq u v =>
+    match u default, v default with
+    | .var x, .var y => [⟨_, x, .var y⟩, ⟨_, y, .var x⟩]
+    | .var x, t => [⟨_, x, t⟩]
+    | t, .var x => [⟨_, x, t⟩]
+    | _, _ => []
+  | _ => []
+
+/-- Early consistency test on equality constraints of `Γ`: short-circuits immediately when `Γ` has
+no `.eq` items; otherwise checks constructor compatibility and closed `E`-convertibility directly,
+pairwise across variables equated to two terms, and against disequalities on equated variables. -/
+def eqTest (E : RuleList S α) (hsub : SubtermProperty E.toRules) (Γ : XSystem S α ι) : Bool :=
+  if Γ.all (fun it => !isEqTest it) then true
+  else
+    let direct := Γ.all fun it => match it with
+      | .eq u v => pairEqTest E hsub (u default) (v default)
+      | _ => true
+    if !direct then false
+    else
+      let binds := Γ.flatMap eqVarBindings
+      binds.all (fun b₁ =>
+        binds.all fun b₂ =>
+          if hτ : b₁.1 = b₂.1 then
+            let x₂ : α b₁.1 := hτ ▸ b₂.2.1
+            let t₂ : Term S α b₁.1 := hτ ▸ b₂.2.2
+            if (⟨b₁.1, b₁.2.1⟩ : Sigma α) = ⟨b₁.1, x₂⟩ then
+              pairEqTest E hsub b₁.2.2 t₂
+            else true
+          else true) &&
+      binds.all fun b =>
+        Γ.all fun it => match it with
+          | @XItem.neq _ _ _ τ u v =>
+            if hτ : b.1 = τ then
+              let x : α τ := hτ ▸ b.2.1
+              let t : Term S α τ := hτ ▸ b.2.2
+              (match u default with
+               | .var y =>
+                 if (⟨τ, y⟩ : Sigma α) = ⟨τ, x⟩ then !convDec E hsub t (v default) else true
+               | _ => true) &&
+              (match v default with
+               | .var y =>
+                 if (⟨τ, y⟩ : Sigma α) = ⟨τ, x⟩ then !convDec E hsub t (u default) else true
+               | _ => true)
+            else true
+          | _ => true
+
+omit [DecidableEq S.Srt] [DecidableEq (Sigma α)] [Inhabited ι] in
+theorem step_app_of_isCtorOp {E : RuleList S α} {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+    {args : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {t : Term S α τ}
+    (hctor : isCtorOp E f = true) (h : Step E.toRules (.app f hf args) t) :
+    ∃ args' : (i : Fin (S.arity f)) → Term S α (S.argSort f i),
+      t = .app f hf args' ∧ ∀ i, Relation.ReflTransGen (Step E.toRules) (args i) (args' i) := by
+  generalize heq : Term.app f hf args = s at h
+  cases h with
+  | @rule _ l r σ hmem =>
+    have h1 := List.all_eq_true.mp hctor ⟨τ, l, r⟩ hmem
+    cases l with
+    | var x => exact Bool.noConfusion h1
+    | app g hg as =>
+      rw [Term.subst_app] at heq
+      have hfg : g = f := by cases heq; rfl
+      simp only [hfg, ne_eq, not_true_eq_false, decide_false] at h1
+      exact Bool.noConfusion h1
+  | @congr _ g hg ts us j hstep hj =>
+    cases heq
+    refine ⟨us, rfl, fun i => ?_⟩
+    by_cases hij : i = j
+    · subst hij; exact .single hstep
+    · rw [hj i hij]
+
+omit [DecidableEq S.Srt] [DecidableEq (Sigma α)] [Inhabited ι] in
+theorem reduces_app_of_isCtorOp {E : RuleList S α} {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+    {args : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {t : Term S α τ}
+    (hctor : isCtorOp E f = true)
+    (h : Relation.ReflTransGen (Step E.toRules) (.app f hf args) t) :
+    ∃ args' : (i : Fin (S.arity f)) → Term S α (S.argSort f i),
+      t = .app f hf args' ∧ ∀ i, Relation.ReflTransGen (Step E.toRules) (args i) (args' i) := by
+  generalize heq : Term.app f hf args = s at h
+  induction h generalizing args with
+  | refl => exact ⟨args, heq.symm, fun _ => .refl⟩
+  | tail _ hstep ih =>
+    obtain ⟨mid, rfl, h1⟩ := ih heq
+    obtain ⟨us, rfl, h2⟩ := step_app_of_isCtorOp hf hctor hstep
+    exact ⟨us, rfl, fun i => (h1 i).trans (h2 i)⟩
+
+omit [DecidableEq S.Srt] [DecidableEq (Sigma α)] [Inhabited ι] in
+theorem ctorCompat_of_conv {E : RuleList S α} (hconf : Confluent E.toRules) (σ : Subst S α α) :
+    ∀ {τ : S.Srt} (t₁ t₂ : Term S α τ),
+      Conv E.toRules (t₁.subst σ) (t₂.subst σ) → ctorCompat E t₁ t₂ = true
+  | _, .var _, _ => fun _ => rfl
+  | _, .app _ _ _, .var _ => fun _ => rfl
+  | _, .app f hf args₁, .app g hg args₂ => fun hconv => by
+    simp only [ctorCompat]
+    split
+    · rename_i hct
+      rw [Bool.and_eq_true] at hct
+      rw [Term.subst_app, Term.subst_app] at hconv
+      obtain ⟨w, hw₁, hw₂⟩ := ARS.joinable_of_eqvGen (hconf _) hconv
+      obtain ⟨ws₁, rfl, h1⟩ := reduces_app_of_isCtorOp hf hct.1 hw₁
+      obtain ⟨ws₂, hw2, h2⟩ := reduces_app_of_isCtorOp hg hct.2 hw₂
+      have hfg : f = g := by cases hw2; rfl
+      subst hfg
+      have hws : ws₁ = ws₂ := by cases hw2; rfl
+      subst hws
+      simp only [↓reduceDIte, List.all_eq_true]
+      intro i _
+      exact ctorCompat_of_conv hconf σ (args₁ i) (args₂ i)
+        (Relation.EqvGen.trans _ _ _ (ARS.eqvGen_of_reflTransGen (h1 i))
+          (Relation.EqvGen.symm _ _ (ARS.eqvGen_of_reflTransGen (h2 i))))
+    · rfl
+
+omit [Inhabited ι] in
+theorem pairEqTest_of_conv {E : RuleList S α} {hsub : SubtermProperty E.toRules}
+    (hconf : Confluent E.toRules) (σ : Subst S α α) {τ : S.Srt} {t₁ t₂ : Term S α τ}
+    (hconv : Conv E.toRules (t₁.subst σ) (t₂.subst σ)) :
+    pairEqTest E hsub t₁ t₂ = true := by
+  rw [pairEqTest, Bool.and_eq_true]
+  refine ⟨ctorCompat_of_conv hconf σ t₁ t₂ hconv, ?_⟩
+  split
+  · rename_i hcl
+    rw [Bool.and_eq_true] at hcl
+    rw [subst_eq_self_of_termIsClosed σ t₁ hcl.1,
+      subst_eq_self_of_termIsClosed σ t₂ hcl.2] at hconv
+    exact (convDec_eq_true hconf).mpr hconv
+  · rfl
+
+omit [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] in
+theorem eqVarBindings_conv {E : RuleList S α} {Γ : XSystem S α ι}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hlveq : ∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.eq u v ∈ Γ →
+      Val.Eqv E.toRules (Val.isubst lv u) (Val.isubst lv v))
+    {it : XItem S α ι} (hit : it ∈ Γ) {b : (τ : S.Srt) × α τ × Term S α τ}
+    (hb : b ∈ eqVarBindings it) :
+    Conv E.toRules (lv b.1 b.2.1 default) (b.2.2.subst fun υ z => lv υ z default) := by
+  cases it with
+  | eq u v =>
+    have heqv := hlveq hit default
+    change Conv E.toRules ((u default).subst fun υ z => lv υ z default)
+      ((v default).subst fun υ z => lv υ z default) at heqv
+    simp only [eqVarBindings] at hb
+    cases hu : u default with
+    | var x =>
+      rw [hu] at heqv hb
+      cases hv : v default with
+      | var y =>
+        rw [hv] at heqv hb
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+        rcases hb with rfl | rfl
+        · exact heqv
+        · exact Relation.EqvGen.symm _ _ heqv
+      | app f hf args =>
+        rw [hv] at heqv hb
+        simp only [List.mem_singleton] at hb
+        subst hb
+        exact heqv
+    | app f hf args =>
+      rw [hu] at heqv hb
+      cases hv : v default with
+      | var y =>
+        rw [hv] at heqv hb
+        simp only [List.mem_singleton] at hb
+        subst hb
+        exact Relation.EqvGen.symm _ _ heqv
+      | app g hg args' =>
+        rw [hv] at hb
+        exact absurd hb List.not_mem_nil
+  | _ => exact absurd hb List.not_mem_nil
+
+/-- **Every system with an `E`-satisfying assignment passes `eqTest`.** -/
+theorem eqTest_of_eqSat {E : RuleList S α} {hsub : SubtermProperty E.toRules}
+    (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hlveq : ∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.eq u v ∈ Γ →
+      Val.Eqv E.toRules (Val.isubst lv u) (Val.isubst lv v))
+    (hlvneq : ∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.neq u v ∈ Γ →
+      Val.Neqv E.toRules (Val.isubst lv u) (Val.isubst lv v)) :
+    eqTest E hsub Γ = true := by
+  let σ : Subst S α α := fun υ z => lv υ z default
+  have hdirect : (Γ.all fun it => match it with
+      | .eq u v => pairEqTest E hsub (u default) (v default)
+      | _ => true) = true := by
+    refine List.all_eq_true.mpr fun it hit => ?_
+    cases it with
+    | eq u v => exact pairEqTest_of_conv hconf σ (hlveq hit default)
+    | _ => rfl
+  unfold eqTest
+  split
+  · rfl
+  · simp only [hdirect, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true,
+      List.all_eq_true]
+    refine ⟨fun b₁ hb₁ b₂ hb₂ => ?_, fun b hb it hit => ?_⟩
+    · obtain ⟨it₁, hit₁, hb₁⟩ := List.mem_flatMap.mp hb₁
+      obtain ⟨it₂, hit₂, hb₂⟩ := List.mem_flatMap.mp hb₂
+      have hc₁ := eqVarBindings_conv hlveq hit₁ hb₁
+      have hc₂ := eqVarBindings_conv hlveq hit₂ hb₂
+      obtain ⟨τ₁, x₁, t₁⟩ := b₁
+      obtain ⟨τ₂, x₂, t₂⟩ := b₂
+      dsimp only
+      split
+      · rename_i hτ
+        subst hτ
+        dsimp only
+        split
+        · rename_i hxeq
+          have hx : x₁ = x₂ := eq_of_heq (Sigma.mk.injEq .. ▸ hxeq).2
+          subst hx
+          exact pairEqTest_of_conv hconf σ
+            (Relation.EqvGen.trans _ _ _ (Relation.EqvGen.symm _ _ hc₁) hc₂)
+        · rfl
+      · rfl
+    · obtain ⟨it₁, hit₁, hb₁⟩ := List.mem_flatMap.mp hb
+      have hc₁ := eqVarBindings_conv hlveq hit₁ hb₁
+      obtain ⟨τ₁, x₁, t₁⟩ := b
+      cases it with
+      | @neq τ u v =>
+        dsimp only
+        split
+        · rename_i hτ
+          subst hτ
+          dsimp only
+          have hneq := hlvneq hit default
+          change ¬ Conv E.toRules ((u default).subst σ) ((v default).subst σ) at hneq
+          rw [Bool.and_eq_true]
+          refine ⟨?_, ?_⟩
+          · cases hu : u default with
+            | var y =>
+              dsimp only
+              split
+              · rename_i hyeq
+                have hy : y = x₁ := eq_of_heq (Sigma.mk.injEq .. ▸ hyeq).2
+                subst hy
+                rw [hu, Term.subst_var] at hneq
+                rw [Bool.not_eq_true']
+                exact (convDec_eq_false hconf).mpr fun hc =>
+                  hneq (Relation.EqvGen.trans _ _ _ hc₁ (conv_subst hc σ))
+              · rfl
+            | app _ _ _ => rfl
+          · cases hv : v default with
+            | var y =>
+              dsimp only
+              split
+              · rename_i hyeq
+                have hy : y = x₁ := eq_of_heq (Sigma.mk.injEq .. ▸ hyeq).2
+                subst hy
+                rw [hv, Term.subst_var] at hneq
+                rw [Bool.not_eq_true']
+                exact (convDec_eq_false hconf).mpr fun hc =>
+                  hneq (Relation.EqvGen.symm _ _
+                    (Relation.EqvGen.trans _ _ _ hc₁ (conv_subst hc σ)))
+              · rfl
+            | app _ _ _ => rfl
+        · rfl
+      | _ => rfl
+
 end Oracles
 
 /-! ## The verdict -/

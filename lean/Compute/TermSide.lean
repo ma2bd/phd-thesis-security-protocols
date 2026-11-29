@@ -30,31 +30,22 @@ variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι] [S
 /-- **`Constrain`'s reading**, at any pair of systems the phase goes on to. -/
 theorem stepConstrain_termSide {R : Rules S α} (i : ι) {Γ Δ : XSystem S α ι}
     (h : Δ ∈ stepConstrain Γ) (Λ₁ Λ : XSystem S α ι) : XTermSide R i Γ Δ Λ₁ Λ := by
-  rw [stepConstrain_eq, List.mem_flatMap] at h
-  obtain ⟨s, hs, h⟩ := h
-  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
-  rw [hΓ]
-  obtain ⟨Γ₁, it, Γ₂⟩ := s
-  dsimp only at h ⊢
-  cases it with
-  | eq u v =>
-    change Δ ∈ constrainAt Γ₁ u v Γ₂ at h
-    cases hu : unify (eqnOf u v) [] with
-    | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
-    | success σ =>
-      rw [constrainAt_success hu] at h
-      split at h
-      case isFalse => exact absurd h (by simp)
-      case isTrue =>
-        rw [List.mem_singleton] at h
-        subst h
-        obtain ⟨hmgu, -, -, -, -⟩ := unify_spec hu
-        refine xTermSide_constrain_of_rule i ?_ fun j => ?_
-        · exact (isubst_diag_eq_iff (default : ι)).mpr
-            (hmgu.unifies _ (List.mem_cons_self ..))
-        · rw [val_apply_eq u j (default : ι), val_apply_eq v j (default : ι)]
-          exact hmgu
-  | _ => exact absurd h (by simp)
+  obtain ⟨Γ₁, Γ₂, _, u, v, rfl, -, h⟩ := exists_firstEq_of_mem_stepConstrain h
+  cases hu : unify (eqnOf u v) [] with
+  | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [constrainAt_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue =>
+      rw [List.mem_singleton] at h
+      subst h
+      obtain ⟨hmgu, -, -, -, -⟩ := unify_spec hu
+      refine xTermSide_constrain_of_rule i ?_ fun j => ?_
+      · exact (isubst_diag_eq_iff (default : ι)).mpr
+          (hmgu.unifies _ (List.mem_cons_self ..))
+      · rw [val_apply_eq u j (default : ι), val_apply_eq v j (default : ι)]
+        exact hmgu
 
 end Constrain
 
@@ -303,34 +294,25 @@ theorem xKnowSize_le_of_mem_stepRelate [Fresh S α] [DecidableEq (Sigma α)] [Fi
   | _ => exact absurd h (by simp [relateAt])
 
 theorem xKnowSize_le_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq S.Op]
-    [Inhabited ι] {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain Γ) :
+    [Inhabited ι] [Subsingleton ι] {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain Γ) :
     xKnowSize Δ ≤ xKnowSize Γ := by
-  rw [stepConstrain_eq, List.mem_flatMap] at h
-  obtain ⟨s, hs, h⟩ := h
-  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
-  rw [hΓ]
-  obtain ⟨Γ₁, it, Γ₂⟩ := s
-  cases it with
-  | eq u v =>
-    dsimp only at h
-    cases hu : unify (eqnOf u v) [] with
-    | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
-    | success σ =>
-      rw [constrainAt_success hu] at h
-      split at h
-      case isFalse => exact absurd h (by simp)
-      case isTrue =>
-        rw [List.mem_singleton] at h
-        subst h
-        rw [xKnowSize_append (Γ := xSubstFo _ _), xKnowSize_records, xKnowSize_substFo,
-          xKnowSize_append, xKnowSize_append, xKnowSize_cons_of_not_know rfl, xKnowSize_nil,
-          xKnowSize_append, xKnowSize_cons_of_not_know rfl]
-        dsimp only
-        omega
-  | _ => exact absurd h (by simp)
+  obtain ⟨Γ₁, Γ₂, _, u, v, rfl, -, h⟩ := exists_firstEq_of_mem_stepConstrain h
+  cases hu : unify (eqnOf u v) [] with
+  | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [constrainAt_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue =>
+      rw [List.mem_singleton] at h
+      subst h
+      rw [xKnowSize_append (Γ := xSubstFo _ _), xKnowSize_records, xKnowSize_substFo,
+        xKnowSize_append, xKnowSize_append, xKnowSize_cons_of_not_know rfl, xKnowSize_nil,
+        xKnowSize_append, xKnowSize_cons_of_not_know rfl]
+      omega
 
 theorem xKnowSize_le_of_mem_narrowOne [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] {Γ Δ : XSystem S α ι}
+    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Subsingleton ι] {Γ Δ : XSystem S α ι}
     {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)} (h : Δ ∈ narrowOne Γ ρ l) :
     xKnowSize Δ ≤ xKnowSize Γ := by
   cases hu : unify [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
@@ -347,7 +329,8 @@ theorem xKnowSize_le_of_mem_narrowOne [DecidableEq S.Srt] [DecidableEq S.Op]
       omega
 
 theorem xKnowSize_le_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Fresh S α] {R₀ : RuleList S α}
+    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Fresh S α] [Subsingleton ι]
+    {R₀ : RuleList S α}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) :
     xKnowSize Δ ≤ xKnowSize Γ := by
   rw [stepNarrow_eq, List.mem_flatMap] at h

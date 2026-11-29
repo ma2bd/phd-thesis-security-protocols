@@ -421,7 +421,7 @@ theorem MainCovered₄.toCovered {R₀ : RuleList S α} {Δ Θ : XSystem S α ι
   let ⟨Θ', hΘ', h'⟩ := h V hV Δ' hren
   ⟨Θ', mem_mainSteps_of_mainSteps₄ hΘ', h'⟩
 
-theorem MainCovered₁.toCovered {R₀ : RuleList S α} {k : ℕ} {Δ Θ : XSystem S α ι}
+theorem MainCovered₁.toCovered [Subsingleton ι] {R₀ : RuleList S α} {k : ℕ} {Δ Θ : XSystem S α ι}
     (h : MainCovered₁ R₀ k Δ Θ) : MainCovered R₀ Δ Θ := fun V hV Δ' hren =>
   let ⟨_, _, Θ', hΘ', _, h'⟩ := h V hV Δ' hren
   ⟨Θ', mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ'), h'⟩
@@ -703,6 +703,7 @@ the enumerator makes one, and no renaming relates two orders — so the covering
 the order the enumerator makes. -/
 theorem mainCoveredSat_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α} {σa : Assoc S α}
+    (hnoEq : ∀ jt ∈ Γ₁, ¬ XItem.IsEq jt)
     (hu : unify (eqnOf u v) [] = .success σa) (hmgu : Mgu μ (eqnOf u v))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
@@ -740,14 +741,14 @@ theorem mainCoveredSat_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S
     · obtain ⟨τ', y⟩ := p
       simp [hinv.right]
   refine ⟨_, ?_, xRenEq_xRen_of_fix hinv hfix _⟩
-  -- the enumerator makes the renamed step at the renamed split
+  -- the enumerator makes the renamed step at the renamed leftmost split
   refine mem_mainStepsSat_of_constrain ?_
-  rw [stepConstrain_eq, List.mem_flatMap]
-  refine ⟨(xRen ρ Γ₁, XItem.eq u' v', xRen ρ Γ₂), ?_, ?_⟩
-  · have : xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂) = xRen ρ Γ₁ ++ XItem.eq u' v' :: xRen ρ Γ₂ := by
-      simp [xRen_append, xRen_cons, XItem.ren, hu'def, hv'def]
-    rw [this]
-    exact mem_splits_of_eq ..
+  have hrenΓ : xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂) = xRen ρ Γ₁ ++ XItem.eq u' v' :: xRen ρ Γ₂ := by
+    simp [xRen_append, xRen_cons, XItem.ren, hu'def, hv'def]
+  rw [hrenΓ]
+  refine mem_stepConstrain_of_constrainAt (fun jt hjt => ?_) ?_
+  · obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+    exact fun h => hnoEq it hit ((XItem.isEq_ren ρ it).mp h)
   · have hshape : xRen ρ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo (Assoc.dom σa) μ)
         = xSubstFo (rcRen ρ σ μ) (xRen ρ Γ₁ ++ xRen ρ Γ₂ ++ [XItem.norm u'])
           ++ xRecordsFo (Assoc.dom (Assoc.ren ρ σa)) (rcRen ρ σ μ) := by
@@ -793,6 +794,7 @@ theorem mainCoveredSat_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S
 
 theorem mainCovered_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α} {σa : Assoc S α}
+    (hnoEq : ∀ jt ∈ Γ₁, ¬ XItem.IsEq jt)
     (hu : unify (eqnOf u v) [] = .success σa) (hmgu : Mgu μ (eqnOf u v))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
@@ -802,7 +804,7 @@ theorem mainCovered_constrain {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α
     (hfo : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u])) :
     MainCovered₄ R₀ (Γ₁ ++ XItem.eq u v :: Γ₂)
       (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo (Assoc.dom σa) μ) :=
-  (mainCoveredSat_constrain hu hmgu hsupp himgdom hintro himgsol hfo).toMainCovered₄
+  (mainCoveredSat_constrain hnoEq hu hmgu hsupp himgdom hintro himgsol hfo).toMainCovered₄
 
 /-- **`Project`'s covering**, at the record list the enumerator's own unifier makes — the same
 reading as `Constrain`'s, with the environment rule and the position the rule names carried along:

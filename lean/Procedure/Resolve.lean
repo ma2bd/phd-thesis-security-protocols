@@ -559,9 +559,9 @@ theorem exists_eq_isubst_of_not_resolved {Γ : XSystem S α ι}
     (hsat : XSatBy E R false rc lv Γ) (hpre : XPreResolved Γ) (hres : ¬ XResolved E R Γ)
     (hnorm : tMulti R lv Γ = 0) :
     ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ),
-      Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧ (∀ i : ι, Normal R (Val.isubst lv u i)) ∧
-      Val.isubst lv u = Val.isubst lv v := by
-  obtain ⟨Γ₁, Γ₂, τ, u, v, rfl⟩ := exists_eq_of_not_resolved hpre hsat hres
+      Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧ (∀ jt ∈ Γ₁, ¬ XItem.IsEq jt) ∧
+      (∀ i : ι, Normal R (Val.isubst lv u i)) ∧ Val.isubst lv u = Val.isubst lv v := by
+  obtain ⟨Γ₁, Γ₂, τ, u, v, rfl, hnoEq⟩ := exists_eq_of_not_resolved hpre hsat hres
   have hmem : XItem.eq u v ∈ Γ₁ ++ XItem.eq u v :: Γ₂ :=
     List.mem_append_right _ (List.mem_cons_self ..)
   -- both its sides are reduced, so the solution makes them equal, not merely convertible
@@ -570,7 +570,7 @@ theorem exists_eq_isubst_of_not_resolved {Γ : XSystem S α ι}
   have hnv : ∀ i : ι, Normal R (Val.isubst lv v i) := fun i =>
     normal_of_tMulti_eq_zero hnorm hmem (q := ⟨τ, v⟩) (by simp [XItem.measVals]) i
   have heqv : Val.Eqv E (Val.isubst lv u) (Val.isubst lv v) := hsat.ok_of_eq rfl
-  exact ⟨Γ₁, Γ₂, τ, u, v, rfl, hnu,
+  exact ⟨Γ₁, Γ₂, τ, u, v, rfl, hnoEq, hnu,
     funext fun i => eq_of_conv_of_normal hER hconf (heqv i) (hnu i) (hnv i)⟩
 
 section Unifier
@@ -677,7 +677,7 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
         (measOf R rc lv Γ) ∧
       rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv ≤ rFun Γ rc lv := by
   classical
-  obtain ⟨Γ₁, Γ₂, τ, u, v, rfl, hnu, heq⟩ :=
+  obtain ⟨Γ₁, Γ₂, τ, u, v, rfl, -, hnu, heq⟩ :=
     exists_eq_isubst_of_not_resolved hER hconf hsat hpre hres hnorm
   -- which with one index is a unification problem, and the assignment absorbs its solution
   obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=

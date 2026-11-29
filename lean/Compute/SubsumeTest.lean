@@ -969,34 +969,86 @@ structural match above with a trivial accumulator: `renItem` either fails or fin
 carrying one item onto the other, and the items are equal exactly when that renaming is the identity
 on what it maps. -/
 
-/-- **Two items are equal** when matching one against the other finds a renaming that is the
-identity on every variable it maps. -/
-def itemEqTest (it it' : XItem S α ι) : Bool :=
-  match renItem [] it it' with
-  | none => false
-  | some acc => acc.all fun p => decide ((⟨p.1, p.2.1⟩ : Sigma α) = ⟨p.1, p.2.2⟩)
+/-- **Two items are equal**, decided directly by structural comparison (avoiding `renItem`). -/
+def itemEqTest : XItem S α ι → XItem S α ι → Bool
+  | @XItem.pub _ _ _ τ w, @XItem.pub _ _ _ τ' w' =>
+    decide ((⟨τ, w⟩ : Sigma α) = ⟨τ', w'⟩)
+  | @XItem.ded _ _ _ τ X t, @XItem.ded _ _ _ τ' X' t' =>
+    if h : τ = τ' then
+      decide ((⟨τ, X⟩ : Sigma α) = ⟨τ', X'⟩) && decide (h ▸ t default = t' default)
+    else false
+  | @XItem.eq _ _ _ τ u v, @XItem.eq _ _ _ τ' u' v' =>
+    if h : τ = τ' then
+      decide (h ▸ u default = u' default) && decide (h ▸ v default = v' default)
+    else false
+  | @XItem.neq _ _ _ τ u v, @XItem.neq _ _ _ τ' u' v' =>
+    if h : τ = τ' then
+      decide (h ▸ u default = u' default) && decide (h ▸ v default = v' default)
+    else false
+  | @XItem.know _ _ _ τ M t, @XItem.know _ _ _ τ' M' t' =>
+    if h : τ = τ' then
+      decide (h ▸ M = M') && decide (h ▸ t default = t' default)
+    else false
+  | @XItem.eqn _ _ _ Zs τ M N, @XItem.eqn _ _ _ Zs' τ' M' N' =>
+    if h : τ = τ' then
+      decide (Zs = Zs') && decide (h ▸ M = M') && decide (h ▸ N = N')
+    else false
+  | @XItem.norm _ _ _ τ t, @XItem.norm _ _ _ τ' t' =>
+    if h : τ = τ' then decide (h ▸ t default = t' default) else false
+  | @XItem.solFo _ _ _ τ x t, @XItem.solFo _ _ _ τ' x' t' =>
+    if h : τ = τ' then
+      decide ((⟨τ, x⟩ : Sigma α) = ⟨τ', x'⟩) && decide (h ▸ t default = t' default)
+    else false
+  | @XItem.solSo _ _ _ τ X M, @XItem.solSo _ _ _ τ' X' M' =>
+    if h : τ = τ' then
+      decide ((⟨τ, X⟩ : Sigma α) = ⟨τ', X'⟩) && decide (h ▸ M = M')
+    else false
+  | _, _ => false
 
 theorem itemEqTest_iff [Subsingleton ι] {it it' : XItem S α ι} :
     itemEqTest it it' = true ↔ it = it' := by
-  constructor
-  · intro h
-    rw [itemEqTest] at h
-    split at h
-    case h_1 => exact absurd h (by simp)
-    case h_2 acc hacc =>
-      have hag : RenAcc.Agrees (fun _ x => x) acc := by
-        intro p hp
-        have h2 := of_decide_eq_true (List.all_eq_true.mp h p hp)
-        exact (eq_of_heq (Sigma.mk.inj_iff.mp h2).2).symm
-      have := renItem_sound hacc hag
-      rwa [XItem.ren_id] at this
-  · rintro rfl
-    obtain ⟨acc, hacc, hag⟩ := renItem_isSome (ρ := fun _ x => x) (fun _ _ _ h => h)
-      (RenAcc.agrees_nil _) it
-    rw [XItem.ren_id] at hacc
-    rw [itemEqTest, hacc, List.all_eq_true]
-    intro p hp
-    exact decide_eq_true (by rw [hag p hp])
+  have hval : ∀ {τ : S.Srt} {t t' : Val S α ι τ}, t default = t' default ↔ t = t' := by
+    intro τ t t'
+    exact ⟨fun h => funext fun i => by rw [Subsingleton.elim i default, h], fun h => congrFun h _⟩
+  cases it <;> cases it' <;>
+    simp only [itemEqTest, Bool.false_eq_true, reduceCtorEq]
+  · simp only [decide_eq_true_eq, Sigma.mk.injEq, XItem.pub.injEq]
+  · split
+    · rename_i h; subst h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Sigma.mk.injEq, true_and, heq_eq_eq,
+        hval, XItem.ded.injEq]
+    · rename_i h; exact ⟨fun hc => Bool.noConfusion hc, fun heq => (h (by cases heq; rfl)).elim⟩
+  · split
+    · rename_i h; subst h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, hval, XItem.eq.injEq, true_and, heq_eq_eq]
+    · rename_i h; exact ⟨fun hc => Bool.noConfusion hc, fun heq => (h (by cases heq; rfl)).elim⟩
+  · split
+    · rename_i h; subst h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, hval, XItem.neq.injEq, true_and, heq_eq_eq]
+    · rename_i h; exact ⟨fun hc => Bool.noConfusion hc, fun heq => (h (by cases heq; rfl)).elim⟩
+  · split
+    · rename_i h; subst h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, hval, XItem.know.injEq, true_and, heq_eq_eq]
+    · rename_i h; exact ⟨fun hc => Bool.noConfusion hc, fun heq => (h (by cases heq; rfl)).elim⟩
+  · split
+    · rename_i h; subst h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, XItem.eqn.injEq, true_and, heq_eq_eq,
+        and_assoc]
+    · rename_i h; exact ⟨fun hc => Bool.noConfusion hc, fun heq => (h (by cases heq; rfl)).elim⟩
+  · split
+    · rename_i h; subst h
+      simp only [decide_eq_true_eq, hval, XItem.norm.injEq, true_and, heq_eq_eq]
+    · rename_i h; exact ⟨fun hc => Bool.noConfusion hc, fun heq => (h (by cases heq; rfl)).elim⟩
+  · split
+    · rename_i h; subst h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Sigma.mk.injEq, true_and, heq_eq_eq,
+        hval, XItem.solFo.injEq]
+    · rename_i h; exact ⟨fun hc => Bool.noConfusion hc, fun heq => (h (by cases heq; rfl)).elim⟩
+  · split
+    · rename_i h; subst h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Sigma.mk.injEq, true_and, heq_eq_eq,
+        XItem.solSo.injEq]
+    · rename_i h; exact ⟨fun hc => Bool.noConfusion hc, fun heq => (h (by cases heq; rfl)).elim⟩
 
 /-- Lists of items, item by item. -/
 def listEqTest : List (XItem S α ι) → List (XItem S α ι) → Bool
@@ -1016,7 +1068,8 @@ theorem listEqTest_iff [Subsingleton ι] :
 and every slack item of the first system is an item of the second. -/
 def subNTest (Γ Γ' : XSystem S α ι) : Bool :=
   listEqTest (xDropSlack Γ) (xDropSlack Γ') &&
-    (Γ.filter XItem.isSlack).all fun it => (Γ'.filter XItem.isSlack).any (itemEqTest it)
+    let s' := Γ'.filter XItem.isSlack
+    (Γ.filter XItem.isSlack).all fun it => s'.any (itemEqTest it)
 
 /-- **It decides `XSubN`.** -/
 theorem subNTest_iff [Subsingleton ι] {Γ Γ' : XSystem S α ι} :

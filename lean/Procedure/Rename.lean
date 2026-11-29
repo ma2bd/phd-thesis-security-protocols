@@ -3993,6 +3993,20 @@ theorem XOpen.of_subsumes {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSu
     fun hmem i => by
       obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
       exact normal_of_normal_subst (ho.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i),
+    by
+      obtain ⟨ρ, σ, hinv, heq, -⟩ := h
+      obtain ⟨lv, hlveq, hlvneq⟩ := ho.eqSat
+      refine ⟨compFo ρ.toSubst lv, fun hmem => ?_, fun hmem => ?_⟩
+      · have hmem' : XItem.eq (Val.isubst (diag ρ.toSubst) _)
+            (Val.isubst (diag ρ.toSubst) _) ∈ Γ' :=
+          mem_of_not_isSlack heq hmem rfl
+        have := hlveq hmem'
+        rwa [isubst_diag, isubst_diag] at this
+      · have hmem' : XItem.neq (Val.isubst (diag ρ.toSubst) _)
+            (Val.isubst (diag ρ.toSubst) _) ∈ Γ' :=
+          mem_of_not_isSlack heq hmem rfl
+        have := hlvneq hmem'
+        rwa [isubst_diag, isubst_diag] at this,
     fun hres => ho.notRes (h.resolved_rev ho.pre ho.norm hres)⟩
 
 /-- **`prop:syst_equiv_sub` (5)**: "toute solution de `Σ'` est solution de `Σ`"

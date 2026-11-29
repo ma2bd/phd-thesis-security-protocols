@@ -932,14 +932,14 @@ def stepContext₂ (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem
                 cuts.flatMap fun (c : XSystem S α ι × XSystem S α ι) =>
                   if cutOk c.1 d cs rcp then
                     ctxs.map fun ctx' =>
-                      xSubstFo σs (c.1 ++ d.block₂ ys rcp ctx' ++ c.2) ++ recs
+                      xSubstFoAssoc σ (c.1 ++ d.block₂ ys rcp ctx' ++ c.2) ++ recs
                   else []
               else []
             | .fail => []
       else []
 
 /-- **Membership characterization of `stepContext₂`**, equivalent to the unhoisted enumeration. -/
-theorem mem_stepContext₂_iff {R₀ : RuleList S α} {Γ Δ : XSystem S α ι} :
+theorem mem_stepContext₂_iff [Subsingleton ι] {R₀ : RuleList S α} {Γ Δ : XSystem S α ι} :
     Δ ∈ stepContext₂ R₀ Γ ↔
       ∃ c ∈ zoneCuts Γ, ∃ p ∈ R₀,
         ∃ d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)),
@@ -1004,7 +1004,7 @@ theorem mem_stepContext₂_iff {R₀ : RuleList S α} {Γ Δ : XSystem S α ι} 
                     ← mem_xSolvedFinset, ← hS] at hc
                   exact hdomsol v hv hc
               rw [context₂At_success hu]
-              simp only [hok, ↓reduceIte, hys, List.mem_singleton]
+              simp only [hok, ↓reduceIte, hys, xSubstFoAssoc_eq, List.mem_singleton]
             · exact absurd h List.not_mem_nil
           · exact absurd h List.not_mem_nil
     · exact absurd h List.not_mem_nil
@@ -1074,12 +1074,12 @@ theorem mem_stepContext₂_iff {R₀ : RuleList S α} {Γ Δ : XSystem S α ι} 
         refine List.mem_flatMap.mpr ⟨c, hc, ?_⟩
         simp only [hys, hcok, ↓reduceIte]
         refine List.mem_map.mpr ⟨ctx', hctxMem, ?_⟩
-        rw [h]
+        rw [xSubstFoAssoc_eq, h]
 
 /-- **And the enumerator's list contains the step**, at the cut, the rule, the decomposition, the
 cut of the right-hand side and the choice the step names — the four lists being complete
 (`mem_cuts_of_eq`, `mem_decompList`, `mem_ctxList_of_pub`, `exists_mem_choiceList`). -/
-theorem mem_stepContext₂_of_mem_context₂At {R₀ : RuleList S α}
+theorem mem_stepContext₂_of_mem_context₂At [Subsingleton ι] {R₀ : RuleList S α}
     {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
     {d : Decomp (p.2.1.subst (ruleRen Γ p.2.1))}
@@ -1093,7 +1093,7 @@ theorem mem_stepContext₂_of_mem_context₂At {R₀ : RuleList S α}
 /-- **The same, with the rule's renamed left-hand side named** — which is how a covering reaches
 it, the decomposition it carries being one of a term the copy matching only *equates* to the
 enumerator's. -/
-theorem mem_stepContext₂_of_mem_context₂At' {R₀ : RuleList S α}
+theorem mem_stepContext₂_of_mem_context₂At' [Subsingleton ι] {R₀ : RuleList S α}
     {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
     {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
@@ -1677,12 +1677,13 @@ def stepContext₁Data (R₀ : RuleList S α) (Γ : XSystem S α ι) :
               let rcp := rcpOf cs ys
               let rcp' := rcpOf' cs ys d.zs
               let σs := Assoc.toSubst σ
-              let it := XItem.know (d.ctx.subst rcp') (Val.isubst (diag σs) (fun _ => r'))
+              let r'' := r'.subst σs
+              let it := XItem.know (d.ctx.subst rcp') fun _ => r''
               let blk := d.block₁ ys rcp rcp' r'
               let recs := xRecordsFo (Assoc.dom σ) σs
               cuts.flatMap fun (c : XSystem S α ι × XSystem S α ι) =>
                 if cutOk c.1 d cs rcp then
-                  [(c.1, it, xSubstFo σs (c.1 ++ blk ++ c.2) ++ recs)]
+                  [(c.1, it, xSubstFoAssoc σ (c.1 ++ blk ++ c.2) ++ recs)]
                 else []
             else []
           | .fail => []
@@ -1690,7 +1691,7 @@ def stepContext₁Data (R₀ : RuleList S α) (Γ : XSystem S α ι) :
 
 /-- **Membership characterization of `stepContext₁Data`**, equivalent to the unhoisted
 enumeration. -/
-theorem mem_stepContext₁Data_iff {R₀ : RuleList S α} {Γ c₁ : XSystem S α ι}
+theorem mem_stepContext₁Data_iff [Subsingleton ι] {R₀ : RuleList S α} {Γ c₁ : XSystem S α ι}
     {it : XItem S α ι} {Δ : XSystem S α ι} :
     (c₁, it, Δ) ∈ stepContext₁Data R₀ Γ ↔
       ∃ c ∈ zoneCuts Γ, ∃ p ∈ R₀,
@@ -1753,7 +1754,7 @@ theorem mem_stepContext₁Data_iff {R₀ : RuleList S α} {Γ c₁ : XSystem S �
                 exact hdomsol v hv hc
             rw [context₁AtData_success hu]
             simp only [hok, ↓reduceIte]
-            rw [hys] at h
+            rw [hys, xSubstFoAssoc_eq] at h
             exact List.mem_singleton.mpr h
           · exact absurd h List.not_mem_nil
         · exact absurd h List.not_mem_nil
@@ -1821,11 +1822,11 @@ theorem mem_stepContext₁Data_iff {R₀ : RuleList S α} {Γ c₁ : XSystem S �
         refine List.mem_flatMap.mpr ⟨cs, hcs, ?_⟩
         simp only [hu, hσok, ↓reduceIte]
         refine List.mem_flatMap.mpr ⟨c, hc, ?_⟩
-        simp only [hys, hcok, ↓reduceIte]
+        simp only [hys, hcok, ↓reduceIte, xSubstFoAssoc_eq]
         exact List.mem_singleton.mpr h
 
 /-- **Its steps are `stepContext₁`'s.** -/
-theorem mem_stepContext₁_of_data {R₀ : RuleList S α} {Γ c₁ : XSystem S α ι}
+theorem mem_stepContext₁_of_data [Subsingleton ι] {R₀ : RuleList S α} {Γ c₁ : XSystem S α ι}
     {it : XItem S α ι} {Δ : XSystem S α ι} (h : (c₁, it, Δ) ∈ stepContext₁Data R₀ Γ) :
     Δ ∈ stepContext₁ R₀ Γ := by
   obtain ⟨c, hc, p, hp, d, hd, cs, hcs, h⟩ := mem_stepContext₁Data_iff.mp h
@@ -1836,7 +1837,7 @@ theorem mem_stepContext₁_of_data {R₀ : RuleList S α} {Γ c₁ : XSystem S �
 /-- **The data enumerator lists the step at the cut it was made at**: the twin of
 `mem_stepContext₁_of_mem_context₁At'` that keeps the cut, which is what the covering of a
 `Context-1` step carries (`MainCovered₁`). -/
-theorem exists_mem_stepContext₁Data_of_mem_context₁At' {R₀ : RuleList S α}
+theorem exists_mem_stepContext₁Data_of_mem_context₁At' [Subsingleton ι] {R₀ : RuleList S α}
     {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) {p : Rule S α} (hp : p ∈ R₀)
     {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}

@@ -123,7 +123,7 @@ theorem exists_constrain_covered_of_not_resolved {R₀ : RuleList S α} {Γ : XS
       rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv ≤ rFun Γ rc lv ∧
       MainCovered₄ R₀ Γ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   classical
-  obtain ⟨Γ₁, Γ₂, τ, u, v, rfl, hnu, heq⟩ :=
+  obtain ⟨Γ₁, Γ₂, τ, u, v, rfl, hnoEq, hnu, heq⟩ :=
     exists_eq_isubst_of_not_resolved hER hconf hsat hpre hres hnorm
   -- the unifier the enumerator computes
   obtain ⟨σ, hans, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
@@ -133,7 +133,7 @@ theorem exists_constrain_covered_of_not_resolved {R₀ : RuleList S α} {Γ : XS
       hlv hmgu
   refine ⟨Γ₁, Γ₂, τ, u, v, Assoc.toSubst σ, Assoc.dom σ, rfl, hunif, hfo, hsupp, hxs, hnd,
     hfresh, hμimg, hvars, hmgu, hstep, hrc', hsat', hlt, hle, ?_⟩
-  exact mainCovered_constrain hans (unify_spec hans).1 hsupp himg
+  exact mainCovered_constrain hnoEq hans (unify_spec hans).1 hsupp himg
     hfresh (fun p hp q hq => (hμimg p hp q hq).2) hfo
 
 end Constrain
@@ -910,8 +910,8 @@ theorem xStdSpec_enum [Subsingleton ι] {R₀ : RuleList S α}
     XStdEnum.phase (XStdEnum.start (.refl _)) hopen hstep hcov hrun hres hdisc
   covRelate hrule hX := mainCovered_relate hrule hX
   covConstrain := by
-    rintro Γ₁ Γ₂ υ w₁ w₂ μ zs ⟨σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
-    exact mainCovered_constrain hans (hmgu default) hsupp himg hintro himgsol hfo
+    rintro Γ₁ Γ₂ υ w₁ w₂ μ zs hnoEq ⟨σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
+    exact mainCovered_constrain hnoEq hans (hmgu default) hsupp himg hintro himgsol hfo
   covNarrow := by
     rintro Θ ρ l μ xs Δ ⟨σ, hans, rfl, rfl⟩ hprem
     obtain ⟨i, hst⟩ := hprem.ht₀st
@@ -1097,8 +1097,8 @@ theorem xSatSpec_enum {R₀ : RuleList S α}
   stdPhase hopen hstep _ hcov hrun hres hdisc :=
     XStdSatEnum.phase (XStdSatEnum.start (.refl _)) hopen hstep hcov hrun hres hdisc
   covConstrain := by
-    rintro Γ₁ Γ₂ υ w₁ w₂ μ zs ⟨σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
-    exact mainCoveredSat_constrain hans (hmgu default) hsupp himg hintro himgsol hfo
+    rintro Γ₁ Γ₂ υ w₁ w₂ μ zs hnoEq ⟨σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
+    exact mainCoveredSat_constrain hnoEq hans (hmgu default) hsupp himg hintro himgsol hfo
   covNarrow := by
     rintro Θ ρ l μ xs Δ ⟨σ, hans, rfl, rfl⟩ hprem
     obtain ⟨i, hst⟩ := hprem.ht₀st

@@ -2264,14 +2264,24 @@ directly:
   $\Sigma$ is pre-resolved.
 \item \emph{Pruning and \Discard{}.} Check the stopping condition of
   definition~\ref{def:std_deriv}(2) (and clause~(3) after a \Contextb{1}
-  step), and run \Discard{} while applicable. Because \Discard{} modifies
-  only environment rules and equations, the system remains pre-resolved.
+  step). Before running \Discard{}, test the necessary consistency
+  conditions preserved by \Discard{}: every term in~$\calN$ is
+  $\calR$-normal, no difference constraint $u \cneqE v$ in~$\calC$
+  satisfies $u =_E v$, and the equality constraints in~$\calC$ pass a
+  sound $E$-consistency check (constructor compatibility and closed
+  $E$-convertibility, pairwise consistency on equated variables, and
+  compatibility with difference constraints on equated variables). If any
+  check fails, prune the branch immediately; otherwise run \Discard{} while
+  applicable. Because \Discard{} modifies only environment rules and
+  equations, the system remains pre-resolved and preserves these checks.
 \item \emph{Main step.} If the system is not yet resolved, branch over the
   applicable main rules of table~\ref{tab:proc_rules2} (\Constrain{},
   \Narrowing{}, \Relate{}, \Contextb{1}, \Contextb{2}) and return to
-  step~(1) on each successor. When deciding satisfiability alone (without
-  static equivalence), \Relate{} and \Contextb{2} may be omitted (see the
-  second remark after proposition~\ref{prop:completude}).
+  step~(1) on each successor. For \Constrain{}, only the leftmost equality
+  constraint $t_1 \ceqE t_2$ in~$\Sigma$ need be branched on (see case~2
+  of lemma~\ref{lem:comp_prio}). When deciding satisfiability alone
+  (without static equivalence), \Relate{} and \Contextb{2} may be omitted
+  (see the second remark after proposition~\ref{prop:completude}).
 \end{enumerate}
 
 Step~(1) terminates along every branch: each rule step (\Coalesce{},
@@ -2281,13 +2291,51 @@ $\Sigma$ unchanged and strictly decreases $|P|$.
 
 \begin{rem}
   Only pre-resolution carries a pending set; the main rules of
-  table~\ref{tab:proc_rules2} are left unrestricted. A single-sweep
+  table~\ref{tab:proc_rules2} are left unrestricted (apart from fixing
+  \Constrain{} to the leftmost equality constraint). A single-sweep
   restriction on the main rules does not carry over: \Contextb{1} may
   insert a rule anywhere in the system, and \Discard{} removes environment
   rules, so a main-rule instance cannot in general be delayed until a
   frontier passes its last ingredient. Restarting $P = \var_2(\calC(\Sigma'))$
   after each main step keeps the state small and requires no bookkeeping
   across phase boundaries.
+\end{rem}
+
+\begin{rem}
+  Several search-space prunings preserve soundness and completeness without
+  altering the specification of standard derivations:
+  \begin{itemize}
+  \item \emph{Early consistency pruning.} Because $\calR$ is confluent, any
+    solution $\theta,\lambda \models \Sigma$ satisfies every normality
+    condition in~$\calN$, every difference constraint in~$\calC$, and every
+    equality constraint in~$\calC$ modulo~$E$. A violation of normality, an
+    $E$-convertible disequality $u \cneqE v$, or an equality contradiction
+    (incompatible constructor root symbols, non-convertible closed terms,
+    two incompatible terms equated to the same variable, or a variable
+    equated to a term $E$-convertible to the other side of a difference
+    constraint) rules out all solutions of~$\Sigma$ and of all its
+    \Discard{} successors, so the branch may be pruned before expanding
+    \Discard{} or any main rule.
+  \item \emph{Leftmost equality in \Constrain{}.} In case~2 of
+    lemma~\ref{lem:comp_prio}, every first-order term of~$\Sigma$ is
+    $\calR$-reduced under~$\lambda$, so lemma~\ref{lem:comp_constrain}
+    applies to every equality constraint of~$\Sigma$ and in particular to
+    the leftmost one. Restricting \Constrain{} to the leftmost equality
+    eliminates permutations among multiple equality constraints.
+  \item \emph{Cross-branch memoisation.} For satisfiability, once every
+    \Discard{} successor of a phase has been proved unsatisfiable, each
+    system~$\Delta$ in that \Discard{} closure may be cached: any later
+    branch reaching a system~$\Sigma'$ subsumed by a cached system
+    ($\Delta \geq \Sigma'$) is pruned immediately, since by
+    proposition~\ref{prop:syst_equiv_sub} (as in lemma~\ref{lem:comp_std})
+    any derivation from~$\Sigma'$ to a resolved system would replay from
+    $\Delta$. For static equivalence, where every resolved leaf must be
+    tested together with the pending equations accumulated at pruned
+    phases, memoising pairs $(\Sigma, P_{\mathrm{eq}})$ whose leaf subtree
+    or \Discard{} subtree has already passed the inclusion test avoids
+    re-exploring identical states reached through different \Discard{} or
+    main-rule interleavings.
+  \end{itemize}
 \end{rem}
 
 \subsubsection{Termination of the priority rules}
@@ -6340,7 +6388,8 @@ conclude the completeness proof proper.
   \medskip \case{2.} Suppose $\tfun(\lambda,\Sigma)=\emptyset$,
   \emph{i.e.} all the first-order terms of the system are in
   normal form. As $\Sigma$ is pre-resolved and satisfiable, but
-  not resolved, there is an equation $t_1 \ceqE t_2$ in $\calC$.
+  not resolved, there is an equation in $\calC$; we take the leftmost
+  equality constraint $t_1 \ceqE t_2$ in $\Sigma$.
  
   Since $t_1\lambda$ and $t_2\lambda$ are $\calR$-reduced,
   lemma~\ref{lem:comp_constrain} applies to give $\lambda_1$ and

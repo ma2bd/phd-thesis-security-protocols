@@ -1333,7 +1333,7 @@ variable {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {�
 
 /-- The records `σ` keeps for the unifier `μ` on its support `xs`. -/
 def xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) : XSystem S α ι :=
-  xs.map fun p => XItem.solFo p.2 (fun _ => μ p.1 p.2)
+  xs.map fun p => let t := μ p.1 p.2; XItem.solFo p.2 (fun _ => t)
 
 @[simp] theorem xPars_xRecordsFo : xPars (xRecordsFo (ι := ι) xs μ) = ∅ :=
   xPars_eq_empty fun it hit => by

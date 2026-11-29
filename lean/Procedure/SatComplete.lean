@@ -1354,7 +1354,8 @@ structure XSatSpec (E R : Rules S α)
     ¬ XDiscardStep Θ Δ → MCov Θ Δ → PRun Δ (xDedVars Δ) Λ₁ → XPreResolved Λ₁ →
     XDiscardStar Λ₁ Λ → Std Θ Λ
   covConstrain : ∀ {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {w₁ w₂ : Val S α ι υ}
-    {μ : Subst S α α} {zs : List (Sigma α)}, QP w₁ w₂ μ zs →
+    {μ : Subst S α α} {zs : List (Sigma α)},
+    (∀ jt ∈ Γ₁, ¬ XItem.IsEq jt) → QP w₁ w₂ μ zs →
     (∀ i : ι, Mgu μ [(⟨υ, w₁ i, w₂ i⟩ : Rule S α)]) →
     (∀ p : Sigma α, p ∉ zs → μ p.1 p.2 = Term.var p.2) →
     (∀ p ∈ zs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ zs) →
@@ -1444,7 +1445,7 @@ theorem exists_satPhase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : 
   have hopen : XOpen E R Γ := xOpen_of_satBy hpre.pre hsat hnotres
   by_cases hz : tMulti R lv Γ = 0
   · -- **Case 1**: every term is normal, so `Constrain` fires and strictly lowers `cCount`
-    obtain ⟨Γ₁, Γ₂, υ, u, v, rfl, hnu, heq⟩ :=
+    obtain ⟨Γ₁, Γ₂, υ, u, v, rfl, hnoEq, hnu, heq⟩ :=
       exists_eq_isubst_of_not_resolved hER hconf hsat hpre.pre hnotres hz
     obtain ⟨μ, xs, hQ, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
       (hspec.preSweep lv).unifier heq
@@ -1476,7 +1477,8 @@ theorem exists_satPhase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : 
         exact absurd (add_eq_zero.mp h0.symm).2 hZ
     refine ⟨Λ, rc₂, lv, .phase (.refl _) hpre.pre hstep hrun hpre₁ hdisc,
       hspec.stdPhase hopen hstep hndisc
-        (hspec.covConstrain hQ hmgu hsupp himg hfresh' (fun p hp q hq => (hμimg p hp q hq).2) hfo)
+        (hspec.covConstrain hnoEq hQ hmgu hsupp himg hfresh'
+          (fun p hp q hq => (hμimg p hp q hq).2) hfo)
         hrunc hpre₁ hdisc,
       hinv₂, htot₂, hres, hrc₂, hsat₂, Or.inr ⟨by simp only [satMeasOf, htΛ, hz], ?_⟩⟩
     change cCount Λ < cCount (Γ₁ ++ XItem.eq u v :: Γ₂)

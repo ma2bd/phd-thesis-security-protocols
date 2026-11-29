@@ -906,6 +906,113 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XS
 
 end PhaseDrop
 
+/-! ## Global unsatisfiability subsumption cache -/
+
+section Cache
+
+/-- Structural signature of one item (invariant under variable renaming, using only constructors
+and term sizes). -/
+def itemSig [Inhabited ι] : XItem S α ι → Nat
+  | .pub _ => 1
+  | .ded _ t => 3 + 7 * (t default).size
+  | .eq u v => 5 + 11 * (u default).size + 13 * (v default).size
+  | .neq u v => 7 + 17 * (u default).size + 19 * (v default).size
+  | .know M t => 11 + 23 * M.size + 29 * (t default).size
+  | .eqn Zs M N => 13 + 31 * Zs.length + 37 * M.size + 41 * N.size
+  | .norm t => 17 + 43 * (t default).size
+  | .solFo _ t => 19 + 47 * (t default).size
+  | .solSo _ M => 23 + 53 * M.size
+
+/-- Structural signature of a system for hash bucketing. -/
+def sysSig [Inhabited ι] (Γ : XSystem S α ι) : Nat :=
+  Γ.foldl (fun h it => h * 131 + itemSig it) 0
+
+/-- Hash-bucketed cache of systems already proved unsatisfiable, keyed by non-slack signature. -/
+structure UnsatCache (S : Signature) (α : S.Srt → Type) (ι : Type) where
+  buckets : Array (List (XSystem S α ι)) := Array.replicate 256 []
+
+namespace UnsatCache
+
+def empty : UnsatCache S α ι := ⟨Array.replicate 256 []⟩
+
+def Mem (c : UnsatCache S α ι) (Δ : XSystem S α ι) : Prop :=
+  ∃ (i : Nat) (hi : i < c.buckets.size), Δ ∈ c.buckets[i]
+
+def bucketOf [Inhabited ι] (c : UnsatCache S α ι) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  let n := c.buckets.size
+  if h : 0 < n then c.buckets[sysSig (xDropSlack Γ) % n]'(Nat.mod_lt _ h) else []
+
+theorem mem_of_mem_bucketOf [Inhabited ι] {c : UnsatCache S α ι} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ c.bucketOf Γ) : c.Mem Δ := by
+  unfold bucketOf at h
+  dsimp only at h
+  split at h
+  · rename_i hpos
+    exact ⟨sysSig (xDropSlack Γ) % c.buckets.size, Nat.mod_lt _ hpos, h⟩
+  · exact absurd h List.not_mem_nil
+
+def contains [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+    (c : UnsatCache S α ι) (Γ : XSystem S α ι) : Bool :=
+  (c.bucketOf Γ).any fun Δ => subsumesTest Δ Γ
+
+theorem exists_subsumes_of_contains [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    [Inhabited ι] [Subsingleton ι] {c : UnsatCache S α ι} {Γ : XSystem S α ι}
+    (h : c.contains Γ = true) : ∃ Δ, c.Mem Δ ∧ XSubsumes Δ Γ := by
+  obtain ⟨Δ, hΔ, hsub⟩ := List.any_eq_true.mp h
+  exact ⟨Δ, mem_of_mem_bucketOf hΔ, xSubsumes_of_subsumesTest hsub⟩
+
+def insertOne [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+    (c : UnsatCache S α ι) (z : XSystem S α ι) : UnsatCache S α ι :=
+  let n := c.buckets.size
+  if h : 0 < n then
+    let idx := sysSig (xDropSlack z) % n
+    let b := c.buckets[idx]'(Nat.mod_lt _ h)
+    if b.any (fun Δ => subsumesTest Δ z) then c
+    else ⟨c.buckets.set idx (z :: b) (Nat.mod_lt _ h)⟩
+  else c
+
+theorem mem_insertOne [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+    {c : UnsatCache S α ι} {z Δ : XSystem S α ι} (h : (c.insertOne z).Mem Δ) :
+    c.Mem Δ ∨ Δ = z := by
+  unfold insertOne at h
+  dsimp only at h
+  split at h
+  · rename_i hpos
+    split at h
+    · exact Or.inl h
+    · obtain ⟨i, hlt, hi⟩ := h
+      simp only [Array.getElem_set] at hi
+      split at hi
+      · rcases List.mem_cons.mp hi with rfl | hmem
+        · exact Or.inr rfl
+        · exact Or.inl ⟨sysSig (xDropSlack z) % c.buckets.size, Nat.mod_lt _ hpos, hmem⟩
+      · exact Or.inl ⟨i, by simpa using hlt, hi⟩
+  · exact Or.inl h
+
+def insertAll [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+    (L : List (XSystem S α ι)) (c : UnsatCache S α ι) : UnsatCache S α ι :=
+  L.foldl insertOne c
+
+theorem mem_insertAll [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] :
+    ∀ (L : List (XSystem S α ι)) {c : UnsatCache S α ι} {Δ : XSystem S α ι},
+      (insertAll L c).Mem Δ → c.Mem Δ ∨ Δ ∈ L
+  | [], _, _, h => Or.inl h
+  | z :: zs, c, Δ, h => by
+    rcases mem_insertAll zs h with h1 | h2
+    · rcases mem_insertOne h1 with hc | rfl
+      · exact Or.inl hc
+      · exact Or.inr (List.mem_cons_self ..)
+    · exact Or.inr (List.mem_cons_of_mem _ h2)
+
+theorem not_mem_empty (Δ : XSystem S α ι) : ¬ (empty : UnsatCache S α ι).Mem Δ := by
+  rintro ⟨i, hlt, hi⟩
+  simp only [empty, Array.getElem_replicate] at hi
+  exact List.not_mem_nil hi
+
+end UnsatCache
+
+end Cache
+
 /-! ## The search -/
 
 section Search
@@ -954,16 +1061,34 @@ def Ver.joinThen {Γ : XSystem S α ι} (a : Ver E R₀ hsubE Γ) (b : Unit → 
     Ver E R₀ hsubE Γ :=
   if a.1.isFound then a else a.join (b ())
 
+/-- **State-threading lazy join**: threads the `UnsatCache` across branches when the first side
+returns `unsat`. -/
+def Ver.joinThenS {Γ : XSystem S α ι} (a : Ver E R₀ hsubE Γ × UnsatCache S α ι)
+    (b : UnsatCache S α ι → Ver E R₀ hsubE Γ × UnsatCache S α ι) :
+    Ver E R₀ hsubE Γ × UnsatCache S α ι :=
+  if a.1.1.isFound then a
+  else
+    let r := b a.2
+    (a.1.join r.1, r.2)
+
 /-- **The verdicts of a list, joined in order and stopping at the first that exhibits a system**:
-each is computed from the element and its membership, and only an exhausted list is `unsat`. The
-search folds this over every list it explores, so a satisfiable system costs the derivations up to
-the first found and an unsatisfiable one the whole space. -/
+each is computed from the element and its membership, and only an exhausted list is `unsat`. -/
 def Ver.joinOver {Γ : XSystem S α ι} {β : Type} :
     (L : List β) → ({x // x ∈ L} → Ver E R₀ hsubE Γ) → Ver E R₀ hsubE Γ
   | [], _ => ⟨.unsat, fun _ h => nomatch h⟩
   | x :: xs, f =>
     Ver.joinThen (f ⟨x, List.mem_cons_self ..⟩)
       fun _ => Ver.joinOver xs fun y => f ⟨y.1, List.mem_cons_of_mem x y.2⟩
+
+/-- **State-threading lazy join over a list**, propagating the `UnsatCache` across siblings. -/
+def Ver.joinOverS {Γ : XSystem S α ι} {β : Type} :
+    (L : List β) → UnsatCache S α ι →
+    ({x // x ∈ L} → UnsatCache S α ι → Ver E R₀ hsubE Γ × UnsatCache S α ι) →
+    Ver E R₀ hsubE Γ × UnsatCache S α ι
+  | [], seen, _ => (⟨.unsat, fun _ h => nomatch h⟩, seen)
+  | x :: xs, seen, f =>
+    Ver.joinThenS (f ⟨x, List.mem_cons_self ..⟩ seen) fun seen' =>
+      Ver.joinOverS xs seen' fun y s => f ⟨y.1, List.mem_cons_of_mem x y.2⟩ s
 
 /-- A verdict claiming nothing. -/
 def Ver.silent {Γ : XSystem S α ι} (v : Verdict S α ι) (h : ∀ Λ, v ≠ .found Λ) :
@@ -984,95 +1109,104 @@ def Ver.ofPhase {Γ Δ' : XSystem S α ι} (hok : XSysOk Γ)
 variable {F : Set (Sigma α)}
 
 /-- **The recursion a phase continues with**: the search at a system the measure is smaller at,
-with the invariants. -/
+with the invariants and the `UnsatCache`. -/
 abbrev Rec (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
     (Γ : XSystem S α ι) : Type :=
   ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default → Ver E R₀ hsubE Δ'
+    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default →
+    UnsatCache S α ι → Ver E R₀ hsubE Δ' × UnsatCache S α ι
 
 /-- **One phase of the two non-rule-adding rules needed for satisfiability** (`Constrain` and
 `Narrowing`, omitting `Relate` and `Context-2` per `Procedure/SatComplete.lean`): pending-set
 pre-resolution to saturation, the stopping condition tested at the pre-resolved system, `Discard`
-to any length, and recursion at every system reached. -/
+to any length, and recursion at every system reached — recording exhausted `Discard` closures into
+the `UnsatCache`. -/
 def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
-  Ver.joinOver (mainStepsSat R₀ Γ) fun x =>
-    Ver.joinOver (pendSat x.1) fun y =>
-      if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
-      else Ver.joinOver (discardAll y.1) fun z =>
-        have h₄ : x.1 ∈ mainSteps₄ R₀ Γ := mem_mainSteps₄_of_mainStepsSat x.2
-        have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ h₄
-        have hinv : SearchInv R₀ F z.1 := hΓ.phase D hΘ y.2 z.2
-        have hlt : measT D.R D.Z D.Cst z.1 default < measT D.R D.Z D.Cst Γ default :=
-          measT_lt_of_mainSteps₄ D hΓ h₄ (xKnowSize_le_of_mem_mainSteps₄ h₄) y.2 z.2
-            (Bool.eq_false_iff.mpr hsub)
-        Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ h₄ y.2 z.2)
-          (rec z.1 hinv hlt)
+    (rec : Rec D E hsubE Γ) (seen : UnsatCache S α ι) :
+    Ver E R₀ hsubE Γ × UnsatCache S α ι :=
+  Ver.joinOverS (mainStepsSat R₀ Γ) seen fun x seen₁ =>
+    Ver.joinOverS (pendSat x.1) seen₁ fun y seen₂ =>
+      if hsub : subsumesTest Γ y.1 = true then
+        (Ver.silent .unsat (fun _ h => nomatch h), seen₂)
+      else
+        let r := Ver.joinOverS (discardAll y.1) seen₂ fun z seen₃ =>
+          have h₄ : x.1 ∈ mainSteps₄ R₀ Γ := mem_mainSteps₄_of_mainStepsSat x.2
+          have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ h₄
+          have hinv : SearchInv R₀ F z.1 := hΓ.phase D hΘ y.2 z.2
+          have hlt : measT D.R D.Z D.Cst z.1 default < measT D.R D.Z D.Cst Γ default :=
+            measT_lt_of_mainSteps₄ D hΓ h₄ (xKnowSize_le_of_mem_mainSteps₄ h₄) y.2 z.2
+              (Bool.eq_false_iff.mpr hsub)
+          let r' := rec z.1 hinv hlt seen₃
+          (Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ h₄ y.2 z.2) r'.1, r'.2)
+        if r.1.1.isFound then r
+        else (r.1, UnsatCache.insertAll (discardAll y.1) r.2)
 
-/-- **One end of a `Context-1` phase's `Discard` run respecting clause (3)**: the recursion at the
-system reached, the measure having dropped (`measT_lt_of_context₁Data`) — either because one of the
-first three components dropped, or because none did and the clause's rule at the cut, which the run
-discarded first, left a system the source does not subsume, the phase having passed `policyPrune`.
-That the clause then names a rule at the cut is `policyCut_eq_some_of_context₁Data`; the search no
-longer has a case to answer `stuck` at. -/
+/-- **One end of a `Context-1` phase's `Discard` run respecting clause (3)**. -/
 def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (rec : Rec D E hsubE Γ)
     (x : {x // x ∈ stepContext₁Data R₀ Γ}) (y : {y // y ∈ pendSat x.1.2.2})
     (hsub : subsumesTest Γ y.1 = false) (hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = false)
-    (z : {z // z ∈ policyAll (xFrameList x.1.1).length y.1}) : Ver E R₀ hsubE Γ :=
-  Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_context₁Data D hΓ x.2 y.2 z.2)
-    (rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2
-        (mem_discardAll_of_policyAll z.2))
-      (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub hpol))
+    (z : {z // z ∈ policyAll (xFrameList x.1.1).length y.1}) (seen : UnsatCache S α ι) :
+    Ver E R₀ hsubE Γ × UnsatCache S α ι :=
+  let r' := rec z.1 (hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data x.2)) y.2
+      (mem_discardAll_of_policyAll z.2))
+    (measT_lt_of_context₁Data D hΓ x.2 y.2 z.2 hsub hpol) seen
+  (Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_context₁Data D hΓ x.2 y.2 z.2) r'.1, r'.2)
 
 /-- **One `Context-1` phase**: the pre-resolution rules to saturation, the stopping condition
 tested at the pre-resolved system, clause (3)'s pruning at the cut (`policyPrune`), and every end
-of a `Discard` run respecting the clause from there (`policyAll`, `ctx₁End`). -/
+of a `Discard` run respecting the clause from there (`policyAll`, `ctx₁End`) — recording exhausted
+closures into the `UnsatCache`. -/
 def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
-  Ver.joinOver (stepContext₁Data R₀ Γ) fun x =>
-    Ver.joinOver (pendSat x.1.2.2) fun y =>
-      if hsub : subsumesTest Γ y.1 = true then Ver.silent .unsat fun _ h => nomatch h
+    (rec : Rec D E hsubE Γ) (seen : UnsatCache S α ι) :
+    Ver E R₀ hsubE Γ × UnsatCache S α ι :=
+  Ver.joinOverS (stepContext₁Data R₀ Γ) seen fun x seen₁ =>
+    Ver.joinOverS (pendSat x.1.2.2) seen₁ fun y seen₂ =>
+      if hsub : subsumesTest Γ y.1 = true then
+        (Ver.silent .unsat (fun _ h => nomatch h), seen₂)
       else if hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = true then
-        Ver.silent .unsat fun _ h => nomatch h
-      else Ver.joinOver (policyAll (xFrameList x.1.1).length y.1)
-        (ctx₁End D Γ hΓ rec x y (Bool.eq_false_iff.mpr hsub) (Bool.eq_false_iff.mpr hpol))
+        (Ver.silent .unsat (fun _ h => nomatch h), seen₂)
+      else
+        let r := Ver.joinOverS (policyAll (xFrameList x.1.1).length y.1) seen₂
+          (ctx₁End D Γ hΓ rec x y (Bool.eq_false_iff.mpr hsub) (Bool.eq_false_iff.mpr hpol))
+        if r.1.1.isFound then r
+        else (r.1, UnsatCache.insertAll (policyAll (xFrameList x.1.1).length y.1) r.2)
 
 /-- **The search from a pre-resolved system**, by well-founded recursion on §4.5's measure read at
-the data `D`: the resolvedness test, and if it fails one phase of each enumerated main step — the
-four rules that add no environment rule, then `Context-1` — the recursion continuing at every
-system a phase ends at, where the measure is smaller. -/
+the data `D`: the resolvedness test, early dead-branch tests, global `UnsatCache` subsumption check,
+and otherwise `Constrain`/`Narrowing` followed by `Context-1`. -/
 def decideFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) : Ver E R₀ hsubE Γ :=
+    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (seen : UnsatCache S α ι) :
+    Ver E R₀ hsubE Γ × UnsatCache S α ι :=
   if hres : resolvedTest E R₀ hsubE Γ = true then
-    ⟨.found Γ, fun Λ h => by
+    (⟨.found Γ, fun Λ h => by
       cases h
-      exact ⟨⟨Γ, .refl Γ, .refl Γ⟩, hres⟩⟩
-  else if !(normTest R₀ Γ && neqTest E hsubE Γ) then
-    Ver.silent .unsat fun _ h => nomatch h
+      exact ⟨⟨Γ, .refl Γ, .refl Γ⟩, hres⟩⟩, seen)
+  else if !(normTest R₀ Γ && neqTest E hsubE Γ && eqTest E hsubE Γ) then
+    (Ver.silent .unsat (fun _ h => nomatch h), seen)
+  else if seen.contains Γ then
+    (Ver.silent .unsat (fun _ h => nomatch h), seen)
   else
-    Ver.joinThen (phaseFour D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ')
-      fun _ => phaseCtx₁ D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ'
+    Ver.joinThenS (phaseFour D Γ hΓ (fun Δ' hΔ' _ s => decideFrom D E hsubE Δ' hΔ' s) seen)
+      fun seen' => phaseCtx₁ D Γ hΓ (fun Δ' hΔ' _ s => decideFrom D E hsubE Δ' hΔ' s) seen'
 termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
 /-- **The decision**, from a system the opening `Discard` run starts at: every system that run can
-end at is searched from. The start is pre-resolved, totally stratified and satisfies the
-parameter-free invariant — as every encoded input is (`xPreResolved_ofCSystemW`,
-`xTotStratSys_ofCSystemW`, `xParFreePub_ofCSystemW`). -/
+end at is searched from, sharing the `UnsatCache` across roots. -/
 def decideSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
     (Γ₀ : XSystem S α ι)
     (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) : Verdict S α ι :=
-  (Ver.joinOver (discardAll Γ₀) fun x =>
+  (Ver.joinOverS (discardAll Γ₀) UnsatCache.empty fun x seen =>
     have hinv : SearchInv R₀ F x.1 := ⟨hok.discardStar (discardAll_sound x.2),
       xPreResolved_of_discardStar (discardAll_sound x.2) hpre, discardAll_avoids x.2 hav,
       xTotStratSys_of_discardStar hok.wf (discardAll_sound x.2) htot,
       hpf.discardStar (discardAll_sound x.2)⟩
-    have v : Ver E R₀ hsubE x.1 := decideFrom D E hsubE x.1 hinv
-    (⟨v.1, fun Λ h =>
-      let ⟨⟨Δ₀, hd, hrun⟩, htest⟩ := v.2 Λ h
+    let r := decideFrom D E hsubE x.1 hinv seen
+    ((⟨r.1.1, fun Λ h =>
+      let ⟨⟨Δ₀, hd, hrun⟩, htest⟩ := r.1.2 Λ h
       ⟨⟨Δ₀, (discardAll_sound x.2).trans hd, hrun⟩, htest⟩⟩ :
-        Ver E R₀ hsubE Γ₀) : Ver E R₀ hsubE Γ₀).1
+        Ver E R₀ hsubE Γ₀), r.2)).1.1
 
 /-- **Soundness**: a system the decision exhibits is reached from the start by a standard
 derivation — read as §4.6's count reads it, so that the size bound applies to it — and passes the
@@ -1081,7 +1215,7 @@ theorem decideSys_foundT (D : TermData R₀ F) (E : RuleList S α) {hsubE : Subt
     {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
     (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .found Λ) : GoodT E R₀ hsubE Γ₀ Λ :=
-  (Ver.joinOver _ _).2 Λ h
+  (Ver.joinOverS _ _ _).1.2 Λ h
 
 /-- **And the weaker claim with it**, which is what the tool's soundness reads. -/
 theorem decideSys_found (D : TermData R₀ F) (E : RuleList S α) {hsubE : SubtermProperty E.toRules}

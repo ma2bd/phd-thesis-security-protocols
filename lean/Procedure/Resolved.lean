@@ -948,6 +948,12 @@ structure XOpen (E R : Rules S α) (Γ : XSystem S α ι) : Prop where
   neq : ∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.neq u v ∈ Γ → Val.Neqv E u v
   /-- Every value it marks normal is in `R`-normal form. -/
   norm : ∀ {τ : S.Srt} {t : Val S α ι τ}, XItem.norm t ∈ Γ → ∀ i, Normal R (t i)
+  /-- There exists a first-order assignment satisfying every equality and disequality in `E`. -/
+  eqSat : ∃ lv : ∀ τ : S.Srt, α τ → Val S α ι τ,
+    (∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.eq u v ∈ Γ →
+      Val.Eqv E (Val.isubst lv u) (Val.isubst lv v)) ∧
+    (∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.neq u v ∈ Γ →
+      Val.Neqv E (Val.isubst lv u) (Val.isubst lv v))
   /-- And it is not resolved. -/
   notRes : ¬ XResolved E R Γ
 
@@ -962,7 +968,11 @@ theorem xOpen_of_satBy {E R : Rules S α} {Γ : XSystem S α ι} (hpre : XPreRes
    fun hit i => by
     obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit
     have hok : ∀ i, Normal R ((Val.isubst lv _) i) := hsat.ok_of_eq hdec
-    exact normal_of_isubst hok i, hnot⟩
+    exact normal_of_isubst hok i,
+   ⟨lv,
+    fun hit => by obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit; exact hsat.ok_of_eq hdec,
+    fun hit => by obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit; exact hsat.ok_of_eq hdec⟩,
+   hnot⟩
 
 end Open
 
@@ -971,14 +981,35 @@ section NotResolved
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **A satisfied pre-resolved system that is not resolved has an equality constraint.** Of
+omit [Kinds S] [DecidableEq (Sigma α)] in
+/-- A system containing an equality constraint splits at its **leftmost** one. -/
+theorem exists_first_eq_of_mem : ∀ {Γ : XSystem S α ι}, (∃ it ∈ Γ, XItem.IsEq it) →
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ),
+      Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧ ∀ jt ∈ Γ₁, ¬ XItem.IsEq jt
+  | [], ⟨_, h, _⟩ => absurd h List.not_mem_nil
+  | it :: rest, ⟨jt, hjt, hjeq⟩ => by
+    cases it with
+    | eq u v => exact ⟨[], rest, _, u, v, rfl, fun _ h => absurd h List.not_mem_nil⟩
+    | _ =>
+      have hrest : ∃ kt ∈ rest, XItem.IsEq kt := by
+        rcases List.mem_cons.mp hjt with rfl | hmem
+        · exact absurd hjeq (by simp [XItem.IsEq])
+        · exact ⟨jt, hmem, hjeq⟩
+      obtain ⟨Γ₁, Γ₂, τ, u, v, rfl, hno⟩ := exists_first_eq_of_mem hrest
+      refine ⟨_ :: Γ₁, Γ₂, τ, u, v, rfl, fun kt hkt => ?_⟩
+      rcases List.mem_cons.mp hkt with rfl | hkt
+      · simp [XItem.IsEq]
+      · exact hno kt hkt
+
+/-- **A satisfied pre-resolved system that is not resolved has a leftmost equality constraint.** Of
 `def:syst_particuliers`'s three further conditions, two are met by the items themselves as soon as
 the assignment meets them — conversion and reduction are both stable under substitution — so what a
 solution leaves open is exactly `𝒞`'s equations. This is the entry point of `lem:comp_prio`'s second
 case, where `Constrain` is the rule that runs. -/
 theorem exists_eq_of_not_resolved {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
     (hsat : XSatBy E R false rc lv Γ) (hres : ¬ XResolved E R Γ) :
-    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ), Γ = Γ₁ ++ XItem.eq u v :: Γ₂ := by
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ),
+      Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧ ∀ jt ∈ Γ₁, ¬ XItem.IsEq jt := by
   have hc : ∃ it ∈ Γ, XItem.IsEq it := by
     by_contra hc
     refine hres ⟨hpre, fun it hit h => hc ⟨it, hit, h⟩, ?_, ?_⟩
@@ -988,11 +1019,7 @@ theorem exists_eq_of_not_resolved {Γ : XSystem S α ι} (hpre : XPreResolved Γ
     · intro τ t hmem
       obtain ⟨Θ, Θ', hsplit⟩ := List.append_of_mem hmem
       exact normal_of_isubst (hsat.ok_of_eq hsplit)
-  obtain ⟨it, hit, heq⟩ := hc
-  obtain ⟨Γ₁, Γ₂, hsplit⟩ := List.append_of_mem hit
-  cases it with
-  | eq u v => exact ⟨Γ₁, Γ₂, _, u, v, hsplit⟩
-  | _ => exact heq.elim
+  exact exists_first_eq_of_mem hc
 
 end NotResolved
 

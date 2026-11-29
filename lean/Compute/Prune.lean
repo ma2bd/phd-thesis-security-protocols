@@ -764,32 +764,26 @@ theorem exists_of_mem_stepRelate [Fresh S α] [DecidableEq (Sigma α)] [Fintype 
 /-- **A `Constrain` step the enumerator lists**: the equation's position, the unifier's answer and
 the three tests. -/
 theorem exists_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι]
-    {Δ Θ : XSystem S α ι} (h : Θ ∈ stepConstrain Δ) :
+    [Subsingleton ι] {Δ Θ : XSystem S α ι} (h : Θ ∈ stepConstrain Δ) :
     ∃ (Δ₁ Δ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ) (σ : Assoc S α),
-      Δ = Δ₁ ++ XItem.eq u v :: Δ₂ ∧ unify (eqnOf u v) [] = .success σ ∧
+      Δ = Δ₁ ++ XItem.eq u v :: Δ₂ ∧ (∀ jt ∈ Δ₁, ¬ XItem.IsEq jt) ∧
+      unify (eqnOf u v) [] = .success σ ∧
       (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Δ₁ ++ XItem.eq u v :: Δ₂)) ∧
       (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
         q ∉ xSolvedFinset (Δ₁ ++ XItem.eq u v :: Δ₂)) ∧
       (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (Δ₁ ++ Δ₂ ++ [XItem.norm u])) ∧
       Θ = xSubstFo (Assoc.toSubst σ) (Δ₁ ++ Δ₂ ++ [XItem.norm u]) ++
         xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ) := by
-  rw [stepConstrain_eq, List.mem_flatMap] at h
-  obtain ⟨s, hs, h⟩ := h
-  have hΔ : Δ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
-  obtain ⟨Δ₁, it, Δ₂⟩ := s
-  cases it with
-  | eq u v =>
-    change Θ ∈ constrainAt Δ₁ u v Δ₂ at h
-    cases hu : unify (eqnOf u v) [] with
-    | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
-    | success σ =>
-      rw [constrainAt_success hu] at h
-      split at h
-      case isFalse => exact absurd h (by simp)
-      case isTrue htest =>
-        rw [List.mem_singleton] at h
-        exact ⟨Δ₁, Δ₂, _, u, v, σ, hΔ, hu, htest.1, htest.2.1, htest.2.2, h⟩
-  | _ => exact absurd h (by simp)
+  obtain ⟨Δ₁, Δ₂, _, u, v, hΔ, hno, h⟩ := exists_firstEq_of_mem_stepConstrain h
+  cases hu : unify (eqnOf u v) [] with
+  | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [constrainAt_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htest =>
+      rw [List.mem_singleton] at h
+      exact ⟨Δ₁, Δ₂, _, u, v, σ, hΔ, hno, hu, htest.1, htest.2.1, htest.2.2, h⟩
 
 /-- **A `Coalesce` step the enumerator lists**: two constraints on the same value, at distinct
 names. -/
@@ -876,7 +870,7 @@ theorem exists_of_mem_stepImitate [DecidableEq (Sigma α)] [Kinds S]
 answer and the six tests. -/
 theorem exists_of_mem_stepProject [DecidableEq (Sigma α)] [Kinds S]
     [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [Inhabited ι] [Fintype ι]
-    [DecidableEq S.Srt] {Δ Θ : XSystem S α ι} (h : Θ ∈ stepProject Δ) :
+    [DecidableEq S.Srt] [Subsingleton ι] {Δ Θ : XSystem S α ι} (h : Θ ∈ stepProject Δ) :
     ∃ (Δ₁ Δ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (tX : Val S α ι τ) (M : Term S α τ)
       (t : Val S α ι τ) (σ : Assoc S α),
       Δ = Δ₁ ++ XItem.ded X tX :: Δ₂ ∧ XItem.know M t ∈ Δ ∧ isApp (tX default) = true ∧
@@ -1042,12 +1036,19 @@ freshness conditions, read at the poorer system through the finite twins. -/
 theorem stepConstrain_subN_sat [Subsingleton ι] {R₀ : RuleList S α}
     {Γ Δ Θ : XSystem S α ι} (h : XSubN Γ Δ) (hΘ : Θ ∈ stepConstrain Δ) :
     ∃ Θ' : XSystem S α ι, MainCoveredSat R₀ Γ Θ' ∧ XSubN Θ' Θ ∧ XEqnTrack Γ Δ Θ' Θ := by
-  obtain ⟨Δ₁, Δ₂, τ, u, v, σ, rfl, hu, hintro, himgsol, hfosol, rfl⟩ :=
+  obtain ⟨Δ₁, Δ₂, τ, u, v, σ, rfl, hno, hu, hintro, himgsol, hfosol, rfl⟩ :=
     exists_of_mem_stepConstrain hΘ
   obtain ⟨A, B, rfl, hA, hB, hsub⟩ := h.split_cons rfl rfl
+  have hnoA : ∀ jt ∈ A, ¬ XItem.IsEq jt := fun jt hjt hiseq => by
+    have hns : jt.isSlack = false := by cases jt <;> simp_all [XItem.isSlack, XItem.IsEq]
+    have hmem : jt ∈ xDropSlack Δ₁ := by
+      rw [← hA, xDropSlack, List.mem_filter]
+      exact ⟨hjt, by simp [hns]⟩
+    rw [xDropSlack, List.mem_filter] at hmem
+    exact hno jt hmem.1 hiseq
   have hsub' : XSubN (A ++ B ++ [XItem.norm u]) (Δ₁ ++ Δ₂ ++ [XItem.norm u]) :=
     hsub.append_right _
-  refine ⟨_, mainCoveredSat_constrain hu (unify_spec hu).1
+  refine ⟨_, mainCoveredSat_constrain hnoA hu (unify_spec hu).1
     (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp)
     (fun p hp q hq => unify_img_not_mem_dom hu hp hq) ?_ ?_ ?_,
     XSubN.of_map_append (XItem.isSlack_substFo _) hsub'.1 hsub'.2,
@@ -2434,6 +2435,52 @@ theorem Ver.joinOver_ne_unsat_of_mem {Γ : XSystem S α ι} {β : Type} :
     · exact Ver.joinOver_ne_unsat_of_mem (f := fun y' => f ⟨y'.1, List.mem_cons_of_mem y y'.2⟩)
         hx' hne h₂
 
+/-- **State-threading lazy join**: preserves any cache invariant, and returns `unsat` only when
+both sides do. -/
+theorem Ver.joinThenS_inv {Γ : XSystem S α ι} {P : UnsatCache S α ι → Prop}
+    {a : Ver E R₀ hsubE Γ × UnsatCache S α ι}
+    {b : UnsatCache S α ι → Ver E R₀ hsubE Γ × UnsatCache S α ι}
+    (ha : P a.2) (hb : ∀ s, P s → P (b s).2) : P (Ver.joinThenS a b).2 := by
+  unfold Ver.joinThenS
+  split
+  · exact ha
+  · exact hb a.2 ha
+
+theorem Ver.joinThenS_eq_unsat {Γ : XSystem S α ι} {a : Ver E R₀ hsubE Γ × UnsatCache S α ι}
+    {b : UnsatCache S α ι → Ver E R₀ hsubE Γ × UnsatCache S α ι}
+    (h : (Ver.joinThenS a b).1.1 = .unsat) :
+    a.1.1 = .unsat ∧ (b a.2).1.1 = .unsat := by
+  unfold Ver.joinThenS at h
+  split at h
+  case isTrue hf =>
+    rw [h] at hf
+    exact absurd hf (by simp [Verdict.isFound])
+  case isFalse => exact Verdict.join_eq_unsat h
+
+/-- **State-threading list join**: preserves any cache invariant across all siblings, and if it
+returns `unsat` then every member returned `unsat` under a valid cache. -/
+theorem Ver.joinOverS_inv {Γ : XSystem S α ι} {β : Type} {P : UnsatCache S α ι → Prop} :
+    ∀ {L : List β} {seen : UnsatCache S α ι}
+      {f : {x // x ∈ L} → UnsatCache S α ι → Ver E R₀ hsubE Γ × UnsatCache S α ι},
+      P seen → (∀ x s, P s → P (f x s).2) → P (Ver.joinOverS L seen f).2
+  | [], _, _, hseen, _ => hseen
+  | y :: _, seen, _, hseen, hf =>
+    Ver.joinThenS_inv (hf ⟨y, List.mem_cons_self ..⟩ seen hseen) fun _ hs =>
+      Ver.joinOverS_inv hs fun z s' hs' => hf ⟨z.1, List.mem_cons_of_mem y z.2⟩ s' hs'
+
+theorem Ver.joinOverS_eq_unsat {Γ : XSystem S α ι} {β : Type} {P : UnsatCache S α ι → Prop} :
+    ∀ {L : List β} {seen : UnsatCache S α ι}
+      {f : {x // x ∈ L} → UnsatCache S α ι → Ver E R₀ hsubE Γ × UnsatCache S α ι},
+      P seen → (∀ x s, P s → P (f x s).2) → (Ver.joinOverS L seen f).1.1 = .unsat →
+        ∀ (x : β) (hx : x ∈ L), ∃ s : UnsatCache S α ι, P s ∧ (f ⟨x, hx⟩ s).1.1 = .unsat
+  | [], _, _, _, _, _, _, hx => absurd hx List.not_mem_nil
+  | y :: _, seen, _, hseen, hf, hu, x, hx => by
+    obtain ⟨h₁, h₂⟩ := Ver.joinThenS_eq_unsat hu
+    rcases List.mem_cons.mp hx with rfl | hx'
+    · exact ⟨seen, hseen, h₁⟩
+    · exact Ver.joinOverS_eq_unsat (hf ⟨y, List.mem_cons_self ..⟩ seen hseen)
+        (fun z _ hs => hf ⟨z.1, List.mem_cons_of_mem y z.2⟩ _ hs) h₂ x hx'
+
 end VerJoin
 
 section Search
@@ -2443,138 +2490,442 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [∀ τ : S.Srt, Infinite (α τ)] {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
   {F : Set (Sigma α)}
 
-/-- **A phase of `Constrain` or `Narrowing` the search does not prune is not `unsat`** once its
-recursion at some `Discard`-run end is not. -/
-theorem phaseFour_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
-    (rec : Rec D E hsubE Γ) {Θ Δ₁ Γ₂ : XSystem S α ι} (hΘ : Θ ∈ mainStepsSat R₀ Γ)
-    (hΔ₁ : Δ₁ ∈ pendSat Θ) (hsub : subsumesTest Γ Δ₁ = false) (hΓ₂ : Γ₂ ∈ discardAll Δ₁)
-    (hrec : ∀ (hinv : SearchInv R₀ F Γ₂)
-      (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
-      (rec Γ₂ hinv hlt).1 ≠ .unsat) :
-    (phaseFour D Γ hΓ rec).1 ≠ .unsat := by
+/-- **No literal 3-rule satisfiability derivation from `Γ` reaches a resolved system.** -/
+def NoLitSat (E R₀ : RuleList S α) (Γ : XSystem S α ι) : Prop :=
+  ∀ (n : Nat) (Λ : XSystem S α ι), LitSat E R₀ n Γ Λ →
+    ¬ XResolved E.toRules (renClosureInj R₀.toRules) Λ
+
+/-- **A cache invariant**: every cached system satisfies `NoLitSat`. -/
+def CacheOk (E R₀ : RuleList S α) (c : UnsatCache S α ι) : Prop :=
+  ∀ Δ : XSystem S α ι, c.Mem Δ → NoLitSat E R₀ Δ
+
+omit [∀ τ : S.Srt, Infinite (α τ)] in
+theorem cacheOk_empty : CacheOk E R₀ (UnsatCache.empty : UnsatCache S α ι) :=
+  fun Δ h => absurd h (UnsatCache.not_mem_empty Δ)
+
+omit [∀ τ : S.Srt, Infinite (α τ)] in
+theorem noLitSat_of_contains (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    {c : UnsatCache S α ι} (hc : CacheOk E R₀ c) {Γ : XSystem S α ι}
+    (h : c.contains Γ = true) : NoLitSat E R₀ Γ := by
+  obtain ⟨Δ, hΔ, hsub⟩ := UnsatCache.exists_subsumes_of_contains h
+  intro n Λ hlit hres
+  obtain ⟨Λ', hlit', hsubΛ⟩ := LitSat.subsumes hvarsR hlit hsub
+  exact hc Δ hΔ n Λ' hlit' (hsubΛ.resolved hres)
+
+omit [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] in
+private theorem joinOverS_insert_inv {Γ : XSystem S α ι} {P : UnsatCache S α ι → Prop}
+    {L : List (XSystem S α ι)} {seen : UnsatCache S α ι}
+    {f : {z // z ∈ L} → UnsatCache S α ι → Ver E R₀ hsubE Γ × UnsatCache S α ι}
+    (hseen : P seen) (hf : ∀ z s, P s → P (f z s).2)
+    (hins : (∀ z (hz : z ∈ L), ∃ s, P s ∧ (f ⟨z, hz⟩ s).1.1 = .unsat) →
+      ∀ s, P s → P (UnsatCache.insertAll L s)) :
+    P (let r := Ver.joinOverS L seen f
+       if r.1.1.isFound then r else (r.1, UnsatCache.insertAll L r.2)).2 := by
+  dsimp only
+  have hrP : P (Ver.joinOverS L seen f).2 := Ver.joinOverS_inv hseen hf
+  split
+  · exact hrP
+  · rename_i hnf
+    refine hins (fun z hz => Ver.joinOverS_eq_unsat hseen hf ?_ z hz) _ hrP
+    cases hv : (Ver.joinOverS L seen f).1.1 with
+    | unsat => rfl
+    | found Λ => rw [hv] at hnf; exact absurd rfl hnf
+
+theorem phaseFour_eq_unsat_mem (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
+    {P : UnsatCache S α ι → Prop} (rec : Rec D E hsubE Γ)
+    (hrec : ∀ Δ' hΔ' hlt s, P s → P (rec Δ' hΔ' hlt s).2)
+    (hins : ∀ {Θ y : XSystem S α ι}, Θ ∈ mainStepsSat R₀ Γ → y ∈ pendSat Θ →
+      subsumesTest Γ y = false →
+      (∀ z ∈ discardAll y, ∃ s, P s ∧
+        ∀ hinv hlt, (rec z hinv hlt s).1.1 = .unsat) →
+      ∀ s, P s → P (UnsatCache.insertAll (discardAll y) s))
+    {seen : UnsatCache S α ι} (hseen : P seen)
+    (hu : (phaseFour D Γ hΓ rec seen).1.1 = .unsat)
+    {Θ Δ₁ : XSystem S α ι} (hΘ : Θ ∈ mainStepsSat R₀ Γ) (hΔ₁ : Δ₁ ∈ pendSat Θ)
+    (hsub : subsumesTest Γ Δ₁ = false) :
+    ∀ Γ₂ ∈ discardAll Δ₁, ∃ s, P s ∧
+      ∀ hinv hlt, (rec Γ₂ hinv hlt s).1.1 = .unsat := by
+  have hinner : ∀ (x : {x // x ∈ mainStepsSat R₀ Γ}) (y : {y // y ∈ pendSat x.1}) s, P s →
+      P (if hsub : subsumesTest Γ y.1 = true then
+          (Ver.silent (E := E) (R₀ := R₀) (hsubE := hsubE) (Γ := Γ) .unsat
+            (fun _ h => nomatch h), s)
+        else
+          let r := Ver.joinOverS (discardAll y.1) s fun z seen₃ =>
+            have h₄ : x.1 ∈ mainSteps₄ R₀ Γ := mem_mainSteps₄_of_mainStepsSat x.2
+            have hΘ' : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ h₄
+            have hinv : SearchInv R₀ F z.1 := hΓ.phase D hΘ' y.2 z.2
+            have hlt : measT D.R D.Z D.Cst z.1 default < measT D.R D.Z D.Cst Γ default :=
+              measT_lt_of_mainSteps₄ D hΓ h₄ (xKnowSize_le_of_mem_mainSteps₄ h₄) y.2 z.2
+                (Bool.eq_false_iff.mpr hsub)
+            let r' := rec z.1 hinv hlt seen₃
+            (Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ h₄ y.2 z.2) r'.1, r'.2)
+          if r.1.1.isFound then r
+          else (r.1, UnsatCache.insertAll (discardAll y.1) r.2)).2 := by
+    intro x y s hs
+    split
+    · exact hs
+    · rename_i hsub'
+      exact joinOverS_insert_inv hs (fun z s' hs' => hrec _ _ _ s' hs') fun hall =>
+        hins x.2 y.2 (Bool.eq_false_iff.mpr hsub') fun z hz =>
+          let ⟨sz, hsz, hzu⟩ := hall z hz
+          ⟨sz, hsz, fun _ _ => hzu⟩
+  unfold phaseFour at hu
+  obtain ⟨s₁, hs₁, hu₁⟩ := Ver.joinOverS_eq_unsat hseen
+    (fun x s hs => Ver.joinOverS_inv hs fun y s' hs' => hinner x y s' hs') hu Θ hΘ
+  obtain ⟨s₂, hs₂, hu₂⟩ := Ver.joinOverS_eq_unsat hs₁
+    (fun y s hs => hinner ⟨Θ, hΘ⟩ y s hs) hu₁ Δ₁ hΔ₁
+  simp only [hsub, Bool.false_eq_true, ↓reduceDIte] at hu₂
+  split at hu₂
+  · rename_i hf; rw [hu₂] at hf; exact absurd hf (by simp [Verdict.isFound])
+  · intro Γ₂ hΓ₂
+    dsimp only at hu₂
+    obtain ⟨s₃, hs₃, hu₃⟩ :=
+      Ver.joinOverS_eq_unsat hs₂ (fun z s' hs' => by dsimp only; exact hrec _ _ _ s' hs')
+        hu₂ Γ₂ hΓ₂
+    exact ⟨s₃, hs₃, fun _ _ => hu₃⟩
+
+theorem phaseFour_inv (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
+    {P : UnsatCache S α ι → Prop} (rec : Rec D E hsubE Γ)
+    (hrec : ∀ Δ' hΔ' hlt s, P s → P (rec Δ' hΔ' hlt s).2)
+    (hins : ∀ {Θ y : XSystem S α ι}, Θ ∈ mainStepsSat R₀ Γ → y ∈ pendSat Θ →
+      subsumesTest Γ y = false →
+      (∀ z ∈ discardAll y, ∃ s, P s ∧
+        ∀ hinv hlt, (rec z hinv hlt s).1.1 = .unsat) →
+      ∀ s, P s → P (UnsatCache.insertAll (discardAll y) s))
+    {seen : UnsatCache S α ι} (hseen : P seen) :
+    P (phaseFour D Γ hΓ rec seen).2 := by
   unfold phaseFour
-  refine Ver.joinOver_ne_unsat_of_mem hΘ ?_
-  dsimp only
-  refine Ver.joinOver_ne_unsat_of_mem hΔ₁ ?_
-  dsimp only
+  refine Ver.joinOverS_inv hseen fun x s₁ hs₁ => Ver.joinOverS_inv hs₁ fun y s₂ hs₂ => ?_
   split
-  case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
-  case isFalse =>
-    refine Ver.joinOver_ne_unsat_of_mem hΓ₂ ?_
-    exact hrec _ _
+  · exact hs₂
+  · rename_i hsub'
+    exact joinOverS_insert_inv hs₂ (fun z s' hs' => hrec _ _ _ s' hs') fun hall =>
+      hins x.2 y.2 (Bool.eq_false_iff.mpr hsub') fun z hz =>
+        let ⟨sz, hsz, hzu⟩ := hall z hz
+        ⟨sz, hsz, fun _ _ => hzu⟩
 
-/-- **And a `Context-1` phase the search does not prune is not `unsat`** either — neither at the
-pre-resolved system nor at the cut — once its recursion at some end of a run respecting clause (3)
-is not. -/
-theorem phaseCtx₁_ne_unsat (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
-    (rec : Rec D E hsubE Γ) {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ Δ₁ Γ₂ : XSystem S α ι}
+theorem phaseCtx₁_eq_unsat_mem (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
+    {P : UnsatCache S α ι → Prop} (rec : Rec D E hsubE Γ)
+    (hrec : ∀ Δ' hΔ' hlt s, P s → P (rec Δ' hΔ' hlt s).2)
+    (hins : ∀ {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ y : XSystem S α ι},
+      (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ → y ∈ pendSat Θ →
+      subsumesTest Γ y = false → policyPrune Γ (xFrameList c₁).length y = false →
+      (∀ z ∈ policyAll (xFrameList c₁).length y, ∃ s, P s ∧
+        ∀ hinv hlt, (rec z hinv hlt s).1.1 = .unsat) →
+      ∀ s, P s → P (UnsatCache.insertAll (policyAll (xFrameList c₁).length y) s))
+    {seen : UnsatCache S α ι} (hseen : P seen)
+    (hu : (phaseCtx₁ D Γ hΓ rec seen).1.1 = .unsat)
+    {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ Δ₁ : XSystem S α ι}
     (hx : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ₁ : Δ₁ ∈ pendSat Θ)
-    (hsub : subsumesTest Γ Δ₁ = false) (hpol : policyPrune Γ (xFrameList c₁).length Δ₁ = false)
-    (hΓ₂ : Γ₂ ∈ policyAll (xFrameList c₁).length Δ₁)
-    (hrec : ∀ (hinv : SearchInv R₀ F Γ₂)
-      (hlt : measT D.R D.Z D.Cst Γ₂ default < measT D.R D.Z D.Cst Γ default),
-      (rec Γ₂ hinv hlt).1 ≠ .unsat) :
-    (phaseCtx₁ D Γ hΓ rec).1 ≠ .unsat := by
-  unfold phaseCtx₁
-  refine Ver.joinOver_ne_unsat_of_mem hx ?_
-  dsimp only
-  refine Ver.joinOver_ne_unsat_of_mem hΔ₁ ?_
-  dsimp only
-  split
-  case isTrue hsub' => rw [hsub] at hsub'; exact absurd hsub' (by simp)
-  case isFalse =>
+    (hsub : subsumesTest Γ Δ₁ = false) (hpol : policyPrune Γ (xFrameList c₁).length Δ₁ = false) :
+    ∀ Γ₂ ∈ policyAll (xFrameList c₁).length Δ₁, ∃ s, P s ∧
+      ∀ hinv hlt, (rec Γ₂ hinv hlt s).1.1 = .unsat := by
+  have hinner : ∀ (x : {x // x ∈ stepContext₁Data R₀ Γ}) (y : {y // y ∈ pendSat x.1.2.2}) s, P s →
+      P (if hsub : subsumesTest Γ y.1 = true then
+          (Ver.silent (E := E) (R₀ := R₀) (hsubE := hsubE) (Γ := Γ) .unsat
+            (fun _ h => nomatch h), s)
+        else if hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = true then
+          (Ver.silent (E := E) (R₀ := R₀) (hsubE := hsubE) (Γ := Γ) .unsat
+            (fun _ h => nomatch h), s)
+        else
+          let r := Ver.joinOverS (policyAll (xFrameList x.1.1).length y.1) s
+            (ctx₁End D Γ hΓ rec x y (Bool.eq_false_iff.mpr hsub) (Bool.eq_false_iff.mpr hpol))
+          if r.1.1.isFound then r
+          else (r.1, UnsatCache.insertAll (policyAll (xFrameList x.1.1).length y.1) r.2)).2 := by
+    intro x y s hs
     split
-    case isTrue hpol' => rw [hpol] at hpol'; exact absurd hpol' (by simp)
-    case isFalse =>
-      refine Ver.joinOver_ne_unsat_of_mem hΓ₂ ?_
-      unfold ctx₁End
-      exact hrec _ _
+    · exact hs
+    · rename_i hsub'
+      split
+      · exact hs
+      · rename_i hpol'
+        exact joinOverS_insert_inv hs
+          (fun z s' hs' => by unfold ctx₁End; exact hrec _ _ _ s' hs') fun hall =>
+          hins x.2 y.2 (Bool.eq_false_iff.mpr hsub') (Bool.eq_false_iff.mpr hpol') fun z hz =>
+            let ⟨sz, hsz, hzu⟩ := hall z hz
+            ⟨sz, hsz, fun _ _ => hzu⟩
+  unfold phaseCtx₁ at hu
+  obtain ⟨s₁, hs₁, hu₁⟩ := Ver.joinOverS_eq_unsat hseen
+    (fun x s hs => Ver.joinOverS_inv hs fun y s' hs' => hinner x y s' hs') hu (c₁, it, Θ) hx
+  obtain ⟨s₂, hs₂, hu₂⟩ := Ver.joinOverS_eq_unsat hs₁
+    (fun y s hs => hinner ⟨(c₁, it, Θ), hx⟩ y s hs) hu₁ Δ₁ hΔ₁
+  simp only [hsub, hpol, Bool.false_eq_true, ↓reduceDIte] at hu₂
+  split at hu₂
+  · rename_i hf; rw [hu₂] at hf; exact absurd hf (by simp [Verdict.isFound])
+  · intro Γ₂ hΓ₂
+    obtain ⟨s₃, hs₃, hu₃⟩ :=
+      Ver.joinOverS_eq_unsat hs₂ (fun z s' hs' => by unfold ctx₁End; exact hrec _ _ _ s' hs')
+        hu₂ Γ₂ hΓ₂
+    exact ⟨s₃, hs₃, fun _ _ => hu₃⟩
 
-/-- **The induction**: a literal chain of `n` phases to a resolved system, from a system of a list
-closed under `Discard` steps — `discardAll Δ`, or `policyAll k Δ` after a `Context-1` step — puts a
-system of the same list that the search does not answer `unsat` at. A phase is pruned at the
-pre-resolved system, or — for `Context-1` — at the cut, where every run the clause allows passes
-through a system the source subsumes (`xSubsumes_cons_slack_mid`); either way the rest of the chain
-replays from the source, and its first `Discard` run ends in the list again. -/
-theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
-    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules) :
-    ∀ (n : Nat) {P : XSystem S α ι → Prop},
-      (∀ {Γ' Γ'' : XSystem S α ι}, P Γ' → Γ'' ∈ discardAll Γ' → P Γ'') →
-      ∀ {Γ' Λ : XSystem S α ι}, P Γ' → LitSat E R₀ n Γ' Λ →
-        XResolved E.toRules (renClosureInj R₀.toRules) Λ →
-        ∃ Γ'' : XSystem S α ι, P Γ'' ∧ ∀ hinv : SearchInv R₀ F Γ'',
-          (decideFrom D E hsubE Γ'' hinv).1 ≠ .unsat := by
-  intro n
-  induction n with
-  | zero =>
-    intro P _ Γ' Λ hΓ' hlit hres
-    cases hlit
-    refine ⟨Γ', hΓ', fun hinv => ?_⟩
-    rw [decideFrom]
+theorem phaseCtx₁_inv (D : TermData R₀ F) {Γ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
+    {P : UnsatCache S α ι → Prop} (rec : Rec D E hsubE Γ)
+    (hrec : ∀ Δ' hΔ' hlt s, P s → P (rec Δ' hΔ' hlt s).2)
+    (hins : ∀ {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ y : XSystem S α ι},
+      (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ → y ∈ pendSat Θ →
+      subsumesTest Γ y = false → policyPrune Γ (xFrameList c₁).length y = false →
+      (∀ z ∈ policyAll (xFrameList c₁).length y, ∃ s, P s ∧
+        ∀ hinv hlt, (rec z hinv hlt s).1.1 = .unsat) →
+      ∀ s, P s → P (UnsatCache.insertAll (policyAll (xFrameList c₁).length y) s))
+    {seen : UnsatCache S α ι} (hseen : P seen) :
+    P (phaseCtx₁ D Γ hΓ rec seen).2 := by
+  unfold phaseCtx₁
+  refine Ver.joinOverS_inv hseen fun x s₁ hs₁ => Ver.joinOverS_inv hs₁ fun y s₂ hs₂ => ?_
+  split
+  · exact hs₂
+  · rename_i hsub'
     split
-    case isTrue => simp
-    case isFalse hres' => exact absurd (test_of_resolved hconf hres.of_renClosureInj) hres'
-  | succ n ih =>
-    intro P hP Γ' Λ hΓ' hlit hres
-    cases hlit with
-    | @phase _ _ Θ Δ₁ Δ₁' _ hopen hΘ hΔ₁ hΔ₁' hrest =>
-      by_cases hsub : subsumesTest Γ' Δ₁ = true
-      · obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumes hΔ₁' (xSubsumes_of_subsumesTest hsub)
-        obtain ⟨Λ', hlit', hsubΛ⟩ := LitSat.subsumes hvarsR hrest hsub''
-        exact ih hP (hP hΓ' hΓ'') hlit' (hsubΛ.resolved hres)
-      · refine ⟨Γ', hΓ', fun hinv => ?_⟩
-        obtain ⟨Γ₂, hΓ₂, hne⟩ := ih (P := (· ∈ discardAll Δ₁))
-          (fun h h' => discardAll_trans h h') hΔ₁' hrest hres
-        have hnorm : normTest R₀ Γ' = true :=
-          normTest_of_norm fun _ _ hit i u hu =>
-            hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
-        have hneq : neqTest E hsubE Γ' = true :=
-          neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
-        rw [decideFrom]
-        split
-        case isTrue => simp
-        case isFalse =>
-          simp only [hnorm, hneq, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-          intro hu
-          obtain ⟨h4, -⟩ := Ver.joinThen_eq_unsat hu
-          exact phaseFour_ne_unsat D hinv _ hΘ hΔ₁ (Bool.eq_false_iff.mpr hsub) hΓ₂
-            (fun hinv' _ => hne hinv') h4
-    | @phase₁ _ _ c₁ Θ Δ₁ Δ₁' _ it hopen hΘ hΔ₁ hΔ₁' hrest =>
-      by_cases hsub : subsumesTest Γ' Δ₁ = true
-      · obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumes (mem_discardAll_of_policyAll hΔ₁')
-          (xSubsumes_of_subsumesTest hsub)
-        obtain ⟨Λ', hlit', hsubΛ⟩ := LitSat.subsumes hvarsR hrest hsub''
-        exact ih hP (hP hΓ' hΓ'') hlit' (hsubΛ.resolved hres)
-      · by_cases hpol : policyPrune Γ' (xFrameList c₁).length Δ₁ = true
-        · -- pruned at the cut: the run's first step leaves a system the source subsumes
-          obtain ⟨Λ₁, Λ₂, jt, hpc, hcut⟩ := policyPrune_eq_true hpol
-          obtain ⟨τ, M, t, rfl, -, -, -, -⟩ := policyCut_eq_some hpc
-          have hmem := hΔ₁'
-          unfold policyAll at hmem
-          rw [hpc, List.mem_flatMap] at hmem
-          obtain ⟨Δ₂, hΔ₂, hmem⟩ := hmem
-          obtain ⟨N, -, rfl⟩ := mem_discardAt_know_iff.mp hΔ₂
-          obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumes hmem
-            (xSubsumes_cons_slack_mid (xSubsumes_of_subsumesTest hcut) rfl)
+    · exact hs₂
+    · rename_i hpol'
+      exact joinOverS_insert_inv hs₂
+        (fun z s' hs' => by unfold ctx₁End; exact hrec _ _ _ s' hs') fun hall =>
+        hins x.2 y.2 (Bool.eq_false_iff.mpr hsub') (Bool.eq_false_iff.mpr hpol') fun z hz =>
+          let ⟨sz, hsz, hzu⟩ := hall z hz
+          ⟨sz, hsz, fun _ _ => hzu⟩
+
+/-- **Joint well-founded induction invariant at measure `M`**:
+1. Every `Discard`-closed predicate of systems strictly below `M` at which `decideFrom` answers
+   `unsat` under a valid cache satisfies `NoLitSat`.
+2. `decideFrom` preserves `CacheOk` at every system of measure `M`. -/
+def CacheStrong (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (M : MeasT) : Prop :=
+  (∀ (P : XSystem S α ι → Prop),
+    (∀ {Γ' Γ'' : XSystem S α ι}, P Γ' → Γ'' ∈ discardAll Γ' → P Γ'') →
+    (∀ {Γ' : XSystem S α ι}, P Γ' → SearchInv R₀ F Γ' ∧
+      measT D.R D.Z D.Cst Γ' default < M ∧
+      ∀ hinv : SearchInv R₀ F Γ', ∃ s, CacheOk E R₀ s ∧
+        (decideFrom D E hsubE Γ' hinv s).1.1 = .unsat) →
+    ∀ {Γ' : XSystem S α ι}, P Γ' → NoLitSat E R₀ Γ') ∧
+  (∀ (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ),
+    measT D.R D.Z D.Cst Γ default = M →
+    ∀ s, CacheOk E R₀ s → CacheOk E R₀ (decideFrom D E hsubE Γ hΓ s).2)
+
+theorem cacheStrong_all (D : TermData R₀ F)
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules) :
+    ∀ M : MeasT, CacheStrong (ι := ι) D E hsubE M := by
+  intro M
+  refine wellFounded_measT.induction (C := fun m => CacheStrong (ι := ι) D E hsubE m) M
+    fun M ih => ?_
+  have hpart1 : ∀ (P : XSystem S α ι → Prop),
+      (∀ {Γ' Γ'' : XSystem S α ι}, P Γ' → Γ'' ∈ discardAll Γ' → P Γ'') →
+      (∀ {Γ' : XSystem S α ι}, P Γ' → SearchInv R₀ F Γ' ∧
+        measT D.R D.Z D.Cst Γ' default < M ∧
+        ∀ hinv : SearchInv R₀ F Γ', ∃ s, CacheOk E R₀ s ∧
+          (decideFrom D E hsubE Γ' hinv s).1.1 = .unsat) →
+      ∀ {Γ' : XSystem S α ι}, P Γ' → NoLitSat E R₀ Γ' := by
+    intro P hP hPinfo Γ' hΓ' n Λ hlit hres
+    revert Γ' hΓ' Λ hlit hres
+    induction n with
+    | zero =>
+      intro Γ' hΓ' Λ hlit hres
+      cases hlit
+      obtain ⟨hinv, -, huns⟩ := hPinfo hΓ'
+      obtain ⟨s, -, hu⟩ := huns hinv
+      rw [decideFrom] at hu
+      split at hu
+      case isTrue => exact nomatch hu
+      case isFalse hres' => exact hres' (test_of_resolved hconf hres.of_renClosureInj)
+    | succ n ihN =>
+      intro Γ' hΓ' Λ hlit hres
+      obtain ⟨hinvΓ', hltΓ', hunsΓ'⟩ := hPinfo hΓ'
+      have hihΓ' := ih (measT D.R D.Z D.Cst Γ' default) hltΓ'
+      have hrecPres : ∀ Δ' hΔ'
+          (hlt' : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ' default) s,
+          CacheOk E R₀ s → CacheOk E R₀ (decideFrom D E hsubE Δ' hΔ' s).2 :=
+        fun Δ' hΔ' hlt' s hs => (ih _ (hlt'.trans hltΓ')).2 Δ' hΔ' rfl s hs
+      have hins4 : ∀ {Θ y : XSystem S α ι}, Θ ∈ mainStepsSat R₀ Γ' → y ∈ pendSat Θ →
+          subsumesTest Γ' y = false →
+          (∀ z ∈ discardAll y, ∃ s, CacheOk E R₀ s ∧
+            ∀ (hinv : SearchInv R₀ F z)
+              (_ : measT D.R D.Z D.Cst z default < measT D.R D.Z D.Cst Γ' default),
+              (decideFrom D E hsubE z hinv s).1.1 = .unsat) →
+          ∀ s, CacheOk E R₀ s → CacheOk E R₀ (UnsatCache.insertAll (discardAll y) s) := by
+        intro Θ y hΘ hy hsub hyu s hs Δ hΔ
+        rcases UnsatCache.mem_insertAll (discardAll y) hΔ with hsΔ | hzΔ
+        · exact hs Δ hsΔ
+        · have h₄ := mem_mainSteps₄_of_mainStepsSat hΘ
+          refine hihΓ'.1 (· ∈ discardAll y) (fun h1 h2 => discardAll_trans h1 h2)
+            (fun {z} hz => ⟨hinvΓ'.phase D (mem_mainSteps_of_mainSteps₄ h₄) hy hz,
+              measT_lt_of_mainSteps₄ D hinvΓ' h₄ (xKnowSize_le_of_mem_mainSteps₄ h₄) hy hz hsub,
+              fun hinv =>
+                let ⟨sz, hsz, hzu⟩ := hyu z hz
+                ⟨sz, hsz, hzu hinv (measT_lt_of_mainSteps₄ D hinvΓ' h₄
+                  (xKnowSize_le_of_mem_mainSteps₄ h₄) hy hz hsub)⟩⟩) hzΔ
+      have hins1 : ∀ {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ y : XSystem S α ι},
+          (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ' → y ∈ pendSat Θ →
+          subsumesTest Γ' y = false → policyPrune Γ' (xFrameList c₁).length y = false →
+          (∀ z ∈ policyAll (xFrameList c₁).length y, ∃ s, CacheOk E R₀ s ∧
+            ∀ (hinv : SearchInv R₀ F z)
+              (_ : measT D.R D.Z D.Cst z default < measT D.R D.Z D.Cst Γ' default),
+              (decideFrom D E hsubE z hinv s).1.1 = .unsat) →
+          ∀ s, CacheOk E R₀ s →
+            CacheOk E R₀ (UnsatCache.insertAll (policyAll (xFrameList c₁).length y) s) := by
+        intro c₁ it Θ y hx hy hsub hpol hyu s hs Δ hΔ
+        rcases UnsatCache.mem_insertAll (policyAll (xFrameList c₁).length y) hΔ with hsΔ | hzΔ
+        · exact hs Δ hsΔ
+        · refine hihΓ'.1 (· ∈ policyAll (xFrameList c₁).length y)
+            (fun h1 h2 => mem_policyAll_trans h1 h2)
+            (fun {z} hz => ⟨hinvΓ'.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hx))
+                hy (mem_discardAll_of_policyAll hz),
+              measT_lt_of_context₁Data D hinvΓ' hx hy hz hsub hpol,
+              fun hinv =>
+                let ⟨sz, hsz, hzu⟩ := hyu z hz
+                ⟨sz, hsz, hzu hinv (measT_lt_of_context₁Data D hinvΓ' hx hy hz hsub hpol)⟩⟩) hzΔ
+      cases hlit with
+      | @phase _ _ Θ Δ₁ Δ₁' _ hopen hΘ hΔ₁ hΔ₁' hrest =>
+        by_cases hsub : subsumesTest Γ' Δ₁ = true
+        · obtain ⟨Γ'', hΓ'', hsub''⟩ :=
+            discardAll_subsumes hΔ₁' (xSubsumes_of_subsumesTest hsub)
           obtain ⟨Λ', hlit', hsubΛ⟩ := LitSat.subsumes hvarsR hrest hsub''
-          exact ih hP (hP hΓ' hΓ'') hlit' (hsubΛ.resolved hres)
-        · refine ⟨Γ', hΓ', fun hinv => ?_⟩
-          obtain ⟨Γ₂, hΓ₂, hne⟩ := ih (P := (· ∈ policyAll (xFrameList c₁).length Δ₁))
-            (fun h h' => mem_policyAll_trans h h') hΔ₁' hrest hres
+          exact ihN (hP hΓ' hΓ'') Λ' hlit' (hsubΛ.resolved hres)
+        · obtain ⟨s, hs, hu⟩ := hunsΓ' hinvΓ'
           have hnorm : normTest R₀ Γ' = true :=
             normTest_of_norm fun _ _ hit i u hu =>
               hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
           have hneq : neqTest E hsubE Γ' = true :=
             neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
-          rw [decideFrom]
-          split
-          case isTrue => simp
+          have heqt : eqTest E hsubE Γ' = true := by
+            obtain ⟨lv, hlveq, hlvneq⟩ := hopen.eqSat
+            exact eqTest_of_eqSat hconf hlveq hlvneq
+          rw [decideFrom] at hu
+          split at hu
+          case isTrue => exact nomatch hu
           case isFalse =>
-            simp only [hnorm, hneq, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-            intro hu
-            obtain ⟨-, h1⟩ := Ver.joinThen_eq_unsat hu
-            exact phaseCtx₁_ne_unsat D hinv _ hΘ hΔ₁ (Bool.eq_false_iff.mpr hsub)
-              (Bool.eq_false_iff.mpr hpol) hΓ₂ (fun hinv' _ => hne hinv') h1
+            simp only [hnorm, hneq, heqt, Bool.and_self, Bool.not_true, Bool.false_eq_true,
+              ↓reduceIte] at hu
+            split at hu
+            · rename_i hcont
+              exact noLitSat_of_contains hvarsR hs hcont (n + 1) Λ
+                (.phase hopen hΘ hΔ₁ hΔ₁' hrest) hres
+            · obtain ⟨h4, -⟩ := Ver.joinThenS_eq_unsat hu
+              have hall := phaseFour_eq_unsat_mem D hinvΓ'
+                (fun Δ' hΔ' _ s => decideFrom D E hsubE Δ' hΔ' s) hrecPres hins4 hs h4 hΘ hΔ₁
+                (Bool.eq_false_iff.mpr hsub)
+              have h₄ := mem_mainSteps₄_of_mainStepsSat hΘ
+              exact hihΓ'.1 (· ∈ discardAll Δ₁) (fun h1 h2 => discardAll_trans h1 h2)
+                (fun {z} hz => ⟨hinvΓ'.phase D (mem_mainSteps_of_mainSteps₄ h₄) hΔ₁ hz,
+                  measT_lt_of_mainSteps₄ D hinvΓ' h₄ (xKnowSize_le_of_mem_mainSteps₄ h₄) hΔ₁ hz
+                    (Bool.eq_false_iff.mpr hsub),
+                  fun hinv =>
+                    let ⟨sz, hsz, hzu⟩ := hall z hz
+                    ⟨sz, hsz, hzu hinv (measT_lt_of_mainSteps₄ D hinvΓ' h₄
+                      (xKnowSize_le_of_mem_mainSteps₄ h₄) hΔ₁ hz
+                      (Bool.eq_false_iff.mpr hsub))⟩⟩) hΔ₁' n Λ hrest hres
+      | @phase₁ _ _ c₁ Θ Δ₁ Δ₁' _ it hopen hΘ hΔ₁ hΔ₁' hrest =>
+        by_cases hsub : subsumesTest Γ' Δ₁ = true
+        · obtain ⟨Γ'', hΓ'', hsub''⟩ :=
+            discardAll_subsumes (mem_discardAll_of_policyAll hΔ₁') (xSubsumes_of_subsumesTest hsub)
+          obtain ⟨Λ', hlit', hsubΛ⟩ := LitSat.subsumes hvarsR hrest hsub''
+          exact ihN (hP hΓ' hΓ'') Λ' hlit' (hsubΛ.resolved hres)
+        · by_cases hpol : policyPrune Γ' (xFrameList c₁).length Δ₁ = true
+          · obtain ⟨Λ₁, Λ₂, jt, hpc, hcut⟩ := policyPrune_eq_true hpol
+            obtain ⟨τ, M, t, rfl, -, -, -, -⟩ := policyCut_eq_some hpc
+            have hmem := hΔ₁'
+            unfold policyAll at hmem
+            rw [hpc, List.mem_flatMap] at hmem
+            obtain ⟨Δ₂, hΔ₂, hmem⟩ := hmem
+            obtain ⟨N, -, rfl⟩ := mem_discardAt_know_iff.mp hΔ₂
+            obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumes hmem
+              (xSubsumes_cons_slack_mid (xSubsumes_of_subsumesTest hcut) rfl)
+            obtain ⟨Λ', hlit', hsubΛ⟩ := LitSat.subsumes hvarsR hrest hsub''
+            exact ihN (hP hΓ' hΓ'') Λ' hlit' (hsubΛ.resolved hres)
+          · obtain ⟨s, hs, hu⟩ := hunsΓ' hinvΓ'
+            have hnorm : normTest R₀ Γ' = true :=
+              normTest_of_norm fun _ _ hit i u hu =>
+                hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
+            have hneq : neqTest E hsubE Γ' = true :=
+              neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
+            have heqt : eqTest E hsubE Γ' = true := by
+              obtain ⟨lv, hlveq, hlvneq⟩ := hopen.eqSat
+              exact eqTest_of_eqSat hconf hlveq hlvneq
+            rw [decideFrom] at hu
+            split at hu
+            case isTrue => exact nomatch hu
+            case isFalse =>
+              simp only [hnorm, hneq, heqt, Bool.and_self, Bool.not_true, Bool.false_eq_true,
+                ↓reduceIte] at hu
+              split at hu
+              · rename_i hcont
+                exact noLitSat_of_contains hvarsR hs hcont (n + 1) Λ
+                  (.phase₁ hopen hΘ hΔ₁ hΔ₁' hrest) hres
+              · obtain ⟨-, h1⟩ := Ver.joinThenS_eq_unsat hu
+                have hs4 : CacheOk E R₀
+                    (phaseFour D Γ' hinvΓ'
+                      (fun Δ' hΔ' _ s => decideFrom D E hsubE Δ' hΔ' s) s).2 :=
+                  phaseFour_inv D hinvΓ' (fun Δ' hΔ' _ s => decideFrom D E hsubE Δ' hΔ' s)
+                    hrecPres hins4 hs
+                have hall := phaseCtx₁_eq_unsat_mem D hinvΓ'
+                  (fun Δ' hΔ' _ s => decideFrom D E hsubE Δ' hΔ' s) hrecPres hins1 hs4 h1 hΘ hΔ₁
+                  (Bool.eq_false_iff.mpr hsub) (Bool.eq_false_iff.mpr hpol)
+                exact hihΓ'.1 (· ∈ policyAll (xFrameList c₁).length Δ₁)
+                  (fun h1 h2 => mem_policyAll_trans h1 h2)
+                  (fun {z} hz => ⟨hinvΓ'.phase D
+                      (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ)) hΔ₁
+                      (mem_discardAll_of_policyAll hz),
+                    measT_lt_of_context₁Data D hinvΓ' hΘ hΔ₁ hz
+                      (Bool.eq_false_iff.mpr hsub) (Bool.eq_false_iff.mpr hpol),
+                    fun hinv =>
+                      let ⟨sz, hsz, hzu⟩ := hall z hz
+                      ⟨sz, hsz, hzu hinv (measT_lt_of_context₁Data D hinvΓ' hΘ hΔ₁ hz
+                        (Bool.eq_false_iff.mpr hsub) (Bool.eq_false_iff.mpr hpol))⟩⟩)
+                  hΔ₁' n Λ hrest hres
+  refine ⟨hpart1, fun Γ hΓ hM s hs => ?_⟩
+  subst hM
+  have hrecPres : ∀ Δ' hΔ'
+      (hlt' : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default) s,
+      CacheOk E R₀ s → CacheOk E R₀ (decideFrom D E hsubE Δ' hΔ' s).2 :=
+    fun Δ' hΔ' hlt' s hs => (ih _ hlt').2 Δ' hΔ' rfl s hs
+  have hins4 : ∀ {Θ y : XSystem S α ι}, Θ ∈ mainStepsSat R₀ Γ → y ∈ pendSat Θ →
+      subsumesTest Γ y = false →
+      (∀ z ∈ discardAll y, ∃ s, CacheOk E R₀ s ∧
+        ∀ (hinv : SearchInv R₀ F z)
+          (_ : measT D.R D.Z D.Cst z default < measT D.R D.Z D.Cst Γ default),
+          (decideFrom D E hsubE z hinv s).1.1 = .unsat) →
+      ∀ s, CacheOk E R₀ s → CacheOk E R₀ (UnsatCache.insertAll (discardAll y) s) := by
+    intro Θ y hΘ hy hsub hyu s hs Δ hΔ
+    rcases UnsatCache.mem_insertAll (discardAll y) hΔ with hsΔ | hzΔ
+    · exact hs Δ hsΔ
+    · have h₄ := mem_mainSteps₄_of_mainStepsSat hΘ
+      refine hpart1 (· ∈ discardAll y) (fun h1 h2 => discardAll_trans h1 h2)
+        (fun {z} hz => ⟨hΓ.phase D (mem_mainSteps_of_mainSteps₄ h₄) hy hz,
+          measT_lt_of_mainSteps₄ D hΓ h₄ (xKnowSize_le_of_mem_mainSteps₄ h₄) hy hz hsub,
+          fun hinv =>
+            let ⟨sz, hsz, hzu⟩ := hyu z hz
+            ⟨sz, hsz, hzu hinv (measT_lt_of_mainSteps₄ D hΓ h₄
+              (xKnowSize_le_of_mem_mainSteps₄ h₄) hy hz hsub)⟩⟩) hzΔ
+  have hins1 : ∀ {c₁ : XSystem S α ι} {it : XItem S α ι} {Θ y : XSystem S α ι},
+      (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ → y ∈ pendSat Θ →
+      subsumesTest Γ y = false → policyPrune Γ (xFrameList c₁).length y = false →
+      (∀ z ∈ policyAll (xFrameList c₁).length y, ∃ s, CacheOk E R₀ s ∧
+        ∀ (hinv : SearchInv R₀ F z)
+          (_ : measT D.R D.Z D.Cst z default < measT D.R D.Z D.Cst Γ default),
+          (decideFrom D E hsubE z hinv s).1.1 = .unsat) →
+      ∀ s, CacheOk E R₀ s →
+        CacheOk E R₀ (UnsatCache.insertAll (policyAll (xFrameList c₁).length y) s) := by
+    intro c₁ it Θ y hx hy hsub hpol hyu s hs Δ hΔ
+    rcases UnsatCache.mem_insertAll (policyAll (xFrameList c₁).length y) hΔ with hsΔ | hzΔ
+    · exact hs Δ hsΔ
+    · refine hpart1 (· ∈ policyAll (xFrameList c₁).length y)
+        (fun h1 h2 => mem_policyAll_trans h1 h2)
+        (fun {z} hz => ⟨hΓ.phase D (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hx))
+            hy (mem_discardAll_of_policyAll hz),
+          measT_lt_of_context₁Data D hΓ hx hy hz hsub hpol,
+          fun hinv =>
+            let ⟨sz, hsz, hzu⟩ := hyu z hz
+            ⟨sz, hsz, hzu hinv (measT_lt_of_context₁Data D hΓ hx hy hz hsub hpol)⟩⟩) hzΔ
+  rw [decideFrom]
+  split
+  · exact hs
+  · split
+    · exact hs
+    · split
+      · exact hs
+      · exact Ver.joinThenS_inv
+          (phaseFour_inv D hΓ (fun Δ' hΔ' _ s => decideFrom D E hsubE Δ' hΔ' s) hrecPres hins4 hs)
+          fun s' hs' =>
+            phaseCtx₁_inv D hΓ (fun Δ' hΔ' _ s => decideFrom D E hsubE Δ' hΔ' s)
+              hrecPres hins1 hs'
 
 /-- **Completeness of the pruning**: the decision does not answer `unsat` when the 3-rule
 satisfiability enumerators derive a resolved system from the start. -/
@@ -2590,9 +2941,36 @@ theorem decideSys_unsat (D : TermData R₀ F)
     exists_litSat_of_xStdSatEnum hstd (Set.empty_subset _) (XRenEq.refl ∅ Γ₀)
   have hres' : XResolved E.toRules (renClosureInj R₀.toRules) Λ' :=
     (xSubsumes_of_renEq_subN hren (XSubN.refl Λ)).resolved hres
-  obtain ⟨Γ'', hΓ'', hne⟩ := exists_ne_unsat_of_lit D hvarsR hconf n
-    (P := (· ∈ discardAll Γ₀)) (fun h h' => discardAll_trans h h') hΓ₁ hlit hres'
-  exact Ver.joinOver_ne_unsat_of_mem hΓ'' (hne _) h
+  have hinvAll : ∀ z ∈ discardAll Γ₀, SearchInv R₀ F z := fun _ hz =>
+    ⟨hok.discardStar (discardAll_sound hz),
+      xPreResolved_of_discardStar (discardAll_sound hz) hpre, discardAll_avoids hz hav,
+      xTotStratSys_of_discardStar hok.wf (discardAll_sound hz) htot,
+      hpf.discardStar (discardAll_sound hz)⟩
+  have hpresAll : ∀ Δ (hΔ : SearchInv R₀ F Δ) s, CacheOk E R₀ s →
+      CacheOk E R₀ (decideFrom D E hsubE Δ hΔ s).2 :=
+    fun Δ hΔ s hs =>
+      (cacheStrong_all (ι := ι) D hvarsR hconf (measT D.R D.Z D.Cst Δ default)).2 Δ hΔ rfl s hs
+  have hall := Ver.joinOverS_eq_unsat (P := CacheOk E R₀) cacheOk_empty
+    (fun x s hs => hpresAll x.1 (hinvAll x.1 x.2) s hs) h
+  let maxN : ℕ := (discardAll Γ₀).foldr (fun z acc => max (measT D.R D.Z D.Cst z default).1 acc) 0
+  have hleMax : ∀ (L : List (XSystem S α ι)) z, z ∈ L →
+      (measT D.R D.Z D.Cst z default).1 ≤
+        L.foldr (fun w acc => max (measT D.R D.Z D.Cst w default).1 acc) 0 := by
+    intro L
+    induction L with
+    | nil => intro _ hz; exact absurd hz List.not_mem_nil
+    | cons w ws ih =>
+      intro z hz
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact le_max_left ..
+      · exact le_trans (ih z hz) (le_max_right ..)
+  let M : MeasT := (maxN + 1, 0, 0, 0, 0, 0, 0)
+  have hltM : ∀ z ∈ discardAll Γ₀, measT D.R D.Z D.Cst z default < M := fun z hz =>
+    Prod.Lex.left _ _ (Nat.lt_succ_of_le (hleMax (discardAll Γ₀) z hz))
+  exact (cacheStrong_all (ι := ι) D hvarsR hconf M).1 (· ∈ discardAll Γ₀)
+    (fun h1 h2 => discardAll_trans h1 h2)
+    (fun {z} hz => ⟨hinvAll z hz, hltM z hz, fun _ => hall z hz⟩)
+    hΓ₁ n Λ' hlit hres'
 
 end Search
 

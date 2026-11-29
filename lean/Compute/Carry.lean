@@ -501,12 +501,16 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
             hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
         have hneq : neqTest E hsubE Γ' = true :=
           neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
+        have heqt : eqTest E hsubE Γ' = true := by
+          obtain ⟨lv, hlveq, hlvneq⟩ := hopen.eqSat
+          exact eqTest_of_eqSat hconf hlveq hlvneq
         rw [leavesFrom]
         split
         case isTrue hres' =>
           exact absurd (xResolved_renClosureInj (resolved_of_test hconf hres')) hopen.notRes
         case isFalse =>
-          simp only [hnorm, hneq, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+          simp only [aliveTest, hnorm, hneq, heqt, Bool.and_self, Bool.not_true,
+            Bool.false_eq_true, ↓reduceIte]
           obtain ⟨y, hy, hcy⟩ := hleaf _ _
           obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
           refine ⟨⟨y.1, hgood⟩, List.mem_append_left _ ?_, hcy⟩
@@ -581,12 +585,16 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
               hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
           have hneq : neqTest E hsubE Γ' = true :=
             neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
+          have heqt : eqTest E hsubE Γ' = true := by
+            obtain ⟨lv, hlveq, hlvneq⟩ := hopen.eqSat
+            exact eqTest_of_eqSat hconf hlveq hlvneq
           rw [leavesFrom]
           split
           case isTrue hres' =>
             exact absurd (xResolved_renClosureInj (resolved_of_test hconf hres')) hopen.notRes
           case isFalse =>
-            simp only [hnorm, hneq, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+            simp only [aliveTest, hnorm, hneq, heqt, Bool.and_self, Bool.not_true,
+              Bool.false_eq_true, ↓reduceIte]
             obtain ⟨y, hy, hcy⟩ := hleaf _ _
             obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
             refine ⟨⟨y.1, hgood⟩, List.mem_append_right _ ?_, hcy⟩
