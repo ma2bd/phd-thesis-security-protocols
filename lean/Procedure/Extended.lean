@@ -738,7 +738,8 @@ theorem xDed_inst [DecidableEq (Sigma α)] {E : Rules S α} {F : Set (XFact S α
       rw [Term.varFinset_app]
       exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
     choose u hu heqv using key
-    refine ⟨fun j => .app f hf fun i => u i j, ?_, fun j => conv_congr fun i => heqv i j⟩
+    refine ⟨fun j => .app f hf fun i => u i j, ?_,
+      fun j => by rw [dsubst_app]; exact conv_congr fun i => heqv i j⟩
     rw [Term.subst_app]
     exact .app hf (hD f (Occurs.head hf ts)) _ u hu
 

@@ -241,12 +241,12 @@ theorem unifiesAll_decomp {τ : S.Srt} {s t : Term S α τ} {eqs' : Eqns S α}
         · intro hu e he
           obtain ⟨i, rfl⟩ := List.mem_ofFn.mp he
           have hu' : Term.app f hf (fun i => (ss i).subst θ)
-              = Term.app f hg (fun i => (ts i).subst θ) := hu
+              = Term.app f hg (fun i => (ts i).subst θ) := by
+            simpa only [Unifies, Rule.lhs, Rule.rhs, Term.subst_app] using hu
           injection hu' with _ _ h₃
           exact congrFun h₃ i
         · intro hu
-          change Term.app f hf (fun i => (ss i).subst θ)
-            = Term.app f hg (fun i => (ts i).subst θ)
+          rw [Unifies, Rule.lhs, Rule.rhs, Term.subst_app, Term.subst_app]
           obtain rfl : hf = hg := proof_irrel hf hg
           exact congrArg _ (funext fun i =>
             hu _ (List.mem_ofFn.mpr ⟨i, rfl⟩))

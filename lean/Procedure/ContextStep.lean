@@ -218,7 +218,7 @@ theorem xDed_pub_ctx_of_xRules_strat {Γ : XSystem S α ι} (htot : XTotStratSys
       (by simp [XItem.fact]))
   | _, .app f hf Ds, hD, hrules => by
     have hval : dsubst vs (Term.app f hf Ds)
-        = fun j => Term.app f hf fun i => dsubst vs (Ds i) j := rfl
+        = fun j => Term.app f hf fun i => dsubst vs (Ds i) j := dsubst_app vs f hf Ds
     rw [Term.subst_app, hval]
     exact .app hf (hD f (Occurs.head hf Ds)) _ _ fun i =>
       xDed_pub_ctx_of_xRules_strat htot (fun g hg => hD g (Occurs.arg Ds i hg)) fun p hp =>

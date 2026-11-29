@@ -105,6 +105,7 @@ theorem subst_of_not_occurs {τ : S.Srt} {l : Term S α τ}
   induction l with
   | var x => exact hσ _ x
   | app f hf ts ih =>
+    rw [Term.subst_app, Term.subst_app]
     refine MultiReplaces.miss (fun ρ hρ hm => ?_)
       fun i => ih i fun hc => hl (occursAny_app_iff.mpr (Or.inr ⟨i, hc⟩))
     -- a match would mean the head symbol of `ρ` occurs in `l`

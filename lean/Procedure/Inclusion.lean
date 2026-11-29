@@ -1187,8 +1187,10 @@ theorem exists_sol_not_sol_of_eqn_app [∀ υ : S.Srt, Infinite (α υ)]
   refine exists_sol_not_sol_of_eqn (A := Term.app h rfl ts) (B := Term.app h rfl us)
     hXY hxy hWx hWy hWinj hpars hxpar hypar hxded hyded hxb hxded₂ hyded₂ hxb₂ hsol
     (hrec ts hts) (hrec us hus) (fun j => ?_) (fun hc => hne fun j => ?_)
-  · exact conv_congr fun i => heq i j
-  · exact conv_args_of_conv_app hfree hnd (hc j) i₀
+  · rw [dsubst_app, dsubst_app]; exact conv_congr fun i => heq i j
+  · have hcj := hc j
+    rw [dsubst_app, dsubst_app] at hcj
+    exact conv_args_of_conv_app hfree hnd hcj i₀
 
 /-! ### The same witness at the *initial* system, in the extended reading
 

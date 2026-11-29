@@ -408,9 +408,68 @@ theorem narrowAt_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α}
     · rw [narrowAt_of_ne Γ rfl args hsort] at h
       exact absurd h (by simp)
 
-/-- **The enumerator**: every rule of the list against every node of the system. -/
+/-- **The enumerator**: every rule of the list against every node of the system, hoisting
+`xVarsFinset`, `xStList`, and `freshRenList` outside the per-node loop. -/
 def stepNarrow (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  R₀.flatMap fun p => (xStList Γ (default : ι)).flatMap fun q => narrowAt Γ p q.2
+  let V := xVarsFinset Γ
+  let nodes := xStList Γ (default : ι)
+  R₀.flatMap fun p =>
+    if isApp p.2.1 && decide (p.2.2.varFinset ⊆ p.2.1.varFinset) then
+      let ren := freshRenList V (Term.varList p.2.1)
+      let σr := Assoc.toSubst ren
+      let l' := p.2.1.subst σr
+      let r' := p.2.2.subst σr
+      nodes.flatMap fun q =>
+        match q.2 with
+        | .var _ => []
+        | .app f _ args =>
+          if hsort : p.1 = S.resSort f then
+            narrowOne Γ ⟨f, args, cast (congrArg (Term S α) hsort) r'⟩
+              (cast (congrArg (Term S α) hsort) l')
+          else []
+    else []
+
+theorem stepNarrow_eq (R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    stepNarrow R₀ Γ = R₀.flatMap fun p => (xStList Γ (default : ι)).flatMap fun q =>
+      narrowAt Γ p q.2 := by
+  unfold stepNarrow
+  dsimp only
+  congr 1
+  funext p
+  rcases p with ⟨τ, l₀, r₀⟩
+  by_cases hcond : isApp l₀ = true ∧ r₀.varFinset ⊆ l₀.varFinset
+  · have hb : (isApp l₀ && decide (r₀.varFinset ⊆ l₀.varFinset)) = true := by
+      simp [hcond.1, hcond.2]
+    simp only [hb, ↓reduceIte]
+    congr 1
+    funext q
+    rcases q with ⟨υ, t⟩
+    cases t with
+    | var _ => rfl
+    | app f hf args =>
+      dsimp only
+      by_cases hsort : τ = S.resSort f
+      · subst hsort
+        simp only [↓reduceDIte, narrowAt_app, hcond, and_self, ↓reduceIte]
+        rfl
+      · simp only [hsort, ↓reduceDIte]
+        exact (narrowAt_of_ne Γ hf args (p := ⟨τ, l₀, r₀⟩) hsort).symm
+  · have hb : (isApp l₀ && decide (r₀.varFinset ⊆ l₀.varFinset)) = false := by
+      cases ha : isApp l₀
+      · rfl
+      · simp only [Bool.true_and, decide_eq_false_iff_not]
+        exact fun hr => hcond ⟨ha, hr⟩
+    simp only [hb, Bool.false_eq_true, ↓reduceIte]
+    symm
+    refine List.flatMap_eq_nil_iff.mpr fun q _ => ?_
+    rcases q with ⟨υ, t⟩
+    cases t with
+    | var _ => rfl
+    | app f hf args =>
+      by_cases hsort : τ = S.resSort f
+      · subst hsort
+        simp only [narrowAt_app, hcond, ↓reduceIte]
+      · exact narrowAt_of_ne Γ hf args hsort
 
 /-- **And the enumerator's list contains the step**, at the rule and the node the step names: the
 dispatch is the two finite checks on the rule and the position of the redex among the system's
@@ -429,13 +488,13 @@ theorem mem_narrowAt_of_mem_narrowOne {Γ : XSystem S α ι} {f : S.Op} {υ : S.
 theorem mem_stepNarrow_of_mem_narrowAt {R₀ : RuleList S α} {Γ : XSystem S α ι}
     {p : Rule S α} {q : STerm S α} (hp : p ∈ R₀) (hq : q ∈ xStList Γ (default : ι))
     {Δ : XSystem S α ι} (h : Δ ∈ narrowAt Γ p q.2) : Δ ∈ stepNarrow R₀ Γ :=
-  List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨q, hq, h⟩⟩
+  stepNarrow_eq R₀ Γ ▸ List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨q, hq, h⟩⟩
 
 /-- **Soundness.** -/
 theorem stepNarrow_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) :
     XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
-  rw [stepNarrow, List.mem_flatMap] at h
+  rw [stepNarrow_eq, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨q, hq, h⟩ := h

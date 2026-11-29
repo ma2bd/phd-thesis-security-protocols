@@ -1495,10 +1495,11 @@ theorem xTermSide_narrowing_ren (hinv : RenInv ρ σ) {Γ Γ₁ Δ Δ' : XSystem
     have heqs : ([(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)].map
           (substEqn ρ.toSubst))
         = [(⟨S.resSort e.head, Term.app (e.ren ρ).head rfl (e.ren ρ).args,
-            l.subst ρ.toSubst⟩ : Rule S α)] := rfl
+            l.subst ρ.toSubst⟩ : Rule S α)] := by
+      simp [substEqn, Rule.lhs, Rule.rhs, ElemRepl.ren, Term.subst_app]
     rwa [heqs] at hm
   · rw [xNarrSet_xRen hinv]
-    exact ⟨_, ht₀, rfl⟩
+    exact ⟨_, ht₀, by simp [ElemRepl.ren, Term.subst_app]⟩
   · rw [htgt, ← hΘ]
     rcases hrm with hc | hc
     · refine Or.inl ?_

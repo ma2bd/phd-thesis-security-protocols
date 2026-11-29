@@ -944,17 +944,22 @@ the richer one would be too, its remaining conditions holding by this clause. -/
 structure XOpen (E R : Rules S α) (Γ : XSystem S α ι) : Prop where
   /-- Pre-resolved. -/
   pre : XPreResolved Γ
+  /-- Every disequality holds outright (in `E`). -/
+  neq : ∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.neq u v ∈ Γ → Val.Neqv E u v
   /-- Every value it marks normal is in `R`-normal form. -/
   norm : ∀ {τ : S.Srt} {t : Val S α ι τ}, XItem.norm t ∈ Γ → ∀ i, Normal R (t i)
   /-- And it is not resolved. -/
   notRes : ¬ XResolved E R Γ
 
-/-- **A satisfied pre-resolved system that is not resolved is open**: a normality condition it
-carries holds at the solution, hence outright. -/
+/-- **A satisfied pre-resolved system that is not resolved is open**: a disequality or normality
+condition it carries holds at the solution, hence outright. -/
 theorem xOpen_of_satBy {E R : Rules S α} {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
     {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hsat : XSatBy E R false rc lv Γ)
     (hnot : ¬ XResolved E R Γ) : XOpen E R Γ :=
-  ⟨hpre, fun hit i => by
+  ⟨hpre, fun hit => by
+    obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit
+    exact neqv_of_isubst (hsat.ok_of_eq hdec),
+   fun hit i => by
     obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit
     have hok : ∀ i, Normal R ((Val.isubst lv _) i) := hsat.ok_of_eq hdec
     exact normal_of_isubst hok i, hnot⟩

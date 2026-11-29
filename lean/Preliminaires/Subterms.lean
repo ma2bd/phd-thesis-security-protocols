@@ -103,7 +103,7 @@ theorem subterms_subst [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S α τ)
     intro q hq
     rw [Term.subst_app, subterms_app, Set.mem_insert_iff] at hq
     rcases hq with rfl | hq
-    · exact Or.inl ⟨⟨_, Term.app f hf ts⟩, self_mem_subterms _, rfl⟩
+    · exact Or.inl ⟨⟨_, Term.app f hf ts⟩, self_mem_subterms _, by simp [Term.subst_app]⟩
     · rw [Set.mem_iUnion] at hq
       obtain ⟨i, hi⟩ := hq
       rcases ih i hi with hc | hc

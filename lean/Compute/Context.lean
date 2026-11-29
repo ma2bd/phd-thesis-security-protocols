@@ -889,12 +889,192 @@ constraint's arity is its content, so taking the single cut `(Γ, [])` — the t
 lose every step whose block goes at a lower arity. Among the cuts of a given arity only the **zone
 end** is taken (`zoneCuts`), §4.5's reading of the rule; the construction's step, which inserts the
 block immediately before the constraint it works at, is moved there. -/
+private def cutOk (Γ₁ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (cs : List (HoleRule S α ι)) (rcp : Subst S (Hole S α) α) : Bool :=
+  decide (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)) &&
+    decide (∀ q ∈ d.ls, ∀ v ∈ Val.varsFinset (tvOf cs q.1 q.2), v ∈ xCoveredFinset Γ₁)
+
 def stepContext₂ (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  (zoneCuts Γ).flatMap fun c =>
-    R₀.flatMap fun p =>
-      (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
-        (ctxList (p.2.2.subst (ruleRen Γ p.2.1))).flatMap fun ctx' =>
-          (choiceListU Γ d.ls).flatMap fun cs => context₂At c.1 c.2 d ctx' cs
+  let V := xVarsFinset Γ
+  let introV := xIntroFinset Γ
+  let solvedV := xSolvedFinset Γ
+  let cuts := zoneCuts Γ
+  R₀.flatMap fun p =>
+    let ren := freshRenList V (Term.varList p.2.1)
+    let σr := Assoc.toSubst ren
+    let l' := p.2.1.subst σr
+    let r' := p.2.2.subst σr
+    (decompList l').flatMap fun d =>
+      if isApp d.ctx &&
+          decide (∀ q ∈ d.pars, ∀ v ∈ (q.2).varFinset, v ∉ solvedV) &&
+          decide (∀ q ∈ d.pars, ∀ v ∈ (q.2).varFinset, v ∉ V) then
+        let ctxs := (ctxList r').filter fun (ctx' : Term S (Hole S α) p.1) =>
+          decide (∀ q ∈ holeList ctx', q ∈ d.pars)
+        if ctxs.isEmpty then []
+        else
+          (choiceListU Γ d.ls).flatMap fun cs =>
+            match unify (ctxMatch cs d.ls) [] with
+            | .success σ =>
+              if decide (∀ v ∈ Assoc.dom σ, v ∉ introV) &&
+                  decide (∀ v ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ v.1 v.2).varFinset,
+                    w ∉ solvedV) &&
+                  decide (∀ v ∈ Assoc.dom σ, v ∉ solvedV) &&
+                  decide (ctxMatches (ctxMatch cs d.ls) = false ∨
+                    ∀ v ∈ V, Assoc.toSubst σ v.1 v.2 = Term.var v.2) then
+                let yt := freshKeyTable
+                  (V ∪ (Assoc.dom σ).toFinset ∪
+                    d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅)
+                  (d.ys ++ d.zs)
+                let ys := lookupKeyAux yt.2 yt.1
+                let rcp := rcpOf cs ys
+                let σs := Assoc.toSubst σ
+                let recs := xRecordsFo (Assoc.dom σ) σs
+                cuts.flatMap fun (c : XSystem S α ι × XSystem S α ι) =>
+                  if cutOk c.1 d cs rcp then
+                    ctxs.map fun ctx' =>
+                      xSubstFo σs (c.1 ++ d.block₂ ys rcp ctx' ++ c.2) ++ recs
+                  else []
+              else []
+            | .fail => []
+      else []
+
+/-- **Membership characterization of `stepContext₂`**, equivalent to the unhoisted enumeration. -/
+theorem mem_stepContext₂_iff {R₀ : RuleList S α} {Γ Δ : XSystem S α ι} :
+    Δ ∈ stepContext₂ R₀ Γ ↔
+      ∃ c ∈ zoneCuts Γ, ∃ p ∈ R₀,
+        ∃ d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)),
+          ∃ ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)),
+            ∃ cs ∈ choiceListU Γ d.ls, Δ ∈ context₂At c.1 c.2 d ctx' cs := by
+  constructor
+  · intro h
+    unfold stepContext₂ at h
+    rw [List.mem_flatMap] at h
+    obtain ⟨p, hp, h⟩ := h
+    rw [List.mem_flatMap] at h
+    obtain ⟨d, hd, h⟩ := h
+    split at h
+    · rename_i hdok
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hdok
+      obtain ⟨⟨happ, hqfo⟩, hqfr⟩ := hdok
+      dsimp only at h
+      split at h
+      · exact absurd h List.not_mem_nil
+      · rw [List.mem_flatMap] at h
+        obtain ⟨cs, hcs, h⟩ := h
+        cases hu : unify (ctxMatch cs d.ls) [] with
+        | fail => rw [hu] at h; exact absurd h List.not_mem_nil
+        | success σ =>
+          rw [hu] at h
+          dsimp only at h
+          split at h
+          · rename_i hσok
+            simp only [Bool.and_eq_true, decide_eq_true_eq] at hσok
+            obtain ⟨⟨⟨hintro, himg⟩, hdomsol⟩, hfix⟩ := hσok
+            rw [List.mem_flatMap] at h
+            obtain ⟨c, hc, h⟩ := h
+            have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
+            have hV : xVarsFinset Γ = xVarsFinset (c.1 ++ c.2) := congrArg xVarsFinset hΓ
+            have hI : xIntroFinset Γ = xIntroFinset (c.1 ++ c.2) := congrArg xIntroFinset hΓ
+            have hS : xSolvedFinset Γ = xSolvedFinset (c.1 ++ c.2) := congrArg xSolvedFinset hΓ
+            split at h
+            · rename_i hcok
+              simp only [cutOk, Bool.and_eq_true, decide_eq_true_eq] at hcok
+              obtain ⟨hleg, hcov⟩ := hcok
+              rw [List.mem_map] at h
+              obtain ⟨ctx', hctx', rfl⟩ := h
+              rw [List.mem_filter, decide_eq_true_eq] at hctx'
+              have hys : lookupKeyAux
+                  (freshKeyTable (xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪
+                    d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)).2
+                  (freshKeyTable (xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪
+                    d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)).1 =
+                  ctxYs (c.1 ++ c.2) σ d := by
+                rw [lookupKeyAux_freshKeyTable, ctxYs, ctxForbid]
+                exact congrArg (fun W => freshKeyList
+                  (W ∪ (Assoc.dom σ).toFinset ∪
+                    d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)) hV
+              dsimp only [ruleRen]
+              refine ⟨c, hc, p, hp, d, hd, ctx', hctx'.1, cs, hcs, ?_⟩
+              have hok : Context₂Ok c.1 c.2 d ctx' cs σ := by
+                refine ⟨happ, hctx'.2, ?_, hcov, hI ▸ hintro, hS ▸ himg, hS ▸ hqfo,
+                  fun q hq v hv hc => hqfr q hq v hv (hV ▸ hc), fun v hv hc => ?_,
+                  hfix.imp_right fun hf v hv => hf v (hV ▸ hv)⟩
+                · simpa only [hys] using hleg
+                · rw [mem_xSolvedFinset, xSolved_middle (solvedVar_block₂ d _ _ ctx'),
+                    ← mem_xSolvedFinset, ← hS] at hc
+                  exact hdomsol v hv hc
+              rw [context₂At_success hu]
+              simp only [hok, ↓reduceIte, hys, List.mem_singleton]
+            · exact absurd h List.not_mem_nil
+          · exact absurd h List.not_mem_nil
+    · exact absurd h List.not_mem_nil
+  · rintro ⟨c, hc, p, hp, d, hd, ctx', hctx', cs, hcs, h⟩
+    dsimp only [ruleRen] at d hd hctx' hcs h
+    have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
+    have hV : xVarsFinset Γ = xVarsFinset (c.1 ++ c.2) := congrArg xVarsFinset hΓ
+    have hI : xIntroFinset Γ = xIntroFinset (c.1 ++ c.2) := congrArg xIntroFinset hΓ
+    have hS : xSolvedFinset Γ = xSolvedFinset (c.1 ++ c.2) := congrArg xSolvedFinset hΓ
+    cases hu : unify (ctxMatch cs d.ls) [] with
+    | fail => rw [context₂At_fail hu] at h; exact absurd h List.not_mem_nil
+    | success σ =>
+      rw [context₂At_success hu] at h
+      split at h
+      case isFalse => exact absurd h List.not_mem_nil
+      case isTrue hok =>
+        rw [List.mem_singleton] at h
+        obtain ⟨happ, hvars', hleg, hcov, hintro, himg, hqfo, hqfr, hfosol, hfix⟩ := hok
+        have hys : lookupKeyAux
+            (freshKeyTable (xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪
+              d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)).2
+            (freshKeyTable (xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪
+              d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)).1 =
+            ctxYs (c.1 ++ c.2) σ d := by
+          rw [lookupKeyAux_freshKeyTable, ctxYs, ctxForbid]
+          exact congrArg (fun W => freshKeyList
+            (W ∪ (Assoc.dom σ).toFinset ∪
+              d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)) hV
+        have hdomsol : ∀ v ∈ Assoc.dom σ, v ∉ xSolvedFinset Γ := fun v hv hc => by
+          apply hfosol v hv
+          rw [mem_xSolvedFinset, xSolved_middle (solvedVar_block₂ d _ _ ctx'),
+            ← mem_xSolvedFinset, ← hS]
+          exact hc
+        have hdok : (isApp d.ctx &&
+            decide (∀ q ∈ d.pars, ∀ v ∈ (q.2).varFinset, v ∉ xSolvedFinset Γ) &&
+            decide (∀ q ∈ d.pars, ∀ v ∈ (q.2).varFinset, v ∉ xVarsFinset Γ)) = true := by
+          simp only [Bool.and_eq_true, decide_eq_true_eq]
+          exact ⟨⟨happ, hS ▸ hqfo⟩, fun q hq v hv hc => hqfr q hq v hv (hV ▸ hc)⟩
+        have hctxMem : ctx' ∈ (ctxList (p.2.2.subst
+            (Assoc.toSubst (freshRenList (xVarsFinset Γ) (Term.varList p.2.1))))).filter
+            (fun (ctx' : Term S (Hole S α) p.1) => decide (∀ q ∈ holeList ctx', q ∈ d.pars)) :=
+          List.mem_filter.mpr ⟨hctx', decide_eq_true hvars'⟩
+        have hneEmpty : ((ctxList (p.2.2.subst
+            (Assoc.toSubst (freshRenList (xVarsFinset Γ) (Term.varList p.2.1))))).filter
+            (fun (ctx' : Term S (Hole S α) p.1) =>
+              decide (∀ q ∈ holeList ctx', q ∈ d.pars))).isEmpty = false :=
+          List.isEmpty_eq_false_iff_exists_mem.mpr ⟨ctx', hctxMem⟩
+        have hσok : (decide (∀ v ∈ Assoc.dom σ, v ∉ xIntroFinset Γ) &&
+            decide (∀ v ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ v.1 v.2).varFinset,
+              w ∉ xSolvedFinset Γ) &&
+            decide (∀ v ∈ Assoc.dom σ, v ∉ xSolvedFinset Γ) &&
+            decide (ctxMatches (ctxMatch cs d.ls) = false ∨
+              ∀ v ∈ xVarsFinset Γ, Assoc.toSubst σ v.1 v.2 = Term.var v.2)) = true := by
+          simp only [Bool.and_eq_true, decide_eq_true_eq]
+          exact ⟨⟨⟨hI ▸ hintro, hS ▸ himg⟩, hdomsol⟩,
+            hfix.imp_right fun hf v hv => hf v (hV ▸ hv)⟩
+        have hcok : cutOk c.1 d cs (rcpOf cs (ctxYs (c.1 ++ c.2) σ d)) = true := by
+          simp only [cutOk, Bool.and_eq_true, decide_eq_true_eq]
+          exact ⟨hleg, hcov⟩
+        unfold stepContext₂
+        refine List.mem_flatMap.mpr ⟨p, hp, ?_⟩
+        refine List.mem_flatMap.mpr ⟨d, hd, ?_⟩
+        dsimp only
+        simp only [hdok, ↓reduceIte, hneEmpty, Bool.false_eq_true]
+        refine List.mem_flatMap.mpr ⟨cs, hcs, ?_⟩
+        simp only [hu, hσok, ↓reduceIte]
+        refine List.mem_flatMap.mpr ⟨c, hc, ?_⟩
+        simp only [hys, hcok, ↓reduceIte]
+        refine List.mem_map.mpr ⟨ctx', hctxMem, ?_⟩
+        rw [h]
 
 /-- **And the enumerator's list contains the step**, at the cut, the rule, the decomposition, the
 cut of the right-hand side and the choice the step names — the four lists being complete
@@ -907,9 +1087,8 @@ theorem mem_stepContext₂_of_mem_context₂At {R₀ : RuleList S α}
     {ctx' : Term S (Hole S α) p.1} (hctx : ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)))
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceListU Γ d.ls) {Δ : XSystem S α ι}
     (h : Δ ∈ context₂At Γ₁ Γ₂ d ctx' cs) : Δ ∈ stepContext₂ R₀ Γ :=
-  List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
-    List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
-      List.mem_flatMap.mpr ⟨ctx', hctx, List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩⟩⟩
+  mem_stepContext₂_iff.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
+    p, hp, d, hd, ctx', hctx, cs, hcs, h⟩
 
 /-- **The same, with the rule's renamed left-hand side named** — which is how a covering reaches
 it, the decomposition it carries being one of a term the copy matching only *equates* to the
@@ -929,17 +1108,8 @@ theorem mem_stepContext₂_of_mem_context₂At' {R₀ : RuleList S α}
 theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepContext₂ R₀ Γ) :
     XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
-  rw [stepContext₂, List.mem_flatMap] at h
-  obtain ⟨c, hc, h⟩ := h
+  obtain ⟨c, hc, p, hp, d, -, ctx', hctx, cs, hcs, h⟩ := mem_stepContext₂_iff.mp h
   have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
-  rw [List.mem_flatMap] at h
-  obtain ⟨p, hp, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨d, -, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨ctx', hctx, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨cs, hcs, h⟩ := h
   rw [hΓ]
   exact context₂At_sound
     (mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ p.2.1)
@@ -1474,24 +1644,191 @@ theorem exists_mem_context₁AtData_of_mem {Γ₁ Γ₂ : XSystem S α ι}
 choices as `stepContext₁`. -/
 def stepContext₁Data (R₀ : RuleList S α) (Γ : XSystem S α ι) :
     List (XSystem S α ι × XItem S α ι × XSystem S α ι) :=
-  (zoneCuts Γ).flatMap fun c =>
-    R₀.flatMap fun p =>
-      (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
+  let V := xVarsFinset Γ
+  let introV := xIntroFinset Γ
+  let solvedV := xSolvedFinset Γ
+  let cuts := zoneCuts Γ
+  R₀.flatMap fun p =>
+    let ren := freshRenList V (Term.varList p.2.1)
+    let σr := Assoc.toSubst ren
+    let l' := p.2.1.subst σr
+    let r' := p.2.2.subst σr
+    (decompList l').flatMap fun d =>
+      if isApp d.ctx &&
+          decide (∃ q ∈ d.ls, (⟨p.1, r'⟩ : STerm S α) ∈ Term.subtermsFinset q.2 ∧
+            (⟨p.1, r'⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) &&
+          decide (∀ q ∈ d.zs, Kinds.Pub (S.cst q.1)) &&
+          decide (∀ q ∈ d.pars, ∀ v ∈ (q.2).varFinset, v ∉ solvedV) &&
+          decide (∀ q ∈ d.pars, ∀ v ∈ (q.2).varFinset, v ∉ V) then
         (choiceListU Γ d.ls).flatMap fun cs =>
-          context₁AtData c.1 c.2 d (p.2.2.subst (ruleRen Γ p.2.1)) cs
+          match unify (ctxMatch cs d.ls) [] with
+          | .success σ =>
+            if decide (∀ v ∈ Assoc.dom σ, v ∉ introV) &&
+                decide (∀ v ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ v.1 v.2).varFinset,
+                  w ∉ solvedV) &&
+                decide (∀ v ∈ Assoc.dom σ, v ∉ solvedV) &&
+                decide (ctxMatches (ctxMatch cs d.ls) = false ∨
+                  ∀ v ∈ V, Assoc.toSubst σ v.1 v.2 = Term.var v.2) then
+              let yt := freshKeyTable
+                (V ∪ (Assoc.dom σ).toFinset ∪
+                  d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅)
+                (d.ys ++ d.zs)
+              let ys := lookupKeyAux yt.2 yt.1
+              let rcp := rcpOf cs ys
+              let rcp' := rcpOf' cs ys d.zs
+              let σs := Assoc.toSubst σ
+              let it := XItem.know (d.ctx.subst rcp') (Val.isubst (diag σs) (fun _ => r'))
+              let blk := d.block₁ ys rcp rcp' r'
+              let recs := xRecordsFo (Assoc.dom σ) σs
+              cuts.flatMap fun (c : XSystem S α ι × XSystem S α ι) =>
+                if cutOk c.1 d cs rcp then
+                  [(c.1, it, xSubstFo σs (c.1 ++ blk ++ c.2) ++ recs)]
+                else []
+            else []
+          | .fail => []
+      else []
+
+/-- **Membership characterization of `stepContext₁Data`**, equivalent to the unhoisted
+enumeration. -/
+theorem mem_stepContext₁Data_iff {R₀ : RuleList S α} {Γ c₁ : XSystem S α ι}
+    {it : XItem S α ι} {Δ : XSystem S α ι} :
+    (c₁, it, Δ) ∈ stepContext₁Data R₀ Γ ↔
+      ∃ c ∈ zoneCuts Γ, ∃ p ∈ R₀,
+        ∃ d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)),
+          ∃ cs ∈ choiceListU Γ d.ls,
+            (c₁, it, Δ) ∈ context₁AtData c.1 c.2 d (p.2.2.subst (ruleRen Γ p.2.1)) cs := by
+  constructor
+  · intro h
+    unfold stepContext₁Data at h
+    rw [List.mem_flatMap] at h
+    obtain ⟨p, hp, h⟩ := h
+    rw [List.mem_flatMap] at h
+    obtain ⟨d, hd, h⟩ := h
+    split at h
+    · rename_i hdok
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hdok
+      obtain ⟨⟨⟨⟨happ, hsub⟩, hpubc⟩, hqfo⟩, hqfr⟩ := hdok
+      rw [List.mem_flatMap] at h
+      obtain ⟨cs, hcs, h⟩ := h
+      cases hu : unify (ctxMatch cs d.ls) [] with
+      | fail => rw [hu] at h; exact absurd h List.not_mem_nil
+      | success σ =>
+        rw [hu] at h
+        dsimp only at h
+        split at h
+        · rename_i hσok
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hσok
+          obtain ⟨⟨⟨hintro, himg⟩, hdomsol⟩, hfix⟩ := hσok
+          rw [List.mem_flatMap] at h
+          obtain ⟨c, hc, h⟩ := h
+          have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
+          have hV : xVarsFinset Γ = xVarsFinset (c.1 ++ c.2) := congrArg xVarsFinset hΓ
+          have hI : xIntroFinset Γ = xIntroFinset (c.1 ++ c.2) := congrArg xIntroFinset hΓ
+          have hS : xSolvedFinset Γ = xSolvedFinset (c.1 ++ c.2) := congrArg xSolvedFinset hΓ
+          split at h
+          · rename_i hcok
+            simp only [cutOk, Bool.and_eq_true, decide_eq_true_eq] at hcok
+            obtain ⟨hleg, hcov⟩ := hcok
+            rw [List.mem_singleton] at h
+            have hys : lookupKeyAux
+                (freshKeyTable (xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪
+                  d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)).2
+                (freshKeyTable (xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪
+                  d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)).1 =
+                ctxYs (c.1 ++ c.2) σ d := by
+              rw [lookupKeyAux_freshKeyTable, ctxYs, ctxForbid]
+              exact congrArg (fun W => freshKeyList
+                (W ∪ (Assoc.dom σ).toFinset ∪
+                  d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)) hV
+            dsimp only [ruleRen]
+            refine ⟨c, hc, p, hp, d, hd, cs, hcs, ?_⟩
+            have hok : Context₁Ok c.1 c.2 d (p.2.2.subst
+                (Assoc.toSubst (freshRenList (xVarsFinset Γ) (Term.varList p.2.1)))) cs σ := by
+              refine ⟨happ, hsub, hpubc, ?_, hcov, hI ▸ hintro, hS ▸ himg, hS ▸ hqfo,
+                fun q hq v hv hc => hqfr q hq v hv (hV ▸ hc), fun v hv hc => ?_,
+                hfix.imp_right fun hf v hv => hf v (hV ▸ hv)⟩
+              · simpa only [hys] using hleg
+              · rw [mem_xSolvedFinset, xSolved_middle (solvedVar_block₁ d _ _ _ _),
+                  ← mem_xSolvedFinset, ← hS] at hc
+                exact hdomsol v hv hc
+            rw [context₁AtData_success hu]
+            simp only [hok, ↓reduceIte]
+            rw [hys] at h
+            exact List.mem_singleton.mpr h
+          · exact absurd h List.not_mem_nil
+        · exact absurd h List.not_mem_nil
+    · exact absurd h List.not_mem_nil
+  · rintro ⟨c, hc, p, hp, d, hd, cs, hcs, h⟩
+    dsimp only [ruleRen] at d hd hcs h
+    have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
+    have hV : xVarsFinset Γ = xVarsFinset (c.1 ++ c.2) := congrArg xVarsFinset hΓ
+    have hI : xIntroFinset Γ = xIntroFinset (c.1 ++ c.2) := congrArg xIntroFinset hΓ
+    have hS : xSolvedFinset Γ = xSolvedFinset (c.1 ++ c.2) := congrArg xSolvedFinset hΓ
+    cases hu : unify (ctxMatch cs d.ls) [] with
+    | fail => rw [context₁AtData_fail hu] at h; exact absurd h List.not_mem_nil
+    | success σ =>
+      rw [context₁AtData_success hu] at h
+      split at h
+      case isFalse => exact absurd h List.not_mem_nil
+      case isTrue hok =>
+        rw [List.mem_singleton] at h
+        obtain ⟨happ, hsub, hpubc, hleg, hcov, hintro, himg, hqfo, hqfr, hfosol, hfix⟩ := hok
+        have hys : lookupKeyAux
+            (freshKeyTable (xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪
+              d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)).2
+            (freshKeyTable (xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪
+              d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)).1 =
+            ctxYs (c.1 ++ c.2) σ d := by
+          rw [lookupKeyAux_freshKeyTable, ctxYs, ctxForbid]
+          exact congrArg (fun W => freshKeyList
+            (W ∪ (Assoc.dom σ).toFinset ∪
+              d.pars.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅) (d.ys ++ d.zs)) hV
+        have hdomsol : ∀ v ∈ Assoc.dom σ, v ∉ xSolvedFinset Γ := fun v hv hc => by
+          apply hfosol v hv
+          rw [mem_xSolvedFinset, xSolved_middle (solvedVar_block₁ d _ _ _ _),
+            ← mem_xSolvedFinset, ← hS]
+          exact hc
+        have hdok : (isApp d.ctx &&
+            decide (∃ q ∈ d.ls, (⟨p.1, p.2.2.subst
+              (Assoc.toSubst (freshRenList (xVarsFinset Γ) (Term.varList p.2.1)))⟩ : STerm S α) ∈
+              Term.subtermsFinset q.2 ∧
+              (⟨p.1, p.2.2.subst
+                (Assoc.toSubst (freshRenList (xVarsFinset Γ) (Term.varList p.2.1)))⟩ : STerm S α) ≠
+                ⟨q.1, q.2⟩) &&
+            decide (∀ q ∈ d.zs, Kinds.Pub (S.cst q.1)) &&
+            decide (∀ q ∈ d.pars, ∀ v ∈ (q.2).varFinset, v ∉ xSolvedFinset Γ) &&
+            decide (∀ q ∈ d.pars, ∀ v ∈ (q.2).varFinset, v ∉ xVarsFinset Γ)) = true := by
+          simp only [Bool.and_eq_true, decide_eq_true_eq]
+          exact ⟨⟨⟨⟨happ, hsub⟩, hpubc⟩, hS ▸ hqfo⟩,
+            fun q hq v hv hc => hqfr q hq v hv (hV ▸ hc)⟩
+        have hσok : (decide (∀ v ∈ Assoc.dom σ, v ∉ xIntroFinset Γ) &&
+            decide (∀ v ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ v.1 v.2).varFinset,
+              w ∉ xSolvedFinset Γ) &&
+            decide (∀ v ∈ Assoc.dom σ, v ∉ xSolvedFinset Γ) &&
+            decide (ctxMatches (ctxMatch cs d.ls) = false ∨
+              ∀ v ∈ xVarsFinset Γ, Assoc.toSubst σ v.1 v.2 = Term.var v.2)) = true := by
+          simp only [Bool.and_eq_true, decide_eq_true_eq]
+          exact ⟨⟨⟨hI ▸ hintro, hS ▸ himg⟩, hdomsol⟩,
+            hfix.imp_right fun hf v hv => hf v (hV ▸ hv)⟩
+        have hcok : cutOk c.1 d cs (rcpOf cs (ctxYs (c.1 ++ c.2) σ d)) = true := by
+          simp only [cutOk, Bool.and_eq_true, decide_eq_true_eq]
+          exact ⟨hleg, hcov⟩
+        unfold stepContext₁Data
+        refine List.mem_flatMap.mpr ⟨p, hp, ?_⟩
+        refine List.mem_flatMap.mpr ⟨d, hd, ?_⟩
+        dsimp only
+        simp only [hdok, ↓reduceIte]
+        refine List.mem_flatMap.mpr ⟨cs, hcs, ?_⟩
+        simp only [hu, hσok, ↓reduceIte]
+        refine List.mem_flatMap.mpr ⟨c, hc, ?_⟩
+        simp only [hys, hcok, ↓reduceIte]
+        exact List.mem_singleton.mpr h
 
 /-- **Its steps are `stepContext₁`'s.** -/
 theorem mem_stepContext₁_of_data {R₀ : RuleList S α} {Γ c₁ : XSystem S α ι}
     {it : XItem S α ι} {Δ : XSystem S α ι} (h : (c₁, it, Δ) ∈ stepContext₁Data R₀ Γ) :
     Δ ∈ stepContext₁ R₀ Γ := by
-  rw [stepContext₁Data, List.mem_flatMap] at h
-  obtain ⟨c, hc, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨p, hp, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨d, hd, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨cs, hcs, h⟩ := h
+  obtain ⟨c, hc, p, hp, d, hd, cs, hcs, h⟩ := mem_stepContext₁Data_iff.mp h
   exact List.mem_flatMap.mpr ⟨c, hc, List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
     List.mem_flatMap.mpr ⟨cs, mem_choiceList_of_mem_choiceListU hcs,
       mem_context₁At_of_data h⟩⟩⟩⟩
@@ -1509,9 +1846,8 @@ theorem exists_mem_stepContext₁Data_of_mem_context₁At' {R₀ : RuleList S α
     ∃ it : XItem S α ι, (Γ₁, it, Δ) ∈ stepContext₁Data R₀ Γ := by
   subst hL
   obtain ⟨it, hit⟩ := exists_mem_context₁AtData_of_mem h
-  exact ⟨it, List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
-    List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
-      List.mem_flatMap.mpr ⟨cs, hcs, hit⟩⟩⟩⟩⟩
+  exact ⟨it, mem_stepContext₁Data_iff.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_zoneCuts_of_eq hzone,
+    p, hp, d, hd, cs, hcs, hit⟩⟩
 
 end Context₁
 

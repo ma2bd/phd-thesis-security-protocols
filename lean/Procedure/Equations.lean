@@ -274,6 +274,7 @@ theorem xDed_xEval {Γ : XSystem S α ι} (hrc : RcOk rc Γ)
     have hstep : XDed (xFacts rc lv Γ) (.app f hf ts)
         (fun j => .app f hf fun i => xEval Γ lv (ts i) j) :=
       .app hf hpub ts (fun i => xEval Γ lv (ts i)) fun i => xDed_xEval hrc hfr (hsub i)
+    rw [xEval, dsubst_app]
     exact hstep
 
 /-- **And over a frame it computes nothing else.** -/
@@ -421,7 +422,7 @@ theorem xDed_subst_of_syn {Γ : XSystem S α ι} (_hrc : RcOk rc Γ) : ∀ {τ :
     have hval : Val.isubst lv (fun j => Term.app f hf fun i => ts i j)
         = fun j => Term.app f hf fun i => Val.isubst lv (ts i) j := by
       funext j
-      rfl
+      exact Term.subst_app ..
     rw [hval]
     exact .app hf hpub _ _ ih
 
@@ -552,7 +553,10 @@ theorem xEval_eqv {Γ Δ : XSystem S α ι} (hfrpar : xFrameDom Γ ⊆ xPars Γ)
   | refl M => exact Val.Eqv.refl _
   | symm _ ih => exact Val.Eqv.symm ih
   | trans _ _ ih₁ ih₂ => exact Val.Eqv.trans ih₁ ih₂
-  | app hf Ms Ns _ ih => exact fun i => conv_congr fun k => ih k i
+  | app hf Ms Ns _ ih =>
+    intro i
+    rw [xEval, xEval, dsubst_app, dsubst_app]
+    exact conv_congr fun k => ih k i
 
 end Context
 

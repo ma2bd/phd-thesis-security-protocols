@@ -739,7 +739,7 @@ theorem tMulti_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     intro i j
     refine (hnorm j).of_isProperSubterm ?_
     have hval : (Val.isubst lv (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) j
-        = Term.app f hf fun i => (ts i j).subst fun υ y => lv υ y j := rfl
+        = Term.app f hf fun i => (ts i j).subst fun υ y => lv υ y j := Term.subst_app ..
     rw [hval]
     exact IsProperSubterm.direct hf (fun k => (ts k j).subst fun υ y => lv υ y j) i
   -- so neither the constraint the rule resolves nor the ones it inserts carry a term
@@ -803,7 +803,7 @@ theorem tMulti_le_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
         ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j) := by
     intro i j
     have hval : (Val.isubst lv (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) j
-        = Term.app f hf fun i => (ts i j).subst fun υ y => lv υ y j := rfl
+        = Term.app f hf fun i => (ts i j).subst fun υ y => lv υ y j := Term.subst_app ..
     rw [hval]
     exact IsProperSubterm.direct hf (fun k => (ts k j).subst fun υ y => lv υ y j) i
   have hsol : Multiset.filter (fun p => ¬ Normal R p.2)

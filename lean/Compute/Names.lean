@@ -678,7 +678,7 @@ theorem narrowOne_names {Γ : XSystem S α ι} {ρ : ElemRepl S α}
 
 theorem stepNarrow_names {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
     (h : Δ ∈ stepNarrow R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
-  rw [stepNarrow, List.mem_flatMap] at h
+  rw [stepNarrow_eq, List.mem_flatMap] at h
   obtain ⟨p, -, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨q, hq, h⟩ := h
@@ -878,17 +878,8 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 /-- **`Context-2` mints the copy of the rule and the `Ys`.** -/
 theorem stepContext₂_names {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
     (h : Δ ∈ stepContext₂ R₀ Γ) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := by
-  rw [stepContext₂, List.mem_flatMap] at h
-  obtain ⟨c, hc, h⟩ := h
+  obtain ⟨c, hc, q, -, d, -, ctx', -, cs, hcs, h⟩ := mem_stepContext₂_iff.mp h
   have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
-  rw [List.mem_flatMap] at h
-  obtain ⟨q, -, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨d, -, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨ctx', -, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨cs, hcs, h⟩ := h
   have hknow : ∀ c' ∈ cs, XItem.know c'.2.1 c'.2.2 ∈ c.1 ++ c.2 :=
     hΓ ▸ mem_choiceList_know (mem_choiceList_of_mem_choiceListU hcs)
   rw [hΓ]

@@ -1047,6 +1047,8 @@ def decideFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermPropert
     ⟨.found Γ, fun Λ h => by
       cases h
       exact ⟨⟨Γ, .refl Γ, .refl Γ⟩, hres⟩⟩
+  else if !(normTest R₀ Γ && neqTest E hsubE Γ) then
+    Ver.silent .unsat fun _ h => nomatch h
   else
     Ver.joinThen (phaseFour D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ')
       fun _ => phaseCtx₁ D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ'

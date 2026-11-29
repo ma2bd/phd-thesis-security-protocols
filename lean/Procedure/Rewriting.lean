@@ -114,7 +114,8 @@ theorem subst_eq_of_subst_eq [DecidableEq (Sigma α)] {σ σ' : Subst S α α} :
     obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hp
     have h' : (fun j => (ts j).subst σ) = fun j => (ts j).subst σ' := by
       have h'' : Term.app f hf (fun j => (ts j).subst σ)
-          = Term.app f hf (fun j => (ts j).subst σ') := h
+          = Term.app f hf (fun j => (ts j).subst σ') := by
+        simpa only [Term.subst_app] using h
       simp only [Term.app.injEq, heq_eq_eq, true_and] at h''
       exact h''
     exact subst_eq_of_subst_eq (congrFun h' i) p hi

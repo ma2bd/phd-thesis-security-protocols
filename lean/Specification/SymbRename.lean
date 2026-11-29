@@ -64,19 +64,19 @@ def Term.vren (r : VRen α) {τ : S.Srt} (t : Term S α τ) : Term S α τ := t.
 
 @[simp] theorem Term.vren_app (r : VRen α) {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
     (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
-    Term.vren r (Term.app f hf ts) = Term.app f hf fun i => Term.vren r (ts i) := rfl
+    Term.vren r (Term.app f hf ts) = Term.app f hf fun i => Term.vren r (ts i) := Term.subst_app ..
 
 @[simp] theorem Term.vren_symm_vren (r : VRen α) {τ : S.Srt} (t : Term S α τ) :
     Term.vren (VRen.symm r) (Term.vren r t) = t := by
   induction t with
   | var x => simp [VRen.symm]
-  | app f hf ts ih => exact congrArg _ (funext ih)
+  | app f hf ts ih => rw [Term.vren_app, Term.vren_app]; exact congrArg _ (funext ih)
 
 @[simp] theorem Term.vren_vren_symm (r : VRen α) {τ : S.Srt} (t : Term S α τ) :
     Term.vren r (Term.vren (VRen.symm r) t) = t := by
   induction t with
   | var x => simp [VRen.symm]
-  | app f hf ts ih => exact congrArg _ (funext ih)
+  | app f hf ts ih => rw [Term.vren_app, Term.vren_app]; exact congrArg _ (funext ih)
 
 /-- Renaming a term does not change the symbols it contains. -/
 @[simp] theorem occurs_vren (r : VRen α) {f : S.Op} {τ : S.Srt} {t : Term S α τ} :
@@ -565,13 +565,13 @@ end VRen
 @[simp] theorem Term.vren_id {τ : S.Srt} (t : Term S α τ) : Term.vren VRen.id t = t := by
   induction t with
   | var x => rfl
-  | app f hf ts ih => exact congrArg _ (funext ih)
+  | app f hf ts ih => rw [Term.vren_app]; exact congrArg _ (funext ih)
 
 @[simp] theorem Term.vren_comp (r r' : VRen α) {τ : S.Srt} (t : Term S α τ) :
     Term.vren (r.comp r') t = Term.vren r' (Term.vren r t) := by
   induction t with
   | var x => rfl
-  | app f hf ts ih => exact congrArg _ (funext ih)
+  | app f hf ts ih => rw [Term.vren_app, Term.vren_app, Term.vren_app]; exact congrArg _ (funext ih)
 
 @[simp] theorem Val.vren_id {τ : S.Srt} (u : Val S α ι τ) : Val.vren VRen.id u = u :=
   funext fun i => Term.vren_id (u i)

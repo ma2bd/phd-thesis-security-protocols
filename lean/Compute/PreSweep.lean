@@ -1215,7 +1215,7 @@ theorem pendCovered_project {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
   have htX'app : tX' default = Term.app f hf fun i => (ts i default).subst ρ.toSubst := by
     rw [show tX' default = (tX default).subst ρ.toSubst from
       isubst_diag_eq ρ.toSubst tX default default]
-    rfl
+    exact Term.subst_app ..
   have heqn : [(⟨τ, t' default, tX' default⟩ : Rule S α)] =
       eqnsRen ρ [(⟨τ, t default, tX default⟩ : Rule S α)] := by
     simp only [eqnsRen, tX', t', isubst_diag_eq ρ.toSubst _ default default]

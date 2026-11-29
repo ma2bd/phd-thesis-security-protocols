@@ -539,6 +539,200 @@ theorem canonSol_spec {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {R :
       XSatBy (RuleList.toRules E) R false (canonSol Γ E h X).1 (canonSol Γ E h X).2 Γ :=
   xSatBy_canonFrom hRfree hwf hσ hres (freshConstsOf Γ E h X)
 
+/-! ## Eager materialization of terms and canonical recipes
+
+`Term.app` stores its children as a function `Fin (arity f) → Term`, so nested `Term.subst` and
+`canonFrom` calls build closure chains that re-evaluate `bound` and `xOpFinset` on every traversal.
+`forceTerm` materializes a term's children into flat `Array`s, and `canonSolRc` hoists `bound`,
+`parList`, `dedPairs`, and the `.solSo` fold into a flat list of materialized terms — proven equal
+to `(canonSol Γ E h X).1`. -/
+
+/-- Eagerly materialize a term's child closures into flat `Array`s. -/
+def forceTerm : {τ : sig.Srt} → Term sig var τ → Term sig var τ
+  | _, .var x => .var x
+  | _, .app f hf ts =>
+    let arr : Array (Term sig var ()) := Array.ofFn fun i => forceTerm (ts i)
+    .app f hf fun i => arr[i.1]'(by simp [arr])
+
+theorem forceTerm_eq : ∀ {τ : sig.Srt} (t : Term sig var τ), forceTerm t = t
+  | _, .var _ => rfl
+  | _, .app f hf ts => by
+    simp only [forceTerm]
+    congr 1
+    funext i
+    simp [forceTerm_eq (ts i)]
+
+/-- The parameter variables of a system, as a flat list. -/
+def parList : XSystem sig var Unit → List ℕ
+  | [] => []
+  | .pub w :: rest => w :: parList rest
+  | _ :: rest => parList rest
+
+theorem mem_parList_iff : ∀ (Γ : XSystem sig var Unit) (x : ℕ),
+    x ∈ parList Γ ↔ (⟨(), x⟩ : Sigma var) ∈ xPars Γ
+  | [], _ => by simp [parList, xPars]
+  | it :: rest, x => by
+    cases it with
+    | @pub τ w =>
+      cases τ
+      simp only [parList, List.mem_cons]
+      change x = w ∨ x ∈ parList rest ↔
+        some (⟨(), x⟩ : Sigma var) ∈ (XItem.pub w :: rest).map XItem.par
+      rw [List.map_cons, List.mem_cons, mem_parList_iff rest x]
+      change x = w ∨ some (⟨(), x⟩ : Sigma var) ∈ rest.map XItem.par ↔
+        some (⟨(), x⟩ : Sigma var) = some ⟨(), w⟩ ∨ some (⟨(), x⟩ : Sigma var) ∈ rest.map XItem.par
+      simp [eq_comm]
+    | _ =>
+      simp only [parList]
+      change x ∈ parList rest ↔ some (⟨(), x⟩ : Sigma var) ∈ (_ :: rest).map XItem.par
+      rw [List.map_cons, List.mem_cons, mem_parList_iff rest x]
+      change some (⟨(), x⟩ : Sigma var) ∈ rest.map XItem.par ↔
+        some (⟨(), x⟩ : Sigma var) = none ∨ some (⟨(), x⟩ : Sigma var) ∈ rest.map XItem.par
+      simp
+
+/-- The `(X, y)` pairs of variable-valued constraints in a system, in system order. -/
+def dedPairs : XSystem sig var Unit → List (ℕ × ℕ)
+  | [] => []
+  | .ded X t :: rest =>
+    match t () with
+    | .var y => (X, y) :: dedPairs rest
+    | .app .. => dedPairs rest
+  | _ :: rest => dedPairs rest
+
+private theorem lookup_dedPairs_step (X x : ℕ) (rest : XSystem sig var Unit)
+    (ih : (dedPairs rest).lookup x = dedOf rest x) :
+    ∀ {τ : sig.Srt} (u : Term sig var τ) (hτ : τ = ()),
+      (dedPairs (XItem.ded (τ := ()) X (fun _ => hτ ▸ u) :: rest)).lookup x =
+        dedOf (XItem.ded (τ := ()) X (fun _ => hτ ▸ u) :: rest) x
+  | _, .var y, rfl => by
+    simp only [dedPairs, dedOf, List.findSome?_cons, dedOfItem, List.lookup]
+    by_cases h : X = x
+    · subst h; simp
+    · have h' : (x == X) = false := beq_false_of_ne (Ne.symm h)
+      simp [h, h', ih, dedOf]
+  | _, .app .., rfl => by
+    simp only [dedPairs, dedOf, List.findSome?_cons, dedOfItem]
+    by_cases h : X = x <;> simp [h, ih, dedOf]
+
+theorem lookup_dedPairs : ∀ (Γ : XSystem sig var Unit) (x : ℕ),
+    (dedPairs Γ).lookup x = dedOf Γ x
+  | [], _ => rfl
+  | it :: rest, x => by
+    cases it with
+    | @ded τ X t =>
+      cases τ
+      have ht : t = fun _ => t () := funext fun i => by cases i; rfl
+      rw [ht]
+      exact lookup_dedPairs_step X x rest (lookup_dedPairs rest x) (t ()) rfl
+    | _ =>
+      simp only [dedPairs, dedOf, List.findSome?_cons, dedOfItem]
+      exact lookup_dedPairs rest x
+
+/-- The base recipe assignment of `canonSol`, with `bound`, `parList` and `dedPairs` hoisted out
+of the variable lookup. -/
+def rcBase (b : ℕ) (pars : List ℕ) (deds : List (ℕ × ℕ)) : Subst sig var var := fun _ x =>
+  if x ∈ pars then .var x else constTerm (f := Op.pc (b + (deds.lookup x).getD x)) rfl rfl
+
+/-- Look up a variable in a materialized association list, falling back to `base`. -/
+def rcLookup (base : Subst sig var var) (env : List (ℕ × Term sig var ())) : Subst sig var var :=
+  fun _ x => (env.lookup x).getD (base () x)
+
+/-- Eagerly fold `.solSo` records into a flat list of materialized terms. -/
+def canonRcEnv (base : Subst sig var var) (env : List (ℕ × Term sig var ())) :
+    XSystem sig var Unit → List (ℕ × Term sig var ())
+  | [] => env
+  | .solSo X M :: rest =>
+    canonRcEnv base ((X, forceTerm (M.subst (rcLookup base env))) :: env) rest
+  | _ :: rest => canonRcEnv base env rest
+
+theorem rcLookup_cons (base : Subst sig var var) (env : List (ℕ × Term sig var ()))
+    (X : ℕ) (M : Term sig var ()) :
+    rcLookup base ((X, M) :: env) = updT (rcLookup base env) (τ₀ := ()) X M := by
+  funext τ y
+  cases τ
+  simp only [rcLookup, List.lookup, updT]
+  by_cases h : y = X
+  · subst h; simp
+  · have h' : (y == X) = false := beq_false_of_ne h
+    simp [h, h']
+
+theorem rcLookup_canonRcEnv (base : Subst sig var var) :
+    ∀ (Δ : XSystem sig var Unit) (env : List (ℕ × Term sig var ()))
+      (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+      rcLookup base (canonRcEnv base env Δ) = (canonFrom (rcLookup base env) lv Δ).1
+  | [], _, _ => rfl
+  | it :: rest, env, lv => by
+    have hstep : canonFrom (rcLookup base env) lv (it :: rest) =
+        canonFrom (canonStep (rcLookup base env, lv) it).1
+          (canonStep (rcLookup base env, lv) it).2 rest := by
+      simp [canonFrom, List.foldl_cons]
+    rw [hstep]
+    cases it with
+    | @solSo τ X M =>
+      cases τ
+      simp only [canonRcEnv, canonStep]
+      rw [rcLookup_canonRcEnv base rest _ lv, rcLookup_cons, forceTerm_eq]
+    | @solFo τ x t =>
+      cases τ
+      simp only [canonRcEnv, canonStep]
+      exact rcLookup_canonRcEnv base rest env _
+    | _ =>
+      simp only [canonRcEnv, canonStep]
+      exact rcLookup_canonRcEnv base rest env lv
+
+/-- Materialized recipe table: a data structure so Lean cannot eta-expand its construction into
+each variable lookup. -/
+structure RcTable where
+  bound : ℕ
+  pars : List ℕ
+  deds : List (ℕ × ℕ)
+  env : List (ℕ × Term sig var ())
+
+/-- Build the canonical recipe table once for `Γ`, `E`, `X`. -/
+def mkCanonRcTable (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op := ∅) :
+    RcTable :=
+  let b := bound Γ E X
+  let pars := parList Γ
+  let deds := dedPairs Γ
+  let base := rcBase b pars deds
+  let env := canonRcEnv base [] Γ
+  ⟨b, pars, deds, env⟩
+
+/-- Look up a variable in a materialized recipe table. -/
+def RcTable.apply (t : RcTable) : Subst sig var var :=
+  rcLookup (rcBase t.bound t.pars t.deds) t.env
+
+/-- Fast, eagerly materialized computation of the recipe component `(canonSol Γ E h X).1`. -/
+def canonSolRc (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (X : Finset Op := ∅) :
+    Subst sig var var :=
+  (mkCanonRcTable Γ E X).apply
+
+theorem rcBase_eq_rc₀ (Γ : XSystem sig var Unit) (E : List (Rule sig var))
+    (h : kindsTest Γ = true) (X : Finset Op := ∅) :
+    rcBase (bound Γ E X) (parList Γ) (dedPairs Γ) = (freshConstsOf Γ E h X).rc₀ := by
+  funext τ x
+  cases τ
+  simp only [rcBase, FreshConsts.rc₀, freshConstsOf, freshConsts, cOf, rep, lookup_dedPairs]
+  by_cases hp : x ∈ parList Γ
+  · simp [hp, (mem_parList_iff Γ x).mp hp]
+  · simp [hp, (mem_parList_iff Γ x).not.mp hp]
+
+theorem mkCanonRcTable_apply_eq (Γ : XSystem sig var Unit) (E : List (Rule sig var))
+    (h : kindsTest Γ = true) (X : Finset Op := ∅) :
+    (mkCanonRcTable Γ E X).apply = (canonSol Γ E h X).1 := by
+  simp only [mkCanonRcTable, RcTable.apply, canonSol]
+  rw [rcLookup_canonRcEnv _ Γ [] (freshConstsOf Γ E h X).lv₀]
+  have h0 : rcLookup (rcBase (bound Γ E X) (parList Γ) (dedPairs Γ)) [] =
+      (freshConstsOf Γ E h X).rc₀ := by
+    rw [← rcBase_eq_rc₀ Γ E h X]
+    funext τ x; cases τ; rfl
+  rw [h0]
+
+theorem canonSolRc_eq (Γ : XSystem sig var Unit) (E : List (Rule sig var))
+    (h : kindsTest Γ = true) (X : Finset Op := ∅) :
+    canonSolRc Γ E X = (canonSol Γ E h X).1 :=
+  mkCanonRcTable_apply_eq Γ E h X
+
 /-! ## The variables to print it at
 
 The theorem above is about the assignment, which is total; the printing has to choose where to read

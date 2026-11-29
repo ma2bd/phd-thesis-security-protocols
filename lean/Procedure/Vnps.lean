@@ -2289,7 +2289,10 @@ theorem valsIn_varImg_narrowing {ρ₀ : ElemRepl S α} {l : Term S α (S.resSor
         · rw [hunif]
           exact Term.size_subst_lt_of_mem hv
   -- so it is a subterm of one of the arguments
-  rcases Set.mem_insert_iff.mp hsub.1 with heq | hmem
+  have hsub1 : (⟨rτ, μ rτ rx⟩ : STerm S α) ∈
+      (Term.app ρ₀.head rfl fun i => (ρ₀.args i).subst μ).subterms := by
+    simpa only [Term.subst_app] using hsub.1
+  rcases Set.mem_insert_iff.mp hsub1 with heq | hmem
   · exfalso
     rw [Sigma.mk.injEq] at heq
     obtain ⟨rfl, h2⟩ := heq

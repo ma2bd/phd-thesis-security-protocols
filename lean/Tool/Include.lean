@@ -246,6 +246,156 @@ theorem sol_of_solTest {E : List (Rule sig var)} {hsub : SubtermProperty (RuleLi
   have := sol_of_solTestFrom hconf [] Γ h ⟨_, Runs.nil⟩
   simpa using this
 
+/-! ## Eager frame and solution evaluation
+
+`fo` builds a chain of `updSubst` closures whose values are unforced `Term.subst` thunks, and
+`solTestFrom` rebuilds `fo θ pre` at every `.eq`/`.neq` item. Threading a flat association list of
+materialized (`forceTerm`) values evaluates both `fo` and `solTest` in a single pass. -/
+
+/-- The frame value map backed by a flat association list of materialized terms. -/
+def foLookup (env : List (ℕ × Term sig var ())) :
+    ∀ τ : sig.Srt, var τ → Val sig var Unit τ :=
+  fun _ x _ => (env.lookup x).getD (.var x)
+
+/-- The same map as a `Subst` on terms. -/
+def foSubst (env : List (ℕ × Term sig var ())) : Subst sig var var :=
+  fun _ x => (env.lookup x).getD (.var x)
+
+/-- Single-pass materialized frame environment along a chapter-3 system. -/
+def foEnv (θ : Subst sig var var) (env : List (ℕ × Term sig var ())) :
+    CSystem sig var Unit → List (ℕ × Term sig var ())
+  | [] => env
+  | .pub w t :: rest =>
+    foEnv θ ((w, forceTerm ((t ()).subst (foSubst env))) :: env) rest
+  | .ded x :: rest =>
+    foEnv θ ((x, forceTerm ((θ () x).subst (foSubst env))) :: env) rest
+  | .eq _ _ :: rest => foEnv θ env rest
+  | .neq _ _ :: rest => foEnv θ env rest
+
+theorem val_isubst_foLookup (env : List (ℕ × Term sig var ())) (t : Val sig var Unit ()) :
+    Val.isubst (foLookup env) t = fun _ => (t ()).subst (foSubst env) := by
+  funext i; cases i; rfl
+
+theorem dsubst_foLookup (env : List (ℕ × Term sig var ())) (M : Term sig var ()) :
+    dsubst (foLookup env) M = fun _ => M.subst (foSubst env) := by
+  funext i; cases i; rfl
+
+theorem foLookup_cons (env : List (ℕ × Term sig var ())) (x : ℕ) (t : Term sig var ()) :
+    foLookup ((x, t) :: env) = updSubst (foLookup env) (υ₀ := ()) x (fun _ => t) := by
+  funext τ y i
+  cases τ; cases i
+  simp only [foLookup, List.lookup, updSubst]
+  by_cases h : y = x
+  · subst h; simp
+  · have h' : (y == x) = false := beq_false_of_ne h
+    simp [h, h', foLookup]
+
+theorem foLookup_foEnv (θ : Subst sig var var) :
+    ∀ (Γ : CSystem sig var Unit) (env : List (ℕ × Term sig var ())),
+      foLookup (foEnv θ env Γ) = foFrom θ (foLookup env) Γ
+  | [], _ => rfl
+  | .pub w t :: rest, env => by
+    simp only [foEnv, foFrom]
+    rw [foLookup_foEnv θ rest, foLookup_cons, forceTerm_eq, val_isubst_foLookup]
+  | .ded x :: rest, env => by
+    simp only [foEnv, foFrom]
+    rw [foLookup_foEnv θ rest, foLookup_cons, forceTerm_eq, dsubst_foLookup]
+  | .eq _ _ :: rest, env => foLookup_foEnv θ rest env
+  | .neq _ _ :: rest, env => foLookup_foEnv θ rest env
+
+theorem foLookup_foEnv_nil (θ : Subst sig var var) (Γ : CSystem sig var Unit) :
+    foLookup (foEnv θ [] Γ) = fo θ Γ := by
+  rw [foLookup_foEnv, fo]
+  rfl
+
+/-- Single-pass `solTest` threading the prefix's parameter list and materialized frame. -/
+def solTestFastFrom (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (θ : Subst sig var var) (pars : List ℕ) (env : List (ℕ × Term sig var ())) :
+    CSystem sig var Unit → Bool
+  | [] => true
+  | .pub w t :: rest =>
+    let val := forceTerm ((t ()).subst (foSubst env))
+    solTestFastFrom E hsub θ (w :: pars) ((w, val) :: env) rest
+  | .ded x :: rest =>
+    let M := forceTerm (θ () x)
+    decide (PubTerm M) && decide (∀ p ∈ M.varFinset, p.2 ∈ pars) &&
+      let val := forceTerm (M.subst (foSubst env))
+      solTestFastFrom E hsub θ pars ((x, val) :: env) rest
+  | .eq u v :: rest =>
+    let lu := forceTerm ((u ()).subst (foSubst env))
+    let lv := forceTerm ((v ()).subst (foSubst env))
+    convDec E hsub lu lv && solTestFastFrom E hsub θ pars env rest
+  | .neq u v :: rest =>
+    let lu := forceTerm ((u ()).subst (foSubst env))
+    let lv := forceTerm ((v ()).subst (foSubst env))
+    !convDec E hsub lu lv && solTestFastFrom E hsub θ pars env rest
+
+def solTestFast (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (θ : Subst sig var var) (Γ : CSystem sig var Unit) : Bool :=
+  solTestFastFrom E hsub θ [] [] Γ
+
+theorem solTestFastFrom_eq (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (θ : Subst sig var var) :
+    ∀ (rest pre : CSystem sig var Unit) (pars : List ℕ) (env : List (ℕ × Term sig var ())),
+      (∀ p : Sigma var, p.2 ∈ pars ↔ some p ∈ pre.map Item.par) →
+      foLookup env = fo θ pre →
+      solTestFastFrom E hsub θ pars env rest = solTestFrom E hsub θ pre rest
+  | [], _, _, _, _, _ => rfl
+  | .pub w t :: rest, pre, pars, env, hpars, hfo => by
+    simp only [solTestFastFrom, solTestFrom, itemTest, Bool.true_and]
+    refine solTestFastFrom_eq E hsub θ rest (pre ++ [.pub w t]) (w :: pars) _ (fun p => ?_) ?_
+    · rcases p with ⟨⟨⟩, n⟩
+      simp only [List.mem_cons, List.map_append, List.map_cons, List.map_nil, List.mem_append,
+        Item.par, Option.some.injEq, Sigma.mk.injEq, heq_eq_eq, true_and, List.not_mem_nil,
+        or_false]
+      rw [hpars ⟨(), n⟩, or_comm, eq_comm]
+    · rw [foLookup_cons, forceTerm_eq, hfo, fo_append_pub, ← hfo, val_isubst_foLookup]
+  | .ded x :: rest, pre, pars, env, hpars, hfo => by
+    simp only [solTestFastFrom, solTestFrom, itemTest, recipeTestCS, forceTerm_eq, Bool.and_assoc]
+    refine congrArg₂ (· && ·) rfl (congrArg₂ (· && ·) ?_ ?_)
+    · refine decide_eq_decide.mpr ⟨fun h p hp => (hpars p).mp (h p hp),
+        fun h p hp => (hpars p).mpr (h p hp)⟩
+    · refine solTestFastFrom_eq E hsub θ rest (pre ++ [.ded x]) pars _ (fun p => ?_) ?_
+      · simp [List.map_append, Item.par, hpars p]
+      · rw [foLookup_cons, hfo, fo_append_ded, ← hfo, dsubst_foLookup]
+  | .eq u v :: rest, pre, pars, env, hpars, hfo => by
+    simp only [solTestFastFrom, solTestFrom, itemTest, forceTerm_eq]
+    have hu : (u ()).subst (foSubst env) = Val.isubst (fo θ pre) u () := by
+      rw [← hfo, val_isubst_foLookup]
+    have hv : (v ()).subst (foSubst env) = Val.isubst (fo θ pre) v () := by
+      rw [← hfo, val_isubst_foLookup]
+    rw [hu, hv]
+    congr 1
+    exact solTestFastFrom_eq E hsub θ rest (pre ++ [.eq u v]) pars env
+      (fun p => by simp [List.map_append, Item.par, hpars p]) (by rw [fo_append_eq, hfo])
+  | .neq u v :: rest, pre, pars, env, hpars, hfo => by
+    simp only [solTestFastFrom, solTestFrom, itemTest, forceTerm_eq]
+    have hu : (u ()).subst (foSubst env) = Val.isubst (fo θ pre) u () := by
+      rw [← hfo, val_isubst_foLookup]
+    have hv : (v ()).subst (foSubst env) = Val.isubst (fo θ pre) v () := by
+      rw [← hfo, val_isubst_foLookup]
+    rw [hu, hv]
+    congr 1
+    exact solTestFastFrom_eq E hsub θ rest (pre ++ [.neq u v]) pars env
+      (fun p => by simp [List.map_append, Item.par, hpars p]) (by rw [fo_append_neq, hfo])
+
+theorem solTestFast_eq (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (θ : Subst sig var var) (Γ : CSystem sig var Unit) :
+    solTestFast E hsub θ Γ = solTest E hsub θ Γ :=
+  solTestFastFrom_eq E hsub θ Γ [] [] [] (by simp) (by funext τ x i; cases τ; cases i; rfl)
+
+/-- Fast materialized record substitution equal to `recSubst`. -/
+def recSubstFast (Λ : XSystem sig var Unit) : Subst sig var var :=
+  let base : Subst sig var var := fun _ x => .var x
+  rcLookup base (canonRcEnv base [] Λ)
+
+theorem recSubstFast_eq (Λ : XSystem sig var Unit) : recSubstFast Λ = recSubst Λ := by
+  simp only [recSubstFast, recSubst]
+  rw [rcLookup_canonRcEnv _ Λ [] (dsubstVars sig var Unit)]
+  have h0 : rcLookup (fun _ x => Term.var x) [] = fun _ x => Term.var x := by
+    funext τ x; cases τ; rfl
+  rw [h0]
+
 /-! ## Every equation, decided -/
 
 /-- **A conjunction that fails names a failing member.** -/
@@ -287,6 +437,55 @@ def eqnFail? (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules
   (eqnPairs Λ).find? fun q =>
     !convDec E hsub (dsubst (fo (csRead W Γ' σ) Γ') (q.2.1.subst σ) ())
       (dsubst (fo (csRead W Γ' σ) Γ') (q.2.2.subst σ) ())
+
+/-- Eagerly materialized `holdsTest`, reading a precomputed frame environment `env`. -/
+def holdsTestEnv (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (σ : Subst sig var var) (env : List (ℕ × Term sig var ()))
+    (Λ : XSystem sig var Unit) : Bool :=
+  let f := foSubst env
+  (eqnPairs Λ).all fun q =>
+    convDec E hsub (forceTerm ((q.2.1.subst σ).subst f)) (forceTerm ((q.2.2.subst σ).subst f))
+
+theorem holdsTestEnv_eq (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (σ : Subst sig var var)
+    (Λ : XSystem sig var Unit) :
+    holdsTestEnv E hsub σ (foEnv (csRead W Γ' σ) [] Γ') Λ = holdsTest E hsub Γ' W σ Λ := by
+  simp only [holdsTestEnv, holdsTest, forceTerm_eq]
+  congr 1
+  funext q
+  have hfo := foLookup_foEnv_nil (csRead W Γ' σ) Γ'
+  have h1 : (q.2.1.subst σ).subst (foSubst (foEnv (csRead W Γ' σ) [] Γ')) =
+      dsubst (fo (csRead W Γ' σ) Γ') (q.2.1.subst σ) () := by
+    rw [← hfo, dsubst_foLookup]
+  have h2 : (q.2.2.subst σ).subst (foSubst (foEnv (csRead W Γ' σ) [] Γ')) =
+      dsubst (fo (csRead W Γ' σ) Γ') (q.2.2.subst σ) () := by
+    rw [← hfo, dsubst_foLookup]
+  rw [h1, h2]
+
+/-- Eagerly materialized `eqnFail?`, reading a precomputed frame environment `env`. -/
+def eqnFailEnv? (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (σ : Subst sig var var) (env : List (ℕ × Term sig var ()))
+    (Λ : XSystem sig var Unit) :
+    Option (List (Sigma var) × Term sig var () × Term sig var ()) :=
+  let f := foSubst env
+  (eqnPairs Λ).find? fun q =>
+    !convDec E hsub (forceTerm ((q.2.1.subst σ).subst f)) (forceTerm ((q.2.2.subst σ).subst f))
+
+theorem eqnFailEnv?_eq (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (σ : Subst sig var var)
+    (Λ : XSystem sig var Unit) :
+    eqnFailEnv? E hsub σ (foEnv (csRead W Γ' σ) [] Γ') Λ = eqnFail? E hsub Γ' W σ Λ := by
+  simp only [eqnFailEnv?, eqnFail?, forceTerm_eq]
+  congr 1
+  funext q
+  have hfo := foLookup_foEnv_nil (csRead W Γ' σ) Γ'
+  have h1 : (q.2.1.subst σ).subst (foSubst (foEnv (csRead W Γ' σ) [] Γ')) =
+      dsubst (fo (csRead W Γ' σ) Γ') (q.2.1.subst σ) () := by
+    rw [← hfo, dsubst_foLookup]
+  have h2 : (q.2.2.subst σ).subst (foSubst (foEnv (csRead W Γ' σ) [] Γ')) =
+      dsubst (fo (csRead W Γ' σ) Γ') (q.2.2.subst σ) () := by
+    rw [← hfo, dsubst_foLookup]
+  rw [h1, h2]
 
 theorem eqnFail?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
     (hconf : Confluent (RuleList.toRules E))
@@ -775,13 +974,22 @@ a leaf of the search (`kindsTest_leaf`). -/
 def leafIncl (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
     (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (Λ P : XSystem sig var Unit) :
     Bool :=
-  if hk : kindsTest (leafSys Λ P Γ') = true then
-    solTest E hsub
-        (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1) Γ' &&
-      holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafOwn Λ P Γ') &&
-      holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-        (leafPend Λ P Γ')
+  let core := xCore Λ
+  let eqns := xEqns Λ
+  let base := leafBase Λ P Γ'
+  let rEnv := canonRcEnv (fun _ x => .var x) [] core
+  let rsub := rcLookup (fun _ x => .var x) rEnv
+  let own := xSubstSo rsub (alphaListFrom base eqns)
+  let pend := xSubstSo rsub (alphaListFrom (base + widthSum eqns) P)
+  let sys := core ++ (own ++ pend)
+  if _hk : kindsTest sys = true then
+    let tbl := mkCanonRcTable sys E (xOpFinset (ofCSystem Γ'))
+    let σ := tbl.apply
+    let θ := csRead W Γ' σ
+    let env := foEnv θ [] Γ'
+    solTestFast E hsub θ Γ' &&
+      holdsTestEnv E hsub σ env own &&
+      holdsTestEnv E hsub σ env pend
   else false
 
 theorem leafIncl_eq_true {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
@@ -794,10 +1002,20 @@ theorem leafIncl_eq_true {E : List (Rule sig var)} {hsub : SubtermProperty (Rule
         (leafOwn Λ P Γ') = true ∧
       holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
         (leafPend Λ P Γ') = true := by
-  rw [leafIncl] at h
+  unfold leafIncl at h
+  dsimp only at h
+  have hr : rcLookup (fun _ x => Term.var x) (canonRcEnv (fun _ x => Term.var x) [] (xCore Λ)) =
+      recSubst (xCore Λ) := recSubstFast_eq (xCore Λ)
+  rw [hr] at h
+  have hown : xSubstSo (recSubst (xCore Λ)) (alphaListFrom (leafBase Λ P Γ') (xEqns Λ)) =
+      leafOwn Λ P Γ' := rfl
+  have hpend : xSubstSo (recSubst (xCore Λ))
+      (alphaListFrom (leafBase Λ P Γ' + widthSum (xEqns Λ)) P) = leafPend Λ P Γ' := rfl
+  rw [hown, hpend, ← leafSys_eq] at h
   split at h
   case isTrue hk =>
-    rw [Bool.and_eq_true, Bool.and_eq_true] at h
+    rw [mkCanonRcTable_apply_eq _ E hk (xOpFinset (ofCSystem Γ')), solTestFast_eq, holdsTestEnv_eq,
+      holdsTestEnv_eq, Bool.and_eq_true, Bool.and_eq_true] at h
     exact ⟨hk, h.1.1, h.1.2, h.2⟩
   case isFalse => exact absurd h (by simp)
 
@@ -812,10 +1030,20 @@ theorem leafIncl_eq_false {E : List (Rule sig var)} {hsub : SubtermProperty (Rul
         (leafOwn Λ P Γ') = false ∨
       holdsTest E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
         (leafPend Λ P Γ') = false := by
-  rw [leafIncl] at h
+  unfold leafIncl at h
+  dsimp only at h
+  have hr : rcLookup (fun _ x => Term.var x) (canonRcEnv (fun _ x => Term.var x) [] (xCore Λ)) =
+      recSubst (xCore Λ) := recSubstFast_eq (xCore Λ)
+  rw [hr] at h
+  have hown : xSubstSo (recSubst (xCore Λ)) (alphaListFrom (leafBase Λ P Γ') (xEqns Λ)) =
+      leafOwn Λ P Γ' := rfl
+  have hpend : xSubstSo (recSubst (xCore Λ))
+      (alphaListFrom (leafBase Λ P Γ' + widthSum (xEqns Λ)) P) = leafPend Λ P Γ' := rfl
+  rw [hown, hpend, ← leafSys_eq] at h
   split at h
   case isTrue =>
-    rw [Bool.and_eq_false_iff, Bool.and_eq_false_iff] at h
+    rw [mkCanonRcTable_apply_eq _ E hk (xOpFinset (ofCSystem Γ')), solTestFast_eq, holdsTestEnv_eq,
+      holdsTestEnv_eq, Bool.and_eq_false_iff, Bool.and_eq_false_iff] at h
     rcases h with (h | h) | h
     · exact Or.inl h
     · exact Or.inr (Or.inl h)
@@ -1009,13 +1237,22 @@ fails. The kinds test is a hypothesis rather than a branch, since it holds at ev
 search (`kindsTest_leaf`). -/
 def leafFail? (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
     (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) (Λ P : XSystem sig var Unit)
-    (hk : kindsTest (leafSys Λ P Γ') = true) :
+    (_hk : kindsTest (leafSys Λ P Γ') = true) :
     Option (List (Sigma var) × Term sig var () × Term sig var ()) :=
-  match eqnFail? E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-      (leafOwn Λ P Γ') with
+  let core := xCore Λ
+  let eqns := xEqns Λ
+  let base := leafBase Λ P Γ'
+  let rEnv := canonRcEnv (fun _ x => .var x) [] core
+  let rsub := rcLookup (fun _ x => .var x) rEnv
+  let own := xSubstSo rsub (alphaListFrom base eqns)
+  let pend := xSubstSo rsub (alphaListFrom (base + widthSum eqns) P)
+  let sys := core ++ (own ++ pend)
+  let tbl := mkCanonRcTable sys E (xOpFinset (ofCSystem Γ'))
+  let σ := tbl.apply
+  let env := foEnv (csRead W Γ' σ) [] Γ'
+  match eqnFailEnv? E hsub σ env own with
   | some q => some q
-  | none => eqnFail? E hsub Γ' W (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1
-      (leafPend Λ P Γ')
+  | none => eqnFailEnv? E hsub σ env pend
 
 /-- **And the equation it names does fail there**, which is what the verdict says of it. -/
 theorem leafFail?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (RuleList.toRules E)}
@@ -1030,7 +1267,17 @@ theorem leafFail?_sound {E : List (Rule sig var)} {hsub : SubtermProperty (RuleL
       (dsubst (fo (csRead W Γ' (canonSol (leafSys Λ P Γ') E hk
           (xOpFinset (ofCSystem Γ'))).1) Γ')
         (N.subst (canonSol (leafSys Λ P Γ') E hk (xOpFinset (ofCSystem Γ'))).1)) := by
-  rw [leafFail?] at h
+  unfold leafFail? at h
+  dsimp only at h
+  have hr : rcLookup (fun _ x => Term.var x) (canonRcEnv (fun _ x => Term.var x) [] (xCore Λ)) =
+      recSubst (xCore Λ) := recSubstFast_eq (xCore Λ)
+  rw [hr] at h
+  have hown : xSubstSo (recSubst (xCore Λ)) (alphaListFrom (leafBase Λ P Γ') (xEqns Λ)) =
+      leafOwn Λ P Γ' := rfl
+  have hpend : xSubstSo (recSubst (xCore Λ))
+      (alphaListFrom (leafBase Λ P Γ' + widthSum (xEqns Λ)) P) = leafPend Λ P Γ' := rfl
+  rw [hown, hpend, ← leafSys_eq, mkCanonRcTable_apply_eq _ E hk (xOpFinset (ofCSystem Γ')),
+    eqnFailEnv?_eq, eqnFailEnv?_eq] at h
   split at h
   case h_1 q hq =>
     obtain rfl : q = (Zs, M, N) := by simpa using h

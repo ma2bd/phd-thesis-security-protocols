@@ -985,7 +985,7 @@ theorem exists_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op] [Decidab
       (⟨S.resSort e.head, redex e⟩ : STerm S α) ∈ xSt Δ (default : ι) ∧
       Θ = xSubstFo (Assoc.toSubst σ) (narrowSys e Δ ++ xNorms e) ++
         xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ) := by
-  rw [stepNarrow, List.mem_flatMap] at h
+  rw [stepNarrow_eq, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨q, hq, h⟩ := h
@@ -1461,18 +1461,9 @@ theorem stepContext₂_data {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
       XContext₂Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d ctx'
         (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) (tvOf cs) (ctxYs (Γ₁ ++ Γ₂) σ d) (Assoc.toSubst σ)
         (Assoc.dom σ) := by
-  rw [stepContext₂, List.mem_flatMap] at h
-  obtain ⟨c, hc, h⟩ := h
+  obtain ⟨c, hc, p, hp, d, hd, ctx', hctx, cs, hcs, h⟩ := mem_stepContext₂_iff.mp h
   have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
   have hzone := zone_of_mem_zoneCuts hc
-  rw [List.mem_flatMap] at h
-  obtain ⟨p, hp, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨d, hd, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨ctx', hctx, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨cs, hcs, h⟩ := h
   cases hu : unify (ctxMatch cs d.ls) [] with
   | fail => rw [context₂At_fail hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -1505,16 +1496,9 @@ theorem stepContext₁Data_data {R₀ : RuleList S α} {Γ c₁ Δ : XSystem S �
       XContext₁Prem (renClosureInj R₀.toRules) c₁ Γ₂ (r := r) d
         (rcpOf cs (ctxYs (c₁ ++ Γ₂) σ d)) (rcpOf' cs (ctxYs (c₁ ++ Γ₂) σ d) d.zs) (zcOf d.zs)
         (tvOf cs) (ctxYs (c₁ ++ Γ₂) σ d) (Assoc.toSubst σ) (Assoc.dom σ) := by
-  rw [stepContext₁Data, List.mem_flatMap] at h
-  obtain ⟨c, hc, h⟩ := h
+  obtain ⟨c, hc, p, hp, d, hd, cs, hcs, h⟩ := mem_stepContext₁Data_iff.mp h
   have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
   have hzone := zone_of_mem_zoneCuts hc
-  rw [List.mem_flatMap] at h
-  obtain ⟨p, hp, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨d, hd, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨cs, hcs, h⟩ := h
   cases hu : unify (ctxMatch cs d.ls) [] with
   | fail => rw [context₁AtData_fail hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -2533,7 +2517,7 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
   | succ n ih =>
     intro P hP Γ' Λ hΓ' hlit hres
     cases hlit with
-    | @phase _ _ Θ Δ₁ Δ₁' _ _ hΘ hΔ₁ hΔ₁' hrest =>
+    | @phase _ _ Θ Δ₁ Δ₁' _ hopen hΘ hΔ₁ hΔ₁' hrest =>
       by_cases hsub : subsumesTest Γ' Δ₁ = true
       · obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumes hΔ₁' (xSubsumes_of_subsumesTest hsub)
         obtain ⟨Λ', hlit', hsubΛ⟩ := LitSat.subsumes hvarsR hrest hsub''
@@ -2541,15 +2525,21 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
       · refine ⟨Γ', hΓ', fun hinv => ?_⟩
         obtain ⟨Γ₂, hΓ₂, hne⟩ := ih (P := (· ∈ discardAll Δ₁))
           (fun h h' => discardAll_trans h h') hΔ₁' hrest hres
+        have hnorm : normTest R₀ Γ' = true :=
+          normTest_of_norm fun _ _ hit i u hu =>
+            hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
+        have hneq : neqTest E hsubE Γ' = true :=
+          neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
         rw [decideFrom]
         split
         case isTrue => simp
         case isFalse =>
+          simp only [hnorm, hneq, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
           intro hu
           obtain ⟨h4, -⟩ := Ver.joinThen_eq_unsat hu
           exact phaseFour_ne_unsat D hinv _ hΘ hΔ₁ (Bool.eq_false_iff.mpr hsub) hΓ₂
             (fun hinv' _ => hne hinv') h4
-    | @phase₁ _ _ c₁ Θ Δ₁ Δ₁' _ it _ hΘ hΔ₁ hΔ₁' hrest =>
+    | @phase₁ _ _ c₁ Θ Δ₁ Δ₁' _ it hopen hΘ hΔ₁ hΔ₁' hrest =>
       by_cases hsub : subsumesTest Γ' Δ₁ = true
       · obtain ⟨Γ'', hΓ'', hsub''⟩ := discardAll_subsumes (mem_discardAll_of_policyAll hΔ₁')
           (xSubsumes_of_subsumesTest hsub)
@@ -2571,10 +2561,16 @@ theorem exists_ne_unsat_of_lit (D : TermData R₀ F)
         · refine ⟨Γ', hΓ', fun hinv => ?_⟩
           obtain ⟨Γ₂, hΓ₂, hne⟩ := ih (P := (· ∈ policyAll (xFrameList c₁).length Δ₁))
             (fun h h' => mem_policyAll_trans h h') hΔ₁' hrest hres
+          have hnorm : normTest R₀ Γ' = true :=
+            normTest_of_norm fun _ _ hit i u hu =>
+              hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
+          have hneq : neqTest E hsubE Γ' = true :=
+            neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
           rw [decideFrom]
           split
           case isTrue => simp
           case isFalse =>
+            simp only [hnorm, hneq, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
             intro hu
             obtain ⟨-, h1⟩ := Ver.joinThen_eq_unsat hu
             exact phaseCtx₁_ne_unsat D hinv _ hΘ hΔ₁ (Bool.eq_false_iff.mpr hsub)

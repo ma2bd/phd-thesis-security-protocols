@@ -122,7 +122,7 @@ variable [Fresh S α]
 theorem stepNarrow_termSide {R₀ : RuleList S α} (i : ι) (hsubt : SubtermProperty R₀.toRules)
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) (Λ₁ Λ : XSystem S α ι) :
     XTermSide (renClosureInj R₀.toRules) i Γ Δ Λ₁ Λ := by
-  rw [stepNarrow, List.mem_flatMap] at h
+  rw [stepNarrow_eq, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨q, hq, h⟩ := h
@@ -171,18 +171,9 @@ theorem stepContext₂_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
       Γ = Γ₁ ++ Γ₂ ∧ (∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) ∧
       Δ = xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ ∧
       XContext₂Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d ctx' rcp tv Ys μ xs := by
-  rw [stepContext₂, List.mem_flatMap] at h
-  obtain ⟨c, hc, h⟩ := h
+  obtain ⟨c, hc, p, hp, d, -, ctx', hctx, cs, hcs, h⟩ := mem_stepContext₂_iff.mp h
   have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
   have hzone := zone_of_mem_zoneCuts hc
-  rw [List.mem_flatMap] at h
-  obtain ⟨p, hp, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨d, -, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨ctx', hctx, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨cs, hcs, h⟩ := h
   obtain ⟨σ, rfl, hprem⟩ := context₂At_prem
     (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
       (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1))
@@ -238,16 +229,9 @@ theorem stepContext₁Data_prem {R₀ : RuleList S α} {Γ c₁ Δ : XSystem S �
       it = XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ => r)) ∧
       Δ = xSubstFo μ (c₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ ∧
       XContext₁Prem (renClosureInj R₀.toRules) c₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs := by
-  rw [stepContext₁Data, List.mem_flatMap] at h
-  obtain ⟨c, hc, h⟩ := h
+  obtain ⟨c, hc, p, hp, d, -, cs, hcs, h⟩ := mem_stepContext₁Data_iff.mp h
   have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_zoneCuts hc
   have hzone := zone_of_mem_zoneCuts hc
-  rw [List.mem_flatMap] at h
-  obtain ⟨p, hp, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨d, -, h⟩ := h
-  rw [List.mem_flatMap] at h
-  obtain ⟨cs, hcs, h⟩ := h
   obtain ⟨σ, rfl, rfl, rfl, hprem⟩ := context₁AtData_prem
     (mem_renClosureInj_subst (subset_renClosureInj (R := R₀.toRules) hp)
       (isRen_ruleRen Γ p.2.1) (injOnVars_ruleRen Γ p.2.1))
@@ -366,7 +350,7 @@ theorem xKnowSize_le_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op]
     [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Fresh S α] {R₀ : RuleList S α}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) :
     xKnowSize Δ ≤ xKnowSize Γ := by
-  rw [stepNarrow, List.mem_flatMap] at h
+  rw [stepNarrow_eq, List.mem_flatMap] at h
   obtain ⟨p, -, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨q, -, h⟩ := h

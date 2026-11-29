@@ -73,29 +73,60 @@ variable {S : Signature} {α β γ : S.Srt → Type}
 /-- The identity substitution. -/
 abbrev idSubst : Subst S α α := fun _ x => .var x
 
-/-- Applying a substitution to a term. -/
+/-- Eagerly materialized dependent array over `Fin n`, so `Term.subst` evaluates children once
+instead of stacking nested closure chains. -/
+structure MemoFin {n : Nat} (P : Fin n → Type*) where
+  arr : Array (Sigma P)
+  size_eq : arr.size = n
+  fst_eq : ∀ i : Fin n, (arr[i.1]'(size_eq.symm ▸ i.2)).1 = i
+
+/-- Materialize a dependent function over `Fin n` into a flat `Array`. -/
+def mkMemoFin {n : Nat} {P : Fin n → Type*} (g : (i : Fin n) → P i) : MemoFin P where
+  arr := Array.ofFn fun i => ⟨i, g i⟩
+  size_eq := Array.size_ofFn
+  fst_eq i := by simp
+
+/-- Read an entry of a materialized `MemoFin`. -/
+def MemoFin.get {n : Nat} {P : Fin n → Type*} (m : MemoFin P) (i : Fin n) : P i :=
+  (m.fst_eq i) ▸ (m.arr[i.1]'(m.size_eq.symm ▸ i.2)).2
+
+private theorem eq_of_sigma_eq {α : Type*} {P : α → Type*} {a b : α} {x : P a} {y : P b}
+    (h : (⟨a, x⟩ : Sigma P) = ⟨b, y⟩) (ha : a = b) : ha ▸ x = y := by
+  cases ha; cases h; rfl
+
+theorem MemoFin.get_mk {n : Nat} {P : Fin n → Type*} (g : (i : Fin n) → P i) (i : Fin n) :
+    (mkMemoFin g).get i = g i :=
+  eq_of_sigma_eq (Array.getElem_ofFn (f := fun j => (⟨j, g j⟩ : Sigma P)) _) _
+
+/-- Applying a substitution to a term, eagerly materializing substituted children. -/
 def subst (σ : Subst S α β) : ∀ {τ}, Term S α τ → Term S β τ
   | _, .var x => σ _ x
-  | _, .app f hf ts => .app f hf fun i => subst σ (ts i)
+  | _, .app f hf ts =>
+    let m := mkMemoFin fun i => subst σ (ts i)
+    .app f hf m.get
 
 @[simp] theorem subst_var (σ : Subst S α β) {τ : S.Srt} (x : α τ) :
     (Term.var x).subst σ = σ τ x := rfl
 
 @[simp] theorem subst_app (σ : Subst S α β) {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
     (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
-    (Term.app f hf ts).subst σ = .app f hf fun i => (ts i).subst σ := rfl
+    (Term.app f hf ts).subst σ = .app f hf fun i => (ts i).subst σ := by
+  simp only [subst]
+  congr 1
+  funext i
+  exact MemoFin.get_mk _ i
 
 @[simp] theorem subst_id {τ : S.Srt} (t : Term S α τ) : t.subst idSubst = t := by
   induction t with
   | var x => rfl
-  | app f hf ts ih => exact congrArg _ (funext fun i => ih i)
+  | app f hf ts ih => rw [subst_app]; exact congrArg _ (funext fun i => ih i)
 
 /-- Substitution composes: this is `(T θ) λ = T (θ λ)` of §2.2. -/
 theorem subst_subst {τ : S.Srt} (t : Term S α τ) (σ : Subst S α β) (θ : Subst S β γ) :
     (t.subst σ).subst θ = t.subst fun υ x => (σ υ x).subst θ := by
   induction t with
   | var x => rfl
-  | app f hf ts ih => exact congrArg _ (funext fun i => ih i)
+  | app f hf ts ih => rw [subst_app, subst_app, subst_app]; exact congrArg _ (funext fun i => ih i)
 
 /-- **Renaming the variables and renaming them back is the identity.** A renaming of the variables
 is a substitution like any other here; what makes it one is a second renaming undoing it, and that
@@ -122,7 +153,7 @@ theorem subst_eq_self [hα : ∀ τ, IsEmpty (α τ)] {τ : S.Srt} (t : Term S �
     (σ : Subst S α α) : t.subst σ = t := by
   induction t with
   | var x => exact ((hα _).false x).elim
-  | app f hf ts ih => exact congrArg _ (funext fun i => ih i)
+  | app f hf ts ih => rw [subst_app]; exact congrArg _ (funext fun i => ih i)
 
 /-- The substitution sending the variable `x` (of sort `υ₀`) to `t`, and every other
 variable to itself. -/
@@ -182,8 +213,10 @@ theorem subst {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
     (h : IsProperSubterm u s) (σ : Subst S α α) :
     IsProperSubterm (u.subst σ) (s.subst σ) := by
   induction h with
-  | direct hf ts i => exact IsProperSubterm.direct hf (fun j => (ts j).subst σ) i
-  | nested hf ts i _ ih => exact IsProperSubterm.nested hf (fun j => (ts j).subst σ) i ih
+  | direct hf ts i =>
+    rw [Term.subst_app]; exact IsProperSubterm.direct hf (fun j => (ts j).subst σ) i
+  | nested hf ts i _ ih =>
+    rw [Term.subst_app]; exact IsProperSubterm.nested hf (fun j => (ts j).subst σ) i ih
 
 theorem var_inv {τ τ' : S.Srt} {a : Term S α τ} {x : α τ'} :
     ¬ IsProperSubterm a (.var x) := by

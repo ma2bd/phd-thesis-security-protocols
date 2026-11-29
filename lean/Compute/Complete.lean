@@ -1041,7 +1041,7 @@ theorem mainCoveredSat_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
       := by
     refine mem_xStList_of_mem_xSt ?_
     rw [xSt_xRen]
-    exact ⟨_, ht₀st, rfl⟩
+    exact ⟨_, ht₀st, by simp [redex, ElemRepl.ren, Term.subst_app]⟩
   refine mem_stepNarrow_of_mem_narrowAt hq hnode ?_
   -- and the step it makes there is the step, the copies now agreeing
   refine mem_narrowAt_of_mem_narrowOne (hf := rfl) happ hrv ?_
@@ -1050,7 +1050,7 @@ theorem mainCoveredSat_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
   -- the ten readings the step makes, each one the renaming carries
   have hinj : Function.Injective fun p : Sigma α => (⟨p.1, χ p.1 p.2⟩ : Sigma α) :=
     Ren.sigma_injective hinvχ.injective
-  have hredex : redex (e.ren χ) = (redex e).subst χ.toSubst := rfl
+  have hredex : redex (e.ren χ) = (redex e).subst χ.toSubst := (Term.subst_app ..).symm
   have hvarsplit : ∀ {τ : S.Srt} (M : Term S α τ) (p : Sigma α),
       p ∈ (M.subst χ.toSubst).varFinset →
       ∃ r ∈ M.varFinset, p = (⟨r.1, χ r.1 r.2⟩ : Sigma α) := by
@@ -1073,12 +1073,14 @@ theorem mainCoveredSat_narrow {R₀ : RuleList S α} {Γ : XSystem S α ι}
     exact ⟨fun ⟨r, hr, hre⟩ => ⟨r, hr, hre.symm⟩, fun ⟨r, hr, hre⟩ => ⟨r, hr, hre.symm⟩⟩
   refine narrowOne_complete ?_ ?_ (fun p hp => ?_) (fun p hp q hq => ?_) (fun υ t ht i => ?_)
     (fun p hp => ?_) (fun p hp => ?_) (fun p hp => ?_) (fun p hp q hq => ?_) ?_
-  · change unify (eqnsRen χ [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)])
+  · rw [hredex]
+    change unify (eqnsRen χ [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)])
         (Assoc.ren χ []) = Answer.success (Assoc.ren χ σa)
     rw [unify_ren (ρ := χ) (σ := χ') hinvχ.left, hu]
     rfl
   · have h := Mgu.ren (ρ := χ) (σ := χ') hinvχ hmgu
     simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs] at h
+    rw [hredex]
     exact h
   · by_cases hc : ∃ r ∈ Assoc.dom σa, p = (⟨r.1, χ r.1 r.2⟩ : Sigma α)
     · exact absurd ((hmemdom p).mpr hc) hp

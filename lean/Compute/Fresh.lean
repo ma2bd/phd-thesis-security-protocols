@@ -229,6 +229,34 @@ theorem freshKeyList_minted : ∀ (V : Finset (Sigma α)) (ps : List (Sigma β))
     · rw [freshKeyList_cons_of_ne ps h]
       exact freshKeyList_minted _ ps q
 
+/-- Materialized key table so Lean cannot eta-expand `freshKeyList` into each key lookup. -/
+def freshKeyTable (V : Finset (Sigma α)) :
+    List (Sigma β) → List ((q : Sigma β) × α q.1) × Finset (Sigma α)
+  | [] => ([], V)
+  | p :: ps =>
+    let y := Fresh.fresh V p.1
+    let rest := freshKeyTable (insert (⟨p.1, y⟩ : Sigma α) V) ps
+    (⟨p, y⟩ :: rest.1, rest.2)
+
+/-- Look up a key in a materialized key table, minting from the residual set if absent. -/
+def lookupKeyAux (V' : Finset (Sigma α)) :
+    List ((q : Sigma β) × α q.1) → (q : Sigma β) → α q.1
+  | [], q => Fresh.fresh V' q.1
+  | ⟨p, y⟩ :: rest, q =>
+    if h : q = p then cast (congrArg (fun r : Sigma β => α r.1) h.symm) y
+    else lookupKeyAux V' rest q
+
+theorem lookupKeyAux_freshKeyTable : ∀ (V : Finset (Sigma α)) (ps : List (Sigma β)),
+    lookupKeyAux (freshKeyTable V ps).2 (freshKeyTable V ps).1 = freshKeyList V ps
+  | _, [] => rfl
+  | V, p :: ps => by
+    funext q
+    simp only [freshKeyTable, lookupKeyAux, freshKeyList]
+    split
+    · rfl
+    · exact congrFun
+        (lookupKeyAux_freshKeyTable (insert (⟨p.1, Fresh.fresh V p.1⟩ : Sigma α) V) ps) q
+
 end Keyed
 
 /-! ## A fresh renaming

@@ -45,11 +45,11 @@ def Ctx.snd {τ : S.Srt} (D : Ctx S α τ) : Term S α τ := D.subst fun _ q => 
 
 @[simp] theorem Ctx.fst_app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
     (Ds : (i : Fin (S.arity f)) → Ctx S α (S.argSort f i)) :
-    Ctx.fst (Term.app f hf Ds) = .app f hf fun i => Ctx.fst (Ds i) := rfl
+    Ctx.fst (Term.app f hf Ds) = .app f hf fun i => Ctx.fst (Ds i) := Term.subst_app ..
 
 @[simp] theorem Ctx.snd_app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
     (Ds : (i : Fin (S.arity f)) → Ctx S α (S.argSort f i)) :
-    Ctx.snd (Term.app f hf Ds) = .app f hf fun i => Ctx.snd (Ds i) := rfl
+    Ctx.snd (Term.app f hf Ds) = .app f hf fun i => Ctx.snd (Ds i) := Term.subst_app ..
 
 /-! ## A property of every hole -/
 
@@ -107,7 +107,9 @@ theorem Term.subst_congr_holes {γ : S.Srt → Type} {σ θ : Subst S β γ} :
     ∀ {τ : S.Srt} {t : Term S β τ}, AllHoles (fun q => σ q.1 q.2 = θ q.1 q.2) t →
       t.subst σ = t.subst θ
   | _, .var _, h => h
-  | _, .app _ _ _, h => congrArg _ (funext fun i => Term.subst_congr_holes (h i))
+  | _, .app _ _ _, h => by
+    rw [Term.subst_app, Term.subst_app]
+    exact congrArg _ (funext fun i => Term.subst_congr_holes (h i))
 
 /-- The holes of a term, listed — with repetitions, which is all the rules need: a hole holding a
 given term is one hole, so a repetition is the same item twice. -/
@@ -232,7 +234,8 @@ theorem exists_common_ctx {σ θ : Subst S α α} :
   | _, .app f hf ts, .var y, h => ⟨.var ⟨.app f hf ts, .var y⟩, rfl, rfl, ⟨Or.inr ⟨y, rfl⟩, h⟩⟩
   | _, .app f hf ts, .app g hg us, h => by
     have h' : Term.app f hf (fun i => (ts i).subst σ)
-        = Term.app g hg (fun i => (us i).subst θ) := h
+        = Term.app g hg (fun i => (us i).subst θ) := by
+      simpa only [Term.subst_app] using h
     simp only [Term.app.injEq] at h'
     obtain ⟨hfg, harg⟩ := h'
     subst hfg

@@ -85,7 +85,8 @@ def dsubst (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (M : Ter
 
 @[simp] theorem dsubst_app (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (f : S.Op)
     (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
-    dsubst σ (Term.app f hf ts) = fun j => .app f hf fun i => dsubst σ (ts i) j := rfl
+    dsubst σ (Term.app f hf ts) = fun j => .app f hf fun i => dsubst σ (ts i) j :=
+  funext fun _ => Term.subst_app ..
 
 /-- The substitution naming each variable by itself: `dsubst` along it is the diagonal. -/
 def dsubstVars (S : Signature) (α : S.Srt → Type) (ι : Type) :
@@ -109,6 +110,7 @@ theorem deducible_dsubst {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {D : Se
     refine .known ⟨⟨_, x⟩, hvar ?_, rfl⟩
     simp
   | app f hf ts ih =>
+    rw [dsubst_app]
     refine .app hf (hM f (Occurs.head hf ts)) _ fun i => ih i ?_ ?_
     · exact fun g hg => hM g (Occurs.arg ts i hg)
     · refine subset_trans ?_ hvar
@@ -180,6 +182,7 @@ theorem Term.subst_eq_self_of_closed {τ : S.Srt} {t : Term S α τ} (ht : t.var
   induction t with
   | var x => simp at ht
   | app f hf ts ih =>
+    rw [Term.subst_app]
     refine congrArg _ (funext fun i => ih i ?_)
     rw [Term.varFinset_app] at ht
     have := Finset.eq_empty_of_forall_notMem (s := (ts i).varFinset) fun z hz =>

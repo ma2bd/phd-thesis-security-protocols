@@ -205,6 +205,7 @@ theorem Replaces.subst_of_not_occurs {ρ : ElemRepl S α} {τ : S.Srt} {l : Term
     have hne : f ≠ ρ.head := by
       rintro rfl
       exact hl (Occurs.head hf ts)
+    rw [Term.subst_app, Term.subst_app]
     exact Replaces.miss (ElemRepl.not_matches_of_head_ne hne)
       fun i => ih i fun hc => hl (Occurs.arg ts i hc)
 

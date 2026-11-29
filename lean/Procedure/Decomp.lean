@@ -99,7 +99,8 @@ def dsubstH (vs : (q : Sigma (Hole S α)) → Val S α ι q.1) {τ : S.Srt}
 
 @[simp] theorem dsubstH_app (vs : (q : Sigma (Hole S α)) → Val S α ι q.1) {τ : S.Srt} (f : S.Op)
     (hf : S.resSort f = τ) (Ds : (i : Fin (S.arity f)) → Term S (Hole S α) (S.argSort f i)) :
-    dsubstH vs (Term.app f hf Ds) = fun j => .app f hf fun i => dsubstH vs (Ds i) j := rfl
+    dsubstH vs (Term.app f hf Ds) = fun j => .app f hf fun i => dsubstH vs (Ds i) j :=
+  funext fun _ => Term.subst_app ..
 
 /-- Reading the holes as terms and then as values is reading them as values. -/
 theorem dsubstH_subst (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (σ : Subst S (Hole S α) α)
@@ -148,7 +149,7 @@ theorem xDed_inst_holes [Kinds S] {E : Rules S α} {F : Set (XFact S α ι)}
     have key : ∀ i, ∃ u, XDed F ((Ds i).subst σ) u ∧ Val.Eqv E u (dsubstH vs (Ds i)) := fun i =>
       xDed_inst_holes (fun g hg => hD g (Occurs.arg Ds i hg)) (h i)
     refine ⟨fun j => .app f hf fun i => (key i).choose j, ?_,
-      fun j => conv_congr fun i => (key i).choose_spec.2 j⟩
+      fun j => by rw [dsubstH_app]; exact conv_congr fun i => (key i).choose_spec.2 j⟩
     rw [Term.subst_app]
     exact .app hf (hD f (Occurs.head hf Ds)) _ _ fun i => (key i).choose_spec.1
 
@@ -163,7 +164,7 @@ theorem xDed_subst_holes_of_pub [Kinds S] {F : Set (XFact S α ι)} {σ : Subst 
   | _, .var _, _, h => h
   | _, .app f hf Ds, hD, h => by
     have hval : dsubstH vs (Term.app f hf Ds)
-        = fun j => Term.app f hf fun i => dsubstH vs (Ds i) j := rfl
+        = fun j => Term.app f hf fun i => dsubstH vs (Ds i) j := dsubstH_app vs f hf Ds
     rw [Term.subst_app, hval]
     exact .app hf (hD f (Occurs.head hf Ds)) _ _ fun i =>
       xDed_subst_holes_of_pub (fun g hg => hD g (Occurs.arg Ds i hg)) (h i)

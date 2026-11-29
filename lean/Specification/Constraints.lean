@@ -469,6 +469,7 @@ theorem subst_congr_of_vars {β : S.Srt → Type} {σ σ' : Subst S α β} {τ :
   induction t with
   | var x => exact h _ x (by simp)
   | app f hf ts ih =>
+    rw [Term.subst_app, Term.subst_app]
     refine congrArg _ (funext fun j => ih j fun υ y hy => h υ y ?_)
     simp only [Term.varFinset_app, Finset.mem_biUnion, Finset.mem_univ, true_and]
     exact ⟨j, hy⟩
@@ -786,6 +787,7 @@ theorem dsubst_congr {ρ ρ' : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S
   induction M with
   | var x => exact h _ x (by simp)
   | app f hf ts ih =>
+    rw [dsubst_app, dsubst_app]
     refine funext fun i => congrArg _ (funext fun j => ?_)
     refine congrFun (ih j fun υ y hy => h υ y ?_) i
     simp only [Term.varFinset_app, Finset.mem_biUnion, Finset.mem_univ, true_and]
@@ -1133,6 +1135,7 @@ theorem subst_eq_self_of_varFinset_empty {τ : S.Srt} {t : Term S α τ}
   induction t with
   | var x => simp at ht
   | app f hf ts ih =>
+    rw [Term.subst_app]
     refine congrArg _ (funext fun i => ih i ?_)
     rw [Term.varFinset_app, Finset.eq_empty_iff_forall_notMem] at ht
     exact Finset.eq_empty_iff_forall_notMem.mpr fun p hp =>
@@ -1314,6 +1317,7 @@ theorem dsubst_liftTerm (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ₀ �
     dsubst ρ (liftTerm (α := α) hres hargs M) i =
       liftTerm (α := α) hres hargs (dsubst ρ M i) := by
   cases hres
+  rw [liftTerm, dsubst_app]
   refine congrArg _ (funext fun j => ?_)
   exact (congrFun (dsubst_cast (α := α) (ι := ι) ρ (hargs j).symm M) i).trans
     (val_cast_apply _ _ i)

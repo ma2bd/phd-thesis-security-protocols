@@ -1981,7 +1981,8 @@ theorem synReplaces_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) 
     exact Replaces.hit rfl (ElemRepl.ren_matches ρ hm)
   | @miss υ g hg vs us hnm _ ih =>
     rw [Term.subst_app, Term.subst_app]
-    exact Replaces.miss (fun hc => hnm (ElemRepl.matches_of_ren_matches h hc)) ih
+    exact Replaces.miss
+      (fun hc => hnm (ElemRepl.matches_of_ren_matches h (by rwa [Term.subst_app]))) ih
 
 /-- **`Narrowing`'s normalisation conditions rename with the replacement.** -/
 theorem xNorms_ren (ρ : Ren S α) (e : ElemRepl S α) :
@@ -2143,7 +2144,7 @@ theorem mem_subterms_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
     · rw [Sigma.mk.injEq] at hc
       obtain ⟨rfl, hh⟩ := hc
       have hroot : Term.app f hf ts = Term.app g hg us :=
-        Term.subst_ren_injective h (by rw [Term.subst_app]; exact eq_of_heq hh)
+        Term.subst_ren_injective h ((eq_of_heq hh).trans (Term.subst_app ρ.toSubst g hg us).symm)
       rw [hroot]
       exact Term.self_mem_subterms _
     · rw [Set.mem_iUnion] at hc
@@ -3413,9 +3414,16 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
   simp only [xRen_append]
   rw [xRecordsFo_ren hinv, ← xSubstFo_ren hinv.left]
   simp only [xRen_append, xNorms_ren]
+  have heapp : Term.app (e.ren ρ).head rfl (e.ren ρ).args =
+      (Term.app e.head rfl e.args).subst ρ.toSubst :=
+    (Term.subst_app ρ.toSubst e.head rfl e.args).symm
   exact XMainStep.narrowing (ρ := e.ren ρ) (l := l.subst ρ.toSubst) hR'
-    (fun y => Term.subst_ne_var_of_ne_var hl y) hrvars' hunif' (xRen_narrows hinv.left hnar) hμ'
-    hsupp' hxs' hnorm' (hxsnd.map hinj) hxsfresh' hμimg' hvfo' hlfresh' ht₀vars' hμvars'
+    (fun y => Term.subst_ne_var_of_ne_var hl y) hrvars'
+    (by rw [heapp]; exact hunif')
+    (xRen_narrows hinv.left hnar) hμ'
+    hsupp' (by rw [heapp]; exact hxs') (by rw [heapp]; exact hnorm') (hxsnd.map hinj)
+    hxsfresh' hμimg' (by rw [heapp]; exact hvfo') hlfresh' (by rw [heapp]; exact ht₀vars')
+    (by rw [heapp]; exact hμvars')
     (by
       have h := Mgu.ren (ρ := ρ) (σ := σ) hinv hmgu
       simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs,
@@ -3425,7 +3433,7 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
       obtain ⟨i, hi⟩ := ht₀st
       refine ⟨i, ?_⟩
       rw [xSt_xRen]
-      exact ⟨_, hi, rfl⟩)
+      exact ⟨_, hi, by simp [ElemRepl.ren, Term.subst_app]⟩)
 
 /-- **`Context-1` replays.** Twenty-eight premises: eleven are the shared ones above, four are the
 unifier's, and the four remaining are about the second recipe `M'` — that it agrees with `M` away
@@ -3979,7 +3987,10 @@ theorem XSubsumes.resolved_rev {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h 
 normality conditions are among the richer's, and were it resolved the richer would be too. -/
 theorem XOpen.of_subsumes {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
     (ho : XOpen E R Γ') : XOpen E R Γ :=
-  ⟨h.preResolved ho.pre, fun hmem i => by
+  ⟨h.preResolved ho.pre, fun hmem => by
+      obtain ⟨ρ, σ, hinv, heq, -⟩ := h
+      exact neqv_of_neqv_ren (ho.neq (mem_of_not_isSlack heq hmem rfl)),
+    fun hmem i => by
       obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
       exact normal_of_normal_subst (ho.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i),
     fun hres => ho.notRes (h.resolved_rev ho.pre ho.norm hres)⟩

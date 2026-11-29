@@ -50,7 +50,9 @@ theorem Term.subst_congr [DecidableEq (Sigma α)] {β : S.Srt → Type} {σ θ :
     ∀ {τ : S.Srt} {t : Term S α τ}, (∀ p ∈ t.varFinset, σ p.1 p.2 = θ p.1 p.2) →
       t.subst σ = t.subst θ
   | _, .var x, h => h ⟨_, x⟩ (by simp)
-  | _, .app f hf ts, h => congrArg _ (funext fun i => Term.subst_congr fun p hp =>
+  | _, .app f hf ts, h => by
+    rw [Term.subst_app, Term.subst_app]
+    exact congrArg _ (funext fun i => Term.subst_congr fun p hp =>
       h p (by
         rw [Term.varFinset_app]
         exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
@@ -70,7 +72,8 @@ theorem Term.eq_of_subst_eq [DecidableEq (Sigma α)] {β : S.Srt → Type} {σ �
     obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hp
     have h' : (fun j => (ts j).subst σ) = fun j => (ts j).subst θ := by
       have h'' : Term.app f hf (fun j => (ts j).subst σ)
-          = Term.app f hf fun j => (ts j).subst θ := h
+          = Term.app f hf fun j => (ts j).subst θ := by
+        simpa only [Term.subst_app] using h
       simp only [Term.app.injEq, heq_eq_eq, true_and] at h''
       exact h''
     exact Term.eq_of_subst_eq (congrFun h' i) p hi
@@ -274,7 +277,8 @@ theorem not_unifies_app_of_ne {τ : S.Srt} {f g : S.Op} {hf : S.resSort f = τ}
     {us : (i : Fin (S.arity g)) → Term S α (S.argSort g i)} (hne : f ≠ g) (σ : Subst S α α) :
     ¬ Unifies σ (⟨τ, .app f hf ts, .app g hg us⟩ : Rule S α) := by
   intro h
-  have h' : Term.app f hf (fun i => (ts i).subst σ) = Term.app g hg (fun i => (us i).subst σ) := h
+  have h' : Term.app f hf (fun i => (ts i).subst σ) = Term.app g hg (fun i => (us i).subst σ) := by
+    simpa only [Unifies, Rule.lhs, Rule.rhs, Term.subst_app] using h
   simp only [Term.app.injEq] at h'
   exact hne h'.1
 
@@ -499,13 +503,13 @@ theorem unifiesAll_decompose {τ : S.Srt} {f : S.Op} {hf hg : S.resSort f = τ}
     constructor
     · intro h i
       have h' : Term.app f hf (fun j => (ts j).subst θ)
-          = Term.app f hg (fun j => (us j).subst θ) := h
+          = Term.app f hg (fun j => (us j).subst θ) := by
+        simpa only [Unifies, Rule.lhs, Rule.rhs, Term.subst_app] using h
       simp only [Term.app.injEq, heq_eq_eq, true_and] at h'
       exact congrFun h' i
     · intro h
       have h' : (fun j => (ts j).subst θ) = (fun j => (us j).subst θ) := funext h
-      change Term.app f hf (fun j => (ts j).subst θ) = Term.app f hg (fun j => (us j).subst θ)
-      rw [h']
+      rw [Unifies, Term.subst_app, Term.subst_app, h']
   constructor
   · intro h e he
     rcases List.mem_append.mp he with he' | he'
@@ -586,7 +590,8 @@ theorem Term.eq_var_of_subst_eq_self {σ : Subst S α α} :
     rw [Term.varFinset_app] at hp
     obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hp
     have h' : (fun j => (ts j).subst σ) = ts := by
-      have h'' : Term.app f hf (fun j => (ts j).subst σ) = Term.app f hf ts := h
+      have h'' : Term.app f hf (fun j => (ts j).subst σ) = Term.app f hf ts := by
+        simpa only [Term.subst_app] using h
       simp only [Term.app.injEq, heq_eq_eq, true_and] at h''
       exact h''
     exact Term.eq_var_of_subst_eq_self (congrFun h' i) p hi
@@ -1407,8 +1412,8 @@ theorem OrientOk.subst {ν : Subst S α α}
       rw [h1]
       exact .varR
     · exact .ofR (by rw [Term.subst_var]; exact h1)
-  | app _ ih => exact .app fun i => ih i
-  | clash hne => exact .clash hne
+  | app _ ih => rw [Term.subst_app, Term.subst_app]; exact .app fun i => ih i
+  | clash hne => rw [Term.subst_app, Term.subst_app]; exact .clash hne
 
 /-- **A one-point substitution by an `L`-term moves nothing out of `L`.** -/
 theorem substVar_imgIn {τ₀ : S.Srt} {x : α τ₀} {u : Term S α τ₀}
