@@ -954,14 +954,17 @@ structure XOpen (E R : Rules S α) (Γ : XSystem S α ι) : Prop where
       Val.Eqv E (Val.isubst lv u) (Val.isubst lv v)) ∧
     (∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.neq u v ∈ Γ →
       Val.Neqv E (Val.isubst lv u) (Val.isubst lv v))
+  /-- There exists a strong solution `(rc, lv)` of `Γ` with `RcOk rc Γ`. -/
+  sat : ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    RcOk rc Γ ∧ XSatBy E R false rc lv Γ
   /-- And it is not resolved. -/
   notRes : ¬ XResolved E R Γ
 
 /-- **A satisfied pre-resolved system that is not resolved is open**: a disequality or normality
 condition it carries holds at the solution, hence outright. -/
 theorem xOpen_of_satBy {E R : Rules S α} {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hsat : XSatBy E R false rc lv Γ)
-    (hnot : ¬ XResolved E R Γ) : XOpen E R Γ :=
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hnot : ¬ XResolved E R Γ) : XOpen E R Γ :=
   ⟨hpre, fun hit => by
     obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit
     exact neqv_of_isubst (hsat.ok_of_eq hdec),
@@ -972,6 +975,7 @@ theorem xOpen_of_satBy {E R : Rules S α} {Γ : XSystem S α ι} (hpre : XPreRes
    ⟨lv,
     fun hit => by obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit; exact hsat.ok_of_eq hdec,
     fun hit => by obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit; exact hsat.ok_of_eq hdec⟩,
+   ⟨rc, lv, hrc, hsat⟩,
    hnot⟩
 
 end Open

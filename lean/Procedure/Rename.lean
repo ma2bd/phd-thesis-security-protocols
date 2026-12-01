@@ -3983,32 +3983,6 @@ theorem XSubsumes.resolved_rev {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h 
     rw [Val.isubst_ren_ren hinv.left, Val.isubst_ren_ren hinv.left]
     exact hres.neq hit'
 
-/-- **A phase due at the richer system is due at the poorer**: the poorer is pre-resolved and its
-normality conditions are among the richer's, and were it resolved the richer would be too. -/
-theorem XOpen.of_subsumes {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
-    (ho : XOpen E R Γ') : XOpen E R Γ :=
-  ⟨h.preResolved ho.pre, fun hmem => by
-      obtain ⟨ρ, σ, hinv, heq, -⟩ := h
-      exact neqv_of_neqv_ren (ho.neq (mem_of_not_isSlack heq hmem rfl)),
-    fun hmem i => by
-      obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
-      exact normal_of_normal_subst (ho.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i),
-    by
-      obtain ⟨ρ, σ, hinv, heq, -⟩ := h
-      obtain ⟨lv, hlveq, hlvneq⟩ := ho.eqSat
-      refine ⟨compFo ρ.toSubst lv, fun hmem => ?_, fun hmem => ?_⟩
-      · have hmem' : XItem.eq (Val.isubst (diag ρ.toSubst) _)
-            (Val.isubst (diag ρ.toSubst) _) ∈ Γ' :=
-          mem_of_not_isSlack heq hmem rfl
-        have := hlveq hmem'
-        rwa [isubst_diag, isubst_diag] at this
-      · have hmem' : XItem.neq (Val.isubst (diag ρ.toSubst) _)
-            (Val.isubst (diag ρ.toSubst) _) ∈ Γ' :=
-          mem_of_not_isSlack heq hmem rfl
-        have := hlvneq hmem'
-        rwa [isubst_diag, isubst_diag] at this,
-    fun hres => ho.notRes (h.resolved_rev ho.pre ho.norm hres)⟩
-
 /-- **`prop:syst_equiv_sub` (5)**: "toute solution de `Σ'` est solution de `Σ`"
 (procedure.tex:1692). Two steps. The extra normality conditions and records the order allows are
 dropped first — a solution does not read them, beyond having to meet them, and `Σ` has fewer to meet
@@ -4030,6 +4004,49 @@ theorem XSubsumes.satBy [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSy
   refine ⟨rcRen σ ρ rc, lvRen σ ρ lv, ?_⟩
   have hsat₂ := xSatBy_ren hinv.right hsat₁
   rwa [xRen_xRen hinv.left] at hsat₂
+
+/-- **A phase due at the richer system is due at the poorer**: the poorer is pre-resolved and its
+normality conditions are among the richer's, and were it resolved the richer would be too. -/
+theorem XOpen.of_subsumes [Kinds S] {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+    (ho : XOpen E R Γ') : XOpen E R Γ :=
+  ⟨h.preResolved ho.pre, fun hmem => by
+      obtain ⟨ρ, σ, hinv, heq, -⟩ := h
+      exact neqv_of_neqv_ren (ho.neq (mem_of_not_isSlack heq hmem rfl)),
+    fun hmem i => by
+      obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
+      exact normal_of_normal_subst (ho.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i),
+    by
+      obtain ⟨ρ, σ, hinv, heq, -⟩ := h
+      obtain ⟨lv, hlveq, hlvneq⟩ := ho.eqSat
+      refine ⟨compFo ρ.toSubst lv, fun hmem => ?_, fun hmem => ?_⟩
+      · have hmem' : XItem.eq (Val.isubst (diag ρ.toSubst) _)
+            (Val.isubst (diag ρ.toSubst) _) ∈ Γ' :=
+          mem_of_not_isSlack heq hmem rfl
+        have := hlveq hmem'
+        rwa [isubst_diag, isubst_diag] at this
+      · have hmem' : XItem.neq (Val.isubst (diag ρ.toSubst) _)
+            (Val.isubst (diag ρ.toSubst) _) ∈ Γ' :=
+          mem_of_not_isSlack heq hmem rfl
+        have := hlvneq hmem'
+        rwa [isubst_diag, isubst_diag] at this,
+    by
+      obtain ⟨ρ, σ, hinv, hdrop, hnorm⟩ := h
+      obtain ⟨rc, lv, hrc, hsat⟩ := ho.sat
+      have hfacts : xFacts rc lv (xRen ρ Γ) = xFacts rc lv Γ' := by
+        rw [← xFacts_xDropSlack rc lv (xRen ρ Γ), ← xFacts_xDropSlack rc lv Γ', hdrop]
+      have hsat₁ : XSatBy E R false rc lv (xRen ρ Γ) := by
+        refine xRunsFrom_dropSlack hfacts (xRen ρ Γ) Γ' [] [] hdrop rfl ?_ hsat
+        intro it hit hin
+        obtain ⟨pre', -, hok⟩ := XRunsFrom.exists_ok_of_mem hsat it (hnorm it hit hin)
+        exact xItemOk_slack_congr_pre hin (xItemOk_congr_facts hfacts.symm hok)
+      have hsat₂ := xSatBy_ren hinv.right hsat₁
+      rw [xRen_xRen hinv.left] at hsat₂
+      refine ⟨rcRen σ ρ rc, lvRen σ ρ lv, fun p hp => ?_, hsat₂⟩
+      have hpar' : (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∈ xPars Γ' := by
+        rw [← xPars_xDropSlack Γ', ← hdrop, xPars_xDropSlack, xPars_xRen]
+        exact ⟨p, hp, rfl⟩
+      simp only [rcRen, hrc ⟨p.1, ρ p.1 p.2⟩ hpar', Term.subst_var, Ren.toSubst_apply, hinv.left],
+    fun hres => ho.notRes (h.resolved_rev ho.pre ho.norm hres)⟩
 
 /-- **What `lem:comp_std` asks of the order, discharged**: (4) and (5) together are its `hsub` —
 that whatever the conclusion claims of the end of a derivation travels backwards along `≥`. With

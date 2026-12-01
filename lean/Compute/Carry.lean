@@ -422,20 +422,29 @@ carried across (`CarryAt.repl`) and down (`CarryAt.extendBelow`); a phase the se
 descends into its own tree, the solution extended likewise; and a node of the chain the search
 would stop at is not a phase's start (`XOpen.notRes`). -/
 theorem exists_leaf_of_lit (D : TermData R₀ F)
-    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules)
+    (trigger : XSystem S α ι → XSystem S α ι → Bool)
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsubR : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E.toRules p.lhs p.rhs)
+    (hER : ∀ p ∈ E.toRules, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent E.toRules) (hconfR : Confluent R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     {V : Set (Sigma α)} {θ : Subst S α α}
     (hθ : ∀ p ∈ V, ∀ q ∈ (θ p.1 p.2).varFinset, q ∈ V) :
-    ∀ (n : Nat) (T : List (XSystem S α ι × XSystem S α ι)), TreeOk R₀ F T →
+    ∀ (n : Nat) (T : List (XSystem S α ι × XSystem S α ι)),
+      TreeOk R₀ F T → (∀ z ∈ T, XValsOk z.1) →
       ∀ {Γ' Q Λ : XSystem S α ι}, (Γ', Q) ∈ T → Lit E R₀ n Γ' Λ →
         XResolved E.toRules (renClosureInj R₀.toRules) Λ → V ⊆ xKeep Γ' →
         CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ Q →
         ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e),
-          ∃ y ∈ leavesFrom D E hsubE x.1 hinv x.2 hP',
+          ∃ y ∈ leavesFrom D E hsubE trigger x.1 hinv x.2 hP',
             CarryAt E.toRules (renClosureInj R₀.toRules) V θ y.1.1 y.1.2 := by
   intro n
   induction n with
   | zero =>
-    intro T _ Γ' Q Λ hT hlit hres _ hcarry
+    intro T _ _ Γ' Q Λ hT hlit hres _ hcarry
     cases hlit
     refine ⟨(Γ', Q), hT, fun hinv hP' => ?_⟩
     rw [leavesFrom]
@@ -443,7 +452,7 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
     case isTrue => exact ⟨_, List.mem_singleton_self _, hcarry⟩
     case isFalse hres' => exact absurd (test_of_resolved hconf hres.of_renClosureInj) hres'
   | succ n ih =>
-    intro T hT Γ' Q Λ hΓ'T hlit hres hV hcarry
+    intro T hT hTvals Γ' Q Λ hΓ'T hlit hres hV hcarry
     have hinvΓ' : SearchInv R₀ F Γ' := hT.2.1 _ hΓ'T
     have hfree : ∀ e ∈ Q, XItem.IsEqn e ∧ ∀ p ∈ e.eqnFreeOf, p ∈ xKeep Γ' := fun e he =>
       ⟨(hT.2.2.1 _ hΓ'T e he).isEqn, fun p hp => (hT.2.2.1 _ hΓ'T e he).eqnFreeOf_subset hp⟩
@@ -458,7 +467,7 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
           Lit E R₀ m Γ'' Λ'' → XRepl (xKeep Γ') ρ'' σ'' Λ'' Λ →
           XEqnTrack Γ' Δ₁ (xRen ρ'' Λ'') Λ →
           ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e),
-            ∃ y ∈ leavesFrom D E hsubE x.1 hinv x.2 hP',
+            ∃ y ∈ leavesFrom D E hsubE trigger x.1 hinv x.2 hP',
               CarryAt E.toRules (renClosureInj R₀.toRules) V θ y.1.1 y.1.2) → True :=
       fun _ _ _ _ _ => trivial
     clear pruned
@@ -478,7 +487,7 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
             hfree
         obtain ⟨R, hR⟩ := hT.1 _ hΓ'T hΓ''
         have hkeepΛ' : xKeep Γ'' ⊆ xKeep Λ' := hlit'.xKeep_mono
-        exact ih T hT hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep)
+        exact ih T hT hTvals hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep)
           (hcarry'.extendBelow hT hR hkeepΛ' ((hV.trans hkeep).trans hkeepΛ'))
       · -- explored: the leaf is below a node of the phase's `Discard` tree
         have hΘm : Θ ∈ mainSteps R₀ Γ' := mem_mainSteps_of_mainSteps₄ hΘ
@@ -488,12 +497,15 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
           (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
         have hT' : TreeOk R₀ F (discardTree R₀ Q Δ₁) :=
           treeOk_discardTree D hinvΓ' hΘm hΔ₁ fun e he => (hT.2.2.1 _ hΓ'T e he).mono hkeepΔ₁
+        have hT'vals : ∀ z ∈ discardTree R₀ Q Δ₁, XValsOk z.1 := fun z hz =>
+          xValsOk_of_derivation' (hTvals _ hΓ'T) (XStdStar.phase (.refl _) hinvΓ'.pre hstep
+            hrun.1 hrun.2 (discardAll_sound (mem_discardAll_of_mem_discardTree hz))).toTransStar
         obtain ⟨R, hR⟩ := exists_mem_discardTree_of_mem_discardAll (R₀ := R₀) hΔ₁' Q
         rw [List.append_assoc] at hR
         have hkeepΔ₁' : xKeep Γ' ⊆ xKeep Δ₁' :=
           hkeepΔ₁.trans (xKeep_mono_of_xDiscardStar (discardAll_sound hΔ₁'))
         have hkeepΛ : xKeep Δ₁' ⊆ xKeep Λ := hrest.xKeep_mono
-        obtain ⟨x₂, hx₂, hleaf⟩ := ih _ hT' hR hrest hres (hV.trans hkeepΔ₁')
+        obtain ⟨x₂, hx₂, hleaf⟩ := ih _ hT' hT'vals hR hrest hres (hV.trans hkeepΔ₁')
           (hcarry.extendBelow hT' hR hkeepΛ ((hV.trans hkeepΔ₁').trans hkeepΛ))
         refine ⟨(Γ', Q), hΓ'T, fun hinv hP' => ?_⟩
         have hnorm : normTest R₀ Γ' = true :=
@@ -504,13 +516,18 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
         have heqt : eqTest E hsubE Γ' = true := by
           obtain ⟨lv, hlveq, hlvneq⟩ := hopen.eqSat
           exact eqTest_of_eqSat hconf hlveq hlvneq
+        obtain ⟨rc₀, lv₀, hrc₀, hsat₀⟩ := hopen.sat
+        have hfound :
+            (decideSys D E hsubE Γ' hinv.ok hinv.avoid hinv.pre hinv.tot hinv.pf).isFound = true :=
+          decideSys_ne_unsat_of_satBy D hvarsR hsubR hRE hER hconf hconfR hRvar hcst hinv
+            (hTvals _ hΓ'T) hrc₀ hsat₀
         rw [leavesFrom]
         split
         case isTrue hres' =>
           exact absurd (xResolved_renClosureInj (resolved_of_test hconf hres')) hopen.notRes
         case isFalse =>
-          simp only [aliveTest, hnorm, hneq, heqt, Bool.and_self, Bool.not_true,
-            Bool.false_eq_true, ↓reduceIte]
+          simp only [aliveTest, hnorm, hneq, heqt, hfound, Bool.and_self, Bool.and_false,
+            Bool.not_true, Bool.false_eq_true, ↓reduceIte]
           obtain ⟨y, hy, hcy⟩ := hleaf _ _
           obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
           refine ⟨⟨y.1, hgood⟩, List.mem_append_left _ ?_, hcy⟩
@@ -538,7 +555,7 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
             hfree
         obtain ⟨R, hR⟩ := hT.1 _ hΓ'T hΓ''
         have hkeepΛ' : xKeep Γ'' ⊆ xKeep Λ' := hlit'.xKeep_mono
-        exact ih T hT hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep)
+        exact ih T hT hTvals hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep)
           (hcarry'.extendBelow hT hR hkeepΛ' ((hV.trans hkeep).trans hkeepΛ'))
       · by_cases hpol : policyPruneN Γ' (xFrameList c₁).length Δ₁ = true
         · -- pruned at the cut: the clause's first `Discard` leaves a system the source subsumes
@@ -564,7 +581,8 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
                 (mem_eqnsNotIn_iff.mpr ⟨he, heqn, hnot⟩))) hfree
           obtain ⟨R, hR⟩ := hT.1 _ hΓ'T hΓ''
           have hkeepΛ' : xKeep Γ'' ⊆ xKeep Λ' := hlit'.xKeep_mono
-          exact ih T hT hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres) (hV.trans hkeep)
+          exact ih T hT hTvals hR hlit' (hreplΛ.toSubsumesV.toSubsumes.resolved hres)
+            (hV.trans hkeep)
             (hcarry'.extendBelow hT hR hkeepΛ' ((hV.trans hkeep).trans hkeepΛ'))
         · -- explored
           have hstep : XMainStep (renClosureInj R₀.toRules) Γ' Θ := mainSteps_sound hΘm
@@ -573,11 +591,16 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
             (xKeep_mono_of_xMainStep hstep).trans (xKeep_mono_of_xPreStar hrun.1)
           have hT' : TreeOk R₀ F (policyTree R₀ (xFrameList c₁).length Q Δ₁) :=
             treeOk_policyTree D hinvΓ' hΘm hΔ₁ fun e he => (hT.2.2.1 _ hΓ'T e he).mono hkeepΔ₁
+          have hT'vals : ∀ z ∈ policyTree R₀ (xFrameList c₁).length Q Δ₁, XValsOk z.1 :=
+            fun z hz => xValsOk_of_derivation' (hTvals _ hΓ'T)
+              (XStdStar.phase (.refl _) hinvΓ'.pre hstep hrun.1 hrun.2
+                (discardAll_sound (mem_discardAll_of_policyAll
+                  (mem_policyAll_of_mem_policyTree hz)))).toTransStar
           obtain ⟨R, hR⟩ := exists_mem_policyTree_of_mem_policyAll (R₀ := R₀) hΔ₁' Q
           have hkeepΔ₁' : xKeep Γ' ⊆ xKeep Δ₁' :=
             hkeepΔ₁.trans (xKeep_mono_of_xDiscardStar (policyAll_sound hΔ₁').toStar)
           have hkeepΛ : xKeep Δ₁' ⊆ xKeep Λ := hrest.xKeep_mono
-          obtain ⟨x₂, hx₂, hleaf⟩ := ih _ hT' hR hrest hres (hV.trans hkeepΔ₁')
+          obtain ⟨x₂, hx₂, hleaf⟩ := ih _ hT' hT'vals hR hrest hres (hV.trans hkeepΔ₁')
             (hcarry.extendBelow hT' hR hkeepΛ ((hV.trans hkeepΔ₁').trans hkeepΛ))
           refine ⟨(Γ', Q), hΓ'T, fun hinv hP' => ?_⟩
           have hnorm : normTest R₀ Γ' = true :=
@@ -588,13 +611,18 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
           have heqt : eqTest E hsubE Γ' = true := by
             obtain ⟨lv, hlveq, hlvneq⟩ := hopen.eqSat
             exact eqTest_of_eqSat hconf hlveq hlvneq
+          obtain ⟨rc₀, lv₀, hrc₀, hsat₀⟩ := hopen.sat
+          have hfound : (decideSys D E hsubE Γ' hinv.ok hinv.avoid hinv.pre hinv.tot
+              hinv.pf).isFound = true :=
+            decideSys_ne_unsat_of_satBy D hvarsR hsubR hRE hER hconf hconfR hRvar hcst hinv
+              (hTvals _ hΓ'T) hrc₀ hsat₀
           rw [leavesFrom]
           split
           case isTrue hres' =>
             exact absurd (xResolved_renClosureInj (resolved_of_test hconf hres')) hopen.notRes
           case isFalse =>
-            simp only [aliveTest, hnorm, hneq, heqt, Bool.and_self, Bool.not_true,
-              Bool.false_eq_true, ↓reduceIte]
+            simp only [aliveTest, hnorm, hneq, heqt, hfound, Bool.and_self, Bool.and_false,
+              Bool.not_true, Bool.false_eq_true, ↓reduceIte]
             obtain ⟨y, hy, hcy⟩ := hleaf _ _
             obtain ⟨hgood, hmem⟩ := Leaves.mem_ofPhase ⟨y.2, hy⟩
             refine ⟨⟨y.1, hgood⟩, List.mem_append_right _ ?_, hcy⟩
@@ -613,9 +641,18 @@ with the leaf's pending equations. The literal chain is read off the derivation
 (`CarryAt.repl` at an invertible renaming), then extended by the pending equations of the node of
 the opening run the chain starts at (`CarryAt.extendBelow`) before the walk. -/
 theorem exists_leaf_carry (D : TermData R₀ F)
-    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) (hconf : Confluent E.toRules)
-    {Γ₀ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
-    (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
+    (trigger : XSystem S α ι → XSystem S α ι → Bool)
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsubR : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E.toRules p.lhs p.rhs)
+    (hER : ∀ p ∈ E.toRules, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent E.toRules) (hconfR : Confluent R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    {Γ₀ : XSystem S α ι} (hok : XSysOk Γ₀) (hvals : XValsOk Γ₀) (hav : XAvoids F Γ₀)
+    (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
+    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
     {Λ : XSystem S α ι} (hstd : XStdEnum E.toRules R₀ Γ₀ Λ)
     (hres : XResolved E.toRules (renClosureInj R₀.toRules) Λ) {θ rc : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -624,7 +661,7 @@ theorem exists_leaf_carry (D : TermData R₀ F)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
     (hlink : XLinked (xKeep Γ₀) θ rc Λ) :
-    ∃ x ∈ leavesSys D E hsubE Γ₀ hok hav hpre htot hpf,
+    ∃ x ∈ leavesSys D E hsubE trigger Γ₀ hok hav hpre htot hpf,
       CarryAt E.toRules (renClosureInj R₀.toRules) (xKeep Γ₀) θ x.1.1 x.1.2 := by
   obtain ⟨Γ₁, hΓ₁, n, Λ', hlit, hren⟩ :=
     exists_lit_of_xStdEnum hstd subset_rfl (XRenEq.refl (xKeep Γ₀) Γ₀)
@@ -644,6 +681,10 @@ theorem exists_leaf_carry (D : TermData R₀ F)
       discardAll_avoids hz hav, xTotStratSys_of_discardStar hok.wf (discardAll_sound hz) htot,
       hpf.discardStar (discardAll_sound hz)⟩
   have hT : TreeOk R₀ F (discardTree R₀ [] Γ₀) := treeOk_root hall
+  have hTvals : ∀ z ∈ discardTree R₀ [] Γ₀, XValsOk z.1 := fun z hz =>
+    xValsOk_of_derivation' hvals
+      (XStdStar.start (R := renClosureInj R₀.toRules)
+        (discardAll_sound (mem_discardAll_of_mem_discardTree hz))).toTransStar
   obtain ⟨R, hR⟩ := exists_mem_discardTree_of_mem_discardAll (R₀ := R₀) hΓ₁ []
   rw [List.append_assoc] at hR
   have hkeep₁ : xKeep Γ₀ ⊆ xKeep Γ₁ := xKeep_mono_of_xDiscardStar (discardAll_sound hΓ₁)
@@ -653,7 +694,8 @@ theorem exists_leaf_carry (D : TermData R₀ F)
     hcarry₁.extendBelow hT hR hkeepΛ (hkeep₁.trans hkeepΛ)
   rw [List.nil_append] at hcarry₂
   obtain ⟨x₂, hx₂, hleaf⟩ :=
-    exists_leaf_of_lit D hvarsR hconf hθ n _ hT hR hlit hres' hkeep₁ hcarry₂
+    exists_leaf_of_lit D trigger hvarsR hsubR hRE hER hconf hconfR hRvar hcst hθ n _ hT hTvals hR
+      hlit hres' hkeep₁ hcarry₂
   -- and the search's answer at that node holds the leaf
   obtain ⟨y, hy, hcy⟩ := hleaf _ _
   obtain ⟨hgood, hmem⟩ := Leaves.mem_ofRoot ⟨y.2, hy⟩

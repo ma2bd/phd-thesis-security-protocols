@@ -1234,37 +1234,43 @@ recursion on §4.5's measure: a system passing the resolvedness test is a leaf, 
 equations it was reached with; otherwise the phases of the five main rules are explored, pruned
 where the source subsumes their pre-resolved end, and their leaves joined. -/
 def leavesFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (trigger : XSystem S α ι → XSystem S α ι → Bool)
     (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) :
     Leaves E R₀ hsubE Γ P :=
   if hres : resolvedTest E R₀ hsubE Γ = true then
     [⟨(Γ, P), ⟨⟨⟨Γ, .refl Γ, .refl Γ⟩, hres⟩, fun e he => ⟨hP e he, Or.inl he⟩⟩⟩]
   else if !aliveTest E R₀ hsubE Γ then
     []
+  else if trigger Γ P &&
+      !(decideSys D E hsubE Γ hΓ.ok hΓ.avoid hΓ.pre hΓ.tot hΓ.pf).isFound then
+    []
   else
-    leavesFour D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE Δ' hΔ' Q hQ) ++
-      leavesCtx₁ D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE Δ' hΔ' Q hQ)
+    leavesFour D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE trigger Δ' hΔ' Q hQ) ++
+      leavesCtx₁ D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE trigger Δ' hΔ' Q hQ)
 termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
 theorem leavesFrom_eq_nil_of_aliveTest_false {D : TermData R₀ F} {E : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
+    {hsubE : SubtermProperty E.toRules} {trigger : XSystem S α ι → XSystem S α ι → Bool}
+    {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
     {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
     (hdead : aliveTest E R₀ hsubE Γ = false) :
-    leavesFrom D E hsubE Γ hΓ P hP = [] := by
+    leavesFrom D E hsubE trigger Γ hΓ P hP = [] := by
   rw [leavesFrom]
   have hres := resolvedTest_eq_false_of_aliveTest_false hdead
   simp only [hres, Bool.false_eq_true, ↓reduceDIte, hdead, Bool.not_false, ↓reduceIte]
 
 /-- **Every leaf below `(p.1, p.2)` passes `test`**, for any legal invariants there. -/
 def AllLeavesPass (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (test : XSystem S α ι → XSystem S α ι → Bool) (p : XSystem S α ι × XSystem S α ι) : Prop :=
+    (trigger test : XSystem S α ι → XSystem S α ι → Bool) (p : XSystem S α ι × XSystem S α ι) :
+    Prop :=
   ∀ (hΓ : SearchInv R₀ F p.1) (hP : ∀ e ∈ p.2, PendOk p.1 e),
-    ∀ y ∈ leavesFrom D E hsubE p.1 hΓ p.2 hP, test y.1.1 y.1.2 = true
+    ∀ y ∈ leavesFrom D E hsubE trigger p.1 hΓ p.2 hP, test y.1.1 y.1.2 = true
 
 theorem allLeavesPass_of_aliveTest_false {D : TermData R₀ F} {E : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {test : XSystem S α ι → XSystem S α ι → Bool}
+    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α ι → XSystem S α ι → Bool}
     {Γ P : XSystem S α ι} (hdead : aliveTest E R₀ hsubE Γ = false) :
-    AllLeavesPass D E hsubE test (Γ, P) := by
+    AllLeavesPass D E hsubE trigger test (Γ, P) := by
   intro hΓ hP y hy
   rw [leavesFrom_eq_nil_of_aliveTest_false hdead] at hy
   exact absurd hy List.not_mem_nil
@@ -1589,7 +1595,8 @@ def findCtx₁? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
 `Context-1`, and finally `Relate`/`Context-2` so decryption/refutation witnesses are found before
 expanding the equation-saturation subtrees. -/
 def findLeaf? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (test : XSystem S α ι → XSystem S α ι → Bool) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
+    (trigger test : XSystem S α ι → XSystem S α ι → Bool)
+    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
     (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α ι) :
     Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α ι :=
   if hres : resolvedTest E R₀ hsubE Γ = true then
@@ -1601,51 +1608,68 @@ def findLeaf? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
   else if c.containsLeaf Γ P then
     (none, c)
   else
-    let go : RecF D E hsubE Γ := fun t Δ' hΔ' _ Q hQ c' =>
-      findLeaf? D E hsubE t Δ' hΔ' Q hQ c'
-    let res :=
-      match findSteps4? D Γ hΓ P hP (mainStepsSat R₀ Γ)
-          (fun _ h => mem_mainSteps₄_of_mainStepsSat h) test go c with
-      | (some r, c₁) => (some r, c₁)
-      | (none, c₁) =>
-        match findCtx₁? D Γ hΓ P hP test go c₁ with
-        | (some r, c₂) => (some r, c₂)
-        | (none, c₂) =>
-          findSteps4? D Γ hΓ P hP (stepRelate Γ ++ stepContext₂ R₀ Γ)
-            (fun _ h => by
-              rcases List.mem_append.mp h with h | h
-              · exact mem_mainSteps₄_of_relate h
-              · exact mem_mainSteps₄_of_context₂ h) test go c₂
-    match res with
-    | (some r, c') => (some r, c')
-    | (none, c') => (none, c'.insertLeaf Γ P)
+    let early : Option (Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α ι) :=
+      if trigger Γ P then
+        match hv : decideSys D E hsubE Γ hΓ.ok hΓ.avoid hΓ.pre hΓ.tot hΓ.pf with
+        | .unsat => some (none, c.insertLeaf Γ P)
+        | .found Λ =>
+          if test Λ P then none
+          else
+            have hgood : GoodT E R₀ hsubE Γ Λ :=
+              decideSys_foundT D E hΓ.ok hΓ.avoid hΓ.pre hΓ.tot hΓ.pf hv
+            have hkeep : xKeep Γ ⊆ xKeep Λ := xKeep_mono_of_xStdStar hgood.toGood.1
+            some (some ⟨(Λ, P), ⟨hgood, fun e he => ⟨(hP e he).mono hkeep, Or.inl he⟩⟩⟩, c)
+      else none
+    match early with
+    | some ans => ans
+    | none =>
+      let go : RecF D E hsubE Γ := fun t Δ' hΔ' _ Q hQ c' =>
+        findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c'
+      let res :=
+        match findSteps4? D Γ hΓ P hP (mainStepsSat R₀ Γ)
+            (fun _ h => mem_mainSteps₄_of_mainStepsSat h) test go c with
+        | (some r, c₁) => (some r, c₁)
+        | (none, c₁) =>
+          match findCtx₁? D Γ hΓ P hP test go c₁ with
+          | (some r, c₂) => (some r, c₂)
+          | (none, c₂) =>
+            findSteps4? D Γ hΓ P hP (stepRelate Γ ++ stepContext₂ R₀ Γ)
+              (fun _ h => by
+                rcases List.mem_append.mp h with h | h
+                · exact mem_mainSteps₄_of_relate h
+                · exact mem_mainSteps₄_of_context₂ h) test go c₂
+      match res with
+      | (some r, c') => (some r, c')
+      | (none, c') => (none, c'.insertLeaf Γ P)
 termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
 theorem findSteps4?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
     {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
     {steps : List (XSystem S α ι)} {hsteps : ∀ Θ ∈ steps, Θ ∈ mainSteps₄ R₀ Γ}
-    {test : XSystem S α ι → XSystem S α ι → Bool}
+    {trigger test : XSystem S α ι → XSystem S α ι → Bool}
     {recF : RecF D E hsubE Γ} {c : FindCache S α ι}
-    (hc : FindCache.Ok (AllLeavesPass D E hsubE test) R₀ c)
+    (hc : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c)
     (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
       (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
       (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι),
-      FindCache.Ok (AllLeavesPass D E hsubE test) R₀ c' →
-        FindCache.Ok (AllLeavesPass D E hsubE test) R₀ (recF test Δ' hΔ' hlt Q hQ c').2 ∧
-        ((recF test Δ' hΔ' hlt Q hQ c').1 = none → AllLeavesPass D E hsubE test (Δ', Q))) :
-    FindCache.Ok (AllLeavesPass D E hsubE test) R₀
+      FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c' →
+        FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
+          (recF test Δ' hΔ' hlt Q hQ c').2 ∧
+        ((recF test Δ' hΔ' hlt Q hQ c').1 = none →
+          AllLeavesPass D E hsubE trigger test (Δ', Q))) :
+    FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
       (findSteps4? D Γ hΓ P hP steps hsteps test recF c).2 ∧
     ((findSteps4? D Γ hΓ P hP steps hsteps test recF c).1 = none →
       ∀ x ∈ steps, ∀ u ∈ pendSat x, subNTest Γ u = false →
-        ∀ z ∈ discardTree R₀ P u, AllLeavesPass D E hsubE test z) := by
+        ∀ z ∈ discardTree R₀ P u, AllLeavesPass D E hsubE trigger test z) := by
   unfold findSteps4?
-  refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE test) R₀)
+  refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀)
     (Q := fun x => ∀ u ∈ pendSat x, subNTest Γ u = false →
-      ∀ z ∈ discardTree R₀ P u, AllLeavesPass D E hsubE test z) hc fun x c₁ hc₁ => ?_
-  refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE test) R₀)
+      ∀ z ∈ discardTree R₀ P u, AllLeavesPass D E hsubE trigger test z) hc fun x c₁ hc₁ => ?_
+  refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀)
     (Q := fun u => subNTest Γ u = false →
-      ∀ z ∈ discardTree R₀ P u, AllLeavesPass D E hsubE test z) hc₁ fun y c₂ hc₂ => ?_
+      ∀ z ∈ discardTree R₀ P u, AllLeavesPass D E hsubE trigger test z) hc₁ fun y c₂ hc₂ => ?_
   split
   · rename_i hsub
     exact ⟨hc₂, fun _ hsubF => absurd hsub (by rw [hsubF]; simp)⟩
@@ -1656,44 +1680,51 @@ theorem findSteps4?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : Sea
       rw [aliveTest_of_xDiscardStar (discardAll_sound (mem_discardAll_of_mem_discardTree hz))]
       exact hdeadF
     · refine (fun hdt => ⟨hdt.1, fun hn _ => hdt.2 hn⟩)
-        (findDiscardTree?_spec (Pass := AllLeavesPass D E hsubE test) hc₂ fun z c₃ hc₃ => ?_)
+        (findDiscardTree?_spec (Pass := AllLeavesPass D E hsubE trigger test) hc₂
+          fun z c₃ hc₃ => ?_)
       refine (fun hr => ⟨hr.1, fun hn => hr.2 (Option.map_eq_none_iff.mp hn)⟩)
         (hrec z.1.1 _ _ z.1.2 _ c₃ hc₃)
 
 /-- **And a `Context-1` phase likewise.** -/
 theorem findCtx₁?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
     {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
-    {test : XSystem S α ι → XSystem S α ι → Bool}
+    {trigger test : XSystem S α ι → XSystem S α ι → Bool}
     {recF : RecF D E hsubE Γ} {c : FindCache S α ι}
-    (hc : FindCache.Ok (AllLeavesPass D E hsubE test) R₀ c)
+    (hc : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c)
     (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
       (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
       (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι),
-      FindCache.Ok (AllLeavesPass D E hsubE test) R₀ c' →
-        FindCache.Ok (AllLeavesPass D E hsubE test) R₀ (recF test Δ' hΔ' hlt Q hQ c').2 ∧
-        ((recF test Δ' hΔ' hlt Q hQ c').1 = none → AllLeavesPass D E hsubE test (Δ', Q))) :
-    FindCache.Ok (AllLeavesPass D E hsubE test) R₀
+      FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c' →
+        FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
+          (recF test Δ' hΔ' hlt Q hQ c').2 ∧
+        ((recF test Δ' hΔ' hlt Q hQ c').1 = none →
+          AllLeavesPass D E hsubE trigger test (Δ', Q))) :
+    FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
       (findCtx₁? D Γ hΓ P hP test recF c).2 ∧
     ((findCtx₁? D Γ hΓ P hP test recF c).1 = none →
-      ∀ y ∈ leavesCtx₁ D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE Δ' hΔ' Q hQ),
+      ∀ y ∈ leavesCtx₁ D Γ hΓ P hP
+        (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE trigger Δ' hΔ' Q hQ),
         test y.1.1 y.1.2 = true) := by
-  have hmain : FindCache.Ok (AllLeavesPass D E hsubE test) R₀
+  have hmain : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
       (findCtx₁? D Γ hΓ P hP test recF c).2 ∧
     ((findCtx₁? D Γ hΓ P hP test recF c).1 = none →
       ∀ x ∈ stepContext₁Data R₀ Γ, ∀ u ∈ pendSat x.2.2, subNTest Γ u = false →
         policyPruneN Γ (xFrameList x.1).length u = false →
-        ∀ z ∈ policyTree R₀ (xFrameList x.1).length P u, AllLeavesPass D E hsubE test z) := by
+        ∀ z ∈ policyTree R₀ (xFrameList x.1).length P u,
+          AllLeavesPass D E hsubE trigger test z) := by
     unfold findCtx₁?
-    refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE test) R₀)
+    refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀)
       (Q := fun (x : XSystem S α ι × XItem S α ι × XSystem S α ι) =>
         ∀ u ∈ pendSat x.2.2, subNTest Γ u = false →
           policyPruneN Γ (xFrameList x.1).length u = false →
-          ∀ z ∈ policyTree R₀ (xFrameList x.1).length P u, AllLeavesPass D E hsubE test z)
+          ∀ z ∈ policyTree R₀ (xFrameList x.1).length P u,
+            AllLeavesPass D E hsubE trigger test z)
       hc fun x c₁ hc₁ => ?_
-    refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE test) R₀)
+    refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀)
       (Q := fun u => subNTest Γ u = false →
         policyPruneN Γ (xFrameList x.1.1).length u = false →
-        ∀ z ∈ policyTree R₀ (xFrameList x.1.1).length P u, AllLeavesPass D E hsubE test z)
+        ∀ z ∈ policyTree R₀ (xFrameList x.1.1).length P u,
+          AllLeavesPass D E hsubE trigger test z)
       hc₁ fun y c₂ hc₂ => ?_
     split
     · rename_i hsub
@@ -1709,7 +1740,8 @@ theorem findCtx₁?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : Sea
             (mem_discardAll_of_policyAll (mem_policyAll_of_mem_policyTree hz)))]
           exact hdeadF
         · refine (fun hpt => ⟨hpt.1, fun hn _ _ => hpt.2 hn⟩)
-            (findPolicyTree?_spec (Pass := AllLeavesPass D E hsubE test) hc₂ fun z c₃ hc₃ => ?_)
+            (findPolicyTree?_spec (Pass := AllLeavesPass D E hsubE trigger test) hc₂
+              fun z c₃ hc₃ => ?_)
           refine (fun hr => ⟨hr.1, fun hn => hr.2 (Option.map_eq_none_iff.mp hn)⟩)
             (hrec z.1.1 _ _ z.1.2 _ c₃ hc₃)
   refine ⟨hmain.1, fun hn y hy => ?_⟩
@@ -1730,13 +1762,14 @@ theorem findCtx₁?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : Sea
 /-- **The fused search preserves `FindCache.Ok`, and answers `none` only when every leaf
 passes.** -/
 theorem findLeaf?_spec (D : TermData R₀ F) (E : RuleList S α)
-    (hsubE : SubtermProperty E.toRules) (test : XSystem S α ι → XSystem S α ι → Bool)
+    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α ι → XSystem S α ι → Bool)
     (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι)
     (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α ι)
-    (hc : FindCache.Ok (AllLeavesPass D E hsubE test) R₀ c) :
-    FindCache.Ok (AllLeavesPass D E hsubE test) R₀ (findLeaf? D E hsubE test Γ hΓ P hP c).2 ∧
-    ((findLeaf? D E hsubE test Γ hΓ P hP c).1 = none →
-      AllLeavesPass D E hsubE test (Γ, P)) := by
+    (hc : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c) :
+    FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
+      (findLeaf? D E hsubE trigger test Γ hΓ P hP c).2 ∧
+    ((findLeaf? D E hsubE trigger test Γ hΓ P hP c).1 = none →
+      AllLeavesPass D E hsubE trigger test (Γ, P)) := by
   rw [findLeaf?]
   split
   · rename_i hres
@@ -1745,7 +1778,7 @@ theorem findLeaf?_spec (D : TermData R₀ F) (E : RuleList S α)
       exact ⟨hc, fun _ => hc.1 Γ P (FindCache.memLeaf_of_containsLeaf hhit)⟩
     · split
       · rename_i htest
-        have hpass : AllLeavesPass D E hsubE test (Γ, P) := by
+        have hpass : AllLeavesPass D E hsubE trigger test (Γ, P) := by
           intro hΓ' hP' y hy
           rw [leavesFrom] at hy
           simp only [hres, ↓reduceDIte, List.mem_singleton] at hy
@@ -1763,107 +1796,170 @@ theorem findLeaf?_spec (D : TermData R₀ F) (E : RuleList S α)
       · rename_i hhit
         exact ⟨hc, fun _ => hc.1 Γ P (FindCache.memLeaf_of_containsLeaf hhit)⟩
       · dsimp only
-        have hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
-            (_ : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
-            (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι),
-            FindCache.Ok (AllLeavesPass D E hsubE test) R₀ c' →
-              FindCache.Ok (AllLeavesPass D E hsubE test) R₀
-                (findLeaf? D E hsubE test Δ' hΔ' Q hQ c').2 ∧
-              ((findLeaf? D E hsubE test Δ' hΔ' Q hQ c').1 = none →
-                AllLeavesPass D E hsubE test (Δ', Q)) :=
-          fun Δ' hΔ' _ Q hQ c' hc' => findLeaf?_spec D E hsubE test Δ' hΔ' Q hQ c' hc'
-        have hs1 := findSteps4?_spec (D := D) (Γ := Γ) (hΓ := hΓ) (P := P) (hP := hP)
-          (steps := mainStepsSat R₀ Γ) (hsteps := fun _ h => mem_mainSteps₄_of_mainStepsSat h)
-          (test := test)
-          (recF := fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c')
-          hc hrec
-        cases h1 : findSteps4? D Γ hΓ P hP (mainStepsSat R₀ Γ)
-            (fun _ h => mem_mainSteps₄_of_mainStepsSat h) test
-            (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c') c with
-        | mk o1 c₁ =>
-          rw [h1] at hs1
-          cases o1 with
-          | some r => exact ⟨hs1.1, fun h => nomatch h⟩
-          | none =>
-            dsimp only
-            have hs2 := findCtx₁?_spec (D := D) (Γ := Γ) (hΓ := hΓ) (P := P) (hP := hP)
-              (test := test)
-              (recF := fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c')
-              hs1.1 hrec
-            cases h2 : findCtx₁? D Γ hΓ P hP test
-                (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c') c₁ with
-            | mk o2 c₂ =>
-              rw [h2] at hs2
-              cases o2 with
-              | some r => exact ⟨hs2.1, fun h => nomatch h⟩
-              | none =>
-                dsimp only
-                have hs3 := findSteps4?_spec (D := D) (Γ := Γ) (hΓ := hΓ) (P := P) (hP := hP)
-                  (steps := stepRelate Γ ++ stepContext₂ R₀ Γ)
-                  (hsteps := fun _ h => by
-                    rcases List.mem_append.mp h with h | h
-                    · exact mem_mainSteps₄_of_relate h
-                    · exact mem_mainSteps₄_of_context₂ h)
-                  (test := test)
-                  (recF := fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c')
-                  hs2.1 hrec
-                cases h3 : findSteps4? D Γ hΓ P hP (stepRelate Γ ++ stepContext₂ R₀ Γ)
+        have hmain : ∀ (ht : (trigger Γ P &&
+            !(decideSys D E hsubE Γ hΓ.ok hΓ.avoid hΓ.pre hΓ.tot hΓ.pf).isFound) = false),
+            let go : RecF D E hsubE Γ := fun t Δ' hΔ' _ Q hQ c' =>
+              findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c'
+            let res :=
+              match findSteps4? D Γ hΓ P hP (mainStepsSat R₀ Γ)
+                  (fun _ h => mem_mainSteps₄_of_mainStepsSat h) test go c with
+              | (some r, c₁) => (some r, c₁)
+              | (none, c₁) =>
+                match findCtx₁? D Γ hΓ P hP test go c₁ with
+                | (some r, c₂) => (some r, c₂)
+                | (none, c₂) =>
+                  findSteps4? D Γ hΓ P hP (stepRelate Γ ++ stepContext₂ R₀ Γ)
                     (fun _ h => by
                       rcases List.mem_append.mp h with h | h
                       · exact mem_mainSteps₄_of_relate h
-                      · exact mem_mainSteps₄_of_context₂ h) test
-                    (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c') c₂ with
-                | mk o3 c₃ =>
-                  rw [h3] at hs3
-                  cases o3 with
-                  | some r => exact ⟨hs3.1, fun h => nomatch h⟩
-                  | none =>
-                    dsimp only
-                    have hpass : AllLeavesPass D E hsubE test (Γ, P) := by
-                      intro hΓ' hP' y hy
-                      rw [leavesFrom] at hy
-                      split at hy
-                      · exact absurd ‹_› hres
-                      · rw [List.mem_append] at hy
-                        rcases hy with hy | hy
-                        · rw [leavesFour] at hy
-                          obtain ⟨x, hx, hy⟩ := mem_of_depFlatMap hy
-                          obtain ⟨u, hu, hy⟩ := mem_of_depFlatMap hy
-                          split at hy
-                          · exact absurd hy (by simp)
-                          · rename_i hsub
-                            obtain ⟨z, hz, hy⟩ := mem_of_depFlatMap hy
-                            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hy
-                            have hsubF : subNTest Γ u = false := Bool.eq_false_iff.mpr hsub
-                            have hx' : x ∈ mainStepsSat R₀ Γ ∨
-                                x ∈ stepRelate Γ ++ stepContext₂ R₀ Γ := by
-                              rw [mainSteps₄, List.mem_append, List.mem_append,
-                                List.mem_append] at hx
-                              rw [mainStepsSat, List.mem_append, List.mem_append]
-                              tauto
-                            rcases hx' with hx1 | hx2
-                            · exact hs1.2 rfl x hx1 u hu hsubF z hz _ _ w hw
-                            · exact hs3.2 rfl x hx2 u hu hsubF z hz _ _ w hw
-                        · exact hs2.2 rfl y hy
-                    exact ⟨FindCache.ok_insertLeaf hs3.1 hpass, fun _ => hpass⟩
+                      · exact mem_mainSteps₄_of_context₂ h) test go c₂
+            let out :=
+              match res with
+              | (some r, c') => (some r, c')
+              | (none, c') => (none, c'.insertLeaf Γ P)
+            FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ out.2 ∧
+            (out.1 = none → AllLeavesPass D E hsubE trigger test (Γ, P)) := by
+          intro ht
+          dsimp only
+          have hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
+              (_ : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
+              (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι),
+              FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c' →
+                FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
+                  (findLeaf? D E hsubE trigger test Δ' hΔ' Q hQ c').2 ∧
+                ((findLeaf? D E hsubE trigger test Δ' hΔ' Q hQ c').1 = none →
+                  AllLeavesPass D E hsubE trigger test (Δ', Q)) :=
+            fun Δ' hΔ' _ Q hQ c' hc' =>
+              findLeaf?_spec D E hsubE trigger test Δ' hΔ' Q hQ c' hc'
+          have hs1 := findSteps4?_spec (D := D) (Γ := Γ) (hΓ := hΓ) (P := P) (hP := hP)
+            (steps := mainStepsSat R₀ Γ) (hsteps := fun _ h => mem_mainSteps₄_of_mainStepsSat h)
+            (trigger := trigger) (test := test)
+            (recF := fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c')
+            hc hrec
+          cases h1 : findSteps4? D Γ hΓ P hP (mainStepsSat R₀ Γ)
+              (fun _ h => mem_mainSteps₄_of_mainStepsSat h) test
+              (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c with
+          | mk o1 c₁ =>
+            rw [h1] at hs1
+            cases o1 with
+            | some r => exact ⟨hs1.1, fun h => nomatch h⟩
+            | none =>
+              dsimp only
+              have hs2 := findCtx₁?_spec (D := D) (Γ := Γ) (hΓ := hΓ) (P := P) (hP := hP)
+                (trigger := trigger) (test := test)
+                (recF := fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c')
+                hs1.1 hrec
+              cases h2 : findCtx₁? D Γ hΓ P hP test
+                  (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c₁ with
+              | mk o2 c₂ =>
+                rw [h2] at hs2
+                cases o2 with
+                | some r => exact ⟨hs2.1, fun h => nomatch h⟩
+                | none =>
+                  dsimp only
+                  have hs3 := findSteps4?_spec (D := D) (Γ := Γ) (hΓ := hΓ) (P := P) (hP := hP)
+                    (steps := stepRelate Γ ++ stepContext₂ R₀ Γ)
+                    (hsteps := fun _ h => by
+                      rcases List.mem_append.mp h with h | h
+                      · exact mem_mainSteps₄_of_relate h
+                      · exact mem_mainSteps₄_of_context₂ h)
+                    (trigger := trigger) (test := test)
+                    (recF := fun t Δ' hΔ' _ Q hQ c' =>
+                      findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c')
+                    hs2.1 hrec
+                  cases h3 : findSteps4? D Γ hΓ P hP (stepRelate Γ ++ stepContext₂ R₀ Γ)
+                      (fun _ h => by
+                        rcases List.mem_append.mp h with h | h
+                        · exact mem_mainSteps₄_of_relate h
+                        · exact mem_mainSteps₄_of_context₂ h) test
+                      (fun t Δ' hΔ' _ Q hQ c' =>
+                        findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c₂ with
+                  | mk o3 c₃ =>
+                    rw [h3] at hs3
+                    cases o3 with
+                    | some r => exact ⟨hs3.1, fun h => nomatch h⟩
+                    | none =>
+                      dsimp only
+                      have hpass : AllLeavesPass D E hsubE trigger test (Γ, P) := by
+                        intro hΓ' hP' y hy
+                        rw [leavesFrom] at hy
+                        split at hy
+                        · exact absurd ‹_› hres
+                        · simp only [ht, Bool.false_eq_true, ↓reduceIte, List.mem_append] at hy
+                          rcases hy with hy | hy
+                          · rw [leavesFour] at hy
+                            obtain ⟨x, hx, hy⟩ := mem_of_depFlatMap hy
+                            obtain ⟨u, hu, hy⟩ := mem_of_depFlatMap hy
+                            split at hy
+                            · exact absurd hy (by simp)
+                            · rename_i hsub
+                              obtain ⟨z, hz, hy⟩ := mem_of_depFlatMap hy
+                              obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hy
+                              have hsubF : subNTest Γ u = false := Bool.eq_false_iff.mpr hsub
+                              have hx' : x ∈ mainStepsSat R₀ Γ ∨
+                                  x ∈ stepRelate Γ ++ stepContext₂ R₀ Γ := by
+                                rw [mainSteps₄, List.mem_append, List.mem_append,
+                                  List.mem_append] at hx
+                                rw [mainStepsSat, List.mem_append, List.mem_append]
+                                tauto
+                              rcases hx' with hx1 | hx2
+                              · exact hs1.2 rfl x hx1 u hu hsubF z hz _ _ w hw
+                              · exact hs3.2 rfl x hx2 u hu hsubF z hz _ _ w hw
+                          · exact hs2.2 rfl y hy
+                      exact ⟨FindCache.ok_insertLeaf hs3.1 hpass, fun _ => hpass⟩
+        split
+        · rename_i ans heq
+          split at heq
+          · rename_i htrig
+            split at heq
+            · rename_i hv
+              injection heq with heq; subst heq
+              have hpass : AllLeavesPass D E hsubE trigger test (Γ, P) := by
+                intro hΓ' hP' y hy
+                rw [leavesFrom] at hy
+                split at hy
+                · exact absurd ‹_› hres
+                · have hnil : (trigger Γ P &&
+                      !(decideSys D E hsubE Γ hΓ'.ok hΓ'.avoid hΓ'.pre hΓ'.tot hΓ'.pf).isFound)
+                      = true := by
+                    simp [htrig, hv, Verdict.isFound]
+                  simp only [hnil, ↓reduceIte] at hy
+                  exact absurd hy List.not_mem_nil
+              exact ⟨FindCache.ok_insertLeaf hc hpass, fun _ => hpass⟩
+            · split at heq
+              · exact nomatch heq
+              · injection heq with heq; subst heq
+                exact ⟨hc, fun h => nomatch h⟩
+          · exact nomatch heq
+        · rename_i heq
+          refine hmain ?_
+          split at heq
+          · rename_i htrig
+            split at heq
+            · exact nomatch heq
+            · rename_i Λ hv
+              simp [htrig, hv, Verdict.isFound]
+          · rename_i htrig
+            simp [Bool.eq_false_iff.mpr htrig]
 termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
 /-- **The fused search answers `none` exactly when every leaf the list holds passes the test.**
 This is what lets a decision read the fused answer: the two explore the same space. -/
 theorem findLeaf?_eq_none (D : TermData R₀ F) (E : RuleList S α)
-    (hsubE : SubtermProperty E.toRules) (test : XSystem S α ι → XSystem S α ι → Bool)
+    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α ι → XSystem S α ι → Bool)
     (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι)
     (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α ι)
-    (hc : FindCache.Ok (AllLeavesPass D E hsubE test) R₀ c)
-    (h : (findLeaf? D E hsubE test Γ hΓ P hP c).1 = none) :
-    ∀ y ∈ leavesFrom D E hsubE Γ hΓ P hP, test y.1.1 y.1.2 = true :=
-  (findLeaf?_spec D E hsubE test Γ hΓ P hP c hc).2 h hΓ hP
+    (hc : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c)
+    (h : (findLeaf? D E hsubE trigger test Γ hΓ P hP c).1 = none) :
+    ∀ y ∈ leavesFrom D E hsubE trigger Γ hΓ P hP, test y.1.1 y.1.2 = true :=
+  (findLeaf?_spec D E hsubE trigger test Γ hΓ P hP c hc).2 h hΓ hP
 
 /-- **The leaves of the whole search**, from a system the opening `Discard` run starts at, every
 end of that run being searched from with the pending equations the phases pruned at the systems on
 its path would have added. -/
 def leavesSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
+    (trigger : XSystem S α ι → XSystem S α ι → Bool)
     (Γ₀ : XSystem S α ι) (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) :
     Leaves E R₀ hsubE Γ₀ [] :=
@@ -1879,7 +1975,7 @@ def leavesSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
     have hcases : ∀ e ∈ x.1.2, ∃ z' ∈ discardAll Γ₀, x.1.1 ∈ discardAll z' ∧
         e ∈ prunedExtras R₀ z' := fun e he =>
       ((mem_of_mem_discardTree x.2).2.2 e he).resolve_left fun h => absurd h List.not_mem_nil
-    Leaves.ofRoot hall hx hcases (leavesFrom D E hsubE x.1.1 (hall _ hx) x.1.2 hQ)
+    Leaves.ofRoot hall hx hcases (leavesFrom D E hsubE trigger x.1.1 (hall _ hx) x.1.2 hQ)
 
 theorem findSteps4?_eq_some {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
     {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
@@ -1939,10 +2035,11 @@ theorem findCtx₁?_eq_some {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : 
 /-- **And the leaf the fused search stops at is one the test fails at**, which is what a refutation
 reads. -/
 theorem findLeaf?_eq_some (D : TermData R₀ F) (E : RuleList S α)
-    (hsubE : SubtermProperty E.toRules) (test : XSystem S α ι → XSystem S α ι → Bool)
+    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α ι → XSystem S α ι → Bool)
     (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι)
     (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α ι) (y : {x // LeafGood E R₀ hsubE Γ P x})
-    (h : (findLeaf? D E hsubE test Γ hΓ P hP c).1 = some y) : test y.1.1 y.1.2 = false := by
+    (h : (findLeaf? D E hsubE trigger test Γ hΓ P hP c).1 = some y) :
+    test y.1.1 y.1.2 = false := by
   rw [findLeaf?] at h
   split at h
   · split at h
@@ -1957,56 +2054,91 @@ theorem findLeaf?_eq_some (D : TermData R₀ F) (E : RuleList S α)
     · split at h
       · exact nomatch h
       · dsimp only at h
-        have hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
-            (_ : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
-            (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι)
-            (w : {x // LeafGood E R₀ hsubE Δ' Q x}),
-            (findLeaf? D E hsubE test Δ' hΔ' Q hQ c').1 = some w → test w.1.1 w.1.2 = false :=
-          fun Δ' hΔ' _ Q hQ c' w hs => findLeaf?_eq_some D E hsubE test Δ' hΔ' Q hQ c' w hs
-        cases h1 : findSteps4? D Γ hΓ P hP (mainStepsSat R₀ Γ)
-            (fun _ h => mem_mainSteps₄_of_mainStepsSat h) test
-            (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c') c with
-        | mk o1 c₁ =>
-          rw [h1] at h
-          cases o1 with
-          | some q =>
-            dsimp only at h
-            simp only [Option.some.injEq] at h; subst h
-            exact findSteps4?_eq_some hrec (by rw [h1])
-          | none =>
-            dsimp only at h
-            cases h2 : findCtx₁? D Γ hΓ P hP test
-                (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c') c₁ with
-            | mk o2 c₂ =>
-              rw [h2] at h
-              cases o2 with
-              | some q =>
-                dsimp only at h
-                simp only [Option.some.injEq] at h; subst h
-                exact findCtx₁?_eq_some hrec (by rw [h2])
-              | none =>
-                dsimp only at h
-                cases h3 : findSteps4? D Γ hΓ P hP (stepRelate Γ ++ stepContext₂ R₀ Γ)
-                    (fun _ h => by
-                      rcases List.mem_append.mp h with h | h
-                      · exact mem_mainSteps₄_of_relate h
-                      · exact mem_mainSteps₄_of_context₂ h) test
-                    (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE t Δ' hΔ' Q hQ c') c₂ with
-                | mk o3 c₃ =>
-                  rw [h3] at h
-                  cases o3 with
-                  | some q =>
-                    dsimp only at h
-                    simp only [Option.some.injEq] at h; subst h
-                    exact findSteps4?_eq_some hrec (by rw [h3])
-                  | none => exact nomatch h
+        have hmain : (match
+            match findSteps4? D Γ hΓ P hP (mainStepsSat R₀ Γ)
+                (fun _ h => mem_mainSteps₄_of_mainStepsSat h) test
+                (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c with
+            | (some r, c₁) => (some r, c₁)
+            | (none, c₁) =>
+              match findCtx₁? D Γ hΓ P hP test
+                  (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c₁ with
+              | (some r, c₂) => (some r, c₂)
+              | (none, c₂) =>
+                findSteps4? D Γ hΓ P hP (stepRelate Γ ++ stepContext₂ R₀ Γ)
+                  (fun _ h => by
+                    rcases List.mem_append.mp h with h | h
+                    · exact mem_mainSteps₄_of_relate h
+                    · exact mem_mainSteps₄_of_context₂ h) test
+                  (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c₂
+            with | (some r, c') => (some r, c') | (none, c') => (none, c'.insertLeaf Γ P)).1
+            = some y → test y.1.1 y.1.2 = false := by
+          intro hm
+          have hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
+              (_ : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
+              (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι)
+              (w : {x // LeafGood E R₀ hsubE Δ' Q x}),
+              (findLeaf? D E hsubE trigger test Δ' hΔ' Q hQ c').1 = some w →
+                test w.1.1 w.1.2 = false :=
+            fun Δ' hΔ' _ Q hQ c' w hs =>
+              findLeaf?_eq_some D E hsubE trigger test Δ' hΔ' Q hQ c' w hs
+          cases h1 : findSteps4? D Γ hΓ P hP (mainStepsSat R₀ Γ)
+              (fun _ h => mem_mainSteps₄_of_mainStepsSat h) test
+              (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c with
+          | mk o1 c₁ =>
+            rw [h1] at hm
+            cases o1 with
+            | some q =>
+              dsimp only at hm
+              simp only [Option.some.injEq] at hm; subst hm
+              exact findSteps4?_eq_some hrec (by rw [h1])
+            | none =>
+              dsimp only at hm
+              cases h2 : findCtx₁? D Γ hΓ P hP test
+                  (fun t Δ' hΔ' _ Q hQ c' => findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c₁ with
+              | mk o2 c₂ =>
+                rw [h2] at hm
+                cases o2 with
+                | some q =>
+                  dsimp only at hm
+                  simp only [Option.some.injEq] at hm; subst hm
+                  exact findCtx₁?_eq_some hrec (by rw [h2])
+                | none =>
+                  dsimp only at hm
+                  cases h3 : findSteps4? D Γ hΓ P hP (stepRelate Γ ++ stepContext₂ R₀ Γ)
+                      (fun _ h => by
+                        rcases List.mem_append.mp h with h | h
+                        · exact mem_mainSteps₄_of_relate h
+                        · exact mem_mainSteps₄_of_context₂ h) test
+                      (fun t Δ' hΔ' _ Q hQ c' =>
+                        findLeaf? D E hsubE trigger t Δ' hΔ' Q hQ c') c₂ with
+                  | mk o3 c₃ =>
+                    rw [h3] at hm
+                    cases o3 with
+                    | some q =>
+                      dsimp only at hm
+                      simp only [Option.some.injEq] at hm; subst hm
+                      exact findSteps4?_eq_some hrec (by rw [h3])
+                    | none => exact nomatch hm
+        split at h
+        · rename_i ans heq
+          split at heq
+          · split at heq
+            · injection heq with heq; subst heq; exact nomatch h
+            · split at heq
+              · exact nomatch heq
+              · rename_i Λ _ htest
+                injection heq with heq; subst heq
+                obtain rfl : y = ⟨(Λ, P), _⟩ := by simpa using h.symm
+                simpa using htest
+          · exact nomatch heq
+        · exact hmain h
 termination_by measT D.R D.Z D.Cst Γ default
 decreasing_by all_goals assumption
 
 /-- **The whole search, fused, lazy, and memoized over `discardTree`**: the opening `Discard`
 run's ends searched in turn, stopping at the first leaf the test fails at. -/
 def findSys? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (test : XSystem S α ι → XSystem S α ι → Bool)
+    (trigger test : XSystem S α ι → XSystem S α ι → Bool)
     (Γ₀ : XSystem S α ι) (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) :
     Option {x // LeafGood E R₀ hsubE Γ₀ [] x} :=
@@ -2024,16 +2156,16 @@ def findSys? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty 
       have hcases : ∀ e ∈ x.1.2, ∃ z' ∈ discardAll Γ₀, x.1.1 ∈ discardAll z' ∧
           e ∈ prunedExtras R₀ z' := fun e he =>
         ((mem_of_mem_discardTree x.2).2.2 e he).resolve_left fun h => absurd h List.not_mem_nil
-      let r := findLeaf? D E hsubE test x.1.1 (hall _ hx) x.1.2 hQ c
+      let r := findLeaf? D E hsubE trigger test x.1.1 (hall _ hx) x.1.2 hQ c
       (r.1.map (Leaf.ofRoot hall hx hcases), r.2)).1
 
 /-- **It answers `none` exactly when every leaf of the search passes the test.** -/
 theorem findSys?_eq_none {D : TermData R₀ F} {E : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {test : XSystem S α ι → XSystem S α ι → Bool}
+    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α ι → XSystem S α ι → Bool}
     {Γ₀ : XSystem S α ι} {hok : XSysOk Γ₀} {hav : XAvoids F Γ₀} {hpre : XPreResolved Γ₀}
     {htot : XTotStratSys Γ₀} {hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀}
-    (h : findSys? D E hsubE test Γ₀ hok hav hpre htot hpf = none) :
-    ∀ y ∈ leavesSys D E hsubE Γ₀ hok hav hpre htot hpf, test y.1.1 y.1.2 = true := by
+    (h : findSys? D E hsubE trigger test Γ₀ hok hav hpre htot hpf = none) :
+    ∀ y ∈ leavesSys D E hsubE trigger Γ₀ hok hav hpre htot hpf, test y.1.1 y.1.2 = true := by
   intro y hy
   rw [leavesSys] at hy
   obtain ⟨x, hx, hy⟩ := mem_of_depFlatMap hy
@@ -2048,7 +2180,7 @@ theorem findSys?_eq_none {D : TermData R₀ F} {E : RuleList S α}
       exact hdeadF
     rw [leavesFrom_eq_nil_of_aliveTest_false hdeadX] at hw
     exact absurd hw List.not_mem_nil
-  · have hdt : FindCache.Ok (AllLeavesPass D E hsubE test) R₀
+  · have hdt : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
         (findDiscardTree? R₀ [] Γ₀ FindCache.empty fun z c =>
           let hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z' := fun _ hz' =>
             ⟨hok.discardStar (discardAll_sound hz'),
@@ -2062,7 +2194,7 @@ theorem findSys?_eq_none {D : TermData R₀ F} {E : RuleList S α}
               e ∈ prunedExtras R₀ z' := fun e he =>
             ((mem_of_mem_discardTree z.2).2.2 e he).resolve_left fun h =>
               absurd h List.not_mem_nil
-          let r := findLeaf? D E hsubE test z.1.1 (hall _ hz) z.1.2 hQ c
+          let r := findLeaf? D E hsubE trigger test z.1.1 (hall _ hz) z.1.2 hQ c
           (r.1.map (Leaf.ofRoot hall hz hcases), r.2)).2 ∧
         ((findDiscardTree? R₀ [] Γ₀ FindCache.empty fun z c =>
           let hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z' := fun _ hz' =>
@@ -2077,21 +2209,21 @@ theorem findSys?_eq_none {D : TermData R₀ F} {E : RuleList S α}
               e ∈ prunedExtras R₀ z' := fun e he =>
             ((mem_of_mem_discardTree z.2).2.2 e he).resolve_left fun h =>
               absurd h List.not_mem_nil
-          let r := findLeaf? D E hsubE test z.1.1 (hall _ hz) z.1.2 hQ c
+          let r := findLeaf? D E hsubE trigger test z.1.1 (hall _ hz) z.1.2 hQ c
           (r.1.map (Leaf.ofRoot hall hz hcases), r.2)).1 = none →
-          ∀ z ∈ discardTree R₀ [] Γ₀, AllLeavesPass D E hsubE test z) :=
+          ∀ z ∈ discardTree R₀ [] Γ₀, AllLeavesPass D E hsubE trigger test z) :=
       findDiscardTree?_spec (FindCache.ok_empty _ _) fun z c hc => by
         refine (fun hr => ⟨hr.1, fun hn => hr.2 (Option.map_eq_none_iff.mp hn)⟩)
-          (findLeaf?_spec D E hsubE test z.1.1 _ z.1.2 _ c hc)
+          (findLeaf?_spec D E hsubE trigger test z.1.1 _ z.1.2 _ c hc)
     exact hdt.2 h x hx _ _ w hw
 
 /-- **And the leaf it stops at fails it.** -/
 theorem findSys?_eq_some {D : TermData R₀ F} {E : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {test : XSystem S α ι → XSystem S α ι → Bool}
+    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α ι → XSystem S α ι → Bool}
     {Γ₀ : XSystem S α ι} {hok : XSysOk Γ₀} {hav : XAvoids F Γ₀} {hpre : XPreResolved Γ₀}
     {htot : XTotStratSys Γ₀} {hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀}
     {y : {x // LeafGood E R₀ hsubE Γ₀ [] x}}
-    (h : findSys? D E hsubE test Γ₀ hok hav hpre htot hpf = some y) :
+    (h : findSys? D E hsubE trigger test Γ₀ hok hav hpre htot hpf = some y) :
     test y.1.1 y.1.2 = false := by
   rw [findSys?] at h
   split at h
@@ -2099,7 +2231,7 @@ theorem findSys?_eq_some {D : TermData R₀ F} {E : RuleList S α}
   · obtain ⟨x, hx, c, h⟩ := exists_of_findDiscardTree?_eq_some h
     dsimp only at h
     obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp h
-    exact findLeaf?_eq_some _ _ _ _ _ _ _ _ c w hw
+    exact findLeaf?_eq_some _ _ _ _ _ _ _ _ _ c w hw
 
 end Search
 

@@ -1077,6 +1077,98 @@ theorem inclInv (hwf : sysWFTest Γ₀ = true) :
   ⟨inclOk Γ₀ Γ₂ hwf, inclPre Γ₀ Γ₂ hwf, xAvoids_encoded R₀ _, inclTot Γ₀ Γ₂ hwf,
     xParFreePub_ofCSystemW _⟩
 
+/-- Whether every variable occurring in `t` belongs to `allowed`. -/
+def termVarsIn (allowed : List ℕ) : {τ : sig.Srt} → Term sig var τ → Bool
+  | _, .var x => allowed.elem x
+  | _, .app f _ args => (List.finRange (sig.arity f)).all fun i => termVarsIn allowed (args i)
+
+/-- Partial first-order evaluation of the target system `Γ'` using second-order recipes already
+resolved by `rsub` over parameters published so far. Returns `(pars, env, conflict)` where
+`conflict = true` flags an immediate `pairEqTest` (or closed `neq`) failure against `Γ'`. -/
+def partialEvalOther (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (W : ∀ τ : sig.Srt, var τ → var τ) (rsub : Subst sig var var) :
+    List ℕ → List (ℕ × Term sig var ()) → CSystem sig var Unit →
+    List ℕ × List (ℕ × Term sig var ()) × Bool
+  | pars, env, [] => (pars, env, false)
+  | pars, env, it :: rest =>
+    match it with
+    | .pub w t =>
+      let tv := forceTerm ((t ()).subst (foSubst env))
+      partialEvalOther E hsub W rsub (w :: pars) ((w, tv) :: env) rest
+    | .ded x =>
+      let r := rsub () (W () x)
+      let env' :=
+        if termVarsIn pars r then
+          (x, forceTerm (r.subst (foSubst env))) :: env
+        else env
+      partialEvalOther E hsub W rsub pars env' rest
+    | .eq u v =>
+      let u' := forceTerm ((u ()).subst (foSubst env))
+      let v' := forceTerm ((v ()).subst (foSubst env))
+      if !pairEqTest E hsub u' v' then (pars, env, true)
+      else partialEvalOther E hsub W rsub pars env rest
+    | .neq u v =>
+      let u' := forceTerm ((u ()).subst (foSubst env))
+      let v' := forceTerm ((v ()).subst (foSubst env))
+      if termIsClosed u' && termIsClosed v' && convDec E hsub u' v' then (pars, env, true)
+      else partialEvalOther E hsub W rsub pars env rest
+
+/-- Close binder variables in `Zs` to fresh public constants above `pcB` inside `t`. -/
+def closeBinders (pcB : ℕ) (Zs : List (Sigma var)) (t : Term sig var ()) : Term sig var () :=
+  let bmap := (Zs.zipIdx pcB).map fun (p, k) => (p.2, pcT k)
+  t.subst (foSubst bmap)
+
+/-- Whether an equation item `eqn Zs M N` already fails `pairEqTest` in the partial evaluation
+`env` of the target system `Γ'`. -/
+def eqnConflictsOther (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (pcB : ℕ) (pars : List ℕ) (env : List (ℕ × Term sig var ())) (rsub : Subst sig var var) :
+    XItem sig var Unit → Bool
+  | .eqn Zs M N =>
+    let M' := M.subst rsub
+    let N' := N.subst rsub
+    let allowed := Zs.map (fun p => p.2) ++ pars
+    if termVarsIn allowed M' && termVarsIn allowed N' then
+      let u := forceTerm ((closeBinders pcB Zs M').subst (foSubst env))
+      let v := forceTerm ((closeBinders pcB Zs N').subst (foSubst env))
+      !pairEqTest E hsub u v
+    else false
+  | _ => false
+
+/-- Pre-evaluate leading `pub` items of `Γ'` once, returning `(pars₀, env₀, rest)`. -/
+def evalPubPrefix : List ℕ → List (ℕ × Term sig var ()) → CSystem sig var Unit →
+    List ℕ × List (ℕ × Term sig var ()) × CSystem sig var Unit
+  | pars, env, .pub w t :: rest =>
+    let tv := forceTerm ((t ()).subst (foSubst env))
+    evalPubPrefix (w :: pars) ((w, tv) :: env) rest
+  | pars, env, rest => (pars, env, rest)
+
+/-- **Fast `O(size)` `Σ₂`-conflict trigger for S-inclusion pruning**: detects whether an
+intermediate node `(Γ, P)` already conflicts with the target system `Γ'` (via its partial
+second-order recipe substitution `σ₂(Γ)` on `Γ'`'s constraints, or via a collected/pending
+equation failing in `Γ'`'s frame). When `true`, `findLeaf?` invokes the 3-rule `decideSys` on `Γ`
+for immediate refutation (if `found` fails `leafIncl`) or 3-rule pruning (if `unsat`). -/
+def conflictTrigger (E : List (Rule sig var)) (hsub : SubtermProperty (RuleList.toRules E))
+    (Γ' : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ) :
+    XSystem sig var Unit → XSystem sig var Unit → Bool :=
+  let pcB := pcBound (xOpFinset (ofCSystem Γ') ∪
+    E.foldr (fun (p : Rule sig var) acc => opFinset p.lhs ∪ opFinset p.rhs ∪ acc) ∅)
+  let (pars₀, env₀, rest₀) := evalPubPrefix [] [] Γ'
+  fun Γ P =>
+    let hasSolSo := Γ.any fun it => match it with | .solSo _ _ => true | _ => false
+    let hasEqn := !P.isEmpty || Γ.any XItem.isEqn
+    if !hasSolSo && !hasEqn then false
+    else
+      let rEnv := if hasSolSo then canonRcEnv (fun _ x => .var x) [] Γ else []
+      let rsub := rcLookup (fun _ x => .var x) rEnv
+      let (pars, env, hit) :=
+        if hasSolSo then partialEvalOther E hsub W rsub pars₀ env₀ rest₀
+        else (pars₀, env₀, false)
+      if hit then true
+      else if !hasEqn then false
+      else
+        Γ.any (eqnConflictsOther E hsub pcB pars env rsub) ||
+          P.any (eqnConflictsOther E hsub pcB pars env rsub)
+
 /-- **The leaves of the pruned search from the first system with the test appended**, each with its
 pending equations, under the supply above the reserved block. -/
 def inclLeaves (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = true) :
@@ -1084,7 +1176,10 @@ def inclLeaves (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ =
     Leaves R₀ R₀ (subtermProperty_of_test hsub) (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] :=
   letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
   leavesSys (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)) R₀
-    (subtermProperty_of_test hsub) (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
+    (subtermProperty_of_test hsub)
+    (conflictTrigger R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+      (testW (inclN Γ₀ Γ₂) Γ₀))
+    (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
     (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf) (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _)
 
 /-- **The size bound at a leaf of the equivalence search, as a polynomial in the input's size.** The
@@ -1189,6 +1284,8 @@ def inclFind? (hwf : sysWFTest Γ₀ = true) (hsub : subtermPropertyTest R₀ = 
   letI : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
   findSys? (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub)) R₀
     (subtermProperty_of_test hsub)
+    (conflictTrigger R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+      (testW (inclN Γ₀ Γ₂) Γ₀))
     (fun Λ P => leafIncl R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
       (testW (inclN Γ₀ Γ₂) Γ₀) Λ P)
     (encodedTest (inclN Γ₀ Γ₂) Γ₀) (inclOk Γ₀ Γ₂ hwf)
@@ -1420,7 +1517,11 @@ theorem sol_of_includeTest {R₀ : List (Rule sig var)} {Γ₀ Γ₂ : CSystem s
   -- the walk through the pruned search
   obtain ⟨x, hx, hcarry⟩ := exists_leaf_carry
     (toolData R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀) (subtermProperty_of_test hsub))
-    hvars hconf (inclOk Γ₀ Γ₂ hwf) (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf)
+    (conflictTrigger R₀ (subtermProperty_of_test hsub) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+      (testW (inclN Γ₀ Γ₂) Γ₀))
+    hvars (subtermProperty_of_test hsub) hRE hRE hconf hconf hRvar
+    (fun _ => pubTerm_cstTerm trivial) (inclOk Γ₀ Γ₂ hwf) (xValsOk_ofCSystemW _)
+    (xAvoids_encoded R₀ _) (inclPre Γ₀ Γ₂ hwf)
     (inclTot Γ₀ Γ₂ hwf) (xParFreePub_ofCSystemW _) hstd hres' hθ hsat' hrc' hpok.avoids hlink
   obtain ⟨hgood, hPc⟩ := x.2
   obtain ⟨hder, htest⟩ := hgood.toGood

@@ -466,7 +466,7 @@ theorem exists_phase_of_main_of_step
       hlinkΛ⟩ :=
     hphase lv₁ Δ rc₁ hinvΔ hdataΔ hrcΔ hsatΔ
   refine ⟨Λ, rc₂, lv₁, .phase (.refl Γ₀) hpre.pre hstepΔ hrun hpre₁ hdisc,
-    hstdPhase (xOpen_of_satBy hpre.pre hsat hnotres) hstepΔ hndΔ hcovΔ hrunc hpre₁ hdisc, hinvΛ,
+    hstdPhase (xOpen_of_satBy hpre.pre hrc hsat hnotres) hstepΔ hndΔ hcovΔ hrunc hpre₁ hdisc, hinvΛ,
     hresΛ, hrcΛ,
     hsatΛ, ?_, hlinkΔ.trans hlinkΛ⟩
   rcases hdrop with hlt | hlt
@@ -1232,7 +1232,7 @@ theorem exists_phase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : Sub
       XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ) ∧
       XLinkStep rc Γ rc' Λ := by
   classical
-  have hopen : XOpen E R Γ := xOpen_of_satBy hpre.pre hsat hnotres
+  have hopen : XOpen E R Γ := xOpen_of_satBy hpre.pre hrc hsat hnotres
   by_cases hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty
   · -- **case 1**: a reduced value misses an equation, and `Relate` retires the quadruple
     obtain ⟨Λ, rc', hrun, hstd, hinv', hres', hrc', hsat', hlt, hlink⟩ :=

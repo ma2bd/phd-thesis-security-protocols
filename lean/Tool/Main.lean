@@ -143,6 +143,57 @@ def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem
     "assumed of ℛ is nothing at all: the conditions on the rules' shape follow from the " ++
     "subterm property, and the free-symbol condition from interreducedness by Proposition 2.7"
 
+/-- **One-way S-inclusion verdict**: runs `inclFail?` from the first system to the second only
+(`Γ₁ ⊑_S Γ₂`). Unlike two-way S-equivalence, only the target (second) system must be positive
+(`Tool.sol_of_includeTest`). -/
+def oneWayInclusionVerdict (p : Problem) : String :=
+  if hwf : sysWFTest p.system = true then
+    if sysWFTest p.other = true then
+      if hsub : subtermPropertyTest p.rules = true then
+        if ¬ interreducedTest p.rules then
+          "the rewrite rules are not interreduced, which is how §4.1's free-symbol condition " ++
+            "is discharged (Proposition 2.7, Tool.noFree_of_tests)"
+        else if ¬ confluenceTest p.rules (subtermProperty_of_test hsub) then
+          "the rewrite rules have the subterm property but are **not** confluent " ++
+            "(Tool.not_confluent_of_confluenceTest): a critical pair of theirs does not " ++
+            "join, which the critical pairs decide exactly " ++
+            "(Tool.confluenceTest_eq_true_iff)"
+        else if shapeTest p.system p.other then
+          if positiveTest p.other then
+            match inclFail? p.rules p.system p.other hwf hsub with
+            | some (Λ, _, fail) =>
+              "Not S-included: a leaf of the pruned search from the first system fails the " ++
+                "leaf test. The leaf the rules reach is\n" ++ showSystem Λ ++
+                (match fail with
+                  | some (Zs, M, N) =>
+                    "\nand this equation it carries fails in the second system's frame " ++
+                      "(Tool.leafFail?_sound):\n  " ++ showBinders Zs ++ showTerm M ++ " ⋈ " ++
+                      showTerm N
+                  | none => "\nand its canonical solution does not solve the second system") ++
+                "\nSo the first system is not S-included in the second " ++
+                "(Tool.not_includeFind_of_inclFail?_isSome, " ++
+                "Tool.exists_sol_not_sol_of_includeFind). What is left assumed of ℛ is " ++
+                "nothing at all: the conditions on the rules' shape follow from the subterm " ++
+                "property, and the free-symbol condition from interreducedness by Proposition 2.7"
+            | none =>
+              "S-included (Tool.includeFind_of_inclFail?_eq_none, " ++
+                "Tool.includeTest_of_includeFind, Tool.sol_of_includeTest): every leaf of the " ++
+                "pruned search from the first system, stripped of its equations and with them " ++
+                "and the pending ones appended under its records, has its canonical solution " ++
+                "solving the second system and every equation holding there. What is left " ++
+                "assumed of ℛ is nothing at all"
+          else
+            "The inclusion test asks the second (target) system to be positive — no " ++
+              "disequality — which is where the backward half spends positivity, and it is not"
+        else
+          "The inclusion test asks the two systems to have the same shape — the same " ++
+            "parameters and constraints in the same order — and they do not"
+      else
+        "The inclusion test asks the rules to have the subterm property (Definition 2.2), " ++
+          "and they do not"
+    else "The inclusion test asks the second system to be well formed, and it is not"
+  else "The inclusion test asks the first system to be well formed, and it is not"
+
 /-- **The second verdict**: the inclusion test of `Tool/Include.lean`, run **both ways**
 (`decideEquiv`). A positive answer is S-equivalence (`Tool.sEquiv_of_decideEquiv`), a negative one
 its failure (`Tool.not_sEquiv_of_decideEquiv`), under the chapter's hypotheses about `ℛ`; the four
@@ -255,6 +306,24 @@ def verdict (p : Problem) : String :=
     "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
+
+/-- One-way S-inclusion entry point: `decide-constraints --include [<file>]`. Expects a file
+with two systems separated by a line of dashes, and checks S-inclusion from the first into the
+second. -/
+def includeMain (args : List String) : IO UInt32 := do
+  let text ← match args with
+    | [] => (← IO.getStdin).readToEnd
+    | file :: _ => IO.FS.readFile file
+  match parseProblem text with
+  | .error e =>
+    IO.eprintln s!"input: {e}"
+    return 1
+  | .ok p =>
+    if p.other.isEmpty then
+      IO.eprintln "input: --include expects two systems separated by a line of dashes"
+      return 1
+    IO.println (oneWayInclusionVerdict p)
+    return 0
 
 /-- The entry point. **Two questions**, and the file says which: one system asks satisfiability,
 two separated by a line of dashes ask S-equivalence. Neither runs under a bound:

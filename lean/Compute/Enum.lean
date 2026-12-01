@@ -1251,6 +1251,42 @@ theorem exists_resolved_sat_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSy
           (xRulesFresh_renClosureInj_of_subtermProperty hsub Θ) hcst hinvΘ htotΘ hpreΘ hrcΘ hsatΘ)
   exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat'⟩
 
+/-- **3-rule satisfiability completeness from any well-formed pre-resolved system with a strong
+solution**: only `Constrain`, `Narrowing`, `Context-1`, pending-set pre-resolution, and `Discard`
+fire. Used to justify early 3-rule pruning inside the 5-rule equivalence search. -/
+theorem exists_resolved_sat_enum_of_satBy {R₀ : RuleList S α} (i₀ : ι) {Γ : XSystem S α ι}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsub : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs)
+    (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hok : XSysOk Γ) (hvals : XValsOk Γ) (htot : XTotStratSys Γ) (hpre : XPreResolved Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E (renClosureInj R₀.toRules) false rc lv Γ) :
+    ∃ Λ : XSystem S α ι,
+      XStdSatEnum E R₀ Γ Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ := by
+  have hsatOk : XSatOk Γ rc :=
+    ⟨hok.wf, hok.strat, hok.sep, hok.nps, hvals,
+      fun _ hp => maxpar_le_dedLevel_of_xSatBy hok.wf hsat hp⟩
+  obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, htot₀, hrc₀, hsat₀', -, -⟩ :=
+    exists_satDiscarded Γ rc hsatOk htot hpre hrc hsat
+  obtain ⟨Λ, -, -, -, hstd, hresΛ, -, -⟩ :=
+    exists_satResolved_of_cases_cov i₀ (subtermProperty_renClosureInj hsub)
+      (conv_of_mem_renClosureInj hRE) (fun p hp => conv_renClosureInj_iff.mpr (hER p hp))
+      (confluent_renClosureInj_iff.mpr hconf)
+      (terminating_renClosureInj_iff.mpr (terminating_of_subtermProperty hsub))
+      (lhs_ne_var_renClosureInj hRvar)
+      (fun Θ _ => xRulesFresh_renClosureInj_of_subtermProperty hsub Θ)
+      hinv₀ htot₀ hres₀ hrc₀ hsat₀' (xSatSpec_enum hvarsR)
+      (fun _ _ Θ _ hinvΘ htotΘ hpreΘ hrcΘ hsatΘ =>
+        xSatContextPhase_covered i₀ hvarsR (subtermProperty_renClosureInj hsub)
+          (conv_of_mem_renClosureInj hRE) (lhs_ne_var_renClosureInj hRvar)
+          (xRulesFresh_renClosureInj_of_subtermProperty hsub Θ) hcst hinvΘ htotΘ hpreΘ hrcΘ hsatΘ)
+  exact ⟨Λ, (xSatSpec_enum hvarsR).stdTrans ((xSatSpec_enum hvarsR).stdStart hdisc) hstd, hresΛ⟩
+
 end SatEnumerable
 
 end Compute

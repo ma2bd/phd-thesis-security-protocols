@@ -1442,7 +1442,7 @@ theorem exists_satPhase_of_cases_cov {Γ : XSystem S α ι} (i₀ : ι) (hsub : 
       RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ ∧
       SatMeasLt R (satMeasOf R lv' Λ) (satMeasOf R lv Γ) := by
   classical
-  have hopen : XOpen E R Γ := xOpen_of_satBy hpre.pre hsat hnotres
+  have hopen : XOpen E R Γ := xOpen_of_satBy hpre.pre hrc hsat hnotres
   by_cases hz : tMulti R lv Γ = 0
   · -- **Case 1**: every term is normal, so `Constrain` fires and strictly lowers `cCount`
     obtain ⟨Γ₁, Γ₂, υ, u, v, rfl, hnoEq, hnu, heq⟩ :=

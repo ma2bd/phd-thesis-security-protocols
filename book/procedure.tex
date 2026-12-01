@@ -2329,12 +2329,42 @@ $\Sigma$ unchanged and strictly decreases $|P|$.
     ($\Delta \geq \Sigma'$) is pruned immediately, since by
     proposition~\ref{prop:syst_equiv_sub} (as in lemma~\ref{lem:comp_std})
     any derivation from~$\Sigma'$ to a resolved system would replay from
-    $\Delta$. For static equivalence, where every resolved leaf must be
-    tested together with the pending equations accumulated at pruned
-    phases, memoising pairs $(\Sigma, P_{\mathrm{eq}})$ whose leaf subtree
-    or \Discard{} subtree has already passed the inclusion test avoids
-    re-exploring identical states reached through different \Discard{} or
-    main-rule interleavings.
+    $\Delta$. For solution inclusion (and S-equivalence), where every
+    resolved leaf must be tested together with the pending equations
+    accumulated at pruned phases, memoising pairs $(\Sigma, P_{\mathrm{eq}})$
+    whose leaf subtree or \Discard{} subtree has already passed the inclusion
+    test avoids re-exploring identical states reached through different
+    \Discard{} or main-rule interleavings.
+  \item \emph{Target-guided pruning and early refutation for solution
+    inclusion.} When testing the inclusion of the solutions of~$\Sigma_0'$
+    in those of a positive system~$\Sigma_1'$ (one-way S-inclusion, and each
+    direction of S-equivalence), an intermediate node
+    $(\Sigma, P_{\mathrm{eq}})$ of the five-rule search, with
+    $\components(\Sigma) = (\Phi,\Psi,\calC,\calN,\sigma)$, may already
+    conflict with~$\Sigma_1'$: partially evaluating~$\Sigma_1'$ under the
+    second-order recipes already fixed in~$\sigma$ violates a constraint
+    of~$\Sigma_1'$ (by incompatible constructor symbols or non-convertible
+    closed terms), or an equation in $\Psi \cup P_{\mathrm{eq}}$ already
+    fails in the partially evaluated frame of~$\Sigma_1'$. Whenever this
+    check fires, the search invokes the three-rule satisfiability procedure
+    (omitting \Relate{} and \Contextb{2}) on~$\Sigma$:
+    \begin{itemize}
+    \item if it returns a resolved system~$\Lambda$ whose canonical solution
+      fails the inclusion test against~$\Sigma_1'$ (with~$P_{\mathrm{eq}}$),
+      the search stops immediately with a sound refutation, without expanding
+      \Relate{} or \Contextb{2} below~$\Sigma$;
+    \item if it declares~$\Sigma$ unsatisfiable, the entire five-rule subtree
+      below~$\Sigma$ is pruned: completeness is preserved because every
+      intermediate system along a completeness derivation of
+      proposition~\ref{prop:completude} admits a strong solution and
+      therefore cannot be declared unsatisfiable by the three-rule procedure;
+    \item otherwise, the five-rule search proceeds normally from
+      $(\Sigma, P_{\mathrm{eq}})$.
+    \end{itemize}
+    Because the conflict check acts purely as a heuristic trigger, it
+    requires no soundness or completeness proof of its own: early
+    refutations rest on the soundness of standard derivations, and pruning
+    rests on the completeness of the three-rule satisfiability procedure.
   \end{itemize}
 \end{rem}
 

@@ -2972,6 +2972,31 @@ theorem decideSys_unsat (D : TermData R₀ F)
     (fun {z} hz => ⟨hinvAll z hz, hltM z hz, fun _ => hall z hz⟩)
     hΓ₁ n Λ' hlit hres'
 
+/-- **A strongly satisfied `SearchInv` system never gets `unsat` from the 3-rule `decideSys`.**
+This justifies pruning any node in the 5-rule equivalence search where `decideSys` answers
+`unsat`. -/
+theorem decideSys_ne_unsat_of_satBy (D : TermData R₀ F)
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsubR : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E.toRules p.lhs p.rhs)
+    (hER : ∀ p ∈ E.toRules, Conv R₀.toRules p.lhs p.rhs)
+    (hconfE : Confluent E.toRules) (hconfR : Confluent R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    {Γ : XSystem S α ι} (hinv : SearchInv R₀ F Γ) (hvals : XValsOk Γ)
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hrc : RcOk rc Γ) (hsat : XSatBy E.toRules (renClosureInj R₀.toRules) false rc lv Γ) :
+    (decideSys D E hsubE Γ hinv.ok hinv.avoid hinv.pre hinv.tot hinv.pf).isFound = true := by
+  cases hv : decideSys D E hsubE Γ hinv.ok hinv.avoid hinv.pre hinv.tot hinv.pf with
+  | found _ => rfl
+  | unsat =>
+    obtain ⟨Λ, hstd, hres⟩ :=
+      exists_resolved_sat_enum_of_satBy (E := E.toRules) (default : ι) hvarsR hsubR hRE hER
+        hconfR hRvar hcst hinv.ok hvals hinv.tot hinv.pre hrc hsat
+    exact absurd (decideSys_unsat D hvarsR hconfE hinv.ok hinv.avoid hinv.pre hinv.tot hinv.pf hv
+      hstd hres) False.elim
+
 end Search
 
 end Complete
