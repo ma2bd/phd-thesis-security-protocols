@@ -54,9 +54,11 @@ A file describes an intruder constraint system in the thesis' own notation, one 
 `fun f/2` declares a function symbol, `pub w0 <value>` publishes a frame value, `ded x1` asks the
 attacker to build a value, `eq`/`neq` constrain, and `rule <term> <term>` gives a rewrite rule of
 `ℛ`. A line of three dashes separates **two** systems, and then the question is S-equivalence
-rather than satisfiability. `examples/` has sixteen inputs covering both questions, including
-§3.6's handshake protocol and the thesis' own dictionary attack; `examples/declared.txt` explains
-the declaration syntax and `doc/` documents the format in full.
+rather than satisfiability — or one-way S-inclusion from the first system to the second when
+passed `--include <file>` (which requires positivity only on the second system). `examples/` has
+sixteen inputs covering both questions, including §3.6's handshake protocol and the thesis' own
+dictionary attack; `examples/declared.txt` explains the declaration syntax and `doc/` documents the
+format in full.
 
 The verdict names the theorem it rests on, and says what it assumes — which, of the rewrite
 system, is nothing that is not tested.
