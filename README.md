@@ -86,6 +86,11 @@ branch has its own, and nothing else ever writes them.
 
 ## Branches
 
-`main` follows the algorithm as the thesis presents it. `experiment` is a parked redesign of
-chapter 4's procedure (scan order, segments, a semi-naive restriction) kept for reference; it is
-not the development the thesis is tied to.
+`main` follows the defended thesis' algorithm with only the repairs needed to make its proofs go
+through. `experiment` evolves both the Lean formalisation and the thesis text (published on
+[`pdf-experiment`](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-experiment/main.pdf))
+together: positional arities across chapters 3 and 4, pending-set pre-resolution, three-rule
+satisfiability completeness (omitting **Relate** and **Context-2**), leftmost-equality
+**Constrain**, early consistency pruning, cross-branch memoisation, target-guided three-rule
+pruning and early refutation for solution inclusion, and a `--include` CLI mode for one-way
+S-inclusion — all kernel-verified in Lean 4 with the same zero-`sorry`, standard-axioms discipline.
