@@ -124,7 +124,9 @@ the two infinite supplies the specification demands, which no finite list of dec
 give. A line beginning with `#` is a comment.
 
 A line of three dashes or more separates *two* systems, and then the question is S-equivalence
-rather than satisfiability; the rewrite rules are read from either side.
+rather than satisfiability (or one-way S-inclusion from the first system to the second when
+invoked with `--include`, which requires positivity only on the second system); the rewrite rules
+are read from either side.
 
 The `Signature` the procedure runs on does *not* depend on any of this. What the procedure asks of
 a symbol is that its publicity be decidable — it tests whether a symbol it is handed is public and
@@ -140,6 +142,8 @@ instances the procedure needs are built once.
 {docstring verdict}
 
 {docstring inclusionVerdict}
+
+{docstring oneWayInclusionVerdict}
 
 Each verdict names the lemmas it rests on, so that what the run has proved and what it is still
 assuming can be read off the output. The second one runs no bounded search: the leaf test sits

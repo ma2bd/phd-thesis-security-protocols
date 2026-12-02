@@ -3,9 +3,12 @@ import Procedure.PreSweep
 import Procedure.SatComplete
 import Compute.PreSweep
 import Compute.Enum
+import Compute.Prune
+import Compute.Leaves
+import Tool.Include
 
 open Verso.Genre Manual
-open Preliminaires Specification Procedure Compute
+open Preliminaires Specification Procedure Compute Tool
 
 set_option pp.rawOnError true
 
@@ -142,3 +145,35 @@ leaving S-equivalence (`Compute.leavesSys` over `mainSteps₄`) untouched.
 {docstring mainStepsSat}
 
 {docstring exists_resolved_sat_enum}
+
+# Search-space pruning, caching, and target-guided S-inclusion
+
+On top of pending-set pre-resolution and three-rule satisfiability, the decision and inclusion
+searches apply four kernel-verified prunings (documented in subsection 4.1.3 of the thesis):
+
+* *Leftmost-equality `Constrain`*: `stepConstrain` branches only on the leftmost equality item
+  (complete by case 2 of `lem:comp_prio`).
+* *Early consistency pruning*: `eqTest` and `aliveTest` prune systems whose normality, disequality,
+  or equality constraints are already inconsistent modulo a confluent `E`, before expanding
+  `Discard` or main rules.
+* *Cross-branch memoisation*: `UnsatCache` caches proved-unsatisfiable systems up to subsumption
+  during three-rule satisfiability (`Compute/Decide.lean`, `Compute/Prune.lean`), and `FindCache`
+  caches `(Γ, P)` leaf and `Discard`-tree subtrees that have already passed the inclusion test
+  (`Compute/Leaves.lean`).
+* *Target-guided three-rule pruning and early refutation*: during S-inclusion (`Compute/Leaves.lean`,
+  `Tool/Include.lean`), `conflictTrigger` flags intermediate nodes `(Γ, P)` whose partial recipes
+  or equations already conflict with the target system; invoking the three-rule `decideSys` on `Γ`
+  then either yields an immediate sound refutation or prunes an unsatisfiable five-rule subtree
+  (`decideSys_ne_unsat_of_satBy`).
+
+{docstring eqTest}
+
+{docstring aliveTest}
+
+{docstring UnsatCache}
+
+{docstring FindCache}
+
+{docstring decideSys_ne_unsat_of_satBy}
+
+{docstring conflictTrigger}
