@@ -27,11 +27,18 @@ on:
     paths:
       - 'lean/**'
       - '.github/workflows/lean_action_ci.yml'
+      - '.github/scripts/publish-gh-pages.sh'
   pull_request:
     paths:
       - 'lean/**'
       - '.github/workflows/lean_action_ci.yml'
+      - '.github/scripts/publish-gh-pages.sh'
   workflow_dispatch:
+
+# Cancel superseded runs on the same branch while letting `main` and `experiment` run concurrently.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 # Permissions to publish the Verso manual and API documentation to the `gh-pages` branch.
 permissions:
@@ -94,105 +101,11 @@ jobs:
       - name: Disk after the manual
         run: df -h /
 
-      # Publish the Verso manual to `<branch>/` on the `gh-pages` branch (preserving `<branch>/api`
-      # and other branches). Rewritten as a single orphan commit with `--force-with-lease` and
-      # retry so concurrent jobs (`build` and `docs`, or `main` and `experiment`) cannot clobber
-      # each other and `gh-pages` does not accumulate HTML history.
       - name: Publish Verso manual to gh-pages
         if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'experiment')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          for attempt in 1 2 3 4 5; do
-            rm -rf publish
-            OLD_SHA=""
-            if git ls-remote --exit-code --heads "$REMOTE" gh-pages >/dev/null 2>&1; then
-              git clone --depth 1 --branch gh-pages --single-branch "$REMOTE" publish
-              OLD_SHA="$(git -C publish rev-parse HEAD)"
-            else
-              git init -q -b gh-pages publish
-            fi
-            SAVED_API=""
-            if [ -d "publish/${SOURCE}/api" ]; then
-              SAVED_API="$(mktemp -d)"
-              mv "publish/${SOURCE}/api" "${SAVED_API}/api"
-            fi
-            rm -rf "publish/${SOURCE}"
-            mkdir -p "publish/${SOURCE}"
-            cp -a lean/doc/_out/html-multi/. "publish/${SOURCE}/"
-            if [ -n "$SAVED_API" ]; then
-              mv "${SAVED_API}/api" "publish/${SOURCE}/api"
-              rmdir "$SAVED_API"
-            fi
-            touch publish/.nojekyll
-            cat > publish/index.html <<'HTML'
-          <!DOCTYPE html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Security of Cryptographic Protocols — Lean 4 Formalisation</title>
-            <style>
-              body { font-family: system-ui, -apple-system, sans-serif; max-width: 44rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.6; color: #1f2328; }
-              h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }
-              p.sub { color: #57606a; margin-top: 0; }
-              h2 { font-size: 1.15rem; margin-top: 2rem; border-bottom: 1px solid #d0d7de; padding-bottom: 0.3rem; }
-              ul { padding-left: 1.25rem; }
-              li { margin: 0.4rem 0; }
-              a { color: #0969da; text-decoration: none; }
-              a:hover { text-decoration: underline; }
-              code { background: #f6f8fa; padding: 0.15em 0.35em; border-radius: 4px; font-size: 0.9em; }
-            </style>
-          </head>
-          <body>
-            <h1>Deciding Intruder Constraint Systems, Formalised</h1>
-            <p class="sub">Lean 4 + Mathlib formalisation of Mathieu Baudet's PhD thesis (chapters 2–4).</p>
-            <h2><code>main</code> branch (defended thesis algorithm)</h2>
-            <ul>
-              <li><a href="main/">Verso manual</a> — result-by-result report &amp; thesis label index</li>
-              <li><a href="main/api/">API documentation</a> (doc-gen4)</li>
-              <li><a href="https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-main/main.pdf">Thesis PDF (<code>pdf-main</code>)</a></li>
-            </ul>
-            <h2><code>experiment</code> branch (positional arities, pending-set sweep, pruning &amp; S-inclusion)</h2>
-            <ul>
-              <li><a href="experiment/">Verso manual</a> — result-by-result report &amp; thesis label index</li>
-              <li><a href="experiment/api/">API documentation</a> (doc-gen4)</li>
-              <li><a href="https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-experiment/main.pdf">Thesis PDF (<code>pdf-experiment</code>)</a></li>
-            </ul>
-            <h2>Source</h2>
-            <ul>
-              <li><a href="https://github.com/ma2bd/phd-thesis-security-protocols">GitHub repository</a></li>
-            </ul>
-          </body>
-          </html>
-          HTML
-            cd publish
-            if [ -n "$OLD_SHA" ]; then
-              git checkout --orphan gh-pages-next
-            fi
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add -A
-            git commit -q -m "Publish Verso manual for ${SOURCE} at ${GITHUB_SHA::7} (run ${GITHUB_RUN_ID})."
-            if [ -n "$OLD_SHA" ]; then
-              if git push --force-with-lease="refs/heads/gh-pages:${OLD_SHA}" "$REMOTE" HEAD:refs/heads/gh-pages; then
-                break
-              fi
-            else
-              if git push "$REMOTE" HEAD:refs/heads/gh-pages; then
-                break
-              fi
-            fi
-            cd ..
-            if [ "$attempt" -eq 5 ]; then
-              echo "::error::failed to push Verso manual to gh-pages after 5 attempts"
-              exit 1
-            fi
-            sleep 5
-          done
+        run: .github/scripts/publish-gh-pages.sh manual "${GITHUB_REF_NAME}" lean/doc/_out/html-multi
 
   docs:
     # Pinned, not `ubuntu-latest`: when that label moved from Ubuntu 24.04 to 26.04 in November
@@ -232,7 +145,6 @@ jobs:
           NAME: Preliminaires
           DOCS_FACETS: >-
             Preliminaires:docs Specification:docs Procedure:docs Compute:docs Tool:docs
-          HOMEPAGE: docs
         run: |
           set -euo pipefail
           mkdir -p docbuild
@@ -256,57 +168,12 @@ jobs:
           # The flag disables mathlib's post-update cache hook, as upstream's script does.
           MATHLIB_NO_CACHE_ON_UPDATE=1 ~/.elan/bin/lake update "$NAME"
           ~/.elan/bin/lake build $DOCS_FACETS
-          cd ../
-          mkdir -p "$HOMEPAGE"
-          cp -r docbuild/.lake/build/doc "$HOMEPAGE/docs"
 
       - name: Disk after the documentation
         run: df -h /
 
-      # Publish doc-gen4 API docs to `<branch>/api/` on the `gh-pages` branch, keeping the rest
-      # of `gh-pages` (Verso manuals and other branches) untouched.
       - name: Publish API documentation to gh-pages
         if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'experiment')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          for attempt in 1 2 3 4 5; do
-            rm -rf publish
-            OLD_SHA=""
-            if git ls-remote --exit-code --heads "$REMOTE" gh-pages >/dev/null 2>&1; then
-              git clone --depth 1 --branch gh-pages --single-branch "$REMOTE" publish
-              OLD_SHA="$(git -C publish rev-parse HEAD)"
-            else
-              git init -q -b gh-pages publish
-            fi
-            mkdir -p "publish/${SOURCE}"
-            rm -rf "publish/${SOURCE}/api"
-            cp -a lean/docs/docs "publish/${SOURCE}/api"
-            touch publish/.nojekyll
-            cd publish
-            if [ -n "$OLD_SHA" ]; then
-              git checkout --orphan gh-pages-next
-            fi
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add -A
-            git commit -q -m "Publish API docs for ${SOURCE} at ${GITHUB_SHA::7} (run ${GITHUB_RUN_ID})."
-            if [ -n "$OLD_SHA" ]; then
-              if git push --force-with-lease="refs/heads/gh-pages:${OLD_SHA}" "$REMOTE" HEAD:refs/heads/gh-pages; then
-                break
-              fi
-            else
-              if git push "$REMOTE" HEAD:refs/heads/gh-pages; then
-                break
-              fi
-            fi
-            cd ..
-            if [ "$attempt" -eq 5 ]; then
-              echo "::error::failed to push API docs to gh-pages after 5 attempts"
-              exit 1
-            fi
-            sleep 5
-          done
+        run: .github/scripts/publish-gh-pages.sh api "${GITHUB_REF_NAME}" lean/docbuild/.lake/build/doc
