@@ -1,0 +1,12 @@
+Copyright (c) 2007-2026 Mathieu Baudet. All rights reserved.
+
+The thesis text, LaTeX sources, and compiled PDF in this directory (`book/`)
+are made publicly available for reading, academic reference, and verification
+against the Lean formalisation. No license is granted to redistribute,
+publish, adapt, or make commercial use of this material without prior written
+permission from the author, except as permitted by applicable copyright
+exceptions (such as quotation for academic criticism or review).
+
+Third-party files:
+- `breakurl.sty` is Copyright (C) 2005 by Vilar Camara Neto and distributed
+  under the LaTeX Project Public License (LPPL), version 1.2 or later.

@@ -112,3 +112,9 @@ jobs, and the split is about disk rather than ordering — a full `.lake` tree h
 turned up and what each repair cost, and the Lean style guidelines. They are a working record, not
 a deliverable — they contain superseded status, dated narrative and dead ends kept on purpose. The
 report is `doc/`; read that instead.
+
+## License
+
+The Lean formalisation, executable, manual, and scripts in `lean/` are licensed under the
+[MIT License](LICENSE). The thesis sources in `../book/` are separately licensed
+([`../book/LICENSE`](../book/LICENSE), All Rights Reserved).

@@ -94,3 +94,12 @@ satisfiability completeness (omitting **Relate** and **Context-2**), leftmost-eq
 **Constrain**, early consistency pruning, cross-branch memoisation, target-guided three-rule
 pruning and early refutation for solution inclusion, and a `--include` CLI mode for one-way
 S-inclusion — all kernel-verified in Lean 4 with the same zero-`sorry`, standard-axioms discipline.
+
+## License
+
+- [`lean/`](lean/) (the Lean 4 formalisation, executable, manual, and scripts) is licensed under the
+  [MIT License](lean/LICENSE).
+- [`book/`](book/) (the thesis text, LaTeX sources, and compiled PDF) is **All Rights Reserved**
+  (see [`book/LICENSE`](book/LICENSE)).
+
+See the top-level [`LICENSE`](LICENSE) file for the summary.

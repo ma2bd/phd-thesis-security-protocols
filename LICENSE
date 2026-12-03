@@ -1,0 +1,9 @@
+This repository contains two differently licensed parts:
+
+1. Formalisation and tooling (`lean/`)
+   Licensed under the MIT License. See `lean/LICENSE` for the full license text.
+
+2. Thesis text and LaTeX sources (`book/`)
+   Copyright (c) 2007-2026 Mathieu Baudet. All rights reserved.
+   See `book/LICENSE` for details (including the third-party notice for
+   `book/breakurl.sty`).
