@@ -19,8 +19,8 @@ indistinguishable to a polynomial-time attacker.
 
 | Directory | Contents |
 |---|---|
-| [`book/`](book/) | The LaTeX sources of the thesis. `make` builds `book/build/main.pdf`; the current build of `main` is **[`main.pdf` on the `pdf-main` branch](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-main/main.pdf)**. |
-| [`lean/`](lean/) | A Lean 4 + Mathlib formalisation of chapters 2–4, and an executable decision procedure built on it. Its own [README](lean/README.md) explains how to build and run it. |
+| [`book/`](book/) | The LaTeX sources of the thesis. `make` builds `book/build/main.pdf`; current builds are **[`main.pdf` (`pdf-main`)](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-main/main.pdf)** and **[`pdf-experiment`](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-experiment/main.pdf)**. |
+| [`lean/`](lean/) | A Lean 4 + Mathlib formalisation of chapters 2–4, and an executable decision procedure built on it. Read the **[online Verso manual & API docs](https://ma2bd.github.io/phd-thesis-security-protocols/)** ([`main`](https://ma2bd.github.io/phd-thesis-security-protocols/main/) / [`experiment`](https://ma2bd.github.io/phd-thesis-security-protocols/experiment/)) or its [README](lean/README.md). |
 
 The thesis has seven chapters: introduction; preliminaries on equational logic and rewriting;
 specification of cryptographic protocols in a process algebra; solving intruder constraint systems;
@@ -90,8 +90,13 @@ branch has its own, and nothing else ever writes them.
 ## Branches
 
 `main` follows the defended thesis' algorithm with only the repairs needed to make its proofs go
-through. `experiment` evolves both the Lean formalisation and the thesis text (published on
-[`pdf-experiment`](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-experiment/main.pdf))
+through ([PDF](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-main/main.pdf),
+[Verso manual](https://ma2bd.github.io/phd-thesis-security-protocols/main/),
+[API docs](https://ma2bd.github.io/phd-thesis-security-protocols/main/api/)).
+`experiment` evolves both the Lean formalisation and the thesis text
+([PDF](https://github.com/ma2bd/phd-thesis-security-protocols/blob/pdf-experiment/main.pdf),
+[Verso manual](https://ma2bd.github.io/phd-thesis-security-protocols/experiment/),
+[API docs](https://ma2bd.github.io/phd-thesis-security-protocols/experiment/api/))
 together: positional arities across chapters 3 and 4, pending-set pre-resolution, three-rule
 satisfiability completeness (omitting **Relate** and **Context-2**), leftmost-equality
 **Constrain**, early consistency pruning, cross-branch memoisation, target-guided three-rule
