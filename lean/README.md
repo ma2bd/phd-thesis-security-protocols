@@ -15,8 +15,11 @@ Nothing is `sorry`ed, and no declaration depends on an axiom beyond `propext`, `
 and `Quot.sound` (checked by `Audit.lean`, below).
 
 **The report is `doc/`** — a Verso manual, self-contained, and the thing to read if you want to
-know what has been proved and what the statements say. This file only explains how to build and run
-what is here.
+know what has been proved and what the statements say (published online for
+[`main`](https://ma2bd.github.io/phd-thesis-security-protocols/main/) and
+[`experiment`](https://ma2bd.github.io/phd-thesis-security-protocols/experiment/), alongside
+doc-gen4 API docs under `main/api/` and `experiment/api/`). This file only explains how to build
+and run what is here.
 
 ## Build
 
