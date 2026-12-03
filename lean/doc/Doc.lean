@@ -68,7 +68,8 @@ Five libraries, in dependency order.
 
 : `Tool`
 
-  The executable: a parser, a printer, a concrete signature, and two verdicts.
+  The executable: a parser, a printer, a concrete signature, and three verdicts (satisfiability,
+  S-equivalence, and one-way S-inclusion).
 
 ## What the build enforces
 

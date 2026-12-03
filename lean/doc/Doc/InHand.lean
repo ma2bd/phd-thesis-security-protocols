@@ -133,8 +133,9 @@ modulo `XLinkStep`), both `Relate` and `Context-2` drop out: `Relate` exists sol
 system (`exists_sat_context_of_data`). The completeness proof (`Procedure/SatComplete.lean`)
 runs on the two-component measure `(tMulti, cCount)` using only `Constrain`, `Narrowing`
 (`Compute.mainStepsSat`), and `Context-1` as main rules (together with `pendSat` and `Discard`),
-and is wired directly into `Compute.decideSys` and `Tool.not_sol_of_decideTool_unsat` while
-leaving S-equivalence (`Compute.leavesSys` over `mainSteps₄`) untouched.
+and is wired both into `Compute.decideSys` and `Tool.not_sol_of_decideTool_unsat` and — as
+target-guided pruning and early refutation inside `Compute.leavesSys` — into S-inclusion and
+S-equivalence (whose main search remains over `mainSteps₄`).
 
 {docstring XSatOk}
 

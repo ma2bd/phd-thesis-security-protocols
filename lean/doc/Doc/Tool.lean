@@ -1,5 +1,4 @@
 import VersoManual
-import Tool.Equiv
 import Tool.Main
 
 open Verso.Genre Manual
@@ -40,58 +39,51 @@ It is built in layers, each one closed before the next opens:
 : layer 5
 
   the executable — a parser that reads the input's own symbol declarations, a printer, a
-  signature, and two verdicts
+  signature, and three verdicts (satisfiability, S-equivalence, and one-way S-inclusion)
 
 # Deciding resolvedness
 
 {docstring resolvedTest}
 
-# Search over the measure
+# Satisfiability over §4.5's measure
 
-{docstring searchFirst?}
+The satisfiability decision runs the total search over §4.5's termination measure with no depth or
+phase bound anywhere. Soundness is what a *satisfiable* verdict rests on (together with the
+canonical witness printed from the resolved system); completeness makes an *unsatisfiable* answer
+mean no solution exists rather than "not found".
 
-{docstring searchFirst?_sound}
+{docstring decideTool}
 
-{docstring searchFirst?_isSome}
+{docstring sol_of_decideTool}
 
-Soundness is what the *satisfiable* verdict rests on; `searchFirst?_isSome` is the other direction,
-and it is what makes a negative answer mean unsatisfiable rather than "not found".
+{docstring canonSol_spec_decideTool}
 
-# Second mode: S-equivalence
+{docstring not_sol_of_decideTool_unsat}
 
-The question is inclusion of solution sets, and the tool asks it by appending a test pair to the
-first system and running the same search. What it looks for in the system the search stops on is an
-equation of `Ψ` that fails in the *second* system's frame.
+# S-equivalence and one-way S-inclusion
 
-{docstring encodedTest}
+For inclusion of solution sets, the tool appends a fresh test pair to both systems and explores the
+pruned search tree of the first system over §4.5's measure, testing each leaf (and its pending
+equations from pruned twins) against the second system inside the recursion so search stops at the
+first failing leaf. One-way inclusion (`--include`) runs one direction (requiring positivity only on
+the target system); S-equivalence (`decideEquiv`) runs both directions.
 
-{docstring equivTest?}
+{docstring inclFail?}
 
-{docstring equivTest?_sound}
+{docstring sol_of_includeTest}
 
-{docstring refutes}
+{docstring exists_sol_not_sol_of_includeFind}
 
-{docstring equivFind?}
+{docstring decideEquiv}
 
-# Witness' recipe, decided rather than assumed
+{docstring sEquiv_of_decideEquiv}
 
-`prop:syst_resolus`(2)'s forward half has sixteen hypotheses. Fifteen come from the construction of
-the question. The sixteenth is a condition on the recipe the witness puts on the `λ` side, and it is
-three statements about a term the tool has in hand — so the tool decides them.
-
-{docstring dedNormTest?}
-
-{docstring dedNormTest?_sound}
-
-{docstring recipeTest}
-
-{docstring witnessTest}
-
-{docstring exists_xSol_not_sol_of_equivFind_of_tests}
+{docstring not_sEquiv_of_decideEquiv}
 
 # Input format
 
-A file describes one of the two questions in the thesis' own notation, one item per line. The last
+A file describes a satisfiability, S-equivalence, or one-way S-inclusion problem in the thesis' own
+notation, one item per line. The last
 five kinds are chapter 3's items, so what a file names is the system `Σ = Φ; 𝒞` the question is
 about; the procedure runs on its _encoding_.
 
@@ -146,9 +138,9 @@ instances the procedure needs are built once.
 {docstring oneWayInclusionVerdict}
 
 Each verdict names the lemmas it rests on, so that what the run has proved and what it is still
-assuming can be read off the output. The second one runs no bounded search: the leaf test sits
-inside the search's own recursion, so a negative answer names the leaf the rules reached and the
-test that failed at it.
+assuming can be read off the output. The inclusion verdicts run no bounded search: the leaf test
+sits inside the search's own recursion, so a negative answer names the leaf the rules reached and
+the test that failed at it.
 
 {docstring failMessage}
 

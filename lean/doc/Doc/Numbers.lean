@@ -85,7 +85,7 @@ prop:3sat                         Proposition 3.21     p. 95   cited 8×
 *Chapter 4 — the decision procedure*
 
 ```
-def:SCE                           Definition 4.1       p. 101  cited 10×
+def:SCE                           Definition 4.1       p. 101  cited 12×
 ex:decomp_sym                     Example 4.1          p. 113  cited 1×
 tab:proc_rules1                   Table 4.1            p. 116  cited 18×
 th:decision                       Theorem 4.1          p. 100  cited 2×
@@ -97,7 +97,7 @@ lem:context_equations             Lemma 4.3            p. 104  cited 6×
 def:syst_particuliers             Definition 4.4       p. 106  cited 19×
 fact:solutions_sci                Fact 4.4             p. 106  cited 1×
 def:decomp                        Definition 4.5       p. 113  cited 15×
-prop:syst_resolus                 Proposition 4.5      p. 107  cited 82×
+prop:syst_resolus                 Proposition 4.5      p. 107  cited 83×
 def:ordering                      Definition 4.6       p. 115  cited 8×
 lem:decomp                        Lemma 4.6            p. 113  cited 23×
 def:step_inhand                   Definition 4.7       p. 122  cited 23×
@@ -155,6 +155,6 @@ lem:term_raffine                  Lemma 4.55           p. 198  cited 6×
 lem:term_comp                     Lemma 4.56           p. 198  cited 1×
 prop:terminaison                  Proposition 4.57     p. 200  cited 35×
 cor:taille_poly                   Corollary 4.58       p. 201  cited 4×
-prop:resume                       Proposition 4.59     p. 203  cited 38×
+prop:resume                       Proposition 4.59     p. 203  cited 39×
 th:deduc_equiv_stc                Theorem 4.60         p. 206  cited 1×
 ```

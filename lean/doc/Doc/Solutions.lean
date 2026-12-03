@@ -17,9 +17,9 @@ what the soundness argument actually travels in.
 
 # What an item asks
 
-A system is a list, and an item's second-order variable takes its arity from its position, so what
-an item asks of an assignment depends on *where* the item stands. That is the one structural
-difference from the thesis, whose `𝒞` and `Φ` are sets.
+A system is an ordered list, and an item's second-order variable takes its arity from its position,
+so what an item asks of an assignment depends on *where* the item stands — matching `def:SCE`'s
+ordered sequence and its component projections `comp(Σ)`.
 
 {docstring XItemOk}
 

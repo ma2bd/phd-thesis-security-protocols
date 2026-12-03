@@ -8,11 +8,9 @@ set_option pp.rawOnError true
 
 #doc (Manual) "Data structure: extended constraint systems" =>
 
-A system is a *chronological list* of items. That is the one design decision the rest of the
-encoding follows from, and it is not the thesis': the thesis attaches an _arity_ to every
-second-order variable and states its conditions as `maxpar(M), maxar(M) ≤ ar(X)`. Chapter 3 instead
-reads arity by _position_ — the arity of a second-order variable is the number of `pub` items
-before it — and this development keeps that reading at chapter 4 as well.
+A system is a *chronological list* of items. Both chapter 3 and chapter 4 of the thesis on this
+branch read the arity of a second-order variable by _position_ — the number of `pub` items before
+it — so the Lean encoding matches `def:SCE` directly.
 
 What the position buys is that several of the thesis' side conditions become structural. `Project`'s
 and `Fail`'s two arity conditions collapse into "the recipe is legal at this point"; `Coalesce`'s
