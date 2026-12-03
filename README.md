@@ -63,7 +63,10 @@ a chapter gains a result. Two scripts in `lean/doc/` keep this honest:
 So to find the Lean behind a result of the thesis, grep its label under `lean/`; to find the
 thesis behind a Lean declaration, read its docstring. The Verso manual in
 [`lean/doc/`](lean/doc/) is the report: it states, result by result, what has been proved, and
-what is not covered.
+what is not covered. Both branches' manuals and API docs are published on GitHub Pages at
+[ma2bd.github.io/phd-thesis-security-protocols](https://ma2bd.github.io/phd-thesis-security-protocols/)
+([`main`](https://ma2bd.github.io/phd-thesis-security-protocols/main/),
+[`experiment`](https://ma2bd.github.io/phd-thesis-security-protocols/experiment/)).
 
 ## Building the thesis
 
