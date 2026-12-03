@@ -85,7 +85,7 @@ prop:3sat                         Proposition 3.21     p. 95   cited 8×
 *Chapter 4 — the decision procedure*
 
 ```
-def:SCE                           Definition 4.1       p. 101  cited 9×
+def:SCE                           Definition 4.1       p. 101  cited 10×
 ex:decomp_sym                     Example 4.1          p. 113  cited 1×
 tab:proc_rules1                   Table 4.1            p. 116  cited 18×
 th:decision                       Theorem 4.1          p. 100  cited 2×
@@ -112,11 +112,11 @@ def:reachable                     Definition 4.12      p. 134  cited 1×
 prop:correction                   Proposition 4.12     p. 130  cited 33×
 prop:syst_standard                Proposition 4.13     p. 134  cited 1×
 lem:subst_nps                     Lemma 4.14           p. 135  cited 5×
-lem:nps                           Lemma 4.15           p. 135  cited 27×
+lem:nps                           Lemma 4.15           p. 135  cited 28×
 prop:inv_calN                     Proposition 4.16     p. 136  cited 33×
 lem:ordering                      Lemma 4.17           p. 137  cited 23×
 lem:so_unif                       Lemma 4.18           p. 138  cited 39×
-prop:inv_strat                    Proposition 4.19     p. 140  cited 44×
+prop:inv_strat                    Proposition 4.19     p. 140  cited 45×
 lem:rank                          Lemma 4.20           p. 142  cited 18×
 lem:inv_deduc_local               Lemma 4.21           p. 144  cited 32×
 lem:inv_deduc_global              Proposition 4.22     p. 145  cited 10×

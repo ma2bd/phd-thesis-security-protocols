@@ -1019,7 +1019,9 @@ def pairSig [Inhabited ι] (Γ P : XSystem S α ι) : Nat :=
 /-- **Hash-bucketed seen-state cache for `findLeaf?` and `findDiscardTree?`**, storing exact
 `(Γ, P)` pairs already verified to pass `test` across their entire subtree. -/
 structure FindCache (S : Signature) (α : S.Srt → Type) (ι : Type) where
+  /-- Hash table of `(Γ, P)` states whose `findLeaf?` subtree already passed `test`. -/
   leaves : Array (List (XSystem S α ι × XSystem S α ι)) := Array.replicate 1024 []
+  /-- Hash table of `(Δ, P)` states whose `findDiscardTree?` subtree already passed `test`. -/
   discs : Array (List (XSystem S α ι × XSystem S α ι)) := Array.replicate 1024 []
 
 namespace FindCache

@@ -929,6 +929,7 @@ def sysSig [Inhabited ι] (Γ : XSystem S α ι) : Nat :=
 
 /-- Hash-bucketed cache of systems already proved unsatisfiable, keyed by non-slack signature. -/
 structure UnsatCache (S : Signature) (α : S.Srt → Type) (ι : Type) where
+  /-- Fixed-size hash table of unsatisfiable systems indexed by `sysSigNonSlack`. -/
   buckets : Array (List (XSystem S α ι)) := Array.replicate 256 []
 
 namespace UnsatCache

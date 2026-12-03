@@ -52,11 +52,17 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **Invariant carried by satisfiability completeness**: `XPhaseOkBut` without `avoids`. -/
 structure XSatOk (Γ : XSystem S α ι) (rc : Subst S α α) : Prop where
+  /-- Well-formedness of the extended system (`def:SCE`). -/
   wf : XSysWF Γ
+  /-- Stratification invariant (`prop:inv_strat`). -/
   strat : XStrat Γ
+  /-- First-order variables occurring in values are disjoint from introduced second-order names. -/
   sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
+  /-- Non-parameter subterm invariant (`lem:nps`). -/
   nps : XNpsOk Γ
+  /-- Every value term in `Γ` is well-formed with respect to its prefix. -/
   vals : XValsOk Γ
+  /-- Each deduction variable's witness recipe respects its deduction level. -/
   levels : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p
 
 theorem XSatOk.sigma {Γ : XSystem S α ι} {rc : Subst S α α} (h : XSatOk Γ rc) : XSigmaOk Γ :=

@@ -942,6 +942,8 @@ theorem pendSatGo_sound : ∀ {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)},
     obtain ⟨hrun, hres⟩ := ih x hx
     exact ⟨XPreStar.head (pendStepsAt_sound x.2) hrun, hres⟩
 
+/-- **Soundness of `pendSat`**: every system returned by the pending-set pre-resolution sweep is
+reached by a `XPreStar` derivation and is pre-resolved. -/
 theorem pendSat_sound {Θ Δ : XSystem S α ι} (h : Δ ∈ pendSat Θ) :
     XPreStar Θ Δ ∧ XPreResolved Δ :=
   pendSatGo_sound h
