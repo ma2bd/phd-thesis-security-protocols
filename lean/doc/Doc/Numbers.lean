@@ -97,7 +97,7 @@ lem:context_equations             Lemma 4.3            p. 103  cited 6×
 def:syst_particuliers             Definition 4.4       p. 105  cited 41×
 fact:solutions_sci                Fact 4.4             p. 105  cited 1×
 def:decomp                        Definition 4.5       p. 112  cited 15×
-prop:syst_resolus                 Proposition 4.5      p. 106  cited 82×
+prop:syst_resolus                 Proposition 4.5      p. 106  cited 83×
 def:ordering                      Definition 4.6       p. 114  cited 8×
 lem:decomp                        Lemma 4.6            p. 113  cited 23×
 lem:comp_idempot                  Lemma 4.7            p. 115  cited 3×
@@ -154,6 +154,6 @@ lem:term_raffine                  Lemma 4.55           p. 193  cited 6×
 lem:term_comp                     Lemma 4.56           p. 193  cited 1×
 prop:terminaison                  Proposition 4.57     p. 195  cited 35×
 cor:taille_poly                   Corollary 4.58       p. 196  cited 4×
-prop:resume                       Proposition 4.59     p. 198  cited 38×
+prop:resume                       Proposition 4.59     p. 198  cited 39×
 th:deduc_equiv_stc                Theorem 4.60         p. 201  cited 1×
 ```

@@ -1,5 +1,4 @@
 import VersoManual
-import Tool.Equiv
 import Tool.Main
 
 open Verso.Genre Manual
@@ -46,48 +45,39 @@ It is built in layers, each one closed before the next opens:
 
 {docstring resolvedTest}
 
-# Search over the measure
+# Satisfiability over §4.5's measure
 
-{docstring searchFirst?}
+The satisfiability decision runs the total search over §4.5's termination measure with no depth or
+phase bound anywhere. Soundness is what a *satisfiable* verdict rests on (together with the
+canonical witness printed from the resolved system); completeness makes an *unsatisfiable* answer
+mean no solution exists rather than "not found".
 
-{docstring searchFirst?_sound}
+{docstring decideTool}
 
-{docstring searchFirst?_isSome}
+{docstring sol_of_decideTool}
 
-Soundness is what the *satisfiable* verdict rests on; `searchFirst?_isSome` is the other direction,
-and it is what makes a negative answer mean unsatisfiable rather than "not found".
+{docstring canonSol_spec_decideTool}
+
+{docstring not_sol_of_decideTool_unsat}
 
 # Second mode: S-equivalence
 
-The question is inclusion of solution sets, and the tool asks it by appending a test pair to the
-first system and running the same search. What it looks for in the system the search stops on is an
-equation of `Ψ` that fails in the *second* system's frame.
+For inclusion of solution sets, the tool appends a fresh test pair to both systems and explores the
+pruned search tree of the first system over §4.5's measure, testing each leaf (and its pending
+equations from pruned twins) against the second system inside the recursion so search stops at the
+first failing leaf. S-equivalence (`decideEquiv`) runs both directions.
 
-{docstring encodedTest}
+{docstring inclFail?}
 
-{docstring equivTest?}
+{docstring sol_of_includeTest}
 
-{docstring equivTest?_sound}
+{docstring exists_sol_not_sol_of_includeFind}
 
-{docstring refutes}
+{docstring decideEquiv}
 
-{docstring equivFind?}
+{docstring sEquiv_of_decideEquiv}
 
-# Witness' recipe, decided rather than assumed
-
-`prop:syst_resolus`(2)'s forward half has sixteen hypotheses. Fifteen come from the construction of
-the question. The sixteenth is a condition on the recipe the witness puts on the `λ` side, and it is
-three statements about a term the tool has in hand — so the tool decides them.
-
-{docstring dedNormTest?}
-
-{docstring dedNormTest?_sound}
-
-{docstring recipeTest}
-
-{docstring witnessTest}
-
-{docstring exists_xSol_not_sol_of_equivFind_of_tests}
+{docstring not_sEquiv_of_decideEquiv}
 
 # Input format
 
