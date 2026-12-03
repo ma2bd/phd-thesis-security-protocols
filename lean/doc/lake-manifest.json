@@ -13,7 +13,7 @@
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "2794646d753ca5f0003c6bba29e4c24761a49de0",
+   "rev": "802d79bf382b59dc1c0f020e0182d633d60f9774",
    "name": "verso",
    "manifestFile": "lake-manifest.json",
    "inputRev": "mb/keyboard-page-navigation-v4.34.0",

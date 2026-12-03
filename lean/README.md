@@ -90,7 +90,8 @@ options are `--output DIR` (default `_out`), `--with-html-single`, `--depth N`, 
 source at build time, so the manual cannot drift from the development.
 
 Verso comes from `github.com/ma2bd/verso` at `mb/keyboard-page-navigation-v4.34.0` — upstream's
-`v4.34.0` plus arrow-key page navigation, back-ported to this toolchain.
+`v4.34.0` plus arrow-key page navigation and `verso.docstring.showPropDefs`, back-ported to this
+toolchain.
 
 ## Layout
 
