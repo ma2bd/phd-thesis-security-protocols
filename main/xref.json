@@ -1,0 +1,2244 @@
+{"Verso.Genre.Manual.section":
+ {"title": "Sections or chapters of the manual",
+  "description": null,
+  "contents":
+  {"Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains--What-the-build-enforces":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains--What-the-build-enforces",
+     "data":
+     {"title": "What the build enforces",
+      "shortTitle": null,
+      "sectionNum": "1.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "What the development contains",
+        "shortTitle": null,
+        "number": "1"},
+       {"title": "What the build enforces",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address": "/What-the-development-contains/What-the-build-enforces/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains",
+     "data":
+     {"title": "What the development contains",
+      "shortTitle": null,
+      "sectionNum": "1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "What the development contains",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address": "/What-the-development-contains/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Where-a-derivation-stops":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Where-a-derivation-stops",
+     "data":
+     {"title": "Where a derivation stops",
+      "shortTitle": null,
+      "sectionNum": "7.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Where a derivation stops",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Priority-order___-and-standard-derivations":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Priority-order___-and-standard-derivations",
+     "data":
+     {"title": "Priority order, and standard derivations",
+      "shortTitle": null,
+      "sectionNum": "7.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Priority order, and standard derivations",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Pre-resolution-rules":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Pre-resolution-rules",
+     "data":
+     {"title": "Pre-resolution rules",
+      "shortTitle": null,
+      "sectionNum": "7.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Pre-resolution rules", "shortTitle": null, "number": "1"}]},
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Main-rules--One-rule-at-a-time":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Main-rules--One-rule-at-a-time",
+     "data":
+     {"title": "One rule at a time",
+      "shortTitle": null,
+      "sectionNum": "7.2.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Main rules", "shortTitle": null, "number": "2"},
+       {"title": "One rule at a time", "shortTitle": null, "number": "1"}]},
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Main-rules":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Main-rules",
+     "data":
+     {"title": "Main rules",
+      "shortTitle": null,
+      "sectionNum": "7.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Main rules", "shortTitle": null, "number": "2"}]},
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules",
+     "data":
+     {"title": "Transformation rules",
+      "shortTitle": null,
+      "sectionNum": "7.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"}]},
+     "address": "/Transformation-rules/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Thesis-numbers":
+   [{"id": "Deciding-Intruder-Constraint-Systems___-Formalised--Thesis-numbers",
+     "data":
+     {"title": "Thesis numbers",
+      "shortTitle": null,
+      "sectionNum": "3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Thesis numbers", "shortTitle": null, "number": "3"}]},
+     "address": "/Thesis-numbers/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Unification":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Unification",
+     "data":
+     {"title": "Unification",
+      "shortTitle": null,
+      "sectionNum": "4.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Unification", "shortTitle": null, "number": "4"}]},
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Signatures___-sorts-and-symbols":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Signatures___-sorts-and-symbols",
+     "data":
+     {"title": "Signatures, sorts and symbols",
+      "shortTitle": null,
+      "sectionNum": "4.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Signatures, sorts and symbols",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Rewriting":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Rewriting",
+     "data":
+     {"title": "Rewriting",
+      "shortTitle": null,
+      "sectionNum": "4.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Rewriting", "shortTitle": null, "number": "2"}]},
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Fresh-rules-issued-from-a-rule-set":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Fresh-rules-issued-from-a-rule-set",
+     "data":
+     {"title": "Fresh rules issued from a rule set",
+      "shortTitle": null,
+      "sectionNum": "4.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Fresh rules issued from a rule set",
+        "shortTitle": null,
+        "number": "5"}]},
+     "address":
+     "/Terms___-rewriting-and-unification/Fresh-rules-issued-from-a-rule-set/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Dag-of-a-term":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Dag-of-a-term",
+     "data":
+     {"title": "Dag of a term",
+      "shortTitle": null,
+      "sectionNum": "4.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Dag of a term", "shortTitle": null, "number": "3"}]},
+     "address": "/Terms___-rewriting-and-unification/Dag-of-a-term/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification",
+     "data":
+     {"title": "Terms, rewriting and unification",
+      "shortTitle": null,
+      "sectionNum": "4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address": "/Terms___-rewriting-and-unification/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--What-an-item-asks":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--What-an-item-asks",
+     "data":
+     {"title": "What an item asks",
+      "shortTitle": null,
+      "sectionNum": "8.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Solutions of an extended system",
+        "shortTitle": null,
+        "number": "8"},
+       {"title": "What an item asks", "shortTitle": null, "number": "1"}]},
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--Solutions___-assembled":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--Solutions___-assembled",
+     "data":
+     {"title": "Solutions, assembled",
+      "shortTitle": null,
+      "sectionNum": "8.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Solutions of an extended system",
+        "shortTitle": null,
+        "number": "8"},
+       {"title": "Solutions, assembled", "shortTitle": null, "number": "3"}]},
+     "address": "/Solutions-of-an-extended-system/Solutions___-assembled/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--Congruence-the-equations-generate":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--Congruence-the-equations-generate",
+     "data":
+     {"title": "Congruence the equations generate",
+      "shortTitle": null,
+      "sectionNum": "8.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Solutions of an extended system",
+        "shortTitle": null,
+        "number": "8"},
+       {"title": "Congruence the equations generate",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system",
+     "data":
+     {"title": "Solutions of an extended system",
+      "shortTitle": null,
+      "sectionNum": "8.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Solutions of an extended system",
+        "shortTitle": null,
+        "number": "8"}]},
+     "address": "/Solutions-of-an-extended-system/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Outside-the-formalisation___s-scope":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Outside-the-formalisation___s-scope",
+     "data":
+     {"title": "Outside the formalisation's scope",
+      "shortTitle": null,
+      "sectionNum": "12.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Outside the formalisation's scope",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Outside-the-formalisation___s-scope/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--Small-witness-bounds-_LPAR____4___6_RPAR_":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--Small-witness-bounds-_LPAR____4___6_RPAR_",
+     "data":
+     {"title": "Small-witness bounds (§4.6)",
+      "shortTitle": null,
+      "sectionNum": "12.2.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Notes on specific statements",
+        "shortTitle": null,
+        "number": "2"},
+       {"title": "Small-witness bounds (§4.6)",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--S-equivalence-criterion-_LPAR_-prop___syst_resolus-_LPAR_2_RPAR__RPAR_":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--S-equivalence-criterion-_LPAR_-prop___syst_resolus-_LPAR_2_RPAR__RPAR_",
+     "data":
+     {"title": "S-equivalence criterion ( prop:syst_resolus (2))",
+      "shortTitle": null,
+      "sectionNum": "12.2.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Notes on specific statements",
+        "shortTitle": null,
+        "number": "2"},
+       {"title": "S-equivalence criterion ( prop:syst_resolus (2))",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--Discard--as-a-main-rule":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--Discard--as-a-main-rule",
+     "data":
+     {"title": "Discard  as a main rule",
+      "shortTitle": null,
+      "sectionNum": "12.2.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Notes on specific statements",
+        "shortTitle": null,
+        "number": "2"},
+       {"title": "Discard  as a main rule",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements",
+     "data":
+     {"title": "Notes on specific statements",
+      "shortTitle": null,
+      "sectionNum": "12.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Notes on specific statements",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes",
+     "data":
+     {"title": "Scope and formalisation notes",
+      "shortTitle": null,
+      "sectionNum": "12.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "12"}]},
+     "address": "/Scope-and-formalisation-notes/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Witness-a-resolved-system-has":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Witness-a-resolved-system-has",
+     "data":
+     {"title": "Witness a resolved system has",
+      "shortTitle": null,
+      "sectionNum": "10.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Witness a resolved system has",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Witness-a-resolved-system-has/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Termination":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Termination",
+     "data":
+     {"title": "Termination",
+      "shortTitle": null,
+      "sectionNum": "10.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Termination", "shortTitle": null, "number": "5"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Soundness-and-completeness-together":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Soundness-and-completeness-together",
+     "data":
+     {"title": "Soundness and completeness together",
+      "shortTitle": null,
+      "sectionNum": "10.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Soundness and completeness together",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness-and-completeness-together/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Soundness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Soundness",
+     "data":
+     {"title": "Soundness",
+      "shortTitle": null,
+      "sectionNum": "10.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Soundness", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--S-equivalence___-___4___1___s-criterion":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--S-equivalence___-___4___1___s-criterion",
+     "data":
+     {"title": "S-equivalence: §4.1's criterion",
+      "shortTitle": null,
+      "sectionNum": "10.6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "S-equivalence: §4.1's criterion",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/S-equivalence___-___4___1___s-criterion/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Completeness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Completeness",
+     "data":
+     {"title": "Completeness",
+      "shortTitle": null,
+      "sectionNum": "10.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Completeness", "shortTitle": null, "number": "2"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Completeness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination",
+     "data":
+     {"title": "Results: soundness, completeness, termination",
+      "shortTitle": null,
+      "sectionNum": "10.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"}]},
+     "address": "/Results___-soundness___-completeness___-termination/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Solutions___-in-chapter-3___s-sense":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Solutions___-in-chapter-3___s-sense",
+     "data":
+     {"title": "Solutions, in chapter 3's sense",
+      "shortTitle": null,
+      "sectionNum": "5.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "Solutions, in chapter 3's sense",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--S-equivalence-of-two-systems":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--S-equivalence-of-two-systems",
+     "data":
+     {"title": "S-equivalence of two systems",
+      "shortTitle": null,
+      "sectionNum": "5.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "S-equivalence of two systems",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Public-symbols___-names-and-values":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Public-symbols___-names-and-values",
+     "data":
+     {"title": "Public symbols, names and values",
+      "shortTitle": null,
+      "sectionNum": "5.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "Public symbols, names and values",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Intruder-constraint-systems":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Intruder-constraint-systems",
+     "data":
+     {"title": "Intruder constraint systems",
+      "shortTitle": null,
+      "sectionNum": "5.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "Intruder constraint systems",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--From-chapter-3___s-systems-to-chapter-4___s":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--From-chapter-3___s-systems-to-chapter-4___s",
+     "data":
+     {"title": "From chapter 3's systems to chapter 4's",
+      "shortTitle": null,
+      "sectionNum": "5.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "From chapter 3's systems to chapter 4's",
+        "shortTitle": null,
+        "number": "5"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence",
+     "data":
+     {"title": "Questions: satisfiability and S-equivalence",
+      "shortTitle": null,
+      "sectionNum": "5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"}]},
+     "address": "/Questions___-satisfiability-and-S-equivalence/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Notation":
+   [{"id": "Deciding-Intruder-Constraint-Systems___-Formalised--Notation",
+     "data":
+     {"title": "Notation",
+      "shortTitle": null,
+      "sectionNum": "2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Notation", "shortTitle": null, "number": "2"}]},
+     "address": "/Notation/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--prop___inv_strat":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--prop___inv_strat",
+     "data":
+     {"title": "prop:inv_strat",
+      "shortTitle": null,
+      "sectionNum": "9.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "prop:inv_strat", "shortTitle": null, "number": "2"}]},
+     "address": "/Invariants-a-derivation-carries/prop___inv_strat/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--def___SCE-___s-condition-on--___":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--def___SCE-___s-condition-on--___",
+     "data":
+     {"title": "def:SCE 's condition on  σ",
+      "shortTitle": null,
+      "sectionNum": "9.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "def:SCE 's condition on  σ",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--What-is-not-pre-resolved-is-normalised":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--What-is-not-pre-resolved-is-normalised",
+     "data":
+     {"title": "What is not pre-resolved is normalised",
+      "shortTitle": null,
+      "sectionNum": "9.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "What is not pre-resolved is normalised",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Well-formedness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Well-formedness",
+     "data":
+     {"title": "Well-formedness",
+      "shortTitle": null,
+      "sectionNum": "9.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "Well-formedness", "shortTitle": null, "number": "1"}]},
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Positional-conditions":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Positional-conditions",
+     "data":
+     {"title": "Positional conditions",
+      "shortTitle": null,
+      "sectionNum": "9.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "Positional conditions", "shortTitle": null, "number": "5"}]},
+     "address": "/Invariants-a-derivation-carries/Positional-conditions/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Four-conditions-___4___5-reads-the-measure-under":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Four-conditions-___4___5-reads-the-measure-under",
+     "data":
+     {"title": "Four conditions §4.5 reads the measure under",
+      "shortTitle": null,
+      "sectionNum": "9.6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "Four conditions §4.5 reads the measure under",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries",
+     "data":
+     {"title": "Invariants a derivation carries",
+      "shortTitle": null,
+      "sectionNum": "9.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"}]},
+     "address": "/Invariants-a-derivation-carries/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--What-the-verdicts-ask-of-the-rewrite-system":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--What-the-verdicts-ask-of-the-rewrite-system",
+     "data":
+     {"title": "What the verdicts ask of the rewrite system",
+      "shortTitle": null,
+      "sectionNum": "11.6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "What the verdicts ask of the rewrite system",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Verdicts":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Verdicts",
+     "data":
+     {"title": "Verdicts",
+      "shortTitle": null,
+      "sectionNum": "11.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Verdicts", "shortTitle": null, "number": "5"}]},
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Second-mode___-S-equivalence":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Second-mode___-S-equivalence",
+     "data":
+     {"title": "Second mode: S-equivalence",
+      "shortTitle": null,
+      "sectionNum": "11.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Second mode: S-equivalence",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Executable___-computing-the-verdicts/Second-mode___-S-equivalence/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Satisfiability-over-___4___5___s-measure":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Satisfiability-over-___4___5___s-measure",
+     "data":
+     {"title": "Satisfiability over §4.5's measure",
+      "shortTitle": null,
+      "sectionNum": "11.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Satisfiability over §4.5's measure",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Input-format":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Input-format",
+     "data":
+     {"title": "Input format",
+      "shortTitle": null,
+      "sectionNum": "11.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Input format", "shortTitle": null, "number": "4"}]},
+     "address": "/Executable___-computing-the-verdicts/Input-format/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Deciding-resolvedness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Deciding-resolvedness",
+     "data":
+     {"title": "Deciding resolvedness",
+      "shortTitle": null,
+      "sectionNum": "11.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Deciding resolvedness", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/Executable___-computing-the-verdicts/Deciding-resolvedness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts",
+     "data":
+     {"title": "Executable: computing the verdicts",
+      "shortTitle": null,
+      "sectionNum": "11.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "11"}]},
+     "address": "/Executable___-computing-the-verdicts/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Recipes___-facts-and-deduction":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Recipes___-facts-and-deduction",
+     "data":
+     {"title": "Recipes, facts and deduction",
+      "shortTitle": null,
+      "sectionNum": "6.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Recipes, facts and deduction",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems--What-a-system-mentions":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems--What-a-system-mentions",
+     "data":
+     {"title": "What a system mentions",
+      "shortTitle": null,
+      "sectionNum": "6.1.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Items and systems", "shortTitle": null, "number": "1"},
+       {"title": "What a system mentions", "shortTitle": null, "number": "2"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems--The-selectors":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems--The-selectors",
+     "data":
+     {"title": "The selectors",
+      "shortTitle": null,
+      "sectionNum": "6.1.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Items and systems", "shortTitle": null, "number": "1"},
+       {"title": "The selectors", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems",
+     "data":
+     {"title": "Items and systems",
+      "shortTitle": null,
+      "sectionNum": "6.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Items and systems", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Arities___-read-as-positions":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Arities___-read-as-positions",
+     "data":
+     {"title": "Arities, read as positions",
+      "shortTitle": null,
+      "sectionNum": "6.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Arities, read as positions",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems",
+     "data":
+     {"title": "Data structure: extended constraint systems",
+      "shortTitle": null,
+      "sectionNum": "6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address": "/Data-structure___-extended-constraint-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised":
+   [{"id": "Deciding-Intruder-Constraint-Systems___-Formalised",
+     "data":
+     {"title": "Deciding Intruder Constraint Systems, Formalised",
+      "shortTitle": "Deciding Intruder Constraint Systems",
+      "sectionNum": "",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null}]},
+     "address": "/"}]}},
+ "Verso.Genre.Manual.doc.tech":
+ {"title": "Terminology",
+  "description": "Definitions of technical terms",
+  "contents": {}},
+ "Verso.Genre.Manual.doc.tactic.conv":
+ {"title": "Conversion Tactics",
+  "description": "Tactics for performing targeted rewriting of subterms",
+  "contents": {}},
+ "Verso.Genre.Manual.doc.tactic":
+ {"title": "Tactic Documentation",
+  "description": "Detailed descriptions of tactics",
+  "contents": {}},
+ "Verso.Genre.Manual.doc.suggestion":
+ {"title": "Lean constant suggestions",
+  "description": "Search suggestions for Lean constants",
+  "contents": {}},
+ "Verso.Genre.Manual.doc.option":
+ {"title": "Compiler options", "description": null, "contents": {}},
+ "Verso.Genre.Manual.doc":
+ {"title": "Lean constant reference",
+  "description": "Documentation for Lean constants",
+  "contents":
+  {"Tool.verdict":
+   [{"id": "Tool___verdict",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Tool.sol_of_includeTest":
+   [{"id": "Tool___sol_of_includeTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Second-mode___-S-equivalence/"}],
+   "Tool.sol_of_decideTool":
+   [{"id": "Tool___sol_of_decideTool",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Tool.sEquiv_of_decideEquiv":
+   [{"id": "Tool___sEquiv_of_decideEquiv",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Second-mode___-S-equivalence/"}],
+   "Tool.parseProblem":
+   [{"id": "Tool___parseProblem",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Input-format/"}],
+   "Tool.not_sol_of_decideTool_unsat":
+   [{"id": "Tool___not_sol_of_decideTool_unsat",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Tool.not_sEquiv_of_decideEquiv":
+   [{"id": "Tool___not_sEquiv_of_decideEquiv",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Second-mode___-S-equivalence/"}],
+   "Tool.not_confluent_of_confluenceTest":
+   [{"id": "Tool___not_confluent_of_confluenceTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.noPc_of_test":
+   [{"id": "Tool___noPc_of_test",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.noPcTest":
+   [{"id": "Tool___noPcTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.noFree_of_tests":
+   [{"id": "Tool___noFree_of_tests",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.inclusionVerdict":
+   [{"id": "Tool___inclusionVerdict",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Tool.inclFail?":
+   [{"id": "Tool___inclFail___",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Second-mode___-S-equivalence/"}],
+   "Tool.failMessage":
+   [{"id": "Tool___failMessage",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Tool.exists_sol_not_sol_of_includeFind":
+   [{"id": "Tool___exists_sol_not_sol_of_includeFind",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Second-mode___-S-equivalence/"}],
+   "Tool.decideTool":
+   [{"id": "Tool___decideTool",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Tool.decideEquiv":
+   [{"id": "Tool___decideEquiv",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Second-mode___-S-equivalence/"}],
+   "Tool.confluent_of_confluenceTest":
+   [{"id": "Tool___confluent_of_confluenceTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.confluenceTest":
+   [{"id": "Tool___confluenceTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.canonSol_spec_decideTool":
+   [{"id": "Tool___canonSol_spec_decideTool",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Specification.sTest":
+   [{"id": "Specification___sTest",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"}],
+   "Specification.Val":
+   [{"id": "Specification___Val",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.SysWF.snoc":
+   [{"id": "Specification___SysWF___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.SysWF.nil":
+   [{"id": "Specification___SysWF___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.SysWF":
+   [{"id": "Specification___SysWF___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Sol":
+   [{"id": "Specification___Sol",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Satisfiable":
+   [{"id": "Specification___Satisfiable",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.SEquivAt":
+   [{"id": "Specification___SEquivAt",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"},
+    {"id": "Specification___SEquivAt-next",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/S-equivalence___-___4___1___s-criterion/"}],
+   "Specification.SEquiv":
+   [{"id": "Specification___SEquiv",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"}],
+   "Specification.Runs.pub":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs.nil":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs.neq":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs.eq":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs.ded":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.PubTerm":
+   [{"id": "Specification___PubTerm",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.nm_not_pub":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.nm_infinite":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.nm_arity":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.mk":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.Pub":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.Nm":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Item.pub":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Item.neq":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Item.eq":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Item.ded":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Item":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.CSystem":
+   [{"id": "Specification___CSystem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.CEquiv":
+   [{"id": "Specification___CEquiv",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"}],
+   "Procedure.xVars":
+   [{"id": "Procedure___xVars",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xSysWF_ofCSystem":
+   [{"id": "Procedure___xSysWF_ofCSystem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.xSatisfiable_of_resolved_derivation":
+   [{"id": "Procedure___xSatisfiable_of_resolved_derivation",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness/"}],
+   "Procedure.xSatisfiable_ofCSystem":
+   [{"id": "Procedure___xSatisfiable_ofCSystem-next",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness-and-completeness-together/"},
+    {"id": "Procedure___xSatisfiable_ofCSystem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.xSatBy_canonFrom":
+   [{"id": "Procedure___xSatBy_canonFrom",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Witness-a-resolved-system-has/"}],
+   "Procedure.xPreResolved_iff":
+   [{"id": "Procedure___xPreResolved_iff",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.xPars_subset_xBound":
+   [{"id": "Procedure___xPars_subset_xBound",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xPars":
+   [{"id": "Procedure___xPars",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xIntro":
+   [{"id": "Procedure___xIntro",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xFactsSyn":
+   [{"id": "Procedure___xFactsSyn",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.xFacts":
+   [{"id": "Procedure___xFacts",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.xEval":
+   [{"id": "Procedure___xEval",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.xDed_subset_xBound":
+   [{"id": "Procedure___xDed_subset_xBound",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xDed":
+   [{"id": "Procedure___xDed",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xBound_subset_xIntro":
+   [{"id": "Procedure___xBound_subset_xIntro",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xBound":
+   [{"id": "Procedure___xBound",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.wellFounded_xTermPhase_renClosureInj":
+   [{"id": "Procedure___wellFounded_xTermPhase_renClosureInj",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Procedure.wellFounded_xTermPhase":
+   [{"id": "Procedure___wellFounded_xTermPhase",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Procedure.subset_xPars_iff_maxpar_le":
+   [{"id": "Procedure___subset_xPars_iff_maxpar_le",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.sol_of_resolved_stdStarW":
+   [{"id": "Procedure___sol_of_resolved_stdStarW",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness/"}],
+   "Procedure.sol_iff_exists_resolved":
+   [{"id": "Procedure___sol_iff_exists_resolved",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness-and-completeness-together/"}],
+   "Procedure.small_sol_alternative_of_derivation":
+   [{"id": "Procedure___small_sol_alternative_of_derivation",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Procedure.parLevel":
+   [{"id": "Procedure___parLevel",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.ofItem":
+   [{"id": "Procedure___ofItem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.ofCSystemW":
+   [{"id": "Procedure___ofCSystemW",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.ofCSystem":
+   [{"id": "Procedure___ofCSystem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.nPars":
+   [{"id": "Procedure___nPars",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.maxpar":
+   [{"id": "Procedure___maxpar",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.maxar":
+   [{"id": "Procedure___maxar",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.exists_xSol_not_sol_of_eqn_cases":
+   [{"id": "Procedure___exists_xSol_not_sol_of_eqn_cases",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/S-equivalence___-___4___1___s-criterion/"}],
+   "Procedure.exists_xSatBy_small":
+   [{"id": "Procedure___exists_xSatBy_small",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Witness-a-resolved-system-has/"}],
+   "Procedure.exists_sol_not_sol_of_eqn_app":
+   [{"id": "Procedure___exists_sol_not_sol_of_eqn_app",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Procedure.exists_sol_not_sol_of_eqn":
+   [{"id": "Procedure___exists_sol_not_sol_of_eqn",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Procedure.exists_resolved_of_initial_renClosure":
+   [{"id": "Procedure___exists_resolved_of_initial_renClosure",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Completeness/"}],
+   "Procedure.exists_resolved_of_initial":
+   [{"id": "Procedure___exists_resolved_of_initial",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Completeness/"}],
+   "Procedure.exists_finite_cover_stdStar_renClosureInj":
+   [{"id": "Procedure___exists_finite_cover_stdStar_renClosureInj",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Procedure.exists_finite_cover_stdStar":
+   [{"id": "Procedure___exists_finite_cover_stdStar",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Procedure.dedLevel":
+   [{"id": "Procedure___dedLevel",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.canonFrom":
+   [{"id": "Procedure___canonFrom",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Witness-a-resolved-system-has/"}],
+   "Procedure.XValsOk":
+   [{"id": "Procedure___XValsOk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSystem":
+   [{"id": "Procedure___XSystem",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XSysWF.snoc":
+   [{"id": "Procedure___XSysWF___nil",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Procedure.XSysWF.nil":
+   [{"id": "Procedure___XSysWF___nil",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Procedure.XSysWF":
+   [{"id": "Procedure___XSysWF___nil",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Procedure.XSysOk.wf":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk.strat":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk.sep":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk.nps":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk.mk":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XStrat":
+   [{"id": "Procedure___XStrat",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/prop___inv_strat/"}],
+   "Procedure.XStep.project":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStep.imitate":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStep.fail":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStep.coalesce":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStep":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStdStar.start":
+   [{"id": "Procedure___XStdStar___start",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XStdStar.phase":
+   [{"id": "Procedure___XStdStar___start",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XStdStar":
+   [{"id": "Procedure___XStdStar___start",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XSol.weaken":
+   [{"id": "Procedure___XSol___weaken",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/Solutions___-assembled/"}],
+   "Procedure.XSol":
+   [{"id": "Procedure___XSol",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/Solutions___-assembled/"}],
+   "Procedure.XSigmaOk.vals":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk.recipes":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk.nodup":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk.mk":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk.deds":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSatBy":
+   [{"id": "Procedure___XSatBy",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Procedure.XRunsFrom":
+   [{"id": "Procedure___XRunsFrom",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Procedure.XRuleOk":
+   [{"id": "Procedure___XRuleOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/prop___inv_strat/"}],
+   "Procedure.XRule":
+   [{"id": "Procedure___XRule",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XResolved.pre":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved.norm":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved.noEq":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved.neq":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved.mk":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XRecordOk":
+   [{"id": "Procedure___XRecordOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Positional-conditions/"}],
+   "Procedure.XRecipeOpen":
+   [{"id": "Procedure___XRecipeOpen",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XRecipe":
+   [{"id": "Procedure___XRecipe",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XPrioStep.pre":
+   [{"id": "Procedure___XPrioStep___pre",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStep.discard":
+   [{"id": "Procedure___XPrioStep___pre",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStep":
+   [{"id": "Procedure___XPrioStep___pre",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStar.tail":
+   [{"id": "Procedure___XPrioStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStar.refl":
+   [{"id": "Procedure___XPrioStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStar":
+   [{"id": "Procedure___XPrioStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioResolved.rules":
+   [{"id": "Procedure___XPrioResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPrioResolved.pre":
+   [{"id": "Procedure___XPrioResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPrioResolved.mk":
+   [{"id": "Procedure___XPrioResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPrioResolved":
+   [{"id": "Procedure___XPrioResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPreStar.tail":
+   [{"id": "Procedure___XPreStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPreStar.refl":
+   [{"id": "Procedure___XPreStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPreStar":
+   [{"id": "Procedure___XPreStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPreResolved.varRhs":
+   [{"id": "Procedure___XPreResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPreResolved.mk":
+   [{"id": "Procedure___XPreResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPreResolved.disj":
+   [{"id": "Procedure___XPreResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPreResolved":
+   [{"id": "Procedure___XPreResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XNpsOk.sol":
+   [{"id": "Procedure___XNpsOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Procedure.XNpsOk.nps":
+   [{"id": "Procedure___XNpsOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Procedure.XNpsOk.mk":
+   [{"id": "Procedure___XNpsOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Procedure.XNpsOk":
+   [{"id": "Procedure___XNpsOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Procedure.XNarrowStep.mk":
+   [{"id": "Procedure___XNarrowStep___mk",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XNarrowStep":
+   [{"id": "Procedure___XNarrowStep___mk",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.relate":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.narrowing":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.discard":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.context₂":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.context₁":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.constrain":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XLinked":
+   [{"id": "Procedure___XLinked",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XLevelsOk":
+   [{"id": "Procedure___XLevelsOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Positional-conditions/"}],
+   "Procedure.XItemOk":
+   [{"id": "Procedure___XItemOk",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Procedure.XItem.solSo":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.solFo":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.pub":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.par":
+   [{"id": "Procedure___XItem___par",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.norm":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.neq":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.know":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.intro":
+   [{"id": "Procedure___XItem___intro",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.eqn":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.eq":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.dedVar":
+   [{"id": "Procedure___XItem___dedVar",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.ded":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.bound":
+   [{"id": "Procedure___XItem___bound",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.StratOk":
+   [{"id": "Procedure___XItem___StratOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/prop___inv_strat/"}],
+   "Procedure.XItem.RecipesOk":
+   [{"id": "Procedure___XItem___RecipesOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Procedure.XItem":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XFact":
+   [{"id": "Procedure___XFact",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XEqv.trans":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv.symm":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv.step":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv.refl":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv.app":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XDiscardStep.mk":
+   [{"id": "Procedure___XDiscardStep___mk",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDiscardStep":
+   [{"id": "Procedure___XDiscardStep___mk",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDiscardStar.tail":
+   [{"id": "Procedure___XDiscardStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDiscardStar.refl":
+   [{"id": "Procedure___XDiscardStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDiscardStar":
+   [{"id": "Procedure___XDiscardStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDed.fact":
+   [{"id": "Procedure___XDed___fact",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XDed.app":
+   [{"id": "Procedure___XDed___fact",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XDed":
+   [{"id": "Procedure___XDed___fact",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XContext₂Step.mk":
+   [{"id": "Procedure___XContext___Step___mk-next",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XContext₂Step":
+   [{"id": "Procedure___XContext___Step___mk-next",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XContext₁Step.mk":
+   [{"id": "Procedure___XContext___Step___mk",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XContext₁Step":
+   [{"id": "Procedure___XContext___Step___mk",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.RecipeIn":
+   [{"id": "Procedure___RecipeIn",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.RcOk":
+   [{"id": "Procedure___RcOk",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Preliminaires.renClosure":
+   [{"id": "Preliminaires___renClosure",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Fresh-rules-issued-from-a-rule-set/"}],
+   "Preliminaires.exists_mgu":
+   [{"id": "Preliminaires___exists_mgu",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.confluent_iff_criticalPairsJoinable":
+   [{"id": "Preliminaires___confluent_iff_criticalPairsJoinable",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Preliminaires.Unifies":
+   [{"id": "Preliminaires___Unifies",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Terminating":
+   [{"id": "Preliminaires___Terminating",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Term.var":
+   [{"id": "Preliminaires___Term___var",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Term.subterms":
+   [{"id": "Preliminaires___Term___subterms",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Dag-of-a-term/"}],
+   "Preliminaires.Term.app":
+   [{"id": "Preliminaires___Term___var",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Term":
+   [{"id": "Preliminaires___Term___var",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.SubtermProperty":
+   [{"id": "Preliminaires___SubtermProperty",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.SubtermConvergent":
+   [{"id": "Preliminaires___SubtermConvergent",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Subst":
+   [{"id": "Preliminaires___Subst",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Step.rule":
+   [{"id": "Preliminaires___Step___rule",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Step.congr":
+   [{"id": "Preliminaires___Step___rule",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Step":
+   [{"id": "Preliminaires___Step___rule",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Signature.resSort":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.mk":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.cst_sort":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.cst_arity":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.cst":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.arity":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.argSort":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.Srt":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.Op":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Rules":
+   [{"id": "Preliminaires___Rules",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Rule":
+   [{"id": "Preliminaires___Rule",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Normal":
+   [{"id": "Preliminaires___Normal",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.MguClosed.of_mgu":
+   [{"id": "Preliminaires___MguClosed___of_mgu",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.MguClosed":
+   [{"id": "Preliminaires___MguClosed",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Mgu.unifies":
+   [{"id": "Preliminaires___Mgu___mk",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Mgu.mk":
+   [{"id": "Preliminaires___Mgu___mk",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Mgu.general":
+   [{"id": "Preliminaires___Mgu___mk",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Mgu":
+   [{"id": "Preliminaires___Mgu___mk",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Conv":
+   [{"id": "Preliminaires___Conv",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Confluent":
+   [{"id": "Preliminaires___Confluent",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Compute.resolvedTest":
+   [{"id": "Compute___resolvedTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Deciding-resolvedness/"}],
+   "Compute.interreducedTest":
+   [{"id": "Compute___interreducedTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Compute.exists_small_sol_of_sol_poly":
+   [{"id": "Compute___exists_small_sol_of_sol_poly",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Compute.exists_leaf_linked_of_sol":
+   [{"id": "Compute___exists_leaf_linked_of_sol",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}]}}}

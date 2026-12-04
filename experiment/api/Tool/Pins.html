@@ -1,0 +1,61 @@
+<html lang="en"><head><meta charset="UTF-8"></meta><meta name="viewport" content="width=device-width, initial-scale=1"></meta><link rel="stylesheet" href=".././style.css"></link><link rel="icon" href=".././favicon.svg"></link><link rel="mask-icon" href=".././favicon.svg" color="#000000"></link><link rel="prefetch" href=".././/declarations/declaration-data.bmp" as="image"></link><title>Tool.Pins</title><script defer="true" src=".././mathjax-config.js"></script><script defer="true" src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script><script defer="true" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script><script>const SITE_ROOT=".././";</script><script>const MODULE_NAME="Tool.Pins";</script><script type="module" src=".././jump-src.js"></script><script type="module" src=".././search.js"></script><script type="module" src=".././expand-nav.js"></script><script type="module" src=".././how-about.js"></script><script type="module" src=".././instances.js"></script><script type="module" src=".././importedBy.js"></script></head><body><input id="nav_toggle" type="checkbox"></input><header><h1><label for="nav_toggle"></label><span>Documentation</span></h1><h2 class="header_filename break_within"><span class="name">Tool</span>.<span class="name">Pins</span></h2><form id="search_form"><input type="text" name="q" autocomplete="off"></input>&#32;<button id="search_button" onclick="javascript: form.action='.././search.html';">Search</button></form></header><nav class="internal_nav"><p><a href="#top">return to top</a></p><p class="gh_nav_link"><a href="https://github.com/ma2bd/phd-thesis-security-protocols/blob/281fba873a8fcd0704abbcb9f8f2b04252f2b8e9/lean/Tool/Pins.lean">source</a></p><div class="imports"><details><summary>Imports</summary><ul><li><a href=".././Init.html">Init</a></li><li><a href=".././Tool/Main.html">Tool.Main</a></li></ul></details><details><summary>Imported by</summary><ul id="imported-by-Tool.Pins" class="imported-by-list"></ul></details></div></nav><main>
+<div class="mod_doc"><h1 id="The-tool-s-pins" class="markdown-heading">The tool's pins <a class="hover-link" href="#The-tool-s-pins">#</a></h1><p>Seven of the fifteen examples of <code>examples/</code>, run at compile time. <code><a href=".././Compute/Smoke.html">Compute/Smoke.lean</a></code> pins that
+the <em>instances</em> compute; these pin that the <strong>procedure answers</strong>, and they are the regression test
+for every layer at once: the parser and its declarations, the ten enumerators, the unifier, the
+equality oracle, the search's phase structure and §4.1.1's construction all have to work for a
+verdict to come out right.</p><p>Eight are <strong>not</strong> pinned, and for the same reason: <code>examples/decrypt.txt</code> and
+<code>examples/declared-key.txt</code> are the two that need <code>Context-1</code> for a <em>positive</em> verdict, and the
+three <code>examples/equiv*.txt</code>, the two <code>examples/handshake*.txt</code> and <code>examples/guessing.txt</code> (the
+thesis' own dictionary attack) ask the <strong>S-equivalence</strong> question,
+which runs the search and then the canonical solution and the oracle at every leaf it reaches.
+Five of the seven answer in under a second <em>compiled</em> — the leaf test runs <strong>inside</strong> the search's
+recursion, so the search stops at the first leaf that fails it (<code>inclFind?</code>) and a distinguishable
+pair costs only the leaves up to that one. What the other two cost is the search's <strong>branching</strong>,
+measured: a phase multiplies the systems reached by between 6 and 150 — on
+<code>examples/equiv-decrypt.txt</code> the levels are 1, 55, 8560 — so one more phase is one more factor;
+<code>examples/handshake.txt</code> takes 50 s and <code>examples/guessing.txt</code> 126 s, both reaching their
+distinguisher after two <code>Context-1</code> phases. <code>#eval</code> interprets on top of that, so pinning them is
+out of the question. They are run from the command line.</p></div><div class="mod_doc"><h2 id="And-the-two-directions-pinned" class="markdown-heading">And the two directions, pinned <a class="hover-link" href="#And-the-two-directions-pinned">#</a></h2><p>The verdict's two claims are what the tool is for, and what must not quietly grow a hypothesis:
+<code>sol_of_searchFirst</code> says a positive answer means the system the user wrote has a solution, and
+<code>exists_searchFirst_of_sol</code> says a system with a solution gets a positive answer. The second is the
+one worth guarding here — it asks for <strong>nothing beyond the chapter's own conditions on <code>ℛ</code></strong> (the
+subterm property and confluence, termination following from the former; the two conditions on the
+rules' shape — no rule whose left side is a variable, no rule inventing a variable — are no longer
+assumed, both being consequences of the subterm property), the input's well-formedness, and the
+solution. Any assumption added back to it breaks this pin.</p></div><div class="mod_doc"><h2 id="And-the-decision-s-negative-verdict-pinned" class="markdown-heading">And the decision's negative verdict, pinned <a class="hover-link" href="#And-the-decision-s-negative-verdict-pinned">#</a></h2><p><code>not_sol_of_decideTool_unsat</code> is the claim the bounded search could never make: <code>unsat</code> means the
+system the user wrote has <strong>no</strong> solution. It asks the same of <code>ℛ</code> as <code>exists_searchFirst_of_sol</code>
+does — <strong>confluence, and nothing else</strong>, the subterm property and well-formedness being the two
+tests the verdict comes after and the rules' shape following from the first of them. Any assumption
+added back to it breaks this pin.</p></div><div class="mod_doc"><h2 id="And-the-S-equivalence-mode-s-forward-half-pinned" class="markdown-heading">And the S-equivalence mode's forward half, pinned <a class="hover-link" href="#And-the-S-equivalence-mode-s-forward-half-pinned">#</a></h2><p>The point of <code>exists_xSol_not_sol_of_equivFind</code> is a <em>count</em>: <code>prop:syst_resolus</code>(2)'s forward half
+has sixteen hypotheses and fifteen of them are discharged from the construction of the question, so
+what the tool owes for a negative-inclusion verdict is <strong>one</strong> condition on the recipe the witness
+puts on the <code>λ</code> side — a representative of the equation's <code>⋈</code>-class that the frame derives to a
+normal value — whose <em>positional</em> half, legality where the test's constraint stands, is decided here
+rather than assumed. This pin makes that count a fact about the code rather than a claim in prose:
+any hypothesis added back to the statement breaks it.</p></div><div class="mod_doc"><h2 id="And-with-the-witness-recipe-decided-nothing-about-the-witness-is-assumed" class="markdown-heading">And with the witness' recipe decided, nothing about the witness is assumed <a class="hover-link" href="#And-with-the-witness-recipe-decided-nothing-about-the-witness-is-assumed">#</a></h2><p>What that condition left is two statements about a term the tool has in hand — the frame derives the
+recipe to a value in normal form (<code>dedNormTest?</code>), and the recipe is legal (<code>recipeTest</code>) — both
+decidable at the system the tool printed. The positional half of the legality used to be a third; it
+is now a theorem about what the search reaches (<code>xStdArity_of_stdStar_encodedTest</code>).</p><p>This pin is the consequence: on a run where the two tests answer yes, a positive answer of
+<code>equivFind?</code> gives the refutation with <strong>no</strong> hypothesis beyond the chapter's own about <code>ℛ</code> —
+confluence, the environment's rules mentioning nothing free for the theory — and the input's
+well-formedness. Any hypothesis added back breaks this pin.</p></div><div class="mod_doc"><h2 id="4-6-s-first-clause-pinned" class="markdown-heading">§4.6's first clause, pinned <a class="hover-link" href="#4-6-s-first-clause-pinned">#</a></h2><p>The clause is proved twice over, and what the pins protect is that neither reading assumes anything
+beyond what it names. The first is the <strong>chapter's</strong>, at any signature: a satisfiable initial system
+has a solution whose assignment uses only the alphabet the clause allows and whose dag is bounded by
+the explicit polynomial — the hypotheses are the chapter's own on <code>ℛ</code> (the subterm property,
+confluence, left sides that are no variables, right sides' variables among the left sides', no free
+symbol of the theory in the rules, a public constant per sort), the input's well-formedness and the
+freshness of the second-order names, and the four arithmetic namings of <code>B</code>, <code>σ</code>, <code>P</code> and <code>Q</code>, each
+dischargeable by <code><a href=".././Mathlib/Order/Defs/PartialOrder.html#le_refl">le_refl</a></code>. Nothing is assumed of the derivation: <code>prop:completude</code> at the
+enumerators' data produces one, the size bound applies to the system it reaches, and §4.1.1's
+construction there is the witness.</p><p>The second is the <strong>tool's</strong>, at its own signature, where the two tests the input must pass stand in
+for the well-formedness and the subterm property. Any hypothesis added back to either breaks this
+file.</p></div><div class="mod_doc"><h3 id="And-with-the-polynomial-given" class="markdown-heading">And with the polynomial given <a class="hover-link" href="#And-with-the-polynomial-given">#</a></h3><p>The four arithmetic hypotheses are what stood between the clause above and <code>prop:resume</code>(1) as the
+thesis states it — &quot;la taille DAG de <code>λ|var¹(Σ)</code> est bornée par un polynôme en <code>|Σ|</code> (ne dépendant
+que de <code>ℛ</code>)&quot;. They are now discharged from the size of the input, so the statement names one
+polynomial and no quantity of the measure. This pin is what keeps it that way.</p></div><div class="mod_doc"><h2 id="And-4-6-s-second-clause-pinned" class="markdown-heading">And §4.6's <em>second</em> clause, pinned <a class="hover-link" href="#And-4-6-s-second-clause-pinned">#</a></h2><p><code>prop:resume</code>(2)'s forward reading says that when the solutions of the first system are not included
+in the second's, there is a witness: an assignment weakly solving the first system with the test
+appended, of polynomially bounded dag, with the clause's own symbols, and satisfying its alternative
+— failing to solve the second system, or separating the two frames by two of its legal recipes.
+Everything in that statement is read off the two systems and the rules; the pin is what keeps it so,
+the three branches of the leaf test being the three the alternative offers.</p></div></main>
+<nav class="nav"><iframe src=".././navbar.html" class="navframe" frameBorder="0"></iframe></nav></body></html>

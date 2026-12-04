@@ -1,0 +1,4845 @@
+<!DOCTYPE html><html>
+  <head>
+    <script>
+      (function(){
+  const {protocol:proto, host:hostName, pathname:path, search:srch, hash:hsh} = window.location;
+  if (!(path.endsWith("/") || path.endsWith(".html"))) {
+    window.location.replace(`${proto}//${hostName}${path}/${srch}${hsh}`);
+  }
+})()</script>
+    <script>
+      // Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved table-of-contents width before the first paint.
+//
+// This is a tiny inline counterpart to toc-resize.js: it runs in the page head so that
+// returning desktop readers do not see the default width flash to their saved width.
+// It only records the width in the --verso-toc-user-width custom property; the
+// stylesheet clamps it and ignores it on mobile, and toc-resize.js then takes over the
+// interactive resizing. Keep the storage key in sync with toc-resize.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-toc-width");
+        // Parse to a number (as toc-resize.js does) and write that back, so a stored
+        // value with stray whitespace becomes a valid length rather than `" 420 px"`.
+        const width = saved === null ? NaN : Number(saved);
+        if (Number.isFinite(width)) {
+            document.documentElement.style.setProperty("--verso-toc-user-width", `${width}px`);
+        }
+    } catch (_) {
+        // Leave the default width in place when local storage is unavailable.
+    }
+})();
+</script>
+    <base href="./../"><meta charset="utf-8">
+    <meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1">
+    <title>Cross-Reference Redirection</title><link rel="stylesheet" href="book.css">
+    <link rel="stylesheet" href="verso-vars.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js" integrity="sha384-zbcZAIxlvJtNE3Dp5nxLXdXtXyxwOdnILY1TDPVmKFhl4r4nSUG1r8bcFXGVa4Te" crossorigin="anonymous"></script>
+    <script defer="defer" src="-verso-search/elasticlunr.min.js"></script>
+    <script defer="defer" src="-verso-search/fuzzysort.min.js"></script>
+    <script defer="defer" src="-verso-search/searchIndex.js"></script>
+    <script defer="defer" src="-verso-search/search-config.js"></script>
+    <script type="module" src="-verso-search/search-init.js"></script>
+    <link rel="stylesheet" href="-verso-search/search-box.css">
+    <link rel="stylesheet" href="-verso-search/search-page.css">
+    <link rel="stylesheet" href="-verso-search/search-highlight.css">
+    <link rel="stylesheet" href="-verso-search/domain-display.css">
+    <script src="-verso-search/search-highlight.js" defer="defer"></script>
+    <script src="toc-resize.js" defer="defer"></script>
+    <script src="page-nav.js" defer="defer"></script>
+    <script src="-verso-data/katex/katex.js"></script>
+    <script src="-verso-data/katex/math.js"></script>
+    <script src="-verso-data/popper.min.js"></script>
+    <script src="-verso-data/tippy-bundle.umd.min.js"></script>
+    <link rel="stylesheet" href="-verso-data/tippy-border.css">
+    <link rel="stylesheet" href="-verso-data/katex/katex.css">
+    <style>
+.namedocs {
+  position: relative;
+  border: solid 1px #98B2C0;
+  border-radius: .5rem;
+  padding-top: var(--verso--box-padding);
+  margin-top: var(--verso--box-vertical-margin);
+  margin-bottom: var(--verso--box-vertical-margin);
+}
+
+.namedocs .text {
+  /* Causes margins on child elements to collapse inside the element, such
+     that the margins don't extend into parent with the background color.
+     The effect is that weird borders in the definition box don't happen anymore. */
+  display: flow-root;
+  /* Add a padding. this is the same as the margin applied to the first and last child.
+     The effect is that the padding looks the same size on all sides. */
+  padding: 0 var(--verso--box-padding);
+  border-top: 1px solid #98B2C0;
+}
+
+.namedocs .text > pre {
+  overflow-x: auto;
+}
+
+.namedocs .signature {
+  font-family: var(--verso-code-font-family);
+  margin-top: 0 !important;
+  margin-left: var(--verso--box-padding) !important;
+  margin-bottom: .75rem !important;
+}
+
+.namedocs .label {
+  display: block;
+  font-size: small;
+  font-family: var(--verso-structure-font-family);
+  position: absolute;
+  top: -0.65rem;
+  left: 1rem;
+  background: #fff;
+  padding: 0 .5rem .125rem;
+  border: 1px solid #98B2C0;
+  border-radius: 1rem;
+  color: #555;
+}
+
+.namedocs .docstring-section {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+.namedocs .docstring-section-label {
+  font-size: inherit;
+  font-weight: bold;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.namedocs > .text .constructor {
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  margin-top: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.namedocs > .text .constructor::before {
+  content: '| ';
+  display: block;
+  font-family: var(--verso-code-font-family);
+  font-weight: bold;
+  float: left;
+  width: 0.5rem;
+  white-space: pre;
+}
+
+.namedocs > .text .constructor .name-and-type {
+  padding-left: 0.5rem;
+  float: left;
+  margin-top: 0;
+  max-width: calc(100% - 1rem);
+}
+.namedocs > .text .constructor .docs {
+  clear: both;
+  padding-left: 1rem;
+}
+
+/* These margins work together with the padding on .text */
+.namedocs .text > :first-child {
+  margin-top: var(--verso--box-padding);
+}
+.namedocs .text > :last-child {
+  margin-bottom: var(--verso--box-padding);
+}
+
+.namedocs .methods td, .namedocs .fields td {
+  vertical-align: top;
+}
+.namedocs .inheritance {
+  vertical-align: top;
+  font-size: smaller;
+  font-family: var(--verso-structure-font-family);
+}
+.namedocs .inheritance ol {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+}
+.namedocs .inheritance ol li {
+  list-style-type: none;
+  display: inline-block;
+}
+.namedocs .inheritance ol li::after {
+  content: " > "
+}
+.namedocs .inheritance ol li:last-child::after {
+  content: "";
+}
+
+.namedocs .extends {
+  display: inline;
+  margin: 0;
+  padding: 0;
+}
+
+.namedocs .extends li {
+  list-style-type: none;
+  display: inline-block;
+}
+
+.namedocs .extends li label {
+  padding-right: 1rem;
+}
+
+.namedocs .subdocs .name-and-type {
+  font-size: 1rem;
+  margin-left: 0;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs .subdocs .docs {
+  margin-left: 1.5rem;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs:has(input[data-parent-idx]) [data-inherited-from] {
+  transition-property: opacity, display;
+  transition-duration: 0.4s;
+  transition-behavior: allow-discrete;
+  @starting-style { opacity: 0 !important; }
+}
+
+#this-page-items .tactic-name { font-weight: bold; }
+.namedocs:has(input[data-parent-idx="0"]) [data-inherited-from="0"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked) [data-inherited-from="0"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked):has(.inheritance[data-inherited-from="0"]:hover) [data-inherited-from]:not([data-inherited-from="0"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="1"]) [data-inherited-from="1"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked) [data-inherited-from="1"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked):has(.inheritance[data-inherited-from="1"]:hover) [data-inherited-from]:not([data-inherited-from="1"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="2"]) [data-inherited-from="2"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked) [data-inherited-from="2"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked):has(.inheritance[data-inherited-from="2"]:hover) [data-inherited-from]:not([data-inherited-from="2"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="3"]) [data-inherited-from="3"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked) [data-inherited-from="3"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked):has(.inheritance[data-inherited-from="3"]:hover) [data-inherited-from]:not([data-inherited-from="3"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="4"]) [data-inherited-from="4"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked) [data-inherited-from="4"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked):has(.inheritance[data-inherited-from="4"]:hover) [data-inherited-from]:not([data-inherited-from="4"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="5"]) [data-inherited-from="5"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked) [data-inherited-from="5"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked):has(.inheritance[data-inherited-from="5"]:hover) [data-inherited-from]:not([data-inherited-from="5"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="6"]) [data-inherited-from="6"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked) [data-inherited-from="6"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked):has(.inheritance[data-inherited-from="6"]:hover) [data-inherited-from]:not([data-inherited-from="6"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="7"]) [data-inherited-from="7"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked) [data-inherited-from="7"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked):has(.inheritance[data-inherited-from="7"]:hover) [data-inherited-from]:not([data-inherited-from="7"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="8"]) [data-inherited-from="8"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked) [data-inherited-from="8"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked):has(.inheritance[data-inherited-from="8"]:hover) [data-inherited-from]:not([data-inherited-from="8"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="9"]) [data-inherited-from="9"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked) [data-inherited-from="9"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked):has(.inheritance[data-inherited-from="9"]:hover) [data-inherited-from]:not([data-inherited-from="9"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="10"]) [data-inherited-from="10"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked) [data-inherited-from="10"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked):has(.inheritance[data-inherited-from="10"]:hover) [data-inherited-from]:not([data-inherited-from="10"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="11"]) [data-inherited-from="11"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked) [data-inherited-from="11"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked):has(.inheritance[data-inherited-from="11"]:hover) [data-inherited-from]:not([data-inherited-from="11"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="12"]) [data-inherited-from="12"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked) [data-inherited-from="12"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked):has(.inheritance[data-inherited-from="12"]:hover) [data-inherited-from]:not([data-inherited-from="12"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="13"]) [data-inherited-from="13"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked) [data-inherited-from="13"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked):has(.inheritance[data-inherited-from="13"]:hover) [data-inherited-from]:not([data-inherited-from="13"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="14"]) [data-inherited-from="14"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked) [data-inherited-from="14"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked):has(.inheritance[data-inherited-from="14"]:hover) [data-inherited-from]:not([data-inherited-from="14"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="15"]) [data-inherited-from="15"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked) [data-inherited-from="15"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked):has(.inheritance[data-inherited-from="15"]:hover) [data-inherited-from]:not([data-inherited-from="15"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="16"]) [data-inherited-from="16"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked) [data-inherited-from="16"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked):has(.inheritance[data-inherited-from="16"]:hover) [data-inherited-from]:not([data-inherited-from="16"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="17"]) [data-inherited-from="17"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked) [data-inherited-from="17"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked):has(.inheritance[data-inherited-from="17"]:hover) [data-inherited-from]:not([data-inherited-from="17"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="18"]) [data-inherited-from="18"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked) [data-inherited-from="18"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked):has(.inheritance[data-inherited-from="18"]:hover) [data-inherited-from]:not([data-inherited-from="18"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="19"]) [data-inherited-from="19"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked) [data-inherited-from="19"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked):has(.inheritance[data-inherited-from="19"]:hover) [data-inherited-from]:not([data-inherited-from="19"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="20"]) [data-inherited-from="20"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked) [data-inherited-from="20"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked):has(.inheritance[data-inherited-from="20"]:hover) [data-inherited-from]:not([data-inherited-from="20"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="21"]) [data-inherited-from="21"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked) [data-inherited-from="21"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked):has(.inheritance[data-inherited-from="21"]:hover) [data-inherited-from]:not([data-inherited-from="21"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="22"]) [data-inherited-from="22"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked) [data-inherited-from="22"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked):has(.inheritance[data-inherited-from="22"]:hover) [data-inherited-from]:not([data-inherited-from="22"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="23"]) [data-inherited-from="23"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked) [data-inherited-from="23"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked):has(.inheritance[data-inherited-from="23"]:hover) [data-inherited-from]:not([data-inherited-from="23"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="24"]) [data-inherited-from="24"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked) [data-inherited-from="24"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked):has(.inheritance[data-inherited-from="24"]:hover) [data-inherited-from]:not([data-inherited-from="24"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="25"]) [data-inherited-from="25"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked) [data-inherited-from="25"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked):has(.inheritance[data-inherited-from="25"]:hover) [data-inherited-from]:not([data-inherited-from="25"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="26"]) [data-inherited-from="26"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked) [data-inherited-from="26"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked):has(.inheritance[data-inherited-from="26"]:hover) [data-inherited-from]:not([data-inherited-from="26"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="27"]) [data-inherited-from="27"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked) [data-inherited-from="27"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked):has(.inheritance[data-inherited-from="27"]:hover) [data-inherited-from]:not([data-inherited-from="27"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="28"]) [data-inherited-from="28"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked) [data-inherited-from="28"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked):has(.inheritance[data-inherited-from="28"]:hover) [data-inherited-from]:not([data-inherited-from="28"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="29"]) [data-inherited-from="29"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked) [data-inherited-from="29"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked):has(.inheritance[data-inherited-from="29"]:hover) [data-inherited-from]:not([data-inherited-from="29"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="30"]) [data-inherited-from="30"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked) [data-inherited-from="30"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked):has(.inheritance[data-inherited-from="30"]:hover) [data-inherited-from]:not([data-inherited-from="30"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="31"]) [data-inherited-from="31"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked) [data-inherited-from="31"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked):has(.inheritance[data-inherited-from="31"]:hover) [data-inherited-from]:not([data-inherited-from="31"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="32"]) [data-inherited-from="32"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked) [data-inherited-from="32"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked):has(.inheritance[data-inherited-from="32"]:hover) [data-inherited-from]:not([data-inherited-from="32"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="33"]) [data-inherited-from="33"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked) [data-inherited-from="33"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked):has(.inheritance[data-inherited-from="33"]:hover) [data-inherited-from]:not([data-inherited-from="33"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="34"]) [data-inherited-from="34"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked) [data-inherited-from="34"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked):has(.inheritance[data-inherited-from="34"]:hover) [data-inherited-from]:not([data-inherited-from="34"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="35"]) [data-inherited-from="35"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked) [data-inherited-from="35"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked):has(.inheritance[data-inherited-from="35"]:hover) [data-inherited-from]:not([data-inherited-from="35"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="36"]) [data-inherited-from="36"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked) [data-inherited-from="36"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked):has(.inheritance[data-inherited-from="36"]:hover) [data-inherited-from]:not([data-inherited-from="36"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="37"]) [data-inherited-from="37"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked) [data-inherited-from="37"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked):has(.inheritance[data-inherited-from="37"]:hover) [data-inherited-from]:not([data-inherited-from="37"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="38"]) [data-inherited-from="38"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked) [data-inherited-from="38"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked):has(.inheritance[data-inherited-from="38"]:hover) [data-inherited-from]:not([data-inherited-from="38"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="39"]) [data-inherited-from="39"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked) [data-inherited-from="39"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked):has(.inheritance[data-inherited-from="39"]:hover) [data-inherited-from]:not([data-inherited-from="39"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="40"]) [data-inherited-from="40"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked) [data-inherited-from="40"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked):has(.inheritance[data-inherited-from="40"]:hover) [data-inherited-from]:not([data-inherited-from="40"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="41"]) [data-inherited-from="41"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked) [data-inherited-from="41"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked):has(.inheritance[data-inherited-from="41"]:hover) [data-inherited-from]:not([data-inherited-from="41"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="42"]) [data-inherited-from="42"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked) [data-inherited-from="42"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked):has(.inheritance[data-inherited-from="42"]:hover) [data-inherited-from]:not([data-inherited-from="42"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="43"]) [data-inherited-from="43"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked) [data-inherited-from="43"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked):has(.inheritance[data-inherited-from="43"]:hover) [data-inherited-from]:not([data-inherited-from="43"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="44"]) [data-inherited-from="44"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked) [data-inherited-from="44"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked):has(.inheritance[data-inherited-from="44"]:hover) [data-inherited-from]:not([data-inherited-from="44"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="45"]) [data-inherited-from="45"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked) [data-inherited-from="45"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked):has(.inheritance[data-inherited-from="45"]:hover) [data-inherited-from]:not([data-inherited-from="45"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="46"]) [data-inherited-from="46"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked) [data-inherited-from="46"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked):has(.inheritance[data-inherited-from="46"]:hover) [data-inherited-from]:not([data-inherited-from="46"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="47"]) [data-inherited-from="47"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked) [data-inherited-from="47"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked):has(.inheritance[data-inherited-from="47"]:hover) [data-inherited-from]:not([data-inherited-from="47"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="48"]) [data-inherited-from="48"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked) [data-inherited-from="48"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked):has(.inheritance[data-inherited-from="48"]:hover) [data-inherited-from]:not([data-inherited-from="48"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="49"]) [data-inherited-from="49"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked) [data-inherited-from="49"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
+  opacity: 0.5;
+}
+</style><style>
+:root {
+  --verso-code-color: #1f2328;
+  --verso-code-keyword-color: #cf222e;
+  --verso-code-const-color: #0550ae;
+  --verso-code-var-color: #953800;
+  --verso-code-hover-bg-color: #ddf4ff;
+}
+.hl.lean .token.sort {
+  color: #8250df;
+}
+.hl.lean .token.literal,
+.hl.lean .token.char {
+  color: #0a3069;
+}
+.hl.lean .token.number {
+  color: #0550ae;
+}
+.hl.lean .token.comment {
+  color: #57606a;
+  font-style: italic;
+}
+</style><style>
+
+.hl.lean {
+  white-space: pre;
+  font-weight: normal;
+  font-style: normal;
+  font-size: inherit;
+}
+
+.hl.lean .keyword {
+  color: var(--verso-code-keyword-color,);
+  font-weight: var(--verso-code-keyword-weight, bold);
+  font-style: var(--verso-code-keyword-style, normal);
+  font-family: var(--verso-code-keyword-font-family,);
+}
+
+.hl.lean .const {
+  color: var(--verso-code-const-color,);
+  font-weight: var(--verso-code-const-weight, normal);
+  font-style: var(--verso-code-const-style, normal);
+  font-family: var(--verso-code-const-font-family,);
+}
+
+.hl.lean .var {
+  color: var(--verso-code-var-color,);
+  font-weight: var(--verso-code-var-weight, normal);
+  font-style: var(--verso-code-var-style, italic);
+  font-family: var(--verso-code-var-font-family,);
+
+  position: relative;
+}
+
+.hl.lean .literal, .hl.lean .unknown {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+/* These lexically-classified token kinds default to the `.unknown` appearance. The rule follows
+   `.const` so it wins for the `anon-ctor` tokens, which also carry the `const` class. */
+.hl.lean .anon-ctor,
+.hl.lean .number,
+.hl.lean .char,
+.hl.lean .comment,
+.hl.lean .punctuation,
+.hl.lean .delim,
+.hl.lean .wildcard {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+.hover-container {
+  width: 0;
+  height: 0;
+  position: relative;
+  display: inline;
+}
+
+.hl.lean a {
+  color: inherit;
+  text-decoration: currentcolor underline dotted;
+}
+
+.hl.lean a:hover {
+  text-decoration: currentcolor underline solid;
+}
+
+/* Links inside tooltips show their underline only when hovered. */
+.tippy-box .hl.lean a {
+  text-decoration: none;
+}
+
+.hl.lean .hover-info {
+  white-space: normal;
+}
+
+.hl.lean .token .hover-info {
+  display: none;
+  position: absolute;
+  color: var(--verso-tooltip-color, black);
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 300;
+}
+
+.hl.lean .hover-info.messages {
+  max-height: 10rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  padding: 0 0.5rem 0 0;
+  display: block;
+}
+
+.hl.lean .hover-info code {
+  white-space: pre-wrap;
+  background: none;
+}
+
+.hl.lean .hover-info code:not(.verso-message) {
+  color: var(--verso-tooltip-color, black);
+}
+
+.hl.lean .hover-info.messages > code {
+  padding: 0.5rem;
+  display: block;
+  width: fit-content;
+}
+
+.hl.lean .hover-info.messages > code:only-child {
+  margin: 0;
+}
+
+.hl.lean .hover-info.messages > code {
+  margin: 0.1rem;
+}
+
+.hl.lean .hover-info.messages > code:not(:first-child) {
+  margin-top: 0rem;
+}
+
+.hl.lean {
+}
+
+.hl.lean.block {
+  display: block;
+}
+
+.hl.lean.inline {
+  display: inline;
+  white-space: pre-wrap;
+}
+
+.hl.lean * {
+}
+
+.hl.lean .token {
+  transition: all 0.25s; /* Slight fade for highlights */
+}
+
+@media (hover: hover) {
+  /* Hovered content nested in a collapsed tactic region keeps its plain background: the
+     region's proof state is the tooltip that appears there, and its label is what
+     highlights. `:where` keeps the exclusion out of the specificity computation. */
+  .hl.lean .token.binding-hl,
+  .hl.lean :is(.literal, .token.typed, .token[data-verso-hover]):hover:not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+    border-radius: 2px;
+    transition: none;
+  }
+
+  /* Within a hovered message span, token hover backgrounds are removed so the span's own
+     hover background shows across the whole span. The exception is a hovered documented
+     token, which keeps its background because its tooltip is the one shown. */
+  .hl.lean .has-info:hover .token.binding-hl:not(:hover),
+  .hl.lean .has-info:hover .token.binding-hl:not([data-verso-hover]),
+  .hl.lean .has-info:hover .literal:hover:not([data-verso-hover]),
+  .hl.lean .has-info:hover .token.typed:hover:not([data-verso-hover]) {
+    background-color: transparent;
+  }
+}
+
+
+.hl.lean .has-info .token:not(.tactic-state):not(.tactic-state *), .hl.lean .has-info .inter-text:not(.tactic-state):not(.tactic-state *) {
+  text-decoration-style: wavy;
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-decoration-skip-ink: none;
+}
+
+/*
+The underline color comes from the nearest enclosing message span: each severity's span rule
+sets `--verso--region-indicator-color`, which inherits, so a region nested inside one of
+another severity keeps its own indicator color.
+*/
+.hl.lean .has-info :not(.tactic-state):not(.tactic-state *) {
+  text-decoration-color: var(--verso--region-indicator-color);
+}
+
+.hl.lean .has-info .hover-info {
+  display: none;
+  position: absolute;
+  transform: translate(0.25rem, 0.3rem);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 400;
+  text-align: left;
+}
+
+.hl.lean .has-info.error {
+  --verso--region-indicator-color: var(--verso-error-indicator-color, #ff0000);
+  --verso--region-hover-color: var(--verso-code-error-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-error-hover-bg-color, #ffb3b3);
+  color: var(--verso-code-error-color, currentcolor);
+  background-color: var(--verso-code-error-bg-color, transparent);
+}
+
+/*
+The hover highlight follows the tooltip: a message span highlights only when its own tooltip
+is the one that appears. When a hovered nested message span, a hovered documented token, or
+a hovered collapsed tactic label shows its own tooltip instead, the message span does not
+highlight. A span nested in a collapsed tactic region likewise stays plain, because hovering
+it shows the region's proof state; `:where` keeps that exclusion out of the specificity
+computation.
+
+The hover colors come from `--verso--region-hover-color` and `--verso--region-hover-bg-color`,
+which each severity's span rule sets. This keeps the hover conditions in this one rule, and
+because the properties inherit, a region nested inside one of another severity keeps its own
+hover colors.
+*/
+@media (hover: hover) {
+  .hl.lean .has-info:hover:not(:has(.has-info:hover)):not(:has([data-verso-hover]:hover)):not(:has(.tactic > label:hover + .tactic-toggle:not(:checked))):not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    color: var(--verso--region-hover-color, currentcolor);
+    background-color: var(--verso--region-hover-bg-color, transparent);
+  }
+}
+
+.hl.lean .hover-info.messages > code.error {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+
+/*
+A tooltip that shows only messages of the box's own severity leaves severity styling to the
+box itself. When messages of several severities share the tooltip, or a `mixed` tooltip
+combines messages with other content (such as documentation), each message keeps its
+severity accent to distinguish them.
+*/
+.tippy-box .hl.lean.mixed > .hover-info.messages {
+  margin-bottom: 0.5rem;
+}
+
+.tippy-box[data-theme~='error'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.warning)):not(:has(> code.information)) > code.error {
+  background: none;
+  border: none;
+}
+
+.error .verso-message, .error .verso-message .token, .error .verso-message label {
+  color: var(--verso-message-error-color, #cc0000);
+}
+
+.error .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-error-color, #cc0000) !important;
+}
+
+.hl.lean .has-info.warning {
+  --verso--region-indicator-color: var(--verso-warning-indicator-color, #e7a71d);
+  --verso--region-hover-color: var(--verso-code-warning-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-warning-hover-bg-color, #ffd580);
+  color: var(--verso-code-warning-color, currentcolor);
+  background-color: var(--verso-code-warning-bg-color, transparent);
+}
+
+.hl.lean .hover-info.messages > code.warning {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+
+.lean-output {
+  border-left: 0.2em solid transparent;
+  padding: 0 0 0 0.5em;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.lean-output.error {
+  border-color: var(--verso-output-error-color, var(--verso-error-indicator-color, #ff0000));
+}
+
+.lean-output.information {
+  border-color: var(--verso-output-info-color, var(--verso-info-indicator-color, #4777ff));
+}
+
+.lean-output.warning {
+  border-color: var(--verso-output-warning-color, var(--verso-warning-indicator-color, #e7a71d));
+}
+
+.tippy-box[data-theme~='warning'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.information)) > code.warning {
+  background: none;
+  border: none;
+}
+
+.warning .verso-message, .warning .verso-message .token, .warning .verso-message label {
+  color: var(--verso-message-warning-color, black);
+}
+
+.warning .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-warning-color, black) !important;
+}
+
+
+.hl.lean .has-info.information {
+  --verso--region-indicator-color: var(--verso-info-indicator-color, #4777ff);
+  --verso--region-hover-color: var(--verso-code-info-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-info-hover-bg-color, #4777ff);
+  color: var(--verso-code-info-color, currentcolor);
+  background-color: var(--verso-code-info-bg-color, transparent);
+}
+
+
+.hl.lean .hover-info.messages > code.information {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+
+.tippy-box[data-theme~='info'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.warning)) > code.information {
+  background: none;
+  border: none;
+}
+
+.information .verso-message, .information .verso-message .token, .information .verso-message label {
+  color: var(--verso-message-info-color, black);
+}
+
+.information .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-info-color, black) !important;
+}
+
+.hl.lean div.docstring {
+  font-family: var(--verso-text-font-family, sans-serif);
+  white-space: normal;
+  max-width: calc(min(40rem, 90vw));
+  width: max-content;
+}
+
+.hl.lean div.docstring > :last-child {
+  margin-bottom: 0;
+}
+
+.hl.lean div.docstring > :first-child {
+  margin-top: 0;
+}
+
+.hl.lean .hover-info .sep {
+  display: block;
+  width: auto;
+  margin-left: 1rem;
+  margin-right: 1rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  height: 1px;
+  border-top: 1px solid var(--verso-tooltip-separator-color, #ccc);
+}
+
+.hl.lean code {
+  font-family: var(--verso-code-font-family);
+}
+
+.hl.lean .tactic-state {
+  display: none;
+  position: relative;
+  width: fit-content;
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+  border-radius: 0.1rem;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  color: var(--verso-tactic-state-color, black);
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+.hl.lean.popup .tactic-state {
+  position: static;
+  display: block;
+  width: auto;
+  border: none;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+
+.hl.lean .tactic {
+  position: relative;
+  display: inline;
+  vertical-align: top;
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.hl.lean .tactic:has(> .tactic-toggle:checked) {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+}
+
+.hl.lean .tactic-toggle:checked ~ .tactic-state {
+  display: inline-block;
+  vertical-align: top;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.hl.lean .tactic > label {
+  position: relative;
+  grid-row: 1;
+  display: inline;
+}
+
+@media (hover: hover) {
+  /* Highlight a region on hover only when its own toggle is unchecked, and only the innermost
+     hovered region: `label:hover` bubbles to ancestor labels, so suppress the highlight on a region
+     whose label contains a more deeply nested hovered tactic label. The region's proof state is the
+     tooltip for everything else in its label, so the label keeps its highlight while any of that
+     content is hovered. */
+  .hl.lean .tactic:has(> .tactic-toggle:not(:checked)) > label:hover:not(:has(.tactic > label:hover)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+  }
+}
+
+.hl.lean .tactic-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .tactic > label::after {
+  content: "";
+  border: 1px solid var(--verso-tactic-toggle-color, #bbbbbb);
+  /* These need to be em, not rem, to scale with the font */
+  border-radius: 1em;
+  height: 0.25em;
+  vertical-align: middle;
+  width: 0.6em;
+  margin-left: 0.1em;
+  margin-right: 0.1em;
+  display: inline-block;
+  transition: all 0.5s;
+}
+
+/*
+@media (hover: hover) {
+  .hl.lean .tactic > label:hover::after {
+    border: 1px solid #aaaaaa;
+    background-color: #aaaaaa;
+    transition: all 0.5s;
+  }
+}
+*/
+
+.hl.lean .tactic > label:has(+ .tactic-toggle:checked)::after {
+  border: 1px solid var(--verso-tactic-toggle-checked-color, #999999);
+  background-color: var(--verso-tactic-toggle-checked-color, #999999);
+  transition: all 0.5s;
+}
+
+.hl.lean .tactic-state .goal + .goal {
+  margin-top: 1.5em;
+}
+
+/*
+Some CSS frameworks customize details/summary in ways not compatible with Verso's output.
+*/
+
+.hl.lean details {
+  display: block !important;
+  margin: 0;
+}
+
+.hl.lean details summary {
+  display: list-item !important;
+  margin: 0;
+}
+
+.hl.lean details summary:focus {
+  outline: none;
+  outline-offset: none;
+  color: inherit;
+}
+
+.hl.lean ul > li {
+  margin-bottom: 0;
+}
+
+.hl.lean details summary::marker {
+  display: inline !important;
+}
+
+.hl.lean details > summary:first-of-type {
+  list-style-type: disclosure-closed;
+  list-style-position: inside;
+}
+
+.hl.lean details[open] > summary:first-of-type {
+  list-style-type: disclosure-open;
+}
+
+.hl.lean details summary::before, .hl.lean details summary::after {
+  content: "" !important;
+  background: none;
+  display: none;
+}
+
+.hl.lean .tactic-state summary {
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: -0.5em;
+}
+
+.hl.lean .tactic-state details {
+  /* These need to be em, not rem, to scale with the font */
+  padding-left: 0.5em;
+}
+
+.hl.lean .case-label {
+  display: block;
+  position: relative;
+}
+
+.hl.lean .case-label input[type="checkbox"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"])::before {
+  display: inline-block;
+  background-color: currentcolor;
+  content: ' ';
+  transition: ease 0.2s;
+  margin-right: 0.7em;
+  clip-path: polygon(100% 0, 0 0, 50% 100%);
+  width: 0.6em;
+  height: 0.6em;
+  vertical-align: middle;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:not(:checked))::before {
+  transform: rotate(-90deg);
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]) {
+
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:checked) {
+
+}
+
+
+.hl.lean .labeled-case > :not(:first-child) {
+  max-height: 0px;
+  display: block;
+  overflow: hidden;
+  transition: max-height 0.1s ease-in;
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: 0.5em;
+  margin-top: 0.1em;
+}
+
+.hl.lean .labeled-case:has(.case-label input[type="checkbox"]:checked) > :not(:first-child) {
+  max-height: 100%;
+}
+
+
+.hl.lean .goal-name::before {
+  font-style: normal;
+  content: "case ";
+}
+
+.hl.lean .goal-name {
+  font-style: italic;
+  font-family: var(--verso-code-font-family);
+  color: inherit;
+}
+
+.hl.lean .hypotheses {
+  display: table;
+}
+
+.hl.lean .hypothesis {
+  display: table-row;
+}
+
+.hl.lean .hypothesis > * {
+  display: table-cell;
+}
+
+
+.hl.lean .hypotheses .colon {
+  text-align: center;
+  /* This needs to be em, not rem, to scale with the font */
+  min-width: 1em;
+}
+
+.hl.lean .hypotheses .name {
+  text-align: right;
+}
+
+.hl.lean .hypotheses .name,
+.hl.lean .hypotheses .type,
+.hl.lean .conclusion .type {
+  font-family: var(--verso-code-font-family);
+}
+
+.tippy-box {
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+Tippy's stylesheet paints each arrow's fill triangle with the arrow element's `color` (its
+placement-specific `::before` rules use `border-color: initial`, which is `currentcolor`),
+and its border extension paints the outline triangle with the box's border color. Setting
+`color` on the arrow therefore matches it to the tooltip background for every placement.
+*/
+.tippy-box[data-theme~='lean'] {
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+}
+.tippy-box[data-theme~='lean'] > .tippy-arrow {
+  color: var(--verso-tooltip-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::before {
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::after {
+  bottom: -11px;
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::before {
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::after {
+  top: -11px;
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::before {
+  border-width: 11px 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::after {
+  right: -11px;
+  border-width: 11px 0 11px 11px;
+}
+
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::before {
+  border-width: 11px 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::after {
+  left: -11px;
+  border-width: 11px 11px 11px 0;
+}
+
+
+
+.tippy-box[data-theme~='warning'] {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-warning-color, black);
+  border: 3px solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+.tippy-box[data-theme~='warning'] > .tippy-arrow {
+  color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='error'] {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-error-color, black);
+  border: 3px solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+.tippy-box[data-theme~='error'] > .tippy-arrow {
+  color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='info'] {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-info-color, black);
+  border: 3px solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+.tippy-box[data-theme~='info'] > .tippy-arrow {
+  color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='tactic'] {
+  background-color: var(--verso-tactic-state-bg-color, white);
+  color: var(--verso-tactic-state-color, black);
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+}
+.tippy-box[data-theme~='tactic'] > .tippy-arrow {
+  color: var(--verso-tactic-state-bg-color, white);
+}
+
+.extra-doc-links {
+  list-style-type: none;
+  margin-left: 0;
+  padding: 0;
+}
+
+.extra-doc-links > li {
+  display: inline-block;
+}
+
+.extra-doc-links > li:not(:last-child)::after {
+  content: '|';
+  display: inline-block;
+  margin: 0 0.25em;
+}
+
+.verso-message .trace {
+  display: block;
+}
+
+.verso-message .trace > summary::marker {
+  color: var(--verso-text-color, black);
+}
+
+.verso-message .trace-children {
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .trace-children > li {
+  list-style-type: none;
+  margin-left: 1.5em;
+}
+
+.verso-message .trace-children > li:not(:has(.trace)) {
+  margin-left: 0;
+}
+
+.verso-message .trace-class {
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  font-weight: bold;
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .text {
+  white-space: pre-wrap;
+}
+
+</style><script>
+      
+window.onload = async () => {
+
+    // Don't show hovers inside of closed tactic states
+    function blockedByTactic(elem) {
+      let parent = elem.parentNode;
+      while (parent && "classList" in parent) {
+        if (parent.classList.contains("tactic")) {
+          const toggle = parent.querySelector(":scope > input.tactic-toggle");
+          if (toggle) {
+            return !toggle.checked;
+          }
+        }
+        parent = parent.parentNode;
+      }
+      return false;
+    }
+
+    // The innermost element under the pointer, used to show only the most specific hover
+    let hoverTarget = null;
+    document.addEventListener('mouseover', (e) => { hoverTarget = e.target; }, true);
+
+    // Visible tippy references; a tooltip is blocked while an unrelated one is visible
+    const visibleTippies = new Set();
+    function blockedByTippy(elem) {
+      for (const ref of visibleTippies) {
+        if (!ref.contains(elem) && !elem.contains(ref)) return true;
+      }
+      return false;
+    }
+
+    // Whether the element's tooltip would have content to show. Content nested in a
+    // collapsed tactic region is covered by the region's proof-state tooltip, whether or
+    // not a tippy instance is currently attached to it.
+    function showsContent(el) {
+      if (!el._tippy) return false;
+      if (el.classList.contains('tactic')) {
+        const toggle = el.querySelector(':scope > input.tactic-toggle');
+        return !!toggle && !toggle.checked;
+      }
+      return (!!el.querySelector('.hover-info') || 'versoHover' in el.dataset) &&
+        !blockedByTactic(el);
+    }
+
+    // The nearest enclosing element whose tooltip has content
+    function innermostShowable(el) {
+      while (el && el.nodeType === Node.ELEMENT_NODE) {
+        if (showsContent(el)) return el;
+        el = el.parentElement;
+      }
+      return null;
+    }
+
+    // Binding highlights via event delegation with cached lookups
+    const bindingCache = new Map(); // context+binding -> [token elements]
+    let highlightedTokens = [];
+    function getBindingTokens(context, binding) {
+      const key = context + "\0" + binding;
+      let tokens = bindingCache.get(key);
+      if (!tokens) {
+        tokens = [];
+        for (const example of document.querySelectorAll(".hl.lean")) {
+          if (example.dataset.leanContext == context) {
+            for (const tok of example.querySelectorAll(".token[data-binding=\"" + CSS.escape(binding) + "\"]")) {
+              tokens.push(tok);
+            }
+          }
+        }
+        bindingCache.set(key, tokens);
+      }
+      return tokens;
+    }
+    for (const container of document.querySelectorAll(".hl.lean")) {
+      container.addEventListener("mouseover", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !c.dataset.binding || c.dataset.binding === "" || !container.contains(c)) return;
+        if (blockedByTactic(c)) return;
+        const tokens = getBindingTokens(container.dataset.leanContext, c.dataset.binding);
+        for (const tok of tokens) {
+          tok.classList.add("binding-hl");
+        }
+        highlightedTokens = tokens;
+      });
+      container.addEventListener("mouseout", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !container.contains(c)) return;
+        for (const tok of highlightedTokens) {
+          tok.classList.remove("binding-hl");
+        }
+        highlightedTokens = [];
+      });
+    }
+    /* Render docstrings */
+    if ('undefined' !== typeof marked) {
+        for (const d of document.querySelectorAll("code.docstring, pre.docstring")) {
+            const str = d.innerText;
+            const html = marked.parse(str);
+            const rendered = document.createElement("div");
+            rendered.classList.add("docstring");
+            rendered.innerHTML = html;
+            d.parentNode.replaceChild(rendered, d);
+        }
+    }
+    // Add hovers
+    const versoDocData = await (fetch("-verso-docs.json").then((resp) => resp.json()));
+
+    function hideParentTooltips(element) {
+      let parent = element.parentElement;
+      while (parent) {
+        const tippyInstance = parent._tippy;
+        if (tippyInstance) {
+          tippyInstance.hide();
+        }
+        parent = parent.parentElement;
+      }
+    }
+
+    function hideDescendantTooltips(element) {
+      for (const ref of visibleTippies) {
+        if (ref !== element && element.contains(ref)) {
+          ref._tippy.hide();
+        }
+      }
+    }
+
+    // Renders the documentation for a hover ID from the doc table
+    function docHoverContent(hoverId) {
+      const info = document.createElement('span');
+      info.className = 'hover-info';
+      info.style.display = 'block';
+      const data = versoDocData[hoverId];
+      if (data) {
+        info.innerHTML = data;
+        /* Render docstrings - TODO server-side */
+        if ('undefined' !== typeof marked) {
+          for (const d of info.querySelectorAll('code.docstring, pre.docstring')) {
+            const str = d.innerText;
+            const html = marked.parse(str);
+            const rendered = document.createElement('div');
+            rendered.classList.add('docstring');
+            rendered.innerHTML = html;
+            d.parentNode.replaceChild(rendered, d);
+          }
+        }
+      } else {
+        info.innerHTML = 'Failed to load doc ID: ' + hoverId;
+      }
+      return info;
+    }
+
+
+
+
+    const defaultTippyProps = {
+      /* DEBUG -- remove the space: * /
+      onHide(any) { return false; },
+      trigger: "click",
+      // */
+      /* theme: "lean", */
+      maxWidth: "none",
+      appendTo: () => document.body,
+      interactive: true,
+      delay: [100, null],
+      /* ignoreAttributes: true, */
+      followCursor: 'initial',
+      onShow(inst) {
+        const ref = inst.reference;
+        if (ref.className == 'tactic') {
+          const toggle = ref.querySelector(":scope > input.tactic-toggle");
+          if (toggle && toggle.checked) {
+            return false;
+          }
+        } else if (ref.querySelector(".hover-info") || "versoHover" in ref.dataset) {
+          if (blockedByTactic(ref)) { return false };
+        } else { // Nothing to show here!
+          return false;
+        }
+        // Show only the most specific hover under the pointer
+        if (hoverTarget && ref.contains(hoverTarget) && innermostShowable(hoverTarget) !== ref) {
+          return false;
+        }
+        hideParentTooltips(ref);
+        hideDescendantTooltips(ref);
+        if (blockedByTippy(ref)) { return false; }
+      },
+      onShown(inst) { visibleTippies.add(inst.reference); },
+      onHidden(inst) { visibleTippies.delete(inst.reference); },
+      content (tgt) {
+        const content = document.createElement("span");
+        if (tgt.className == 'tactic') {
+          const state = tgt.querySelector(":scope > .tactic-state").cloneNode(true);
+          state.style.display = "block";
+          content.appendChild(state);
+          content.style.display = "block";
+          content.className = "hl lean popup";
+        } else {
+          content.className = "hl lean";
+          content.style.display = "block";
+          content.style.maxHeight = "300px";
+          content.style.overflowY = "auto";
+          content.style.overflowX = "hidden";
+          // Messages come from the inline hover-info; documentation comes from the doc
+          // table. An element with both (a message span sharing a documented token's
+          // extent) shows both in one tooltip.
+          const hoverId = tgt.dataset.versoHover;
+          const hoverInfo = tgt.querySelector(".hover-info");
+          if (hoverInfo) {
+            content.appendChild(hoverInfo.cloneNode(true));
+          }
+          if (hoverId) {
+            // TODO stop doing an implicit conversion from string to number here
+            content.appendChild(docHoverContent(hoverId));
+          }
+          if (hoverInfo && hoverId) {
+            content.classList.add('mixed');
+          }
+          const extraLinks = tgt.dataset['versoLinks'] || tgt.parentElement.dataset['versoLinks'];
+          if (extraLinks) {
+            try {
+              const extras = JSON.parse(extraLinks);
+              const links = document.createElement('ul');
+              links.className = 'extra-doc-links';
+              extras.forEach((l) => {
+                const li = document.createElement('li');
+                li.innerHTML = "<a href=\"" + l['href'] + "\" title=\"" + l.long + "\">" + l.short + "</a>";
+                links.appendChild(li);
+              });
+              content.appendChild(links);
+            } catch (error) {
+              console.error(error);
+            }
+          }
+        }
+        return content;
+      }
+    };
+
+
+    document.querySelectorAll('.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'lean');
+    });
+    document.querySelectorAll('.hl.lean .has-info.warning').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'warning message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.information').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'info message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.error').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'error message');
+    });
+    document.querySelectorAll('.hl.lean .tactic').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'tactic');
+    });
+    // Skip tokens inside closed tactics — they interfere with tactic tippys
+    const closedTactics = new Set();
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle && !toggle.checked) closedTactics.add(tactic);
+    });
+    function isInsideClosedTactic(el) {
+      const tactic = el.closest('.tactic');
+      return tactic && tactic !== el && closedTactics.has(tactic);
+    }
+
+    const tokenSelector = '.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .has-info, .hl.lean .tactic, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort';
+    tippy(Array.from(document.querySelectorAll(tokenSelector)).filter(el => !isInsideClosedTactic(el)), defaultTippyProps);
+
+    // Create/destroy token tippys when tactic checkbox toggles
+    const tacticTippySelector = '.const.token, .keyword.token, .literal.token, .option.token, .var.token, .typed.token, .has-info, .level-var, .level-const, .level-op, .sort';
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle) toggle.addEventListener('change', () => {
+        if (toggle.checked) {
+          closedTactics.delete(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (!el._tippy) {
+              tippy(el, defaultTippyProps);
+            }
+          });
+        } else {
+          closedTactics.add(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (el._tippy) el._tippy.destroy();
+          });
+        }
+        // The toggle changes which element's tooltip belongs to the pointer's position,
+        // but the pointer stays put, so no hover event announces the change. Show the
+        // right tooltip once the click that flipped the toggle has hidden the old one.
+        setTimeout(() => {
+          if (hoverTarget && hoverTarget.isConnected) {
+            const showable = innermostShowable(hoverTarget);
+            if (showable && showable._tippy) showable._tippy.show();
+          }
+        }, 0);
+      });
+  });
+}
+</script>
+    <script>
+      window.xref = {"Verso.Genre.Manual.section":
+ {"title": "Sections or chapters of the manual",
+  "description": null,
+  "contents":
+  {"Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains--What-the-build-enforces":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains--What-the-build-enforces",
+     "data":
+     {"title": "What the build enforces",
+      "shortTitle": null,
+      "sectionNum": "1.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "What the development contains",
+        "shortTitle": null,
+        "number": "1"},
+       {"title": "What the build enforces",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address": "/What-the-development-contains/What-the-build-enforces/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains",
+     "data":
+     {"title": "What the development contains",
+      "shortTitle": null,
+      "sectionNum": "1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "What the development contains",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address": "/What-the-development-contains/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Where-a-derivation-stops":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Where-a-derivation-stops",
+     "data":
+     {"title": "Where a derivation stops",
+      "shortTitle": null,
+      "sectionNum": "7.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Where a derivation stops",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Priority-order___-and-standard-derivations":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Priority-order___-and-standard-derivations",
+     "data":
+     {"title": "Priority order, and standard derivations",
+      "shortTitle": null,
+      "sectionNum": "7.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Priority order, and standard derivations",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Pre-resolution-rules":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Pre-resolution-rules",
+     "data":
+     {"title": "Pre-resolution rules",
+      "shortTitle": null,
+      "sectionNum": "7.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Pre-resolution rules", "shortTitle": null, "number": "1"}]},
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Main-rules--One-rule-at-a-time":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Main-rules--One-rule-at-a-time",
+     "data":
+     {"title": "One rule at a time",
+      "shortTitle": null,
+      "sectionNum": "7.2.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Main rules", "shortTitle": null, "number": "2"},
+       {"title": "One rule at a time", "shortTitle": null, "number": "1"}]},
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Main-rules":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules--Main-rules",
+     "data":
+     {"title": "Main rules",
+      "shortTitle": null,
+      "sectionNum": "7.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"},
+       {"title": "Main rules", "shortTitle": null, "number": "2"}]},
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules",
+     "data":
+     {"title": "Transformation rules",
+      "shortTitle": null,
+      "sectionNum": "7.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Transformation rules", "shortTitle": null, "number": "7"}]},
+     "address": "/Transformation-rules/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Thesis-numbers":
+   [{"id": "Deciding-Intruder-Constraint-Systems___-Formalised--Thesis-numbers",
+     "data":
+     {"title": "Thesis numbers",
+      "shortTitle": null,
+      "sectionNum": "3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Thesis numbers", "shortTitle": null, "number": "3"}]},
+     "address": "/Thesis-numbers/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Unification":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Unification",
+     "data":
+     {"title": "Unification",
+      "shortTitle": null,
+      "sectionNum": "4.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Unification", "shortTitle": null, "number": "4"}]},
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Signatures___-sorts-and-symbols":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Signatures___-sorts-and-symbols",
+     "data":
+     {"title": "Signatures, sorts and symbols",
+      "shortTitle": null,
+      "sectionNum": "4.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Signatures, sorts and symbols",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Rewriting":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Rewriting",
+     "data":
+     {"title": "Rewriting",
+      "shortTitle": null,
+      "sectionNum": "4.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Rewriting", "shortTitle": null, "number": "2"}]},
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Fresh-rules-issued-from-a-rule-set":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Fresh-rules-issued-from-a-rule-set",
+     "data":
+     {"title": "Fresh rules issued from a rule set",
+      "shortTitle": null,
+      "sectionNum": "4.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Fresh rules issued from a rule set",
+        "shortTitle": null,
+        "number": "5"}]},
+     "address":
+     "/Terms___-rewriting-and-unification/Fresh-rules-issued-from-a-rule-set/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Dag-of-a-term":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification--Dag-of-a-term",
+     "data":
+     {"title": "Dag of a term",
+      "shortTitle": null,
+      "sectionNum": "4.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"},
+       {"title": "Dag of a term", "shortTitle": null, "number": "3"}]},
+     "address": "/Terms___-rewriting-and-unification/Dag-of-a-term/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification",
+     "data":
+     {"title": "Terms, rewriting and unification",
+      "shortTitle": null,
+      "sectionNum": "4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Terms, rewriting and unification",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address": "/Terms___-rewriting-and-unification/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--What-an-item-asks":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--What-an-item-asks",
+     "data":
+     {"title": "What an item asks",
+      "shortTitle": null,
+      "sectionNum": "8.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Solutions of an extended system",
+        "shortTitle": null,
+        "number": "8"},
+       {"title": "What an item asks", "shortTitle": null, "number": "1"}]},
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--Solutions___-assembled":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--Solutions___-assembled",
+     "data":
+     {"title": "Solutions, assembled",
+      "shortTitle": null,
+      "sectionNum": "8.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Solutions of an extended system",
+        "shortTitle": null,
+        "number": "8"},
+       {"title": "Solutions, assembled", "shortTitle": null, "number": "3"}]},
+     "address": "/Solutions-of-an-extended-system/Solutions___-assembled/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--Congruence-the-equations-generate":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system--Congruence-the-equations-generate",
+     "data":
+     {"title": "Congruence the equations generate",
+      "shortTitle": null,
+      "sectionNum": "8.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Solutions of an extended system",
+        "shortTitle": null,
+        "number": "8"},
+       {"title": "Congruence the equations generate",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system",
+     "data":
+     {"title": "Solutions of an extended system",
+      "shortTitle": null,
+      "sectionNum": "8.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Solutions of an extended system",
+        "shortTitle": null,
+        "number": "8"}]},
+     "address": "/Solutions-of-an-extended-system/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Outside-the-formalisation___s-scope":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Outside-the-formalisation___s-scope",
+     "data":
+     {"title": "Outside the formalisation's scope",
+      "shortTitle": null,
+      "sectionNum": "13.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "13"},
+       {"title": "Outside the formalisation's scope",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Outside-the-formalisation___s-scope/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--Small-witness-bounds-_LPAR____4___6_RPAR_":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--Small-witness-bounds-_LPAR____4___6_RPAR_",
+     "data":
+     {"title": "Small-witness bounds (§4.6)",
+      "shortTitle": null,
+      "sectionNum": "13.2.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "13"},
+       {"title": "Notes on specific statements",
+        "shortTitle": null,
+        "number": "2"},
+       {"title": "Small-witness bounds (§4.6)",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--S-equivalence-criterion-_LPAR_-prop___syst_resolus-_LPAR_2_RPAR__RPAR_":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--S-equivalence-criterion-_LPAR_-prop___syst_resolus-_LPAR_2_RPAR__RPAR_",
+     "data":
+     {"title": "S-equivalence criterion ( prop:syst_resolus (2))",
+      "shortTitle": null,
+      "sectionNum": "13.2.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "13"},
+       {"title": "Notes on specific statements",
+        "shortTitle": null,
+        "number": "2"},
+       {"title": "S-equivalence criterion ( prop:syst_resolus (2))",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--Discard--as-a-main-rule":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements--Discard--as-a-main-rule",
+     "data":
+     {"title": "Discard  as a main rule",
+      "shortTitle": null,
+      "sectionNum": "13.2.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "13"},
+       {"title": "Notes on specific statements",
+        "shortTitle": null,
+        "number": "2"},
+       {"title": "Discard  as a main rule",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes--Notes-on-specific-statements",
+     "data":
+     {"title": "Notes on specific statements",
+      "shortTitle": null,
+      "sectionNum": "13.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "13"},
+       {"title": "Notes on specific statements",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes",
+     "data":
+     {"title": "Scope and formalisation notes",
+      "shortTitle": null,
+      "sectionNum": "13.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Scope and formalisation notes",
+        "shortTitle": null,
+        "number": "13"}]},
+     "address": "/Scope-and-formalisation-notes/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Witness-a-resolved-system-has":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Witness-a-resolved-system-has",
+     "data":
+     {"title": "Witness a resolved system has",
+      "shortTitle": null,
+      "sectionNum": "10.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Witness a resolved system has",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Witness-a-resolved-system-has/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Termination":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Termination",
+     "data":
+     {"title": "Termination",
+      "shortTitle": null,
+      "sectionNum": "10.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Termination", "shortTitle": null, "number": "5"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Soundness-and-completeness-together":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Soundness-and-completeness-together",
+     "data":
+     {"title": "Soundness and completeness together",
+      "shortTitle": null,
+      "sectionNum": "10.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Soundness and completeness together",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness-and-completeness-together/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Soundness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Soundness",
+     "data":
+     {"title": "Soundness",
+      "shortTitle": null,
+      "sectionNum": "10.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Soundness", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--S-equivalence___-___4___1___s-criterion":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--S-equivalence___-___4___1___s-criterion",
+     "data":
+     {"title": "S-equivalence: §4.1's criterion",
+      "shortTitle": null,
+      "sectionNum": "10.6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "S-equivalence: §4.1's criterion",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/S-equivalence___-___4___1___s-criterion/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Completeness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination--Completeness",
+     "data":
+     {"title": "Completeness",
+      "shortTitle": null,
+      "sectionNum": "10.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"},
+       {"title": "Completeness", "shortTitle": null, "number": "2"}]},
+     "address":
+     "/Results___-soundness___-completeness___-termination/Completeness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination",
+     "data":
+     {"title": "Results: soundness, completeness, termination",
+      "shortTitle": null,
+      "sectionNum": "10.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Results: soundness, completeness, termination",
+        "shortTitle": null,
+        "number": "10"}]},
+     "address": "/Results___-soundness___-completeness___-termination/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Solutions___-in-chapter-3___s-sense":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Solutions___-in-chapter-3___s-sense",
+     "data":
+     {"title": "Solutions, in chapter 3's sense",
+      "shortTitle": null,
+      "sectionNum": "5.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "Solutions, in chapter 3's sense",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--S-equivalence-of-two-systems":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--S-equivalence-of-two-systems",
+     "data":
+     {"title": "S-equivalence of two systems",
+      "shortTitle": null,
+      "sectionNum": "5.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "S-equivalence of two systems",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Public-symbols___-names-and-values":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Public-symbols___-names-and-values",
+     "data":
+     {"title": "Public symbols, names and values",
+      "shortTitle": null,
+      "sectionNum": "5.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "Public symbols, names and values",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Intruder-constraint-systems":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--Intruder-constraint-systems",
+     "data":
+     {"title": "Intruder constraint systems",
+      "shortTitle": null,
+      "sectionNum": "5.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "Intruder constraint systems",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--From-chapter-3___s-systems-to-chapter-4___s":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence--From-chapter-3___s-systems-to-chapter-4___s",
+     "data":
+     {"title": "From chapter 3's systems to chapter 4's",
+      "shortTitle": null,
+      "sectionNum": "5.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"},
+       {"title": "From chapter 3's systems to chapter 4's",
+        "shortTitle": null,
+        "number": "5"}]},
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence",
+     "data":
+     {"title": "Questions: satisfiability and S-equivalence",
+      "shortTitle": null,
+      "sectionNum": "5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Questions: satisfiability and S-equivalence",
+        "shortTitle": null,
+        "number": "5"}]},
+     "address": "/Questions___-satisfiability-and-S-equivalence/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Three-rule-satisfiability-completeness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Three-rule-satisfiability-completeness",
+     "data":
+     {"title": "Three-rule satisfiability completeness",
+      "shortTitle": null,
+      "sectionNum": "11.6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Pending-set pre-resolution",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Three-rule satisfiability completeness",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--The-pending-set-and-its-invariant":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--The-pending-set-and-its-invariant",
+     "data":
+     {"title": "The pending set and its invariant",
+      "shortTitle": null,
+      "sectionNum": "11.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Pending-set pre-resolution",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "The pending set and its invariant",
+        "shortTitle": null,
+        "number": "1"}]},
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--The-executable-sweep--pendSat":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--The-executable-sweep--pendSat",
+     "data":
+     {"title": "The executable sweep  pendSat",
+      "shortTitle": null,
+      "sectionNum": "11.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Pending-set pre-resolution",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "The executable sweep  pendSat",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Selecting-the-leftmost-pending-constraint-and-its-partner":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Selecting-the-leftmost-pending-constraint-and-its-partner",
+     "data":
+     {"title": "Selecting the leftmost pending constraint and its partner",
+      "shortTitle": null,
+      "sectionNum": "11.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Pending-set pre-resolution",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Selecting the leftmost pending constraint and its partner",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Pending-set-pre-resolution/Selecting-the-leftmost-pending-constraint-and-its-partner/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Search-space-pruning___-caching___-and-target-guided-S-inclusion":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Search-space-pruning___-caching___-and-target-guided-S-inclusion",
+     "data":
+     {"title": "Search-space pruning, caching, and target-guided S-inclusion",
+      "shortTitle": null,
+      "sectionNum": "11.7.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Pending-set pre-resolution",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Search-space pruning, caching, and target-guided S-inclusion",
+        "shortTitle": null,
+        "number": "7"}]},
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Rewriting--Context-1--and--Discard":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Rewriting--Context-1--and--Discard",
+     "data":
+     {"title": "Rewriting  Context-1  and  Discard",
+      "shortTitle": null,
+      "sectionNum": "11.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Pending-set pre-resolution",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Rewriting  Context-1  and  Discard",
+        "shortTitle": null,
+        "number": "5"}]},
+     "address":
+     "/Pending-set-pre-resolution/Rewriting--Context-1--and--Discard/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Completeness-of-the-pending-set-sweep":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution--Completeness-of-the-pending-set-sweep",
+     "data":
+     {"title": "Completeness of the pending-set sweep",
+      "shortTitle": null,
+      "sectionNum": "11.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Pending-set pre-resolution",
+        "shortTitle": null,
+        "number": "11"},
+       {"title": "Completeness of the pending-set sweep",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution",
+     "data":
+     {"title": "Pending-set pre-resolution",
+      "shortTitle": null,
+      "sectionNum": "11.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Pending-set pre-resolution",
+        "shortTitle": null,
+        "number": "11"}]},
+     "address": "/Pending-set-pre-resolution/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Notation":
+   [{"id": "Deciding-Intruder-Constraint-Systems___-Formalised--Notation",
+     "data":
+     {"title": "Notation",
+      "shortTitle": null,
+      "sectionNum": "2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Notation", "shortTitle": null, "number": "2"}]},
+     "address": "/Notation/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--prop___inv_strat":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--prop___inv_strat",
+     "data":
+     {"title": "prop:inv_strat",
+      "shortTitle": null,
+      "sectionNum": "9.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "prop:inv_strat", "shortTitle": null, "number": "2"}]},
+     "address": "/Invariants-a-derivation-carries/prop___inv_strat/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--def___SCE-___s-condition-on--___":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--def___SCE-___s-condition-on--___",
+     "data":
+     {"title": "def:SCE 's condition on  σ",
+      "shortTitle": null,
+      "sectionNum": "9.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "def:SCE 's condition on  σ",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--What-is-not-pre-resolved-is-normalised":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--What-is-not-pre-resolved-is-normalised",
+     "data":
+     {"title": "What is not pre-resolved is normalised",
+      "shortTitle": null,
+      "sectionNum": "9.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "What is not pre-resolved is normalised",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Well-formedness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Well-formedness",
+     "data":
+     {"title": "Well-formedness",
+      "shortTitle": null,
+      "sectionNum": "9.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "Well-formedness", "shortTitle": null, "number": "1"}]},
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Positional-conditions":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Positional-conditions",
+     "data":
+     {"title": "Positional conditions",
+      "shortTitle": null,
+      "sectionNum": "9.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "Positional conditions", "shortTitle": null, "number": "5"}]},
+     "address": "/Invariants-a-derivation-carries/Positional-conditions/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Four-conditions-___4___5-reads-the-measure-under":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries--Four-conditions-___4___5-reads-the-measure-under",
+     "data":
+     {"title": "Four conditions §4.5 reads the measure under",
+      "shortTitle": null,
+      "sectionNum": "9.6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"},
+       {"title": "Four conditions §4.5 reads the measure under",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries",
+     "data":
+     {"title": "Invariants a derivation carries",
+      "shortTitle": null,
+      "sectionNum": "9.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Invariants a derivation carries",
+        "shortTitle": null,
+        "number": "9"}]},
+     "address": "/Invariants-a-derivation-carries/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--What-the-verdicts-ask-of-the-rewrite-system":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--What-the-verdicts-ask-of-the-rewrite-system",
+     "data":
+     {"title": "What the verdicts ask of the rewrite system",
+      "shortTitle": null,
+      "sectionNum": "12.6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "What the verdicts ask of the rewrite system",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Verdicts":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Verdicts",
+     "data":
+     {"title": "Verdicts",
+      "shortTitle": null,
+      "sectionNum": "12.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Verdicts", "shortTitle": null, "number": "5"}]},
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Satisfiability-over-___4___5___s-measure":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Satisfiability-over-___4___5___s-measure",
+     "data":
+     {"title": "Satisfiability over §4.5's measure",
+      "shortTitle": null,
+      "sectionNum": "12.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Satisfiability over §4.5's measure",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--S-equivalence-and-one-way-S-inclusion":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--S-equivalence-and-one-way-S-inclusion",
+     "data":
+     {"title": "S-equivalence and one-way S-inclusion",
+      "shortTitle": null,
+      "sectionNum": "12.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "S-equivalence and one-way S-inclusion",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Executable___-computing-the-verdicts/S-equivalence-and-one-way-S-inclusion/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Input-format":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Input-format",
+     "data":
+     {"title": "Input format",
+      "shortTitle": null,
+      "sectionNum": "12.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Input format", "shortTitle": null, "number": "4"}]},
+     "address": "/Executable___-computing-the-verdicts/Input-format/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Deciding-resolvedness":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts--Deciding-resolvedness",
+     "data":
+     {"title": "Deciding resolvedness",
+      "shortTitle": null,
+      "sectionNum": "12.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "12"},
+       {"title": "Deciding resolvedness", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/Executable___-computing-the-verdicts/Deciding-resolvedness/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts",
+     "data":
+     {"title": "Executable: computing the verdicts",
+      "shortTitle": null,
+      "sectionNum": "12.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Executable: computing the verdicts",
+        "shortTitle": null,
+        "number": "12"}]},
+     "address": "/Executable___-computing-the-verdicts/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Recipes___-facts-and-deduction":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Recipes___-facts-and-deduction",
+     "data":
+     {"title": "Recipes, facts and deduction",
+      "shortTitle": null,
+      "sectionNum": "6.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Recipes, facts and deduction",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems--What-a-system-mentions":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems--What-a-system-mentions",
+     "data":
+     {"title": "What a system mentions",
+      "shortTitle": null,
+      "sectionNum": "6.1.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Items and systems", "shortTitle": null, "number": "1"},
+       {"title": "What a system mentions", "shortTitle": null, "number": "2"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems--The-selectors":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems--The-selectors",
+     "data":
+     {"title": "The selectors",
+      "shortTitle": null,
+      "sectionNum": "6.1.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Items and systems", "shortTitle": null, "number": "1"},
+       {"title": "The selectors", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Items-and-systems",
+     "data":
+     {"title": "Items and systems",
+      "shortTitle": null,
+      "sectionNum": "6.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Items and systems", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Arities___-read-as-positions":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems--Arities___-read-as-positions",
+     "data":
+     {"title": "Arities, read as positions",
+      "shortTitle": null,
+      "sectionNum": "6.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"},
+       {"title": "Arities, read as positions",
+        "shortTitle": null,
+        "number": "2"}]},
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems":
+   [{"id":
+     "Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems",
+     "data":
+     {"title": "Data structure: extended constraint systems",
+      "shortTitle": null,
+      "sectionNum": "6.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null},
+       {"title": "Data structure: extended constraint systems",
+        "shortTitle": null,
+        "number": "6"}]},
+     "address": "/Data-structure___-extended-constraint-systems/"}],
+   "Deciding-Intruder-Constraint-Systems___-Formalised":
+   [{"id": "Deciding-Intruder-Constraint-Systems___-Formalised",
+     "data":
+     {"title": "Deciding Intruder Constraint Systems, Formalised",
+      "shortTitle": "Deciding Intruder Constraint Systems",
+      "sectionNum": "",
+      "searchPriority": 50,
+      "context":
+      [{"title": "Deciding Intruder Constraint Systems, Formalised",
+        "shortTitle": "Deciding Intruder Constraint Systems",
+        "number": null}]},
+     "address": "/"}]}},
+ "Verso.Genre.Manual.doc.tech":
+ {"title": "Terminology",
+  "description": "Definitions of technical terms",
+  "contents": {}},
+ "Verso.Genre.Manual.doc.tactic.conv":
+ {"title": "Conversion Tactics",
+  "description": "Tactics for performing targeted rewriting of subterms",
+  "contents": {}},
+ "Verso.Genre.Manual.doc.tactic":
+ {"title": "Tactic Documentation",
+  "description": "Detailed descriptions of tactics",
+  "contents": {}},
+ "Verso.Genre.Manual.doc.suggestion":
+ {"title": "Lean constant suggestions",
+  "description": "Search suggestions for Lean constants",
+  "contents": {}},
+ "Verso.Genre.Manual.doc.option":
+ {"title": "Compiler options", "description": null, "contents": {}},
+ "Verso.Genre.Manual.doc":
+ {"title": "Lean constant reference",
+  "description": "Documentation for Lean constants",
+  "contents":
+  {"Tool.verdict":
+   [{"id": "Tool___verdict",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Tool.sol_of_includeTest":
+   [{"id": "Tool___sol_of_includeTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/S-equivalence-and-one-way-S-inclusion/"}],
+   "Tool.sol_of_decideTool":
+   [{"id": "Tool___sol_of_decideTool",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Tool.sEquiv_of_decideEquiv":
+   [{"id": "Tool___sEquiv_of_decideEquiv",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/S-equivalence-and-one-way-S-inclusion/"}],
+   "Tool.parseProblem":
+   [{"id": "Tool___parseProblem",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Input-format/"}],
+   "Tool.oneWayInclusionVerdict":
+   [{"id": "Tool___oneWayInclusionVerdict",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Tool.not_sol_of_decideTool_unsat":
+   [{"id": "Tool___not_sol_of_decideTool_unsat",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Tool.not_sEquiv_of_decideEquiv":
+   [{"id": "Tool___not_sEquiv_of_decideEquiv",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/S-equivalence-and-one-way-S-inclusion/"}],
+   "Tool.not_confluent_of_confluenceTest":
+   [{"id": "Tool___not_confluent_of_confluenceTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.noPc_of_test":
+   [{"id": "Tool___noPc_of_test",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.noPcTest":
+   [{"id": "Tool___noPcTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.noFree_of_tests":
+   [{"id": "Tool___noFree_of_tests",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.inclusionVerdict":
+   [{"id": "Tool___inclusionVerdict",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Tool.inclFail?":
+   [{"id": "Tool___inclFail___",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/S-equivalence-and-one-way-S-inclusion/"}],
+   "Tool.failMessage":
+   [{"id": "Tool___failMessage",
+     "data": null,
+     "address": "/Executable___-computing-the-verdicts/Verdicts/"}],
+   "Tool.exists_sol_not_sol_of_includeFind":
+   [{"id": "Tool___exists_sol_not_sol_of_includeFind",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/S-equivalence-and-one-way-S-inclusion/"}],
+   "Tool.decideTool":
+   [{"id": "Tool___decideTool",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Tool.decideEquiv":
+   [{"id": "Tool___decideEquiv",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/S-equivalence-and-one-way-S-inclusion/"}],
+   "Tool.confluent_of_confluenceTest":
+   [{"id": "Tool___confluent_of_confluenceTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.confluenceTest":
+   [{"id": "Tool___confluenceTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Tool.conflictTrigger":
+   [{"id": "Tool___conflictTrigger",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Tool.canonSol_spec_decideTool":
+   [{"id": "Tool___canonSol_spec_decideTool",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Satisfiability-over-___4___5___s-measure/"}],
+   "Specification.sTest":
+   [{"id": "Specification___sTest",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"}],
+   "Specification.Val":
+   [{"id": "Specification___Val",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.SysWF.snoc":
+   [{"id": "Specification___SysWF___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.SysWF.nil":
+   [{"id": "Specification___SysWF___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.SysWF":
+   [{"id": "Specification___SysWF___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Sol":
+   [{"id": "Specification___Sol",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Satisfiable":
+   [{"id": "Specification___Satisfiable",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.SEquivAt":
+   [{"id": "Specification___SEquivAt",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"},
+    {"id": "Specification___SEquivAt-next",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/S-equivalence___-___4___1___s-criterion/"}],
+   "Specification.SEquiv":
+   [{"id": "Specification___SEquiv",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"}],
+   "Specification.Runs.pub":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs.nil":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs.neq":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs.eq":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs.ded":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.Runs":
+   [{"id": "Specification___Runs___nil",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Solutions___-in-chapter-3___s-sense/"}],
+   "Specification.PubTerm":
+   [{"id": "Specification___PubTerm",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.nm_not_pub":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.nm_infinite":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.nm_arity":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.mk":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.Pub":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds.Nm":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Kinds":
+   [{"id": "Specification___Kinds___mk",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Public-symbols___-names-and-values/"}],
+   "Specification.Item.pub":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Item.neq":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Item.eq":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Item.ded":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.Item":
+   [{"id": "Specification___Item___pub",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.CSystem":
+   [{"id": "Specification___CSystem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/Intruder-constraint-systems/"}],
+   "Specification.CEquiv":
+   [{"id": "Specification___CEquiv",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/S-equivalence-of-two-systems/"}],
+   "Procedure.xVars":
+   [{"id": "Procedure___xVars",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xSysWF_ofCSystem":
+   [{"id": "Procedure___xSysWF_ofCSystem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.xSatisfiable_of_resolved_derivation":
+   [{"id": "Procedure___xSatisfiable_of_resolved_derivation",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness/"}],
+   "Procedure.xSatisfiable_ofCSystem":
+   [{"id": "Procedure___xSatisfiable_ofCSystem-next",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness-and-completeness-together/"},
+    {"id": "Procedure___xSatisfiable_ofCSystem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.xSatBy_canonFrom":
+   [{"id": "Procedure___xSatBy_canonFrom",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Witness-a-resolved-system-has/"}],
+   "Procedure.xPreResolved_of_xPendInv":
+   [{"id": "Procedure___xPreResolved_of_xPendInv",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.xPreResolved_iff":
+   [{"id": "Procedure___xPreResolved_iff",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.xPendInv_all":
+   [{"id": "Procedure___xPendInv_all",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.xPars_subset_xBound":
+   [{"id": "Procedure___xPars_subset_xBound",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xPars":
+   [{"id": "Procedure___xPars",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xIntro":
+   [{"id": "Procedure___xIntro",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xFactsSyn":
+   [{"id": "Procedure___xFactsSyn",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.xFacts":
+   [{"id": "Procedure___xFacts",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.xEval":
+   [{"id": "Procedure___xEval",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.xDiscardStep_block₁":
+   [{"id": "Procedure___xDiscardStep_block___",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Rewriting--Context-1--and--Discard/"}],
+   "Procedure.xDed_subset_xBound":
+   [{"id": "Procedure___xDed_subset_xBound",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xDedVars":
+   [{"id": "Procedure___xDedVars",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.xDed":
+   [{"id": "Procedure___xDed",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xBound_subset_xIntro":
+   [{"id": "Procedure___xBound_subset_xIntro",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.xBound":
+   [{"id": "Procedure___xBound",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.wellFounded_xTermPhase_renClosureInj":
+   [{"id": "Procedure___wellFounded_xTermPhase_renClosureInj",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Procedure.wellFounded_xTermPhase":
+   [{"id": "Procedure___wellFounded_xTermPhase",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Procedure.subset_xPars_iff_maxpar_le":
+   [{"id": "Procedure___subset_xPars_iff_maxpar_le",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.sol_of_resolved_stdStarW":
+   [{"id": "Procedure___sol_of_resolved_stdStarW",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness/"}],
+   "Procedure.sol_iff_exists_resolved":
+   [{"id": "Procedure___sol_iff_exists_resolved",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Soundness-and-completeness-together/"}],
+   "Procedure.small_sol_alternative_of_derivation":
+   [{"id": "Procedure___small_sol_alternative_of_derivation",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Procedure.partner_trichotomy":
+   [{"id": "Procedure___partner_trichotomy",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Selecting-the-leftmost-pending-constraint-and-its-partner/"}],
+   "Procedure.parLevel":
+   [{"id": "Procedure___parLevel",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.ofItem":
+   [{"id": "Procedure___ofItem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.ofCSystemW":
+   [{"id": "Procedure___ofCSystemW",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.ofCSystem":
+   [{"id": "Procedure___ofCSystem",
+     "data": null,
+     "address":
+     "/Questions___-satisfiability-and-S-equivalence/From-chapter-3___s-systems-to-chapter-4___s/"}],
+   "Procedure.nPars":
+   [{"id": "Procedure___nPars",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.maxpar":
+   [{"id": "Procedure___maxpar",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.maxar":
+   [{"id": "Procedure___maxar",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.findPending":
+   [{"id": "Procedure___findPending",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Selecting-the-leftmost-pending-constraint-and-its-partner/"}],
+   "Procedure.exists_xSol_not_sol_of_eqn_cases":
+   [{"id": "Procedure___exists_xSol_not_sol_of_eqn_cases",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/S-equivalence___-___4___1___s-criterion/"}],
+   "Procedure.exists_xSatBy_small":
+   [{"id": "Procedure___exists_xSatBy_small",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Witness-a-resolved-system-has/"}],
+   "Procedure.exists_sol_not_sol_of_eqn_app":
+   [{"id": "Procedure___exists_sol_not_sol_of_eqn_app",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Procedure.exists_sol_not_sol_of_eqn":
+   [{"id": "Procedure___exists_sol_not_sol_of_eqn",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Procedure.exists_sat_context_of_data":
+   [{"id": "Procedure___exists_sat_context_of_data",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.exists_satResolved_of_initial_renClosureInj_cov":
+   [{"id": "Procedure___exists_satResolved_of_initial_renClosureInj_cov",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.exists_resolved_of_initial_renClosure":
+   [{"id": "Procedure___exists_resolved_of_initial_renClosure",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Completeness/"}],
+   "Procedure.exists_resolved_of_initial":
+   [{"id": "Procedure___exists_resolved_of_initial",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Completeness/"}],
+   "Procedure.exists_pendResolved_of_single":
+   [{"id": "Procedure___exists_pendResolved_of_single",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.exists_pendPrio_seq_policy":
+   [{"id": "Procedure___exists_pendPrio_seq_policy",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.exists_finite_cover_stdStar_renClosureInj":
+   [{"id": "Procedure___exists_finite_cover_stdStar_renClosureInj",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Procedure.exists_finite_cover_stdStar":
+   [{"id": "Procedure___exists_finite_cover_stdStar",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Termination/"}],
+   "Procedure.dedLevel":
+   [{"id": "Procedure___dedLevel",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Arities___-read-as-positions/"}],
+   "Procedure.canonFrom":
+   [{"id": "Procedure___canonFrom",
+     "data": null,
+     "address":
+     "/Results___-soundness___-completeness___-termination/Witness-a-resolved-system-has/"}],
+   "Procedure.XValsOk":
+   [{"id": "Procedure___XValsOk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSystem":
+   [{"id": "Procedure___XSystem",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XSysWF.snoc":
+   [{"id": "Procedure___XSysWF___nil",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Procedure.XSysWF.nil":
+   [{"id": "Procedure___XSysWF___nil",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Procedure.XSysWF":
+   [{"id": "Procedure___XSysWF___nil",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Procedure.XSysOk.wf":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk.strat":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk.sep":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk.nps":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk.mk":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XSysOk":
+   [{"id": "Procedure___XSysOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/Four-conditions-___4___5-reads-the-measure-under/"}],
+   "Procedure.XStrat":
+   [{"id": "Procedure___XStrat",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/prop___inv_strat/"}],
+   "Procedure.XStep.project":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStep.imitate":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStep.fail":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStep.coalesce":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStep":
+   [{"id": "Procedure___XStep___coalesce",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XStdStar.start":
+   [{"id": "Procedure___XStdStar___start",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XStdStar.phase":
+   [{"id": "Procedure___XStdStar___start",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XStdStar":
+   [{"id": "Procedure___XStdStar___start",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XSol.weaken":
+   [{"id": "Procedure___XSol___weaken",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/Solutions___-assembled/"}],
+   "Procedure.XSol":
+   [{"id": "Procedure___XSol",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/Solutions___-assembled/"}],
+   "Procedure.XSigmaOk.vals":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk.recipes":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk.nodup":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk.mk":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk.deds":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSigmaOk":
+   [{"id": "Procedure___XSigmaOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/def___SCE-___s-condition-on--___/"}],
+   "Procedure.XSatOk.wf":
+   [{"id": "Procedure___XSatOk___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.XSatOk.vals":
+   [{"id": "Procedure___XSatOk___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.XSatOk.strat":
+   [{"id": "Procedure___XSatOk___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.XSatOk.sep":
+   [{"id": "Procedure___XSatOk___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.XSatOk.nps":
+   [{"id": "Procedure___XSatOk___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.XSatOk.mk":
+   [{"id": "Procedure___XSatOk___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.XSatOk.levels":
+   [{"id": "Procedure___XSatOk___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.XSatOk":
+   [{"id": "Procedure___XSatOk___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Procedure.XSatBy":
+   [{"id": "Procedure___XSatBy",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Procedure.XRunsFrom":
+   [{"id": "Procedure___XRunsFrom",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Procedure.XRuleOk":
+   [{"id": "Procedure___XRuleOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/prop___inv_strat/"}],
+   "Procedure.XRule":
+   [{"id": "Procedure___XRule",
+     "data": null,
+     "address": "/Transformation-rules/Pre-resolution-rules/"}],
+   "Procedure.XResolved.pre":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved.norm":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved.noEq":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved.neq":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved.mk":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XResolved":
+   [{"id": "Procedure___XResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XRecordOk":
+   [{"id": "Procedure___XRecordOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Positional-conditions/"}],
+   "Procedure.XRecipeOpen":
+   [{"id": "Procedure___XRecipeOpen",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XRecipe":
+   [{"id": "Procedure___XRecipe",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XPrioStep.pre":
+   [{"id": "Procedure___XPrioStep___pre",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStep.discard":
+   [{"id": "Procedure___XPrioStep___pre",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStep":
+   [{"id": "Procedure___XPrioStep___pre",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStar.tail":
+   [{"id": "Procedure___XPrioStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStar.refl":
+   [{"id": "Procedure___XPrioStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioStar":
+   [{"id": "Procedure___XPrioStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPrioResolved.rules":
+   [{"id": "Procedure___XPrioResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPrioResolved.pre":
+   [{"id": "Procedure___XPrioResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPrioResolved.mk":
+   [{"id": "Procedure___XPrioResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPrioResolved":
+   [{"id": "Procedure___XPrioResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPreStar.tail":
+   [{"id": "Procedure___XPreStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPreStar.refl":
+   [{"id": "Procedure___XPreStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPreStar":
+   [{"id": "Procedure___XPreStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XPreResolved.varRhs":
+   [{"id": "Procedure___XPreResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPreResolved.mk":
+   [{"id": "Procedure___XPreResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPreResolved.disj":
+   [{"id": "Procedure___XPreResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPreResolved":
+   [{"id": "Procedure___XPreResolved___mk",
+     "data": null,
+     "address": "/Transformation-rules/Where-a-derivation-stops/"}],
+   "Procedure.XPendNext":
+   [{"id": "Procedure___XPendNext",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.XPendInv.varRhs":
+   [{"id": "Procedure___XPendInv___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.XPendInv.of_next":
+   [{"id": "Procedure___XPendInv___of_next",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.XPendInv.mk":
+   [{"id": "Procedure___XPendInv___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.XPendInv.erase_of_noPartner":
+   [{"id": "Procedure___XPendInv___erase_of_noPartner",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Selecting-the-leftmost-pending-constraint-and-its-partner/"}],
+   "Procedure.XPendInv.disj":
+   [{"id": "Procedure___XPendInv___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.XPendInv":
+   [{"id": "Procedure___XPendInv___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Procedure.XNpsOk.sol":
+   [{"id": "Procedure___XNpsOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Procedure.XNpsOk.nps":
+   [{"id": "Procedure___XNpsOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Procedure.XNpsOk.mk":
+   [{"id": "Procedure___XNpsOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Procedure.XNpsOk":
+   [{"id": "Procedure___XNpsOk___mk",
+     "data": null,
+     "address":
+     "/Invariants-a-derivation-carries/What-is-not-pre-resolved-is-normalised/"}],
+   "Procedure.XNarrowStep.mk":
+   [{"id": "Procedure___XNarrowStep___mk",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XNarrowStep":
+   [{"id": "Procedure___XNarrowStep___mk",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.relate":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.narrowing":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.discard":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.context₂":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.context₁":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep.constrain":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XMainStep":
+   [{"id": "Procedure___XMainStep___narrowing",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XLinked":
+   [{"id": "Procedure___XLinked",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XLevelsOk":
+   [{"id": "Procedure___XLevelsOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Positional-conditions/"}],
+   "Procedure.XItemOk":
+   [{"id": "Procedure___XItemOk",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Procedure.XItem.solSo":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.solFo":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.pub":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.par":
+   [{"id": "Procedure___XItem___par",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.norm":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.neq":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.know":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.intro":
+   [{"id": "Procedure___XItem___intro",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.eqn":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.eq":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.dedVar":
+   [{"id": "Procedure___XItem___dedVar",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.ded":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.bound":
+   [{"id": "Procedure___XItem___bound",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XItem.StratOk":
+   [{"id": "Procedure___XItem___StratOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/prop___inv_strat/"}],
+   "Procedure.XItem.RecipesOk":
+   [{"id": "Procedure___XItem___RecipesOk",
+     "data": null,
+     "address": "/Invariants-a-derivation-carries/Well-formedness/"}],
+   "Procedure.XItem":
+   [{"id": "Procedure___XItem___pub",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Items-and-systems/"}],
+   "Procedure.XFact":
+   [{"id": "Procedure___XFact",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XEqv.trans":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv.symm":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv.step":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv.refl":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv.app":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XEqv":
+   [{"id": "Procedure___XEqv___step",
+     "data": null,
+     "address":
+     "/Solutions-of-an-extended-system/Congruence-the-equations-generate/"}],
+   "Procedure.XDiscardStep.mk":
+   [{"id": "Procedure___XDiscardStep___mk",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDiscardStep":
+   [{"id": "Procedure___XDiscardStep___mk",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDiscardStar.tail":
+   [{"id": "Procedure___XDiscardStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDiscardStar.refl":
+   [{"id": "Procedure___XDiscardStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDiscardStar":
+   [{"id": "Procedure___XDiscardStar___refl",
+     "data": null,
+     "address":
+     "/Transformation-rules/Priority-order___-and-standard-derivations/"}],
+   "Procedure.XDed.fact":
+   [{"id": "Procedure___XDed___fact",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XDed.app":
+   [{"id": "Procedure___XDed___fact",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XDed":
+   [{"id": "Procedure___XDed___fact",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.XContext₂Step.mk":
+   [{"id": "Procedure___XContext___Step___mk-next",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XContext₂Step":
+   [{"id": "Procedure___XContext___Step___mk-next",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XContext₁Step.mk":
+   [{"id": "Procedure___XContext___Step___mk",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.XContext₁Step":
+   [{"id": "Procedure___XContext___Step___mk",
+     "data": null,
+     "address": "/Transformation-rules/Main-rules/"}],
+   "Procedure.RecipeIn":
+   [{"id": "Procedure___RecipeIn",
+     "data": null,
+     "address":
+     "/Data-structure___-extended-constraint-systems/Recipes___-facts-and-deduction/"}],
+   "Procedure.RcOk":
+   [{"id": "Procedure___RcOk",
+     "data": null,
+     "address": "/Solutions-of-an-extended-system/What-an-item-asks/"}],
+   "Procedure.PreSweepSpec.unifier":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec.next":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec.mk":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec.head":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec.drop":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec.done":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec.coalRight":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec.coalLeft":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec.atApp":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.PreSweepSpec":
+   [{"id": "Procedure___PreSweepSpec___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Completeness-of-the-pending-set-sweep/"}],
+   "Procedure.NoPartner":
+   [{"id": "Procedure___NoPartner",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Selecting-the-leftmost-pending-constraint-and-its-partner/"}],
+   "Procedure.IsRightPartner":
+   [{"id": "Procedure___IsRightPartner",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Selecting-the-leftmost-pending-constraint-and-its-partner/"}],
+   "Procedure.IsLeftPartner":
+   [{"id": "Procedure___IsLeftPartner",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Selecting-the-leftmost-pending-constraint-and-its-partner/"}],
+   "Procedure.Decomp.block₁'":
+   [{"id": "Procedure___Decomp___block______",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Rewriting--Context-1--and--Discard/"}],
+   "Preliminaires.renClosure":
+   [{"id": "Preliminaires___renClosure",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Fresh-rules-issued-from-a-rule-set/"}],
+   "Preliminaires.exists_mgu":
+   [{"id": "Preliminaires___exists_mgu",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.confluent_iff_criticalPairsJoinable":
+   [{"id": "Preliminaires___confluent_iff_criticalPairsJoinable",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Preliminaires.Unifies":
+   [{"id": "Preliminaires___Unifies",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Terminating":
+   [{"id": "Preliminaires___Terminating",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Term.var":
+   [{"id": "Preliminaires___Term___var",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Term.subterms":
+   [{"id": "Preliminaires___Term___subterms",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Dag-of-a-term/"}],
+   "Preliminaires.Term.app":
+   [{"id": "Preliminaires___Term___var",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Term":
+   [{"id": "Preliminaires___Term___var",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.SubtermProperty":
+   [{"id": "Preliminaires___SubtermProperty",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.SubtermConvergent":
+   [{"id": "Preliminaires___SubtermConvergent",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Subst":
+   [{"id": "Preliminaires___Subst",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Step.rule":
+   [{"id": "Preliminaires___Step___rule",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Step.congr":
+   [{"id": "Preliminaires___Step___rule",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Step":
+   [{"id": "Preliminaires___Step___rule",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Signature.resSort":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.mk":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.cst_sort":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.cst_arity":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.cst":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.arity":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.argSort":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.Srt":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature.Op":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Signature":
+   [{"id": "Preliminaires___Signature___mk",
+     "data": null,
+     "address":
+     "/Terms___-rewriting-and-unification/Signatures___-sorts-and-symbols/"}],
+   "Preliminaires.Rules":
+   [{"id": "Preliminaires___Rules",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Rule":
+   [{"id": "Preliminaires___Rule",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Normal":
+   [{"id": "Preliminaires___Normal",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.MguClosed.of_mgu":
+   [{"id": "Preliminaires___MguClosed___of_mgu",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.MguClosed":
+   [{"id": "Preliminaires___MguClosed",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Mgu.unifies":
+   [{"id": "Preliminaires___Mgu___mk",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Mgu.mk":
+   [{"id": "Preliminaires___Mgu___mk",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Mgu.general":
+   [{"id": "Preliminaires___Mgu___mk",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Mgu":
+   [{"id": "Preliminaires___Mgu___mk",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Unification/"}],
+   "Preliminaires.Conv":
+   [{"id": "Preliminaires___Conv",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Preliminaires.Confluent":
+   [{"id": "Preliminaires___Confluent",
+     "data": null,
+     "address": "/Terms___-rewriting-and-unification/Rewriting/"}],
+   "Compute.xPendNext_pendNext":
+   [{"id": "Compute___xPendNext_pendNext",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Compute.resolvedTest":
+   [{"id": "Compute___resolvedTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/Deciding-resolvedness/"}],
+   "Compute.pendStepsAt_subset_preSteps":
+   [{"id": "Compute___pendStepsAt_subset_preSteps",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.pendStepsAt":
+   [{"id": "Compute___pendStepsAt",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.pendSat_sound":
+   [{"id": "Compute___pendSat_sound",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.pendSat_complete":
+   [{"id": "Compute___pendSat_complete",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.pendSatGo":
+   [{"id": "Compute___pendSatGo",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.pendSat":
+   [{"id": "Compute___pendSat",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.pendNext":
+   [{"id": "Compute___pendNext",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/The-pending-set-and-its-invariant/"}],
+   "Compute.mainStepsSat":
+   [{"id": "Compute___mainStepsSat",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Compute.interreducedTest":
+   [{"id": "Compute___interreducedTest",
+     "data": null,
+     "address":
+     "/Executable___-computing-the-verdicts/What-the-verdicts-ask-of-the-rewrite-system/"}],
+   "Compute.exists_small_sol_of_sol_poly":
+   [{"id": "Compute___exists_small_sol_of_sol_poly",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Compute.exists_resolved_sat_enum":
+   [{"id": "Compute___exists_resolved_sat_enum",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Three-rule-satisfiability-completeness/"}],
+   "Compute.exists_leaf_linked_of_sol":
+   [{"id": "Compute___exists_leaf_linked_of_sol",
+     "data": null,
+     "address":
+     "/Scope-and-formalisation-notes/Notes-on-specific-statements/"}],
+   "Compute.eqTest":
+   [{"id": "Compute___eqTest",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.decideSys_ne_unsat_of_satBy":
+   [{"id": "Compute___decideSys_ne_unsat_of_satBy",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.aliveTest":
+   [{"id": "Compute___aliveTest",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.XPendEnum.head":
+   [{"id": "Compute___XPendEnum___done",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.XPendEnum.drop":
+   [{"id": "Compute___XPendEnum___done",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.XPendEnum.done":
+   [{"id": "Compute___XPendEnum___done",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.XPendEnum":
+   [{"id": "Compute___XPendEnum___done",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.UnsatCache.mk":
+   [{"id": "Compute___UnsatCache___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.UnsatCache.buckets":
+   [{"id": "Compute___UnsatCache___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.UnsatCache":
+   [{"id": "Compute___UnsatCache___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.PendCovered":
+   [{"id": "Compute___PendCovered",
+     "data": null,
+     "address": "/Pending-set-pre-resolution/The-executable-sweep--pendSat/"}],
+   "Compute.FindCache.mk":
+   [{"id": "Compute___FindCache___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.FindCache.leaves":
+   [{"id": "Compute___FindCache___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.FindCache.discs":
+   [{"id": "Compute___FindCache___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}],
+   "Compute.FindCache":
+   [{"id": "Compute___FindCache___mk",
+     "data": null,
+     "address":
+     "/Pending-set-pre-resolution/Search-space-pruning___-caching___-and-target-guided-S-inclusion/"}]}}};
+/**
+ * Copyright (c) 2024 Lean FRO LLC. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Author: David Thrane Christiansen
+ */
+
+// Enable typescript
+// @ts-check
+/**
+ * @type URLSearchParams
+ */
+let params = new URLSearchParams(document.location.search);
+/**
+ * @type string[]
+ */
+let domains = params.getAll("domain");
+/**
+ * @type string | null
+ */
+let paramName = params.get("name");
+
+/**
+ * @typedef {{id: string, address: string, data: any}} Item // Metadata for one particular item. The `data` depends on the domain.
+ * @typedef {Record<string, Item[]>} DomainData // A mapping from canonical names to metadata. The array is usually a singleton.
+ * @typedef {{title: string | null, description: string | null, contents: DomainData}} Domain
+ * @typedef {Record<string, Domain>} XRef
+ */
+
+let xref = /** @type {{xref: XRef}} */ (/** @type {unknown} */ (window)).xref;
+
+/**
+ * The replacements for characters that are not valid in slugs. This mirrors the mangling table in
+ * MultiVerso.Slug.
+ * @type {Record<string, string>}
+ */
+const slugReplacements = {
+    "<": "_LT_",
+    ">": "_GT_",
+    ";": "_SEMI_",
+    "‹": "_FLQ_",
+    "›": "_FRQ_",
+    "«": "_FLQQ_",
+    "»": "_FLQQ_",
+    "⟨": "_LANGLE_",
+    "⟩": "_RANGLE_",
+    "(": "_LPAR_",
+    ")": "_RPAR_",
+    "[": "_LSQ_",
+    "]": "_RSQ_",
+    "→": "_ARR_",
+    "↦": "_MAPSTO_",
+    "⊢": "_VDASH_",
+};
+
+/**
+ * Converts a string to a valid slug, mangling as appropriate. This mirrors the slug computation in
+ * MultiVerso.Slug, so names can be compared with links that were minted from their slugs.
+ * @param {string} s
+ * @returns {string}
+ */
+function sluggify(s) {
+    let out = "";
+    for (const c of s) {
+        if (/^[a-zA-Z0-9_-]$/.test(c)) out += c;
+        else if (c === " " || c === "\t" || c === "\r" || c === "\n") out += "-";
+        else out += slugReplacements[c] ?? "___";
+    }
+    return out;
+}
+
+if (paramName) {
+    /**
+     * @type (Item & {domain: string})[]
+     */
+    let options = [];
+    if (domains && domains.length > 0) {
+        for (const i in domains) {
+            let domain = domains[i];
+            console.log("Considering domain " + domain);
+            if (xref.hasOwnProperty(domain)) {
+                console.log("Found domain " + domain);
+                let opts = xref[domain];
+                if (opts["contents"].hasOwnProperty(paramName)) {
+                    options = opts["contents"][paramName].map((x) =>
+                        Object.assign(x, { domain: domain }),
+                    );
+                }
+            }
+        }
+    } else {
+        for (const [dom, opts] of Object.entries(xref)) {
+            if (opts["contents"].hasOwnProperty(paramName)) {
+                for (const i of opts["contents"][paramName]) {
+                    options.push(Object.assign(i, { domain: dom }));
+                }
+            }
+        }
+    }
+
+    if (options.length == 0) {
+        // Permalinks from before a bug fix that separated sections' HTML IDs from their
+        // canonical names in the section domain were mangled as slugs. If we don't find
+        // any results, we try to recover by checking equality modulo sluggification.
+        // This workaround was introduced in August 2026 and should be removed when it
+        // seems unlikely for old permalinks to be a significant problem.
+        const nameSlug = sluggify(paramName);
+        const searchDomains = domains && domains.length > 0 ? domains : Object.keys(xref);
+        for (const domain of searchDomains) {
+            if (!xref.hasOwnProperty(domain)) continue;
+            const contents = xref[domain]["contents"];
+            for (const key of Object.keys(contents)) {
+                if (sluggify(key) === nameSlug) {
+                    for (const i of contents[key]) {
+                        options.push(Object.assign(i, { domain: domain }));
+                    }
+                }
+            }
+        }
+    }
+
+    if (options.length == 0) {
+        addEventListener("DOMContentLoaded", (_event) => {
+            document.title = "Not found: '" + paramName + "'";
+            const titleElem = document.querySelector("#title");
+            if (titleElem) {
+                titleElem.innerHTML = "Not found: name '" + paramName + "'";
+            }
+            let allDomains = [];
+            for (const d in xref) {
+                allDomains.push(d);
+            }
+            if (domains.length < 1) {
+                domains = allDomains;
+            }
+            const messageElem = document.querySelector("#message");
+            if (messageElem) {
+                messageElem.innerHTML = `
+                    <p>Searched domains:</p>
+                    <ul>
+                        ${domains
+                            .map((x) => `<li><code>${x}</code>: ${xref[x]["title"]}</li>`)
+                            .join("")}
+                    </ul>
+                `;
+            }
+        });
+    } else if (options.length == 1) {
+        // Currently, our stored options look like absolute paths ('/Axiom').
+        // This makes them relative ('Axiom') so that they will be set relative to the <base> tag
+        const addr = new URL(options[0]["address"].replace(/^\//, ""), document.baseURI);
+        addr.hash = options[0]["id"];
+        window.location.replace(addr);
+    } else {
+        addEventListener("DOMContentLoaded", (_event) => {
+            document.title = "Ambiguous: '" + paramName + "'";
+            const titleElem = document.querySelector("#title");
+            if (titleElem) {
+                titleElem.innerHTML = "Ambiguous: name '" + paramName + "'";
+            }
+            const messageElem = document.querySelector("#message");
+            if (messageElem) {
+                messageElem.innerHTML = `
+                    <p>Options:</p>
+                    <ul>
+                        ${options
+                            .map(
+                                (x, _idx) =>
+                                    `<li>
+                                <p>
+                                    <a href="${x["address"] + "#" + x["id"]}">
+                                        From ${xref[x["domain"]]["title"]}
+                                    </a>
+                                </p>
+                            </li>`,
+                            )
+                            .join("\n")} +
+                    </ul>
+                `;
+            }
+        });
+    }
+} else {
+    addEventListener("DOMContentLoaded", (_event) => {
+        document.title = "No name provided";
+        const titleElem = document.querySelector("#title");
+        if (titleElem) {
+            titleElem.innerHTML = "No name provided";
+        }
+        const messageElem = document.querySelector("#message");
+        if (messageElem) {
+            messageElem.innerHTML = `
+                <p>This page expects a 'name' query parameter, along with documentation domains.</p>
+            `;
+        }
+    });
+}
+</script>
+    </head>
+  <body>
+    <header>
+      <div class="header-logo-wrapper"></div>
+      <div class="header-title-wrapper">
+        <a href="" class="header-title"><h1>
+            Cross-Reference Redirection</h1>
+          </a></div>
+      </header>
+    <label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc">
+      <div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div>
+      <nav id="toc">
+        <input type="checkbox" id="toggle-toc"><div class="first">
+          <a href="" class="toc-title"><h1>
+              Cross-Reference Redirection</h1>
+            </a><div class="split-tocs">
+            <div class="split-toc book">
+              <div class="title">
+                <label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot" checked="checked"></label><span class="">Table of Contents</span></div>
+              <table><tr class="numbered"><td class="num">1.</td><td><a href="What-the-development-contains/#Deciding-Intruder-Constraint-Systems___-Formalised--What-the-development-contains">What the development contains</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Notation/#Deciding-Intruder-Constraint-Systems___-Formalised--Notation">Notation</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="Thesis-numbers/#Deciding-Intruder-Constraint-Systems___-Formalised--Thesis-numbers">Thesis numbers</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Terms___-rewriting-and-unification/#Deciding-Intruder-Constraint-Systems___-Formalised--Terms___-rewriting-and-unification">Terms, rewriting and unification</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Questions___-satisfiability-and-S-equivalence/#Deciding-Intruder-Constraint-Systems___-Formalised--Questions___-satisfiability-and-S-equivalence">Questions: satisfiability and S-equivalence</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Data-structure___-extended-constraint-systems/#Deciding-Intruder-Constraint-Systems___-Formalised--Data-structure___-extended-constraint-systems">Data structure: extended constraint systems</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="Transformation-rules/#Deciding-Intruder-Constraint-Systems___-Formalised--Transformation-rules">Transformation rules</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Solutions-of-an-extended-system/#Deciding-Intruder-Constraint-Systems___-Formalised--Solutions-of-an-extended-system">Solutions of an extended system</a></td></tr><tr class="numbered"><td class="num">9.</td><td><a href="Invariants-a-derivation-carries/#Deciding-Intruder-Constraint-Systems___-Formalised--Invariants-a-derivation-carries">Invariants a derivation carries</a></td></tr><tr class="numbered"><td class="num">10.</td><td><a href="Results___-soundness___-completeness___-termination/#Deciding-Intruder-Constraint-Systems___-Formalised--Results___-soundness___-completeness___-termination">Results: soundness, completeness, termination</a></td></tr><tr class="numbered"><td class="num">11.</td><td><a href="Pending-set-pre-resolution/#Deciding-Intruder-Constraint-Systems___-Formalised--Pending-set-pre-resolution">Pending-set pre-resolution</a></td></tr><tr class="numbered"><td class="num">12.</td><td><a href="Executable___-computing-the-verdicts/#Deciding-Intruder-Constraint-Systems___-Formalised--Executable___-computing-the-verdicts">Executable: computing the verdicts</a></td></tr><tr class="numbered"><td class="num">13.</td><td><a href="Scope-and-formalisation-notes/#Deciding-Intruder-Constraint-Systems___-Formalised--Scope-and-formalisation-notes">Scope and formalisation notes</a></td></tr></table></div>
+            </div>
+          </div>
+        <div class="last">
+          <ul id="meta-links">
+            <li>
+              <a href="https://github.com/ma2bd/phd-thesis-security-protocols">Source Code</a></li>
+            <li>
+              <a href="https://github.com/ma2bd/phd-thesis-security-protocols/issues">Report Issues</a></li>
+            </ul>
+          </div>
+        </nav>
+      <div class="toc-resize-handle"></div>
+      <main><div class="content-wrapper">
+          <nav class="prev-next-buttons">
+            <div></div>
+            <div></div>
+            </nav>
+          <section>
+            <h1 id="title"></h1>
+            <div id="message"></div>
+            </section>
+          <nav class="prev-next-buttons">
+            <div></div>
+            <div></div>
+            </nav>
+          </div>
+        </main></div>
+    </body>
+  </html>
