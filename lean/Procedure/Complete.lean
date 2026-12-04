@@ -31,7 +31,7 @@ to state because it has one kind of variable where the thesis has three are each
 * **the separation of the kinds of variable** — no value mentions a variable the system introduces.
   This one is *false* of `ofCSystem Γ₀` as it stands, and for a reason the encoding is explicit
   about (`Procedure/Marking.lean`'s `VKind.both`): chapter 3's constraint `X ▷? x` is written with
-  one name, `XItem.ded x (fun _ => .var x)`, so `x` is both a variable of its own constraint's value
+  one name, `XItem.ded x (.var x)`, so `x` is both a variable of its own constraint's value
   and the variable that constraint introduces. Discharged in `exists_resolved_of_initial` by reading
   the initial system with the thesis' **two** names (`ofCSystemW`), which is what §4.1 gives.
 
@@ -42,14 +42,14 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section Rename
 
 /-! ## The embedding with the thesis' two names
 
 Chapter 3 writes a constraint with one name: `Item.ded x` asks the attacker to produce the value of
-the first-order variable `x`, and `ofItem` reads it as `XItem.ded x (fun _ => .var x)`, keeping `x`
+the first-order variable `x`, and `ofItem` reads it as `XItem.ded x (.var x)`, keeping `x`
 on both sides. The thesis writes it with **two**, `Xᵏ ▷? xᵏ` — a second-order variable and the
 first-order variable it deduces (`Procedure/Marking.lean`'s header says so) — and that is what
 `XPhaseOkBut.sep` needs: no value may mention a variable the system introduces.
@@ -61,26 +61,26 @@ theorem rather than a hypothesis. -/
 variable {W : ∀ τ : S.Srt, α τ → α τ}
 
 /-- Chapter 3's item read with the thesis' two names. -/
-def ofItemW (W : ∀ τ : S.Srt, α τ → α τ) : Item S α ι → List (XItem S α ι)
-  | .ded (τ := τ) x => [.ded (W τ x) (fun _ => .var x)]
+def ofItemW (W : ∀ τ : S.Srt, α τ → α τ) : Item S α Unit → List (XItem S α)
+  | .ded (τ := τ) x => [.ded (W τ x) (.var x)]
   | it => ofItem it
 
 /-- And the system. -/
-def ofCSystemW (W : ∀ τ : S.Srt, α τ → α τ) (Γ : CSystem S α ι) : XSystem S α ι :=
+def ofCSystemW (W : ∀ τ : S.Srt, α τ → α τ) (Γ : CSystem S α Unit) : XSystem S α :=
   Γ.flatMap (ofItemW W)
 
-@[simp] theorem ofCSystemW_nil : ofCSystemW W ([] : CSystem S α ι) = [] := rfl
+@[simp] theorem ofCSystemW_nil : ofCSystemW W ([] : CSystem S α Unit) = [] := rfl
 
-@[simp] theorem ofCSystemW_cons (it : Item S α ι) (Γ : CSystem S α ι) :
+@[simp] theorem ofCSystemW_cons (it : Item S α Unit) (Γ : CSystem S α Unit) :
     ofCSystemW W (it :: Γ) = ofItemW W it ++ ofCSystemW W Γ := rfl
 
-@[simp] theorem ofCSystemW_append (Γ Δ : CSystem S α ι) :
+@[simp] theorem ofCSystemW_append (Γ Δ : CSystem S α Unit) :
     ofCSystemW W (Γ ++ Δ) = ofCSystemW W Γ ++ ofCSystemW W Δ := List.flatMap_append ..
 
-@[simp] theorem ofCSystemW_singleton (it : Item S α ι) :
+@[simp] theorem ofCSystemW_singleton (it : Item S α Unit) :
     ofCSystemW W [it] = ofItemW W it := by simp [ofCSystemW]
 
-@[simp] theorem ofItemW_of_ne_ded {it : Item S α ι} (h : ∀ (τ : S.Srt) (x : α τ),
+@[simp] theorem ofItemW_of_ne_ded {it : Item S α Unit} (h : ∀ (τ : S.Srt) (x : α τ),
     it ≠ Item.ded x) : ofItemW W it = ofItem it := by
   cases it with
   | ded x => exact absurd rfl (h _ x)
@@ -93,17 +93,17 @@ second-order variable — so the two lists have the same length and agree, item 
 everything but that name. -/
 
 /-- The two readings agree pointwise on every selector but the constraint's own variable. -/
-theorem forall₂_ofItemW_agree [DecidableEq (Sigma α)] (it : Item S α ι) :
-    List.Forall₂ (fun jt kt : XItem S α ι =>
+theorem forall₂_ofItemW_agree [DecidableEq (Sigma α)] (it : Item S α Unit) :
+    List.Forall₂ (fun jt kt : XItem S α =>
         XItem.par jt = XItem.par kt ∧ XItem.solvedFo jt = none ∧ XItem.solvedSo jt = none ∧
           XItem.covered jt = XItem.covered kt ∧ XItem.ruleVars jt = XItem.ruleVars kt ∧
           XItem.valVars jt = XItem.valVars kt)
-      (ofItemW (ι := ι) W it) (ofItem (ι := ι) it) := by
+      (ofItemW W it) (ofItem it) := by
   cases it with
   | ded x =>
     refine List.Forall₂.cons ⟨rfl, rfl, rfl, ?_, rfl, ?_⟩ List.Forall₂.nil
-    · simp [XItem.covered, Val.vars]
-    · simp [XItem.valVars, Val.vars]
+    · simp [XItem.covered]
+    · simp [XItem.valVars]
   | pub w t =>
     exact List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
       (List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ List.Forall₂.nil)
@@ -111,12 +111,12 @@ theorem forall₂_ofItemW_agree [DecidableEq (Sigma α)] (it : Item S α ι) :
   | neq u v => exact List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ List.Forall₂.nil
 
 /-- A `pub` item's images are the same on both sides. -/
-@[simp] theorem par_ofItemW (it : Item S α ι) :
-    (ofItemW (ι := ι) W it).map XItem.par = (ofItem (ι := ι) it).map XItem.par := by
+@[simp] theorem par_ofItemW (it : Item S α Unit) :
+    (ofItemW W it).map XItem.par = (ofItem it).map XItem.par := by
   cases it <;> rfl
 
 /-- The `⋃`-style selectors split over an append. -/
-theorem xValVars_append [DecidableEq (Sigma α)] (A B : XSystem S α ι) :
+theorem xValVars_append [DecidableEq (Sigma α)] (A B : XSystem S α) :
     xValVars (A ++ B) = xValVars A ∪ xValVars B := by
   ext p
   simp only [xValVars, Set.mem_iUnion, Set.mem_union, exists_prop, List.mem_append]
@@ -126,7 +126,7 @@ theorem xValVars_append [DecidableEq (Sigma α)] (A B : XSystem S α ι) :
   · rintro (⟨it, hit, hp⟩ | ⟨it, hit, hp⟩)
     exacts [⟨it, Or.inl hit, hp⟩, ⟨it, Or.inr hit, hp⟩]
 
-theorem xSolVals_append (A B : XSystem S α ι) :
+theorem xSolVals_append (A B : XSystem S α) :
     xSolVals (A ++ B) = xSolVals A ∪ xSolVals B := by
   ext p
   constructor
@@ -137,24 +137,24 @@ theorem xSolVals_append (A B : XSystem S α ι) :
     exacts [⟨x, List.mem_append_left _ hx⟩, ⟨x, List.mem_append_right _ hx⟩]
 
 /-- Nor the parameters, the values, or the coverings — only the constraint's own name. -/
-@[simp] theorem xPars_ofItemW (it : Item S α ι) :
-    xPars (ofItemW (ι := ι) W it) = xPars (ofItem (ι := ι) it) := by
+@[simp] theorem xPars_ofItemW (it : Item S α Unit) :
+    xPars (ofItemW W it) = xPars (ofItem it) := by
   cases it <;> (ext p; simp [ofItemW, ofItem, xPars, XItem.par])
 
-@[simp] theorem xValVars_ofItemW [DecidableEq (Sigma α)] (it : Item S α ι) :
-    xValVars (ofItemW (ι := ι) W it) = xValVars (ofItem (ι := ι) it) := by
+@[simp] theorem xValVars_ofItemW [DecidableEq (Sigma α)] (it : Item S α Unit) :
+    xValVars (ofItemW W it) = xValVars (ofItem it) := by
   cases it <;> (ext p; simp [ofItemW, ofItem, xValVars, XItem.valVars])
 
-@[simp] theorem xCovered_ofItemW [DecidableEq (Sigma α)] (it : Item S α ι) :
-    xCovered (ofItemW (ι := ι) W it) = xCovered (ofItem (ι := ι) it) := by
+@[simp] theorem xCovered_ofItemW [DecidableEq (Sigma α)] (it : Item S α Unit) :
+    xCovered (ofItemW W it) = xCovered (ofItem it) := by
   cases it <;> (ext p; simp [ofItemW, ofItem, xCovered, XItem.covered])
 
-@[simp] theorem xSolVals_ofItemW (it : Item S α ι) :
-    xSolVals (ofItemW (ι := ι) W it) = ∅ := by
+@[simp] theorem xSolVals_ofItemW (it : Item S α Unit) :
+    xSolVals (ofItemW W it) = ∅ := by
   cases it <;> (ext p; simp [ofItemW, ofItem, xSolVals])
 
 /-- The renaming changes no parameter, so no level moves. -/
-theorem forall₂_ofItemW (Γ : CSystem S α ι) :
+theorem forall₂_ofItemW (Γ : CSystem S α Unit) :
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt) (ofCSystemW W Γ) (ofCSystem Γ) := by
   induction Γ with
   | nil => exact List.Forall₂.nil
@@ -167,31 +167,31 @@ theorem forall₂_ofItemW (Γ : CSystem S α ι) :
     | eq u v => exact List.Forall₂.cons rfl List.Forall₂.nil
     | neq u v => exact List.Forall₂.cons rfl List.Forall₂.nil
 
-theorem parLevel_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) (p : Sigma α) :
+theorem parLevel_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α Unit) (p : Sigma α) :
     parLevel (ofCSystemW W Γ) p = parLevel (ofCSystem Γ) p :=
   parLevel_forall₂ (forall₂_ofItemW Γ) p
 
-theorem xPars_ofCSystemW' (Γ : CSystem S α ι) :
+theorem xPars_ofCSystemW' (Γ : CSystem S α Unit) :
     xPars (ofCSystemW W Γ) = xPars (ofCSystem Γ) := by
   induction Γ with
   | nil => rfl
   | cons it Δ ih => rw [ofCSystemW_cons, ofCSystem_cons, xPars_append, xPars_append, ih,
       xPars_ofItemW]
 
-@[simp] theorem xPars_ofCSystemW (Γ : CSystem S α ι) : xPars (ofCSystemW W Γ) = csPars Γ := by
+@[simp] theorem xPars_ofCSystemW (Γ : CSystem S α Unit) : xPars (ofCSystemW W Γ) = csPars Γ := by
   rw [xPars_ofCSystemW', xPars_ofCSystem]
 
 /-! ### What it moves -/
 
 /-- A constraint of the renamed system asks for the variable the chapter-3 one did, under its new
 second-order name. -/
-theorem ded_ofCSystemW {Γ : CSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem ded_ofCSystemW {Γ : CSystem S α Unit} {τ : S.Srt} {X : α τ} {t : Term S α τ}
     (h : XItem.ded X t ∈ ofCSystemW W Γ) :
-    ∃ x : α τ, X = W τ x ∧ t = (fun _ => Term.var x) ∧ Item.ded x ∈ Γ := by
+    ∃ x : α τ, X = W τ x ∧ t = (Term.var x) ∧ Item.ded x ∈ Γ := by
   obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp h
   cases jt with
   | ded y =>
-    have heq : XItem.ded X t = XItem.ded (W _ y) (fun _ => (Term.var y : Term S α _)) := by
+    have heq : XItem.ded X t = XItem.ded (W _ y) (Term.var y : Term S α _) := by
       simpa [ofItemW] using hmem
     rw [XItem.ded.injEq] at heq
     obtain ⟨rfl, hX, ht⟩ := heq
@@ -202,14 +202,14 @@ theorem ded_ofCSystemW {Γ : CSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val 
   | eq u v => exact absurd hmem (by simp [ofItemW, ofItem])
   | neq u v => exact absurd hmem (by simp [ofItemW, ofItem])
 
-@[simp] theorem xValVars_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
+@[simp] theorem xValVars_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α Unit) :
     xValVars (ofCSystemW W Γ) = xValVars (ofCSystem Γ) := by
   induction Γ with
   | nil => rfl
   | cons it Δ ih => rw [ofCSystemW_cons, ofCSystem_cons, xValVars_append, xValVars_append, ih,
       xValVars_ofItemW]
 
-@[simp] theorem xCovered_ofCSystemW [DecidableEq (Sigma α)] [Nonempty ι] (Γ : CSystem S α ι) :
+@[simp] theorem xCovered_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α Unit) :
     xCovered (ofCSystemW W Γ) = csDed Γ := by
   have heq : xCovered (ofCSystemW W Γ) = xCovered (ofCSystem Γ) := by
     induction Γ with
@@ -224,18 +224,18 @@ theorem ded_ofCSystemW {Γ : CSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val 
 distinct constraints get distinct names. This is §4.1's convention on the initial system, read at
 the embedding. -/
 structure WFresh [DecidableEq (Sigma α)] (W : ∀ τ : S.Srt, α τ → α τ)
-    (Γ : CSystem S α ι) : Prop where
+    (Γ : CSystem S α Unit) : Prop where
   /-- Fresh for everything the chapter-3 system mentions. -/
   fresh : ∀ (τ : S.Srt) (x : α τ), (⟨τ, W τ x⟩ : Sigma α) ∉ xVars (ofCSystem Γ)
   /-- And injective, so distinct constraints keep distinct names. -/
   inj : ∀ (τ : S.Srt) (x y : α τ), W τ x = W τ y → x = y
 
-@[simp] theorem xDed_ofItemW (it : Item S α ι) :
-    xDed (ofItemW (ι := ι) W it) =
+@[simp] theorem xDed_ofItemW (it : Item S α Unit) :
+    xDed (ofItemW W it) =
       {p : Sigma α | ∃ q, it.dedVar = some q ∧ p = ⟨q.1, W q.1 q.2⟩} := by
   cases it <;> (ext p; simp [ofItemW, ofItem, xDed, XItem.dedVar, Item.dedVar, eq_comm])
 
-@[simp] theorem xDed_ofCSystemW (Γ : CSystem S α ι) :
+@[simp] theorem xDed_ofCSystemW (Γ : CSystem S α Unit) :
     xDed (ofCSystemW W Γ) = {p : Sigma α | ∃ q ∈ csDed Γ, p = ⟨q.1, W q.1 q.2⟩} := by
   induction Γ with
   | nil => ext p; simp [xDed, csDed]
@@ -249,15 +249,15 @@ structure WFresh [DecidableEq (Sigma α)] (W : ∀ τ : S.Srt, α τ → α τ)
     · rintro ⟨q, hq | hq, rfl⟩
       exacts [Or.inl ⟨q, hq.symm, rfl⟩, Or.inr ⟨q, hq, rfl⟩]
 
-@[simp] theorem xIntro_ofItemW (it : Item S α ι) :
-    xIntro (ofItemW (ι := ι) W it) =
+@[simp] theorem xIntro_ofItemW (it : Item S α Unit) :
+    xIntro (ofItemW W it) =
       {p : Sigma α | it.par = some p} ∪
         {p : Sigma α | ∃ q, it.dedVar = some q ∧ p = ⟨q.1, W q.1 q.2⟩} := by
   cases it <;>
     (ext p; simp [ofItemW, ofItem, xIntro, XItem.intro, XItem.bound, Item.par, Item.dedVar,
       eq_comm])
 
-theorem xIntro_ofCSystemW (Γ : CSystem S α ι) :
+theorem xIntro_ofCSystemW (Γ : CSystem S α Unit) :
     xIntro (ofCSystemW W Γ) = csPars Γ ∪ {p : Sigma α | ∃ q ∈ csDed Γ, p = ⟨q.1, W q.1 q.2⟩} := by
   induction Γ with
   | nil => ext p; simp [xIntro, csPars, csDed]
@@ -275,9 +275,9 @@ theorem xIntro_ofCSystemW (Γ : CSystem S α ι) :
 
 /-- **An item of the encoding that carries a recipe is one the names do not touch**: the two
 encodings differ only at a constraint's item, and a constraint carries no recipe. -/
-theorem mem_ofCSystem_of_mem_ofCSystemW {Γ : CSystem S α ι} {it : XItem S α ι}
+theorem mem_ofCSystem_of_mem_ofCSystemW {Γ : CSystem S α Unit} {it : XItem S α}
     (hit : it ∈ ofCSystemW W Γ)
-    (hnd : ∀ (υ : S.Srt) (Z : α υ) (t : Val S α ι υ), it ≠ XItem.ded Z t) :
+    (hnd : ∀ (υ : S.Srt) (Z : α υ) (t : Term S α υ), it ≠ XItem.ded Z t) :
     it ∈ ofCSystem Γ := by
   induction Γ with
   | nil => exact absurd hit (by simp)
@@ -294,7 +294,7 @@ theorem mem_ofCSystem_of_mem_ofCSystemW {Γ : CSystem S α ι} {it : XItem S α 
 /-- **So the encoding mentions the system's own variables and the names it gives the constraints,
 and nothing else.** This is what the freshness §4.1 asks of a name is read against, and what a
 caller choosing the test pair of `def:step_inhand` has to beat. -/
-theorem xVars_ofCSystemW_subset [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
+theorem xVars_ofCSystemW_subset [DecidableEq (Sigma α)] (Γ : CSystem S α Unit) :
     xVars (ofCSystemW W Γ) ⊆
       xVars (ofCSystem Γ) ∪ {p : Sigma α | ∃ q ∈ csDed Γ, p = ⟨q.1, W q.1 q.2⟩} := by
   rintro p ((hp | hp) | hp)
@@ -313,7 +313,7 @@ theorem xVars_ofCSystemW_subset [DecidableEq (Sigma α)] (Γ : CSystem S α ι) 
       exact hp
     · exact Or.inr hp
 
-@[simp] theorem xSolVals_ofCSystemW (Γ : CSystem S α ι) : xSolVals (ofCSystemW W Γ) = ∅ := by
+@[simp] theorem xSolVals_ofCSystemW (Γ : CSystem S α Unit) : xSolVals (ofCSystemW W Γ) = ∅ := by
   ext q
   simp only [Set.mem_empty_iff_false, iff_false]
   rintro ⟨x, hx⟩
@@ -321,7 +321,7 @@ theorem xVars_ofCSystemW_subset [DecidableEq (Sigma α)] (Γ : CSystem S α ι) 
   cases it <;> exact absurd hmem (by simp [ofItemW, ofItem])
 
 /-- **It resolves nothing.** -/
-theorem xValsOk_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
+theorem xValsOk_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α Unit) :
     XValsOk (ofCSystemW W Γ) := by
   intro it hit p hp hc
   obtain ⟨jt, hjt, hs⟩ := List.mem_map.mp hc
@@ -336,7 +336,7 @@ theorem xValsOk_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
     simp [XItem.solvedFo] at hs
 
 /-- **And carries no equation.** -/
-theorem noEqn_ofCSystemW (Γ : CSystem S α ι) (Zs : List (Sigma α)) (τ : S.Srt)
+theorem noEqn_ofCSystemW (Γ : CSystem S α Unit) (Zs : List (Sigma α)) (τ : S.Srt)
     (M N : Term S α τ) : XItem.eqn Zs M N ∉ ofCSystemW W Γ := by
   intro h
   obtain ⟨it, -, hmem⟩ := List.mem_flatMap.mp h
@@ -344,22 +344,22 @@ theorem noEqn_ofCSystemW (Γ : CSystem S α ι) (Zs : List (Sigma α)) (τ : S.S
 
 /-- **A rule of the encoding with the fresh names comes from a `pub` item**, as at the plain
 encoding: the two differ only at the constraints. -/
-theorem mem_ofCSystemW_know {Γ : CSystem S α ι} {τ : S.Srt} {w : α τ} {t : Val S α ι τ}
-    (h : XItem.know (Term.var w) t ∈ ofCSystemW W Γ) : Item.pub w t ∈ Γ := by
+theorem mem_ofCSystemW_know {Γ : CSystem S α Unit} {τ : S.Srt} {w : α τ} {t : Term S α τ}
+    (h : XItem.know (Term.var w) t ∈ ofCSystemW W Γ) : Item.pub w (fun _ => t) ∈ Γ := by
   obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
   cases it with
   | pub w' t' =>
-    have heq' : XItem.know (Term.var w) t = XItem.know (Term.var w') t' := by
+    have heq' : XItem.know (Term.var w) t = XItem.know (Term.var w') (t' ()) := by
       simpa [ofItemW, ofItem] using heq
     injection heq' with h1 h2 h3
     subst h1
     obtain rfl : w = w' := by simpa using eq_of_heq h2
-    obtain rfl : t = t' := eq_of_heq h3
-    exact hit
+    have ht : (fun _ : Unit => t) = t' := funext fun () => eq_of_heq h3
+    exact ht ▸ hit
   | _ => exact absurd heq (by simp [ofItemW, ofItem])
 
 /-- **And its rules are a frame**: each one's recipe is the parameter beside it. -/
-theorem xIsFrame_ofCSystemW (Γ : CSystem S α ι) : XIsFrame (ofCSystemW W Γ) := by
+theorem xIsFrame_ofCSystemW (Γ : CSystem S α Unit) : XIsFrame (ofCSystemW W Γ) := by
   intro τ M t h
   obtain ⟨it, -, hmem⟩ := List.mem_flatMap.mp h
   cases it with
@@ -373,7 +373,7 @@ theorem xIsFrame_ofCSystemW (Γ : CSystem S α ι) : XIsFrame (ofCSystemW W Γ) 
   | _ => exact absurd hmem (by simp [ofItemW, ofItem])
 
 /-- **And its equations are totally stratified**, there being none. -/
-theorem xTotStratEqns_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
+theorem xTotStratEqns_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α Unit) :
     XTotStratEqns (ofCSystemW W Γ) := by
   intro it hit
   obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
@@ -387,41 +387,42 @@ theorem xTotStratEqns_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι)
     trivial
 
 /-- **A value's variable is a constraint's**, which is chapter 3's well-formedness. -/
-theorem xValVars_subset_csDed [DecidableEq (Sigma α)] {Γ : CSystem S α ι} (hwf : SysWF Γ) :
+theorem xValVars_subset_csDed [DecidableEq (Sigma α)] {Γ : CSystem S α Unit} (hwf : SysWF Γ) :
     xValVars (ofCSystem Γ) ⊆ csDed Γ := by
   intro p hp
   obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
   obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp hit
   cases jt with
   | ded x =>
-    obtain rfl : it = XItem.ded x (fun _ => (Term.var x : Term S α _)) := by
+    obtain rfl : it = XItem.ded x (Term.var x : Term S α _) := by
       simpa [ofItem] using hmem
-    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp'
-    simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi
-    rw [hi]
+    simp only [XItem.valVars, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp'
+    rw [hp']
     exact List.mem_map.mpr ⟨Item.ded x, hjt, rfl⟩
   | pub w t =>
     simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
     rcases hmem with rfl | rfl
     · exact absurd hp' (by simp [XItem.valVars])
-    · exact hwf.varSet_subset _ hjt (by simpa [XItem.valVars, Item.varSet] using hp')
+    · exact hwf.varSet_subset _ hjt (Set.mem_iUnion.mpr ⟨(), hp'⟩)
   | eq u v =>
-    obtain rfl : it = XItem.eq u v := by simpa [ofItem] using hmem
-    exact hwf.varSet_subset _ hjt (by simpa [XItem.valVars, Item.varSet] using hp')
+    obtain rfl : it = XItem.eq (u ()) (v ()) := by simpa [ofItem] using hmem
+    exact hwf.varSet_subset _ hjt
+      (hp'.imp (fun h => Set.mem_iUnion.mpr ⟨(), h⟩) (fun h => Set.mem_iUnion.mpr ⟨(), h⟩))
   | neq u v =>
-    obtain rfl : it = XItem.neq u v := by simpa [ofItem] using hmem
-    exact hwf.varSet_subset _ hjt (by simpa [XItem.valVars, Item.varSet] using hp')
+    obtain rfl : it = XItem.neq (u ()) (v ()) := by simpa [ofItem] using hmem
+    exact hwf.varSet_subset _ hjt
+      (hp'.imp (fun h => Set.mem_iUnion.mpr ⟨(), h⟩) (fun h => Set.mem_iUnion.mpr ⟨(), h⟩))
 
 /-- **It leaves nothing not pre-resolved**, each constraint asking for the variable it covers. -/
-theorem xNpsOk_ofCSystemW (Γ : CSystem S α ι) : XNpsOk (ofCSystemW W Γ) := by
+theorem xNpsOk_ofCSystemW (Γ : CSystem S α Unit) : XNpsOk (ofCSystemW W Γ) := by
   refine ⟨?_, ?_⟩
-  · intro p hp i
+  · intro p hp
     rcases hp with ⟨X, hmem, hvar⟩ | ⟨X, Y, hX, hY, hne⟩
     · obtain ⟨x, -, ht, -⟩ := ded_ofCSystemW hmem
       exact absurd ht (hvar x)
     · obtain ⟨x, rfl, hx, -⟩ := ded_ofCSystemW hX
       obtain ⟨y, rfl, hy, -⟩ := ded_ofCSystemW hY
-      have h3 : (Term.var x : Term S α p.1) = Term.var y := congrFun (hx.symm.trans hy) i
+      have h3 : (Term.var x : Term S α p.1) = Term.var y := hx.symm.trans hy
       rw [Term.var.injEq] at h3
       exact absurd (congrArg (W p.1) h3) hne
   · rw [xSolVals_ofCSystemW]
@@ -430,15 +431,15 @@ theorem xNpsOk_ofCSystemW (Γ : CSystem S α ι) : XNpsOk (ofCSystemW W Γ) := b
 variable [DecidableEq (Sigma α)]
 
 /-- A constraint of the renamed system covers the variable it asks for, under its new name. -/
-theorem xCovers_ofCSystemW [Nonempty ι] {Γ : CSystem S α ι} {x : Sigma α} (hx : x ∈ csDed Γ) :
+theorem xCovers_ofCSystemW {Γ : CSystem S α Unit} {x : Sigma α} (hx : x ∈ csDed Γ) :
     XCovers (ofCSystemW W Γ) (⟨x.1, W x.1 x.2⟩ : Sigma α) x := by
   obtain ⟨it, hit, hd⟩ := List.mem_map.mp hx
   cases it with
   | ded y =>
     obtain rfl : (⟨_, y⟩ : Sigma α) = x := by simpa [Item.dedVar] using hd
-    refine ⟨XItem.ded (W _ y) (fun _ => Term.var y),
+    refine ⟨XItem.ded (W _ y) (Term.var y),
       List.mem_flatMap.mpr ⟨_, hit, by simp [ofItemW]⟩, rfl, ?_⟩
-    exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩
+    simp [XItem.covered]
   | pub w t => exact absurd hd (by simp [Item.dedVar])
   | eq u v => exact absurd hd (by simp [Item.dedVar])
   | neq u v => exact absurd hd (by simp [Item.dedVar])
@@ -448,7 +449,7 @@ theorem xCovers_ofCSystemW [Nonempty ι] {Γ : CSystem S α ι} {x : Sigma α} (
 /-- **And so the two names separate the kinds**: no value mentions a variable the renamed system
 introduces. A value's variable is a constraint's — chapter 3's own name, which the renaming has
 moved out of the way — and a parameter is no constraint's (`SysWF.csDed_not_csPars`). -/
-theorem sep_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ) :
+theorem sep_ofCSystemW {Γ : CSystem S α Unit} (hW : WFresh W Γ) (hwf : SysWF Γ) :
     ∀ p ∈ xValVars (ofCSystemW W Γ), p ∉ xIntro (ofCSystemW W Γ) := by
   intro p hp hc
   rw [xValVars_ofCSystemW] at hp
@@ -460,42 +461,44 @@ theorem sep_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ
 
 /-- **The renamed system is well formed**: the only thing the renaming changes is which variable a
 constraint introduces, and the new one is fresh. -/
-theorem xSysWF_append_ofItemW [Kinds S] {Γ : XSystem S α ι} {it : Item S α ι} (h : XSysWF Γ)
+theorem xSysWF_append_ofItemW [Kinds S] {Γ : XSystem S α} {it : Item S α Unit} (h : XSysWF Γ)
     (hbp : ∀ p, it.par = some p → p ∉ xIntro Γ)
     (hbd : ∀ q, it.dedVar = some q → (⟨q.1, W q.1 q.2⟩ : Sigma α) ∉ xIntro Γ)
     (hv : Item.varSet it ⊆ xCovered Γ) : XSysWF (Γ ++ ofItemW W it) := by
   cases it with
   | pub w t =>
-    have h₁ : XSysWF (Γ ++ [(XItem.pub w : XItem S α ι)]) :=
+    have h₁ : XSysWF (Γ ++ [(XItem.pub w : XItem S α)]) :=
       .snoc h (fun p hp => hbp p (by simpa [Item.par, eq_comm] using hp))
         (by simp [XItem.ruleVars]) trivial
     have hgoal : Γ ++ ofItemW W (Item.pub w t) =
-        (Γ ++ [(XItem.pub w : XItem S α ι)]) ++ [XItem.know (Term.var w) t] := by
+        (Γ ++ [(XItem.pub w : XItem S α)]) ++ [XItem.know (Term.var w) (t ())] := by
       simp [ofItemW, ofItem]
     rw [hgoal]
     refine .snoc h₁ (by simp [XItem.intro, XItem.bound]) ?_ ⟨pubTerm_var _, ?_⟩
     · rw [xCovered_append]
-      exact (hv.trans Set.subset_union_left : Item.varSet (Item.pub w t) ⊆ _)
+      exact fun p hp => Or.inl (hv (Set.mem_iUnion.mpr ⟨(), hp⟩))
     · simp only [Term.varFinset_var, Finset.coe_singleton, Set.singleton_subset_iff]
       exact Or.inl (by simp)
   | ded x =>
     have hgoal : Γ ++ ofItemW W (Item.ded x) =
-        Γ ++ [XItem.ded (W _ x) (fun _ => (Term.var x : Term S α _))] := rfl
+        Γ ++ [XItem.ded (W _ x) (Term.var x : Term S α _)] := rfl
     rw [hgoal]
     refine .snoc h (fun p hp => ?_) (by simp [XItem.ruleVars]) trivial
     obtain rfl : (⟨_, W _ x⟩ : Sigma α) = p := by
       simpa [XItem.intro, XItem.bound, eq_comm] using hp
     exact hbd ⟨_, x⟩ rfl
   | eq u v =>
-    have hgoal : Γ ++ ofItemW W (Item.eq u v) = Γ ++ [XItem.eq u v] := by simp [ofItemW, ofItem]
+    have hgoal : Γ ++ ofItemW W (Item.eq u v) = Γ ++ [XItem.eq (u ()) (v ())] := by
+      simp [ofItemW, ofItem]
     rw [hgoal]
     exact .snoc h (by simp [XItem.intro, XItem.bound]) (by simp [XItem.ruleVars]) trivial
   | neq u v =>
-    have hgoal : Γ ++ ofItemW W (Item.neq u v) = Γ ++ [XItem.neq u v] := by simp [ofItemW, ofItem]
+    have hgoal : Γ ++ ofItemW W (Item.neq u v) = Γ ++ [XItem.neq (u ()) (v ())] := by
+      simp [ofItemW, ofItem]
     rw [hgoal]
     exact .snoc h (by simp [XItem.intro, XItem.bound]) (by simp [XItem.ruleVars]) trivial
 
-theorem xSysWF_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : WFresh W Γ)
+theorem xSysWF_ofCSystemW [Kinds S] {Γ : CSystem S α Unit} (hW : WFresh W Γ)
     (h : SysWF Γ) :
     XSysWF (ofCSystemW W Γ) := by
   induction Γ using List.reverseRecOn with
@@ -532,7 +535,7 @@ theorem xSysWF_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : W
 /-- **And stratified**, `prop:inv_strat`'s base case: a published value's variables are asked for by
 constraints standing *before* the item that publishes them, so their arity is below the parameter's
 level. -/
-theorem xStrat_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : WFresh W Γ)
+theorem xStrat_ofCSystemW [Kinds S] {Γ : CSystem S α Unit} (hW : WFresh W Γ)
     (h : SysWF Γ) :
     XStrat (ofCSystemW W Γ) := by
   induction Γ using List.reverseRecOn with
@@ -560,12 +563,12 @@ theorem xStrat_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : W
           exact hy.symm
         rw [xPars_append]
         exact Or.inr (by simp [xPars, ofItemW, ofItem, XItem.par])
-      · have hxd : x ∈ csDed Δ := hv (by simpa [XItem.ruleVars, Item.varSet] using hx)
+      · have hxd : x ∈ csDed Δ := hv (Set.mem_iUnion.mpr ⟨(), hx⟩)
         refine ⟨⟨x.1, W x.1 x.2⟩,
           (xCovers_ofCSystemW hxd).mono (List.subset_append_left ..), Or.inr ?_⟩
         rw [maxpar_var, show ofItemW W (Item.pub w t) =
-          (XItem.pub w : XItem S α ι) :: [XItem.know (Term.var w) t] from rfl]
-        refine dedLevel_lt_parLevel_of_mem (Γ₂ := [XItem.know (Term.var w) t]) hnotw ?_
+          (XItem.pub w : XItem S α) :: [XItem.know (Term.var w) (t ())] from rfl]
+        refine dedLevel_lt_parLevel_of_mem (Γ₂ := [XItem.know (Term.var w) (t ())]) hnotw ?_
         rw [xDed_ofCSystemW]
         exact ⟨x, hxd, rfl⟩
     | _ =>
@@ -574,7 +577,7 @@ theorem xStrat_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : W
       trivial
 
 /-- **Its environment rules are its parameters**, which are totally stratified by themselves. -/
-theorem xTotStratSys_ofCSystemW [Kinds S] {Γ : CSystem S α ι}
+theorem xTotStratSys_ofCSystemW [Kinds S] {Γ : CSystem S α Unit}
     (hwf : XSysWF (ofCSystemW W Γ)) :
     XTotStratSys (ofCSystemW W Γ) := by
   intro it hit
@@ -602,16 +605,16 @@ prefix publishes are the same. -/
 section RenameSol
 
 variable {W : ∀ τ : S.Srt, α τ → α τ} {E R : Rules S α} {rc rc' : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {lv : Subst S α α}
 
 /-- The facts a system offers do not depend on the second-order names of its constraints: an
 initial system's rules are its `pub` items, and their recipes are the parameters themselves. -/
-theorem xFacts_ofCSystemW (Γ : CSystem S α ι) (rc rc' : Subst S α α)
+theorem xFacts_ofCSystemW (Γ : CSystem S α Unit) (rc rc' : Subst S α α)
     (hrc : ∀ p ∈ csPars Γ, rc p.1 p.2 = Term.var p.2)
     (hrc' : ∀ p ∈ csPars Γ, rc' p.1 p.2 = Term.var p.2)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    (lv : Subst S α α) :
     xFacts rc' lv (ofCSystemW W Γ) = xFacts rc lv (ofCSystem Γ) := by
-  have hmap : ∀ Δ : CSystem S α ι, (∀ p ∈ csPars Δ, rc p.1 p.2 = Term.var p.2) →
+  have hmap : ∀ Δ : CSystem S α Unit, (∀ p ∈ csPars Δ, rc p.1 p.2 = Term.var p.2) →
       (∀ p ∈ csPars Δ, rc' p.1 p.2 = Term.var p.2) →
       (ofCSystemW W Δ).map (XItem.fact rc' lv) = (ofCSystem Δ).map (XItem.fact rc lv) := by
     intro Δ
@@ -664,8 +667,8 @@ theorem rcW_of_not_mem_range {rc : Subst S α α} {τ : S.Srt} {y : α τ}
 /-- **A run over one item's images travels to the two names**: the only thing it reads differently
 is the recipe of the constraint, and that is the one place the re-indexed assignment is made to
 agree. -/
-theorem xRunsFrom_ofItemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ Γ : CSystem S α ι}
-    {it : Item S α ι}
+theorem xRunsFrom_ofItemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ Γ : CSystem S α Unit}
+    {it : Item S α Unit}
     (hrc : ∀ (τ : S.Srt) (x : α τ), rc' τ (W τ x) = rc τ x)
     (hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2)
     (hpar' : ∀ p ∈ csPars Γ₀, rc' p.1 p.2 = Term.var p.2)
@@ -685,11 +688,11 @@ theorem xRunsFrom_ofItemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ Γ : CSystem
   | neq u v => exact ⟨hok.1, trivial⟩
 
 /-- **And so does the run.** -/
-theorem xRunsFrom_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ : CSystem S α ι}
+theorem xRunsFrom_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ : CSystem S α Unit}
     (hrc : ∀ (τ : S.Srt) (x : α τ), rc' τ (W τ x) = rc τ x)
     (hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2)
     (hpar' : ∀ p ∈ csPars Γ₀, rc' p.1 p.2 = Term.var p.2) :
-    ∀ {Γ Δ : CSystem S α ι},
+    ∀ {Γ Δ : CSystem S α Unit},
       XRunsFrom E R false rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofCSystem Δ) →
       XRunsFrom E R false rc' lv (ofCSystemW W Γ₀) (ofCSystemW W Γ) (ofCSystemW W Δ)
   | _, [], _ => trivial
@@ -702,7 +705,7 @@ theorem xRunsFrom_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ : CSystem
     rwa [ofCSystemW_append, ofCSystemW_singleton] at h2
 
 /-- **The solution, at the two names.** -/
-theorem xSatBy_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ : CSystem S α ι}
+theorem xSatBy_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ : CSystem S α Unit}
     (hrc : ∀ (τ : S.Srt) (x : α τ), rc' τ (W τ x) = rc τ x)
     (hpar : ∀ p ∈ csPars Γ, rc p.1 p.2 = Term.var p.2)
     (hpar' : ∀ p ∈ csPars Γ, rc' p.1 p.2 = Term.var p.2)
@@ -714,8 +717,8 @@ theorem xSatBy_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ : CSystem S α 
 
 /-- **The frame does not see the constraints' names either**, `xFrame` reading only the published
 values — so the two encodings evaluate a recipe the same way. -/
-theorem xFrame_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+theorem xFrame_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α Unit)
+    (lv : Subst S α α) :
     xFrame (ofCSystemW W Γ) lv = xFrame (ofCSystem Γ) lv := by
   induction Γ with
   | nil => rfl
@@ -723,26 +726,27 @@ theorem xFrame_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι)
     rw [ofCSystemW_cons, ofCSystem_cons]
     cases it with
     | @ded τ x =>
-      change xFrame (XItem.ded (W τ x) (fun _ => Term.var x) :: ofCSystemW W Δ) lv
-        = xFrame (XItem.ded x (fun _ => Term.var x) :: ofCSystem Δ) lv
+      change xFrame (XItem.ded (W τ x) (Term.var x) :: ofCSystemW W Δ) lv
+        = xFrame (XItem.ded x (Term.var x) :: ofCSystem Δ) lv
       rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih]
     | pub w t =>
-      have h1 : xFrame (ofItemW W (Item.pub w t) ++ ofCSystemW W Δ) lv
-          = updSubst (xFrame (ofCSystemW W Δ) lv) w (Val.isubst lv t) := by
-        change xFrame (XItem.pub w :: XItem.know (Term.var w) t :: ofCSystemW W Δ) lv = _
-        rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_know_var]
-      have h2 : xFrame (ofItem (Item.pub w t) ++ ofCSystem Δ) lv
-          = updSubst (xFrame (ofCSystem Δ) lv) w (Val.isubst lv t) := by
-        change xFrame (XItem.pub w :: XItem.know (Term.var w) t :: ofCSystem Δ) lv = _
-        rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_know_var]
-      rw [h1, h2, ih]
+      change xFrame (XItem.pub w :: XItem.know (Term.var w) (t ()) :: ofCSystemW W Δ) lv
+        = xFrame (XItem.pub w :: XItem.know (Term.var w) (t ()) :: ofCSystem Δ) lv
+      rw [xFrame_cons_of_frameVar_none (it := XItem.pub w) rfl,
+        xFrame_cons_of_frameVar_none (it := XItem.pub w) rfl]
+      funext υ y
+      by_cases h : (⟨υ, y⟩ : Sigma α) = ⟨_, w⟩
+      · obtain ⟨rfl, hy⟩ := Sigma.mk.injEq .. ▸ h
+        obtain rfl : y = w := eq_of_heq hy
+        rw [xFrame_cons_know_var_self, xFrame_cons_know_var_self]
+      · rw [xFrame_cons_know_var_of_ne _ _ _ _ h, xFrame_cons_know_var_of_ne _ _ _ _ h, ih]
     | eq u v =>
-      change xFrame (XItem.eq u v :: ofCSystemW W Δ) lv
-        = xFrame (XItem.eq u v :: ofCSystem Δ) lv
+      change xFrame (XItem.eq (u ()) (v ()) :: ofCSystemW W Δ) lv
+        = xFrame (XItem.eq (u ()) (v ()) :: ofCSystem Δ) lv
       rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih]
     | neq u v =>
-      change xFrame (XItem.neq u v :: ofCSystemW W Δ) lv
-        = xFrame (XItem.neq u v :: ofCSystem Δ) lv
+      change xFrame (XItem.neq (u ()) (v ()) :: ofCSystemW W Δ) lv
+        = xFrame (XItem.neq (u ()) (v ()) :: ofCSystem Δ) lv
       rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih]
 
 /-! ### And back, which is what §4.6's criterion needs
@@ -757,8 +761,8 @@ other, so the solution read back is `rc' ∘ W` where the constraints are.
 
 /-- **A run over one item's images travels back.** -/
 theorem xRunsFrom_ofItemW' [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
-    {Γ₀ Γ : CSystem S α ι} {it : Item S α ι}
-    (hrc : ∀ (τ : S.Srt) (x : α τ), it = (Item.ded x : Item S α ι) → rc' τ (W τ x) = rc τ x)
+    {Γ₀ Γ : CSystem S α Unit} {it : Item S α Unit}
+    (hrc : ∀ (τ : S.Srt) (x : α τ), it = (Item.ded x : Item S α Unit) → rc' τ (W τ x) = rc τ x)
     (hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2)
     (hpar' : ∀ p ∈ csPars Γ₀, rc' p.1 p.2 = Term.var p.2)
     (hok : XRunsFrom E R weak rc' lv (ofCSystemW W Γ₀) (ofCSystemW W Γ) (ofItemW W it)) :
@@ -778,10 +782,10 @@ theorem xRunsFrom_ofItemW' [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
 
 /-- **And so does the run.** -/
 theorem xRunsFrom_ofCSystemW' [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
-    {Γ₀ : CSystem S α ι}
+    {Γ₀ : CSystem S α Unit}
     (hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2)
     (hpar' : ∀ p ∈ csPars Γ₀, rc' p.1 p.2 = Term.var p.2) :
-    ∀ {Γ Δ : CSystem S α ι},
+    ∀ {Γ Δ : CSystem S α Unit},
       (∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Δ → rc' τ (W τ x) = rc τ x) →
       XRunsFrom E R weak rc' lv (ofCSystemW W Γ₀) (ofCSystemW W Γ) (ofCSystemW W Δ) →
       XRunsFrom E R weak rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofCSystem Δ)
@@ -801,7 +805,7 @@ theorem xRunsFrom_ofCSystemW' [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
 
 /-- **The solution, read back at the constraints' own names.** -/
 theorem xSatBy_ofCSystem_of_W [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
-    {Γ : CSystem S α ι}
+    {Γ : CSystem S α Unit}
     (hrc : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ → rc' τ (W τ x) = rc τ x)
     (hpar : ∀ p ∈ csPars Γ, rc p.1 p.2 = Term.var p.2)
     (hpar' : ∀ p ∈ csPars Γ, rc' p.1 p.2 = Term.var p.2)
@@ -815,7 +819,7 @@ theorem xSatBy_ofCSystem_of_W [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
 criterion's backward half runs from: its rules are the frame's, computed in itself, and it has no
 equation. Both halves come from the plain encoding's (`xReach_ofCSystem`), the facts and the frame
 of the two being the same (`xFacts_ofCSystemW`, `xFrame_ofCSystemW`). -/
-theorem xReach_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ₀ : CSystem S α ι}
+theorem xReach_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ : CSystem S α Unit}
     (hwf : SysWF Γ₀) : XReach E R (ofCSystemW W Γ₀) (ofCSystemW W Γ₀) where
   phiOk := by
     intro rc lv hrc hsat
@@ -833,18 +837,18 @@ theorem xReach_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ�
       cases it with
       | know M t =>
         obtain ⟨w, rfl⟩ := xIsFrame_ofCSystemW Γ₀ _ M t hit
-        have hf : some (⟨_, ((Term.var w).subst rc, Val.isubst lv t)⟩ : XFact S α ι) = some F :=
+        have hf : some (⟨_, ((Term.var w).subst rc, t.subst lv)⟩ : XFact S α) = some F :=
           hfact
         cases Option.some.inj hf
-        have hpub : Item.pub w t ∈ Γ₀ := mem_ofCSystemW_know hit
+        have hpub : Item.pub w (fun _ => t) ∈ Γ₀ := mem_ofCSystemW_know hit
         have hparW : (⟨_, w⟩ : Sigma α) ∈ xPars (ofCSystemW W Γ₀) := by
           rw [xPars_ofCSystemW]
-          exact mem_csPars_iff.mpr ⟨t, hpub⟩
+          exact mem_csPars_iff.mpr ⟨fun _ => t, hpub⟩
         have hit' : XItem.know (Term.var w) t ∈ ofCSystem Γ₀ :=
-          List.mem_flatMap.mpr ⟨Item.pub w t, hpub, by simp [ofItem]⟩
-        rw [Term.subst_var, hrc _ hparW, xEval, xFrame_ofCSystemW, dsubst_var,
+          List.mem_flatMap.mpr ⟨Item.pub w (fun _ => t), hpub, by simp [ofItem]⟩
+        rw [Term.subst_var, hrc _ hparW, xEval, xFrame_ofCSystemW, Term.subst_var,
           xFrame_know (xFrameFun_ofCSystem hwf) hit']
-        exact Val.Eqv.refl _
+        exact Relation.EqvGen.refl _
       | _ => exact absurd hfact (by simp [XItem.fact])
     · obtain ⟨it, hit, heq⟩ := List.mem_map.mp hmem
       cases it with
@@ -853,7 +857,7 @@ theorem xReach_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ�
   sound := fun _ _ _ hsat => hsat
 
 /-- **And it is the identity on the parameters**, the new names being fresh. -/
-theorem rcOk_rcW [DecidableEq (Sigma α)] {Γ : CSystem S α ι} (hW : WFresh W Γ)
+theorem rcOk_rcW [DecidableEq (Sigma α)] {Γ : CSystem S α Unit} (hW : WFresh W Γ)
     (rc : Subst S α α) : RcOk (rcW W rc) (ofCSystemW W Γ) := by
   intro p hp
   rw [xPars_ofCSystemW] at hp
@@ -868,20 +872,20 @@ theorem rcOk_rcW [DecidableEq (Sigma α)] {Γ : CSystem S α ι} (hW : WFresh W 
 
 section RenameInv
 
-variable {W : ∀ τ : S.Srt, α τ → α τ} [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
-  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {W : ∀ τ : S.Srt, α τ → α τ} [Kinds S] [DecidableEq (Sigma α)]
+  {E R : Rules S α} {rc : Subst S α α} {lv : Subst S α α}
 
 /-- **The renamed system is pre-resolved.** Every constraint asks for a variable, and two
 constraints asking for the *same* variable would carry the same second-order name — the renaming
 being injective — which a well-formed system forbids. -/
-theorem xPreResolved_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ) :
+theorem xPreResolved_ofCSystemW {Γ : CSystem S α Unit} (hW : WFresh W Γ) (hwf : SysWF Γ) :
     XPreResolved (ofCSystemW W Γ) := by
   have hwfX : XSysWF (ofCSystemW W Γ) := xSysWF_ofCSystemW hW hwf
   refine ⟨fun it hit => ?_, fun Γ₁ Γ₂ Γ₃ it it' hdec => Set.disjoint_left.mpr fun p hp hp' => ?_⟩
   · obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
     cases jt with
     | ded x =>
-      obtain rfl : it = XItem.ded (W _ x) (fun _ => (Term.var x : Term S α _)) := by
+      obtain rfl : it = XItem.ded (W _ x) (Term.var x : Term S α _) := by
         simpa [ofItemW] using hmem
       exact ⟨x, rfl⟩
     | pub w t =>
@@ -900,13 +904,13 @@ theorem xPreResolved_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf :
       (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
   obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp hit
   obtain ⟨jt', hjt', hmem'⟩ := List.mem_flatMap.mp hit'
-  have hded : ∀ {kt : Item S α ι} {ut : XItem S α ι}, ut ∈ ofItemW (ι := ι) W kt →
+  have hded : ∀ {kt : Item S α Unit} {ut : XItem S α}, ut ∈ ofItemW W kt →
       (XItem.covered ut).Nonempty → ∃ (ν : S.Srt) (x : α ν), kt = Item.ded x ∧
-        ut = XItem.ded (W ν x) (fun _ => (Term.var x : Term S α ν)) := by
+        ut = XItem.ded (W ν x) (Term.var x : Term S α ν) := by
     intro kt ut hu ⟨q, hq⟩
     cases kt with
     | ded x =>
-      obtain rfl : ut = XItem.ded (W _ x) (fun _ => (Term.var x : Term S α _)) := by
+      obtain rfl : ut = XItem.ded (W _ x) (Term.var x : Term S α _) := by
         simpa [ofItemW] using hu
       exact ⟨_, x, rfl, rfl⟩
     | pub w t =>
@@ -919,17 +923,15 @@ theorem xPreResolved_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf :
   obtain ⟨ν, x, rfl, rfl⟩ := hded hmem ⟨p, hp⟩
   obtain ⟨ν', x', rfl, rfl⟩ := hded hmem' ⟨p, hp'⟩
   have hdec' : ofCSystemW W Γ =
-      (Γ₁ ++ XItem.ded (W _ x) (fun _ => (Term.var x : Term S α _)) :: Γ₂) ++
-        XItem.ded (W _ x') (fun _ => (Term.var x' : Term S α _)) :: Γ₃ := by
+      (Γ₁ ++ XItem.ded (W _ x) (Term.var x : Term S α _) :: Γ₂) ++
+        XItem.ded (W _ x') (Term.var x' : Term S α _) :: Γ₃ := by
     rw [hdec]; simp
   obtain ⟨hb, -, -⟩ := hwfX.at_pos hdec'
   -- the two constraints cover the same variable, so they carry the same name
-  obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
-  obtain ⟨i', hi'⟩ := Set.mem_iUnion.mp hp'
-  simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi hi'
-  rw [hi] at hi'
-  rw [Sigma.mk.injEq] at hi'
-  obtain ⟨rfl, hx⟩ := hi'
+  simp only [XItem.covered, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp hp'
+  rw [hp] at hp'
+  rw [Sigma.mk.injEq] at hp'
+  obtain ⟨rfl, hx⟩ := hp'
   obtain rfl : x = x' := eq_of_heq hx
   refine hb (⟨_, W _ x⟩ : Sigma α) (by simp [XItem.intro, XItem.bound]) ?_
   exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
@@ -937,7 +939,7 @@ theorem xPreResolved_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf :
 
 /-- **And the whole of the invariant `lem:comp_prio` reads** — `sep` included, which is the point of
 the two names. -/
-theorem xPhaseOk_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ)
+theorem xPhaseOk_ofCSystemW {Γ : CSystem S α Unit} (hW : WFresh W Γ) (hwf : SysWF Γ)
     (hsat : XSatBy E R false rc lv (ofCSystemW W Γ)) : XPhaseOk (ofCSystemW W Γ) rc :=
   ⟨⟨xSysWF_ofCSystemW hW hwf, xStrat_ofCSystemW hW hwf, sep_ofCSystemW hW hwf,
       xNpsOk_ofCSystemW Γ, xValsOk_ofCSystemW Γ,
@@ -956,7 +958,7 @@ section Initial
 variable [DecidableEq (Sigma α)]
 
 /-- **An initial system resolves nothing**, so no value can mention a resolved variable. -/
-theorem xValsOk_ofCSystem (Γ : CSystem S α ι) : XValsOk (ofCSystem Γ) := by
+theorem xValsOk_ofCSystem (Γ : CSystem S α Unit) : XValsOk (ofCSystem Γ) := by
   intro it hit p hp hc
   obtain ⟨jt, hjt, hs⟩ := List.mem_map.mp hc
   obtain ⟨kt, -, hmem⟩ := List.mem_flatMap.mp hjt
@@ -974,7 +976,7 @@ variable [Kinds S]
 /-- **A system whose constraints cover exactly what they introduce is pre-resolved**, given that
 each asks for a variable: the `covered` sets are then inside the `intro` sets, which a well-formed
 system keeps disjoint. -/
-theorem xPreResolved_of_covered_subset_intro {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+theorem xPreResolved_of_covered_subset_intro {Γ : XSystem S α} (hwf : XSysWF Γ)
     (hvar : ∀ it ∈ Γ, XItem.VarRhs it)
     (hcov : ∀ it ∈ Γ, XItem.covered it ⊆ XItem.intro it) : XPreResolved Γ := by
   refine ⟨hvar, fun Γ₁ Γ₂ Γ₃ it it' hdec => Set.disjoint_left.mpr fun p hp hp' => ?_⟩
@@ -990,19 +992,19 @@ theorem xPreResolved_of_covered_subset_intro {Γ : XSystem S α ι} (hwf : XSysW
   exact hb p (hcov it' hit' hp') (mem_xIntro_of_mem
     (List.mem_append_right _ (List.mem_cons_self ..)) (hcov it hit hp))
 
-variable [Nonempty ι] {E R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {E R : Rules S α} {rc : Subst S α α}
+  {lv : Subst S α α}
 
 /-- **An initial system is pre-resolved**: each of its constraints asks for the variable it
 introduces, and nothing else is a constraint. -/
-theorem xPreResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) :
+theorem xPreResolved_ofCSystem {Γ : CSystem S α Unit} (hwf : SysWF Γ) :
     XPreResolved (ofCSystem Γ) := by
   refine xPreResolved_of_covered_subset_intro (xSysWF_ofCSystem hwf) (fun it hit => ?_)
     (fun it hit => ?_)
   · obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
     cases jt with
     | ded x =>
-      obtain rfl : it = XItem.ded x (fun _ => (Term.var x : Term S α _)) := by
+      obtain rfl : it = XItem.ded x (Term.var x : Term S α _) := by
         simpa [ofItem] using hmem
       exact ⟨x, rfl⟩
     | pub w t =>
@@ -1015,12 +1017,11 @@ theorem xPreResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) :
   · obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
     cases jt with
     | ded x =>
-      obtain rfl : it = XItem.ded x (fun _ => (Term.var x : Term S α _)) := by
+      obtain rfl : it = XItem.ded x (Term.var x : Term S α _) := by
         simpa [ofItem] using hmem
       intro p hp
-      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
-      simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi
-      rw [hi]
+      simp only [XItem.covered, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp
+      rw [hp]
       simp [XItem.intro, XItem.bound]
     | pub w t =>
       simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
@@ -1035,7 +1036,7 @@ theorem xPreResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) :
 of the kinds, which is taken as a hypothesis. Everything else is a theorem: the system is well
 formed and stratified (§4.3), it resolves nothing, it carries no equation, and the recipes of a
 solution are legal where they stand, which is the arity bound. -/
-theorem xPhaseOk_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ)
+theorem xPhaseOk_ofCSystem {Γ : CSystem S α Unit} (hwf : SysWF Γ)
     (hsat : XSatBy E R false rc lv (ofCSystem Γ))
     (hsep : ∀ p ∈ xValVars (ofCSystem Γ), p ∉ xIntro (ofCSystem Γ)) :
     XPhaseOk (ofCSystem Γ) rc :=
@@ -1051,10 +1052,8 @@ end Initial
 
 section Completeness
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {θ : Subst S α α}
-
-set_option linter.unusedFintypeInType false in
 
 /-- **`prop:completude` (completeness of standard derivations)**: let `R` be subterm-convergent,
 `Σ₀` an initial system and `θ` a solution of it; then there is a **resolved** system `Σ` with `θ ⊨
@@ -1066,7 +1065,7 @@ condition* on top of that, belongs with §4.5's termination, the only place that
 
 The three hypotheses beside the solution are the conventions of §4.1 this encoding has to state;
 the file's header says what each is and why. -/
-theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
+theorem exists_resolved_of_initial_of_sep {Γ₀ : CSystem S α Unit}
     (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -1075,25 +1074,25 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
     (hsep : ∀ p ∈ xValVars (ofCSystem Γ₀), p ∉ xIntro (ofCSystem Γ₀))
-    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystem Γ₀) Θ → XRulesFresh R Θ) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    (hfresh : ∀ Θ : XSystem S α, XStdStar R (ofCSystem Γ₀) Θ → XRulesFresh R Θ) :
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α) (lv' : Subst S α α),
       XStdStar R (ofCSystem Γ₀) Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv' Λ ∧ XLinkStep (rcOfSol Γ₀ θ) (ofCSystem Γ₀) rc' Λ := by
   -- the solution's recipes, with the parameters keeping themselves (`rcOfSol`)
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ₀ →
       θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
-  have hsat : XSatBy E R false (rcOfSol Γ₀ θ) (fo (rcOfSol Γ₀ θ) Γ₀) (ofCSystem Γ₀) :=
+  have hsat : XSatBy E R false (rcOfSol Γ₀ θ)
+      (fun υ y => fo (rcOfSol Γ₀ θ) Γ₀ υ y ()) (ofCSystem Γ₀) :=
     xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol)
   -- the opening run of the priority rules, which at an initial system is `Discard` alone
   obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -, hlink₀⟩ :=
-    exists_discarded_of_preResolved i₀ (ofCSystem Γ₀) (rcOfSol Γ₀ θ)
+    exists_discarded_of_preResolved (ofCSystem Γ₀) (rcOfSol Γ₀ θ)
       (xPhaseOk_ofCSystem hwf hsat hsep) (xPreResolved_ofCSystem hwf) rcOk_rcOfSol hsat
   obtain ⟨Λ, rc', lv', hrun, hresΛ, hrcΛ, hsatΛ, hlink⟩ :=
-    exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar
+    exists_resolved_of_cases hsub hRE hER hconf hterm hRvar
       (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hcst hinv₀ hres₀ hrc₀ hsat₀
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink⟩
 
-set_option linter.unusedFintypeInType false in
 /-- **`prop:completude` from an initial system, with what the derivation reports**: the same
 statement as below, run at `exists_resolved_of_cases_cov` so that the derivation it builds carries
 whatever the bundle says a phase buys. The opening `Discard` run is reported by `stdStart` and the
@@ -1102,27 +1101,27 @@ rest by the induction, so the two compose by `stdTrans`.
 What the `Context` branch is given is the same hypothesis `exists_resolved_of_cases_cov` takes,
 read at every system the derivation reaches — the opening run included, since the branch fires at
 whatever system the phase starts from. -/
-theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
+theorem exists_resolved_of_initial_cov {Γ₀ : CSystem S α Unit}
     {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
-    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
-    {MCov : XSystem S α ι → XSystem S α ι → Prop}
-    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hfresh : ∀ Θ : XSystem S α, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {PCov : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {nextP : XSystem S α → XSystem S α → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α → XSystem S α → Prop}
+    {PRun : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {Std : XSystem S α → XSystem S α → Prop}
     (hspec : XStdSpec E R QP PCov nextP MCov PRun Std)
-    (hcontext : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
-      (Θ : XSystem S α ι), XStdStar R (ofCSystemW W Γ₀) Θ → XPhaseOk Θ rc₀ →
+    (hcontext : ∀ (rc₀ lv₀ : Subst S α α)
+      (Θ : XSystem S α), XStdStar R (ofCSystemW W Γ₀) Θ → XPhaseOk Θ rc₀ →
       XPrioResolved Θ → RcOk rc₀ Θ → XSatBy E R false rc₀ lv₀ Θ →
-      (∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Θ rc₀ lv₀ q.2 = ∅) →
-      XContextPhase E R i₀ Θ rc₀ lv₀ Std) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      (∀ q : SVal S α, Normal R q.2 → rSet Θ rc₀ lv₀ q.2 = ∅) →
+      XContextPhase E R Θ rc₀ lv₀ Std) :
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α) (lv' : Subst S α α),
       XStdStar R (ofCSystemW W Γ₀) Λ ∧ Std (ofCSystemW W Γ₀) Λ ∧ XResolved E R Λ ∧
       RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ ∧
       XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' := by
@@ -1135,24 +1134,24 @@ theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
   have hpar' : ∀ p ∈ csPars Γ₀, rcW W (rcOfSol Γ₀ θ) p.1 p.2 = Term.var p.2 := by
     intro p hp
     exact rcOk_rcW hW (rcOfSol Γ₀ θ) p (by rw [xPars_ofCSystemW]; exact hp)
-  have hsat₀ : XSatBy E R false (rcOfSol Γ₀ θ) (fo (rcOfSol Γ₀ θ) Γ₀) (ofCSystem Γ₀) :=
+  have hsat₀ : XSatBy E R false (rcOfSol Γ₀ θ)
+      (fun υ y => fo (rcOfSol Γ₀ θ) Γ₀ υ y ()) (ofCSystem Γ₀) :=
     xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol)
-  have hsat : XSatBy E R false (rcW W (rcOfSol Γ₀ θ)) (fo (rcOfSol Γ₀ θ) Γ₀)
-      (ofCSystemW W Γ₀) :=
+  have hsat : XSatBy E R false (rcW W (rcOfSol Γ₀ θ))
+      (fun υ y => fo (rcOfSol Γ₀ θ) Γ₀ υ y ()) (ofCSystemW W Γ₀) :=
     xSatBy_ofCSystemW (fun τ x => rcW_apply hW.inj _ x) hpar hpar' hsat₀
   -- the opening run of the priority rules, which at an initial system is `Discard` alone
   obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -, hlink₀⟩ :=
-    exists_discarded_of_preResolved i₀ (ofCSystemW W Γ₀) (rcW W (rcOfSol Γ₀ θ))
+    exists_discarded_of_preResolved (ofCSystemW W Γ₀) (rcW W (rcOfSol Γ₀ θ))
       (xPhaseOk_ofCSystemW hW hwf hsat) (xPreResolved_ofCSystemW hW hwf)
       (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
   obtain ⟨Λ, rc', lv', hrun, hstd, hresΛ, hrcΛ, hsatΛ, hlink, hinvΛ⟩ :=
-    exists_resolved_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar
+    exists_resolved_of_cases_cov hsub hRE hER hconf hterm hRvar
       (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hinv₀ hres₀ hrc₀ hsat₀ hspec
       (fun rc₁ lv₁ Θ h => hcontext rc₁ lv₁ Θ ((XStdStar.start hdisc).trans h))
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun,
     hspec.stdTrans (hspec.stdStart hdisc) hstd, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink, hinvΛ⟩
 
-set_option linter.unusedFintypeInType false in
 /-- **`prop:completude` (completeness of standard derivations)**: let `R` be subterm-convergent,
 `Σ₀` an initial system and `θ` a solution of it; then there is a **resolved** system `Σ` with `θ ⊨
 Σ` and `Σ₀ ⟹* Σ` by a standard derivation.
@@ -1170,7 +1169,7 @@ alone — the step the thesis takes to get property (a), and `XStdStar`'s base c
 Standard is read as §4.3.5 and §4.4 need it — a main rule on a pre-resolved system, then the
 priority rules to the end (`XStdStar`). The thesis' `lem:comp_std`, which adds the *stopping
 condition* on top of that, belongs with §4.5's termination, the only place that needs it. -/
-theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
+theorem exists_resolved_of_initial {Γ₀ : CSystem S α Unit}
     {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -1178,8 +1177,8 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
-    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    (hfresh : ∀ Θ : XSystem S α, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ) :
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α) (lv' : Subst S α α),
       XStdStar R (ofCSystemW W Γ₀) Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv' Λ ∧ XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
   -- the solution's recipes, with the parameters keeping themselves, re-indexed along `W`
@@ -1191,22 +1190,21 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
   have hpar' : ∀ p ∈ csPars Γ₀, rcW W (rcOfSol Γ₀ θ) p.1 p.2 = Term.var p.2 := by
     intro p hp
     exact rcOk_rcW hW (rcOfSol Γ₀ θ) p (by rw [xPars_ofCSystemW]; exact hp)
-  have hsat₀ : XSatBy E R false (rcOfSol Γ₀ θ) (fo (rcOfSol Γ₀ θ) Γ₀) (ofCSystem Γ₀) :=
+  have hsat₀ : XSatBy E R false (rcOfSol Γ₀ θ)
+      (fun υ y => fo (rcOfSol Γ₀ θ) Γ₀ υ y ()) (ofCSystem Γ₀) :=
     xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol)
-  have hsat : XSatBy E R false (rcW W (rcOfSol Γ₀ θ)) (fo (rcOfSol Γ₀ θ) Γ₀)
-      (ofCSystemW W Γ₀) :=
+  have hsat : XSatBy E R false (rcW W (rcOfSol Γ₀ θ))
+      (fun υ y => fo (rcOfSol Γ₀ θ) Γ₀ υ y ()) (ofCSystemW W Γ₀) :=
     xSatBy_ofCSystemW (fun τ x => rcW_apply hW.inj _ x) hpar hpar' hsat₀
   -- the opening run of the priority rules, which at an initial system is `Discard` alone
   obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -, hlink₀⟩ :=
-    exists_discarded_of_preResolved i₀ (ofCSystemW W Γ₀) (rcW W (rcOfSol Γ₀ θ))
+    exists_discarded_of_preResolved (ofCSystemW W Γ₀) (rcW W (rcOfSol Γ₀ θ))
       (xPhaseOk_ofCSystemW hW hwf hsat) (xPreResolved_ofCSystemW hW hwf)
       (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
   obtain ⟨Λ, rc', lv', hrun, hresΛ, hrcΛ, hsatΛ, hlink⟩ :=
-    exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar
+    exists_resolved_of_cases hsub hRE hER hconf hterm hRvar
       (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hcst hinv₀ hres₀ hrc₀ hsat₀
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ, hlink₀.trans hlink⟩
-
-set_option linter.unusedFintypeInType false in
 
 /-- **`prop:completude` with §4.1's renaming convention discharged**, and so with no hypothesis left
 about `R` beyond subterm-convergence — in particular **`R` may be finite**.
@@ -1230,7 +1228,7 @@ separation of the kinds of variable from the two names, and the renaming convent
 closure. The hypotheses are subterm-convergence of `R` (with `E` and `R` mutually convertible, a
 public closed constant at each sort, and no rule of `R` with a variable for its left-hand side),
 the two names fresh for the system, well-formedness, and the solution. -/
-theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α ι}
+theorem exists_resolved_of_initial_renClosure {Γ₀ : CSystem S α Unit}
     {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -1238,11 +1236,11 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α) (lv' : Subst S α α),
       XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosure R) Λ ∧
         RcOk rc' Λ ∧ XSatBy E (renClosure R) false rc' lv' Λ ∧
         XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ :=
-  exists_resolved_of_initial i₀ (subtermProperty_renClosure hsub)
+  exists_resolved_of_initial (subtermProperty_renClosure hsub)
     (conv_of_mem_renClosure hRE) (fun p hp => conv_renClosure_iff.mpr (hER p hp))
     (confluent_renClosure_iff.mpr hconf) (terminating_renClosure_iff.mpr hterm)
     (lhs_ne_var_renClosure hRvar) hcst hW hwf hsol
@@ -1252,14 +1250,14 @@ end Completeness
 
 section CompletenessInj
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Finite ι] [Nonempty ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {θ : Subst S α α}
 
 /-- **And over the closure the thesis means**, whose copies identify none of a rule's variables:
 the convention holds there too (`xRulesFresh_renClosureInj_of_subtermProperty`), every condition on
 the rules restricts to it, and it rewrites exactly as they do. This is the rule set the
 *enumerators* produce steps over, so it is the one both halves of the criterion should speak of. -/
-theorem exists_resolved_of_initial_renClosureInj (i₀ : ι) {Γ₀ : CSystem S α ι}
+theorem exists_resolved_of_initial_renClosureInj {Γ₀ : CSystem S α Unit}
     {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -1267,13 +1265,12 @@ theorem exists_resolved_of_initial_renClosureInj (i₀ : ι) {Γ₀ : CSystem S 
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α) (lv' : Subst S α α),
       XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧
         XResolved E (renClosureInj R) Λ ∧
         RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ ∧
-        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ := by
-  have : Fintype ι := Fintype.ofFinite ι
-  exact exists_resolved_of_initial i₀ (subtermProperty_renClosureInj hsub)
+        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ :=
+  exists_resolved_of_initial (subtermProperty_renClosureInj hsub)
     (conv_of_mem_renClosureInj hRE) (fun p hp => conv_renClosureInj_iff.mpr (hER p hp))
     (confluent_renClosureInj_iff.mpr hconf) (terminating_renClosureInj_iff.mpr hterm)
     (lhs_ne_var_renClosureInj hRvar) hcst hW hwf hsol
@@ -1283,37 +1280,37 @@ end CompletenessInj
 
 section CompletenessInjCov
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {θ : Subst S α α}
 
 /-- **And the same with what the derivation reports**, which is the form the search's completeness
 reads: the rules are the closure's, so every condition on them transports as above, and the bundle
 and the `Context` branch come from the caller. -/
-theorem exists_resolved_of_initial_renClosureInj_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
+theorem exists_resolved_of_initial_renClosureInj_cov {Γ₀ : CSystem S α Unit}
     {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {PCov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
-    {MCov : XSystem S α ι → XSystem S α ι → Prop}
-    {PRun : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {Std : XSystem S α ι → XSystem S α ι → Prop}
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {PCov : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {nextP : XSystem S α → XSystem S α → Finset (Sigma α) → Finset (Sigma α)}
+    {MCov : XSystem S α → XSystem S α → Prop}
+    {PRun : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {Std : XSystem S α → XSystem S α → Prop}
     (hspec : XStdSpec E (renClosureInj R) QP PCov nextP MCov PRun Std)
-    (hcontext : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
-      (Θ : XSystem S α ι), XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Θ → XPhaseOk Θ rc₀ →
+    (hcontext : ∀ (rc₀ lv₀ : Subst S α α)
+      (Θ : XSystem S α), XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Θ → XPhaseOk Θ rc₀ →
       XPrioResolved Θ → RcOk rc₀ Θ → XSatBy E (renClosureInj R) false rc₀ lv₀ Θ →
-      (∀ q : SVal S α ι, (∀ i, Normal (renClosureInj R) (q.2 i)) → rSet Θ rc₀ lv₀ q.2 = ∅) →
-      XContextPhase E (renClosureInj R) i₀ Θ rc₀ lv₀ Std) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      (∀ q : SVal S α, Normal (renClosureInj R) q.2 → rSet Θ rc₀ lv₀ q.2 = ∅) →
+      XContextPhase E (renClosureInj R) Θ rc₀ lv₀ Std) :
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α) (lv' : Subst S α α),
       XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧ Std (ofCSystemW W Γ₀) Λ ∧
         XResolved E (renClosureInj R) Λ ∧
         RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ ∧
-        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' := by
-  exact exists_resolved_of_initial_cov i₀ (subtermProperty_renClosureInj hsub)
+        XLinkStep (rcW W (rcOfSol Γ₀ θ)) (ofCSystemW W Γ₀) rc' Λ ∧ XPhaseOk Λ rc' :=
+  exists_resolved_of_initial_cov (subtermProperty_renClosureInj hsub)
     (conv_of_mem_renClosureInj hRE) (fun p hp => conv_renClosureInj_iff.mpr (hER p hp))
     (confluent_renClosureInj_iff.mpr hconf) (terminating_renClosureInj_iff.mpr hterm)
     (lhs_ne_var_renClosureInj hRvar) hW hwf hsol

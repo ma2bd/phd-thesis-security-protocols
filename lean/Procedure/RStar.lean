@@ -27,19 +27,19 @@ open Preliminaires Specification
 
 section Levels
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+variable {S : Signature} {α : S.Srt → Type} [DecidableEq (Sigma α)]
 
 /-! ## Substituting the recipes changes no level -/
 
-theorem maxpar_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+theorem maxpar_substSo (ρ : Subst S α α) (Γ : XSystem S α) {τ : S.Srt} (M : Term S α τ) :
     maxpar (xSubstSo ρ Γ) M = maxpar Γ M :=
   maxpar_forall₂ (List.Forall₂.imp (fun _ _ h => h.1) (forall₂_substSo ρ Γ)) M
 
-theorem dedLevel_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) (p : Sigma α) :
+theorem dedLevel_substSo (ρ : Subst S α α) (Γ : XSystem S α) (p : Sigma α) :
     dedLevel (xSubstSo ρ Γ) p = dedLevel Γ p :=
   dedLevel_forall₂ (forall₂_substSo ρ Γ) p
 
-theorem maxar_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+theorem maxar_substSo (ρ : Subst S α α) (Γ : XSystem S α) {τ : S.Srt} (M : Term S α τ) :
     maxar (xSubstSo ρ Γ) M = maxar Γ M :=
   Finset.sup_congr rfl fun p _ => dedLevel_substSo ρ Γ p
 
@@ -53,7 +53,7 @@ stratified rule stays one, so the second component of the measure — the number
 /-- A totally stratified recipe stays totally stratified under a substitution that leaves the
 parameters alone and raises no arity: the form `lem:phi_strat` takes when the system's own levels
 are read on both sides. -/
-theorem xTotStrat_subst_of_arities {Γ : XSystem S α ι} {ρ : Subst S α α}
+theorem xTotStrat_subst_of_arities {Γ : XSystem S α} {ρ : Subst S α α}
     (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
     (hars : ∀ p : Sigma α, maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt} {M : Term S α τ}
     (h : XTotStrat Γ M) : XTotStrat Γ (M.subst ρ) := by
@@ -69,9 +69,9 @@ theorem xTotStrat_subst_of_arities {Γ : XSystem S α ι} {ρ : Subst S α α}
     omega
 
 /-- The condition read on an item, in the system with its recipes substituted. -/
-theorem xItem_totStratOk_substSo {Γ : XSystem S α ι} {ρ : Subst S α α}
+theorem xItem_totStratOk_substSo {Γ : XSystem S α} {ρ : Subst S α α}
     (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
-    (hars : ∀ p : Sigma α, maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p) {it : XItem S α ι}
+    (hars : ∀ p : Sigma α, maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p) {it : XItem S α}
     (h : XItem.TotStratOk Γ it) : XItem.TotStratOk (xSubstSo ρ Γ) (XItem.substSo ρ it) := by
   cases it with
   | pub w => trivial
@@ -87,7 +87,7 @@ theorem xItem_totStratOk_substSo {Γ : XSystem S α ι} {ρ : Subst S α α}
 
 open Classical in
 /-- **So the second component does not grow.** -/
-theorem sCount_xSubstSo_le {Γ : XSystem S α ι} {ρ : Subst S α α}
+theorem sCount_xSubstSo_le {Γ : XSystem S α} {ρ : Subst S α α}
     (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
     (hars : ∀ p : Sigma α, maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p) :
     sCount (xSubstSo ρ Γ) ≤ sCount Γ := by
@@ -101,40 +101,40 @@ end Levels
 
 section Ded
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} {ρ : Subst S α α}
+variable {S : Signature} {α : S.Srt → Type} {ρ : Subst S α α}
 
 /-! ## `lem:ded_phi_sigma`: a deduction over the substituted rules factors -/
 
 /-- **`Φσ`**: the image of a set of environment rules under a second-order substitution. The values
 are untouched, `σ` being a substitution of the recipes. -/
-def xFactsSubst (ρ : Subst S α α) (F : Set (XFact S α ι)) : Set (XFact S α ι) :=
+def xFactsSubst (ρ : Subst S α α) (F : Set (XFact S α)) : Set (XFact S α) :=
   {q | ∃ p ∈ F, q = ⟨p.1, (p.2.1).subst ρ, p.2.2⟩}
 
-theorem mem_xFactsSubst {F : Set (XFact S α ι)} {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (h : (⟨τ, M, t⟩ : XFact S α ι) ∈ F) :
-    (⟨τ, M.subst ρ, t⟩ : XFact S α ι) ∈ xFactsSubst ρ F := ⟨⟨τ, M, t⟩, h, rfl⟩
+theorem mem_xFactsSubst {F : Set (XFact S α)} {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} (h : (⟨τ, M, t⟩ : XFact S α) ∈ F) :
+    (⟨τ, M.subst ρ, t⟩ : XFact S α) ∈ xFactsSubst ρ F := ⟨⟨τ, M, t⟩, h, rfl⟩
 
 /-- **`Φσ'`** for a record `σ' = (ρ, μ)`: the recipes substituted by `ρ`, the values by `μ`. -/
-def xFactsSubst₂ (ρ μ : Subst S α α) (F : Set (XFact S α ι)) : Set (XFact S α ι) :=
-  {q | ∃ p ∈ F, q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩}
+def xFactsSubst₂ (ρ μ : Subst S α α) (F : Set (XFact S α)) : Set (XFact S α) :=
+  {q | ∃ p ∈ F, q = ⟨p.1, (p.2.1).subst ρ, p.2.2.subst μ⟩}
 
-theorem mem_xFactsSubst₂ {μ : Subst S α α} {F : Set (XFact S α ι)} {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (h : (⟨τ, M, t⟩ : XFact S α ι) ∈ F) :
-    (⟨τ, M.subst ρ, Val.isubst (diag μ) t⟩ : XFact S α ι) ∈ xFactsSubst₂ ρ μ F :=
+theorem mem_xFactsSubst₂ {μ : Subst S α α} {F : Set (XFact S α)} {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} (h : (⟨τ, M, t⟩ : XFact S α) ∈ F) :
+    (⟨τ, M.subst ρ, t.subst μ⟩ : XFact S α) ∈ xFactsSubst₂ ρ μ F :=
   ⟨⟨τ, M, t⟩, h, rfl⟩
 
 /-- **And what the record does to a quadruple.** -/
 def quadSubst (ρ μ : Subst S α α) {τ : S.Srt}
-    (q : Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ) :
-    Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ :=
-  ((q.1).subst ρ, Val.isubst (diag μ) q.2.1, (q.2.2.1).subst ρ, Val.isubst (diag μ) q.2.2.2)
+    (q : Term S α τ × Term S α τ × Term S α τ × Term S α τ) :
+    Term S α τ × Term S α τ × Term S α τ × Term S α τ :=
+  ((q.1).subst ρ, q.2.1.subst μ, (q.2.2.1).subst ρ, q.2.2.2.subst μ)
 
 variable [Kinds S]
 
 /-- **`lem:ded_phi_sigma`**: what the substituted rules deduce is what the rules deduce, read
 through the substitution — the recipe factors and the value is the same. -/
-theorem exists_xDed_of_xFactsSubst {F : Set (XFact S α ι)} :
-    ∀ {τ : S.Srt} {M' : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSubst ρ F) M' t →
+theorem exists_xDed_of_xFactsSubst {F : Set (XFact S α)} :
+    ∀ {τ : S.Srt} {M' : Term S α τ} {t : Term S α τ}, XDed (xFactsSubst ρ F) M' t →
       ∃ M : Term S α τ, M' = M.subst ρ ∧ XDed F M t := by
   intro τ M' t h
   induction h with
@@ -154,10 +154,10 @@ theorem exists_xDed_of_xFactsSubst {F : Set (XFact S α ι)} :
     exact congrArg _ (funext fun i => hNs i)
 
 /-- **`lem:ded_phi_sigma` with the values substituted too.** -/
-theorem exists_xDed_of_xFactsSubst₂ {μ : Subst S α α} {F : Set (XFact S α ι)} :
-    ∀ {τ : S.Srt} {M' : Term S α τ} {t' : Val S α ι τ}, XDed (xFactsSubst₂ ρ μ F) M' t' →
-      ∃ (M : Term S α τ) (t : Val S α ι τ),
-        M' = M.subst ρ ∧ t' = Val.isubst (diag μ) t ∧ XDed F M t := by
+theorem exists_xDed_of_xFactsSubst₂ {μ : Subst S α α} {F : Set (XFact S α)} :
+    ∀ {τ : S.Srt} {M' : Term S α τ} {t' : Term S α τ}, XDed (xFactsSubst₂ ρ μ F) M' t' →
+      ∃ (M : Term S α τ) (t : Term S α τ),
+        M' = M.subst ρ ∧ t' = t.subst μ ∧ XDed F M t := by
   intro τ M' t' h
   induction h with
   | @fact υ N u hq =>
@@ -165,20 +165,17 @@ theorem exists_xDed_of_xFactsSubst₂ {μ : Subst S α α} {F : Set (XFact S α 
     rw [Sigma.mk.injEq] at hpq
     obtain ⟨hτ, hrest⟩ := hpq
     subst hτ
-    have h2 : (N, u) = ((p.2.1).subst ρ, Val.isubst (diag μ) p.2.2) := eq_of_heq hrest
+    have h2 : (N, u) = ((p.2.1).subst ρ, p.2.2.subst μ) := eq_of_heq hrest
     rw [Prod.mk.injEq] at h2
     obtain ⟨rfl, rfl⟩ := h2
     exact ⟨p.2.1, p.2.2, rfl, rfl, .fact hp⟩
   | @app υ f hf hpub Ms ts hall ih =>
     choose Ns us hNs hus hded using ih
-    refine ⟨.app f hf Ns, fun j => .app f hf fun i => us i j, ?_, ?_, .app hf hpub Ns us hded⟩
+    refine ⟨.app f hf Ns, .app f hf us, ?_, ?_, .app hf hpub Ns us hded⟩
     · rw [Term.subst_app]
       exact congrArg _ (funext fun i => hNs i)
-    · funext j
-      rw [Val.isubst, Term.subst_app]
-      refine congrArg _ (funext fun i => ?_)
-      rw [hus i]
-      rfl
+    · rw [Term.subst_app]
+      exact congrArg _ (funext fun i => hus i)
 
 end Ded
 
@@ -194,8 +191,8 @@ the assignment absorbs the record (`compSo`, `compFo`) and does not move.
 
 section Compose
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} {ρ μ rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} {ρ μ rc : Subst S α α}
+  {lv : Subst S α α}
 
 /-- Composing the record with an assignment that absorbs it changes no recipe. -/
 theorem subst_subst_of_compSo (hrc : compSo ρ rc = rc) {τ : S.Srt} (M : Term S α τ) :
@@ -204,12 +201,12 @@ theorem subst_subst_of_compSo (hrc : compSo ρ rc = rc) {τ : S.Srt} (M : Term S
   exact congrArg (fun σ => M.subst σ) hrc
 
 /-- Nor any value. -/
-theorem isubst_isubst_of_compFo (hlv : compFo μ lv = lv) {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst lv (Val.isubst (diag μ) t) = Val.isubst lv t := by
-  rw [isubst_diag, hlv]
+theorem subst_subst_of_compFo (hlv : compFo μ lv = lv) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst μ).subst lv = t.subst lv := by
+  rw [subst_compFo, hlv]
 
 /-- Nor any recipe of an item. -/
-theorem XItem.substSo_substSo_of_compSo (hrc : compSo ρ rc = rc) (it : XItem S α ι) :
+theorem XItem.substSo_substSo_of_compSo (hrc : compSo ρ rc = rc) (it : XItem S α) :
     XItem.substSo rc (XItem.substSo ρ it) = XItem.substSo rc it := by
   cases it with
   | know M t => simp only [XItem.substSo, subst_subst_of_compSo hrc]
@@ -218,7 +215,7 @@ theorem XItem.substSo_substSo_of_compSo (hrc : compSo ρ rc = rc) (it : XItem S 
   | _ => rfl
 
 /-- Nor any equation of a system. -/
-theorem xSubstSo_xSubstSo_of_compSo (hrc : compSo ρ rc = rc) (Δ : XSystem S α ι) :
+theorem xSubstSo_xSubstSo_of_compSo (hrc : compSo ρ rc = rc) (Δ : XSystem S α) :
     xSubstSo rc (xSubstSo ρ Δ) = xSubstSo rc Δ := by
   rw [xSubstSo, xSubstSo, List.map_map]
   exact List.map_congr_left fun it _ => XItem.substSo_substSo_of_compSo hrc it
@@ -227,35 +224,33 @@ end Compose
 
 section RFun
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
-  {Γ : XSystem S α ι} {ρ μ rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
+  {Γ : XSystem S α} {ρ μ rc : Subst S α α} {lv : Subst S α α}
 
 /-- **A value the frame computes is built from the frame's own values**, so two assignments that
 agree on the variables those values mention agree on it. This is what `Narrowing` needs of
 `lem:rfun`: its step *moves* the assignment, and the restricted frame is exactly the part of the
 system where it does not (`cor:appl_narrowing`). -/
-theorem isubst_congr_of_xDed {F : Set (XFact S α ι)} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
-      Val.isubst lv' t = Val.isubst lv t := by
+theorem subst_congr_of_xDed {F : Set (XFact S α)} {lv' : Subst S α α}
+    (hagree : ∀ q ∈ F, ∀ p ∈ ↑q.2.2.varFinset, lv' p.1 p.2 = lv p.1 p.2) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed F M t →
+      t.subst lv' = t.subst lv := by
   intro τ M t h
   induction h with
   | @fact υ N u hq =>
-    refine funext fun i => Term.subst_congr fun q hq' => ?_
-    exact congrFun (hagree ⟨υ, N, u⟩ hq q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq'⟩)) i
+    exact Term.subst_congr fun q hq' => hagree ⟨υ, N, u⟩ hq q (Finset.mem_coe.mpr hq')
   | @app υ f hf hpub Ms ts _ ih =>
-    funext i
-    simp only [Val.isubst, Term.subst_app]
-    exact congrArg _ (funext fun k => congrFun (ih k) i)
+    simp only [Term.subst_app]
+    exact congrArg _ (funext ih)
 
 /-- **`lem:rfun` when the assignment itself moves**: the quadruples the system owes after the step
 are the images of those it owed before, as soon as the two assignments agree on the variables the
 frame's values mention. With `lv' = lv` this is `rStar_subst_subset`. -/
-theorem rStar_subst_subset_of_agree {F : Set (XFact S α ι)} {Ψ : XSystem S α ι}
-    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+theorem rStar_subst_subset_of_agree {F : Set (XFact S α)} {Ψ : XSystem S α}
+    {lv' : Subst S α α}
     (hrc : compSo ρ rc = rc) (hlv' : compFo μ lv' = lv')
-    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
-    {τ : S.Srt} {t : Val S α ι τ} :
+    (hagree : ∀ q ∈ F, ∀ p ∈ ↑q.2.2.varFinset, lv' p.1 p.2 = lv p.1 p.2)
+    {τ : S.Srt} {t : Term S α τ} :
     rStar Γ rc lv' (xFactsSubst₂ ρ μ F) (xSubstSo ρ Ψ) t ⊆
       quadSubst ρ μ '' rStar Γ rc lv F Ψ t := by
   rintro ⟨M₁', t₁', M₂', t₂'⟩ ⟨hfact, hded, ht₁, ht₂, hmiss⟩
@@ -264,15 +259,15 @@ theorem rStar_subst_subset_of_agree {F : Set (XFact S α ι)} {Ψ : XSystem S α
   rw [Sigma.mk.injEq] at hpq
   obtain ⟨hτ, hrest⟩ := hpq
   subst hτ
-  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, Val.isubst (diag μ) p.2.2) := eq_of_heq hrest
+  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, p.2.2.subst μ) := eq_of_heq hrest
   rw [Prod.mk.injEq] at h1
   obtain ⟨rfl, rfl⟩ := h1
   obtain ⟨M₂, t₂, rfl, rfl, hded₂⟩ := exists_xDed_of_xFactsSubst₂ hded
   refine ⟨(p.2.1, p.2.2, M₂, t₂), ⟨hp, hded₂, ?_, ?_, ?_⟩, rfl⟩
-  · rw [← isubst_congr_of_xDed hagree (XDed.fact hp),
-      ← isubst_isubst_of_compFo (μ := μ) hlv']
+  · rw [← subst_congr_of_xDed hagree (XDed.fact hp),
+      ← subst_subst_of_compFo (μ := μ) hlv']
     exact ht₁
-  · rw [← isubst_congr_of_xDed hagree hded₂, ← isubst_isubst_of_compFo (μ := μ) hlv']
+  · rw [← subst_congr_of_xDed hagree hded₂, ← subst_subst_of_compFo (μ := μ) hlv']
     exact ht₂
   · -- and an equation that would identify the two recipes would identify their images
     rintro ⟨Ψ₂, hΨ₂, heqv, hmax⟩
@@ -287,8 +282,8 @@ theorem rStar_subst_subset_of_agree {F : Set (XFact S α ι)} {Ψ : XSystem S α
 
 /-- **`lem:rfun` with `Ψ₀` empty**: the quadruples the system owes after a step that records no
 equation are the images of those it owed before. -/
-theorem rStar_subst_subset {F : Set (XFact S α ι)} {Ψ : XSystem S α ι}
-    (hrc : compSo ρ rc = rc) (hlv : compFo μ lv = lv) {τ : S.Srt} {t : Val S α ι τ} :
+theorem rStar_subst_subset {F : Set (XFact S α)} {Ψ : XSystem S α}
+    (hrc : compSo ρ rc = rc) (hlv : compFo μ lv = lv) {τ : S.Srt} {t : Term S α τ} :
     rStar Γ rc lv (xFactsSubst₂ ρ μ F) (xSubstSo ρ Ψ) t ⊆
       quadSubst ρ μ '' rStar Γ rc lv F Ψ t := by
   rintro ⟨M₁', t₁', M₂', t₂'⟩ ⟨hfact, hded, ht₁, ht₂, hmiss⟩
@@ -297,14 +292,14 @@ theorem rStar_subst_subset {F : Set (XFact S α ι)} {Ψ : XSystem S α ι}
   rw [Sigma.mk.injEq] at hpq
   obtain ⟨hτ, hrest⟩ := hpq
   subst hτ
-  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, Val.isubst (diag μ) p.2.2) := eq_of_heq hrest
+  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, p.2.2.subst μ) := eq_of_heq hrest
   rw [Prod.mk.injEq] at h1
   obtain ⟨rfl, rfl⟩ := h1
   obtain ⟨M₂, t₂, rfl, rfl, hded₂⟩ := exists_xDed_of_xFactsSubst₂ hded
   refine ⟨(p.2.1, p.2.2, M₂, t₂), ⟨hp, hded₂, ?_, ?_, ?_⟩, rfl⟩
-  · rw [← isubst_isubst_of_compFo (μ := μ) hlv]
+  · rw [← subst_subst_of_compFo (μ := μ) hlv]
     exact ht₁
-  · rw [← isubst_isubst_of_compFo (μ := μ) hlv]
+  · rw [← subst_subst_of_compFo (μ := μ) hlv]
     exact ht₂
   · -- and an equation that would identify the two recipes would identify their images
     rintro ⟨Ψ₂, hΨ₂, heqv, hmax⟩
@@ -327,11 +322,11 @@ variables of the equations and belongs with the freshness bookkeeping of `SoAvoi
 
 section Towards
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} {rc rc' : Subst S α α}
+variable {S : Signature} {α : S.Srt → Type} {rc rc' : Subst S α α}
 
 /-- **The congruence lifts from the variables to a recipe**: two assignments that the equations
 relate variable by variable relate every recipe. -/
-theorem xEqv_subst_of_vars {Δ : XSystem S α ι}
+theorem xEqv_subst_of_vars {Δ : XSystem S α}
     (h : ∀ p : Sigma α, XEqv Δ (rc' p.1 p.2) (rc p.1 p.2)) :
     ∀ {τ : S.Srt} (M : Term S α τ), XEqv Δ (M.subst rc') (M.subst rc)
   | _, .var x => h ⟨_, x⟩
@@ -341,9 +336,9 @@ theorem xEqv_subst_of_vars {Δ : XSystem S α ι}
 
 /-- **The congruence reads only the equations**, so a family with the same equations relates the
 same recipes. -/
-theorem XEqv.congr_eqns {Δ Δ' : XSystem S α ι}
+theorem XEqv.congr_eqns {Δ Δ' : XSystem S α}
     (h : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → (XItem.eqn Zs A B : XItem S α ι) ∈ Δ') :
+      (XItem.eqn Zs A B : XItem S α) ∈ Δ → (XItem.eqn Zs A B : XItem S α) ∈ Δ') :
     ∀ {τ : S.Srt} {A B : Term S α τ}, XEqv Δ A B → XEqv Δ' A B := by
   intro τ A B hx
   induction hx with
@@ -354,8 +349,8 @@ theorem XEqv.congr_eqns {Δ Δ' : XSystem S α ι}
   | app hf Ms Ns _ ih => exact .app hf Ms Ns ih
 
 /-- An equation of a system whose recipes are substituted is the image of an equation of it. -/
-theorem exists_eqn_of_mem_xSubstSo {Δ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S.Srt}
-    {A B : Term S α τ} (h : (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo rc Δ) :
+theorem exists_eqn_of_mem_xSubstSo {Δ : XSystem S α} {Zs : List (Sigma α)} {τ : S.Srt}
+    {A B : Term S α τ} (h : (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo rc Δ) :
     ∃ A₁ B₁ : Term S α τ, XItem.eqn Zs A₁ B₁ ∈ Δ ∧ A = A₁.subst rc ∧ B = B₁.subst rc := by
   obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp h
   cases jt with
@@ -367,7 +362,7 @@ theorem exists_eqn_of_mem_xSubstSo {Δ : XSystem S α ι} {Zs : List (Sigma α)}
     exact ⟨A₁, B₁, hjt, (eq_of_heq hA).symm, (eq_of_heq hB).symm⟩
   | _ => exact absurd hje (by simp [XItem.substSo])
 
-variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α}
 
 /-- What an assignment puts at a variable of a recipe needs no more parameters than what it puts at
 the recipe. -/
@@ -422,10 +417,10 @@ theorem compSo_of_not_mem_binders {Zs : List (Sigma α)} {σ : Subst S α α}
 equations of `Ψ₀` variable by variable, and both avoid the bound variables of `Ψ₂`'s equations. This
 is the step of `lem:rfun`'s second case that the thesis reads off "du fait que pour tout `X`, `Xλ'
 ⋈_{Ψ₀λ'} Xλ`". -/
-theorem xEqv_of_xEqv_of_vars {Ψ₀ Ψ₂ : XSystem S α ι}
+theorem xEqv_of_xEqv_of_vars {Ψ₀ Ψ₂ : XSystem S α}
     (hvars : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₂ → SoAvoids rc Zs ∧ SoAvoids rc' Zs) :
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ₂ → SoAvoids rc Zs ∧ SoAvoids rc' Zs) :
     ∀ {τ : S.Srt} {A B : Term S α τ}, XEqv (xSubstSo rc Ψ₂) A B →
       XEqv (xSubstSo rc' (Ψ₀ ++ Ψ₂)) A B := by
   intro τ A B h
@@ -468,17 +463,17 @@ theorem xEqv_of_xEqv_of_vars {Ψ₀ Ψ₂ : XSystem S α ι}
 /-! ### The parameters a family of equations needs, read through an assignment -/
 
 /-- An equation of the family is below it, its recipes substituted. -/
-theorem le_maxparEqns_of_eqn_mem {Δ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S.Srt}
-    {A B : Term S α τ} (h : (XItem.eqn Zs A B : XItem S α ι) ∈ Δ) :
+theorem le_maxparEqns_of_eqn_mem {Δ : XSystem S α} {Zs : List (Sigma α)} {τ : S.Srt}
+    {A B : Term S α τ} (h : (XItem.eqn Zs A B : XItem S α) ∈ Δ) :
     max (maxpar Γ (A.subst rc)) (maxpar Γ (B.subst rc)) ≤ maxparEqns Γ (xSubstSo rc Δ) := by
-  have h1 : XItem.substSo rc (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo rc Δ :=
+  have h1 : XItem.substSo rc (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo rc Δ :=
     List.mem_map.mpr ⟨_, h, rfl⟩
   have h2 := le_maxparEqns_of_mem (Γ := Γ) h1
   rw [XItem.substSo, XItem.maxparEqn] at h2
   exact h2
 
 /-- **A system reads the same under two assignments that agree on the recipes it mentions.** -/
-theorem xSubstSo_congr_recipeVars {Δ : XSystem S α ι}
+theorem xSubstSo_congr_recipeVars {Δ : XSystem S α}
     (h : ∀ it ∈ Δ, ∀ p ∈ XItem.recipeVars it, rc' p.1 p.2 = rc p.1 p.2) :
     xSubstSo rc' Δ = xSubstSo rc Δ := by
   refine List.map_congr_left fun it hit => ?_
@@ -500,14 +495,14 @@ theorem xSubstSo_congr_recipeVars {Δ : XSystem S α ι}
 more parameters than the equation does.** This is the thesis' `Ψ₀λ = Ψ₀λ'`: a variable the equation
 mentions has its recipe below the equation's own parameters — total stratification and the
 assignment's legality — so it cannot be one of the variables whose recipe holds what moved. -/
-theorem eq_rc_of_mem_eqn {Ψ₀ : XSystem S α ι}
+theorem eq_rc_of_mem_eqn {Ψ₀ : XSystem S α}
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
     (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
     (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
       maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
     {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
-    (hmem : (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₀) (htot : XTotStratEqn Γ Zs A B)
+    (hmem : (XItem.eqn Zs A B : XItem S α) ∈ Ψ₀) (htot : XTotStratEqn Γ Zs A B)
     (havoid : SoAvoids rc Zs) (havoid' : SoAvoids rc' Zs)
     (hvars : ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs → p ∈ xPars Γ ∨ p ∈ xDed Γ)
     {p : Sigma α} (hp : p ∈ A.varFinset ∪ B.varFinset) : rc' p.1 p.2 = rc p.1 p.2 := by
@@ -529,7 +524,7 @@ theorem eq_rc_of_mem_eqn {Ψ₀ : XSystem S α ι}
 
 /-- An assignment that needs fewer parameters variable by variable needs fewer for the family. -/
 theorem maxparEqns_xSubstSo_mono
-    (hle : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) (Δ : XSystem S α ι) :
+    (hle : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) (Δ : XSystem S α) :
     maxparEqns Γ (xSubstSo rc' Δ) ≤ maxparEqns Γ (xSubstSo rc Δ) := by
   refine maxparEqns_le fun jt hjt => ?_
   obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
@@ -545,9 +540,9 @@ theorem maxparEqns_xSubstSo_mono
 `Context` branch needs: there the two assignments differ at a step's own fresh variables as well,
 and those the equations the phase carries do not mention. -/
 theorem maxparEqns_xSubstSo_mono_of_vars {V : Set (Sigma α)}
-    (hle : ∀ p ∈ V, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) {Δ : XSystem S α ι}
+    (hle : ∀ p ∈ V, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) {Δ : XSystem S α}
     (hV : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ →
+      (XItem.eqn Zs A B : XItem S α) ∈ Δ →
       (↑A.varFinset : Set (Sigma α)) ⊆ V ∧ (↑B.varFinset : Set (Sigma α)) ⊆ V) :
     maxparEqns Γ (xSubstSo rc' Δ) ≤ maxparEqns Γ (xSubstSo rc Δ) := by
   refine maxparEqns_le fun jt hjt => ?_
@@ -562,7 +557,7 @@ theorem maxparEqns_xSubstSo_mono_of_vars {V : Set (Sigma α)}
         hle p ((hV Zs _ A B hit).2 (Finset.mem_coe.mpr hp))) (le_max_right _ _)⟩
   | _ => exact Nat.zero_le _
 
-theorem maxparEqns_xSubstSo_append (Δ₁ Δ₂ : XSystem S α ι) :
+theorem maxparEqns_xSubstSo_append (Δ₁ Δ₂ : XSystem S α) :
     maxparEqns Γ (xSubstSo rc (Δ₁ ++ Δ₂))
       = max (maxparEqns Γ (xSubstSo rc Δ₁)) (maxparEqns Γ (xSubstSo rc Δ₂)) := by
   change maxparEqns Γ ((Δ₁ ++ Δ₂).map (XItem.substSo rc)) = _
@@ -572,9 +567,9 @@ theorem maxparEqns_xSubstSo_append (Δ₁ Δ₂ : XSystem S α ι) :
 variable [Kinds S]
 
 /-- **A deduction's recipe mentions only what the rules it uses mention.** -/
-theorem varFinset_subset_of_xDed {F : Set (XFact S α ι)} {V : Set (Sigma α)}
+theorem varFinset_subset_of_xDed {F : Set (XFact S α)} {V : Set (Sigma α)}
     (hF : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ V) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t → ↑M.varFinset ⊆ V := by
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed F M t → ↑M.varFinset ⊆ V := by
   intro τ M t h
   induction h with
   | @fact υ N u hq => exact hF ⟨υ, N, u⟩ hq
@@ -586,8 +581,8 @@ theorem varFinset_subset_of_xDed {F : Set (XFact S α ι)} {V : Set (Sigma α)}
 
 /-- **A deduction over totally stratified rules is totally stratified**: every variable of the
 recipe it builds has its arity below the parameters one of the rules already needs. -/
-theorem xTotStrat_of_xDed {F : Set (XFact S α ι)} (hF : ∀ q ∈ F, XTotStrat Γ q.2.1) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t → XTotStrat Γ M := by
+theorem xTotStrat_of_xDed {F : Set (XFact S α)} (hF : ∀ q ∈ F, XTotStrat Γ q.2.1) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed F M t → XTotStrat Γ M := by
   intro τ M t h
   induction h with
   | @fact υ N u hq => exact hF ⟨υ, N, u⟩ hq
@@ -614,14 +609,14 @@ them at all — or they do not, and `Ψ₀` may be added to the family that iden
 
 section Levels2
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+variable {S : Signature} {α : S.Srt → Type} [DecidableEq (Sigma α)]
 
-theorem maxpar_congr_levels {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ') {τ : S.Srt}
+theorem maxpar_congr_levels {Γ Γ' : XSystem S α} (hlev : XLevelsOk Γ Γ') {τ : S.Srt}
     (M : Term S α τ) : maxpar Γ' M = maxpar Γ M :=
   Finset.sup_congr rfl fun p _ => hlev.1 p
 
-theorem maxparEqns_congr_levels {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ') :
-    ∀ Δ : XSystem S α ι, maxparEqns Γ' Δ = maxparEqns Γ Δ
+theorem maxparEqns_congr_levels {Γ Γ' : XSystem S α} (hlev : XLevelsOk Γ Γ') :
+    ∀ Δ : XSystem S α, maxparEqns Γ' Δ = maxparEqns Γ Δ
   | [] => rfl
   | it :: Δ => by
     rw [maxparEqns_cons, maxparEqns_cons, maxparEqns_congr_levels hlev Δ]
@@ -632,7 +627,7 @@ theorem maxparEqns_congr_levels {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ 
     | _ => rfl
 
 /-- Whether an item is an equation, as a decision the lists can filter on. -/
-def XItem.isEqn : XItem S α ι → Bool
+def XItem.isEqn : XItem S α → Bool
   | .eqn _ _ _ => true
   | _ => false
 
@@ -640,17 +635,17 @@ end Levels2
 
 section FactsStrat
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+variable {S : Signature} {α : S.Srt → Type} [DecidableEq (Sigma α)]
 
 /-- **A rule of `Φ^S` has a totally stratified recipe**, which is what `lem:rfun` reads off the
 family it is given. -/
-theorem xTotStrat_of_mem_xFactsStrat {Γ : XSystem S α ι} {q : XFact S α ι}
+theorem xTotStrat_of_mem_xFactsStrat {Γ : XSystem S α} {q : XFact S α}
     (hq : q ∈ xFactsStrat Γ) : XTotStrat Γ q.2.1 := by
   obtain ⟨it, hit, hstrat, hfact⟩ := hq
   cases it with
   | @know τ' M u =>
-    have hf : some (⟨τ', (M.subst Term.idSubst,
-        Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact
+    have hf : some (⟨τ', (M.subst Term.idSubst, u.subst Term.idSubst)⟩ : XFact S α) = some q :=
+      hfact
     simp only [Option.some.injEq] at hf
     subst hf
     rw [Term.subst_id]
@@ -658,7 +653,7 @@ theorem xTotStrat_of_mem_xFactsStrat {Γ : XSystem S α ι} {q : XFact S α ι}
   | _ => exact absurd hfact (by simp [XItem.fact])
 
 /-- An argument's recipe needs no more parameters than the application's. -/
-theorem maxpar_arg_le {Γ : XSystem S α ι} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+theorem maxpar_arg_le {Γ : XSystem S α} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
     {Ms : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (i : Fin (S.arity f))
     (σ : Subst S α α) :
     maxpar Γ ((Ms i).subst σ) ≤ maxpar Γ ((Term.app f hf Ms).subst σ) := by
@@ -670,9 +665,9 @@ theorem maxpar_arg_le {Γ : XSystem S α ι} {τ : S.Srt} {f : S.Op} {hf : S.res
 restricted to the rules of small enough `maxpar` without losing the derivation. This is the step the
 thesis' `Φ₁` refinement rests on — "`X λ' ▷_{(Φ₁σ')λ'} sλ'`", the rules of arity at most `k₁` being
 the only ones a constraint of that arity can use (`cor:appl_narrowing`'s third conclusion). -/
-theorem xDed_restrict_maxpar [Kinds S] {Γ : XSystem S α ι} {F : Set (XFact S α ι)} (k : ℕ) :
-    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed F P v → maxpar Γ P ≤ k →
-      XDed {q : XFact S α ι | q ∈ F ∧ maxpar Γ q.2.1 ≤ k} P v := by
+theorem xDed_restrict_maxpar [Kinds S] {Γ : XSystem S α} {F : Set (XFact S α)} (k : ℕ) :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Term S α τ}, XDed F P v → maxpar Γ P ≤ k →
+      XDed {q : XFact S α | q ∈ F ∧ maxpar Γ q.2.1 ≤ k} P v := by
   intro τ P v h
   induction h with
   | @fact τ' M t hmem => exact fun hP => XDed.fact ⟨hmem, hP⟩
@@ -687,16 +682,16 @@ end FactsStrat
 
 section Nodes
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- **And the frame may be restricted to the rules whose recipes are nodes of the one being
 derived**, which is the other half of the `Φ₁` refinement: it is what rules out the recipe a
 `Context-1` step has just published, no node of a constraint's recipe being it (`lem:ordering`(5)).
 -/
-theorem xDed_restrict_sub [Kinds S] {F : Set (XFact S α ι)} {τ₀ : S.Srt} {Q : Term S α τ₀} :
-    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed F P v →
+theorem xDed_restrict_sub [Kinds S] {F : Set (XFact S α)} {τ₀ : S.Srt} {Q : Term S α τ₀} :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Term S α τ}, XDed F P v →
       (⟨τ, P⟩ : (υ : S.Srt) × Term S α υ) ∈ Q.subterms →
-      XDed {q : XFact S α ι | q ∈ F ∧
+      XDed {q : XFact S α | q ∈ F ∧
         (⟨q.1, q.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ Q.subterms} P v := by
   intro τ P v h
   induction h with
@@ -711,28 +706,28 @@ end Nodes
 
 section RFunGen
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
-  {Γ : XSystem S α ι} {ρ μ rc rc' : Subst S α α}
-  {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
+  {Γ : XSystem S α} {ρ μ rc rc' : Subst S α α}
+  {lv lv' : Subst S α α}
 
 /-- **`lem:rfun`**: the quadruples a step's system owes are the images of those the old one owed. -/
-theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSystem S α ι}
+theorem rStar_subst_subset_of_eqns {F : Set (XFact S α)} {Ψ₀ Ψ₁ : XSystem S α}
     (hrc' : compSo ρ rc' = rc')
     (hlv' : compFo μ lv' = lv')
-    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    (hagree : ∀ q ∈ F, ∀ p ∈ ↑q.2.2.varFinset, lv' p.1 p.2 = lv p.1 p.2)
     (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
     (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
       maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₁ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ₁ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
     (hF : ∀ q ∈ F, XTotStrat Γ q.2.1)
     (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
     (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
     (hwf' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
-    {τ : S.Srt} {t : Val S α ι τ} :
+    {τ : S.Srt} {t : Term S α τ} :
     rStar Γ rc' lv' (xFactsSubst₂ ρ μ F) (xSubstSo ρ (Ψ₀ ++ Ψ₁)) t ⊆
       quadSubst ρ μ '' rStar Γ rc lv F Ψ₁ t := by
   rintro ⟨M₁', t₁', M₂', t₂'⟩ ⟨hfact, hded, ht₁, ht₂, hmiss⟩
@@ -741,15 +736,15 @@ theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSys
   rw [Sigma.mk.injEq] at hpq
   obtain ⟨hτ, hrest⟩ := hpq
   subst hτ
-  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, Val.isubst (diag μ) p.2.2) := eq_of_heq hrest
+  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, p.2.2.subst μ) := eq_of_heq hrest
   rw [Prod.mk.injEq] at h1
   obtain ⟨rfl, rfl⟩ := h1
   obtain ⟨M₂, t₂, rfl, rfl, hded₂⟩ := exists_xDed_of_xFactsSubst₂ hded
   refine ⟨(p.2.1, p.2.2, M₂, t₂), ⟨hp, hded₂, ?_, ?_, ?_⟩, rfl⟩
-  · rw [← isubst_congr_of_xDed hagree (XDed.fact hp),
-      ← isubst_isubst_of_compFo (μ := μ) hlv']
+  · rw [← subst_congr_of_xDed hagree (XDed.fact hp),
+      ← subst_subst_of_compFo (μ := μ) hlv']
     exact ht₁
-  · rw [← isubst_congr_of_xDed hagree hded₂, ← isubst_isubst_of_compFo (μ := μ) hlv']
+  · rw [← subst_congr_of_xDed hagree hded₂, ← subst_subst_of_compFo (μ := μ) hlv']
     exact ht₂
   -- and the two recipes are totally stratified, so they need the same parameters either way
   set M₁ := p.2.1 with hM₁def
@@ -775,7 +770,7 @@ theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSys
   by_cases hcase : maxparEqns Γ (xSubstSo rc Ψ₀)
       ≤ max (maxpar Γ (M₁.subst rc)) (maxpar Γ (M₂.subst rc))
   · -- the thesis' case (2): the equations the step records may be added to the family
-    have hsubapp : (Ψ₀ ++ Ψ₂ : XSystem S α ι) ⊆ Ψ₀ ++ Ψ₁ := by
+    have hsubapp : (Ψ₀ ++ Ψ₂ : XSystem S α) ⊆ Ψ₀ ++ Ψ₁ := by
       intro x hx
       rcases List.mem_append.mp hx with h | h
       · exact List.mem_append_left _ h
@@ -843,26 +838,26 @@ the frame builds because every variable of that recipe is a variable of one of t
 bounds the equation's `maxpar` by the two recipes'. An equation's *bound* variables no constraint
 introduces at all (`not_mem_xDed_of_binder`), so there the condition is vacuous. A step whose
 recipes move only at arity `k` and above therefore leaves every one of them alone. -/
-theorem rStar_subst_subset_of_below {F : Set (XFact S α ι)} {Ψ : XSystem S α ι} {k : ℕ}
+theorem rStar_subst_subset_of_below {F : Set (XFact S α)} {Ψ : XSystem S α} {k : ℕ}
     {V : Set (Sigma α)}
     (hwfΓ : XSysWF Γ) (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ)
     (hrc' : compSo ρ rc' = rc')
     (hlv' : compFo μ lv' = lv')
-    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    (hagree : ∀ q ∈ F, ∀ p ∈ ↑q.2.2.varFinset, lv' p.1 p.2 = lv p.1 p.2)
     (hfix : ∀ p ∈ V, (p ∈ xDed Γ → dedLevel Γ p < k) → rc' p.1 p.2 = rc p.1 p.2)
     (hFV : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ V)
     (hΨV : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ →
       (↑A.varFinset : Set (Sigma α)) ⊆ V ∧ (↑B.varFinset : Set (Sigma α)) ⊆ V)
     (hmaxpar : ∀ p ∈ V, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
     (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B)
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ → XTotStratEqn Γ Zs A B)
     (hFk : ∀ q ∈ F, maxpar Γ q.2.1 ≤ k)
     (hF : ∀ q ∈ F, XTotStrat Γ q.2.1)
     (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
     (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    {τ : S.Srt} {t : Val S α ι τ} :
+    {τ : S.Srt} {t : Term S α τ} :
     rStar Γ rc' lv' (xFactsSubst₂ ρ μ F) (xSubstSo ρ Ψ) t ⊆
       quadSubst ρ μ '' rStar Γ rc lv F Ψ t := by
   rintro ⟨M₁', t₁', M₂', t₂'⟩ ⟨hfact, hded, ht₁, ht₂, hmiss⟩
@@ -871,14 +866,14 @@ theorem rStar_subst_subset_of_below {F : Set (XFact S α ι)} {Ψ : XSystem S α
   rw [Sigma.mk.injEq] at hpq
   obtain ⟨hτ, hrest⟩ := hpq
   subst hτ
-  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, Val.isubst (diag μ) p.2.2) := eq_of_heq hrest
+  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, p.2.2.subst μ) := eq_of_heq hrest
   rw [Prod.mk.injEq] at h1
   obtain ⟨rfl, rfl⟩ := h1
   obtain ⟨M₂, t₂, rfl, rfl, hded₂⟩ := exists_xDed_of_xFactsSubst₂ hded
   refine ⟨(p.2.1, p.2.2, M₂, t₂), ⟨hp, hded₂, ?_, ?_, ?_⟩, rfl⟩
-  · rw [← isubst_congr_of_xDed hagree (XDed.fact hp), ← isubst_isubst_of_compFo (μ := μ) hlv']
+  · rw [← subst_congr_of_xDed hagree (XDed.fact hp), ← subst_subst_of_compFo (μ := μ) hlv']
     exact ht₁
-  · rw [← isubst_congr_of_xDed hagree hded₂, ← isubst_isubst_of_compFo (μ := μ) hlv']
+  · rw [← subst_congr_of_xDed hagree hded₂, ← subst_subst_of_compFo (μ := μ) hlv']
     exact ht₂
   set M₁ := p.2.1 with hM₁def
   have hM₁ : XTotStrat Γ M₁ := hF p hp
@@ -953,8 +948,8 @@ the images of the old ones. Then the third component does not grow.
 -/
 
 /-- **The quadruples do not depend on where the levels are read.** -/
-theorem rStar_congr_levels {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
-    {F : Set (XFact S α ι)} {Ψ : XSystem S α ι} {τ : S.Srt} {t : Val S α ι τ} :
+theorem rStar_congr_levels {Γ Γ' : XSystem S α} (hlev : XLevelsOk Γ Γ')
+    {F : Set (XFact S α)} {Ψ : XSystem S α} {τ : S.Srt} {t : Term S α τ} :
     rStar Γ' rc lv F Ψ t = rStar Γ rc lv F Ψ t := by
   ext q
   rw [rStar, rStar, Set.mem_ofPred_eq, Set.mem_ofPred_eq]
@@ -964,17 +959,17 @@ theorem rStar_congr_levels {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
   rw [maxparEqns_congr_levels hlev, maxpar_congr_levels hlev, maxpar_congr_levels hlev]
 
 /-- More rules, more quadruples. -/
-theorem rStar_mono_facts {Γ : XSystem S α ι} {F F' : Set (XFact S α ι)} (h : F ⊆ F')
-    {Ψ : XSystem S α ι} {τ : S.Srt} {t : Val S α ι τ} :
+theorem rStar_mono_facts {Γ : XSystem S α} {F F' : Set (XFact S α)} (h : F ⊆ F')
+    {Ψ : XSystem S α} {τ : S.Srt} {t : Term S α τ} :
     rStar Γ rc lv F Ψ t ⊆ rStar Γ rc lv F' Ψ t := by
   rintro q ⟨hq₁, hq₂, hq₃, hq₄, hq₅⟩
   exact ⟨h hq₁, hq₂.mono h, hq₃, hq₄, hq₅⟩
 
 /-- More equations, fewer: an equation the system has is one that may identify two recipes. -/
-theorem rStar_anti_eqns {Γ : XSystem S α ι} {F : Set (XFact S α ι)} {Ψ Ψ' : XSystem S α ι}
+theorem rStar_anti_eqns {Γ : XSystem S α} {F : Set (XFact S α)} {Ψ Ψ' : XSystem S α}
     (h : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ')
-    {τ : S.Srt} {t : Val S α ι τ} : rStar Γ rc lv F Ψ' t ⊆ rStar Γ rc lv F Ψ t := by
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ → (XItem.eqn Zs A B : XItem S α) ∈ Ψ')
+    {τ : S.Srt} {t : Term S α τ} : rStar Γ rc lv F Ψ' t ⊆ rStar Γ rc lv F Ψ t := by
   rintro q ⟨hq₁, hq₂, hq₃, hq₄, hq₅⟩
   refine ⟨hq₁, hq₂, hq₃, hq₄, ?_⟩
   rintro ⟨Ψ₀, hΨ₀, heq, hmax⟩
@@ -995,9 +990,9 @@ theorem rStar_anti_eqns {Γ : XSystem S α ι} {F : Set (XFact S α ι)} {Ψ Ψ'
 
 /-- **And the quadruples do not see the items that are not equations**, so reading `Rfun*` over the
 system's own equations is reading it over the system. -/
-theorem rStar_filter_isEqn {Γ : XSystem S α ι} {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {F : Set (XFact S α ι)} {τ : S.Srt}
-    {t : Val S α ι τ} :
+theorem rStar_filter_isEqn {Γ : XSystem S α} {rc : Subst S α α}
+    {lv : Subst S α α} {F : Set (XFact S α)} {τ : S.Srt}
+    {t : Term S α τ} :
     rStar Γ rc lv F (Γ.filter XItem.isEqn) t = rStar Γ rc lv F Γ t :=
   Set.eq_of_subset_of_subset
     (rStar_anti_eqns fun _ _ _ _ h => List.mem_filter.mpr ⟨h, rfl⟩)
@@ -1006,13 +1001,13 @@ theorem rStar_filter_isEqn {Γ : XSystem S α ι} {rc : Subst S α α}
 /-- **`lem:rfun` with `Ψ₀` empty, at a named set of equations**: this is the form the three
 pre-resolution rules and the main rules that record no equation have, and the form the progression
 lemma carries between phases. -/
-theorem rStar_le_of_step_simple {Γ Γ' Ψ Ψ' : XSystem S α ι} {F F' : Set (XFact S α ι)}
+theorem rStar_le_of_step_simple {Γ Γ' Ψ Ψ' : XSystem S α} {F F' : Set (XFact S α)}
     (hlev : XLevelsOk Γ Γ')
     (hrcc : compSo ρ rc = rc) (hlvv : compFo μ lv = lv)
     (hfacts : F' ⊆ xFactsSubst₂ ρ μ F)
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ')
-    {τ : S.Srt} {t : Val S α ι τ} :
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo ρ Ψ → (XItem.eqn Zs A B : XItem S α) ∈ Ψ')
+    {τ : S.Srt} {t : Term S α τ} :
     rStar Γ' rc lv F' Ψ' t ⊆ quadSubst ρ μ '' rStar Γ rc lv F Ψ t := by
   rw [rStar_congr_levels hlev]
   refine subset_trans (rStar_mono_facts hfacts) ?_
@@ -1020,12 +1015,12 @@ theorem rStar_le_of_step_simple {Γ Γ' Ψ Ψ' : XSystem S α ι} {F F' : Set (X
   exact rStar_subst_subset hrcc hlvv
 
 /-- **The third component does not grow at a step.** -/
-theorem rFun_le_of_step {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
+theorem rFun_le_of_step {Γ Γ' : XSystem S α} (hlev : XLevelsOk Γ Γ')
     (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc lv) (hrcc : compSo ρ rc = rc)
     (hlvv : compFo μ lv = lv)
     (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ))
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ Γ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ') :
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo ρ Γ → (XItem.eqn Zs A B : XItem S α) ∈ Γ') :
     rFun Γ' rc lv ≤ rFun Γ rc lv :=
   rFun_le_of_subset hfin hfin' (quadSubst ρ μ) fun _ =>
     rStar_le_of_step_simple hlev hrcc hlvv hfacts heqns
@@ -1034,14 +1029,14 @@ theorem rFun_le_of_step {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
 what the rules that *extend* the assignment at a fresh variable need: the old system's quadruples
 are the same read at either assignment, so their comparison is the one `Procedure/Reduce.lean`
 proves. -/
-theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} {F : Set (XFact S α ι)}
+theorem rStar_congr_rc {Γ Ψ : XSystem S α} {F : Set (XFact S α)}
     (hΨ : ∀ it ∈ Ψ, it ∈ Γ)
     (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
-    (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Val S α ι τ) :
+    (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Term S α τ) :
     rStar Γ rc' lv F Ψ t = rStar Γ rc lv F Ψ t := by
   -- the recipes of the system, and those the quadruples name, read the same either way
   have hss : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ XRcDom Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
-      ∀ Δ : XSystem S α ι, (∀ it ∈ Δ, it ∈ Γ) → xSubstSo σ₁ Δ = xSubstSo σ₂ Δ := by
+      ∀ Δ : XSystem S α, (∀ it ∈ Δ, it ∈ Γ) → xSubstSo σ₁ Δ = xSubstSo σ₂ Δ := by
     intro σ₁ σ₂ hag Δ hsub
     refine List.map_congr_left fun it hit => ?_
     have hrecv : ∀ p ∈ XItem.recipeVars it, σ₁ p.1 p.2 = σ₂ p.1 p.2 := fun p hp =>
@@ -1059,7 +1054,7 @@ theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} {F : Set (XFact S α ι)}
         hrecv q (by rw [XItem.recipeVars]; exact Finset.mem_coe.mpr hq)]
     | _ => rfl
   have key : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ XRcDom Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
-      ∀ q : Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ,
+      ∀ q : Term S α τ × Term S α τ × Term S α τ × Term S α τ,
         q ∈ rStar Γ σ₁ lv F Ψ t → q ∈ rStar Γ σ₂ lv F Ψ t := by
     intro σ₁ σ₂ hag q hmem
     obtain ⟨hfact, hded, ht₁, ht₂, hmiss⟩ := hmem
@@ -1086,20 +1081,20 @@ theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} {F : Set (XFact S α ι)}
     (key rc rc' fun p hp => (hagree p hp).symm)
 
 /-- **And so does `R(λ,Σ,t)`**, which is it at the system's own equations. -/
-theorem rSet_congr_rc {Γ : XSystem S α ι}
+theorem rSet_congr_rc {Γ : XSystem S α}
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
-    (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Val S α ι τ) :
+    (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Term S α τ) :
     rSet Γ rc' lv t = rSet Γ rc lv t :=
   rStar_congr_rc (fun _ hit => hit) hFvars hagree t
 
 /-- **And so does the component itself.** -/
-theorem rFun_congr_rc {Γ : XSystem S α ι}
+theorem rFun_congr_rc {Γ : XSystem S α}
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) : rFun Γ rc' lv = rFun Γ rc lv := by
-  have h : ∀ (υ : S.Srt) (u : Val S α ι υ), rSet Γ rc' lv u = rSet Γ rc lv u :=
+  have h : ∀ (υ : S.Srt) (u : Term S α υ), rSet Γ rc' lv u = rSet Γ rc lv u :=
     fun _ u => rSet_congr_rc hFvars hagree u
-  have hsets : {q : SVal S α ι | (rSet Γ rc' lv q.2).Nonempty}
-      = {q : SVal S α ι | (rSet Γ rc lv q.2).Nonempty} := by
+  have hsets : {q : SVal S α | (rSet Γ rc' lv q.2).Nonempty}
+      = {q : SVal S α | (rSet Γ rc lv q.2).Nonempty} := by
     ext q
     simp only [Set.mem_ofPred_eq, h]
   refine Finsupp.ext fun q => ?_
@@ -1113,7 +1108,7 @@ theorem rFun_congr_rc {Γ : XSystem S α ι}
   · rfl
 
 /-- **So does the whole measure**, the other three components not reading the recipes at all. -/
-theorem measOf_congr_rc {R : Rules S α} [Fintype ι]
+theorem measOf_congr_rc {R : Rules S α}
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) :
     measOf R rc' lv Γ = measOf R rc lv Γ := by
@@ -1127,17 +1122,17 @@ The thesis states exactly this — `Rfun*(λ', Φ₁σ', (Ψ₀ ∪ Ψ₁)σ', t
 the system's own equations is this: the equation a `Relate` or a `Context` step records is not
 totally stratified until the constraint it created is resolved, and the completeness lemma of
 `Coalesce` reads total stratification off `Ψ`. -/
-theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} {F F' : Set (XFact S α ι)}
+theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α} {F F' : Set (XFact S α)}
     (hlev : XLevelsOk Γ Γ')
     (hrc' : compSo ρ rc' = rc')
     (hlv' : compFo μ lv' = lv')
-    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    (hagree : ∀ q ∈ F, ∀ p ∈ ↑q.2.2.varFinset, lv' p.1 p.2 = lv p.1 p.2)
     (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
     (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
       maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₁ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ₁ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
     (hF : ∀ q ∈ F, XTotStrat Γ q.2.1)
     (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
@@ -1146,9 +1141,9 @@ theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} {F F' : Set 
     (hwf' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
     (hfacts : F' ⊆ xFactsSubst₂ ρ μ F)
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ (Ψ₀ ++ Ψ₁) →
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ')
-    {τ : S.Srt} {t : Val S α ι τ} :
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo ρ (Ψ₀ ++ Ψ₁) →
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ')
+    {τ : S.Srt} {t : Term S α τ} :
     rStar Γ' rc' lv' F' Ψ' t ⊆ quadSubst ρ μ '' rStar Γ rc lv F Ψ₁ t := by
   rw [rStar_congr_levels hlev]
   refine subset_trans (rStar_mono_facts hfacts) ?_
@@ -1160,16 +1155,16 @@ theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} {F F' : Set 
 related to the old one by the equations `Ψ₀` the step records, needs no more parameters, and has
 moved only where those equations reach — `lem:so_unif`'s conclusions, which are `lem:rfun`'s
 hypotheses. -/
-theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
+theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α} (hlev : XLevelsOk Γ Γ')
     (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv') (hrc' : compSo ρ rc' = rc')
     (hlv' : compFo μ lv' = lv')
-    (hagree : ∀ q ∈ xFactsStrat Γ, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    (hagree : ∀ q ∈ xFactsStrat Γ, ∀ p ∈ ↑q.2.2.varFinset, lv' p.1 p.2 = lv p.1 p.2)
     (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
     (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
       maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
     (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
@@ -1177,8 +1172,8 @@ theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ �
     (hwf' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
     (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ))
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ (Ψ₀ ++ Γ) →
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ') :
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo ρ (Ψ₀ ++ Γ) →
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ') :
     rFun Γ' rc' lv' ≤ rFun Γ rc lv :=
   rFun_le_of_subset hfin hfin' (quadSubst ρ μ) fun _ =>
     rStar_le_of_step hlev hrc' hlv' hagree heqv hmaxpar hmove havoid
@@ -1200,14 +1195,14 @@ one of the two is a rule of the frame.
 
 section Cut
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- **Cutting a derived equation**: what one equation proves, the equations that prove *it* prove.
 An equation with no bound variables has only itself for an instance, so a proof that uses it uses it
 as it stands. -/
-theorem XEqv.cut {Δ : XSystem S α ι} {τ₀ : S.Srt} {A B : Term S α τ₀} (hAB : XEqv Δ A B) :
+theorem XEqv.cut {Δ : XSystem S α} {τ₀ : S.Srt} {A B : Term S α τ₀} (hAB : XEqv Δ A B) :
     ∀ {τ : S.Srt} {M N : Term S α τ},
-      XEqv ([XItem.eqn [] A B] : XSystem S α ι) M N → XEqv Δ M N := by
+      XEqv ([XItem.eqn [] A B] : XSystem S α) M N → XEqv Δ M N := by
   classical
   intro τ M N h
   induction h with
@@ -1229,38 +1224,38 @@ end Cut
 
 section Missing
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
-  [Nonempty ι] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
+  {rc : Subst S α α} {lv : Subst S α α}
 
 /-- **Two derivations of one value have `⋈`-equal recipes**, and the hypothesis is needed only at
 the value they derive and the values *below* it: the induction descends into the arguments, and it
 is there, not everywhere, that the quadruples must not be missing an equation. `P` is any property
 of closed values closed under taking an argument — the thesis takes "being a subterm of `t₀`", `t₀`
 being the value `Relate` fired at, which is what makes `lem:comp_prio`'s first case work. -/
-theorem exists_eqns_of_rSet_empty_on {Γ Ψ : XSystem S α ι} {P : SVal S α ι → Prop}
-    {F : Set (XFact S α ι)}
+theorem exists_eqns_of_rSet_empty_on {Γ Ψ : XSystem S α} {P : SVal S α → Prop}
+    {F : Set (XFact S α)}
     (hclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
-      (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
-      P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
-    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Ψ q.2 = ∅) :
-    ∀ {τ : S.Srt} {N₁ : Term S α τ} {v₁ : Val S α ι τ}, XDed F N₁ v₁ →
-      ∀ {N₂ : Term S α τ} {v₂ : Val S α ι τ}, XDed F N₂ v₂ →
-        Val.isubst lv v₁ = Val.isubst lv v₂ → P ⟨τ, Val.isubst lv v₁⟩ →
-        ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Ψ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
+      (us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
+      P ⟨υ, Term.app f hf us⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
+    (hempty : ∀ q : SVal S α, P q → rStar Γ rc lv F Ψ q.2 = ∅) :
+    ∀ {τ : S.Srt} {N₁ : Term S α τ} {v₁ : Term S α τ}, XDed F N₁ v₁ →
+      ∀ {N₂ : Term S α τ} {v₂ : Term S α τ}, XDed F N₂ v₂ →
+        v₁.subst lv = v₂.subst lv → P ⟨τ, v₁.subst lv⟩ →
+        ∃ Ψ₀ : XSystem S α, Ψ₀ ⊆ Ψ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
           maxparEqns Γ (xSubstSo rc Ψ₀)
             ≤ max (maxpar Γ (N₁.subst rc)) (maxpar Γ (N₂.subst rc)) := by
   -- one of the two being a rule of the frame, the hypothesis applies to the quadruple
-  have hpair : ∀ {τ : S.Srt} {M N : Term S α τ} {t₁ t₂ : Val S α ι τ},
-      (⟨τ, M, t₁⟩ : XFact S α ι) ∈ F → XDed F N t₂ →
-      Val.isubst lv t₁ = Val.isubst lv t₂ → P ⟨τ, Val.isubst lv t₁⟩ →
-      ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Ψ ∧ XEqv (xSubstSo rc Ψ₀) (M.subst rc) (N.subst rc) ∧
+  have hpair : ∀ {τ : S.Srt} {M N : Term S α τ} {t₁ t₂ : Term S α τ},
+      (⟨τ, M, t₁⟩ : XFact S α) ∈ F → XDed F N t₂ →
+      t₁.subst lv = t₂.subst lv → P ⟨τ, t₁.subst lv⟩ →
+      ∃ Ψ₀ : XSystem S α, Ψ₀ ⊆ Ψ ∧ XEqv (xSubstSo rc Ψ₀) (M.subst rc) (N.subst rc) ∧
         maxparEqns Γ (xSubstSo rc Ψ₀)
           ≤ max (maxpar Γ (M.subst rc)) (maxpar Γ (N.subst rc)) := by
     intro τ M N t₁ t₂ hmem hded hval hP
     by_contra hc
-    have hin : (M, t₁, N, t₂) ∈ rStar Γ rc lv F Ψ (Val.isubst lv t₁) :=
+    have hin : (M, t₁, N, t₂) ∈ rStar Γ rc lv F Ψ (t₁.subst lv) :=
       ⟨hmem, hded, rfl, hval.symm, hc⟩
-    rw [hempty ⟨τ, Val.isubst lv t₁⟩ hP] at hin
+    rw [hempty ⟨τ, t₁.subst lv⟩ hP] at hin
     exact absurd hin (Set.notMem_empty _)
   intro τ N₁ v₁ h₁
   induction h₁ with
@@ -1272,51 +1267,41 @@ theorem exists_eqns_of_rSet_empty_on {Γ Ψ : XSystem S α ι} {P : SVal S α ι
         hpair hmem (.app hf hpub Ms ts hall) hval.symm (hval ▸ hP)
       exact ⟨Ψ₀, hsub, heqv.symm, le_trans hmax (le_of_eq (max_comm _ _))⟩
     -- the property descends to the arguments
-    have hPargs : ∀ i, P ⟨S.argSort f i, Val.isubst lv (ts i)⟩ := by
-      refine hclosed τ' f hf (fun i => Val.isubst lv (ts i)) ?_
-      refine Eq.mp (congrArg (fun u => P ⟨τ', u⟩) ?_) hP
-      funext j
-      rw [Val.isubst, Term.subst_app]
-      rfl
+    have hPargs : ∀ i, P ⟨S.argSort f i, (ts i).subst lv⟩ := by
+      refine hclosed τ' f hf (fun i => (ts i).subst lv) ?_
+      rw [Term.subst_app] at hP
+      exact hP
     -- the two values have the same head, so the arguments' instances agree
-    have hgf : g = f := by
-      have hj := congrFun hval (Classical.arbitrary ι)
-      rw [Val.isubst, Val.isubst, Term.subst_app, Term.subst_app, Term.app.injEq] at hj
-      exact hj.1.symm
-    subst hgf
-    have hargs : ∀ i, Val.isubst lv (ts i) = Val.isubst lv (ss i) := by
-      intro i
-      funext j
-      have hj := congrFun hval j
-      rw [Val.isubst, Val.isubst, Term.subst_app, Term.subst_app, Term.app.injEq] at hj
-      exact congrFun (eq_of_heq hj.2) i
-    · -- the arguments, and the union of what they need
-      choose Ψs hsubs heqvs hmaxs using fun i => ih i (hall' i) (hargs i) (hPargs i)
-      refine ⟨(List.ofFn Ψs).flatten, ?_, ?_, ?_⟩
-      · intro it hit
-        obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
-        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hΔ
-        exact hsubs i hit'
-      · rw [Term.subst_app, Term.subst_app]
-        refine XEqv.app hf _ _ fun i => (heqvs i).mono ?_
-        intro it hit
-        obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hit
-        exact List.mem_map.mpr ⟨it₀,
-          List.mem_flatten.mpr ⟨Ψs i, List.mem_ofFn.mpr ⟨i, rfl⟩, hit₀⟩, rfl⟩
-      · refine maxparEqns_le fun jt hjt => ?_
-        obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
-        obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
-        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hΔ
-        refine le_trans (le_maxparEqns_of_mem (Γ := Γ) (List.mem_map.mpr ⟨it, hit', rfl⟩)) ?_
-        exact le_trans (hmaxs i) (max_le_max (maxpar_arg_le i rc) (maxpar_arg_le i rc))
+    rw [Term.subst_app, Term.subst_app, Term.app.injEq] at hval
+    obtain ⟨rfl, hts⟩ := hval
+    have hargs : ∀ i, (ts i).subst lv = (ss i).subst lv := fun i => congrFun (eq_of_heq hts) i
+    -- the arguments, and the union of what they need
+    choose Ψs hsubs heqvs hmaxs using fun i => ih i (hall' i) (hargs i) (hPargs i)
+    refine ⟨(List.ofFn Ψs).flatten, ?_, ?_, ?_⟩
+    · intro it hit
+      obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hΔ
+      exact hsubs i hit'
+    · rw [Term.subst_app, Term.subst_app]
+      refine XEqv.app hf _ _ fun i => (heqvs i).mono ?_
+      intro it hit
+      obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hit
+      exact List.mem_map.mpr ⟨it₀,
+        List.mem_flatten.mpr ⟨Ψs i, List.mem_ofFn.mpr ⟨i, rfl⟩, hit₀⟩, rfl⟩
+    · refine maxparEqns_le fun jt hjt => ?_
+      obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+      obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hΔ
+      refine le_trans (le_maxparEqns_of_mem (Γ := Γ) (List.mem_map.mpr ⟨it, hit', rfl⟩)) ?_
+      exact le_trans (hmaxs i) (max_le_max (maxpar_arg_le i rc) (maxpar_arg_le i rc))
 
 /-- **The same with the hypothesis read everywhere, and over the system's own equations**, which is
 the form the dispatch has where the progression lemma has already run `Relate` to exhaustion. -/
-theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
-    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) {τ : S.Srt} {N₁ : Term S α τ}
-    {v₁ : Val S α ι τ} (h₁ : XDed (xFactsStrat Γ) N₁ v₁) {N₂ : Term S α τ} {v₂ : Val S α ι τ}
-    (h₂ : XDed (xFactsStrat Γ) N₂ v₂) (hval : Val.isubst lv v₁ = Val.isubst lv v₂) :
-    ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
+theorem exists_eqns_of_rSet_empty {Γ : XSystem S α}
+    (hempty : ∀ q : SVal S α, rSet Γ rc lv q.2 = ∅) {τ : S.Srt} {N₁ : Term S α τ}
+    {v₁ : Term S α τ} (h₁ : XDed (xFactsStrat Γ) N₁ v₁) {N₂ : Term S α τ} {v₂ : Term S α τ}
+    (h₂ : XDed (xFactsStrat Γ) N₂ v₂) (hval : v₁.subst lv = v₂.subst lv) :
+    ∃ Ψ₀ : XSystem S α, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
       maxparEqns Γ (xSubstSo rc Ψ₀)
         ≤ max (maxpar Γ (N₁.subst rc)) (maxpar Γ (N₂.subst rc)) :=
   exists_eqns_of_rSet_empty_on (P := fun _ => True) (F := xFactsStrat Γ)
@@ -1328,44 +1313,42 @@ end Missing
 
 `lem:comp_prio`'s first case takes a closed `R`-reduced `t₀` with `R(λ,Σ,t₀) ≠ ∅` **minimal for the
 subterm order** and applies `Relate` there: minimality is exactly what makes the sets empty at every
-*strict* subterm of `t₀`, which is what the lemmas of the rules that follow it ask for. The subterm
-order on values is the order on their components, and the minimal element exists because the size of
-a component drops along it. -/
+*strict* subterm of `t₀`, which is what the lemmas of the rules that follow it ask for. The minimal
+element exists because the size of a term drops along the proper subterm order. -/
 
 section Minimal
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
-  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
+  {rc : Subst S α α} {lv : Subst S α α}
 
-/-- **Some value of a class misses an equation, so a minimal one does.** The index is an argument
-rather than an instance: at `ι = Unit` it is the only one, and the statement is the thesis'. The
-class is there because the thesis' `Rfun` is read at closed **`R`-reduced** values only, and so the
-minimality it needs is minimality among those. -/
-theorem exists_rSet_nonempty_min_on {Γ : XSystem S α ι} (i₀ : ι) {Q : SVal S α ι → Prop}
-    (h : ∃ q : SVal S α ι, Q q ∧ (rSet Γ rc lv q.2).Nonempty) :
-    ∃ q : SVal S α ι, Q q ∧ (rSet Γ rc lv q.2).Nonempty ∧
-      ∀ (υ : S.Srt) (u : Val S α ι υ), Q ⟨υ, u⟩ → IsProperSubterm (u i₀) (q.2 i₀) →
+/-- **Some value of a class misses an equation, so a minimal one does.** The class is there because
+the thesis' `Rfun` is read at closed **`R`-reduced** values only, and so the minimality it needs is
+minimality among those. -/
+theorem exists_rSet_nonempty_min_on {Γ : XSystem S α} {Q : SVal S α → Prop}
+    (h : ∃ q : SVal S α, Q q ∧ (rSet Γ rc lv q.2).Nonempty) :
+    ∃ q : SVal S α, Q q ∧ (rSet Γ rc lv q.2).Nonempty ∧
+      ∀ (υ : S.Srt) (u : Term S α υ), Q ⟨υ, u⟩ → IsProperSubterm u q.2 →
         rSet Γ rc lv u = ∅ := by
   classical
-  have hex : ∃ n : ℕ, ∃ q : SVal S α ι, (Q q ∧ (rSet Γ rc lv q.2).Nonempty)
-      ∧ (q.2 i₀).size = n := by
+  have hex : ∃ n : ℕ, ∃ q : SVal S α, (Q q ∧ (rSet Γ rc lv q.2).Nonempty)
+      ∧ q.2.size = n := by
     obtain ⟨q, hQ, hq⟩ := h
-    exact ⟨(q.2 i₀).size, q, ⟨hQ, hq⟩, rfl⟩
+    exact ⟨q.2.size, q, ⟨hQ, hq⟩, rfl⟩
   obtain ⟨q, ⟨hQ, hq⟩, hsize⟩ := Nat.find_spec hex
   refine ⟨q, hQ, hq, fun υ u hQu hu => ?_⟩
   by_contra hc
-  refine Nat.find_min hex (m := (u i₀).size) ?_
+  refine Nat.find_min hex (m := u.size) ?_
     ⟨⟨υ, u⟩, ⟨hQu, Set.nonempty_iff_ne_empty.mpr hc⟩, rfl⟩
   have h1 := Term.size_lt_of_isProperSubterm hu
   omega
 
 /-- **And with no class at all**, which is the form that reads every value. -/
-theorem exists_rSet_nonempty_min {Γ : XSystem S α ι} (i₀ : ι)
-    (h : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty) :
-    ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty ∧
-      ∀ (υ : S.Srt) (u : Val S α ι υ), IsProperSubterm (u i₀) (q.2 i₀) → rSet Γ rc lv u = ∅ := by
+theorem exists_rSet_nonempty_min {Γ : XSystem S α}
+    (h : ∃ q : SVal S α, (rSet Γ rc lv q.2).Nonempty) :
+    ∃ q : SVal S α, (rSet Γ rc lv q.2).Nonempty ∧
+      ∀ (υ : S.Srt) (u : Term S α υ), IsProperSubterm u q.2 → rSet Γ rc lv u = ∅ := by
   obtain ⟨q, -, hq, hmin⟩ :=
-    exists_rSet_nonempty_min_on (Q := fun _ => True) i₀ (h.imp fun _ hq => ⟨trivial, hq⟩)
+    exists_rSet_nonempty_min_on (Q := fun _ => True) (h.imp fun _ hq => ⟨trivial, hq⟩)
   exact ⟨q, hq, fun υ u hu => hmin υ u trivial hu⟩
 
 end Minimal

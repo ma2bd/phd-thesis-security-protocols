@@ -25,31 +25,31 @@ namespace Tool
 open Preliminaires Specification Procedure Compute
 
 /-- **`|Σ|¹_st`, computed**: the distinct subterms of every value the system carries. -/
-def dagSize (Γ : XSystem sig var Unit) : ℕ :=
+def dagSize (Γ : XSystem sig var) : ℕ :=
   ((Γ.flatMap XItem.sysVals).foldr
-    (fun (q : (τ : sig.Srt) × Val sig var Unit τ) (acc : Finset (STerm sig var)) =>
-      acc ∪ Term.subtermsFinset (q.2 ())) ∅).card
+    (fun (q : STerm sig var) (acc : Finset (STerm sig var)) =>
+      acc ∪ Term.subtermsFinset q.2) ∅).card
 
 /-- The narrow dag `st¹(Φ;𝒞)`, which `narr` and `nmatch` are read over. -/
-def dagSizeNarrow (Γ : XSystem sig var Unit) : ℕ :=
+def dagSizeNarrow (Γ : XSystem sig var) : ℕ :=
   ((Γ.flatMap XItem.measVals).foldr
-    (fun (q : (τ : sig.Srt) × Val sig var Unit τ) (acc : Finset (STerm sig var)) =>
-      acc ∪ Term.subtermsFinset (q.2 ())) ∅).card
+    (fun (q : STerm sig var) (acc : Finset (STerm sig var)) =>
+      acc ∪ Term.subtermsFinset q.2) ∅).card
 
 /-- **The size of `Ψ`**: how many recipe equations the system carries. A *sink* for `Ψ` — sound
 when satisfiability is the question, by `Procedure.xSatisfiable_eqn_iff` — saves exactly these
 items, so this is what the saving is measured in. -/
-def psiSize (Γ : XSystem sig var Unit) : ℕ :=
+def psiSize (Γ : XSystem sig var) : ℕ :=
   (Γ.filter fun it => match it with | .eqn _ _ _ => true | _ => false).length
 
 /-- The first-order variables of the values. -/
-def foVars (Γ : XSystem sig var Unit) : Finset (Sigma var) :=
+def foVars (Γ : XSystem sig var) : Finset (Sigma var) :=
   (Γ.flatMap XItem.sysVals).foldr
-    (fun (q : (τ : sig.Srt) × Val sig var Unit τ) (acc : Finset (Sigma var)) =>
-      acc ∪ (q.2 ()).varFinset) ∅
+    (fun (q : STerm sig var) (acc : Finset (Sigma var)) =>
+      acc ∪ q.2.varFinset) ∅
 
 /-- The first-order variables the records of `σ` bind. -/
-def recordVars (Γ : XSystem sig var Unit) : List (Sigma var) :=
+def recordVars (Γ : XSystem sig var) : List (Sigma var) :=
   Γ.filterMap fun it =>
     match it with
     | .solFo (τ := τ) x _ => some ⟨τ, x⟩
@@ -58,7 +58,7 @@ def recordVars (Γ : XSystem sig var Unit) : List (Sigma var) :=
 /-- **Whether a step from `Γ` to `Θ` refined a variable of `Γ`**: one of the records it appended
 binds a first-order variable `Γ`'s values already had, rather than a variable of the rewrite rule
 it imported. -/
-def refines (Γ Θ : XSystem sig var Unit) : Bool :=
+def refines (Γ Θ : XSystem sig var) : Bool :=
   let old := recordVars Γ
   (recordVars Θ).any fun p => decide (p ∉ old) && decide (p ∈ foVars Γ)
 
@@ -84,11 +84,11 @@ section WithFresh
 variable [Fresh sig var]
 
 /-- **A system a main rule may fire at**: pre-resolved and saturated by `Discard`. -/
-def phaseStart (Γ : XSystem sig var Unit) : Bool :=
+def phaseStart (Γ : XSystem sig var) : Bool :=
   preResolvedTest Γ && (stepDiscard Γ).isEmpty
 
 /-- The main steps from one system, counted by rule. -/
-def stepCounts (R₀ : List (Rule sig var)) (Γ : XSystem sig var Unit) : StepCounts :=
+def stepCounts (R₀ : List (Rule sig var)) (Γ : XSystem sig var) : StepCounts :=
   if phaseStart Γ then
     let nar := stepNarrow R₀ Γ
     let c₁ := (stepContext₁Data R₀ Γ).map (·.2.2)
@@ -101,16 +101,16 @@ def stepCounts (R₀ : List (Rule sig var)) (Γ : XSystem sig var Unit) : StepCo
 
 /-- **`Discard` run to saturation** from a pre-resolved system: the ends of its runs that no
 `Discard` applies to. -/
-def saturate (Δ : XSystem sig var Unit) : List (XSystem sig var Unit) :=
+def saturate (Δ : XSystem sig var) : List (XSystem sig var) :=
   (discardAll Δ).filter fun Λ => (stepDiscard Λ).isEmpty
 
 /-- The same, among the runs respecting clause (3) at the cut `k`. -/
-def saturateAt (k : ℕ) (Δ : XSystem sig var Unit) : List (XSystem sig var Unit) :=
+def saturateAt (k : ℕ) (Δ : XSystem sig var) : List (XSystem sig var) :=
   (policyAll k Δ).filter fun Λ => (stepDiscard Λ).isEmpty
 
 /-- **The next level**: the decision's phases from `Γ` — `phaseFour` and `phaseCtx₁` with their
 pruning — their `Discard` runs taken to saturation. -/
-def nextLevel (R₀ : List (Rule sig var)) (Γ : XSystem sig var Unit) : List (XSystem sig var Unit) :=
+def nextLevel (R₀ : List (Rule sig var)) (Γ : XSystem sig var) : List (XSystem sig var) :=
   if phaseStart Γ then
     ((mainSteps₄ R₀ Γ).flatMap fun Θ =>
       (pendSat Θ).flatMap fun Δ => if subsumesTest Γ Δ then [] else saturate Δ) ++
@@ -121,15 +121,15 @@ def nextLevel (R₀ : List (Rule sig var)) (Γ : XSystem sig var Unit) : List (X
   else []
 
 /-- **The systems reached by exactly `k` phases**, the opening `Discard` run being level `0`. -/
-def levels (R₀ : List (Rule sig var)) (Γ₀ : XSystem sig var Unit) :
-    ℕ → List (XSystem sig var Unit)
+def levels (R₀ : List (Rule sig var)) (Γ₀ : XSystem sig var) :
+    ℕ → List (XSystem sig var)
   | 0 => saturate Γ₀
   | k + 1 => (levels R₀ Γ₀ k).flatMap (nextLevel R₀)
 
 /-- One line of the report. -/
-def levelReport (R₀ : List (Rule sig var)) (cap k : ℕ) (L : List (XSystem sig var Unit)) :
+def levelReport (R₀ : List (Rule sig var)) (cap k : ℕ) (L : List (XSystem sig var)) :
     String :=
-  let maxOf (f : XSystem sig var Unit → ℕ) : ℕ := L.foldr (fun Γ m => max (f Γ) m) 0
+  let maxOf (f : XSystem sig var → ℕ) : ℕ := L.foldr (fun Γ m => max (f Γ) m) 0
   let sample := L.take cap
   let c := sample.foldr (fun Γ acc => (stepCounts R₀ Γ).add acc) {}
   s!"phases {k}: systems {L.length}, max dag {maxOf dagSize}, max narrow dag " ++

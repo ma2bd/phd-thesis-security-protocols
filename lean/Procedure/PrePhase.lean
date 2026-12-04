@@ -25,7 +25,7 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section Spec
 
@@ -42,26 +42,26 @@ below passes it down unread.
 -/
 
 /-- **What a pre-resolution step reports, and what reporting it buys.** -/
-structure PreCovSpec (Γ : XSystem S α ι) (lvv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (QP : ∀ {τ : S.Srt}, Val S α ι τ → Val S α ι τ → Subst S α α → List (Sigma α) → Prop)
-    (Cov : XSystem S α ι → XSystem S α ι → Prop) : Prop where
+structure PreCovSpec (Γ : XSystem S α) (lvv : Subst S α α)
+    (QP : ∀ {τ : S.Srt}, Term S α τ → Term S α τ → Subst S α α → List (Sigma α) → Prop)
+    (Cov : XSystem S α → XSystem S α → Prop) : Prop where
   /-- The unifier `Project` records, with what the caller asks of it. -/
-  unifier : ∀ {τ : S.Srt} {t t₀ : Val S α ι τ}, Val.isubst lvv t = Val.isubst lvv t₀ →
+  unifier : ∀ {τ : S.Srt} {t t₀ : Term S α τ}, t.subst lvv = t₀.subst lvv →
     ∃ (μ : Subst S α α) (xs : List (Sigma α)), QP t t₀ μ xs ∧
-      Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
+      t.subst μ = t₀.subst μ ∧
       (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
-      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑t₀.varFinset) ∧ xs.Nodup ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
-      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
-      compFo μ lvv = lvv ∧ ∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)]
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑t.varFinset ∪ ↑t₀.varFinset) ∧
+      compFo μ lvv = lvv ∧ Mgu μ [(⟨τ, t, t₀⟩ : Rule S α)]
   /-- `Project`'s step is covered. -/
-  project : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {t₀ t : Val S α ι τ}
+  project : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α} {t₀ t : Term S α τ}
     {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)},
     Γ = Γ₁ ++ XItem.ded X t₀ :: Γ₂ →
-    (∃ (f : S.Op) (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
-      t₀ = fun j => Term.app f hf fun i => ts i j) →
+    (∃ (f : S.Op) (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
+      t₀ = Term.app f hf ts) →
     QP t t₀ μ xs → XRule Γ M t → XRecipeOpen Γ₁ M →
-    (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → Val.vars t ⊆ xCovered Γ₁ →
+    (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → ↑t.varFinset ⊆ xCovered Γ₁ →
     (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) →
     (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) →
     (∀ p ∈ xs, p ∉ xIntro Γ) →
@@ -70,17 +70,17 @@ structure PreCovSpec (Γ : XSystem S α ι) (lvv : ∀ τ : S.Srt, α τ → Val
     Cov Γ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
       ++ xRecordsFo xs μ)
   /-- `Imitate`'s is. -/
-  imitate : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+  imitate : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)},
-    Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ → Kinds.Pub f →
+    Γ = Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ → Kinds.Pub f →
     (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) →
     (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) →
     Cov Γ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
   /-- And `Coalesce`'s. -/
-  coalesce : ∀ {τ : S.Srt} {X₁ X₂ : α τ} {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {t : Val S α ι τ},
+  coalesce : ∀ {τ : S.Srt} {X₁ X₂ : α τ} {Γ₁ Γ₂ Γ₃ : XSystem S α} {t : Term S α τ},
     Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
     (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩ →
     Cov Γ (xSubstSo (oneSubst X₂ (Term.var X₁))
@@ -89,11 +89,11 @@ structure PreCovSpec (Γ : XSystem S α ι) (lvv : ∀ τ : S.Srt, α τ → Val
 /-- **The trivial reading of the bundle**: the unifier is the abstract one `exists_mgu` builds and
 nothing is reported. This is what the chapter's own callers pass, so that §4.4's statements stay as
 they were. -/
-theorem preCovSpec_trivial [Nonempty ι] [Subsingleton ι] (Γ : XSystem S α ι)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+theorem preCovSpec_trivial (Γ : XSystem S α)
+    (lv : Subst S α α) :
     PreCovSpec Γ lv (fun _ _ _ _ => True) (fun _ _ => True) where
   unifier heq := by
-    obtain ⟨μ, xs, h⟩ := exists_unifier_of_isubst_eq heq
+    obtain ⟨μ, xs, h⟩ := exists_unifier_of_subst_eq heq
     exact ⟨μ, xs, trivial, h⟩
   project _ _ _ _ _ _ _ _ _ _ _ _ := trivial
   imitate _ _ _ _ := trivial
@@ -103,51 +103,51 @@ theorem preCovSpec_trivial [Nonempty ι] [Subsingleton ι] (Γ : XSystem S α ι
 `exists_pre_step_of_app` actually consumes, read at one fixed split `Γ₁ ++ ded X (f ts) :: Γ₂`.
 `PreCovSpec.atApp` projects the global bundle onto any split, while the pending-set sweep
 (`Procedure/PreSweep.lean`) supplies it at the leftmost pending constraint only. -/
-structure PreCovAt (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (X : α τ) {f : S.Op}
-    (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
-    (lvv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop)
-    (Cov : XSystem S α ι → XSystem S α ι → Prop) : Prop where
+structure PreCovAt (Γ₁ Γ₂ : XSystem S α) {τ : S.Srt} (X : α τ) {f : S.Op}
+    (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+    (lvv : Subst S α α)
+    (QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop)
+    (Cov : XSystem S α → XSystem S α → Prop) : Prop where
   /-- The unifier `Project` records, with what the caller asks of it. -/
-  unifier : ∀ {υ : S.Srt} {t t₀ : Val S α ι υ}, Val.isubst lvv t = Val.isubst lvv t₀ →
+  unifier : ∀ {υ : S.Srt} {t t₀ : Term S α υ}, t.subst lvv = t₀.subst lvv →
     ∃ (μ : Subst S α α) (xs : List (Sigma α)), QP t t₀ μ xs ∧
-      Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
+      t.subst μ = t₀.subst μ ∧
       (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
-      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑t₀.varFinset) ∧ xs.Nodup ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
-      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
-      compFo μ lvv = lvv ∧ ∀ i : ι, Mgu μ [(⟨υ, t i, t₀ i⟩ : Rule S α)]
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑t.varFinset ∪ ↑t₀.varFinset) ∧
+      compFo μ lvv = lvv ∧ Mgu μ [(⟨υ, t, t₀⟩ : Rule S α)]
   /-- `Project`'s step at this split is covered. -/
-  project : ∀ {t : Val S α ι τ} {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)},
-    QP t (fun j => Term.app f hf fun i => ts i j) μ xs →
-    XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t →
-    XRecipeOpen Γ₁ M → (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → Val.vars t ⊆ xCovered Γ₁ →
+  project : ∀ {t : Term S α τ} {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)},
+    QP t (Term.app f hf ts) μ xs →
+    XRule (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) M t →
+    XRecipeOpen Γ₁ M → (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → ↑t.varFinset ⊆ xCovered Γ₁ →
     (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) →
     (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) →
-    (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) →
+    (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) →
     (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) →
+      q ∉ xSolved (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) →
     FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
-    Cov (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    Cov (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
       (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ)
   /-- `Imitate`'s step at this split is covered. -/
   imitate : ∀ {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}, Kinds.Pub f →
     (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
-      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) →
+      xVars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) →
     (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) →
-    Cov (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    Cov (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
       (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
 
 /-- Projecting the global coverage bundle onto one split. -/
-theorem PreCovSpec.atApp {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    {lvv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+theorem PreCovSpec.atApp {Γ Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    {lvv : Subst S α α}
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → XSystem S α → Prop}
     (hspec : PreCovSpec Γ lvv QP Cov)
-    (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :
+    (hdec : Γ = Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :
     PreCovAt Γ₁ Γ₂ X hf ts lvv QP Cov where
   unifier := hspec.unifier
   project hQ hrule hleg hXM hcovt hsupp himgdom hintro himgsol hμ :=
@@ -162,10 +162,10 @@ section Pieces
 
 /-- **An equation of a system a unifier has gone through is one of its equations**, with the same
 bound variables: what `Project` appends records no equation. -/
-theorem exists_eqn_of_mem_project {Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+theorem exists_eqn_of_mem_project {Δ : XSystem S α} {μ : Subst S α α} {xs : List (Sigma α)}
     {Zs : List (Sigma α)} {τ : S.Srt} {A B : Term S α τ}
-    (h : (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstFo μ Δ ++ xRecordsFo xs μ) :
-    ∃ (A₁ B₁ : Term S α τ), (XItem.eqn Zs A₁ B₁ : XItem S α ι) ∈ Δ := by
+    (h : (XItem.eqn Zs A B : XItem S α) ∈ xSubstFo μ Δ ++ xRecordsFo xs μ) :
+    ∃ (A₁ B₁ : Term S α τ), (XItem.eqn Zs A₁ B₁ : XItem S α) ∈ Δ := by
   rcases List.mem_append.mp h with hmem | hmem
   · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hmem
     cases jt with
@@ -180,21 +180,21 @@ theorem exists_eqn_of_mem_project {Δ : XSystem S α ι} {μ : Subst S α α} {x
     exact absurd hq (by simp)
 
 /-- **The constraint `lem:preres_sat` names is a constraint of the system.** -/
-theorem mem_ded_of_dec {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :
-    XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Γ := by
+theorem mem_ded_of_dec {Γ Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hdec : Γ = Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :
+    XItem.ded X (Term.app f hf ts) ∈ Γ := by
   rw [hdec]
   exact List.mem_append_right _ (List.mem_cons_self ..)
 
 /-- **And the value it asks for is one the system leaves not pre-resolved**, an application being
 no variable. This is the one thing the dispatch needs of the shape in order to read off the
 restricted derivation that decides which rule fires. -/
-theorem nps_of_dec (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :
-    (⟨τ, fun j => Term.app f hf fun i => ts i j⟩ : XVal S α ι) ∈ xNps Γ :=
-  Or.inl ⟨X, mem_ded_of_dec hdec, fun x hc => by simpa using congrFun hc i₀⟩
+theorem nps_of_dec {Γ Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hdec : Γ = Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :
+    (⟨τ, Term.app f hf ts⟩ : XVal S α) ∈ xNps Γ :=
+  Or.inl ⟨X, mem_ded_of_dec hdec, fun _ hc => by cases hc⟩
 
 variable [DecidableEq (Sigma α)]
 
@@ -234,7 +234,7 @@ section WellFormed
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **And a constraint the step leaves is one the old system had, not the one it resolved.** -/
-theorem mem_xDed_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+theorem mem_xDed_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t₀ : Term S α τ}
     {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)}
     (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) {p : Sigma α}
     (hp : p ∈ xDed (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
@@ -242,7 +242,7 @@ theorem mem_xDed_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
     p ∈ xDed (Γ₁ ++ XItem.ded X t₀ :: Γ₂) ∧ p ≠ (⟨τ, X⟩ : Sigma α) := by
   rw [xDed_append, xDed_substFo, xDed_substSo,
     xDed_eq_of_dedVar_none (it := XItem.solSo X M) rfl Γ₁ Γ₂] at hp
-  have hrec : p ∉ xDed (xRecordsFo (ι := ι) xs μ) := by
+  have hrec : p ∉ xDed (xRecordsFo xs μ) := by
     intro hc
     obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
     exact (dedVar_ne_of_mem_records p jt hjt).2 hdv
@@ -256,14 +256,14 @@ theorem mem_xDed_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
     exact hp'.elim h1 h2
 
 /-- **A constraint `Imitate` leaves is an old one or one of the step's own.** -/
-theorem mem_xDed_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem mem_xDed_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     {p : Sigma α} (hp : p ∈ xDed (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))) :
-    (p ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) ∧
+    (p ∈ xDed (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) ∧
         p ≠ (⟨τ, X⟩ : Sigma α)) ∨
       ∃ i, p = (⟨S.argSort f i, Xs i⟩ : Sigma α) := by
   rw [xDed_substSo] at hp
@@ -272,7 +272,7 @@ theorem mem_xDed_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
       jt ∈ Γ₁ ++ Γ₂ → False := by
     intro hpX hmem
     obtain ⟨h1, h2⟩ := not_mem_xDed_of_dedVar
-      (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) hwf rfl
+      (it := XItem.ded X (Term.app f hf ts)) hwf rfl
     rcases List.mem_append.mp hmem with h | h
     · exact h1 (List.mem_map.mpr ⟨jt, h, hpX ▸ hdv⟩)
     · exact h2 (List.mem_map.mpr ⟨jt, h, hpX ▸ hdv⟩)
@@ -290,9 +290,9 @@ theorem mem_xDed_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
 
 /-- **A constraint's variable is not an equation's bound variable**: a well-formed system
 introduces each variable once. -/
-theorem not_mem_binders_of_bound {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι} {p : Sigma α}
+theorem not_mem_binders_of_bound {Γ₁ Γ₂ : XSystem S α} {it : XItem S α} {p : Sigma α}
     (hwf : XSysWF (Γ₁ ++ it :: Γ₂)) (hb : XItem.bound it = some p) {Zs : List (Sigma α)}
-    {υ : S.Srt} {A B : Term S α υ} (hit : (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ it :: Γ₂) :
+    {υ : S.Srt} {A B : Term S α υ} (hit : (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ it :: Γ₂) :
     p ∉ Zs := by
   obtain ⟨h1, h2⟩ := not_mem_xIntro_of_intro hwf (XItem.mem_intro_of_bound hb)
   intro hpZ
@@ -308,7 +308,7 @@ end WellFormed
 section Restrict
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {lv : Subst S α α}
 
 /-- **The third conclusion of `cor:appl_relate` to `cor:appl_narrowing`, its first half**: a
 constraint is derivable from the rules whose recipes need at most `ar(X)` parameters. With the
@@ -317,16 +317,16 @@ unresolved — this is the thesis' `Xλ' ⊢_{(Φ₁σ')λ'} tλ'` but for the e
 published. It is the whole of the third conclusion for `cor:appl_relate` and `cor:appl_narrowing`,
 whose steps publish no recipe; `Context-1`'s needs the exclusion too, which is
 `exists_xDed_restricted_ne`. -/
-theorem exists_xDed_restricted {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotStratSys Λ)
+theorem exists_xDed_restricted {Λ : XSystem S α} {k : ℕ} (hstrat : XTotStratSys Λ)
     (hrc : RcOk rc Λ) (hsat : XSatBy E R false rc lv Λ)
     (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
-    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (hit : XItem.ded Y u ∈ Λ)
+    {υ : S.Srt} {Y : α υ} {u : Term S α υ} (hit : XItem.ded Y u ∈ Λ)
     (hbound : dedLevel Λ (⟨υ, Y⟩ : Sigma α) ≤ k) :
-    ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
-      Val.isubst lv w = Val.isubst lv u ∧
+    ∃ (N : Term S α υ) (w : Term S α υ), N.subst rc = rc υ Y ∧
+      w.subst lv = u.subst lv ∧
       XDed (xFactsBelow Λ k) N w := by
   obtain ⟨N, w, hN, hw, hded⟩ := exists_syn_strat_of_sat hstrat hrc hsat hit
-  have hmono : {q : XFact S α ι | q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k} ⊆ xFactsBelow Λ k :=
+  have hmono : {q : XFact S α | q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k} ⊆ xFactsBelow Λ k :=
     fun r hr => ⟨hr.1, hr.2, by simp⟩
   refine ⟨N, w, hN, hw, XDed.mono hmono (xDed_restrict_maxpar k hded ?_)⟩
   -- the recipe as written needs no more parameters than its instance, which the arity bounds
@@ -347,17 +347,17 @@ where nothing is asked of them, then restricted, and only then are the rules it 
 totally stratified — which they are, the excused one being exactly the one the restriction has
 dropped. That is what makes the dispatch available in the middle of a phase opened by
 `Context-1`. -/
-theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+theorem exists_xDed_restricted_ne {Λ : XSystem S α} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
     (hbut : XTotStratBut Λ (some ⟨τ₀, M₀⟩))
     (hrc : RcOk rc Λ) (hsat : XSatBy E R false rc lv Λ)
     (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
-    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (hit : XItem.ded Y u ∈ Λ)
+    {υ : S.Srt} {Y : α υ} {u : Term S α υ} (hit : XItem.ded Y u ∈ Λ)
     (hbound : dedLevel Λ (⟨υ, Y⟩ : Sigma α) ≤ k)
     (hprec : XPrec Λ (Term.var Y : Term S α υ) M₀)
     (hne : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ≠ ⟨υ, Y⟩)
     (hpar₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∈ xPars Λ) :
-    ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
-      Val.isubst lv w = Val.isubst lv u ∧
+    ∃ (N : Term S α υ) (w : Term S α υ), N.subst rc = rc υ Y ∧
+      w.subst lv = u.subst lv ∧
       XDed (xFactsAway Λ k (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) N w := by
   have hYd : (⟨υ, Y⟩ : Sigma α) ∈ xDed Λ := List.mem_map.mpr ⟨_, hit, rfl⟩
   -- the derivation as written, over the system's own rules
@@ -410,16 +410,16 @@ at most `k` other than the one the step published. The arity bound is the phase'
 constraint's arity by `maxpar M₀` in one case and `maxar M₀` in the other, and both of those are
 what the phase's bound `k` already stands for — which matters because a record can only *raise*
 `maxpar M₀`, so a bound read off `M₀` would not survive a step. -/
-theorem exists_dedF_of_xVnps {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+theorem exists_dedF_of_xVnps {Λ : XSystem S α} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
     (hwf : XSysWF Λ) (hbut : XTotStratBut Λ (some ⟨τ₀, M₀⟩)) (hrc : RcOk rc Λ)
     (hsat : XSatBy E R false rc lv Λ)
     (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
     (haway : XAwayOk Λ (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν)))
     (harity : ∀ p ∈ xVnps Λ, dedLevel Λ p ≤ k) :
-    ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Λ →
-      (⟨υ, u⟩ : XVal S α ι) ∈ xNps Λ →
-      ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
-        Val.isubst lv w = Val.isubst lv u ∧
+    ∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ), XItem.ded Y u ∈ Λ →
+      (⟨υ, u⟩ : XVal S α) ∈ xNps Λ →
+      ∃ (N : Term S α υ) (w : Term S α υ), N.subst rc = rc υ Y ∧
+        w.subst lv = u.subst lv ∧
         XDed (xFactsAway Λ k (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) N w := by
   obtain ⟨hprec, hpar₀⟩ := haway _ rfl
   intro υ Y u hit hnps
@@ -446,7 +446,7 @@ end Restrict
 
 section DiscardData
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **The data `Discard` needs, from a rule whose value is a variable.** This is `lem:comp_prio`'s
 property (a) read as a step: if an environment rule asks for a bare variable, the stratification
@@ -456,19 +456,19 @@ invariant (`prop:inv_strat`) hands over a constraint `X ▷? x` with `X ⪯ M`, 
 Where the two readings of the invariant meet is pre-resolvedness: well-formedness puts a constraint
 covering `x` in the prefix, and `prop:inv_strat` puts one with `X ⪯ M` somewhere; a pre-resolved
 system has at most one constraint covering `x`, so they are the same. -/
-theorem exists_discard_data {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ : Term S α τ₀} {x₀ : α τ₀}
-    (hdec : Γ = Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
+theorem exists_discard_data {Γ Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {M₀ : Term S α τ₀} {x₀ : α τ₀}
+    (hdec : Γ = Γ₁ ++ XItem.know M₀ (Term.var x₀) :: Γ₂)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hpre : XPreResolved Γ) :
-    ∃ X : α τ₀, XItem.ded X (fun _ => Term.var x₀) ∈ Γ₁ ∧
+    ∃ X : α τ₀, XItem.ded X (Term.var x₀) ∈ Γ₁ ∧
       XRecipeOpen Γ₁ (Term.var X : Term S α τ₀) ∧
       XPrec Γ (Term.var X : Term S α τ₀) M₀ ∧
       ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∉ (Term.var X : Term S α τ₀).varFinset := by
   subst hdec
-  have hit : XItem.know M₀ (fun _ => Term.var x₀ : Val S α ι τ₀)
-      ∈ Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂ :=
+  have hit : XItem.know M₀ (Term.var x₀ : Term S α τ₀)
+      ∈ Γ₁ ++ XItem.know M₀ (Term.var x₀) :: Γ₂ :=
     List.mem_append_right _ (List.mem_cons_self ..)
-  have hx₀ : (⟨τ₀, x₀⟩ : Sigma α) ∈ Val.vars (fun _ => Term.var x₀ : Val S α ι τ₀) :=
-    Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩
+  have hx₀ : (⟨τ₀, x₀⟩ : Sigma α) ∈ (↑(Term.var x₀ : Term S α τ₀).varFinset : Set (Sigma α)) := by
+    simp
   -- well-formedness puts a constraint covering `x₀` in the prefix
   obtain ⟨-, hv, -⟩ := hwf.at_pos (Γ₁ := Γ₁) (Γ₂ := Γ₂) rfl
   obtain ⟨jt, hjt, hcov⟩ := Set.mem_iUnion₂.mp (hv hx₀)
@@ -484,12 +484,12 @@ theorem exists_discard_data {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
     · exact Set.disjoint_left.mp (hpre.disj A B C kt jt hsplit) hkcov hcov
   subst hsame
   -- the constraint is on a variable, so it asks for `x₀` itself
-  obtain ⟨X, hX⟩ : ∃ X : α τ₀, jt = XItem.ded X (fun _ => Term.var x₀) := by
+  obtain ⟨X, hX⟩ : ∃ X : α τ₀, jt = XItem.ded X (Term.var x₀) := by
     cases jt with
     | ded Y u =>
       obtain ⟨y, rfl⟩ := hpre.varRhs _ (List.mem_append_left _ hjt)
       have hy : (⟨τ₀, x₀⟩ : Sigma α) = ⟨_, y⟩ := by
-        simpa [XItem.covered, Val.vars] using hcov
+        simpa [XItem.covered] using hcov
       obtain ⟨rfl, hyv⟩ := Sigma.mk.injEq .. ▸ hy
       obtain rfl : y = x₀ := by simpa using hyv.symm
       exact ⟨Y, rfl⟩
@@ -503,10 +503,10 @@ theorem exists_discard_data {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
   · -- the constraint's variable is no parameter, so it needs none
     rw [maxpar_var]
     have hnp : (⟨τ₀, X⟩ : Sigma α)
-        ∉ xPars (Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂) := by
+        ∉ xPars (Γ₁ ++ XItem.know M₀ (Term.var x₀) :: Γ₂) := by
       refine fun hc => hwf.not_mem_xDed hc ?_
       exact List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, hkd⟩
-    have h0 : parLevel (Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
+    have h0 : parLevel (Γ₁ ++ XItem.know M₀ (Term.var x₀) :: Γ₂)
         (⟨τ₀, X⟩ : Sigma α) = 0 := by
       by_contra hc
       exact hnp ((parLevel_pos_iff _ (⟨τ₀, X⟩ : Sigma α)).mp (by omega))
@@ -523,7 +523,7 @@ end DiscardData
 
 section Below
 
-variable {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {lv : Subst S α α}
 
 /-- **The class of values the pre-resolution phase runs in**: closed under passing to a subterm,
 read at the one index the encoding reads values at. The thesis names two of these and never the
@@ -531,65 +531,57 @@ notion — *every* value, when no quadruple anywhere is missing an equation, and
 subterms of the value a `Relate` step fired at, when the quadruples are missing one only above it.
 Only `Coalesce` reads the class, and all it reads is that the arguments of a value in it are in
 it. -/
-def SubClosed (i₀ : ι) (P : SVal S α ι → Prop) : Prop :=
-  ∀ (υ ν : S.Srt) (v : Val S α ι υ) (u : Val S α ι ν), SubOrSelf (u i₀) (v i₀) → P ⟨υ, v⟩ →
+def SubClosed (P : SVal S α → Prop) : Prop :=
+  ∀ (υ ν : S.Srt) (v : Term S α υ) (u : Term S α ν), SubOrSelf u v → P ⟨υ, v⟩ →
     P ⟨ν, u⟩
 
 /-- **Every value is a class**, which is the one the progression lemma's second and third cases
 run in. -/
-theorem subClosed_true (i₀ : ι) : SubClosed i₀ (fun _ : SVal S α ι => True) :=
+theorem subClosed_true : SubClosed (fun _ : SVal S α => True) :=
   fun _ _ _ _ _ _ => trivial
 
 /-- **And the strict subterms of one value are a class**, which is the one its first case runs in:
 the thesis' `sst(t₀)`. -/
-theorem subClosed_properSubterm (i₀ : ι) {τ₀ : S.Srt} (w : Val S α ι τ₀) :
-    SubClosed i₀ fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (w i₀) :=
+theorem subClosed_properSubterm {τ₀ : S.Srt} (w : Term S α τ₀) :
+    SubClosed fun q : SVal S α => IsProperSubterm q.2 w :=
   fun _ _ _ _ hsub hv => IsProperSubterm.of_subOrSelf hsub hv
 
 /-- **And the `R`-reduced values are a class**, which is the one the thesis reads `Rfun` at
 throughout: "pour tout `t` clos `R`-réduit". A subterm of a reduced term is reduced
 (`Normal.of_isProperSubterm`). -/
-theorem subClosed_normal [Subsingleton ι] (i₀ : ι) (R : Rules S α) :
-    SubClosed i₀ fun q : SVal S α ι => ∀ i, Normal R (q.2 i) := by
-  intro _ _ v u hsub hv i
-  rw [Subsingleton.elim i i₀]
-  exact normal_of_mem_subterms (hv i₀) (mem_subterms_of_subOrSelf hsub)
+theorem subClosed_normal (R : Rules S α) :
+    SubClosed fun q : SVal S α => Normal R q.2 :=
+  fun _ _ _ _ hsub hv => normal_of_mem_subterms hv (mem_subterms_of_subOrSelf hsub)
 
 /-- **An intersection of classes is a class.** -/
-theorem SubClosed.and {i₀ : ι} {P Q : SVal S α ι → Prop} (hP : SubClosed i₀ P)
-    (hQ : SubClosed i₀ Q) : SubClosed i₀ fun q => P q ∧ Q q :=
+theorem SubClosed.and {P Q : SVal S α → Prop} (hP : SubClosed P)
+    (hQ : SubClosed Q) : SubClosed fun q => P q ∧ Q q :=
   fun υ ν v u hsub h => ⟨hP υ ν v u hsub h.1, hQ υ ν v u hsub h.2⟩
 
 /-- **An argument of a value of the class is one too**, which is the form the dispatch of the three
 rules asks for it in. -/
-theorem SubClosed.arg {i₀ : ι} {P : SVal S α ι → Prop} (h : SubClosed i₀ P) :
+theorem SubClosed.arg {P : SVal S α → Prop} (h : SubClosed P) :
     ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
-      (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
-      P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩ :=
+      (us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
+      P ⟨υ, Term.app f hf us⟩ → ∀ i, P ⟨S.argSort f i, us i⟩ :=
   fun υ _f hf us hP i =>
-    h υ _ _ _ (SubOrSelf.proper (IsProperSubterm.direct hf (fun k => us k i₀) i)) hP
-
-variable [Subsingleton ι]
+    h υ _ _ _ (SubOrSelf.proper (IsProperSubterm.direct hf us i)) hP
 
 /-- **The class travels along a step's `nps` transfer.** `lem:nps`(i) says a pre-resolution step
 leaves not pre-resolved only *instances* of what was not pre-resolved before, so a class the old
 values lie in holds of the new ones too — the step's unifier costing nothing, the assignment
 absorbing it. -/
-theorem SubClosed.valsIn {i₀ : ι} {P : SVal S α ι → Prop} (hP : SubClosed i₀ P)
-    {μ : Subst S α α} {T T' : Set (XVal S α ι)} (hlv : compFo μ lv = lv)
+theorem SubClosed.valsIn {P : SVal S α → Prop} (hP : SubClosed P)
+    {μ : Subst S α α} {T T' : Set (XVal S α)} (hlv : compFo μ lv = lv)
     (h : ValsIn T (valImg μ T'))
-    (hbound : ∀ q ∈ T', P ⟨q.1, Val.isubst lv q.2⟩) :
-    ∀ q ∈ T, P ⟨q.1, Val.isubst lv q.2⟩ := by
+    (hbound : ∀ q ∈ T', P ⟨q.1, q.2.subst lv⟩) :
+    ∀ q ∈ T, P ⟨q.1, q.2.subst lv⟩ := by
   intro q hq
-  obtain ⟨t, ht, i', hmem⟩ := h q hq i₀
+  obtain ⟨t, ht, hmem⟩ := h q hq
   obtain ⟨p, hp, rfl⟩ := ht
-  rw [Subsingleton.elim i' i₀] at hmem
   -- the new value is a node of the old one's image, which the assignment reads as the old one
-  have hsub := SubOrSelf.subst (subOrSelf_of_mem_subterms hmem) (fun υ y => lv υ y i₀)
-  have hval : Val.isubst lv (Val.isubst (diag μ) p.2) i₀ = Val.isubst lv p.2 i₀ := by
-    rw [isubst_diag, hlv]
-  rw [show (Val.isubst (diag μ) p.2 i₀).subst (fun υ y => lv υ y i₀)
-      = Val.isubst lv (Val.isubst (diag μ) p.2) i₀ from rfl, hval] at hsub
+  have hsub := SubOrSelf.subst (subOrSelf_of_mem_subterms hmem) lv
+  rw [Term.subst_subst, show (fun υ y => (μ υ y).subst lv) = lv from hlv] at hsub
   exact hP p.1 q.1 _ _ hsub (hbound p hp)
 
 end Below
@@ -598,14 +590,14 @@ end Below
 section BelowEmpty
 
 variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {lv : Subst S α α}
 
 /-- **And so does the emptiness of the sets below it**: the inequality of the third component is
 pointwise, so a set that was empty stays empty — which is how the thesis' `Rfun* ⊆ Rfun*` is read
 here. -/
-theorem rSet_eq_empty_of_rFun_le {Γ Δ : XSystem S α ι} {rc' : Subst S α α}
+theorem rSet_eq_empty_of_rFun_le {Γ Δ : XSystem S α} {rc' : Subst S α α}
     (hfin : RFinite Γ rc lv) (hfin' : RFinite Δ rc' lv) (hle : rFun Δ rc' lv ≤ rFun Γ rc lv)
-    {ν : S.Srt} {u : Val S α ι ν} (h : rSet Γ rc lv u = ∅) : rSet Δ rc' lv u = ∅ := by
+    {ν : S.Srt} {u : Term S α ν} (h : rSet Γ rc lv u = ∅) : rSet Δ rc' lv u = ∅ := by
   have hcard : rFun Δ rc' lv ⟨ν, u⟩ ≤ rFun Γ rc lv ⟨ν, u⟩ := Finsupp.le_def.mp hle ⟨ν, u⟩
   rw [rFun_apply Δ hfin', rFun_apply Γ hfin, h] at hcard
   simp only [Set.ncard_empty, Nat.le_zero] at hcard
@@ -617,8 +609,8 @@ every value the system leaves not pre-resolved. The thesis states the triple twi
 `Ψ` the system's own equations and the class everything, where `Relate` has been run to exhaustion,
 and once with `Ψ` the equations from before the `Relate` step and the class `sst(t₀)`, where the two
 last conditions are `eq:rfun_zero_relate` and `cor:appl_relate`. -/
-structure XPreData (P : SVal S α ι → Prop) (k : ℕ) (Ψ Γ : XSystem S α ι)
-    (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+structure XPreData (P : SVal S α → Prop) (k : ℕ) (Ψ Γ : XSystem S α)
+    (rc : Subst S α α) (lv : Subst S α α)
     (exc : Option ((ν : S.Srt) × Term S α ν)) : Prop where
   /-- The equations are the system's own, and totally stratified. -/
   eqns : XEqnsOk Ψ Γ
@@ -638,9 +630,9 @@ structure XPreData (P : SVal S α ι → Prop) (k : ℕ) (Ψ Γ : XSystem S α �
   reads it, and the bound `k` `cor:appl_narrowing` gives is vacuous there (`xVnps` being empty, the
   corollary says nothing about the arities of the rules whose value held the redex). -/
   empty : ¬ XPreResolved Γ →
-    ∀ q : SVal S α ι, P q → rStar Γ rc lv (xFactsAway Γ k exc) Ψ q.2 = ∅
+    ∀ q : SVal S α, P q → rStar Γ rc lv (xFactsAway Γ k exc) Ψ q.2 = ∅
   /-- And everything the system leaves not pre-resolved is in the class. -/
-  nps : ∀ q ∈ xNps Γ, P ⟨q.1, Val.isubst lv q.2⟩
+  nps : ∀ q ∈ xNps Γ, P ⟨q.1, q.2.subst lv⟩
 
 /-- **The same with the equations and the excused recipe left to the phase to choose**, which is
 what the run carries: each step replaces both by their own image. The bound `k` does not move.
@@ -648,17 +640,17 @@ what the run carries: each step replaces both by their own image. The bound `k` 
 The flag `b` is what the excused rule costs: where it holds nothing is excused, and then — and only
 then — the run keeps the measure. A phase a `Context-1` step opens runs at `b := False` and is
 carried by the first component alone. -/
-def XPreRun (P : SVal S α ι → Prop) (k : ℕ) (Γ : XSystem S α ι) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (b : Prop) : Prop :=
-  ∃ (Ψ : XSystem S α ι) (exc : Option ((ν : S.Srt) × Term S α ν)),
+def XPreRun (P : SVal S α → Prop) (k : ℕ) (Γ : XSystem S α) (rc : Subst S α α)
+    (lv : Subst S α α) (b : Prop) : Prop :=
+  ∃ (Ψ : XSystem S α) (exc : Option ((ν : S.Srt) × Term S α ν)),
     XPreData P k Ψ Γ rc lv exc ∧ (b → exc = none)
 
 end BelowEmpty
 
 section Coalesced
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S] [DecidableEq (Sigma α)]
+  {E R : Rules S α} {rc : Subst S α α} {lv : Subst S α α}
 
 /-- **And two constraints asking for one value are settled by `Coalesce`**: the recipe that needs
 more parameters is replaced by the other, which the equations the system already has identify it
@@ -672,8 +664,8 @@ exc`). That is the one reading all three cases of `lem:comp_prio` share, and it 
 phase run in the middle of a `Context-1` phase. The price: with a rule excused the measure's own
 components are not comparable, so `MeasLe` and the `rFun` inequality come out only where nothing is
 excused, and the step hands on the excused recipe its record leaves. -/
-theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt}
-    {X₁ X₂ : α τ} {t : Val S α ι τ} {k : ℕ}
+theorem exists_pre_step_of_same {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α} {τ : S.Srt}
+    {X₁ X₂ : α τ} {t : Term S α τ} {k : ℕ}
     {exc : Option ((ν : S.Srt) × Term S α ν)}
     (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
     (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
@@ -681,33 +673,33 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
     (haway : XAwayOk Γ exc) (heqn : XEqnsOk Ψ Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
-    {P : SVal S α ι → Prop}
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → SoAvoids rc Zs)
+    {P : SVal S α → Prop}
     (hPclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
-      (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
-      P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
-    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv (xFactsAway Γ k exc) Ψ q.2 = ∅)
-    (hPt : P ⟨τ, Val.isubst lv t⟩)
-    (hdedF : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ →
-      (⟨υ, u⟩ : XVal S α ι) ∈ xNps Γ →
-      ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
-        Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsAway Γ k exc) N w)
+      (us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
+      P ⟨υ, Term.app f hf us⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
+    (hempty : ∀ q : SVal S α, P q → rStar Γ rc lv (xFactsAway Γ k exc) Ψ q.2 = ∅)
+    (hPt : P ⟨τ, t.subst lv⟩)
+    (hdedF : ∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ), XItem.ded Y u ∈ Γ →
+      (⟨υ, u⟩ : XVal S α) ∈ xNps Γ →
+      ∃ (N : Term S α υ) (w : Term S α υ), N.subst rc = rc υ Y ∧
+        w.subst lv = u.subst lv ∧ XDed (xFactsAway Γ k exc) N w)
     (hsat : XSatBy E R false rc lv Γ)
-    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+    {Cov : XSystem S α → XSystem S α → Prop}
     (hcov : Cov Γ (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
+    ∃ (Δ : XSystem S α) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
         rFun Δ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
+        (XItem.eqn Zs A B : XItem S α) ∈ Δ → SoAvoids rc' Zs) ∧
       (∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv) ∧
       XLinkStep rc Γ rc' Δ ∧
-      ∃ (Ψ' : XSystem S α ι) (exc' : Option ((ν : S.Srt) × Term S α ν)), XEqnsOk Ψ' Δ ∧
+      ∃ (Ψ' : XSystem S α) (exc' : Option ((ν : S.Srt) × Term S α ν)), XEqnsOk Ψ' Δ ∧
         XTotStratBut Δ exc' ∧ XAwayOk Δ exc' ∧ (exc = none → exc' = none) ∧
-        ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsAway Γ k exc) Ψ u = ∅ →
+        ∀ (υ : S.Srt) (u : Term S α υ), rStar Γ rc lv (xFactsAway Γ k exc) Ψ u = ∅ →
           rStar Δ rc' lv (xFactsAway Δ k exc') Ψ' u = ∅ := by
   subst hdec
   have hitX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
@@ -716,11 +708,11 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
     List.mem_append_right _ (List.mem_cons_of_mem _
       (List.mem_append_right _ (List.mem_cons_self ..)))
   -- the two constraints make the value one the rules can fire at
-  have hnps : (⟨τ, t⟩ : XVal S α ι) ∈ xNps (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
+  have hnps : (⟨τ, t⟩ : XVal S α) ∈ xNps (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
     Or.inr ⟨X₁, X₂, hitX₁, hitX₂, fun hc => hne (by rw [hc])⟩
   have hdedt : ∀ Y : α τ, XItem.ded Y t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
-      ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ Y ∧
-        Val.isubst lv w = Val.isubst lv t ∧
+      ∃ (N : Term S α τ) (w : Term S α τ), N.subst rc = rc τ Y ∧
+        w.subst lv = t.subst lv ∧
           XDed (xFactsAway (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) k exc) N w :=
     fun Y hit => hdedF τ Y t hit hnps
   have hstep : XStep (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
@@ -731,7 +723,7 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
     xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep
       (xTotStratSys_of_but_none hwf (hnone ▸ hbut))
   have hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
       ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
         p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) ∨
           p ∈ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
@@ -739,10 +731,10 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
   obtain ⟨-, rc', hrc', hsat', hmeas, hmaxpar, havoid', hlink, hrstar₀⟩ :=
     comp_coalesce rfl hne hwf hstrat hrc (e := exc) hbut heqn.mem heqn.tot
     hwfrc hveqn havoid hPclosed hempty hPt hdedt
-    (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) (rFinite_all i₀ _ rc lv)
-    (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
+    (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) (rFinite_all _ rc lv)
+    (fun rc'' => rFinite_all _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
   have hrstar := hrstar₀
-  have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
+  have hlev := xLevelsOk_coalesce (X₁ := X₁) (X₂ := X₂) (t := t) hwf
   refine ⟨_, rc', hstep, hcov, hrc', hsat', hmeas,
     MultiLe.of_le tMulti_le_coalesce, ?_, ?_,
     ⟨Term.idSubst, ?_, compFo_id lv⟩, hlink, xSubstSo (oneSubst X₂ (Term.var X₁)) Ψ,
@@ -799,9 +791,9 @@ end Coalesced
 
 section Dispatch
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {lv : Subst S α α}
 
 
 
@@ -819,71 +811,71 @@ solution. That is what makes the dispatch available in the middle of a `Context-
 total stratification holds only in its excused form; it also makes the step `Project` fires at a
 rule the frame *keeps*, which is the whole point of excluding one. The price, again: the measure's
 own readings come out only where nothing is excused. -/
-theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι} {k : ℕ} {τ : S.Srt}
+theorem exists_pre_step_of_app {Γ Γ₁ Γ₂ Ψ : XSystem S α} {k : ℕ} {τ : S.Srt}
     {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {exc : Option ((ν : S.Srt) × Term S α ν)}
-    (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    (hdec : Γ = Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hbut : XTotStratBut Γ exc) (haway : XAwayOk Γ exc)
     (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → SoAvoids rc Zs)
     (heqn : XEqnsOk Ψ Γ)
-    (hdedF : ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ X ∧
-      Val.isubst lv w = Val.isubst lv (fun j => Term.app f hf fun i => ts i j) ∧
+    (hdedF : ∃ (N : Term S α τ) (w : Term S α τ), N.subst rc = rc τ X ∧
+      w.subst lv = (Term.app f hf ts).subst lv ∧
       XDed (xFactsAway Γ k exc) N w)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop}
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → XSystem S α → Prop}
     (hspec : PreCovAt Γ₁ Γ₂ X hf ts lv QP Cov) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
+    ∃ (Δ : XSystem S α) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
         rFun Δ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
+        (XItem.eqn Zs A B : XItem S α) ∈ Δ → SoAvoids rc' Zs) ∧
       (∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv ∧
-        ∀ (τ₀ : S.Srt) (t₀ : Val S α ι τ₀),
-          (∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι)) →
+        ∀ (τ₀ : S.Srt) (t₀ : Term S α τ₀),
+          (∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α)) →
           (∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z) →
-          (∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
-            ∀ (i : ι) (y : α υ), u i ≠ Term.var y) →
-          ValsInStrict (xNps Δ) (valImg μ {(⟨τ₀, t₀⟩ : XVal S α ι)})) ∧
+          (∀ (υ : S.Srt) (N : Term S α υ) (u : Term S α υ), XRule Γ N u →
+            ∀ y : α υ, u ≠ Term.var y) →
+          ValsInStrict (xNps Δ) (valImg μ {(⟨τ₀, t₀⟩ : XVal S α)})) ∧
       XLinkStep rc Γ rc' Δ ∧
-      ∃ (Ψ' : XSystem S α ι) (exc' : Option ((ν : S.Srt) × Term S α ν)), XEqnsOk Ψ' Δ ∧
+      ∃ (Ψ' : XSystem S α) (exc' : Option ((ν : S.Srt) × Term S α ν)), XEqnsOk Ψ' Δ ∧
         XTotStratBut Δ exc' ∧ XAwayOk Δ exc' ∧ (exc = none → exc' = none) ∧
-        ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsAway Γ k exc) Ψ u = ∅ →
+        ∀ (υ : S.Srt) (u : Term S α υ), rStar Γ rc lv (xFactsAway Γ k exc) Ψ u = ∅ →
           rStar Δ rc' lv (xFactsAway Δ k exc') Ψ' u = ∅ := by
   subst hdec
   have htotn : exc = none →
-      XTotStratSys (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+      XTotStratSys (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
     fun hnone => xTotStratSys_of_but_none hwf (hnone ▸ hbut)
   obtain ⟨N₀, w₀, hN₀, hw₀, hded₀⟩ := hdedF
   rcases xDed_away_cases hN₀ hw₀ hded₀ with ⟨M, t, hmem, hXrc, heq⟩ |
     ⟨hpub, Ns, hNs, ss, hss, hdeds⟩
   · -- the derivation reads a rule of the frame: `Project`, at that rule
-    have hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t :=
+    have hrule : XRule (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) M t :=
       xRule_of_mem_xFactsStrat hmem.1
     obtain ⟨μ, xs, hQ, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ := hspec.unifier heq
     obtain ⟨hleg, hXM, hcovt, hμ, hfresh, himgsol⟩ :=
       project_data_of_unifier hwf hstrat hrc hsat hsep hrule
         (xTotStrat_of_mem_xFactsStrat hmem.1) hXrc hsupp hxs himg hvars
-    have hstep : XStep (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    have hstep : XStep (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
           ++ xRecordsFo xs μ)) :=
       .project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hnd hfresh himgsol hvars hmgu
     obtain ⟨-, hsat', hmeas, hrstar₀⟩ := comp_project hf ts hwf hrule hleg hXM hcovt hunif hμ
-      hsupp hxs hnd hfresh himgsol hvars hmgu hXrc hlv (rFinite_all i₀ _ rc lv)
-      (rFinite_all i₀ _ rc lv)
+      hsupp hxs hnd hfresh himgsol hvars hmgu hXrc hlv (rFinite_all _ rc lv)
+      (rFinite_all _ rc lv)
       (e := exc) hbut
       (fun hnone => xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep
         (htotn hnone))
       (xLevelsOk_project hwf) hsat
     have hrstar := hrstar₀
     have hXd : (⟨τ, X⟩ : Sigma α)
-        ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+        ∈ xDed (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
     refine ⟨_, rc, hstep,
       hspec.project hQ hrule hleg hXM hcovt hsupp himg hfresh
@@ -900,13 +892,13 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
         haway,
       fun hnone => by simp [hnone], fun υ u h₀ => ?_⟩
     · intro p hp
-      rw [xPars_project (t₀ := fun j => Term.app f hf fun i => ts i j)] at hp
+      rw [xPars_project (t₀ := Term.app f hf ts)] at hp
       exact hrc p hp
     · -- the levels are the old ones, and the assignment has not moved
       intro p hp
       obtain ⟨hpΓ, hpX⟩ := mem_xDed_project hwf hp
-      rw [maxpar_project (t₀ := fun j => Term.app f hf fun i => ts i j) (xs := xs),
-        dedLevel_project (t₀ := fun j => Term.app f hf fun i => ts i j) hpX]
+      rw [maxpar_project (t₀ := Term.app f hf ts) (xs := xs),
+        dedLevel_project (t₀ := Term.app f hf ts) hpX]
       exact hwfrc p hpΓ
     · -- and the equations are the images of the old ones, bound variables and all
       intro Zs υ A B hmem
@@ -927,7 +919,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
       have hmemΓ := heqn.mem Zs υ A₁ B₁ hmem₁
       have hZs : Zs ∈
-          xBinders (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+          xBinders (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
         ⟨υ, A₁, B₁, hmemΓ⟩
       refine xTotStratEqn_subst (xSysWF_of_step hwf hstep) (xLevelsOk_project hwf)
         (xRecordOk_project hwf (xSysWF_of_step hwf hstep) hleg (xLevelsOk_project hwf))
@@ -947,35 +939,35 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       exact Set.image_empty _
   · -- the derivation applies the symbol: `Imitate`, the arguments' recipes going to fresh variables
     obtain ⟨Xs, hXs, hXsnd⟩ := exists_fresh_family (fun i => S.argSort f i)
-      (xVars_finite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      (xVars_finite (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     -- the sub-derivations are over the away-frame: read them under the assignment
-    have hsub : xFactsAway (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
-        k exc ⊆ xFacts Term.idSubst (dsubstVars S α ι)
-          (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+    have hsub : xFactsAway (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
+        k exc ⊆ xFacts Term.idSubst Term.idSubst
+          (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) := by
       rintro q ⟨⟨it, hit, -, hfact⟩, -, -⟩
       exact List.mem_map.mpr ⟨it, hit, hfact⟩
     have hded : ∀ i, XDed (xFacts rc lv
-        (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
-        ((Ns i).subst rc) (Val.isubst lv (ts i)) := by
+        (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
+        ((Ns i).subst rc) ((ts i).subst lv) := by
       intro i
       rw [← hss i]
       exact xDed_inst_of_syn hrc ((hdeds i).mono hsub)
     obtain ⟨rc₁, hagree, hmove, hrc₁, hX, hnew⟩ :=
       exists_imitate_data hrc hsat hXs hXsnd hNs hded
-    have hstep : XStep (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    have hstep : XStep (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
         (some (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
           (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
             XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))) :=
       .imitate hf hpub Xs ts hXs hXsnd
     obtain ⟨-, hsat', hmeas, hrstar₀⟩ := comp_imitate hf hpub Xs hwf hXs hXsnd hX hnew
-      (rFinite_all i₀ _ rc₁ lv) (rFinite_all i₀ _ rc₁ lv) (e := exc) hbut
+      (rFinite_all _ rc₁ lv) (rFinite_all _ rc₁ lv) (e := exc) hbut
       (fun hnone => xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep
         (htotn hnone))
       (xLevelsOk_imitate hwf hXs) (hsat.congr_rc hagree)
     have hrstar := hrstar₀
-    have hlev := xLevelsOk_imitate (ι := ι) hwf hXs
+    have hlev := xLevelsOk_imitate hwf hXs
     have hXd : (⟨τ, X⟩ : Sigma α)
-        ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+        ∈ xDed (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
     refine ⟨_, rc₁, hstep, hspec.imitate hpub hXs hXsnd, ?_, hsat', ?_, tMulti_le_imitate,
       ?_, ?_,
@@ -1007,7 +999,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       intro p hp
       rw [maxpar_congr_levels hlev]
       rcases mem_xDed_imitate hwf hp with ⟨hpΓ, hpX⟩ | ⟨i, rfl⟩
-      · have hpv : p ∈ xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+      · have hpv : p ∈ xVars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
           mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hpΓ))
         rw [hagree p hpv, dedLevel_imitate hpX fun i hc => hXs i (hc ▸ hpv)]
         exact hwfrc p hpΓ
@@ -1021,8 +1013,8 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
     · -- and the equations are the old ones, read under an assignment that has not moved on them
       intro Zs υ A B hmem
       obtain ⟨A₁, B₁, hmem₁, -, -⟩ := exists_eqn_of_mem_xSubstSo hmem
-      have hold : (XItem.eqn Zs A₁ B₁ : XItem S α ι)
-          ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by
+      have hold : (XItem.eqn Zs A₁ B₁ : XItem S α)
+          ∈ Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ := by
         rcases List.mem_append.mp hmem₁ with h | h
         · rcases List.mem_append.mp h with h | h
           · exact List.mem_append_left _ h
@@ -1048,7 +1040,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
       have hmemΓ := heqn.mem Zs υ A₁ B₁ hmem₁
       have hZs : Zs ∈
-          xBinders (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+          xBinders (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
         ⟨υ, A₁, B₁, hmemΓ⟩
       refine xTotStratEqn_subst (xSysWF_of_step hwf hstep) hlev
         (xRecordOk_imitate hwf hXs hlev)
@@ -1065,7 +1057,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
     · -- and the quadruples they leave missing are the images of the old ones, so none
       refine Set.subset_eq_empty (hrstar k Ψ υ u) ?_
       rw [rStar_congr_rc (F := xFactsAway
-          (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) k exc) heqn.sub
+          (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) k exc) heqn.sub
         (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq.1)
         (fun p hp => hagree p (mem_xVars_of_mem_xRcDom hp)), h₀]
       exact Set.image_empty _
@@ -1075,7 +1067,7 @@ and without raising the measure: `lem:preres_sat` says which shape the system ha
 lemmas settle each shape. This is the dispatch `lem:comp_prio` runs the priority phase on, and it
 runs it with one rule excused as well — the restricted derivations `hdedF` are what decides the
 shape, and on the away-frame the `Project` case lands at a rule the frame keeps. -/
-theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ}
+theorem exists_pre_step_of_not_preResolved {Γ Ψ : XSystem S α} {k : ℕ}
     {exc : Option ((ν : S.Srt) × Term S α ν)}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hbut : XTotStratBut Γ exc) (haway : XAwayOk Γ exc)
     (heqn : XEqnsOk Ψ Γ)
@@ -1083,50 +1075,49 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι}
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
-    {P : SVal S α ι → Prop}
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → SoAvoids rc Zs)
+    {P : SVal S α → Prop}
     (hPclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
-      (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
-      P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
-    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv (xFactsAway Γ k exc) Ψ q.2 = ∅)
-    (hPnps : ∀ q ∈ xNps Γ, P ⟨q.1, Val.isubst lv q.2⟩)
-    (hdedF : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ →
-      (⟨υ, u⟩ : XVal S α ι) ∈ xNps Γ →
-      ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
-        Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsAway Γ k exc) N w)
+      (us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
+      P ⟨υ, Term.app f hf us⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
+    (hempty : ∀ q : SVal S α, P q → rStar Γ rc lv (xFactsAway Γ k exc) Ψ q.2 = ∅)
+    (hPnps : ∀ q ∈ xNps Γ, P ⟨q.1, q.2.subst lv⟩)
+    (hdedF : ∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ), XItem.ded Y u ∈ Γ →
+      (⟨υ, u⟩ : XVal S α) ∈ xNps Γ →
+      ∃ (N : Term S α υ) (w : Term S α υ), N.subst rc = rc υ Y ∧
+        w.subst lv = u.subst lv ∧ XDed (xFactsAway Γ k exc) N w)
     (hres : ¬ XPreResolved Γ)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hspec : PreCovSpec Γ lv QP Cov) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → XSystem S α → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    ∃ (Δ : XSystem S α) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
         rFun Δ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
+        (XItem.eqn Zs A B : XItem S α) ∈ Δ → SoAvoids rc' Zs) ∧
       (∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv) ∧
       XLinkStep rc Γ rc' Δ ∧
-      ∃ (Ψ' : XSystem S α ι) (exc' : Option ((ν : S.Srt) × Term S α ν)), XEqnsOk Ψ' Δ ∧
+      ∃ (Ψ' : XSystem S α) (exc' : Option ((ν : S.Srt) × Term S α ν)), XEqnsOk Ψ' Δ ∧
         XTotStratBut Δ exc' ∧ XAwayOk Δ exc' ∧ (exc = none → exc' = none) ∧
-        ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsAway Γ k exc) Ψ u = ∅ →
+        ∀ (υ : S.Srt) (u : Term S α υ), rStar Γ rc lv (xFactsAway Γ k exc) Ψ u = ∅ →
           rStar Δ rc' lv (xFactsAway Δ k exc') Ψ' u = ∅ := by
   rcases exists_dec_of_not_preResolved hwf hres with
     ⟨Γ₁, Γ₂, τ, X, f, hf, ts, hdec⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hdec, hne⟩
   · -- a constraint asking for an application, whose own derivation decides the rule
     obtain ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids, hvals, hlink, hΨ'⟩ :=
-      exists_pre_step_of_app i₀ hdec hwf hstrat hbut haway hrc hsat hsep hwfrc havoid heqn
-        (hdedF τ X _ (mem_ded_of_dec hdec) (nps_of_dec i₀ hdec)) (hspec.atApp hdec)
+      exists_pre_step_of_app hdec hwf hstrat hbut haway hrc hsat hsep hwfrc havoid heqn
+        (hdedF τ X _ (mem_ded_of_dec hdec) (nps_of_dec hdec)) (hspec.atApp hdec)
     exact ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids,
       ⟨hvals.imp fun μ h => ⟨h.1, h.2.1⟩, hlink, hΨ'⟩⟩
-  · have hPt : P ⟨τ, Val.isubst lv t⟩ := by
+  · have hPt : P ⟨τ, t.subst lv⟩ := by
       refine hPnps ⟨τ, t⟩ (Or.inr ⟨X₁, X₂, ?_, ?_, fun hc => hne (by rw [hc])⟩)
       · rw [hdec]
         exact List.mem_append_right _ (List.mem_cons_self ..)
       · rw [hdec]
         exact List.mem_append_right _
           (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
-    exact exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc hbut haway heqn hwfrc
+    exact exists_pre_step_of_same hdec hne hwf hstrat hrc hbut haway heqn hwfrc
       havoid hPclosed hempty hPt hdedF hsat (hspec.coalesce hdec hne)
 
 /-- **The first pre-resolution step of the phase a `Relate` step opens.** `Relate` leaves exactly
@@ -1136,41 +1127,40 @@ leaves not pre-resolved is *strictly* below that value, which is `lem:nps`(ii), 
 phase runs in the class `sst(t₀)`, where `eq:rfun_zero_relate` is what the thesis has. That is the
 step the thesis never writes down: `cor:appl_relate` is stated for a run of **one or more** rules,
 and this is why the first of them needs no hypothesis. -/
-theorem exists_pre_step_of_single (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt}
-    {t₀ : Val S α ι τ₀}
+theorem exists_pre_step_of_single {Γ Ψ : XSystem S α} {k : ℕ} {τ₀ : S.Srt}
+    {t₀ : Term S α τ₀}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (heqn : XEqnsOk Ψ Γ)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → SoAvoids rc Zs)
     (harity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k)
-    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
+    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α))
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
-    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
-      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
+    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Term S α υ), XRule Γ N u →
+      ∀ y : α υ, u ≠ Term.var y)
     (hres : ¬ XPreResolved Γ)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hspec : PreCovSpec Γ lv QP Cov) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → XSystem S α → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    ∃ (Δ : XSystem S α) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
-      (∀ q ∈ xNps Δ, IsProperSubterm (Val.isubst lv q.2 i₀) (Val.isubst lv t₀ i₀)) ∧
+        (XItem.eqn Zs A B : XItem S α) ∈ Δ → SoAvoids rc' Zs) ∧
+      (∀ q ∈ xNps Δ, IsProperSubterm (q.2.subst lv) (t₀.subst lv)) ∧
       XLinkStep rc Γ rc' Δ ∧
-      ∃ Ψ' : XSystem S α ι, XEqnsOk Ψ' Δ ∧
-        ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ →
+      ∃ Ψ' : XSystem S α, XEqnsOk Ψ' Δ ∧
+        ∀ (υ : S.Srt) (u : Term S α υ), rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ →
           rStar Δ rc' lv (xFactsBelow Δ k) Ψ' u = ∅ := by
   rcases exists_dec_of_not_preResolved hwf hres with
     ⟨Γ₁, Γ₂, τ, X, f, hf, ts, hdec⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hdec, hne⟩
   · have hit := mem_ded_of_dec hdec
-    have hnps := nps_of_dec i₀ hdec
+    have hnps := nps_of_dec hdec
     obtain ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids,
       ⟨μ, -, hlv, hstrict⟩, hlink, Ψ', exc', heqn', -, -, hnone', htr⟩ :=
-      exists_pre_step_of_app i₀ (exc := none) hdec hwf hstrat htot.but (by simp [XAwayOk]) hrc
+      exists_pre_step_of_app (exc := none) hdec hwf hstrat htot.but (by simp [XAwayOk]) hrc
         hsat hsep hwfrc havoid heqn
         (exists_xDed_restricted htot hrc hsat hwfrc hit
           (harity ⟨τ, X⟩ (mem_xVnps.mpr ⟨_, hit, Or.inl hnps⟩))) (hspec.atApp hdec)
@@ -1178,8 +1168,7 @@ theorem exists_pre_step_of_single (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ
     obtain rfl : exc' = none := hnone' rfl
     refine ⟨Δ, rc', hstep, hcov, hrc', hsat', hle, hr, ht, hlevels, havoids, fun q hq => ?_,
       hlink, Ψ', heqn', htr⟩
-    obtain ⟨j, hj⟩ := isProperSubterm_of_valsInStrict hlv (hstrict τ₀ t₀ hsingle hone hΦ) hq i₀
-    rwa [Subsingleton.elim j i₀] at hj
+    exact isProperSubterm_of_valsInStrict hlv (hstrict τ₀ t₀ hsingle hone hΦ) hq
   · -- `Coalesce`'s shape is two constraints on one value, and only one constraint asks for `t₀`
     exfalso
     subst hdec
@@ -1188,7 +1177,7 @@ theorem exists_pre_step_of_single (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ
     have hmem₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
       List.mem_append_right _ (List.mem_cons_of_mem _
         (List.mem_append_right _ (List.mem_cons_self ..)))
-    have hnps : (⟨τ, t⟩ : XVal S α ι) ∈
+    have hnps : (⟨τ, t⟩ : XVal S α) ∈
         xNps (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
       Or.inr ⟨X₁, X₂, hmem₁, hmem₂, fun hc => hne (by rw [hc])⟩
     have heq := hsingle _ hnps
@@ -1220,7 +1209,7 @@ publishes is not totally stratified until the same moment. What the phase carrie
 form, at the recipe it keeps out of its frame — and because that recipe moves by each step's record,
 it belongs with the frame data the phase carries (`XPreData.tot`), not with the conditions on the
 system alone. -/
-structure XPhaseOkBut (Γ : XSystem S α ι) (rc : Subst S α α) : Prop where
+structure XPhaseOkBut (Γ : XSystem S α) (rc : Subst S α α) : Prop where
   /-- The system is well formed, which is §4.3's stratification invariant. -/
   wf : XSysWF Γ
   /-- And stratified in the sense of `prop:inv_strat`. -/
@@ -1236,12 +1225,12 @@ structure XPhaseOkBut (Γ : XSystem S α ι) (rc : Subst S α α) : Prop where
   levels : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p
   /-- And none of them mentions an equation's bound variables. -/
   avoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-    (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs
+    (XItem.eqn Zs A B : XItem S α) ∈ Γ → SoAvoids rc Zs
 
 /-- **And with `prop:total_strat_regles` and `prop:total_strat_equations` as well**: this is what
 `Discard` needs, and what a phase opened by a rule that publishes no recipe and records no equation
 keeps throughout. -/
-structure XPhaseOk (Γ : XSystem S α ι) (rc : Subst S α α) : Prop extends
+structure XPhaseOk (Γ : XSystem S α) (rc : Subst S α α) : Prop extends
     XPhaseOkBut Γ rc where
   /-- Its environment rules are totally stratified (`prop:total_strat_regles`). -/
   tot : XTotStratSys Γ
@@ -1250,23 +1239,23 @@ structure XPhaseOk (Γ : XSystem S α ι) (rc : Subst S α α) : Prop extends
 
 /-- **And `σ` is well formed**, which is what `XSigmaOk` says: its other conditions are
 well-formedness read at the item (`xSigmaOk_of_vals`). -/
-theorem XPhaseOkBut.sigma {Γ : XSystem S α ι} {rc : Subst S α α} (h : XPhaseOkBut Γ rc) :
+theorem XPhaseOkBut.sigma {Γ : XSystem S α} {rc : Subst S α α} (h : XPhaseOkBut Γ rc) :
     XSigmaOk Γ := xSigmaOk_of_vals h.wf h.vals
 
-theorem XPhaseOk.sigma {Γ : XSystem S α ι} {rc : Subst S α α} (h : XPhaseOk Γ rc) :
+theorem XPhaseOk.sigma {Γ : XSystem S α} {rc : Subst S α α} (h : XPhaseOk Γ rc) :
     XSigmaOk Γ := h.toXPhaseOkBut.sigma
 
 /-- **`Discard` keeps it too**, which is what lets the priority phase run the four rules: the rule
 it reads becomes an equation, so the levels do not move (`xLevelsOk_discard`), no value appears, and
 the equation it records binds nothing — `SoAvoids θ []` holding of any assignment. -/
-theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} {rc rc' : Subst S α α} (h : XPhaseOk (Γ₁ ++ XItem.know M t :: Γ₂) rc)
+theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {M N : Term S α τ}
+    {t : Term S α τ} {rc rc' : Subst S α α} (h : XPhaseOk (Γ₁ ++ XItem.know M t :: Γ₂) rc)
     (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
     (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M)
     (hmaxpar : ∀ p : Sigma α, maxpar (Γ₁ ++ XItem.eqn [] N M :: Γ₂) (rc' p.1 p.2)
       ≤ maxpar (Γ₁ ++ XItem.eqn [] N M :: Γ₂) (rc p.1 p.2))
     (havoid' : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M t :: Γ₂) → SoAvoids rc' Zs) :
+      (XItem.eqn Zs A B : XItem S α) ∈ (Γ₁ ++ XItem.know M t :: Γ₂) → SoAvoids rc' Zs) :
     XPhaseOk (Γ₁ ++ XItem.eqn [] N M :: Γ₂) rc' := by
   have hwf' : XSysWF (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := h.wf.discard hN
   refine ⟨⟨hwf', h.strat.discard, ?_, xNpsOk_discard h.nps,
@@ -1288,15 +1277,15 @@ theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
         · exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _ hj)) hp
   · -- the levels are the old ones, item for item
     intro p hp
-    have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know (ι := ι) M t)
+    have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
       (it' := XItem.eqn [] N M) rfl rfl
     have hdedlev : dedLevel (Γ₁ ++ XItem.eqn [] N M :: Γ₂) p
         = dedLevel (Γ₁ ++ XItem.know M t :: Γ₂) p := dedLevel_forall₂ hf p
-    have hpold : p ∈ xDed (Γ₁ ++ XItem.know (ι := ι) M t :: Γ₂) := by
-      rw [xDed_eq_of_dedVar_none (it := XItem.know (ι := ι) M t) rfl Γ₁ Γ₂]
-      rwa [xDed_eq_of_dedVar_none (it := XItem.eqn (ι := ι) [] N M) rfl Γ₁ Γ₂] at hp
+    have hpold : p ∈ xDed (Γ₁ ++ XItem.know M t :: Γ₂) := by
+      rw [xDed_eq_of_dedVar_none (it := XItem.know M t) rfl Γ₁ Γ₂]
+      rwa [xDed_eq_of_dedVar_none (it := XItem.eqn [] N M) rfl Γ₁ Γ₂] at hp
     refine le_trans (hmaxpar p) ?_
-    rw [maxpar_congr_levels (xLevelsOk_discard (ι := ι) (M := M) (N := N) (t := t)), hdedlev]
+    rw [maxpar_congr_levels (xLevelsOk_discard (M := M) (N := N) (t := t)), hdedlev]
     exact h.levels p hpold
   · -- and the equation it records binds nothing
     intro Zs υ A B hmem
@@ -1314,18 +1303,18 @@ read under a unifier the assignment absorbs. The arities do not move either — 
 an equality constraint, which has neither a parameter nor a constraint variable
 (`dedLevel_constrain`) — and the assignment of recipes does not move at all, so the avoidance is the
 old one read at the old equations. -/
-theorem XPhaseOk.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem XPhaseOk.constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     {μ : Subst S α α} {xs : List (Sigma α)} {rc : Subst S α α}
     (h : XPhaseOk (Γ₁ ++ XItem.eq u v :: Γ₂) rc)
-    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hunif : u.subst μ = v.subst μ)
     (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hxsnd : xs.Nodup)
+    (hxs : ∀ p ∈ xs, p ∈ ↑u.varFinset ∪ ↑v.varFinset) (hxsnd : xs.Nodup)
     (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
       q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
-    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑u.varFinset ∪ ↑v.varFinset)
+    (hmgu : Mgu μ [(⟨τ, u, v⟩ : Rule S α)]) :
     XPhaseOk (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc := by
   have hwf' := h.wf.constrain (μ := μ) hxsnd hxsfresh
   refine ⟨⟨hwf', xStrat_constrain h.strat,
@@ -1360,8 +1349,8 @@ theorem XPhaseOk.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : V
 levels do not move at any variable an old equation mentions — the one it introduces is fresh — and
 `prop:total_strat_equations` travels to each of them. The equation the step *records* is not among
 them, which is the point. -/
-theorem xEqnsOk_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
-    {t₀ : Val S α ι τ} (hwf : XSysWF Γ) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
+theorem xEqnsOk_relate {Γ : XSystem S α} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Term S α τ} (hwf : XSysWF Γ) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
     (htot : XTotStratEqns Γ) :
     XEqnsOk (Γ.filter XItem.isEqn)
       (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
@@ -1400,15 +1389,15 @@ lemmas, the kinds' separation because the value it publishes is one the system a
 variable it introduces is fresh, the arity bound because the recipe the assignment gives that
 variable is a recipe at the end of the system, and the avoidance because the assignment moves only
 there. -/
-theorem XPhaseOkBut.relate {Γ : XSystem S α ι} {rc rc' : Subst S α α} {τ : S.Srt}
-    {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ} (h : XPhaseOkBut Γ rc)
+theorem XPhaseOkBut.relate {Γ : XSystem S α} {rc rc' : Subst S α α} {τ : S.Srt}
+    {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Term S α τ} (h : XPhaseOkBut Γ rc)
     (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
     (hrcne : ∀ p : Sigma α, p ≠ (⟨τ, X₀⟩ : Sigma α) → rc' p.1 p.2 = rc p.1 p.2)
     (hopen : XRecipeOpen Γ (rc' τ X₀)) :
     XPhaseOkBut (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' := by
   have hwf' := h.wf.relate hrule fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)
   -- the value the step publishes is the rule's own, so it adds no first-order variable
-  have hvalt₀ : Val.vars t₀ ⊆ xValVars Γ := by
+  have hvalt₀ : ↑t₀.varFinset ⊆ xValVars Γ := by
     exact fun q hq => Set.mem_biUnion hrule hq
   have hval : ∀ jt ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
       XItem.valVars jt ⊆ xValVars Γ := by
@@ -1478,7 +1467,7 @@ than over the system's own equations.
 Read at the block abstractly, because the two `Context` rules insert different ones and the
 argument sees neither: all it asks is that the block publish no parameter and bind nothing the
 system already constrains. -/
-theorem xEqnsOk_block {Γ₁ Γ₂ Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+theorem xEqnsOk_block {Γ₁ Γ₂ Δ : XSystem S α} {μ : Subst S α α} {xs : List (Sigma α)}
     (hwf : XSysWF (Γ₁ ++ Γ₂))
     (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ))
     (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
@@ -1506,12 +1495,12 @@ theorem xEqnsOk_block {Γ₁ Γ₂ Δ : XSystem S α ι} {μ : Subst S α α} {x
         exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
 
 /-- **At `Context-2`'s block.** -/
-theorem xEqnsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+theorem xEqnsOk_context₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hwf : XSysWF (Γ₁ ++ Γ₂))
     (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
-    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+    (hfr : ∀ jt ∈ d.block₂ Ys rcp ctx', ∀ p : Sigma α,
       XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
     (htot : XTotStratEqns (Γ₁ ++ Γ₂)) :
     XEqnsOk ((Γ₁ ++ Γ₂).filter XItem.isEqn)
@@ -1519,12 +1508,12 @@ theorem xEqnsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : 
   xEqnsOk_block hwf hwf' (par_eq_none_of_mem_block₂ d) hfr htot
 
 /-- **And at `Context-1`'s**, which has the published rule and its equation in it besides. -/
-theorem xEqnsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+theorem xEqnsOk_context₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {rcp rcp' : Subst S (Hole S α) α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hwf : XSysWF (Γ₁ ++ Γ₂))
     (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
-    (hfr : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α,
+    (hfr : ∀ jt ∈ d.block₁ Ys rcp rcp' r, ∀ p : Sigma α,
       XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
     (htot : XTotStratEqns (Γ₁ ++ Γ₂)) :
     XEqnsOk ((Γ₁ ++ Γ₂).filter XItem.isEqn)
@@ -1537,11 +1526,11 @@ read at the block it inserts, with the arity bound and the avoidance read off th
 of the assignment. Both propositions are exceptions — the rule it publishes and the equation it
 records are stratified only once the phase that follows has reached a pre-resolved system — and that
 is exactly why they are not fields here. -/
-theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc' : Subst S α α}
+theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α} {rc rc' : Subst S α α}
     (h : XPhaseOkBut Γ rc) (hstep : XContext₁Step R Γ Δ)
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
     (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' := by
+      (XItem.eqn Zs A B : XItem S α) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' := by
   cases hstep with
   | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
@@ -1578,11 +1567,11 @@ it opens is the one the other branches run — which is why `Context-2` costs no
 machinery `Context-1` asks for. `prop:total_strat_equations` is the exception, the step recording an
 equation between the two readings of its decomposition; `xEqnsOk_context₂` is what the phase carries
 instead. -/
-theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc' : Subst S α α}
+theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α} {rc rc' : Subst S α α}
     (h : XPhaseOkBut Γ rc) (hstep : XContext₂Step R Γ Δ)
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
     (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' := by
+      (XItem.eqn Zs A B : XItem S α) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' := by
   cases hstep with
   | @mk Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
       hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
@@ -1606,11 +1595,11 @@ theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
 
 /-- **And they are fresh**, which is what the levels and the equations of the system a `Context-1`
 step builds are read with. -/
-theorem dedVar_block₁_fresh {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+theorem dedVar_block₁_fresh {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (d : Decomp l) {rcp rcp' : Subst S (Hole S α) α}
     {Ys : (q : Sigma (Hole S α)) → α q.1}
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂)) :
-    ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α,
+    ∀ jt ∈ d.block₁ Ys rcp rcp' r, ∀ p : Sigma α,
       XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂) := by
   intro jt hjt p hp hc
   obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₁ d jt hjt p hp
@@ -1619,11 +1608,11 @@ theorem dedVar_block₁_fresh {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l
 
 /-- **The block's own constraints are fresh**, which is what the levels and the equations of the
 system a `Context-2` step builds are read with. -/
-theorem dedVar_block₂_fresh {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+theorem dedVar_block₂_fresh {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
     {Ys : (q : Sigma (Hole S α)) → α q.1}
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂)) :
-    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+    ∀ jt ∈ d.block₂ Ys rcp ctx', ∀ p : Sigma α,
       XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂) := by
   intro jt hjt p hp
   rw [Decomp.block₂] at hjt
@@ -1644,7 +1633,7 @@ theorem dedVar_block₂_fresh {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l
 /-- **And the equations the phase a `Context-2` step opens carries are the ones the system had**,
 which is what it reads `Rfun*` over: the step's substitution is first-order, so it leaves them where
 they are, and the one it records is not among them. -/
-theorem XContext₂Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
+theorem XContext₂Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α}
     (hstep : XContext₂Step R Γ Δ) (hwf : XSysWF Γ) (htot : XTotStratEqns Γ) :
     XEqnsOk (Γ.filter XItem.isEqn) Δ := by
   cases hstep with
@@ -1661,7 +1650,7 @@ theorem XContext₂Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
       (dedVar_block₂_fresh d fun q hq hc => hYnew' q hq (Or.inl hc)) htot
 
 /-- **The equations the phase a `Context-1` step opens carries are the ones the system had.** -/
-theorem XContext₁Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
+theorem XContext₁Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α}
     (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (htot : XTotStratEqns Γ) :
     XEqnsOk (Γ.filter XItem.isEqn) Δ := by
   cases hstep with
@@ -1685,20 +1674,18 @@ theorem XContext₁Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
 /-- **A pre-resolution step keeps all of it.** `prop:total_strat_regles` is not among the fields any
 more, so nothing here reads it: what the step does to the excused form is the dispatch's business,
 which knows the record. -/
-theorem XPhaseOkBut.step {Γ Δ : XSystem S α ι}
+theorem XPhaseOkBut.step {Γ Δ : XSystem S α}
     {rc rc' : Subst S α α} (h : XPhaseOkBut Γ rc) (hstep : XStep Γ (some Δ))
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
     (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' :=
+      (XItem.eqn Zs A B : XItem S α) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' :=
   ⟨xSysWF_of_step h.wf hstep, xStrat_of_step h.wf h.strat hstep,
     sep_of_step hstep h.sep, xNpsOk_of_step hstep h.nps,
     xValsOk_of_step h.vals (XTrans.pre (R := (∅ : Rules S α)) hstep), hlevels, havoids⟩
 
-variable [Nonempty ι]
-
 /-- **And `prop:total_strat_equations` comes back at the pre-resolved end of the phase it opens**,
 the equation it records being totally stratified once the constraints it created are resolved. -/
-theorem XContext₂Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
+theorem XContext₂Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α}
     (hstep : XContext₂Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (htote : XTotStratEqns Γ)
     (hrun : XPreStar Δ Θ) (hpre : XPreResolved Θ) : XTotStratEqns Θ := by
@@ -1719,7 +1706,7 @@ theorem XContext₂Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α �
 publishes no recipe, so nothing has to be excused of it (`XTotStratBut Δ none`); the statement is
 read at the pre-resolved end only because that is where the `Discard` phase that follows wants it.
 -/
-theorem XContext₂Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
+theorem XContext₂Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α}
     (hstep : XContext₂Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (hrun : XPreStar Δ Θ) : XTotStratSys Θ := by
   cases hstep with
@@ -1747,7 +1734,7 @@ back at the pre-resolved end. -/
 /-- **And `prop:total_strat_regles` comes back at the pre-resolved end of the phase it opens**, the
 rule it published becoming totally stratified as soon as the constraints it created are resolved —
 which is the reason the phase can run with it excused at all. -/
-theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
+theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α}
     (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (hrun : XPreStar Δ Θ) (hpre : XPreResolved Θ) :
     XTotStratSys Θ := by
@@ -1776,7 +1763,7 @@ theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι
 
 /-- **And so does `prop:total_strat_equations`**, the equation it records between the two readings
 of its decomposition. -/
-theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
+theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α}
     (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (htote : XTotStratEqns Γ)
     (hrun : XPreStar Δ Θ) (hpre : XPreResolved Θ) : XTotStratEqns Θ := by
@@ -1805,11 +1792,11 @@ theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α �
 
 /-- **And with `prop:total_strat_regles` and `prop:total_strat_equations` it keeps those too**,
 which is the form a phase opened by a rule that publishes no recipe and records no equation uses. -/
-theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
+theorem XPhaseOk.step {Γ Δ : XSystem S α}
     {rc rc' : Subst S α α} (h : XPhaseOk Γ rc) (hstep : XStep Γ (some Δ))
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
     (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOk Δ rc' :=
+      (XItem.eqn Zs A B : XItem S α) ∈ Δ → SoAvoids rc' Zs) : XPhaseOk Δ rc' :=
   ⟨h.toXPhaseOkBut.step hstep hlevels havoids,
     xTotStratSys_of_step h.wf (xSysWF_of_step h.wf hstep) h.strat hstep h.tot,
     xTotStratEqns_of_step h.wf h.strat hstep h.toteqn⟩
@@ -1818,9 +1805,9 @@ end Invariant
 
 section PreData
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {lv : Subst S α α}
 
 /-- **A pre-resolution step, with everything it has to carry.** This is the dispatch of the three
 lemmas read at the invariant, at the class and at the equations: the step keeps the invariant
@@ -1829,14 +1816,13 @@ stratified — the quadruples at the class stay empty, and the class still holds
 leaves not pre-resolved (`SubClosed.valsIn`). The readings the thesis uses are the classes of
 `SubClosed`, so this one statement runs the pre-resolution phase of all three cases of
 `lem:comp_prio`. -/
-theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop}
-    (hP : SubClosed i₀ P) {Γ : XSystem S α ι} (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ)
+theorem exists_pre_step_of_preData {P : SVal S α → Prop} {k : ℕ} {b : Prop}
+    (hP : SubClosed P) {Γ : XSystem S α} (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b)
     (hres : ¬ XPreResolved Γ)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hspec : PreCovSpec Γ lv QP Cov) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → XSystem S α → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    ∃ (Δ : XSystem S α) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧
       XPhaseOkBut Δ rc' ∧
       RcOk rc' Δ ∧ XSatBy E R false rc' lv Δ ∧ XPreRun P k Δ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
@@ -1845,10 +1831,10 @@ theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : 
   obtain ⟨Ψ, exc, hdata, hb⟩ := hdata
   -- the restricted derivations the dispatch inverts: `cor:appl_relate`'s third conclusion, read
   -- with the published recipe excluded where there is one
-  have hdedF : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ →
-      (⟨υ, u⟩ : XVal S α ι) ∈ xNps Γ →
-      ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
-        Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsAway Γ k exc) N w := by
+  have hdedF : ∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ), XItem.ded Y u ∈ Γ →
+      (⟨υ, u⟩ : XVal S α) ∈ xNps Γ →
+      ∃ (N : Term S α υ) (w : Term S α υ), N.subst rc = rc υ Y ∧
+        w.subst lv = u.subst lv ∧ XDed (xFactsAway Γ k exc) N w := by
     cases exc with
     | none =>
       exact fun υ Y u hit hnps => exists_xDed_restricted
@@ -1858,7 +1844,7 @@ theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : 
       exact exists_dedF_of_xVnps hinv.wf hdata.tot hrc hsat hinv.levels hdata.away hdata.arity
   obtain ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids, ⟨μ, hvals, hlv⟩,
       hlink, Ψ', exc', heqn', hbut', haway', hnone', htr⟩ :=
-    exists_pre_step_of_not_preResolved i₀ hinv.wf hinv.strat hdata.tot hdata.away hdata.eqns
+    exists_pre_step_of_not_preResolved hinv.wf hinv.strat hdata.tot hdata.away hdata.eqns
       hrc hsat hinv.sep hinv.levels hinv.avoids (P := P) (k := k) hP.arg (hdata.empty hres)
       hdata.nps hdedF hres hspec
   exact ⟨Δ, rc', hstep, hcov, hinv.step hstep hlevels havoids, hrc', hsat',
@@ -1872,16 +1858,16 @@ end PreData
 
 section DiscardStep
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {lv : Subst S α α}
 
 /-- **Any `Discard` step keeps the solution and the measure**: the step's three premises at a
 position (`XDiscardable`), plus `comp_discard`'s side condition that the removed recipe, if a
 variable, is not one the replacing recipe mentions — vacuous for a recipe that is not a variable.
 The construction asks for one fresh variable, and the invariant travels by `XPhaseOk.discard`. -/
-theorem exists_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
-    {M₀ N : Term S α τ₀} {t₀ : Val S α ι τ₀} (hdec : Γ = Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+theorem exists_step_discard {Γ Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt}
+    {M₀ N : Term S α τ₀} {t₀ : Term S α τ₀} (hdec : Γ = Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
     (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hN : XDiscardable Γ₁ M₀ t₀ Γ₂ N)
     (hM₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∉ N.varFinset) :
@@ -1892,10 +1878,10 @@ theorem exists_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ�
       rFun (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂)) (tMulti R lv Γ) ∧
       XLinkStep rc Γ rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
-      ∀ (k : ℕ) (Ψ : XSystem S α ι),
+      ∀ (k : ℕ) (Ψ : XSystem S α),
         (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-          (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ) →
-        ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ →
+          (XItem.eqn Zs A B : XItem S α) ∈ Ψ → (XItem.eqn Zs A B : XItem S α) ∈ Γ) →
+        ∀ (υ : S.Srt) (u : Term S α υ), rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ →
           rStar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv
             (xFactsBelow (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) k)
             ((Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂).filter XItem.isEqn) u = ∅ := by
@@ -1905,7 +1891,7 @@ theorem exists_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ�
   obtain ⟨X₀, hX₀⟩ := exists_fresh_sigma (xVars_finite (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) τ₀
   obtain ⟨-, rc', hrc', hsat', hle, hr, hmaxpar, havoid', hlink, htr⟩ :=
     comp_discard (X₀ := X₀) hinv.wf hinv.strat hrc hX₀ hopen hprec hM₀ hded hinv.avoids
-      (rFinite_all i₀ _ rc lv) (fun rc'' => rFinite_all i₀ _ rc'' lv) hsat
+      (rFinite_all _ rc lv) (fun rc'' => rFinite_all _ rc'' lv) hsat
   exact ⟨rc', hinv.discard hded hopen hprec hmaxpar havoid', hrc', hsat', hle, hr,
     MultiLe.of_le tMulti_le_discard, hlink,
     fun k Ψ hΨ υ u hu => Set.subset_eq_empty (htr k Ψ hΨ υ u) (by rw [hu, Set.image_empty])⟩
@@ -1914,35 +1900,35 @@ end DiscardStep
 
 section PrioStep
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {lv : Subst S α α}
 
 /-- **A rule whose value is a variable is one `Discard` removes**, keeping the solution and the
 measure: the data of `exists_discard_data` is what the step reads. With the dispatch of the three
 pre-resolution rules this is the whole priority phase's step. -/
-theorem exists_prio_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+theorem exists_prio_step_discard {Γ Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt}
     {M₀ : Term S α τ₀} {x₀ : α τ₀}
-    (hdec : Γ = Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
+    (hdec : Γ = Γ₁ ++ XItem.know M₀ (Term.var x₀) :: Γ₂)
     (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XDiscardStep Γ Δ ∧ XPhaseOk Δ rc' ∧
+    ∃ (Δ : XSystem S α) (rc' : Subst S α α), XDiscardStep Γ Δ ∧ XPhaseOk Δ rc' ∧
       RcOk rc' Δ ∧ XSatBy E R false rc' lv Δ ∧
       MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       XLinkStep rc Γ rc' Δ ∧
-      ∀ (k : ℕ) (Ψ : XSystem S α ι),
+      ∀ (k : ℕ) (Ψ : XSystem S α),
         (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-          (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ) →
-        ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ →
+          (XItem.eqn Zs A B : XItem S α) ∈ Ψ → (XItem.eqn Zs A B : XItem S α) ∈ Γ) →
+        ∀ (υ : S.Srt) (u : Term S α υ), rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ →
           rStar Δ rc' lv (xFactsBelow Δ k) (Δ.filter XItem.isEqn) u = ∅ := by
   obtain ⟨X, hX, hN, hprec, hM₀⟩ := exists_discard_data hdec hinv.wf hinv.strat hpre
   -- the constraint is the fact the step reads
   have hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) (Term.var X : Term S α τ₀)
-      (fun _ => Term.var x₀ : Val S α ι τ₀) :=
+      (Term.var x₀ : Term S α τ₀) :=
     .fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨X, rfl, List.mem_append_left _ hX⟩))
   obtain ⟨rc', hinv', hrc', hsat', hle, hr, ht, hlink, htr⟩ :=
-    exists_step_discard i₀ hdec hinv hrc hsat ⟨hded, hN, hdec ▸ hprec⟩ hM₀
+    exists_step_discard hdec hinv hrc hsat ⟨hded, hN, hdec ▸ hprec⟩ hM₀
   exact ⟨_, rc', hdec ▸ XDiscardStep.mk hded hN (hdec ▸ hprec), hinv', hrc', hsat', hle, hr, ht,
     hlink, htr⟩
 
@@ -1954,7 +1940,7 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **A `Discard` step drops the number of environment rules**, which is how §4.1.3 reads its
 termination. -/
-theorem xKnowSize_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+theorem xKnowSize_of_xDiscardStep {Γ Δ : XSystem S α} (h : XDiscardStep Γ Δ) :
     xKnowSize Δ < xKnowSize Γ := by
   cases h with
   | mk hded hN hprec => exact xKnowSize_discard
@@ -1963,12 +1949,12 @@ end DiscardPhase
 
 section PrioResolved
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S] [DecidableEq (Sigma α)] {lv : Subst S α α}
 
 /-- **A pre-resolved system carries the phase's data for free**: it leaves nothing not pre-resolved,
 so every condition the data asks of the class is vacuous, the equations are its own and nothing is
 excused. This is the observation the `Discard` phase makes at each of its steps. -/
-theorem xPreRun_of_preResolved {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} {Δ : XSystem S α ι}
+theorem xPreRun_of_preResolved {P : SVal S α → Prop} {k : ℕ} {b : Prop} {Δ : XSystem S α}
     {rc : Subst S α α} (hinv : XPhaseOk Δ rc) (hpre : XPreResolved Δ) :
     XPreRun P k Δ rc lv b := by
   have hnps : xNps Δ = ∅ := xNps_eq_empty_of_preResolved hpre
@@ -1984,18 +1970,18 @@ theorem xPreRun_of_preResolved {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} 
     rw [hnps] at hq
     exact absurd hq (Set.notMem_empty _)
 
-variable [Fintype ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
+variable [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
   {rc : Subst S α α}
 
 /-- **Saturated for the priority rules** (§4.4): pre-resolved, and no environment rule the procedure
 has published asks for a bare variable — `lem:comp_prio`'s property (a). The second condition is
 what `Discard` is for, and what the phase delivers by running it to exhaustion. -/
-structure XPrioResolved (Γ : XSystem S α ι) : Prop where
+structure XPrioResolved (Γ : XSystem S α) : Prop where
   /-- No pre-resolution rule applies. -/
   pre : XPreResolved Γ
   /-- And no published rule has a variable for its value. -/
-  rules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ →
-    ∀ y : α τ, t ≠ fun _ => Term.var y
+  rules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Term S α τ), XItem.know M t ∈ Γ →
+    ∀ y : α τ, t ≠ Term.var y
 
 /-- **The `Discard` phase**: from a pre-resolved satisfied system, a run of `Discard` steps to one
 where no published rule asks for a bare variable — `lem:comp_prio`'s property (a) — keeping the
@@ -2004,18 +1990,18 @@ number of environment rules, §4.1.3's own line for the rule, and pre-resolvedne
 (`xPreResolved_discard`), so the phase this follows is not undone — which is also why the class
 costs nothing here: a pre-resolved system leaves nothing not pre-resolved
 (`xPreRun_of_preResolved`). -/
-theorem exists_discarded_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop}
-    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ)
+theorem exists_discarded_of_preData {P : SVal S α → Prop} {k : ℕ} {b : Prop}
+    (Γ : XSystem S α) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ)
     (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
       XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Λ := by
-  refine (InvImage.wf (xKnowSize (S := S) (α := α) (ι := ι)) wellFounded_lt).induction
+  refine (InvImage.wf (xKnowSize (S := S) (α := α)) wellFounded_lt).induction
     (C := fun Θ => ∀ rc₀ : Subst S α α, XPhaseOk Θ rc₀ → XPreResolved Θ → RcOk rc₀ Θ →
       XSatBy E R false rc₀ lv Θ → XPreRun P k Θ rc₀ lv b →
-      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Θ Λ ∧ XPrioResolved Λ ∧
+      ∃ (Λ : XSystem S α) (rc' : Subst S α α), XDiscardStar Θ Λ ∧ XPrioResolved Λ ∧
         XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
         MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧ rFun Λ rc' lv ≤ rFun Θ rc₀ lv ∧
         MultiLe R (tMulti R lv Λ) (tMulti R lv Θ) ∧ XLinkStep rc₀ Θ rc' Λ)
@@ -2026,13 +2012,13 @@ theorem exists_discarded_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k :
       MultiLe.refl, XLinkStep.refl _ _⟩
   -- a published rule asks for a variable, so `Discard` reads it
   obtain ⟨τ₀, M₀, t₀, hit, x₀, rfl⟩ :
-      ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀), XItem.know M₀ t₀ ∈ Θ ∧
-        ∃ y : α τ₀, t₀ = fun _ => Term.var y := by
+      ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Term S α τ₀), XItem.know M₀ t₀ ∈ Θ ∧
+        ∃ y : α τ₀, t₀ = Term.var y := by
     by_contra hc
     exact hres ⟨hpreΘ, fun τ M t hit y hy => hc ⟨τ, M, t, hit, y, hy⟩⟩
   obtain ⟨Γ₁, Γ₂, hdec⟩ := List.append_of_mem hit
   obtain ⟨Δ, rc₁, hstep, hinvΔ, hrcΔ, hsatΔ, hleΔ, hrΔ, htΔ, hlinkΔ, htrΔ⟩ :=
-    exists_prio_step_discard i₀ hdec hinvΘ hpreΘ hrcΘ hsatΘ
+    exists_prio_step_discard hdec hinvΘ hpreΘ hrcΘ hsatΘ
   have hpreΔ : XPreResolved Δ := xPreResolved_discard hstep hpreΘ
   obtain ⟨Λ, rc₂, hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hdataΛ, hleΛ, hrΛ, htΛ, hlinkΛ⟩ :=
     ih Δ (xKnowSize_of_xDiscardStep hstep) rc₁ hinvΔ hpreΔ hrcΔ hsatΔ
@@ -2045,29 +2031,29 @@ non-variable recipe and can be removed, it is removed first — by `exists_step_
 condition being vacuous — and the phase runs from there; otherwise the phase is the one above. The
 run comes out as an `XPolicyRun`, which is what a standard derivation's `Context-1` phase records,
 and the invariant, the class, the solution and the measure travel as before. -/
-theorem exists_discarded_policy (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} (kc : ℕ)
-    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ)
+theorem exists_discarded_policy {P : SVal S α → Prop} {k : ℕ} {b : Prop} (kc : ℕ)
+    (Γ : XSystem S α) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPolicyRun kc Γ Λ ∧ XPrioResolved Λ ∧
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPolicyRun kc Γ Λ ∧ XPrioResolved Λ ∧
       XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Λ := by
   classical
-  by_cases hcut : ∃ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ)
+  by_cases hcut : ∃ (Λ₁ Λ₂ : XSystem S α) (τ : S.Srt) (M : Term S α τ) (t : Term S α τ)
       (N : Term S α τ), Γ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = kc ∧
         (∀ y : α τ, M ≠ Term.var y) ∧ XDiscardable Λ₁ M t Λ₂ N
   · obtain ⟨Λ₁, Λ₂, τ, M, t, N, hdec, hlen, hnv, hN⟩ := hcut
     obtain ⟨rc₁, hinv₁, hrc₁, hsat₁, hle₁, hr₁, ht₁, hlink₁, -⟩ :=
-      exists_step_discard i₀ hdec hinv hrc hsat hN fun y hy => absurd hy (hnv y)
+      exists_step_discard hdec hinv hrc hsat hN fun y hy => absurd hy (hnv y)
     have hpre₁ : XPreResolved (Λ₁ ++ XItem.eqn [] N M :: Λ₂) :=
       xPreResolved_discard (hdec ▸ hN.toStep) hpre
     obtain ⟨Λ, rc₂, hrun, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂, hlink₂⟩ :=
-      exists_discarded_of_preData i₀ _ rc₁ hinv₁ hpre₁ hrc₁ hsat₁
+      exists_discarded_of_preData _ rc₁ hinv₁ hpre₁ hrc₁ hsat₁
         (xPreRun_of_preResolved hinv₁ hpre₁)
     exact ⟨Λ, rc₂, xPolicyRun_of_step hdec hlen hN hrun, hres, hinv₂, hrc₂, hsat₂, hdata₂,
       MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁, hlink₁.trans hlink₂⟩
   · obtain ⟨Λ, rc', hrun, hres, hinv', hrc', hsat', hdata', hle, hr, ht, hlink⟩ :=
-      exists_discarded_of_preData i₀ Γ rc hinv hpre hrc hsat hdata
+      exists_discarded_of_preData Γ rc hinv hpre hrc hsat hdata
     exact ⟨Λ, rc', xPolicyRun_of_not hcut hrun, hres, hinv', hrc', hsat', hdata', hle, hr, ht,
       hlink⟩
 
@@ -2076,14 +2062,14 @@ a derivation with: "étant donné un système initial (et donc pré-résolu) `Σ
 prioritaire pouvant s'appliquer est `Discard`" (`procedure.tex:5913`). No class has to be supplied:
 a pre-resolved system leaves nothing not pre-resolved, so every condition the run's data asks of
 one is vacuous — which is the same observation the induction above makes at each of its steps. -/
-theorem exists_discarded_of_preResolved (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+theorem exists_discarded_of_preResolved (Γ : XSystem S α) (rc : Subst S α α)
     (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
       XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ XLinkStep rc Γ rc' Λ := by
   obtain ⟨Λ, rc', hrun, hres, hinvΛ, hrcΛ, hsatΛ, -, hle, -, -, hlink⟩ :=
-    exists_discarded_of_preData i₀ Γ rc hinv hpre hrc hsat
+    exists_discarded_of_preData Γ rc hinv hpre hrc hsat
       (xPreRun_of_preResolved (P := fun _ => True) (k := 0) (b := True) hinv hpre)
   exact ⟨Λ, rc', hrun, hres, hinvΛ, hrcΛ, hsatΛ, hle, hlink⟩
 
@@ -2091,34 +2077,34 @@ end PrioResolved
 
 section Phase
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] {E R : Rules S α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+  {lv : Subst S α α}
 
 /-- **The pre-resolution phase.** From a step for every system that is not pre-resolved — the
 dispatch of the three lemmas — a run to a pre-resolved system, with a solution and neither reading
 of the measure raised. The assignment of values does not move: none of the three rules touches
 it. -/
-theorem exists_preResolved_of_steps {Inv : XSystem S α ι → Subst S α α → Prop} {b : Prop}
-    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
-    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
-    (hstep : ∀ (Γ : XSystem S α ι) (rc : Subst S α α), Inv Γ rc → RcOk rc Γ →
+theorem exists_preResolved_of_steps {Inv : XSystem S α → Subst S α α → Prop} {b : Prop}
+    {Run Cov : XSystem S α → XSystem S α → Prop}
+    (hrefl : ∀ Θ : XSystem S α, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hstep : ∀ (Γ : XSystem S α) (rc : Subst S α α), Inv Γ rc → RcOk rc Γ →
       XSatBy E R false rc lv Γ → ¬ XPreResolved Γ →
-      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ Inv Δ rc' ∧
+      ∃ (Δ : XSystem S α) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ Inv Δ rc' ∧
         RcOk rc' Δ ∧ XSatBy E R false rc' lv Δ ∧
         (b → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
           rFun Δ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
         XLinkStep rc Γ rc' Δ)
-    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : Inv Γ rc) (hrc : RcOk rc Γ)
+    (Γ : XSystem S α) (rc : Subst S α α) (hinv : Inv Γ rc) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
       Inv Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧
       XLinkStep rc Γ rc' Λ := by
   refine wellFounded_preMeas.induction
     (C := fun Θ => ∀ rc₀ : Subst S α α, Inv Θ rc₀ → RcOk rc₀ Θ → XSatBy E R false rc₀ lv Θ →
-      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ Run Θ Λ ∧ XPreResolved Λ ∧
+      ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar Θ Λ ∧ Run Θ Λ ∧ XPreResolved Λ ∧
         Inv Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
         (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧
           rFun Λ rc' lv ≤ rFun Θ rc₀ lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Θ) ∧
@@ -2144,17 +2130,17 @@ the class and the equations being the only things that separate them.
 
 `prop:total_strat_equations` is *not* carried: the phase a `Relate` or a `Context` step opens
 cannot, and what the equations it carries give instead is exactly what `Coalesce` reads. -/
-theorem exists_preResolved_of_preData [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
-    {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} (hP : SubClosed i₀ P) (Γ : XSystem S α ι)
+theorem exists_preResolved_of_preData [∀ τ : S.Srt, Infinite (α τ)]
+    {P : SVal S α → Prop} {k : ℕ} {b : Prop} (hP : SubClosed P) (Γ : XSystem S α)
     (rc : Subst S α α)
     (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hdata : XPreRun P k Γ rc lv b)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
-    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
-    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α → XSystem S α → Prop}
+    (hrefl : ∀ Θ : XSystem S α, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
       XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧
@@ -2165,7 +2151,7 @@ theorem exists_preResolved_of_preData [Subsingleton ι] [∀ τ : S.Srt, Infinit
       hrefl hhead
       (fun Θ rc₀ h hrcΘ hsatΘ hpre => by
         obtain ⟨Δ, rc₁, hstepΔ, hcovΔ, hokΔ, hrcΔ, hsatΔ, hdataΔ, hmeasΔ, htΔ, hlinkΔ⟩ :=
-          exists_pre_step_of_preData i₀ hP h.1 hrcΘ hsatΘ h.2 hpre (hspec Θ)
+          exists_pre_step_of_preData hP h.1 hrcΘ hsatΘ h.2 hpre (hspec Θ)
         exact ⟨Δ, rc₁, hstepΔ, hcovΔ, ⟨hokΔ, hdataΔ⟩, hrcΔ, hsatΔ, hmeasΔ, htΔ, hlinkΔ⟩)
       Γ rc ⟨hinv, hdata⟩ hrc hsat
   exact ⟨Λ, rc', hrun, hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hmeas, ht, hlink⟩
@@ -2174,8 +2160,8 @@ end Phase
 
 section Seq
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S] [DecidableEq (Sigma α)]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {lv : Subst S α α}
 
 /-- **The priority phase of a standard derivation, as the thesis runs it**: the pre-resolution rules
 to saturation, and then `Discard` to exhaustion. What comes out is saturated for all four priority
@@ -2186,26 +2172,26 @@ its readings.
 Running them in this order is what keeps `cor:appl_relate` to `cor:appl_narrowing` applicable: they
 are stated for runs of the three, `Discard` removing a rule and so breaking the transfer they rest
 on. -/
-theorem exists_prioResolved_seq_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop}
-    (hP : SubClosed i₀ P) (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOkBut Γ rc)
+theorem exists_prioResolved_seq_of_preData {P : SVal S α → Prop} {k : ℕ} {b : Prop}
+    (hP : SubClosed P) (Γ : XSystem S α) (rc : Subst S α α) (hinv : XPhaseOkBut Γ rc)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b)
-    (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
-    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
-    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
-    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
+    (htotsys : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
+    (htoteqn : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α → XSystem S α → Prop}
+    (hrefl : ∀ Θ : XSystem S α, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ₁ Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
       XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧
       XLinkStep rc Γ rc' Λ := by
   obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hmeas₁, ht₁, hlink₁⟩ :=
-    exists_preResolved_of_preData i₀ hP Γ rc hinv hrc hsat hdata hrefl hhead hspec
+    exists_preResolved_of_preData hP Γ rc hinv hrc hsat hdata hrefl hhead hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂, hlink₂⟩ :=
-    exists_discarded_of_preData i₀ Λ₁ rc₁
+    exists_discarded_of_preData Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
   exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
     fun hb => ⟨MeasLe.trans hle₂ (hmeas₁ hb).1, le_trans hr₂ (hmeas₁ hb).2⟩,
@@ -2213,27 +2199,27 @@ theorem exists_prioResolved_seq_of_preData (i₀ : ι) {P : SVal S α ι → Pro
 
 /-- **The same, with the `Discard` phase respecting clause (3) at a cut** — the priority phase a
 `Context-1` step opens, the cut being the one the step inserted its block at. -/
-theorem exists_prioResolved_seq_policy (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop}
-    (kc : ℕ) (hP : SubClosed i₀ P) (Γ : XSystem S α ι) (rc : Subst S α α)
+theorem exists_prioResolved_seq_policy {P : SVal S α → Prop} {k : ℕ} {b : Prop}
+    (kc : ℕ) (hP : SubClosed P) (Γ : XSystem S α) (rc : Subst S α α)
     (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hdata : XPreRun P k Γ rc lv b)
-    (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
-    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
-    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
-    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
+    (htotsys : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
+    (htoteqn : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α → XSystem S α → Prop}
+    (hrefl : ∀ Θ : XSystem S α, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ₁ Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
       XPolicyRun kc Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧
       XLinkStep rc Γ rc' Λ := by
   obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hmeas₁, ht₁, hlink₁⟩ :=
-    exists_preResolved_of_preData i₀ hP Γ rc hinv hrc hsat hdata hrefl hhead hspec
+    exists_preResolved_of_preData hP Γ rc hinv hrc hsat hdata hrefl hhead hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂, hlink₂⟩ :=
-    exists_discarded_policy i₀ kc Λ₁ rc₁
+    exists_discarded_policy kc Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
   exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
     fun hb => ⟨MeasLe.trans hle₂ (hmeas₁ hb).1, le_trans hr₂ (hmeas₁ hb).2⟩,
@@ -2245,30 +2231,28 @@ system had before the step, which is the half `prop:total_strat_equations` cover
 has exactly one value not pre-resolved with exactly one constraint asking for it. The first step is
 then free (`exists_pre_step_of_single`) and brings everything the system leaves not pre-resolved
 strictly below that value, which is the class the rest of the phase runs in. -/
-theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc : Subst S α α)
-    {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {k : ℕ} (hinv : XPhaseOkBut Γ rc)
+theorem exists_preResolved_of_single (Γ Ψ : XSystem S α) (rc : Subst S α α)
+    {τ₀ : S.Srt} {t₀ : Term S α τ₀} {k : ℕ} (hinv : XPhaseOkBut Γ rc)
     (htot : XTotStratSys Γ) (heqn : XEqnsOk Ψ Γ)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (harity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k)
-    (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
-      (∀ i, Normal R (u i)) → rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅)
-    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
+    (hempty : ∀ (ν : S.Srt) (u : Term S α ν), IsProperSubterm u (t₀.subst lv) →
+      Normal R u → rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅)
+    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α))
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
-    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
-      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
-    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
-    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
+    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Term S α υ), XRule Γ N u →
+      ∀ y : α υ, u ≠ Term.var y)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α → XSystem S α → Prop}
+    (hrefl : ∀ Θ : XSystem S α, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
       XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
-      XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
-        ∀ i, Normal R (q.2 i)) k Λ rc' lv True ∧
+      XPreRun (fun q : SVal S α => IsProperSubterm q.2 (t₀.subst lv) ∧
+        Normal R q.2) k Λ rc' lv True ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Λ := by
-  have hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j :=
-    fun _ _ i j => by rw [Subsingleton.elim i j]
   by_cases hpre : XPreResolved Γ
   · -- a pre-resolved system leaves nothing not pre-resolved, so the phase is empty
     refine ⟨Γ, rc, .refl Γ, hrefl Γ, hpre, hinv, hrc, hsat,
@@ -2279,21 +2263,20 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
     exact absurd hq (Set.notMem_empty _)
   obtain ⟨Δ, rc₁, hstep, hcov, hrc₁, hsat₁, hle₁, hr₁, ht₁, hlevels, havoids, hnps, hlink₁,
       Ψ', heqn', htr⟩ :=
-    exists_pre_step_of_single i₀ hinv.wf hinv.strat htot heqn hrc hsat
+    exists_pre_step_of_single hinv.wf hinv.strat htot heqn hrc hsat
       hinv.sep hinv.levels hinv.avoids harity hsingle hone hΦ hpre (hspec Γ)
   have hokΔ := hinv.step hstep hlevels havoids
-  have hdataΔ : XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
-        ∀ i, Normal R (q.2 i)) k Δ rc₁ lv True :=
+  have hdataΔ : XPreRun (fun q : SVal S α => IsProperSubterm q.2 (t₀.subst lv) ∧
+        Normal R q.2) k Δ rc₁ lv True :=
     ⟨Ψ', none, ⟨heqn',
       xTotStratSys_of_step hinv.wf (xSysWF_of_step hinv.wf hstep) hinv.strat hstep htot |>.but,
       by simp [XAwayOk],
       dedLevel_le_of_step hinv.wf (xSysWF_of_step hinv.wf hstep) hinv.strat hstep harity,
       fun _ q hq => htr q.1 q.2 (hempty q.1 q.2 hq.1 hq.2), fun q hq =>
-      ⟨hnps q hq, fun i => normal_of_mem_xNps hsat₁ hokΔ.nps
-        (fun u _ j k => by rw [Subsingleton.elim j k]) hq i⟩⟩, fun _ => rfl⟩
+      ⟨hnps q hq, normal_of_mem_xNps hsat₁ hokΔ.nps hq⟩⟩, fun _ => rfl⟩
   obtain ⟨Λ, rc₂, hrun, hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hmeasΛ, htΛ, hlinkΛ⟩ :=
-    exists_preResolved_of_preData i₀
-      ((subClosed_properSubterm i₀ (Val.isubst lv t₀)).and (subClosed_normal i₀ R)) Δ rc₁
+    exists_preResolved_of_preData
+      ((subClosed_properSubterm (t₀.subst lv)).and (subClosed_normal R)) Δ rc₁
       hokΔ hrc₁ hsat₁ hdataΔ hrefl hhead hspec
   exact ⟨Λ, rc₂, XPreStar.head hstep hrun, hhead hstep hcov hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ,
     hdataΛ,
@@ -2304,34 +2287,34 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
 pre-resolution rules to saturation and then `Discard` to exhaustion, all of it inside `sst(t₀)`.
 `prop:total_strat_equations` comes back at the pre-resolved end — that is `xTotStratEqns_relate`,
 and it is what the `Discard` phase that follows reads. -/
-theorem exists_prioResolved_seq_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc : Subst S α α)
-    {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {k : ℕ} (hinv : XPhaseOkBut Γ rc)
+theorem exists_prioResolved_seq_of_single (Γ Ψ : XSystem S α) (rc : Subst S α α)
+    {τ₀ : S.Srt} {t₀ : Term S α τ₀} {k : ℕ} (hinv : XPhaseOkBut Γ rc)
     (htot : XTotStratSys Γ) (heqn : XEqnsOk Ψ Γ)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (harity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k)
-    (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
-      (∀ i, Normal R (u i)) → rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅)
-    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
+    (hempty : ∀ (ν : S.Srt) (u : Term S α ν), IsProperSubterm u (t₀.subst lv) →
+      Normal R u → rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅)
+    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α))
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
-    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
-      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
-    (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
-    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
-    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
-    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
-    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
+    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Term S α υ), XRule Γ N u →
+      ∀ y : α υ, u ≠ Term.var y)
+    (htotsys : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
+    (htoteqn : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α → XSystem S α → Prop}
+    (hrefl : ∀ Θ : XSystem S α, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ₁ Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
       XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv Λ ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Λ := by
   obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hle₁, hr₁, ht₁, hlink₁⟩ :=
-    exists_preResolved_of_single i₀ Γ Ψ rc hinv htot heqn hrc hsat harity hempty hsingle hone
+    exists_preResolved_of_single Γ Ψ rc hinv htot heqn hrc hsat harity hempty hsingle hone
       hΦ hrefl hhead hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hle₂, hr₂, ht₂, hlink₂⟩ :=
-    exists_discarded_of_preData i₀ Λ₁ rc₁
+    exists_discarded_of_preData Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
   exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂,
     MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁, hlink₁.trans hlink₂⟩

@@ -26,7 +26,7 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## The subterm property, decided
 
@@ -55,8 +55,6 @@ theorem isProperSubterm_of_mem_subterms {τ : S.Srt} {a : Term S α τ} :
       · exact IsProperSubterm.nested hf ts i (isProperSubterm_of_mem_subterms hi heq)
 
 end SubtermLemmas
-
-
 
 section SubtermTest
 
@@ -101,49 +99,40 @@ theorem properSubtermTest_iff [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableE
 
 section NormFacts
 
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
-  [Subsingleton ι]
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- **Whether a value is one `Φ^𝒩` keeps**: under a normality condition, or closed and reduced. -/
-def normBasedTest (R₀ : RuleList S α) (Γ : XSystem S α ι) {τ : S.Srt} (t : Val S α ι τ) :
+def normBasedTest (R₀ : RuleList S α) (Γ : XSystem S α) {τ : S.Srt} (t : Term S α τ) :
     Bool :=
-  decide ((⟨τ, t default⟩ : STerm S α) ∈ normSubList Γ default) ||
-    (decide ((t default).varFinset = ∅) && (step? R₀ (t default)).isNone)
+  decide ((⟨τ, t⟩ : STerm S α) ∈ normSubList Γ) ||
+    (decide (t.varFinset = ∅) && (step? R₀ t).isNone)
 
-theorem normBasedTest_iff {R₀ : RuleList S α} {Γ : XSystem S α ι} {τ : S.Srt}
-    {t : Val S α ι τ} : normBasedTest R₀ Γ t = true ↔ XNormBased R₀.toRules Γ t := by
+theorem normBasedTest_iff {R₀ : RuleList S α} {Γ : XSystem S α} {τ : S.Srt}
+    {t : Term S α τ} : normBasedTest R₀ Γ t = true ↔ XNormBased R₀.toRules Γ t := by
   rw [normBasedTest, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, decide_eq_true_eq,
     Option.isNone_iff_eq_none, mem_normSubList_iff, XNormBased]
-  refine or_congr ⟨fun h p hp i => ?_, fun h => ?_⟩ (and_congr ⟨fun h i => ?_, fun h => h default⟩
-    ⟨fun h i => ?_, fun h => ?_⟩)
+  refine or_congr ⟨fun h p hp => ?_, fun h => ?_⟩ (and_congr Iff.rfl ⟨step?_eq_none, fun h => ?_⟩)
   · rw [Set.mem_singleton_iff] at hp
     subst hp
-    change (⟨τ, t i⟩ : STerm S α) ∈ termSubs (xNormVals Γ)
-    rw [val_apply_eq t i default]
     obtain ⟨p', hp', hq⟩ := Set.mem_iUnion₂.mp h
-    exact ⟨p', hp', default, hq⟩
-  · obtain ⟨p', hp', i, hq⟩ := h ⟨τ, t⟩ rfl default
-    rw [val_apply_eq (p'.2) i default] at hq
+    exact ⟨p', hp', hq⟩
+  · obtain ⟨p', hp', hq⟩ := h ⟨τ, t⟩ rfl
     exact Set.mem_biUnion hp' hq
-  · rw [val_apply_eq t i default]
-    exact h
-  · rw [val_apply_eq t i default]
-    exact step?_eq_none h
-  · cases hs : step? R₀ (t default) with
+  · cases hs : step? R₀ t with
     | none => rfl
-    | some u => exact absurd (step?_sound hs) (h default u)
+    | some u => exact absurd (step?_sound hs) (h u)
 
 /-- The fact an item of `Φ^𝒩, 𝒞` offers. -/
-def normFact? (R₀ : RuleList S α) (Γ : XSystem S α ι) : XItem S α ι → Option (XFact S α ι)
+def normFact? (R₀ : RuleList S α) (Γ : XSystem S α) : XItem S α → Option (XFact S α)
   | .ded (τ := τ) X t => some ⟨τ, Term.var X, t⟩
   | .know (τ := τ) M t => if normBasedTest R₀ Γ t then some ⟨τ, M, t⟩ else none
   | _ => none
 
 /-- **`Φ^𝒩, 𝒞` as a list of facts**: `xFactsNorm`'s twin. -/
-def factListNorm (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XFact S α ι) :=
+def factListNorm (R₀ : RuleList S α) (Γ : XSystem S α) : List (XFact S α) :=
   Γ.filterMap (normFact? R₀ Γ)
 
-theorem mem_factListNorm_iff {R₀ : RuleList S α} {Γ : XSystem S α ι} {F : XFact S α ι} :
+theorem mem_factListNorm_iff {R₀ : RuleList S α} {Γ : XSystem S α} {F : XFact S α} :
     F ∈ factListNorm R₀ Γ ↔ F ∈ xFactsNorm R₀.toRules Γ := by
   rw [factListNorm, List.mem_filterMap]
   constructor
@@ -175,8 +164,8 @@ theorem mem_factListNorm_iff {R₀ : RuleList S α} {Γ : XSystem S α ι} {F : 
       case isTrue => rfl
       case isFalse hc => exact absurd (normBasedTest_iff.mpr hnb) hc
 
-theorem setOf_mem_factListNorm (R₀ : RuleList S α) (Γ : XSystem S α ι) :
-    {G : XFact S α ι | G ∈ factListNorm R₀ Γ} = xFactsNorm R₀.toRules Γ :=
+theorem setOf_mem_factListNorm (R₀ : RuleList S α) (Γ : XSystem S α) :
+    {G : XFact S α | G ∈ factListNorm R₀ Γ} = xFactsNorm R₀.toRules Γ :=
   Set.ext fun _ => mem_factListNorm_iff
 
 end NormFacts
@@ -210,22 +199,22 @@ theorem foldr_min_eq_init_or_mem (l : List ℕ) (a : ℕ) :
       exact ih.imp id (List.mem_cons_of_mem x)
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)]
 
 /-- **The level a recipe makes a term visible at**: `max (maxar N + 1) (maxpar N)`, the least `k`
 with `maxar N < k` and `maxpar N ≤ k`. -/
-def recipeLevel (Γ : XSystem S α ι) {τ : S.Srt} (N : Term S α τ) : ℕ :=
+def recipeLevel (Γ : XSystem S α) {τ : S.Srt} (N : Term S α τ) : ℕ :=
   max (maxar Γ N + 1) (maxpar Γ N)
 
 /-- **The level of a term**, `xLevel`'s twin: the least level over the recipes `deduce` lists,
 `k₀ + 1` when it lists none. -/
-def levelTest (R₀ : RuleList S α) (Γ : XSystem S α ι) (q : STerm S α) : ℕ :=
-  ((deduce (factListNorm R₀ Γ) (fun _ : ι => q.2)).map (recipeLevel Γ)).foldr min (nPars Γ + 1)
+def levelTest (R₀ : RuleList S α) (Γ : XSystem S α) (q : STerm S α) : ℕ :=
+  ((deduce (factListNorm R₀ Γ) q.2).map (recipeLevel Γ)).foldr min (nPars Γ + 1)
 
-theorem levelTest_eq (R₀ : RuleList S α) (Γ : XSystem S α ι) (q : STerm S α) :
+theorem levelTest_eq (R₀ : RuleList S α) (Γ : XSystem S α) (q : STerm S α) :
     levelTest R₀ Γ q = xLevel R₀.toRules Γ q := by
-  have hded : ∀ N : Term S α q.1, XDed (xFactsNorm R₀.toRules Γ) N (fun _ => q.2) ↔
-      N ∈ deduce (factListNorm R₀ Γ) (fun _ : ι => q.2) := by
+  have hded : ∀ N : Term S α q.1, XDed (xFactsNorm R₀.toRules Γ) N q.2 ↔
+      N ∈ deduce (factListNorm R₀ Γ) q.2 := by
     intro N
     rw [← setOf_mem_factListNorm]
     exact ⟨deduce_complete, deduce_sound⟩
@@ -236,7 +225,7 @@ theorem levelTest_eq (R₀ : RuleList S α) (Γ : XSystem S α ι) (q : STerm S 
     · rw [Set.mem_singleton_iff] at hb
       rw [hb]
       exact foldr_min_le_init _ _
-  · rcases foldr_min_eq_init_or_mem ((deduce (factListNorm R₀ Γ) (fun _ : ι => q.2)).map
+  · rcases foldr_min_eq_init_or_mem ((deduce (factListNorm R₀ Γ) q.2).map
         (recipeLevel Γ)) (nPars Γ + 1) with h | h
     · rw [levelTest, h]
       exact Nat.sInf_le (Or.inr rfl)
@@ -249,78 +238,75 @@ end Levels
 
 /-! ## The secrets -/
 
-
 section Secrets
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)]
 
 /-- **The secrets one rule's value carries**: its strict subterms that no constraint below the
 rule asks for and no recipe below the rule derives — when the value is one `Φ^𝒩` keeps. -/
-def ruleSecrets (R₀ : RuleList S α) (Γ : XSystem S α ι) {τ₀ : S.Srt} (M₀ : Term S α τ₀)
-    (t₀ : Val S α ι τ₀) : List (STerm S α) :=
-  (Term.subtermsList (t₀ default)).filter fun q =>
-    properSubtermTest q.2 (t₀ default) &&
+def ruleSecrets (R₀ : RuleList S α) (Γ : XSystem S α) {τ₀ : S.Srt} (M₀ : Term S α τ₀)
+    (t₀ : Term S α τ₀) : List (STerm S α) :=
+  (Term.subtermsList t₀).filter fun q =>
+    properSubtermTest q.2 t₀ &&
     Γ.all (fun it =>
       match it with
-      | .ded X s => !(decide (XPrec Γ (Term.var X) M₀) && properSubtermTest q.2 (s default))
+      | .ded X s => !(decide (XPrec Γ (Term.var X) M₀) && properSubtermTest q.2 s)
       | _ => true) &&
-    (deduce (factListNorm R₀ Γ) (fun _ : ι => q.2)).all fun N => !decide (XPrec Γ N M₀)
+    (deduce (factListNorm R₀ Γ) q.2).all fun N => !decide (XPrec Γ N M₀)
 
 /-- **The secrets of a system, as a list.** -/
-def secrList (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (STerm S α) :=
+def secrList (R₀ : RuleList S α) (Γ : XSystem S α) : List (STerm S α) :=
   Γ.flatMap fun it =>
     match it with
     | .know M₀ t₀ => ruleSecrets R₀ Γ M₀ t₀
     | _ => []
 
 /-- **And as a finite set**, `xSecrSet`'s twin. -/
-def secrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) : Finset (STerm S α) :=
+def secrFinset (R₀ : RuleList S α) (Γ : XSystem S α) : Finset (STerm S α) :=
   (secrList R₀ Γ).toFinset
 
-theorem mem_ruleSecrets_iff {R₀ : RuleList S α} {Γ : XSystem S α ι} {τ₀ : S.Srt}
-    {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀} {q : STerm S α} :
+theorem mem_ruleSecrets_iff {R₀ : RuleList S α} {Γ : XSystem S α} {τ₀ : S.Srt}
+    {M₀ : Term S α τ₀} {t₀ : Term S α τ₀} {q : STerm S α} :
     q ∈ ruleSecrets R₀ Γ M₀ t₀ ↔
-      (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
-      (∀ (υ : S.Srt) (X : α υ) (s : Val S α ι υ), XItem.ded X s ∈ Γ →
-        XPrec Γ (Term.var X : Term S α υ) M₀ → ∀ i : ι, ¬ IsProperSubterm q.2 (s i)) ∧
-      ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R₀.toRules Γ) N (fun _ => q.2) := by
-  rw [ruleSecrets]
-  · rw [List.mem_filter, Bool.and_eq_true, Bool.and_eq_true, List.all_eq_true, List.all_eq_true]
-    constructor
-    · rintro ⟨-, ⟨hsub, hded⟩, hrec⟩
-      refine ⟨⟨default, properSubtermTest_iff.mp hsub⟩, ?_, ?_⟩
-      · intro υ X s hit hprec i hc
-        have h := hded (XItem.ded X s) hit
-        rw [Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not] at h
-        rcases h with h | h
-        · exact h hprec
-        · rw [val_apply_eq s default i] at h
-          exact absurd (properSubtermTest_iff.mpr hc) (by rw [h]; simp)
-      · intro N hprec hc
-        rw [← setOf_mem_factListNorm] at hc
-        have h := hrec N (deduce_complete hc)
-        rw [Bool.not_eq_true', decide_eq_false_iff_not] at h
-        exact h hprec
-    · rintro ⟨⟨i, hsub⟩, hded, hrec⟩
-      rw [val_apply_eq t₀ i default] at hsub
-      refine ⟨Term.mem_subtermsList.mpr (mem_subterms_of_subOrSelf (SubOrSelf.proper hsub)),
-        ⟨properSubtermTest_iff.mpr hsub, fun it hit => ?_⟩, fun N hN => ?_⟩
-      · cases it with
-        | ded X s =>
-          rw [Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not]
-          by_cases hprec : XPrec Γ (Term.var X) M₀
-          · exact Or.inr (Bool.eq_false_iff.mpr fun hc =>
-              hded _ X s hit hprec default (properSubtermTest_iff.mp hc))
-          · exact Or.inl hprec
-        | _ => rfl
-      · rw [Bool.not_eq_true', decide_eq_false_iff_not]
-        intro hprec
-        refine hrec N hprec ?_
-        rw [← setOf_mem_factListNorm]
-        exact deduce_sound hN
+      IsProperSubterm q.2 t₀ ∧
+      (∀ (υ : S.Srt) (X : α υ) (s : Term S α υ), XItem.ded X s ∈ Γ →
+        XPrec Γ (Term.var X : Term S α υ) M₀ → ¬ IsProperSubterm q.2 s) ∧
+      ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R₀.toRules Γ) N q.2 := by
+  rw [ruleSecrets, List.mem_filter, Bool.and_eq_true, Bool.and_eq_true, List.all_eq_true,
+    List.all_eq_true]
+  constructor
+  · rintro ⟨-, ⟨hsub, hded⟩, hrec⟩
+    refine ⟨properSubtermTest_iff.mp hsub, ?_, ?_⟩
+    · intro υ X s hit hprec hc
+      have h := hded (XItem.ded X s) hit
+      rw [Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not] at h
+      rcases h with h | h
+      · exact h hprec
+      · exact absurd (properSubtermTest_iff.mpr hc) (by rw [h]; simp)
+    · intro N hprec hc
+      rw [← setOf_mem_factListNorm] at hc
+      have h := hrec N (deduce_complete hc)
+      rw [Bool.not_eq_true', decide_eq_false_iff_not] at h
+      exact h hprec
+  · rintro ⟨hsub, hded, hrec⟩
+    refine ⟨Term.mem_subtermsList.mpr (mem_subterms_of_subOrSelf (SubOrSelf.proper hsub)),
+      ⟨properSubtermTest_iff.mpr hsub, fun it hit => ?_⟩, fun N hN => ?_⟩
+    · cases it with
+      | ded X s =>
+        rw [Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not]
+        by_cases hprec : XPrec Γ (Term.var X) M₀
+        · exact Or.inr (Bool.eq_false_iff.mpr fun hc =>
+            hded _ X s hit hprec (properSubtermTest_iff.mp hc))
+        · exact Or.inl hprec
+      | _ => rfl
+    · rw [Bool.not_eq_true', decide_eq_false_iff_not]
+      intro hprec
+      refine hrec N hprec ?_
+      rw [← setOf_mem_factListNorm]
+      exact deduce_sound hN
 
-theorem coe_secrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) :
+theorem coe_secrFinset (R₀ : RuleList S α) (Γ : XSystem S α) :
     (secrFinset R₀ Γ : Set (STerm S α)) = xSecrSet R₀.toRules Γ := by
   ext q
   rw [secrFinset, Finset.mem_coe, List.mem_toFinset, secrList, List.mem_flatMap, xSecrSet,
@@ -334,10 +320,10 @@ theorem coe_secrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) :
   · exact ⟨XItem.know M₀ t₀, hrule, mem_ruleSecrets_iff.mpr ⟨hsub, hded, hrec⟩⟩
 
 /-- **The third component**, `xLevelSum`'s twin. -/
-def levelSumTest (R₀ : RuleList S α) (Γ : XSystem S α ι) : ℕ :=
+def levelSumTest (R₀ : RuleList S α) (Γ : XSystem S α) : ℕ :=
   ∑ q ∈ secrFinset R₀ Γ, levelTest R₀ Γ q
 
-theorem levelSumTest_eq (R₀ : RuleList S α) (Γ : XSystem S α ι) :
+theorem levelSumTest_eq (R₀ : RuleList S α) (Γ : XSystem S α) :
     levelSumTest R₀ Γ = xLevelSum R₀.toRules Γ := by
   rw [xLevelSum, ← coe_secrFinset, finsum_mem_coe_finset, levelSumTest]
   exact Finset.sum_congr rfl fun q _ => levelTest_eq R₀ Γ q

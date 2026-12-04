@@ -32,7 +32,7 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## Joining the lists a fold produces -/
 
@@ -139,15 +139,15 @@ variables the system keeps — its parameters, its constrained and its resolved 
 equation's own binders. It is what an equation of a well-formed system is at its own position,
 read with the resolved variables kept (`pendOk_of_mem_wf`), and it travels down a derivation
 (`PendOk.mono`, the kept variables being monotone). -/
-def PendOk (Γ : XSystem S α ι) (e : XItem S α ι) : Prop :=
+def PendOk (Γ : XSystem S α) (e : XItem S α) : Prop :=
   ∃ (Zs : List (Sigma α)) (τ : S.Srt) (M N : Term S α τ), e = XItem.eqn Zs M N ∧
     RecipeIn (xKeep Γ ∪ {p | p ∈ Zs}) M ∧ RecipeIn (xKeep Γ ∪ {p | p ∈ Zs}) N
 
-theorem PendOk.isEqn {Γ : XSystem S α ι} {e : XItem S α ι} (h : PendOk Γ e) : XItem.IsEqn e := by
+theorem PendOk.isEqn {Γ : XSystem S α} {e : XItem S α} (h : PendOk Γ e) : XItem.IsEqn e := by
   obtain ⟨Zs, τ, M, N, rfl, -, -⟩ := h
   trivial
 
-theorem PendOk.mono {Γ Δ : XSystem S α ι} (h : xKeep Γ ⊆ xKeep Δ) {e : XItem S α ι}
+theorem PendOk.mono {Γ Δ : XSystem S α} (h : xKeep Γ ⊆ xKeep Δ) {e : XItem S α}
     (he : PendOk Γ e) : PendOk Δ e := by
   obtain ⟨Zs, τ, M, N, rfl, hM, hN⟩ := he
   exact ⟨Zs, τ, M, N, rfl, hM.mono (Set.union_subset_union_left _ h),
@@ -155,8 +155,8 @@ theorem PendOk.mono {Γ Δ : XSystem S α ι} (h : xKeep Γ ⊆ xKeep Δ) {e : X
 
 /-- **An equation of a well-formed system is pending-legal at any system with the same parameters
 and constraints**, its recipes being legal at its own position. -/
-theorem pendOk_of_mem_wf {Δ Γ : XSystem S α ι} (hwf : XSysWF Δ)
-    (hpars : xPars Δ ⊆ xKeep Γ) (hded : xDed Δ ⊆ xKeep Γ) {e : XItem S α ι} (he : e ∈ Δ)
+theorem pendOk_of_mem_wf {Δ Γ : XSystem S α} (hwf : XSysWF Δ)
+    (hpars : xPars Δ ⊆ xKeep Γ) (hded : xDed Δ ⊆ xKeep Γ) {e : XItem S α} (he : e ∈ Δ)
     (heqn : XItem.IsEqn e) : PendOk Γ e := by
   obtain ⟨Zs, τ, M, N, rfl⟩ := heqn.exists
   obtain ⟨Δ₁, Δ₂, rfl⟩ := List.append_of_mem he
@@ -170,7 +170,7 @@ theorem pendOk_of_mem_wf {Δ Γ : XSystem S α ι} (hwf : XSysWF Δ)
 
 /-- **The equation a `Discard` step records is pending-legal**: the derivation is a recipe legal at
 the cut, the rule's recipe legal at its own position. -/
-theorem pendOk_discard {Λ₁ Λ₂ Γ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+theorem pendOk_discard {Λ₁ Λ₂ Γ : XSystem S α} {τ : S.Srt} {M N : Term S α τ} {t : Term S α τ}
     (hwf : XSysWF (Λ₁ ++ XItem.know M t :: Λ₂)) (hN : XRecipeOpen Λ₁ N)
     (hpars : xPars Λ₁ ⊆ xKeep Γ) (hded : xDed Λ₁ ⊆ xKeep Γ) :
     PendOk Γ (XItem.eqn [] N M) := by
@@ -190,7 +190,7 @@ section KeepDiscard
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **A `Discard` step keeps exactly the kept variables**: the rule it removes binds nothing. -/
-theorem xKeep_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+theorem xKeep_of_xDiscardStep {Γ Δ : XSystem S α} (h : XDiscardStep Γ Δ) :
     xKeep Δ ⊆ xKeep Γ := by
   cases h with
   | @mk Γ₁ Γ₂ τ M N t =>
@@ -207,7 +207,7 @@ theorem xKeep_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ)
       simp only [mem_xSolvedSo_append, mem_xSolvedSo_cons, XItem.solvedSo] at hp ⊢
       tauto
 
-theorem xKeep_of_xDiscardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+theorem xKeep_of_xDiscardStar {Γ Δ : XSystem S α} (h : XDiscardStar Γ Δ) :
     xKeep Δ ⊆ xKeep Γ := by
   induction h with
   | refl => exact fun _ hp => hp
@@ -219,15 +219,13 @@ end KeepDiscard
 
 section EqnsNotIn
 
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- **The equations of `Δ` that are not items of `Γ`.** -/
-def eqnsNotIn (Δ Γ : XSystem S α ι) : XSystem S α ι :=
+def eqnsNotIn (Δ Γ : XSystem S α) : XSystem S α :=
   Δ.filter fun e => e.isEqn && !(Γ.any (itemEqTest e))
 
-variable [Subsingleton ι]
-
-theorem mem_eqnsNotIn_iff {Δ Γ : XSystem S α ι} {e : XItem S α ι} :
+theorem mem_eqnsNotIn_iff {Δ Γ : XSystem S α} {e : XItem S α} :
     e ∈ eqnsNotIn Δ Γ ↔ e ∈ Δ ∧ XItem.IsEqn e ∧ e ∉ Γ := by
   rw [eqnsNotIn, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_false]
   constructor
@@ -249,26 +247,26 @@ end EqnsNotIn
 section PolicyN
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι]
+  [DecidableEq (Sigma α)]
 
 /-- **The pruning at a cut, decided by item equality**: the clause names a rule at the cut and the
 source is the system around it with slack dropped. -/
-def policyPruneN (Γ : XSystem S α ι) (k : Nat) (Δ : XSystem S α ι) : Bool :=
+def policyPruneN (Γ : XSystem S α) (k : Nat) (Δ : XSystem S α) : Bool :=
   match policyCut k Δ with
   | some (Λ₁, _, Λ₂) => subNTest Γ (Λ₁ ++ Λ₂)
   | none => false
 
-theorem policyPruneN_eq_true {Γ : XSystem S α ι} {k : Nat} {Δ : XSystem S α ι}
+theorem policyPruneN_eq_true {Γ : XSystem S α} {k : Nat} {Δ : XSystem S α}
     (h : policyPruneN Γ k Δ = true) :
-    ∃ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι), policyCut k Δ = some (Λ₁, jt, Λ₂) ∧
+    ∃ (Λ₁ Λ₂ : XSystem S α) (jt : XItem S α), policyCut k Δ = some (Λ₁, jt, Λ₂) ∧
       subNTest Γ (Λ₁ ++ Λ₂) = true := by
   unfold policyPruneN at h
   split at h
   case h_1 Λ₁ jt Λ₂ hpc => exact ⟨Λ₁, Λ₂, jt, hpc, h⟩
   case h_2 => exact absurd h (by simp)
 
-theorem policyPruneN_eq_false_of {Γ : XSystem S α ι} {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι}
-    {jt : XItem S α ι} (h : policyPruneN Γ k Δ = false)
+theorem policyPruneN_eq_false_of {Γ : XSystem S α} {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α}
+    {jt : XItem S α} (h : policyPruneN Γ k Δ = false)
     (hpc : policyCut k Δ = some (Λ₁, jt, Λ₂)) : subNTest Γ (Λ₁ ++ Λ₂) = false := by
   unfold policyPruneN at h
   rw [hpc] at h
@@ -279,13 +277,13 @@ end PolicyN
 section Pending
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **What the phases pruned at `z` would have added**: for a phase of the four rules or a
 `Context-1` phase pruned at its pre-resolved end, that end's equations `z` has not; for a
 `Context-1` phase pruned at the cut, the equations of every system the clause's first `Discard` can
 leave that `z` has not — the recorded equation among them. -/
-def prunedExtras (R₀ : RuleList S α) (z : XSystem S α ι) : XSystem S α ι :=
+def prunedExtras (R₀ : RuleList S α) (z : XSystem S α) : XSystem S α :=
   ((mainSteps₄ R₀ z).flatMap fun Θ =>
     (pendSat Θ).flatMap fun Δ₁ => if subNTest z Δ₁ then eqnsNotIn Δ₁ z else []) ++
   (stepContext₁Data R₀ z).flatMap fun x =>
@@ -297,16 +295,16 @@ def prunedExtras (R₀ : RuleList S α) (z : XSystem S α ι) : XSystem S α ι 
         else []
       | none => []
 
-theorem mem_prunedExtras_of_pruned₄ {R₀ : RuleList S α} {z Θ Δ₁ : XSystem S α ι}
+theorem mem_prunedExtras_of_pruned₄ {R₀ : RuleList S α} {z Θ Δ₁ : XSystem S α}
     (hΘ : Θ ∈ mainSteps₄ R₀ z) (hΔ : Δ₁ ∈ pendSat Θ) (hsub : subNTest z Δ₁ = true)
-    {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₁ z) : e ∈ prunedExtras R₀ z := by
+    {e : XItem S α} (he : e ∈ eqnsNotIn Δ₁ z) : e ∈ prunedExtras R₀ z := by
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨Θ, hΘ, List.mem_flatMap.mpr ⟨Δ₁, hΔ, ?_⟩⟩)
   simp only [hsub, ↓reduceIte]
   exact he
 
-theorem mem_prunedExtras_of_pruned₁ {R₀ : RuleList S α} {z c₁ Θ Δ₁ : XSystem S α ι}
-    {it : XItem S α ι} (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ pendSat Θ)
-    (hsub : subNTest z Δ₁ = true) {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₁ z) :
+theorem mem_prunedExtras_of_pruned₁ {R₀ : RuleList S α} {z c₁ Θ Δ₁ : XSystem S α}
+    {it : XItem S α} (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ pendSat Θ)
+    (hsub : subNTest z Δ₁ = true) {e : XItem S α} (he : e ∈ eqnsNotIn Δ₁ z) :
     e ∈ prunedExtras R₀ z := by
   refine List.mem_append_right _ (List.mem_flatMap.mpr
     ⟨(c₁, it, Θ), hΘ, List.mem_flatMap.mpr ⟨Δ₁, hΔ, List.mem_append_left _ ?_⟩⟩)
@@ -314,10 +312,10 @@ theorem mem_prunedExtras_of_pruned₁ {R₀ : RuleList S α} {z c₁ Θ Δ₁ : 
   exact he
 
 theorem mem_prunedExtras_of_cut {R₀ : RuleList S α}
-    {z c₁ Θ Δ₁ Λ₁ Λ₂ Δ₂ : XSystem S α ι} {it jt : XItem S α ι}
+    {z c₁ Θ Δ₁ Λ₁ Λ₂ Δ₂ : XSystem S α} {it jt : XItem S α}
     (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ z) (hΔ : Δ₁ ∈ pendSat Θ)
     (hpc : policyCut (xFrameList c₁).length Δ₁ = some (Λ₁, jt, Λ₂))
-    (hsub : subNTest z (Λ₁ ++ Λ₂) = true) (hΔ₂ : Δ₂ ∈ discardAt Λ₁ jt Λ₂) {e : XItem S α ι}
+    (hsub : subNTest z (Λ₁ ++ Λ₂) = true) (hΔ₂ : Δ₂ ∈ discardAt Λ₁ jt Λ₂) {e : XItem S α}
     (he : e ∈ eqnsNotIn Δ₂ z) : e ∈ prunedExtras R₀ z := by
   refine List.mem_append_right _ (List.mem_flatMap.mpr
     ⟨(c₁, it, Θ), hΘ, List.mem_flatMap.mpr ⟨Δ₁, hΔ, List.mem_append_right _ ?_⟩⟩)
@@ -334,13 +332,12 @@ end Pending
 
 section PendingOk
 
-variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
-  [Subsingleton ι]
+variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- **An equation of a pruned pre-resolved end is pending-legal at the source**: the end is well
 formed, and the two share parameters and constraints. -/
-theorem pendOk_of_pruned {z Δ₁ : XSystem S α ι} (hwf : XSysWF Δ₁) (hsub : XSubN z Δ₁)
-    {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₁ z) : PendOk z e := by
+theorem pendOk_of_pruned {z Δ₁ : XSystem S α} (hwf : XSysWF Δ₁) (hsub : XSubN z Δ₁)
+    {e : XItem S α} (he : e ∈ eqnsNotIn Δ₁ z) : PendOk z e := by
   obtain ⟨heΔ, heqn, -⟩ := mem_eqnsNotIn_iff.mp he
   refine pendOk_of_mem_wf hwf ?_ ?_ heΔ heqn
   · rw [← xPars_congr hsub.1]
@@ -348,12 +345,12 @@ theorem pendOk_of_pruned {z Δ₁ : XSystem S α ι} (hwf : XSysWF Δ₁) (hsub 
   · rw [← xDed_congr hsub.1]
     exact fun p hp => Or.inr (Or.inl hp)
 
-variable [DecidablePred (Kinds.Pub (S := S))] [Fintype ι]
+variable [DecidablePred (Kinds.Pub (S := S))]
 
 /-- **And so is an equation of the system the clause's first `Discard` leaves.** -/
-theorem pendOk_of_cut {z Λ₁ Λ₂ Δ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+theorem pendOk_of_cut {z Λ₁ Λ₂ Δ₂ : XSystem S α} {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
     (hwf : XSysWF (Λ₁ ++ XItem.know M t :: Λ₂)) (hsub : XSubN z (Λ₁ ++ Λ₂))
-    (hΔ₂ : Δ₂ ∈ discardAt Λ₁ (XItem.know M t) Λ₂) {e : XItem S α ι} (he : e ∈ eqnsNotIn Δ₂ z) :
+    (hΔ₂ : Δ₂ ∈ discardAt Λ₁ (XItem.know M t) Λ₂) {e : XItem S α} (he : e ∈ eqnsNotIn Δ₂ z) :
     PendOk z e := by
   obtain ⟨N, ⟨-, hN, -⟩, rfl⟩ := mem_discardAt_know_iff.mp hΔ₂
   obtain ⟨heΔ, heqn, -⟩ := mem_eqnsNotIn_iff.mp he
@@ -388,41 +385,41 @@ search prunes on `subNTest`, which is what the planks prove, so the two are rest
 section PhaseDropN
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
 
-theorem measT_lt_of_mainSteps₄N (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
+theorem measT_lt_of_mainSteps₄N (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α}
     (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hknow : xKnowSize Θ ≤ xKnowSize Γ)
     (hΔ : Δ ∈ pendSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subNTest Γ Δ = false) :
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
-  have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
+    measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ := by
+  have hside := mainSteps₄_termSide D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
   obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
-  refine measT_lt_of_phase_testedΔ_renClosureInj default D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
+  refine measT_lt_of_phase_testedΔ_renClosureInj D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
     (hΓ.ok.mainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ)))
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_mainSteps₄ hΘ) hΔ hΔ') hphase hresΔ
     (discardAll_sound hΔ') fun hsub => ?_
   rw [← subNTest_iff, hstop] at hsub
   exact Bool.false_ne_true hsub
 
-theorem measT_lt_of_context₁DataN (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι}
-    {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ)
+theorem measT_lt_of_context₁DataN (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α}
+    {it : XItem S α} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ)
     (hΔ : Δ ∈ pendSat Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
     (hstop : subNTest Γ Δ = false)
     (hpol : policyPruneN Γ (xFrameList c₁).length Δ = false) :
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
+    measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
   obtain ⟨hphase, hresΔ⟩ := pendSat_sound hΔ
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
       (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hprem.hr
-  have hdisc := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
+  have hdisc := fun (hn : xNarr D.R Δ' = xNarr D.R (c₁ ++ Γ₂))
       (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) =>
     context₁Data_disc D hΓ hprem rfl hmain hphase hresΔ (policyAll_sound hΔ').1 hn hl
-  have hcut : ∀ (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
+  have hcut : ∀ (hn : xNarr D.R Δ' = xNarr D.R (c₁ ++ Γ₂))
       (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂))
-      (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+      (Λ₁ Λ₂ : XSystem S α) (τ : S.Srt) (M : Term S α τ) (t : Term S α τ),
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList c₁).length →
       subNTest (c₁ ++ Γ₂) (Λ₁ ++ Λ₂) = false := by
     intro hn hl Λ₁ Λ₂ τ M t hΔeq hlen
@@ -436,11 +433,13 @@ theorem measT_lt_of_context₁DataN (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : X
       obtain ⟨rfl, -, rfl⟩ :=
         cut_unique_frame rfl rfl (hΔeq.symm.trans hΔeq') (hlen.trans hlen'.symm)
       exact hfalse
-  refine measT_lt_context₁_cut_renClosureInj default D.fin D.subt D.cst d hprem.hproper
-    (by rw [D.clos]; exact hprem.hR) hr hprem.hrules hprem.hsame hprem.hunif hprem.hsupp hprem.hxs
+  have hxs' : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ (↑(tv q.1 q.2).varFinset : Set (Sigma α)) ∪
+      (↑q.2.varFinset : Set (Sigma α)) := fun p hp => by simpa using hprem.hxs p hp
+  refine measT_lt_context₁_cut_renClosureInj D.fin D.subt D.cst d hprem.hproper
+    (by rw [D.clos]; exact hprem.hR) hr hprem.hrules hprem.hsame hprem.hunif hprem.hsupp hxs'
     hprem.hqfresh (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc)))
-    (fun hinst => suppl_or_xNres_lt_context₁ default d (hprem.hmgu default) hprem.hunif
-      hprem.hsupp hprem.hxs hprem.hrules hprem.hqfresh hprem.hr (hprem.hμfix default) hinst)
+    (fun hinst => suppl_or_xNres_lt_context₁ d hprem.hmgu hprem.hunif
+      hprem.hsupp hxs' hprem.hrules hprem.hqfresh hprem.hr hprem.hμfix hinst)
     (policyAll_sound hΔ')
     (fun hn _ hl Λ₁ Λ₂ τ M t hΔeq hlen => (hdisc hn hl).2 Λ₁ Λ₂ τ M t hΔeq hlen)
     hΓ.ok hΓ.pre (hΓ.ok.mainStep hmain)
@@ -463,15 +462,15 @@ above every variable of the input. -/
 section Names
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 omit [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι] in
-theorem oldOrMinted_trans {Γ Θ Δ : XSystem S α ι} (h₁ : ∀ p ∈ xVars Θ, OldOrMinted Γ p)
+  in
+theorem oldOrMinted_trans {Γ Θ Δ : XSystem S α} (h₁ : ∀ p ∈ xVars Θ, OldOrMinted Γ p)
     (h₂ : ∀ p ∈ xVars Δ, OldOrMinted Θ p) : ∀ p ∈ xVars Δ, OldOrMinted Γ p := fun p hp =>
   (h₂ p hp).elim (fun h => h₁ p h) fun h => Or.inr h
 
-theorem pendSatGo_names : ∀ {Θ Δ : XSystem S α ι} {P : Finset (Sigma α)},
+theorem pendSatGo_names : ∀ {Θ Δ : XSystem S α} {P : Finset (Sigma α)},
     Δ ∈ pendSatGo Θ P → ∀ p ∈ xVars Δ, OldOrMinted Θ p := by
   intro Θ Δ P h
   induction Θ, P using pendSatGo.induct with
@@ -489,12 +488,12 @@ theorem pendSatGo_names : ∀ {Θ Δ : XSystem S α ι} {P : Finset (Sigma α)},
     obtain ⟨x, -, hx⟩ := List.mem_flatMap.mp h
     exact oldOrMinted_trans (pendStepsAt_names x.2) (ih x hx)
 
-theorem pendSat_names {Θ Δ : XSystem S α ι} (h : Δ ∈ pendSat Θ) :
+theorem pendSat_names {Θ Δ : XSystem S α} (h : Δ ∈ pendSat Θ) :
     ∀ p ∈ xVars Δ, OldOrMinted Θ p :=
   pendSatGo_names h
 
-omit [Fresh S α] [Nonempty ι] in
-theorem discardAt_names {Λ₁ Λ₂ Δ : XSystem S α ι} {jt : XItem S α ι}
+omit [Fresh S α] in
+theorem discardAt_names {Λ₁ Λ₂ Δ : XSystem S α} {jt : XItem S α}
     (h : Δ ∈ discardAt Λ₁ jt Λ₂) : ∀ p ∈ xVars Δ, p ∈ xVars (Λ₁ ++ jt :: Λ₂) :=
   stepDiscard_names (List.mem_flatMap.mpr ⟨(Λ₁, jt, Λ₂), mem_splits_of_eq _ _ _, h⟩)
 
@@ -505,7 +504,7 @@ end Names
 section Twin
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   {R₀ : RuleList S α} {F : Set (Sigma α)}
 
 /-- **What a pending equation at a leaf comes with**, read from the subtree's root `Γ`: a node `z`
@@ -515,25 +514,25 @@ taken out and which the equation is an equation of — whose variables are `z`'s
 refutation at a failing pending equation (`Tool/Refute.lean`) reads the leaf's solution as a
 solution of `z` (`xStdStar_sound`), then of `Δ₁` (`exists_weak_of_subN`), where `prop:correction`
 makes the equation `Φ₀`-correct. -/
-def PendTwin (R₀ : RuleList S α) (Γ Λ : XSystem S α ι) (e : XItem S α ι) : Prop :=
-  ∃ z Δ₁ : XSystem S α ι, XStdStar (renClosureInj R₀.toRules) Γ z ∧
+def PendTwin (R₀ : RuleList S α) (Γ Λ : XSystem S α) (e : XItem S α) : Prop :=
+  ∃ z Δ₁ : XSystem S α, XStdStar (renClosureInj R₀.toRules) Γ z ∧
     XStdStar (renClosureInj R₀.toRules) z Λ ∧ XStdStar (renClosureInj R₀.toRules) z Δ₁ ∧
     XSubN z Δ₁ ∧ e ∈ Δ₁ ∧ ∀ p ∈ xVars Δ₁, OldOrMinted z p
 
-omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] [Inhabited ι]
-  [Fintype ι] [Nonempty ι] [Subsingleton ι] in
+omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  in
 /-- Read from higher up. -/
-theorem PendTwin.prefix {Γ₀ Γ Λ : XSystem S α ι} (h : XStdStar (renClosureInj R₀.toRules) Γ₀ Γ)
-    {e : XItem S α ι} (ht : PendTwin R₀ Γ Λ e) : PendTwin R₀ Γ₀ Λ e := by
+theorem PendTwin.prefix {Γ₀ Γ Λ : XSystem S α} (h : XStdStar (renClosureInj R₀.toRules) Γ₀ Γ)
+    {e : XItem S α} (ht : PendTwin R₀ Γ Λ e) : PendTwin R₀ Γ₀ Λ e := by
   obtain ⟨z, Δ₁, hΓz, hzΛ, hzΔ, hsub, he, hnames⟩ := ht
   exact ⟨z, Δ₁, h.trans hΓz, hzΛ, hzΔ, hsub, he, hnames⟩
 
 /-- **The twin of an equation a pruning at `z` contributed**: the pre-resolved end of the pruned
 phase, or — for a `Context-1` phase pruned at the cut — the system the clause's first `Discard`
 leaves, which `z` subsumes too, the rule it removes being replaced by an equation. -/
-theorem exists_twin_of_mem_prunedExtras {z : XSystem S α ι} (hinv : SearchInv R₀ F z)
-    {e : XItem S α ι} (he : e ∈ prunedExtras R₀ z) :
-    ∃ Δ₁ : XSystem S α ι, XStdStar (renClosureInj R₀.toRules) z Δ₁ ∧ XSubN z Δ₁ ∧ e ∈ Δ₁ ∧
+theorem exists_twin_of_mem_prunedExtras {z : XSystem S α} (hinv : SearchInv R₀ F z)
+    {e : XItem S α} (he : e ∈ prunedExtras R₀ z) :
+    ∃ Δ₁ : XSystem S α, XStdStar (renClosureInj R₀.toRules) z Δ₁ ∧ XSubN z Δ₁ ∧ e ∈ Δ₁ ∧
       ∀ p ∈ xVars Δ₁, OldOrMinted z p := by
   rw [prunedExtras, List.mem_append] at he
   rcases he with he | he
@@ -583,7 +582,7 @@ theorem exists_twin_of_mem_prunedExtras {z : XSystem S α ι} (hinv : SearchInv 
 
 /-- **The equations a pruning at a node contributes are legal there**, each pruned system being
 well formed. -/
-theorem pendOk_prunedExtras_of_inv {z : XSystem S α ι} (hinv : SearchInv R₀ F z) :
+theorem pendOk_prunedExtras_of_inv {z : XSystem S α} (hinv : SearchInv R₀ F z) :
     ∀ e ∈ prunedExtras R₀ z, PendOk z e := by
   intro e he
   rw [prunedExtras, List.mem_append] at he
@@ -632,14 +631,14 @@ end Twin
 section Tree
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **The systems `Discard` runs reach, each with the pending equations accumulated along the way**:
 the inherited ones, then what the phases pruned at every system on the path to it would have
 added, the system itself included. The systems are `discardAll`'s; a system reached by two paths
 is listed twice, with two lists. -/
-def discardTree (R₀ : RuleList S α) (P : XSystem S α ι) (Δ : XSystem S α ι) :
-    List (XSystem S α ι × XSystem S α ι) :=
+def discardTree (R₀ : RuleList S α) (P : XSystem S α) (Δ : XSystem S α) :
+    List (XSystem S α × XSystem S α) :=
   (Δ, P ++ prunedExtras R₀ Δ) ::
     (stepDiscard Δ).attach.flatMap fun x => discardTree R₀ (P ++ prunedExtras R₀ Δ) x.1
 termination_by prioMeas Δ
@@ -648,10 +647,10 @@ decreasing_by exact prioMeas_lt_of_xPrioStep (stepDiscard_sound x.2)
 variable {R₀ : RuleList S α}
 
 theorem mem_discardAll_of_mem_discardTree :
-    ∀ {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι},
+    ∀ {P Δ : XSystem S α} {x : XSystem S α × XSystem S α},
       x ∈ discardTree R₀ P Δ → x.1 ∈ discardAll Δ := by
   intro P Δ
-  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
+  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α × XSystem S α},
     x ∈ discardTree R₀ P Δ → x.1 ∈ discardAll Δ) ?_ P Δ
   intro P Δ ih x h
   rw [discardTree, List.mem_cons, List.mem_flatMap] at h
@@ -661,12 +660,12 @@ theorem mem_discardAll_of_mem_discardTree :
 
 /-- **What a node's list holds**: the inherited equations, and what the phases pruned at the node
 or at a system above it on its run would have added. -/
-theorem mem_of_mem_discardTree : ∀ {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι},
+theorem mem_of_mem_discardTree : ∀ {P Δ : XSystem S α} {x : XSystem S α × XSystem S α},
     x ∈ discardTree R₀ P Δ → (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras R₀ x.1, e ∈ x.2) ∧
       ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
         e ∈ prunedExtras R₀ z' := by
   intro P Δ
-  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
+  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α × XSystem S α},
     x ∈ discardTree R₀ P Δ → (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras R₀ x.1, e ∈ x.2) ∧
       ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
         e ∈ prunedExtras R₀ z') ?_ P Δ
@@ -690,12 +689,12 @@ theorem mem_of_mem_discardTree : ∀ {P Δ : XSystem S α ι} {x : XSystem S α 
 
 /-- **Every system a `Discard` run reaches is a node**, its list extending the root's by what the
 path to it adds. -/
-theorem exists_mem_discardTree_of_mem_discardAll : ∀ {Δ z : XSystem S α ι}, z ∈ discardAll Δ →
-    ∀ P : XSystem S α ι, ∃ R : XSystem S α ι,
+theorem exists_mem_discardTree_of_mem_discardAll : ∀ {Δ z : XSystem S α}, z ∈ discardAll Δ →
+    ∀ P : XSystem S α, ∃ R : XSystem S α,
       (z, (P ++ prunedExtras R₀ Δ) ++ R) ∈ discardTree R₀ P Δ := by
   intro Δ
-  refine discardAll.induct (fun Δ => ∀ {z : XSystem S α ι}, z ∈ discardAll Δ →
-    ∀ P : XSystem S α ι, ∃ R : XSystem S α ι,
+  refine discardAll.induct (fun Δ => ∀ {z : XSystem S α}, z ∈ discardAll Δ →
+    ∀ P : XSystem S α, ∃ R : XSystem S α,
       (z, (P ++ prunedExtras R₀ Δ) ++ R) ∈ discardTree R₀ P Δ) ?_ Δ
   intro Δ ih z h P
   rw [discardAll, List.mem_cons, List.mem_flatMap] at h
@@ -711,13 +710,13 @@ theorem exists_mem_discardTree_of_mem_discardAll : ∀ {Δ z : XSystem S α ι},
 
 /-- **And below a node, every system its `Discard` runs reach is a node**, with a list extending the
 node's. -/
-theorem exists_mem_discardTree_below : ∀ {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι},
-    x ∈ discardTree R₀ P Δ → ∀ {z'' : XSystem S α ι}, z'' ∈ discardAll x.1 →
-      ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ discardTree R₀ P Δ := by
+theorem exists_mem_discardTree_below : ∀ {P Δ : XSystem S α} {x : XSystem S α × XSystem S α},
+    x ∈ discardTree R₀ P Δ → ∀ {z'' : XSystem S α}, z'' ∈ discardAll x.1 →
+      ∃ R : XSystem S α, (z'', x.2 ++ R) ∈ discardTree R₀ P Δ := by
   intro P Δ
-  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α ι × XSystem S α ι},
-    x ∈ discardTree R₀ P Δ → ∀ {z'' : XSystem S α ι}, z'' ∈ discardAll x.1 →
-      ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ discardTree R₀ P Δ) ?_ P Δ
+  refine discardTree.induct R₀ (fun P Δ => ∀ {x : XSystem S α × XSystem S α},
+    x ∈ discardTree R₀ P Δ → ∀ {z'' : XSystem S α}, z'' ∈ discardAll x.1 →
+      ∃ R : XSystem S α, (z'', x.2 ++ R) ∈ discardTree R₀ P Δ) ?_ P Δ
   intro P Δ ih x h z'' hz''
   rw [discardTree, List.mem_cons, List.mem_flatMap] at h
   rcases h with rfl | ⟨y, hy, h⟩
@@ -729,15 +728,15 @@ theorem exists_mem_discardTree_below : ∀ {P Δ : XSystem S α ι} {x : XSystem
 
 /-- **The `Discard` runs respecting clause (3) at cut `k`, with their pending equations**: through a
 first step at the rule the clause names when there is one, any run otherwise. -/
-def policyTree (R₀ : RuleList S α) (k : Nat) (P : XSystem S α ι)
-    (Δ : XSystem S α ι) : List (XSystem S α ι × XSystem S α ι) :=
+def policyTree (R₀ : RuleList S α) (k : Nat) (P : XSystem S α)
+    (Δ : XSystem S α) : List (XSystem S α × XSystem S α) :=
   match policyCut k Δ with
   | some (Λ₁, jt, Λ₂) => (discardAt Λ₁ jt Λ₂).flatMap (discardTree R₀ P)
   | none => discardTree R₀ P Δ
 
 variable {k : Nat}
 
-theorem mem_policyAll_of_mem_policyTree {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι}
+theorem mem_policyAll_of_mem_policyTree {P Δ : XSystem S α} {x : XSystem S α × XSystem S α}
     (h : x ∈ policyTree R₀ k P Δ) : x.1 ∈ policyAll k Δ := by
   unfold policyTree at h
   unfold policyAll
@@ -750,7 +749,7 @@ theorem mem_policyAll_of_mem_policyTree {P Δ : XSystem S α ι} {x : XSystem S 
     rw [hpc]
     exact mem_discardAll_of_mem_discardTree h
 
-theorem mem_of_mem_policyTree {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι}
+theorem mem_of_mem_policyTree {P Δ : XSystem S α} {x : XSystem S α × XSystem S α}
     (h : x ∈ policyTree R₀ k P Δ) :
     (∀ e ∈ P, e ∈ x.2) ∧ (∀ e ∈ prunedExtras R₀ x.1, e ∈ x.2) ∧
       ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ policyAll k Δ, x.1 ∈ discardAll z' ∧
@@ -770,8 +769,8 @@ theorem mem_of_mem_policyTree {P Δ : XSystem S α ι} {x : XSystem S α ι × X
     rw [hpc]
     exact mem_of_mem_discardTree h
 
-theorem exists_mem_policyTree_of_mem_policyAll {Δ z : XSystem S α ι} (hz : z ∈ policyAll k Δ)
-    (P : XSystem S α ι) : ∃ R : XSystem S α ι, (z, P ++ R) ∈ policyTree R₀ k P Δ := by
+theorem exists_mem_policyTree_of_mem_policyAll {Δ z : XSystem S α} (hz : z ∈ policyAll k Δ)
+    (P : XSystem S α) : ∃ R : XSystem S α, (z, P ++ R) ∈ policyTree R₀ k P Δ := by
   unfold policyAll at hz
   unfold policyTree
   split at hz
@@ -787,9 +786,9 @@ theorem exists_mem_policyTree_of_mem_policyAll {Δ z : XSystem S α ι} (hz : z 
     rw [List.append_assoc] at hR
     exact ⟨_, hR⟩
 
-theorem exists_mem_policyTree_below {P Δ : XSystem S α ι} {x : XSystem S α ι × XSystem S α ι}
-    (h : x ∈ policyTree R₀ k P Δ) {z'' : XSystem S α ι} (hz'' : z'' ∈ discardAll x.1) :
-    ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ policyTree R₀ k P Δ := by
+theorem exists_mem_policyTree_below {P Δ : XSystem S α} {x : XSystem S α × XSystem S α}
+    (h : x ∈ policyTree R₀ k P Δ) {z'' : XSystem S α} (hz'' : z'' ∈ discardAll x.1) :
+    ∃ R : XSystem S α, (z'', x.2 ++ R) ∈ policyTree R₀ k P Δ := by
   unfold policyTree at h ⊢
   split at h
   case h_1 Λ₁ jt Λ₂ hpc =>
@@ -805,12 +804,12 @@ end Tree
 section TreeOk
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   {R₀ : RuleList S α} {F : Set (Sigma α)}
 
 omit [Fresh S α] in
 /-- **The invariant at each end of a `Discard` run.** -/
-theorem SearchInv.discardAll {Γ z : XSystem S α ι} (h : SearchInv R₀ F Γ)
+theorem SearchInv.discardAll {Γ z : XSystem S α} (h : SearchInv R₀ F Γ)
     (hz : z ∈ discardAll Γ) : SearchInv R₀ F z :=
   ⟨h.ok.discardStar (discardAll_sound hz), xPreResolved_of_discardStar (discardAll_sound hz) h.pre,
     discardAll_avoids hz h.avoid, xTotStratSys_of_discardStar h.ok.wf (discardAll_sound hz) h.tot,
@@ -819,9 +818,9 @@ theorem SearchInv.discardAll {Γ z : XSystem S α ι} (h : SearchInv R₀ F Γ)
 /-- **The pending equations of a node are legal there**: the inherited ones are legal at the run's
 start and the run keeps the variables, the others are legal at the node they were pruned at, which
 is above. -/
-theorem pendOk_of_mem_discardTree {P Δ : XSystem S α ι}
+theorem pendOk_of_mem_discardTree {P Δ : XSystem S α}
     (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') (hP : ∀ e ∈ P, PendOk Δ e)
-    {x : XSystem S α ι × XSystem S α ι} (hx : x ∈ discardTree R₀ P Δ) :
+    {x : XSystem S α × XSystem S α} (hx : x ∈ discardTree R₀ P Δ) :
     ∀ e ∈ x.2, PendOk x.1 e := by
   intro e he
   rcases (mem_of_mem_discardTree hx).2.2 e he with he | ⟨z', hz', hxz', he⟩
@@ -830,9 +829,9 @@ theorem pendOk_of_mem_discardTree {P Δ : XSystem S α ι}
   · exact (pendOk_prunedExtras_of_inv (hall z' hz') e he).mono
       (xKeep_mono_of_xDiscardStar (discardAll_sound hxz'))
 
-theorem pendOk_of_mem_policyTree {k : Nat} {P Δ : XSystem S α ι}
+theorem pendOk_of_mem_policyTree {k : Nat} {P Δ : XSystem S α}
     (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') (hP : ∀ e ∈ P, PendOk Δ e)
-    {x : XSystem S α ι × XSystem S α ι} (hx : x ∈ policyTree R₀ k P Δ) :
+    {x : XSystem S α × XSystem S α} (hx : x ∈ policyTree R₀ k P Δ) :
     ∀ e ∈ x.2, PendOk x.1 e := by
   intro e he
   rcases (mem_of_mem_policyTree hx).2.2 e he with he | ⟨z', hz', hxz', he⟩
@@ -848,7 +847,7 @@ end TreeOk
 section LeafTypes
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **What a leaf claims**, below `Γ` searched with the pending equations `P`: a derivation from `Γ`
 to its system **as §4.6's count reads it** — an opening run of `Discard` and then phases of
@@ -856,32 +855,32 @@ to its system **as §4.6's count reads it** — an opening run of `Discard` and 
 its legality at the leaf and, unless it is one of `P`, where it comes from. The run is what makes
 the size bound applies to a leaf, and the search has it for the same reason the satisfiability
 decision does (finding 167): every phase it takes is an enumerated one. -/
-def LeafGood (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α ι)
-    (x : XSystem S α ι × XSystem S α ι) : Prop :=
+def LeafGood (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α)
+    (x : XSystem S α × XSystem S α) : Prop :=
   GoodT E R₀ hsubE Γ x.1 ∧ ∀ e ∈ x.2, PendOk x.1 e ∧ (e ∈ P ∨ PendTwin R₀ Γ x.1 e)
 
 /-- **The leaves below `Γ`, each with its claim.** -/
-abbrev Leaves (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α ι) :
+abbrev Leaves (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ P : XSystem S α) :
     Type :=
-  List {x : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE Γ P x}
+  List {x : XSystem S α × XSystem S α // LeafGood E R₀ hsubE Γ P x}
 
 variable {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules} {F : Set (Sigma α)}
 
 /-- **The leaves below an end of a phase's `Discard` run, read at the phase's start**: the
 derivation is prefixed by the phase and the run, and a pending equation the run's path contributed
 gets its twin from the node that contributed it. -/
-def Leaf.ofPhase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (hpre : XPreResolved Γ)
+def Leaf.ofPhase {Γ Θ Δ : XSystem S α} (hok : XSysOk Γ) (hpre : XPreResolved Γ)
     (hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ) (hrun : XPreStar Θ Δ)
-    (hres : XPreResolved Δ) (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') {P : XSystem S α ι}
-    {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Δ)
-    (hsize : XSizePhase (renClosureInj R₀.toRules) default Γ x.1)
+    (hres : XPreResolved Δ) (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') {P : XSystem S α}
+    {x : XSystem S α × XSystem S α} (hx : x.1 ∈ discardAll Δ)
+    (hsize : XSizePhase (renClosureInj R₀.toRules) Γ x.1)
     (hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
       e ∈ prunedExtras R₀ z')
-    (y : {w : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE x.1 x.2 w}) :
-    {w : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE Γ P w} :=
+    (y : {w : XSystem S α × XSystem S α // LeafGood E R₀ hsubE x.1 x.2 w}) :
+    {w : XSystem S α × XSystem S α // LeafGood E R₀ hsubE Γ P w} :=
   ⟨y.1, ⟨⟨by
       obtain ⟨Δ₀, hd, hrun⟩ := y.2.1.1
-      exact ⟨Γ, .refl Γ, hrun.head (hsize.extend default (List.finite_toSet R₀) hok hd)⟩,
+      exact ⟨Γ, .refl Γ, hrun.head (hsize.extend (List.finite_toSet R₀) hok hd)⟩,
     y.2.1.2⟩, fun e he => ⟨(y.2.2 e he).1, by
     rcases (y.2.2 e he).2 with hmem | htwin
     · rcases hcases e hmem with hP | ⟨z', hz', hxz', he'⟩
@@ -896,24 +895,24 @@ def Leaf.ofPhase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (hpre : XPreReso
 /-- **And the leaves below that end, read at the phase's start**: the element-wise lifting, mapped.
 The fused search of `Tool/Include.lean` applies the same lifting to the one leaf it stops at, which
 is why the two agree leaf for leaf. -/
-def Leaves.ofPhase {Γ Θ Δ : XSystem S α ι} (hok : XSysOk Γ) (hpre : XPreResolved Γ)
+def Leaves.ofPhase {Γ Θ Δ : XSystem S α} (hok : XSysOk Γ) (hpre : XPreResolved Γ)
     (hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ) (hrun : XPreStar Θ Δ)
-    (hres : XPreResolved Δ) (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') {P : XSystem S α ι}
-    {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Δ)
-    (hsize : XSizePhase (renClosureInj R₀.toRules) default Γ x.1)
+    (hres : XPreResolved Δ) (hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z') {P : XSystem S α}
+    {x : XSystem S α × XSystem S α} (hx : x.1 ∈ discardAll Δ)
+    (hsize : XSizePhase (renClosureInj R₀.toRules) Γ x.1)
     (hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
       e ∈ prunedExtras R₀ z')
     (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ P :=
   l.map (Leaf.ofPhase hok hpre hstep hrun hres hall hx hsize hcases)
 
-theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hok : XSysOk Γ} {hpre : XPreResolved Γ}
+theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α} {hok : XSysOk Γ} {hpre : XPreResolved Γ}
     {hstep : XMainStep (renClosureInj R₀.toRules) Γ Θ} {hrun : XPreStar Θ Δ}
-    {hres : XPreResolved Δ} {hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z'} {P : XSystem S α ι}
-    {x : XSystem S α ι × XSystem S α ι} {hx : x.1 ∈ discardAll Δ}
-    {hsize : XSizePhase (renClosureInj R₀.toRules) default Γ x.1}
+    {hres : XPreResolved Δ} {hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z'} {P : XSystem S α}
+    {x : XSystem S α × XSystem S α} {hx : x.1 ∈ discardAll Δ}
+    {hsize : XSizePhase (renClosureInj R₀.toRules) Γ x.1}
     {hcases : ∀ e ∈ x.2, e ∈ P ∨ ∃ z' ∈ discardAll Δ, x.1 ∈ discardAll z' ∧
       e ∈ prunedExtras R₀ z'}
-    {l : Leaves E R₀ hsubE x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
+    {l : Leaves E R₀ hsubE x.1 x.2} {y : XSystem S α × XSystem S α}
     (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE x.1 x.2 w}) ∈ l) :
     ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE Γ P w}) ∈
       Leaves.ofPhase hok hpre hstep hrun hres hall hx hsize hcases l := by
@@ -921,11 +920,11 @@ theorem Leaves.mem_ofPhase {Γ Θ Δ : XSystem S α ι} {hok : XSysOk Γ} {hpre 
   exact ⟨_, List.mem_map.mpr ⟨⟨y, h⟩, hmem, rfl⟩⟩
 
 /-- **The leaves below an end of the opening run, read at the input.** -/
-def Leaf.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
-    {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Γ₀)
+def Leaf.ofRoot {Γ₀ : XSystem S α} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
+    {x : XSystem S α × XSystem S α} (hx : x.1 ∈ discardAll Γ₀)
     (hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z')
-    (y : {w : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE x.1 x.2 w}) :
-    {w : XSystem S α ι × XSystem S α ι // LeafGood E R₀ hsubE Γ₀ [] w} :=
+    (y : {w : XSystem S α × XSystem S α // LeafGood E R₀ hsubE x.1 x.2 w}) :
+    {w : XSystem S α × XSystem S α // LeafGood E R₀ hsubE Γ₀ [] w} :=
   ⟨y.1, ⟨⟨by
       obtain ⟨Δ₀, hd, hrun⟩ := y.2.1.1
       exact ⟨Δ₀, (discardAll_sound hx).trans hd, hrun⟩,
@@ -940,16 +939,16 @@ def Leaf.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, S
       · exact Or.inr (htwin.prefix (XStdStar.start (discardAll_sound hx)))⟩⟩⟩
 
 /-- **And the leaves below that end, read at the input**, by the same lifting. -/
-def Leaves.ofRoot {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
-    {x : XSystem S α ι × XSystem S α ι} (hx : x.1 ∈ discardAll Γ₀)
+def Leaves.ofRoot {Γ₀ : XSystem S α} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z')
+    {x : XSystem S α × XSystem S α} (hx : x.1 ∈ discardAll Γ₀)
     (hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z')
     (l : Leaves E R₀ hsubE x.1 x.2) : Leaves E R₀ hsubE Γ₀ [] :=
   l.map (Leaf.ofRoot hall hx hcases)
 
-theorem Leaves.mem_ofRoot {Γ₀ : XSystem S α ι} {hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z'}
-    {x : XSystem S α ι × XSystem S α ι} {hx : x.1 ∈ discardAll Γ₀}
+theorem Leaves.mem_ofRoot {Γ₀ : XSystem S α} {hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z'}
+    {x : XSystem S α × XSystem S α} {hx : x.1 ∈ discardAll Γ₀}
     {hcases : ∀ e ∈ x.2, ∃ z' ∈ discardAll Γ₀, x.1 ∈ discardAll z' ∧ e ∈ prunedExtras R₀ z'}
-    {l : Leaves E R₀ hsubE x.1 x.2} {y : XSystem S α ι × XSystem S α ι}
+    {l : Leaves E R₀ hsubE x.1 x.2} {y : XSystem S α × XSystem S α}
     (hy : ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE x.1 x.2 w}) ∈ l) :
     ∃ h, (⟨y, h⟩ : {w // LeafGood E R₀ hsubE Γ₀ [] w}) ∈ Leaves.ofRoot hall hx hcases l := by
   obtain ⟨h, hmem⟩ := hy
@@ -962,20 +961,20 @@ end LeafTypes
 section FindCache
 
 /-- **Necessary liveness checks** preserved across `Discard` steps. -/
-def aliveTest [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
-    (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ : XSystem S α ι) : Bool :=
+def aliveTest [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ : XSystem S α) : Bool :=
   normTest R₀ Γ && neqTest E hsubE Γ && eqTest E hsubE Γ
 
 theorem aliveTest_of_xDiscardStep [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Inhabited ι] {E R₀ : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+    [DecidableEq (Sigma α)] {E R₀ : RuleList S α}
+    {hsubE : SubtermProperty E.toRules} {Γ Δ : XSystem S α} (h : XDiscardStep Γ Δ) :
     aliveTest E R₀ hsubE Δ = aliveTest E R₀ hsubE Γ := by
   cases h with
   | @mk Γ₁ Γ₂ τ M N t =>
     have hnorm : normTest R₀ (Γ₁ ++ XItem.eqn [] N M :: Γ₂) =
         normTest R₀ (Γ₁ ++ XItem.know M t :: Γ₂) := by
       simp only [normTest, List.all_append, List.all_cons]
-    have hneqAll : ∀ L : XSystem S α ι, neqTest E hsubE (L ++ XItem.eqn [] N M :: Γ₂) =
+    have hneqAll : ∀ L : XSystem S α, neqTest E hsubE (L ++ XItem.eqn [] N M :: Γ₂) =
         neqTest E hsubE (L ++ XItem.know M t :: Γ₂) := fun L => by
       induction L with
       | nil => rfl
@@ -988,16 +987,16 @@ theorem aliveTest_of_xDiscardStep [Kinds S] [DecidableEq S.Srt] [DecidableEq S.O
     simp only [aliveTest, hnorm, hneq, heq]
 
 theorem aliveTest_of_xDiscardStar [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Inhabited ι] {E R₀ : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+    [DecidableEq (Sigma α)] {E R₀ : RuleList S α}
+    {hsubE : SubtermProperty E.toRules} {Γ Δ : XSystem S α} (h : XDiscardStar Γ Δ) :
     aliveTest E R₀ hsubE Δ = aliveTest E R₀ hsubE Γ := by
   induction h with
   | refl => rfl
   | tail _ hstep ih => exact (aliveTest_of_xDiscardStep hstep).trans ih
 
 theorem resolvedTest_eq_false_of_aliveTest_false [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] {E R₀ : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {Γ : XSystem S α ι}
+    [DecidableEq (Sigma α)] {E R₀ : RuleList S α}
+    {hsubE : SubtermProperty E.toRules} {Γ : XSystem S α}
     (h : aliveTest E R₀ hsubE Γ = false) : resolvedTest E R₀ hsubE Γ = false := by
   cases hres : resolvedTest E R₀ hsubE Γ with
   | false => rfl
@@ -1009,46 +1008,46 @@ theorem resolvedTest_eq_false_of_aliveTest_false [DecidableEq S.Srt] [DecidableE
     exact Bool.noConfusion h
 
 /-- Fast bounded structural hash of a system (stays within small unboxed `Nat`). -/
-def sysSigFast [Inhabited ι] (Γ : XSystem S α ι) : Nat :=
+def sysSigFast (Γ : XSystem S α) : Nat :=
   Γ.foldl (fun h it => (h * 131 + itemSig it) % 65536) 0
 
 /-- Bounded hash of a `(system, pending equations)` pair. -/
-def pairSig [Inhabited ι] (Γ P : XSystem S α ι) : Nat :=
+def pairSig (Γ P : XSystem S α) : Nat :=
   (sysSigFast Γ * 31 + sysSigFast P) % 65536
 
 /-- **Hash-bucketed seen-state cache for `findLeaf?` and `findDiscardTree?`**, storing exact
 `(Γ, P)` pairs already verified to pass `test` across their entire subtree. -/
-structure FindCache (S : Signature) (α : S.Srt → Type) (ι : Type) where
+structure FindCache (S : Signature) (α : S.Srt → Type) where
   /-- Hash table of `(Γ, P)` states whose `findLeaf?` subtree already passed `test`. -/
-  leaves : Array (List (XSystem S α ι × XSystem S α ι)) := Array.replicate 1024 []
+  leaves : Array (List (XSystem S α × XSystem S α)) := Array.replicate 1024 []
   /-- Hash table of `(Δ, P)` states whose `findDiscardTree?` subtree already passed `test`. -/
-  discs : Array (List (XSystem S α ι × XSystem S α ι)) := Array.replicate 1024 []
+  discs : Array (List (XSystem S α × XSystem S α)) := Array.replicate 1024 []
 
 namespace FindCache
 
-def empty : FindCache S α ι := ⟨Array.replicate 1024 [], Array.replicate 1024 []⟩
+def empty : FindCache S α := ⟨Array.replicate 1024 [], Array.replicate 1024 []⟩
 
-def MemLeaf (c : FindCache S α ι) (Γ P : XSystem S α ι) : Prop :=
+def MemLeaf (c : FindCache S α) (Γ P : XSystem S α) : Prop :=
   ∃ (i : Nat) (hi : i < c.leaves.size), (Γ, P) ∈ c.leaves[i]
 
-def MemDisc (c : FindCache S α ι) (Δ P : XSystem S α ι) : Prop :=
+def MemDisc (c : FindCache S α) (Δ P : XSystem S α) : Prop :=
   ∃ (i : Nat) (hi : i < c.discs.size), (Δ, P) ∈ c.discs[i]
 
-def bucketOf [Inhabited ι] (arr : Array (List (XSystem S α ι × XSystem S α ι)))
-    (Γ P : XSystem S α ι) : List (XSystem S α ι × XSystem S α ι) :=
+def bucketOf (arr : Array (List (XSystem S α × XSystem S α)))
+    (Γ P : XSystem S α) : List (XSystem S α × XSystem S α) :=
   let n := arr.size
   if h : 0 < n then arr[pairSig Γ P % n]'(Nat.mod_lt _ h) else []
 
-def containsLeaf [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
-    (c : FindCache S α ι) (Γ P : XSystem S α ι) : Bool :=
+def containsLeaf [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    (c : FindCache S α) (Γ P : XSystem S α) : Bool :=
   (bucketOf c.leaves Γ P).any fun p => listEqTest p.1 Γ && listEqTest p.2 P
 
-def containsDisc [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
-    (c : FindCache S α ι) (Δ P : XSystem S α ι) : Bool :=
+def containsDisc [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+    (c : FindCache S α) (Δ P : XSystem S α) : Bool :=
   (bucketOf c.discs Δ P).any fun p => listEqTest p.1 Δ && listEqTest p.2 P
 
 theorem memLeaf_of_containsLeaf [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
-    [Inhabited ι] [Subsingleton ι] {c : FindCache S α ι} {Γ P : XSystem S α ι}
+    {c : FindCache S α} {Γ P : XSystem S α}
     (h : c.containsLeaf Γ P = true) : c.MemLeaf Γ P := by
   obtain ⟨⟨Γ', P'⟩, hmem, heq⟩ := List.any_eq_true.mp h
   rw [Bool.and_eq_true, listEqTest_iff, listEqTest_iff] at heq
@@ -1061,7 +1060,7 @@ theorem memLeaf_of_containsLeaf [DecidableEq S.Srt] [DecidableEq S.Op] [Decidabl
   · exact absurd hmem List.not_mem_nil
 
 theorem memDisc_of_containsDisc [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
-    [Inhabited ι] [Subsingleton ι] {c : FindCache S α ι} {Δ P : XSystem S α ι}
+    {c : FindCache S α} {Δ P : XSystem S α}
     (h : c.containsDisc Δ P = true) : c.MemDisc Δ P := by
   obtain ⟨⟨Δ', P'⟩, hmem, heq⟩ := List.any_eq_true.mp h
   rw [Bool.and_eq_true, listEqTest_iff, listEqTest_iff] at heq
@@ -1073,8 +1072,8 @@ theorem memDisc_of_containsDisc [DecidableEq S.Srt] [DecidableEq S.Op] [Decidabl
     exact ⟨pairSig Δ' P' % c.discs.size, Nat.mod_lt _ hpos, hmem⟩
   · exact absurd hmem List.not_mem_nil
 
-def insertArr [Inhabited ι] (arr : Array (List (XSystem S α ι × XSystem S α ι)))
-    (Γ P : XSystem S α ι) : Array (List (XSystem S α ι × XSystem S α ι)) :=
+def insertArr (arr : Array (List (XSystem S α × XSystem S α)))
+    (Γ P : XSystem S α) : Array (List (XSystem S α × XSystem S α)) :=
   let n := arr.size
   if h : 0 < n then
     let idx := pairSig Γ P % n
@@ -1082,14 +1081,14 @@ def insertArr [Inhabited ι] (arr : Array (List (XSystem S α ι × XSystem S α
     arr.set idx ((Γ, P) :: b) (Nat.mod_lt _ h)
   else arr
 
-def insertLeaf [Inhabited ι] (c : FindCache S α ι) (Γ P : XSystem S α ι) : FindCache S α ι :=
+def insertLeaf (c : FindCache S α) (Γ P : XSystem S α) : FindCache S α :=
   { c with leaves := insertArr c.leaves Γ P }
 
-def insertDisc [Inhabited ι] (c : FindCache S α ι) (Δ P : XSystem S α ι) : FindCache S α ι :=
+def insertDisc (c : FindCache S α) (Δ P : XSystem S α) : FindCache S α :=
   { c with discs := insertArr c.discs Δ P }
 
-theorem mem_insertArr [Inhabited ι] {arr : Array (List (XSystem S α ι × XSystem S α ι))}
-    {Γ P Γ' P' : XSystem S α ι}
+theorem mem_insertArr {arr : Array (List (XSystem S α × XSystem S α))}
+    {Γ P Γ' P' : XSystem S α}
     (h : ∃ (i : Nat) (hi : i < (insertArr arr Γ P).size), (Γ', P') ∈ (insertArr arr Γ P)[i]) :
     (∃ (i : Nat) (hi : i < arr.size), (Γ', P') ∈ arr[i]) ∨ (Γ' = Γ ∧ P' = P) := by
   unfold insertArr at h
@@ -1108,16 +1107,16 @@ theorem mem_insertArr [Inhabited ι] {arr : Array (List (XSystem S α ι × XSys
 /-- **Soundness invariant of `FindCache`**: every cached leaf pair passes `Pass`, and every cached
 discard-tree pair has all its `discardTree` descendants passing `Pass`. -/
 def Ok [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-    (Pass : XSystem S α ι × XSystem S α ι → Prop) (R₀ : RuleList S α)
-    (c : FindCache S α ι) : Prop :=
+    [DecidableEq (Sigma α)] [Fresh S α]
+    (Pass : XSystem S α × XSystem S α → Prop) (R₀ : RuleList S α)
+    (c : FindCache S α) : Prop :=
   (∀ Γ P, c.MemLeaf Γ P → Pass (Γ, P)) ∧
   (∀ Δ P, c.MemDisc Δ P → ∀ z ∈ discardTree R₀ P Δ, Pass z)
 
 theorem ok_empty [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
-    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι]
-    [Subsingleton ι] (Pass : XSystem S α ι × XSystem S α ι → Prop) (R₀ : RuleList S α) :
-    Ok Pass R₀ (empty : FindCache S α ι) := by
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+    (Pass : XSystem S α × XSystem S α → Prop) (R₀ : RuleList S α) :
+    Ok Pass R₀ (empty : FindCache S α) := by
   refine ⟨fun _ _ h => ?_, fun _ _ h => ?_⟩
   · obtain ⟨i, _, hi⟩ := h
     simp only [empty, Array.getElem_replicate] at hi
@@ -1127,9 +1126,9 @@ theorem ok_empty [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.S
     exact absurd hi List.not_mem_nil
 
 theorem ok_insertLeaf [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
-    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι]
-    [Subsingleton ι] {Pass : XSystem S α ι × XSystem S α ι → Prop} {R₀ : RuleList S α}
-    {c : FindCache S α ι} {Γ P : XSystem S α ι} (hc : Ok Pass R₀ c) (h : Pass (Γ, P)) :
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+    {Pass : XSystem S α × XSystem S α → Prop} {R₀ : RuleList S α}
+    {c : FindCache S α} {Γ P : XSystem S α} (hc : Ok Pass R₀ c) (h : Pass (Γ, P)) :
     Ok Pass R₀ (c.insertLeaf Γ P) := by
   refine ⟨fun Γ' P' hmem => ?_, hc.2⟩
   rcases mem_insertArr hmem with hold | ⟨rfl, rfl⟩
@@ -1137,9 +1136,9 @@ theorem ok_insertLeaf [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableE
   · exact h
 
 theorem ok_insertDisc [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
-    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι]
-    [Subsingleton ι] {Pass : XSystem S α ι × XSystem S α ι → Prop} {R₀ : RuleList S α}
-    {c : FindCache S α ι} {Δ P : XSystem S α ι} (hc : Ok Pass R₀ c)
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+    {Pass : XSystem S α × XSystem S α → Prop} {R₀ : RuleList S α}
+    {c : FindCache S α} {Δ P : XSystem S α} (hc : Ok Pass R₀ c)
     (h : ∀ z ∈ discardTree R₀ P Δ, Pass z) :
     Ok Pass R₀ (c.insertDisc Δ P) := by
   refine ⟨hc.1, fun Δ' P' hmem => ?_⟩
@@ -1154,23 +1153,23 @@ end FindCache
 section Search
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)] {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
   {F : Set (Sigma α)}
 
 /-- **The recursion a phase continues with**: the leaves below a system the measure is smaller at,
 with the invariants and the pending equations, legal there. -/
 abbrev RecL (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (Γ : XSystem S α ι) : Type :=
-  ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default →
-    ∀ P : XSystem S α ι, (∀ e ∈ P, PendOk Δ' e) → Leaves E R₀ hsubE Δ' P
+    (Γ : XSystem S α) : Type :=
+  ∀ Δ' : XSystem S α, SearchInv R₀ F Δ' →
+    measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ →
+    ∀ P : XSystem S α, (∀ e ∈ P, PendOk Δ' e) → Leaves E R₀ hsubE Δ' P
 
 /-- **One phase of each of the four main rules that add no environment rule**: the pre-resolution
 rules to saturation, the pruning tested at the pre-resolved system, and — unless pruned — the
 `Discard` run's ends explored, each with the pending equations its path accumulated. -/
-def leavesFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E hsubE Γ) :
+def leavesFour (D : TermData R₀ F) (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E hsubE Γ) :
     Leaves E R₀ hsubE Γ P :=
   depFlatMap (mainSteps₄ R₀ Γ) fun x =>
     depFlatMap (pendSat x.1) fun y =>
@@ -1184,7 +1183,7 @@ def leavesFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
           have hall : ∀ z' ∈ discardAll y.1, SearchInv R₀ F z' := fun _ hz' =>
             hΓ.phase D hΘ y.2 hz'
           have hinv : SearchInv R₀ F z.1.1 := hall _ hz
-          have hlt : measT D.R D.Z D.Cst z.1.1 default < measT D.R D.Z D.Cst Γ default :=
+          have hlt : measT D.R D.Z D.Cst z.1.1 < measT D.R D.Z D.Cst Γ :=
             measT_lt_of_mainSteps₄N D hΓ x.2 (xKnowSize_le_of_mem_mainSteps₄ x.2) y.2 hz
               (Bool.eq_false_iff.mpr hsub)
           have hkeep : xKeep Γ ⊆ xKeep y.1 :=
@@ -1197,8 +1196,8 @@ def leavesFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
 
 /-- **One `Context-1` phase**: the pruning tested at the pre-resolved system and at the cut, and —
 unless pruned — the ends of the `Discard` runs respecting clause (3) explored likewise. -/
-def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E hsubE Γ) :
+def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α) (hP : ∀ e ∈ P, PendOk Γ e) (rec : RecL D E hsubE Γ) :
     Leaves E R₀ hsubE Γ P :=
   depFlatMap (stepContext₁Data R₀ Γ) fun x =>
     depFlatMap (pendSat x.1.2.2) fun y =>
@@ -1216,7 +1215,7 @@ def leavesCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R
           have hall : ∀ z' ∈ discardAll y.1, SearchInv R₀ F z' := fun _ hz' =>
             hΓ.phase D hΘ y.2 hz'
           have hinv : SearchInv R₀ F z.1.1 := hall _ hz
-          have hlt : measT D.R D.Z D.Cst z.1.1 default < measT D.R D.Z D.Cst Γ default :=
+          have hlt : measT D.R D.Z D.Cst z.1.1 < measT D.R D.Z D.Cst Γ :=
             measT_lt_of_context₁DataN D hΓ x.2 y.2 hzp (Bool.eq_false_iff.mpr hsub)
               (Bool.eq_false_iff.mpr hpol)
           have hkeep : xKeep Γ ⊆ xKeep y.1 :=
@@ -1236,8 +1235,8 @@ recursion on §4.5's measure: a system passing the resolvedness test is a leaf, 
 equations it was reached with; otherwise the phases of the five main rules are explored, pruned
 where the source subsumes their pre-resolved end, and their leaves joined. -/
 def leavesFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (trigger : XSystem S α ι → XSystem S α ι → Bool)
-    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) :
+    (trigger : XSystem S α → XSystem S α → Bool)
+    (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α) (hP : ∀ e ∈ P, PendOk Γ e) :
     Leaves E R₀ hsubE Γ P :=
   if hres : resolvedTest E R₀ hsubE Γ = true then
     [⟨(Γ, P), ⟨⟨⟨Γ, .refl Γ, .refl Γ⟩, hres⟩, fun e he => ⟨hP e he, Or.inl he⟩⟩⟩]
@@ -1249,13 +1248,13 @@ def leavesFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermPropert
   else
     leavesFour D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE trigger Δ' hΔ' Q hQ) ++
       leavesCtx₁ D Γ hΓ P hP (fun Δ' hΔ' _ Q hQ => leavesFrom D E hsubE trigger Δ' hΔ' Q hQ)
-termination_by measT D.R D.Z D.Cst Γ default
+termination_by measT D.R D.Z D.Cst Γ
 decreasing_by all_goals assumption
 
 theorem leavesFrom_eq_nil_of_aliveTest_false {D : TermData R₀ F} {E : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {trigger : XSystem S α ι → XSystem S α ι → Bool}
-    {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
-    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
+    {hsubE : SubtermProperty E.toRules} {trigger : XSystem S α → XSystem S α → Bool}
+    {Γ : XSystem S α} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α} {hP : ∀ e ∈ P, PendOk Γ e}
     (hdead : aliveTest E R₀ hsubE Γ = false) :
     leavesFrom D E hsubE trigger Γ hΓ P hP = [] := by
   rw [leavesFrom]
@@ -1264,14 +1263,14 @@ theorem leavesFrom_eq_nil_of_aliveTest_false {D : TermData R₀ F} {E : RuleList
 
 /-- **Every leaf below `(p.1, p.2)` passes `test`**, for any legal invariants there. -/
 def AllLeavesPass (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (trigger test : XSystem S α ι → XSystem S α ι → Bool) (p : XSystem S α ι × XSystem S α ι) :
+    (trigger test : XSystem S α → XSystem S α → Bool) (p : XSystem S α × XSystem S α) :
     Prop :=
   ∀ (hΓ : SearchInv R₀ F p.1) (hP : ∀ e ∈ p.2, PendOk p.1 e),
     ∀ y ∈ leavesFrom D E hsubE trigger p.1 hΓ p.2 hP, test y.1.1 y.1.2 = true
 
 theorem allLeavesPass_of_aliveTest_false {D : TermData R₀ F} {E : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α ι → XSystem S α ι → Bool}
-    {Γ P : XSystem S α ι} (hdead : aliveTest E R₀ hsubE Γ = false) :
+    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α → XSystem S α → Bool}
+    {Γ P : XSystem S α} (hdead : aliveTest E R₀ hsubE Γ = false) :
     AllLeavesPass D E hsubE trigger test (Γ, P) := by
   intro hΓ hP y hy
   rw [leavesFrom_eq_nil_of_aliveTest_false hdead] at hy
@@ -1280,11 +1279,11 @@ theorem allLeavesPass_of_aliveTest_false {D : TermData R₀ F} {E : RuleList S �
 /-- **What the fused search's recursion returns**: the first leaf below a system the measure is
 smaller at that fails the test, with its claim and updated `FindCache`. -/
 abbrev RecF (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (Γ : XSystem S α ι) : Type :=
-  (XSystem S α ι → XSystem S α ι → Bool) → ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default →
-    ∀ P : XSystem S α ι, (∀ e ∈ P, PendOk Δ' e) → FindCache S α ι →
-    Option {x // LeafGood E R₀ hsubE Δ' P x} × FindCache S α ι
+    (Γ : XSystem S α) : Type :=
+  (XSystem S α → XSystem S α → Bool) → ∀ Δ' : XSystem S α, SearchInv R₀ F Δ' →
+    measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ →
+    ∀ P : XSystem S α, (∀ e ∈ P, PendOk Δ' e) → FindCache S α →
+    Option {x // LeafGood E R₀ hsubE Δ' P x} × FindCache S α
 
 /-! ## The search fused with a test, stopping at the first leaf that fails it
 
@@ -1298,10 +1297,10 @@ already passed `test`; `findLeaf?_eq_none` and `findLeaf?_eq_some` say they answ
 /-- **Lazy, memoized traversal of `discardTree`, visiting `Discard` children before the current
 node** (matching `Discard`'s priority so distinguishing equations created by `Discard` are tested
 first), skipping `(Δ, P)` subtrees already cached in `FindCache.discs`. -/
-def findDiscardTree? (R₀ : RuleList S α) (P : XSystem S α ι) (Δ : XSystem S α ι) {β : Type}
-    (c : FindCache S α ι)
-    (f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α ι → Option β × FindCache S α ι) :
-    Option β × FindCache S α ι :=
+def findDiscardTree? (R₀ : RuleList S α) (P : XSystem S α) (Δ : XSystem S α) {β : Type}
+    (c : FindCache S α)
+    (f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α → Option β × FindCache S α) :
+    Option β × FindCache S α :=
   if c.containsDisc Δ P then (none, c)
   else
     let P' := P ++ prunedExtras R₀ Δ
@@ -1320,20 +1319,20 @@ decreasing_by exact prioMeas_lt_of_xPrioStep (stepDiscard_sound y.2)
 
 omit [∀ τ : S.Srt, Infinite (α τ)] in
 theorem findDiscardTree?_spec {R₀ : RuleList S α}
-    {Pass : XSystem S α ι × XSystem S α ι → Prop} :
-    ∀ {P Δ : XSystem S α ι} {β : Type} {c : FindCache S α ι}
-      {f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α ι → Option β × FindCache S α ι},
+    {Pass : XSystem S α × XSystem S α → Prop} :
+    ∀ {P Δ : XSystem S α} {β : Type} {c : FindCache S α}
+      {f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α → Option β × FindCache S α},
       FindCache.Ok Pass R₀ c →
-      (∀ (x : {x // x ∈ discardTree R₀ P Δ}) (c' : FindCache S α ι),
+      (∀ (x : {x // x ∈ discardTree R₀ P Δ}) (c' : FindCache S α),
         FindCache.Ok Pass R₀ c' →
           FindCache.Ok Pass R₀ (f x c').2 ∧ ((f x c').1 = none → Pass x.1)) →
       FindCache.Ok Pass R₀ (findDiscardTree? R₀ P Δ c f).2 ∧
       ((findDiscardTree? R₀ P Δ c f).1 = none → ∀ x ∈ discardTree R₀ P Δ, Pass x) := by
   intro P Δ
-  refine discardTree.induct R₀ (fun P Δ => ∀ {β : Type} {c : FindCache S α ι}
-    {f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α ι → Option β × FindCache S α ι},
+  refine discardTree.induct R₀ (fun P Δ => ∀ {β : Type} {c : FindCache S α}
+    {f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α → Option β × FindCache S α},
     FindCache.Ok Pass R₀ c →
-    (∀ (x : {x // x ∈ discardTree R₀ P Δ}) (c' : FindCache S α ι),
+    (∀ (x : {x // x ∈ discardTree R₀ P Δ}) (c' : FindCache S α),
       FindCache.Ok Pass R₀ c' →
         FindCache.Ok Pass R₀ (f x c').2 ∧ ((f x c').1 = none → Pass x.1)) →
     FindCache.Ok Pass R₀ (findDiscardTree? R₀ P Δ c f).2 ∧
@@ -1389,17 +1388,17 @@ theorem findDiscardTree?_spec {R₀ : RuleList S α}
 
 omit [∀ τ : S.Srt, Infinite (α τ)] in
 theorem exists_of_findDiscardTree?_eq_some {R₀ : RuleList S α} :
-    ∀ {P Δ : XSystem S α ι} {β : Type} {c : FindCache S α ι}
-      {f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α ι → Option β × FindCache S α ι} {b : β},
+    ∀ {P Δ : XSystem S α} {β : Type} {c : FindCache S α}
+      {f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α → Option β × FindCache S α} {b : β},
       (findDiscardTree? R₀ P Δ c f).1 = some b →
-        ∃ (x : XSystem S α ι × XSystem S α ι) (hx : x ∈ discardTree R₀ P Δ)
-          (c' : FindCache S α ι), (f ⟨x, hx⟩ c').1 = some b := by
+        ∃ (x : XSystem S α × XSystem S α) (hx : x ∈ discardTree R₀ P Δ)
+          (c' : FindCache S α), (f ⟨x, hx⟩ c').1 = some b := by
   intro P Δ
-  refine discardTree.induct R₀ (fun P Δ => ∀ {β : Type} {c : FindCache S α ι}
-    {f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α ι → Option β × FindCache S α ι} {b : β},
+  refine discardTree.induct R₀ (fun P Δ => ∀ {β : Type} {c : FindCache S α}
+    {f : {x // x ∈ discardTree R₀ P Δ} → FindCache S α → Option β × FindCache S α} {b : β},
     (findDiscardTree? R₀ P Δ c f).1 = some b →
-      ∃ (x : XSystem S α ι × XSystem S α ι) (hx : x ∈ discardTree R₀ P Δ)
-        (c' : FindCache S α ι), (f ⟨x, hx⟩ c').1 = some b) ?_ P Δ
+      ∃ (x : XSystem S α × XSystem S α) (hx : x ∈ discardTree R₀ P Δ)
+        (c' : FindCache S α), (f ⟨x, hx⟩ c').1 = some b) ?_ P Δ
   intro P Δ ih β c f b h
   rw [findDiscardTree?] at h
   split at h
@@ -1438,10 +1437,10 @@ theorem exists_of_findDiscardTree?_eq_some {R₀ : RuleList S α} :
           | none => exact nomatch h
 
 /-- **Lazy, memoized traversal of `policyTree`**, delegating to `findDiscardTree?`. -/
-def findPolicyTree? (R₀ : RuleList S α) (k : Nat) (P : XSystem S α ι) (Δ : XSystem S α ι)
-    {β : Type} (c : FindCache S α ι)
-    (f : {x // x ∈ policyTree R₀ k P Δ} → FindCache S α ι → Option β × FindCache S α ι) :
-    Option β × FindCache S α ι :=
+def findPolicyTree? (R₀ : RuleList S α) (k : Nat) (P : XSystem S α) (Δ : XSystem S α)
+    {β : Type} (c : FindCache S α)
+    (f : {x // x ∈ policyTree R₀ k P Δ} → FindCache S α → Option β × FindCache S α) :
+    Option β × FindCache S α :=
   match hpc : policyCut k Δ with
   | some (Λ₁, jt, Λ₂) =>
     depFindSomeS? (discardAt Λ₁ jt Λ₂) c fun y c₁ =>
@@ -1456,11 +1455,11 @@ def findPolicyTree? (R₀ : RuleList S α) (k : Nat) (P : XSystem S α ι) (Δ :
 
 omit [∀ τ : S.Srt, Infinite (α τ)] in
 theorem findPolicyTree?_spec {R₀ : RuleList S α}
-    {Pass : XSystem S α ι × XSystem S α ι → Prop}
-    {k : Nat} {P Δ : XSystem S α ι} {β : Type} {c : FindCache S α ι}
-    {f : {x // x ∈ policyTree R₀ k P Δ} → FindCache S α ι → Option β × FindCache S α ι}
+    {Pass : XSystem S α × XSystem S α → Prop}
+    {k : Nat} {P Δ : XSystem S α} {β : Type} {c : FindCache S α}
+    {f : {x // x ∈ policyTree R₀ k P Δ} → FindCache S α → Option β × FindCache S α}
     (hc : FindCache.Ok Pass R₀ c)
-    (hf : ∀ (x : {x // x ∈ policyTree R₀ k P Δ}) (c' : FindCache S α ι),
+    (hf : ∀ (x : {x // x ∈ policyTree R₀ k P Δ}) (c' : FindCache S α),
       FindCache.Ok Pass R₀ c' →
         FindCache.Ok Pass R₀ (f x c').2 ∧ ((f x c').1 = none → Pass x.1)) :
     FindCache.Ok Pass R₀ (findPolicyTree? R₀ k P Δ c f).2 ∧
@@ -1499,12 +1498,12 @@ theorem findPolicyTree?_spec {R₀ : RuleList S α}
     exact h.2 hn x hx
 
 omit [∀ τ : S.Srt, Infinite (α τ)] in
-theorem exists_of_findPolicyTree?_eq_some {R₀ : RuleList S α} {k : Nat} {P Δ : XSystem S α ι}
-    {β : Type} {c : FindCache S α ι}
-    {f : {x // x ∈ policyTree R₀ k P Δ} → FindCache S α ι → Option β × FindCache S α ι} {b : β}
+theorem exists_of_findPolicyTree?_eq_some {R₀ : RuleList S α} {k : Nat} {P Δ : XSystem S α}
+    {β : Type} {c : FindCache S α}
+    {f : {x // x ∈ policyTree R₀ k P Δ} → FindCache S α → Option β × FindCache S α} {b : β}
     (h : (findPolicyTree? R₀ k P Δ c f).1 = some b) :
-    ∃ (x : XSystem S α ι × XSystem S α ι) (hx : x ∈ policyTree R₀ k P Δ)
-      (c' : FindCache S α ι), (f ⟨x, hx⟩ c').1 = some b := by
+    ∃ (x : XSystem S α × XSystem S α) (hx : x ∈ policyTree R₀ k P Δ)
+      (c' : FindCache S α), (f ⟨x, hx⟩ c').1 = some b := by
   unfold findPolicyTree? at h
   split at h
   case h_1 Λ₁ jt Λ₂ hpc =>
@@ -1515,12 +1514,12 @@ theorem exists_of_findPolicyTree?_eq_some {R₀ : RuleList S α} {k : Nat} {P Δ
     obtain ⟨x, hx, c₁, hfx⟩ := exists_of_findDiscardTree?_eq_some h
     exact ⟨x, by unfold policyTree; rw [hpc]; exact hx, c₁, hfx⟩
 
-def findSteps4? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e)
-    (steps : List (XSystem S α ι)) (hsteps : ∀ Θ ∈ steps, Θ ∈ mainSteps₄ R₀ Γ)
-    (test : XSystem S α ι → XSystem S α ι → Bool) (rec : RecF D E hsubE Γ)
-    (c : FindCache S α ι) :
-    Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α ι :=
+def findSteps4? (D : TermData R₀ F) (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α) (hP : ∀ e ∈ P, PendOk Γ e)
+    (steps : List (XSystem S α)) (hsteps : ∀ Θ ∈ steps, Θ ∈ mainSteps₄ R₀ Γ)
+    (test : XSystem S α → XSystem S α → Bool) (rec : RecF D E hsubE Γ)
+    (c : FindCache S α) :
+    Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α :=
   depFindSomeS? steps c fun x c₁ =>
     have hx4 : x.1 ∈ mainSteps₄ R₀ Γ := hsteps x.1 x.2
     depFindSomeS? (pendSat x.1) c₁ fun y c₂ =>
@@ -1535,7 +1534,7 @@ def findSteps4? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
           have hall : ∀ z' ∈ discardAll y.1, SearchInv R₀ F z' := fun _ hz' =>
             hΓ.phase D hΘ y.2 hz'
           have hinv : SearchInv R₀ F z.1.1 := hall _ hz
-          have hlt : measT D.R D.Z D.Cst z.1.1 default < measT D.R D.Z D.Cst Γ default :=
+          have hlt : measT D.R D.Z D.Cst z.1.1 < measT D.R D.Z D.Cst Γ :=
             measT_lt_of_mainSteps₄N D hΓ hx4 (xKnowSize_le_of_mem_mainSteps₄ hx4) y.2 hz
               (Bool.eq_false_iff.mpr hsub)
           have hkeep : xKeep Γ ⊆ xKeep y.1 :=
@@ -1547,19 +1546,19 @@ def findSteps4? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
             (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ hx4 y.2 hz)
             (mem_of_mem_discardTree z.2).2.2), r.2)
 
-def findFour? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e)
-    (test : XSystem S α ι → XSystem S α ι → Bool) (rec : RecF D E hsubE Γ)
-    (c : FindCache S α ι) :
-    Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α ι :=
+def findFour? (D : TermData R₀ F) (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α) (hP : ∀ e ∈ P, PendOk Γ e)
+    (test : XSystem S α → XSystem S α → Bool) (rec : RecF D E hsubE Γ)
+    (c : FindCache S α) :
+    Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α :=
   findSteps4? D Γ hΓ P hP (mainSteps₄ R₀ Γ) (fun _ h => h) test rec c
 
 /-- **One `Context-1` phase**, fused, lazy, and memoized over `policyTree`. -/
-def findCtx₁? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e)
-    (test : XSystem S α ι → XSystem S α ι → Bool) (rec : RecF D E hsubE Γ)
-    (c : FindCache S α ι) :
-    Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α ι :=
+def findCtx₁? (D : TermData R₀ F) (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α) (hP : ∀ e ∈ P, PendOk Γ e)
+    (test : XSystem S α → XSystem S α → Bool) (rec : RecF D E hsubE Γ)
+    (c : FindCache S α) :
+    Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α :=
   depFindSomeS? (stepContext₁Data R₀ Γ) c fun x c₁ =>
     depFindSomeS? (pendSat x.1.2.2) c₁ fun y c₂ =>
       if hsub : subNTest Γ y.1 = true then (none, c₂)
@@ -1577,7 +1576,7 @@ def findCtx₁? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
           have hall : ∀ z' ∈ discardAll y.1, SearchInv R₀ F z' := fun _ hz' =>
             hΓ.phase D hΘ y.2 hz'
           have hinv : SearchInv R₀ F z.1.1 := hall _ hz
-          have hlt : measT D.R D.Z D.Cst z.1.1 default < measT D.R D.Z D.Cst Γ default :=
+          have hlt : measT D.R D.Z D.Cst z.1.1 < measT D.R D.Z D.Cst Γ :=
             measT_lt_of_context₁DataN D hΓ x.2 y.2 hzp (Bool.eq_false_iff.mpr hsub)
               (Bool.eq_false_iff.mpr hpol)
           have hkeep : xKeep Γ ⊆ xKeep y.1 :=
@@ -1597,10 +1596,10 @@ def findCtx₁? (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R�
 `Context-1`, and finally `Relate`/`Context-2` so decryption/refutation witnesses are found before
 expanding the equation-saturation subtrees. -/
 def findLeaf? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (trigger test : XSystem S α ι → XSystem S α ι → Bool)
-    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
-    (P : XSystem S α ι) (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α ι) :
-    Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α ι :=
+    (trigger test : XSystem S α → XSystem S α → Bool)
+    (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ)
+    (P : XSystem S α) (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α) :
+    Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α :=
   if hres : resolvedTest E R₀ hsubE Γ = true then
     if c.containsLeaf Γ P then (none, c)
     else if test Γ P then (none, c.insertLeaf Γ P)
@@ -1610,7 +1609,7 @@ def findLeaf? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
   else if c.containsLeaf Γ P then
     (none, c)
   else
-    let early : Option (Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α ι) :=
+    let early : Option (Option {x // LeafGood E R₀ hsubE Γ P x} × FindCache S α) :=
       if trigger Γ P then
         match hv : decideSys D E hsubE Γ hΓ.ok hΓ.avoid hΓ.pre hΓ.tot hΓ.pf with
         | .unsat => some (none, c.insertLeaf Γ P)
@@ -1643,18 +1642,18 @@ def findLeaf? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
       match res with
       | (some r, c') => (some r, c')
       | (none, c') => (none, c'.insertLeaf Γ P)
-termination_by measT D.R D.Z D.Cst Γ default
+termination_by measT D.R D.Z D.Cst Γ
 decreasing_by all_goals assumption
 
-theorem findSteps4?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
-    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
-    {steps : List (XSystem S α ι)} {hsteps : ∀ Θ ∈ steps, Θ ∈ mainSteps₄ R₀ Γ}
-    {trigger test : XSystem S α ι → XSystem S α ι → Bool}
-    {recF : RecF D E hsubE Γ} {c : FindCache S α ι}
+theorem findSteps4?_spec {D : TermData R₀ F} {Γ : XSystem S α} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α} {hP : ∀ e ∈ P, PendOk Γ e}
+    {steps : List (XSystem S α)} {hsteps : ∀ Θ ∈ steps, Θ ∈ mainSteps₄ R₀ Γ}
+    {trigger test : XSystem S α → XSystem S α → Bool}
+    {recF : RecF D E hsubE Γ} {c : FindCache S α}
     (hc : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c)
-    (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
-      (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
-      (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι),
+    (hrec : ∀ (Δ' : XSystem S α) (hΔ' : SearchInv R₀ F Δ')
+      (hlt : measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ)
+      (Q : XSystem S α) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α),
       FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c' →
         FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
           (recF test Δ' hΔ' hlt Q hQ c').2 ∧
@@ -1688,14 +1687,14 @@ theorem findSteps4?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : Sea
         (hrec z.1.1 _ _ z.1.2 _ c₃ hc₃)
 
 /-- **And a `Context-1` phase likewise.** -/
-theorem findCtx₁?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
-    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
-    {trigger test : XSystem S α ι → XSystem S α ι → Bool}
-    {recF : RecF D E hsubE Γ} {c : FindCache S α ι}
+theorem findCtx₁?_spec {D : TermData R₀ F} {Γ : XSystem S α} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α} {hP : ∀ e ∈ P, PendOk Γ e}
+    {trigger test : XSystem S α → XSystem S α → Bool}
+    {recF : RecF D E hsubE Γ} {c : FindCache S α}
     (hc : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c)
-    (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
-      (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
-      (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι),
+    (hrec : ∀ (Δ' : XSystem S α) (hΔ' : SearchInv R₀ F Δ')
+      (hlt : measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ)
+      (Q : XSystem S α) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α),
       FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c' →
         FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
           (recF test Δ' hΔ' hlt Q hQ c').2 ∧
@@ -1716,7 +1715,7 @@ theorem findCtx₁?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : Sea
           AllLeavesPass D E hsubE trigger test z) := by
     unfold findCtx₁?
     refine depFindSomeS?_spec (P := FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀)
-      (Q := fun (x : XSystem S α ι × XItem S α ι × XSystem S α ι) =>
+      (Q := fun (x : XSystem S α × XItem S α × XSystem S α) =>
         ∀ u ∈ pendSat x.2.2, subNTest Γ u = false →
           policyPruneN Γ (xFrameList x.1).length u = false →
           ∀ z ∈ policyTree R₀ (xFrameList x.1).length P u,
@@ -1764,9 +1763,9 @@ theorem findCtx₁?_spec {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : Sea
 /-- **The fused search preserves `FindCache.Ok`, and answers `none` only when every leaf
 passes.** -/
 theorem findLeaf?_spec (D : TermData R₀ F) (E : RuleList S α)
-    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α ι → XSystem S α ι → Bool)
-    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι)
-    (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α ι)
+    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α → XSystem S α → Bool)
+    (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α)
+    (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α)
     (hc : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c) :
     FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
       (findLeaf? D E hsubE trigger test Γ hΓ P hP c).2 ∧
@@ -1823,9 +1822,9 @@ theorem findLeaf?_spec (D : TermData R₀ F) (E : RuleList S α)
             (out.1 = none → AllLeavesPass D E hsubE trigger test (Γ, P)) := by
           intro ht
           dsimp only
-          have hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
-              (_ : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
-              (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι),
+          have hrec : ∀ (Δ' : XSystem S α) (hΔ' : SearchInv R₀ F Δ')
+              (_ : measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ)
+              (Q : XSystem S α) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α),
               FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c' →
                 FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀
                   (findLeaf? D E hsubE trigger test Δ' hΔ' Q hQ c').2 ∧
@@ -1943,15 +1942,15 @@ theorem findLeaf?_spec (D : TermData R₀ F) (E : RuleList S α)
               simp [htrig, hv, Verdict.isFound]
           · rename_i htrig
             simp [Bool.eq_false_iff.mpr htrig]
-termination_by measT D.R D.Z D.Cst Γ default
+termination_by measT D.R D.Z D.Cst Γ
 decreasing_by all_goals assumption
 
 /-- **The fused search answers `none` exactly when every leaf the list holds passes the test.**
 This is what lets a decision read the fused answer: the two explore the same space. -/
 theorem findLeaf?_eq_none (D : TermData R₀ F) (E : RuleList S α)
-    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α ι → XSystem S α ι → Bool)
-    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι)
-    (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α ι)
+    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α → XSystem S α → Bool)
+    (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α)
+    (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α)
     (hc : FindCache.Ok (AllLeavesPass D E hsubE trigger test) R₀ c)
     (h : (findLeaf? D E hsubE trigger test Γ hΓ P hP c).1 = none) :
     ∀ y ∈ leavesFrom D E hsubE trigger Γ hΓ P hP, test y.1.1 y.1.2 = true :=
@@ -1961,8 +1960,8 @@ theorem findLeaf?_eq_none (D : TermData R₀ F) (E : RuleList S α)
 end of that run being searched from with the pending equations the phases pruned at the systems on
 its path would have added. -/
 def leavesSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (trigger : XSystem S α ι → XSystem S α ι → Bool)
-    (Γ₀ : XSystem S α ι) (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    (trigger : XSystem S α → XSystem S α → Bool)
+    (Γ₀ : XSystem S α) (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) :
     Leaves E R₀ hsubE Γ₀ [] :=
   have hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z' := fun _ hz' =>
@@ -1979,14 +1978,14 @@ def leavesSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
       ((mem_of_mem_discardTree x.2).2.2 e he).resolve_left fun h => absurd h List.not_mem_nil
     Leaves.ofRoot hall hx hcases (leavesFrom D E hsubE trigger x.1.1 (hall _ hx) x.1.2 hQ)
 
-theorem findSteps4?_eq_some {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
-    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
-    {steps : List (XSystem S α ι)} {hsteps : ∀ Θ ∈ steps, Θ ∈ mainSteps₄ R₀ Γ}
-    {test : XSystem S α ι → XSystem S α ι → Bool} {recF : RecF D E hsubE Γ}
-    {c : FindCache S α ι}
-    (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
-      (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
-      (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι)
+theorem findSteps4?_eq_some {D : TermData R₀ F} {Γ : XSystem S α} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α} {hP : ∀ e ∈ P, PendOk Γ e}
+    {steps : List (XSystem S α)} {hsteps : ∀ Θ ∈ steps, Θ ∈ mainSteps₄ R₀ Γ}
+    {test : XSystem S α → XSystem S α → Bool} {recF : RecF D E hsubE Γ}
+    {c : FindCache S α}
+    (hrec : ∀ (Δ' : XSystem S α) (hΔ' : SearchInv R₀ F Δ')
+      (hlt : measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ)
+      (Q : XSystem S α) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α)
       (w : {x // LeafGood E R₀ hsubE Δ' Q x}),
       (recF test Δ' hΔ' hlt Q hQ c').1 = some w → test w.1.1 w.1.2 = false)
     {y : {x // LeafGood E R₀ hsubE Γ P x}}
@@ -2007,13 +2006,13 @@ theorem findSteps4?_eq_some {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : 
       exact hrec _ _ _ _ _ c₃ w hw
 
 /-- **And a `Context-1` phase likewise.** -/
-theorem findCtx₁?_eq_some {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : SearchInv R₀ F Γ}
-    {P : XSystem S α ι} {hP : ∀ e ∈ P, PendOk Γ e}
-    {test : XSystem S α ι → XSystem S α ι → Bool} {recF : RecF D E hsubE Γ}
-    {c : FindCache S α ι}
-    (hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
-      (hlt : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
-      (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι)
+theorem findCtx₁?_eq_some {D : TermData R₀ F} {Γ : XSystem S α} {hΓ : SearchInv R₀ F Γ}
+    {P : XSystem S α} {hP : ∀ e ∈ P, PendOk Γ e}
+    {test : XSystem S α → XSystem S α → Bool} {recF : RecF D E hsubE Γ}
+    {c : FindCache S α}
+    (hrec : ∀ (Δ' : XSystem S α) (hΔ' : SearchInv R₀ F Δ')
+      (hlt : measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ)
+      (Q : XSystem S α) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α)
       (w : {x // LeafGood E R₀ hsubE Δ' Q x}),
       (recF test Δ' hΔ' hlt Q hQ c').1 = some w → test w.1.1 w.1.2 = false)
     {y : {x // LeafGood E R₀ hsubE Γ P x}}
@@ -2037,9 +2036,9 @@ theorem findCtx₁?_eq_some {D : TermData R₀ F} {Γ : XSystem S α ι} {hΓ : 
 /-- **And the leaf the fused search stops at is one the test fails at**, which is what a refutation
 reads. -/
 theorem findLeaf?_eq_some (D : TermData R₀ F) (E : RuleList S α)
-    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α ι → XSystem S α ι → Bool)
-    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α ι)
-    (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α ι) (y : {x // LeafGood E R₀ hsubE Γ P x})
+    (hsubE : SubtermProperty E.toRules) (trigger test : XSystem S α → XSystem S α → Bool)
+    (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ) (P : XSystem S α)
+    (hP : ∀ e ∈ P, PendOk Γ e) (c : FindCache S α) (y : {x // LeafGood E R₀ hsubE Γ P x})
     (h : (findLeaf? D E hsubE trigger test Γ hΓ P hP c).1 = some y) :
     test y.1.1 y.1.2 = false := by
   rw [findLeaf?] at h
@@ -2075,9 +2074,9 @@ theorem findLeaf?_eq_some (D : TermData R₀ F) (E : RuleList S α)
             with | (some r, c') => (some r, c') | (none, c') => (none, c'.insertLeaf Γ P)).1
             = some y → test y.1.1 y.1.2 = false := by
           intro hm
-          have hrec : ∀ (Δ' : XSystem S α ι) (hΔ' : SearchInv R₀ F Δ')
-              (_ : measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default)
-              (Q : XSystem S α ι) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α ι)
+          have hrec : ∀ (Δ' : XSystem S α) (hΔ' : SearchInv R₀ F Δ')
+              (_ : measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ)
+              (Q : XSystem S α) (hQ : ∀ e ∈ Q, PendOk Δ' e) (c' : FindCache S α)
               (w : {x // LeafGood E R₀ hsubE Δ' Q x}),
               (findLeaf? D E hsubE trigger test Δ' hΔ' Q hQ c').1 = some w →
                 test w.1.1 w.1.2 = false :=
@@ -2134,14 +2133,14 @@ theorem findLeaf?_eq_some (D : TermData R₀ F) (E : RuleList S α)
                 simpa using htest
           · exact nomatch heq
         · exact hmain h
-termination_by measT D.R D.Z D.Cst Γ default
+termination_by measT D.R D.Z D.Cst Γ
 decreasing_by all_goals assumption
 
 /-- **The whole search, fused, lazy, and memoized over `discardTree`**: the opening `Discard`
 run's ends searched in turn, stopping at the first leaf the test fails at. -/
 def findSys? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (trigger test : XSystem S α ι → XSystem S α ι → Bool)
-    (Γ₀ : XSystem S α ι) (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    (trigger test : XSystem S α → XSystem S α → Bool)
+    (Γ₀ : XSystem S α) (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) :
     Option {x // LeafGood E R₀ hsubE Γ₀ [] x} :=
   if !aliveTest E R₀ hsubE Γ₀ then none
@@ -2163,8 +2162,8 @@ def findSys? (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty 
 
 /-- **It answers `none` exactly when every leaf of the search passes the test.** -/
 theorem findSys?_eq_none {D : TermData R₀ F} {E : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α ι → XSystem S α ι → Bool}
-    {Γ₀ : XSystem S α ι} {hok : XSysOk Γ₀} {hav : XAvoids F Γ₀} {hpre : XPreResolved Γ₀}
+    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α → XSystem S α → Bool}
+    {Γ₀ : XSystem S α} {hok : XSysOk Γ₀} {hav : XAvoids F Γ₀} {hpre : XPreResolved Γ₀}
     {htot : XTotStratSys Γ₀} {hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀}
     (h : findSys? D E hsubE trigger test Γ₀ hok hav hpre htot hpf = none) :
     ∀ y ∈ leavesSys D E hsubE trigger Γ₀ hok hav hpre htot hpf, test y.1.1 y.1.2 = true := by
@@ -2221,8 +2220,8 @@ theorem findSys?_eq_none {D : TermData R₀ F} {E : RuleList S α}
 
 /-- **And the leaf it stops at fails it.** -/
 theorem findSys?_eq_some {D : TermData R₀ F} {E : RuleList S α}
-    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α ι → XSystem S α ι → Bool}
-    {Γ₀ : XSystem S α ι} {hok : XSysOk Γ₀} {hav : XAvoids F Γ₀} {hpre : XPreResolved Γ₀}
+    {hsubE : SubtermProperty E.toRules} {trigger test : XSystem S α → XSystem S α → Bool}
+    {Γ₀ : XSystem S α} {hok : XSysOk Γ₀} {hav : XAvoids F Γ₀} {hpre : XPreResolved Γ₀}
     {htot : XTotStratSys Γ₀} {hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀}
     {y : {x // LeafGood E R₀ hsubE Γ₀ [] x}}
     (h : findSys? D E hsubE trigger test Γ₀ hok hav hpre htot hpf = some y) :

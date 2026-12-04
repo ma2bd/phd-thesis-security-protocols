@@ -37,24 +37,24 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- **An equation publishes no parameter.** -/
 @[simp] theorem xPars_eqn (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) :
-    xPars ([XItem.eqn Zs M N] : XSystem S α ι) = ∅ := by
+    xPars ([XItem.eqn Zs M N] : XSystem S α) = ∅ := by
   simp [xPars, XItem.par]
 
 section Facts
 
-variable {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {rc : Subst S α α} {lv : Subst S α α}
 
 /-- **And offers no environment rule.** -/
 @[simp] theorem xFacts_eqn (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) :
-    xFacts rc lv ([XItem.eqn Zs M N] : XSystem S α ι) = ∅ := by
+    xFacts rc lv ([XItem.eqn Zs M N] : XSystem S α) = ∅ := by
   simp [xFacts, XItem.fact]
 
 /-- **`RcOk` does not see an equation**, reading only the parameters. -/
-theorem rcOk_eqn_iff {Γ₁ Γ₂ : XSystem S α ι} (Zs : List (Sigma α)) {τ : S.Srt}
+theorem rcOk_eqn_iff {Γ₁ Γ₂ : XSystem S α} (Zs : List (Sigma α)) {τ : S.Srt}
     (M N : Term S α τ) :
     RcOk rc (Γ₁ ++ XItem.eqn Zs M N :: Γ₂) ↔ RcOk rc (Γ₁ ++ Γ₂) := by
   constructor <;> intro h p hp <;> exact h p (by
@@ -67,13 +67,13 @@ end Facts
 section Sat
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {rc : Subst S α α} {lv : Subst S α α}
 
 /-- **An assignment does not see an equation either.** Both directions are already available:
 dropping it is `XSatBy.erase_middle`, which asks exactly that the block publish no parameter and
 offer no rule, and putting it back is `XSatBy.insert_one`, whose condition on the item is `True`
 for an `eqn`. -/
-theorem xSatBy_eqn_iff {Γ₁ Γ₂ : XSystem S α ι} (Zs : List (Sigma α)) {τ : S.Srt}
+theorem xSatBy_eqn_iff {Γ₁ Γ₂ : XSystem S α} (Zs : List (Sigma α)) {τ : S.Srt}
     (M N : Term S α τ) :
     XSatBy E R weak rc lv (Γ₁ ++ XItem.eqn Zs M N :: Γ₂)
       ↔ XSatBy E R weak rc lv (Γ₁ ++ Γ₂) := by
@@ -88,7 +88,7 @@ changing whether the system is satisfiable — so a writer that *forgets* the eq
 satisfiability is the question. It is unsound the moment a solution is wanted:
 `def:solutions_sce`(vi) reads `Ψ` through `XEqv`, and only `xSatisfiable_iff`'s reflexive choice of
 solution makes that conjunct free. -/
-theorem xSatisfiable_eqn_iff {Y : Set (Sigma α)} {Γ₁ Γ₂ : XSystem S α ι}
+theorem xSatisfiable_eqn_iff {Y : Set (Sigma α)} {Γ₁ Γ₂ : XSystem S α}
     (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) :
     XSatisfiable E R Y (Γ₁ ++ XItem.eqn Zs M N :: Γ₂) ↔ XSatisfiable E R Y (Γ₁ ++ Γ₂) := by
   rw [xSatisfiable_iff, xSatisfiable_iff]

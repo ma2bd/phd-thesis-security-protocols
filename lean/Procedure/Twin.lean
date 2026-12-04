@@ -29,7 +29,7 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## Soundness along a derivation, on its own -/
 
@@ -40,8 +40,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 /-- **Every weak solution of a step's target is one of its source**, with the same assignment, which
 leaves the parameters alone there too. This is the `hsound`/`hrcOk` half of each case of
 `XReach.trans`. -/
-theorem xTrans_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S α ι}
-    (hstep : XTrans R Γ Γ') (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+theorem xTrans_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S α}
+    (hstep : XTrans R Γ Γ') (rc : Subst S α α) (lv : Subst S α α)
     (hrc : RcOk rc Γ') (hsat : XSatBy E R true rc lv Γ') :
     RcOk rc Γ ∧ XSatBy E R true rc lv Γ := by
   classical
@@ -62,7 +62,7 @@ theorem xTrans_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
         (fun i => ne_of_fresh_ded fun hc => hXs i (mem_xVars_of_mem_xIntro hc)) hsat⟩
       rw [xPars_substSo, xPars_eq_of_insert (xPars_ofFn_ded Xs ts),
         xPars_eq_of_replace (it := XItem.solSo X (.app f hf fun i => .var (Xs i)))
-          (it' := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) rfl]
+          (it' := XItem.ded X (Term.app f hf ts)) rfl]
     | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
       have hrule' : XRule (Γ₁ ++ XItem.solSo X M :: Γ₂) M t := by
         rcases List.mem_append.mp hrule with h1 | h1
@@ -72,11 +72,11 @@ theorem xTrans_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
           · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
       have hp : xPars (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
           xRecordsFo xs μ) =
-          xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+          xPars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) := by
         rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_substSo,
           xPars_eq_of_replace (it := XItem.solSo X M)
-            (it' := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) rfl]
-      have hrc' : RcOk rc (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+            (it' := XItem.ded X (Term.app f hf ts)) rfl]
+      have hrc' : RcOk rc (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
         RcOk.mono hp.symm.subset hrc
       exact ⟨hrc', project_sound_records hrule' hleg hX hunif hμ hrc' hsupp hsat⟩
   | main h =>
@@ -120,8 +120,8 @@ theorem xTrans_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
       exact ⟨RcOk.mono hpars.symm.subset hrc, context₂_sound_records hμ hsupp hsat⟩
 
 /-- **Along a derivation.** -/
-theorem xTransStar_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S α ι}
-    (hder : XTransStar R Γ Γ') (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+theorem xTransStar_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S α}
+    (hder : XTransStar R Γ Γ') (rc : Subst S α α) (lv : Subst S α α)
     (hrc : RcOk rc Γ') (hsat : XSatBy E R true rc lv Γ') :
     RcOk rc Γ ∧ XSatBy E R true rc lv Γ := by
   induction hder with
@@ -131,8 +131,8 @@ theorem xTransStar_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSyst
     exact ih hrc' hsat'
 
 /-- **Along a standard derivation.** -/
-theorem xStdStar_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S α ι}
-    (hder : XStdStar R Γ Γ') (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+theorem xStdStar_sound (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S α}
+    (hder : XStdStar R Γ Γ') (rc : Subst S α α) (lv : Subst S α α)
     (hrc : RcOk rc Γ') (hsat : XSatBy E R true rc lv Γ') :
     RcOk rc Γ ∧ XSatBy E R true rc lv Γ :=
   xTransStar_sound hRE hder.toTransStar rc lv hrc hsat
@@ -146,66 +146,66 @@ section Extras
 attribute [local instance] Classical.propDecidable
 
 /-- **The items of `Δ` that are not items of `Γ`**, in `Δ`'s order. -/
-noncomputable def xExtras (Δ Γ : XSystem S α ι) : XSystem S α ι :=
+noncomputable def xExtras (Δ Γ : XSystem S α) : XSystem S α :=
   Δ.filter fun it => decide (it ∉ Γ)
 
-theorem mem_xExtras {Δ Γ : XSystem S α ι} {it : XItem S α ι} :
+theorem mem_xExtras {Δ Γ : XSystem S α} {it : XItem S α} :
     it ∈ xExtras Δ Γ ↔ it ∈ Δ ∧ it ∉ Γ := by
   rw [xExtras, List.mem_filter, decide_eq_true_iff]
 
-theorem xExtras_append (Δ Γ : XSystem S α ι) (it : XItem S α ι) :
+theorem xExtras_append (Δ Γ : XSystem S α) (it : XItem S α) :
     xExtras (Δ ++ [it]) Γ = xExtras Δ Γ ++ (if it ∈ Γ then [] else [it]) := by
   rw [xExtras, xExtras, List.filter_append]
   congr 1
   by_cases h : it ∈ Γ <;> simp [h]
 
-theorem xExtras_subset {Δ Γ : XSystem S α ι} : ∀ it ∈ xExtras Δ Γ, it ∈ Δ :=
+theorem xExtras_subset {Δ Γ : XSystem S α} : ∀ it ∈ xExtras Δ Γ, it ∈ Δ :=
   fun _ h => (mem_xExtras.mp h).1
 
 /-- The variable a record of `σ` binds is one it introduces. -/
-theorem XItem.mem_intro_of_solvedSo {it : XItem S α ι} {p : Sigma α}
+theorem XItem.mem_intro_of_solvedSo {it : XItem S α} {p : Sigma α}
     (h : XItem.solvedSo it = some p) : p ∈ XItem.intro it := by
   cases it <;> simp_all [XItem.solvedSo, XItem.intro, XItem.bound]
 
-theorem XItem.mem_intro_of_solvedFo {it : XItem S α ι} {p : Sigma α}
+theorem XItem.mem_intro_of_solvedFo {it : XItem S α} {p : Sigma α}
     (h : XItem.solvedFo it = some p) : p ∈ XItem.intro it := by
   cases it <;> simp_all [XItem.solvedFo, XItem.intro, XItem.bound]
 
 /-- A record of `σ` publishes nothing and constrains nothing. -/
-theorem XItem.par_eq_none_of_solved {it : XItem S α ι} {p : Sigma α}
+theorem XItem.par_eq_none_of_solved {it : XItem S α} {p : Sigma α}
     (h : XItem.solvedSo it = some p ∨ XItem.solvedFo it = some p) : XItem.par it = none := by
   cases it <;> simp_all [XItem.solvedSo, XItem.solvedFo, XItem.par]
 
-theorem XItem.dedVar_eq_none_of_solved {it : XItem S α ι} {p : Sigma α}
+theorem XItem.dedVar_eq_none_of_solved {it : XItem S α} {p : Sigma α}
     (h : XItem.solvedSo it = some p ∨ XItem.solvedFo it = some p) : XItem.dedVar it = none := by
   cases it <;> simp_all [XItem.solvedSo, XItem.solvedFo, XItem.dedVar]
 
 /-- A record of `σ` introduces the variable it binds, whichever way that variable is written. -/
 theorem XItem.mem_intro_solSo_of_eq {τ : S.Srt} {X : α τ} {M : Term S α τ} {p : Sigma α}
     (h : (⟨p.1, p.2⟩ : Sigma α) = ⟨τ, X⟩) :
-    p ∈ XItem.intro (XItem.solSo X M : XItem S α ι) := by
-  change XItem.bound (XItem.solSo X M : XItem S α ι) = some p
+    p ∈ XItem.intro (XItem.solSo X M : XItem S α) := by
+  change XItem.bound (XItem.solSo X M : XItem S α) = some p
   rw [XItem.bound, ← h]
 
-theorem XItem.mem_intro_solFo_of_eq {τ : S.Srt} {x : α τ} {t : Val S α ι τ} {p : Sigma α}
+theorem XItem.mem_intro_solFo_of_eq {τ : S.Srt} {x : α τ} {t : Term S α τ} {p : Sigma α}
     (h : (⟨p.1, p.2⟩ : Sigma α) = ⟨τ, x⟩) : p ∈ XItem.intro (XItem.solFo x t) := by
   change XItem.bound (XItem.solFo x t) = some p
   rw [XItem.bound, ← h]
 
 /-- The variable an item publishes, or constrains, is the one it binds. -/
-theorem XItem.bound_of_par_eq {it : XItem S α ι} {p : Sigma α} (h : XItem.par it = some p) :
+theorem XItem.bound_of_par_eq {it : XItem S α} {p : Sigma α} (h : XItem.par it = some p) :
     XItem.bound it = some p := by
   cases it <;> simp_all [XItem.par, XItem.bound]
 
-theorem XItem.bound_of_dedVar_eq {it : XItem S α ι} {p : Sigma α}
+theorem XItem.bound_of_dedVar_eq {it : XItem S α} {p : Sigma α}
     (h : XItem.dedVar it = some p) : XItem.bound it = some p := by
   cases it <;> simp_all [XItem.dedVar, XItem.bound]
 
 variable [DecidableEq (Sigma α)]
 
 /-- **Two distinct items of a well-formed system introduce nothing in common.** -/
-theorem XSysWF.intro_ne_of_ne [Kinds S] {Γ : XSystem S α ι} (h : XSysWF Γ)
-    {it it' : XItem S α ι} (hit : it ∈ Γ) (hit' : it' ∈ Γ) (hne : it ≠ it') {p : Sigma α}
+theorem XSysWF.intro_ne_of_ne [Kinds S] {Γ : XSystem S α} (h : XSysWF Γ)
+    {it it' : XItem S α} (hit : it ∈ Γ) (hit' : it' ∈ Γ) (hne : it ≠ it') {p : Sigma α}
     (hp : p ∈ XItem.intro it) (hp' : p ∈ XItem.intro it') : False := by
   obtain ⟨A, B, rfl⟩ := List.append_of_mem hit
   rcases List.mem_append.mp hit' with hA | hB
@@ -220,7 +220,7 @@ variable [Kinds S]
 
 /-- **A variable in a recipe of a well-formed system is introduced by it**: as a parameter or a
 constraint's variable before the recipe, or as a binder of the equation the recipe belongs to. -/
-theorem exists_intro_of_mem_recipeVars {Γ : XSystem S α ι} (hwf : XSysWF Γ) {jt : XItem S α ι}
+theorem exists_intro_of_mem_recipeVars {Γ : XSystem S α} (hwf : XSysWF Γ) {jt : XItem S α}
     (hjt : jt ∈ Γ) {p : Sigma α} (hp : p ∈ XItem.recipeVars jt) :
     ∃ it ∈ Γ, p ∈ XItem.intro it ∧
       (XItem.par it = some p ∨ XItem.dedVar it = some p ∨ it = jt) := by
@@ -263,7 +263,7 @@ theorem exists_intro_of_mem_recipeVars {Γ : XSystem S α ι} (hwf : XSysWF Γ) 
 /-- **A variable an extra record of the richer twin binds is introduced by the twin and is no
 variable of the poorer one**: the poorer system's items are the twin's, and a well-formed system
 introduces each variable once and mentions no variable it introduces in a value. -/
-theorem not_mem_xVars_of_mem_xSolved_xExtras {Γ Δ : XSystem S α ι} (hwf : XSysWF Δ)
+theorem not_mem_xVars_of_mem_xSolved_xExtras {Γ Δ : XSystem S α} (hwf : XSysWF Δ)
     (hsep : ∀ p ∈ xValVars Δ, p ∉ xIntro Δ) (hsub : ∀ it ∈ Γ, it ∈ Δ) {p : Sigma α}
     (hp : p ∈ xSolvedSo (xExtras Δ Γ) ∨ p ∈ xSolvedFo (xExtras Δ Γ)) :
     p ∈ xIntro Δ ∧ p ∉ xVars Γ := by
@@ -307,7 +307,7 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **The recipe of a record of a well-formed system mentions only variables the system introduces
 before the record.** -/
-theorem varFinset_solSo_subset_xIntro {Δ : XSystem S α ι} (hwf : XSysWF Δ) {τ : S.Srt}
+theorem varFinset_solSo_subset_xIntro {Δ : XSystem S α} (hwf : XSysWF Δ) {τ : S.Srt}
     {X : α τ} {M : Term S α τ} (hit : XItem.solSo X M ∈ Δ) :
     ∀ q ∈ M.varFinset, q ∈ xIntro Δ ∧ q ≠ ⟨τ, X⟩ := by
   obtain ⟨A, B, rfl⟩ := List.append_of_mem hit
@@ -323,22 +323,22 @@ theorem varFinset_solSo_subset_xIntro {Δ : XSystem S α ι} (hwf : XSysWF Δ) {
 
 omit [Kinds S] in
 /-- **And the value of a first-order record mentions no variable the system introduces.** -/
-theorem vars_solFo_not_mem_xIntro {Δ : XSystem S α ι}
-    (hsep : ∀ p ∈ xValVars Δ, p ∉ xIntro Δ) {τ : S.Srt} {x : α τ} {t : Val S α ι τ}
-    (hit : XItem.solFo x t ∈ Δ) : ∀ q ∈ Val.vars t, q ∉ xIntro Δ :=
+theorem vars_solFo_not_mem_xIntro {Δ : XSystem S α}
+    (hsep : ∀ p ∈ xValVars Δ, p ∉ xIntro Δ) {τ : S.Srt} {x : α τ} {t : Term S α τ}
+    (hit : XItem.solFo x t ∈ Δ) : ∀ q ∈ ↑t.varFinset, q ∉ xIntro Δ :=
   fun q hq => hsep q (Set.mem_iUnion₂.mpr ⟨_, hit, by rw [XItem.valVars]; exact hq⟩)
 
 /-- **The canonical assignment read along the extra records satisfies them**: each extra record
 gives the variable it binds the value it records, the records that follow binding other variables
 and mentioning none it binds. -/
-theorem canonFrom_xExtras_records {Γ : XSystem S α ι} :
-    ∀ {Δ : XSystem S α ι}, XSysWF Δ → (∀ p ∈ xValVars Δ, p ∉ xIntro Δ) →
-      ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+theorem canonFrom_xExtras_records {Γ : XSystem S α} :
+    ∀ {Δ : XSystem S α}, XSysWF Δ → (∀ p ∈ xValVars Δ, p ∉ xIntro Δ) →
+      ∀ (rc : Subst S α α) (lv : Subst S α α),
       (∀ {τ : S.Srt} {X : α τ} {M : Term S α τ}, XItem.solSo X M ∈ xExtras Δ Γ →
         (canonFrom rc lv (xExtras Δ Γ)).1 τ X = M.subst (canonFrom rc lv (xExtras Δ Γ)).1) ∧
-      (∀ {τ : S.Srt} {x : α τ} {t : Val S α ι τ}, XItem.solFo x t ∈ xExtras Δ Γ →
+      (∀ {τ : S.Srt} {x : α τ} {t : Term S α τ}, XItem.solFo x t ∈ xExtras Δ Γ →
         (canonFrom rc lv (xExtras Δ Γ)).2 τ x =
-          Val.isubst (canonFrom rc lv (xExtras Δ Γ)).2 t) := by
+          t.subst (canonFrom rc lv (xExtras Δ Γ)).2) := by
   intro Δ
   induction Δ using List.reverseRecOn with
   | nil => intro _ _ rc lv; exact ⟨fun h => by simp [xExtras] at h, fun h => by simp [xExtras] at h⟩
@@ -361,7 +361,7 @@ theorem canonFrom_xExtras_records {Γ : XSystem S α ι} :
     have hboundSo : ∀ {τ : S.Srt} {X : α τ} {M : Term S α τ}, XItem.solSo X M ∈ xExtras Δ Γ →
         (⟨τ, X⟩ : Sigma α) ∈ xIntro Δ := fun h =>
       Set.mem_iUnion₂.mpr ⟨_, xExtras_subset _ h, by simp [XItem.intro, XItem.bound]⟩
-    have hboundFo : ∀ {τ : S.Srt} {x : α τ} {t : Val S α ι τ}, XItem.solFo x t ∈ xExtras Δ Γ →
+    have hboundFo : ∀ {τ : S.Srt} {x : α τ} {t : Term S α τ}, XItem.solFo x t ∈ xExtras Δ Γ →
         (⟨τ, x⟩ : Sigma α) ∈ xIntro Δ := fun h =>
       Set.mem_iUnion₂.mpr ⟨_, xExtras_subset _ h, by simp [XItem.intro, XItem.bound]⟩
     refine ⟨fun {τ X M} hmem => ?_, fun {τ x t} hmem => ?_⟩
@@ -393,7 +393,7 @@ theorem canonFrom_xExtras_records {Γ : XSystem S α ι} :
         exact (updT_of_ne _ _ _ _ fun heq => hb _ (XItem.mem_intro_solSo_of_eq heq) hrΔ).symm
     · rcases List.mem_append.mp hmem with hmem' | hmem'
       · have hxΔ := hboundFo hmem'
-        have htΔ : ∀ r ∈ Val.vars t, r ∉ xIntro (Δ ++ [it]) :=
+        have htΔ : ∀ r ∈ ↑t.varFinset, r ∉ xIntro (Δ ++ [it]) :=
           vars_solFo_not_mem_xIntro hsep (hsubΔ _ (xExtras_subset _ hmem'))
         have hih := ihFo hmem'
         clear hmem
@@ -401,9 +401,9 @@ theorem canonFrom_xExtras_records {Γ : XSystem S α ι} :
         | solFo y s =>
           have hne : (⟨_, x⟩ : Sigma α) ≠ ⟨_, y⟩ := fun heq =>
             hb _ (XItem.mem_intro_solFo_of_eq heq) hxΔ
-          rw [canonStep_solFo_snd, updSubst_of_ne _ _ _ _ hne, hih]
+          rw [canonStep_solFo_snd, updT_of_ne _ _ _ _ hne, hih]
           refine isubst_congr_of_vars fun r hr => ?_
-          refine (updSubst_of_ne _ _ _ _ fun heq => htΔ r hr ?_).symm
+          refine (updT_of_ne _ _ _ _ fun heq => htΔ r hr ?_).symm
           rw [xIntro_append]
           exact Or.inr (Set.mem_iUnion₂.mpr ⟨_, List.mem_singleton_self _,
             XItem.mem_intro_solFo_of_eq heq⟩)
@@ -411,11 +411,11 @@ theorem canonFrom_xExtras_records {Γ : XSystem S α ι} :
       · rw [List.mem_singleton] at hmem'
         clear hmem
         subst hmem'
-        rw [canonStep_solFo_snd, updSubst_self]
-        have hs : ∀ r ∈ Val.vars t, r ∉ xIntro (Δ ++ [XItem.solFo x t]) :=
+        rw [canonStep_solFo_snd, updT_self]
+        have hs : ∀ r ∈ ↑t.varFinset, r ∉ xIntro (Δ ++ [XItem.solFo x t]) :=
           vars_solFo_not_mem_xIntro hsep (List.mem_append_right _ (List.mem_singleton_self _))
         refine isubst_congr_of_vars fun r hr => ?_
-        refine (updSubst_of_ne _ _ _ _ fun heq => hs r hr ?_).symm
+        refine (updT_of_ne _ _ _ _ fun heq => hs r hr ?_).symm
         rw [xIntro_append]
         exact Or.inr (Set.mem_iUnion₂.mpr ⟨_, List.mem_singleton_self _,
           XItem.mem_intro_solFo_of_eq heq⟩)
@@ -434,9 +434,9 @@ poorer has not satisfies the richer twin and leaves the parameters alone. It cha
 assignment only at the variables those records bind (`canonFrom_rc_of_not_mem`,
 `canonFrom_lv_of_not_mem`), which are fresh for the poorer twin
 (`not_mem_xVars_of_mem_xSolved_xExtras`). -/
-theorem exists_weak_of_subN {Γ Δ : XSystem S α ι} (hwf : XSysWF Δ)
+theorem exists_weak_of_subN {Γ Δ : XSystem S α} (hwf : XSysWF Δ)
     (hsep : ∀ p ∈ xValVars Δ, p ∉ xIntro Δ) (hsub : XSubN Γ Δ) {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hrc : RcOk rc Γ) (hsat : XSatBy E R true rc lv Γ) :
+    {lv : Subst S α α} (hrc : RcOk rc Γ) (hsat : XSatBy E R true rc lv Γ) :
     RcOk (canonFrom rc lv (xExtras Δ Γ)).1 Δ ∧
       XSatBy E R true (canonFrom rc lv (xExtras Δ Γ)).1 (canonFrom rc lv (xExtras Δ Γ)).2 Δ := by
   set q := canonFrom rc lv (xExtras Δ Γ) with hq
@@ -467,9 +467,9 @@ theorem exists_weak_of_subN {Γ Δ : XSystem S α ι} (hwf : XSysWF Δ)
       | eqn Zs M N => trivial
       | solSo X M => exact hrecSo hmem
       | solFo x t =>
-        change Val.Eqv E (q.2 _ x) (Val.isubst q.2 t)
+        change Conv E (q.2 _ x) (t.subst q.2)
         rw [hrecFo hmem]
-        exact Val.Eqv.refl _
+        exact .refl _
       | _ => simp [XItem.isSlack] at hslack
 
 end Transfer

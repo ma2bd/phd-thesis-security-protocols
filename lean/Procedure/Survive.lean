@@ -21,8 +21,8 @@ open Preliminaires Specification
 
 section Survive
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} {E R : Rules S α} {weak : Bool}
-  {rc rc' ρ μ : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} {E R : Rules S α} {weak : Bool}
+  {rc rc' ρ μ : Subst S α α} {lv : Subst S α α}
 
 /-! ## Substituting the recipes
 
@@ -36,14 +36,14 @@ theorem soClosed_of_compSo (hrc : compSo ρ rc = rc) : SoClosed ρ rc :=
   fun τ y => congrFun (congrFun hrc τ) y
 
 /-- **Items that offer no fact change none.** -/
-theorem xFacts_insert_of_fact_none {Δ : XSystem S α ι}
-    (hΔ : ∀ it ∈ Δ, XItem.fact rc lv it = none) (Γ₁ Γ₂ : XSystem S α ι) :
+theorem xFacts_insert_of_fact_none {Δ : XSystem S α}
+    (hΔ : ∀ it ∈ Δ, XItem.fact rc lv it = none) (Γ₁ Γ₂ : XSystem S α) :
     xFacts rc lv (Γ₁ ++ Δ ++ Γ₂) = xFacts rc lv (Γ₁ ++ Γ₂) := by
   rw [xFacts_append, xFacts_append, xFacts_append, xFacts_eq_empty rc lv hΔ, Set.union_empty]
 
 /-- **And so does one such item.** -/
-theorem xFacts_cons_of_fact_none {it : XItem S α ι} (hit : XItem.fact rc lv it = none)
-    (Γ₁ Γ₂ : XSystem S α ι) : xFacts rc lv (Γ₁ ++ it :: Γ₂) = xFacts rc lv (Γ₁ ++ Γ₂) := by
+theorem xFacts_cons_of_fact_none {it : XItem S α} (hit : XItem.fact rc lv it = none)
+    (Γ₁ Γ₂ : XSystem S α) : xFacts rc lv (Γ₁ ++ it :: Γ₂) = xFacts rc lv (Γ₁ ++ Γ₂) := by
   have h := xFacts_insert_of_fact_none (Δ := [it]) (by simpa using hit) Γ₁ Γ₂
   simpa using h
 
@@ -51,7 +51,7 @@ variable [DecidableEq (Sigma α)]
 
 
 /-- **The facts a system offers read the recipes only where its own recipes do.** -/
-theorem xFacts_congr_rc {Γ : XSystem S α ι}
+theorem xFacts_congr_rc {Γ : XSystem S α}
     (h : ∀ it ∈ Γ, ∀ p ∈ XItem.recipeVars it, rc' p.1 p.2 = rc p.1 p.2) :
     xFacts rc' lv Γ = xFacts rc lv Γ := by
   have hitem : ∀ it ∈ Γ, XItem.fact rc' lv it = XItem.fact rc lv it := by
@@ -72,23 +72,20 @@ theorem xFacts_congr_rc {Γ : XSystem S α ι}
     exact List.mem_map.mpr ⟨it, hit, (hitem it hit).symm ▸ hfact⟩
 
 /-- The variables an item's *environment rule* mentions are among the ones its values do. -/
-theorem ruleVars_subset_valVars (it : XItem S α ι) : XItem.ruleVars it ⊆ XItem.valVars it := by
+theorem ruleVars_subset_valVars (it : XItem S α) : XItem.ruleVars it ⊆ XItem.valVars it := by
   cases it <;> simp [XItem.ruleVars, XItem.valVars]
 
 /-- **And the values only where its *environment rules'* values do.** The facts are the rules, so
 a variable only a constraint or an equation mentions may move without the facts noticing — which is
 what `Normalize-free-variables` does. -/
-theorem xFacts_congr_lv_of_ruleVars {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+theorem xFacts_congr_lv_of_ruleVars {Γ : XSystem S α} {lv' : Subst S α α}
     (h : ∀ it ∈ Γ, ∀ p ∈ XItem.ruleVars it, lv' p.1 p.2 = lv p.1 p.2) :
     xFacts rc lv' Γ = xFacts rc lv Γ := by
   have hitem : ∀ it ∈ Γ, XItem.fact rc lv' it = XItem.fact rc lv it := by
     intro it hit
-    have hval : ∀ {υ : S.Srt} (t : Val S α ι υ), (∀ p ∈ Val.vars t, lv' p.1 p.2 = lv p.1 p.2) →
-        Val.isubst lv' t = Val.isubst lv t := by
-      intro υ t ht
-      funext i
-      exact subst_congr_of_vars fun ν y hy =>
-        congrFun (ht ⟨ν, y⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hy⟩)) i
+    have hval : ∀ {υ : S.Srt} (t : Term S α υ), (∀ p ∈ ↑t.varFinset, lv' p.1 p.2 = lv p.1 p.2) →
+        t.subst lv' = t.subst lv :=
+      fun t ht => Term.subst_congr fun p hp => ht p (Finset.mem_coe.mpr hp)
     cases it with
     | pub w => rfl
     | know M t => rw [XItem.fact, XItem.fact, hval t (h _ hit)]
@@ -103,7 +100,7 @@ theorem xFacts_congr_lv_of_ruleVars {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt
     exact List.mem_map.mpr ⟨it, hit, (hitem it hit).symm ▸ hfact⟩
 
 /-- **And so, the values only where its own values do.** -/
-theorem xFacts_congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+theorem xFacts_congr_lv {Γ : XSystem S α} {lv' : Subst S α α}
     (h : ∀ it ∈ Γ, ∀ p ∈ XItem.valVars it, lv' p.1 p.2 = lv p.1 p.2) :
     xFacts rc lv' Γ = xFacts rc lv Γ :=
   xFacts_congr_lv_of_ruleVars fun it hit p hp => h it hit p (ruleVars_subset_valVars it hp)
@@ -111,8 +108,8 @@ theorem xFacts_congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → 
 variable [Kinds S]
 
 /-- **And so does an item's condition.** -/
-theorem XItemOk.congr_rc {Γ pre : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
-    {it : XItem S α ι} (hit : it ∈ Γ) (hok : XItemOk E R weak rc lv Γ pre it) :
+theorem XItemOk.congr_rc {Γ pre : XSystem S α} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
+    {it : XItem S α} (hit : it ∈ Γ) (hok : XItemOk E R weak rc lv Γ pre it) :
     XItemOk E R weak rc' lv Γ pre it := by
   have hfacts : xFacts rc' lv Γ = xFacts rc lv Γ :=
     xFacts_congr_rc fun jt hjt p hp => h p (mem_xVars_of_mem_recipeVars hjt hp)
@@ -145,11 +142,11 @@ record's own variable, and the recipes the items carry. Nothing else is read —
 the parameter itself, not its image — so an assignment may be *trimmed* to the identity everywhere
 else without disturbing the solution, which is the thesis' convention that `dom(λ)` is the
 second-order variables the system has introduced. -/
-theorem XItemOk.congr_rc_of_dom {Γ pre : XSystem S α ι}
+theorem XItemOk.congr_rc_of_dom {Γ pre : XSystem S α}
     (hded : ∀ p ∈ xDed Γ, rc' p.1 p.2 = rc p.1 p.2)
     (hsol : ∀ p ∈ xSolvedSo Γ, rc' p.1 p.2 = rc p.1 p.2)
     (hrec : ∀ jt ∈ Γ, ∀ p ∈ XItem.recipeVars jt, rc' p.1 p.2 = rc p.1 p.2)
-    {it : XItem S α ι} (hit : it ∈ Γ) (hok : XItemOk E R weak rc lv Γ pre it) :
+    {it : XItem S α} (hit : it ∈ Γ) (hok : XItemOk E R weak rc lv Γ pre it) :
     XItemOk E R weak rc' lv Γ pre it := by
   have hfacts : xFacts rc' lv Γ = xFacts rc lv Γ := xFacts_congr_rc hrec
   cases it with
@@ -174,12 +171,12 @@ theorem XItemOk.congr_rc_of_dom {Γ pre : XSystem S α ι}
   | solFo x t => exact hok
 
 /-- **And so does the solution.** -/
-theorem XSatBy.congr_rc_of_dom {Γ : XSystem S α ι}
+theorem XSatBy.congr_rc_of_dom {Γ : XSystem S α}
     (hded : ∀ p ∈ xDed Γ, rc' p.1 p.2 = rc p.1 p.2)
     (hsol : ∀ p ∈ xSolvedSo Γ, rc' p.1 p.2 = rc p.1 p.2)
     (hrec : ∀ jt ∈ Γ, ∀ p ∈ XItem.recipeVars jt, rc' p.1 p.2 = rc p.1 p.2)
     (hsat : XSatBy E R weak rc lv Γ) : XSatBy E R weak rc' lv Γ := by
-  have key : ∀ (Δ pre : XSystem S α ι), (∀ it ∈ Δ, it ∈ Γ) →
+  have key : ∀ (Δ pre : XSystem S α), (∀ it ∈ Δ, it ∈ Γ) →
       XRunsFrom E R weak rc lv Γ pre Δ → XRunsFrom E R weak rc' lv Γ pre Δ := by
     intro Δ
     induction Δ with
@@ -191,19 +188,16 @@ theorem XSatBy.congr_rc_of_dom {Γ : XSystem S α ι}
   exact key Γ [] (fun _ hit => hit) hsat
 
 /-- **And an item's condition reads the values only at the variables the system mentions.** -/
-theorem XItemOk.congr_lv {Γ pre : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (h : ∀ p ∈ xVars Γ, lv' p.1 p.2 = lv p.1 p.2) {it : XItem S α ι} (hit : it ∈ Γ)
+theorem XItemOk.congr_lv {Γ pre : XSystem S α} {lv' : Subst S α α}
+    (h : ∀ p ∈ xVars Γ, lv' p.1 p.2 = lv p.1 p.2) {it : XItem S α} (hit : it ∈ Γ)
     (hok : XItemOk E R weak rc lv Γ pre it) : XItemOk E R weak rc lv' Γ pre it := by
   have hfacts : xFacts rc lv' Γ = xFacts rc lv Γ :=
     xFacts_congr_lv fun jt hjt p hp => h p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hjt hp))
-  have hval : ∀ {υ : S.Srt} (t : Val S α ι υ), (∀ p ∈ Val.vars t, p ∈ xVars Γ) →
-      Val.isubst lv' t = Val.isubst lv t := by
-    intro υ t ht
-    funext i
-    exact subst_congr_of_vars fun ν y hy =>
-      congrFun (h ⟨ν, y⟩ (ht ⟨ν, y⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hy⟩))) i
-  have hmem : ∀ {υ : S.Srt} (t : Val S α ι υ), Val.vars t ⊆ XItem.valVars it →
-      ∀ p ∈ Val.vars t, p ∈ xVars Γ :=
+  have hval : ∀ {υ : S.Srt} (t : Term S α υ), (∀ p ∈ ↑t.varFinset, p ∈ xVars Γ) →
+      t.subst lv' = t.subst lv :=
+    fun t ht => Term.subst_congr fun p hp => h p (ht p (Finset.mem_coe.mpr hp))
+  have hmem : ∀ {υ : S.Srt} (t : Term S α υ), ↑t.varFinset ⊆ XItem.valVars it →
+      ∀ p ∈ ↑t.varFinset, p ∈ xVars Γ :=
     fun t hsub p hp => mem_xVars_of_mem_xValVars (Set.mem_biUnion hit (hsub hp))
   cases it with
   | pub w => exact trivial
@@ -237,9 +231,9 @@ theorem XItemOk.congr_lv {Γ pre : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ
 
 /-- **So satisfaction reads the recipes only there**: an assignment that agrees with a satisfying
 one at the variables the system mentions satisfies it too. -/
-theorem XSatBy.congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
+theorem XSatBy.congr_rc {Γ : XSystem S α} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
     (hsat : XSatBy E R weak rc lv Γ) : XSatBy E R weak rc' lv Γ := by
-  have key : ∀ (Δ pre : XSystem S α ι), (∀ it ∈ Δ, it ∈ Γ) →
+  have key : ∀ (Δ pre : XSystem S α), (∀ it ∈ Δ, it ∈ Γ) →
       XRunsFrom E R weak rc lv Γ pre Δ → XRunsFrom E R weak rc' lv Γ pre Δ := by
     intro Δ
     induction Δ with
@@ -252,10 +246,10 @@ theorem XSatBy.congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 
 
 /-- **And the values only there**, which is what a rule that *extends* the assignment at variables
 fresh for the system needs: the extension is invisible to it. -/
-theorem XSatBy.congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+theorem XSatBy.congr_lv {Γ : XSystem S α} {lv' : Subst S α α}
     (h : ∀ p ∈ xVars Γ, lv' p.1 p.2 = lv p.1 p.2) (hsat : XSatBy E R weak rc lv Γ) :
     XSatBy E R weak rc lv' Γ := by
-  have key : ∀ (Δ pre : XSystem S α ι), (∀ it ∈ Δ, it ∈ Γ) →
+  have key : ∀ (Δ pre : XSystem S α), (∀ it ∈ Δ, it ∈ Γ) →
       XRunsFrom E R weak rc lv Γ pre Δ → XRunsFrom E R weak rc lv' Γ pre Δ := by
     intro Δ
     induction Δ with
@@ -276,7 +270,7 @@ offering none.
 -/
 
 /-- **Replacing one item by another whose condition holds**, the facts not shrinking. -/
-theorem XSatBy.replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+theorem XSatBy.replace {Γ₁ Γ₂ : XSystem S α} {it it' : XItem S α}
     (hpar : XItem.par it' = XItem.par it)
     (hok : XItemOk E R weak rc lv (Γ₁ ++ it' :: Γ₂) Γ₁ it')
     (hfacts : xFacts rc lv (Γ₁ ++ it :: Γ₂) ⊆ xFacts rc lv (Γ₁ ++ it' :: Γ₂))
@@ -290,10 +284,10 @@ theorem XSatBy.replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
 
 /-- **Inserting a block that runs**: if its items hold, each read in the prefix that stands before
 it, satisfaction survives. -/
-theorem XSatBy.insert_block {Γ₁ Γ₂ Δ : XSystem S α ι}
+theorem XSatBy.insert_block {Γ₁ Γ₂ Δ : XSystem S α}
     (hrun : XRunsFrom E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) Γ₁ Δ)
     (h : XSatBy E R weak rc lv (Γ₁ ++ Γ₂)) : XSatBy E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) := by
-  have hassoc : (Γ₁ ++ Δ ++ Γ₂ : XSystem S α ι) = Γ₁ ++ (Δ ++ Γ₂) := List.append_assoc Γ₁ Δ Γ₂
+  have hassoc : (Γ₁ ++ Δ ++ Γ₂ : XSystem S α) = Γ₁ ++ (Δ ++ Γ₂) := List.append_assoc Γ₁ Δ Γ₂
   rw [hassoc] at hrun
   have hsub : xFacts rc lv (Γ₁ ++ Γ₂) ⊆ xFacts rc lv (Γ₁ ++ (Δ ++ Γ₂)) :=
     xFacts_mono rc lv fun kt hkt => by
@@ -312,11 +306,11 @@ form `Context-1` needs, its own added rule being what derives the reduct, so tha
 constraint's condition cannot be read in the old system at all. Everything is in the definition: a
 run of the concatenation is the runs of the parts, and a longer prefix publishes at least as
 much. -/
-theorem XSatBy.of_runs_insert {Γ₁ Γ₂ Δ : XSystem S α ι}
+theorem XSatBy.of_runs_insert {Γ₁ Γ₂ Δ : XSystem S α}
     (hold : XRunsFrom E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) [] (Γ₁ ++ Γ₂))
     (hblock : XRunsFrom E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) Γ₁ Δ) :
     XSatBy E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) := by
-  have hassoc : (Γ₁ ++ Δ ++ Γ₂ : XSystem S α ι) = Γ₁ ++ (Δ ++ Γ₂) := List.append_assoc Γ₁ Δ Γ₂
+  have hassoc : (Γ₁ ++ Δ ++ Γ₂ : XSystem S α) = Γ₁ ++ (Δ ++ Γ₂) := List.append_assoc Γ₁ Δ Γ₂
   rw [hassoc] at hold hblock
   rw [XRunsFrom_append] at hold
   rw [XSatBy, hassoc, XRunsFrom_append, XRunsFrom_append]
@@ -327,8 +321,8 @@ theorem XSatBy.of_runs_insert {Γ₁ Γ₂ Δ : XSystem S α ι}
 /-- **A block whose items all hold at the prefix it starts from runs.** Reading an item further
 along only offers more parameters, so nothing has to be said about what the block itself publishes —
 unlike `XRunsFrom.ok_of_mem_of_noPars`, which goes the other way. -/
-theorem XRunsFrom.of_forall_mem {Γ : XSystem S α ι} :
-    ∀ {pre Δ : XSystem S α ι}, (∀ it ∈ Δ, XItemOk E R weak rc lv Γ pre it) →
+theorem XRunsFrom.of_forall_mem {Γ : XSystem S α} :
+    ∀ {pre Δ : XSystem S α}, (∀ it ∈ Δ, XItemOk E R weak rc lv Γ pre it) →
       XRunsFrom E R weak rc lv Γ pre Δ
   | _, [], _ => trivial
   | _, _ :: _, h => ⟨h _ (List.mem_cons_self ..), XRunsFrom.of_forall_mem fun jt hjt =>
@@ -345,23 +339,23 @@ instance is `R`-reduced.
 -/
 
 /-- **The assignment survives a `Relate` step.** -/
-theorem XSatBy.relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
-    {t₀ : Val S α ι τ} (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
+theorem XSatBy.relate {Γ : XSystem S α} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Term S α τ} (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
     (hrecipe : XRecipe Γ (rc' τ X₀))
-    (hded : XDed (xFacts rc' lv Γ) (rc' τ X₀) (Val.isubst lv t₀))
-    (hnorm : ∀ i : ι, Normal R (Val.isubst lv t₀ i)) (hsat : XSatBy E R weak rc lv Γ) :
+    (hded : XDed (xFacts rc' lv Γ) (rc' τ X₀) (t₀.subst lv))
+    (hnorm : Normal R (t₀.subst lv)) (hsat : XSatBy E R weak rc lv Γ) :
     XSatBy E R weak rc' lv
       (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
   -- the old items do not notice the new variable
   have h0 : XSatBy E R weak rc' lv Γ := hsat.congr_rc hagree
   -- the constraint the step opens, read in any system that contains the old one
-  have hok₁ : ∀ Δ : XSystem S α ι, Γ ⊆ Δ →
-      XItemOk E R weak rc' lv Δ Γ (XItem.ded X₀ t₀ : XItem S α ι) := by
+  have hok₁ : ∀ Δ : XSystem S α, Γ ⊆ Δ →
+      XItemOk E R weak rc' lv Δ Γ (XItem.ded X₀ t₀ : XItem S α) := by
     intro Δ hsub
-    have hmono : XDed (xFacts rc' lv Δ) (rc' τ X₀) (Val.isubst lv t₀) :=
+    have hmono : XDed (xFacts rc' lv Δ) (rc' τ X₀) (t₀.subst lv) :=
       hded.mono (xFacts_mono rc' lv hsub)
     cases weak with
-    | true => exact ⟨hrecipe, Val.isubst lv t₀, hmono, Val.Eqv.refl _⟩
+    | true => exact ⟨hrecipe, t₀.subst lv, hmono, Relation.EqvGen.refl _⟩
     | false => exact ⟨hrecipe, hmono⟩
   -- and the three items go in one at a time
   have h1 : XSatBy E R weak rc' lv (Γ ++ [XItem.ded X₀ t₀]) := by
@@ -371,11 +365,11 @@ theorem XSatBy.relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ :
   have h2 : XSatBy E R weak rc' lv
       (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀]) := by
     have := XSatBy.insert_one (Γ₁ := Γ ++ [XItem.ded X₀ t₀]) (Γ₂ := [])
-      (it := (XItem.eqn [] (Term.var X₀) M₀ : XItem S α ι)) trivial (by simpa using h1)
+      (it := (XItem.eqn [] (Term.var X₀) M₀ : XItem S α)) trivial (by simpa using h1)
     simpa using this
   have := XSatBy.insert_one
     (Γ₁ := Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀]) (Γ₂ := [])
-    (it := (XItem.norm t₀ : XItem S α ι)) ?_ (by simpa using h2)
+    (it := (XItem.norm t₀ : XItem S α)) ?_ (by simpa using h2)
   · simpa using this
   · cases weak with
     | true => exact trivial
@@ -391,22 +385,22 @@ new constraints' own conditions, read at the position the old constraint stood i
 -/
 
 /-- **The assignment survives an `Imitate` step.** -/
-theorem XSatBy.imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem XSatBy.imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     (hf : S.resSort f = τ) {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hagree : ∀ p ∈ xVars (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂),
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hagree : ∀ p ∈ xVars (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂),
       rc' p.1 p.2 = rc p.1 p.2)
     (hX : rc' τ X = .app f hf fun i => rc' _ (Xs i))
     (hnew : ∀ i, XItemOk E R weak rc' lv
-      (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) Γ₁
+      (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂) Γ₁
       (XItem.ded (Xs i) (ts i)))
     (hsat : XSatBy E R weak rc lv
-      (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) :
+      (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂)) :
     XSatBy E R weak rc' lv (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)) := by
   set N : Term S α τ := .app f hf fun i => .var (Xs i) with hN
-  set D : XSystem S α ι := List.ofFn fun i => XItem.ded (Xs i) (ts i) with hD
+  set D : XSystem S α := List.ofFn fun i => XItem.ded (Xs i) (ts i) with hD
   -- the record is absorbed: that is the hypothesis on `λ'(X)`
   have hsc : SoClosed (oneSubst X N) rc' := by
     refine soClosed_oneSubst ?_
@@ -414,12 +408,12 @@ theorem XSatBy.imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     exact congrArg _ (funext fun i => (Term.subst_var ..).symm)
   rw [XSatBy_substSo hsc]
   -- the facts are those of the two blocks the step does not touch
-  have hold : xFacts rc' lv (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
+  have hold : xFacts rc' lv (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂)
       = xFacts rc' lv (Γ₁ ++ Γ₂) := xFacts_cons_of_fact_none rfl Γ₁ Γ₂
   have hmid : xFacts rc' lv (Γ₁ ++ XItem.solSo X N :: Γ₂) = xFacts rc' lv (Γ₁ ++ Γ₂) :=
     xFacts_cons_of_fact_none rfl Γ₁ Γ₂
   have hnewf : xFacts rc' lv (Γ₁ ++ D ++ XItem.solSo X N :: Γ₂) = xFacts rc' lv (Γ₁ ++ Γ₂) := by
-    have h1 : (Γ₁ ++ D ++ XItem.solSo X N :: Γ₂ : XSystem S α ι)
+    have h1 : (Γ₁ ++ D ++ XItem.solSo X N :: Γ₂ : XSystem S α)
         = Γ₁ ++ (D ++ [XItem.solSo X N]) ++ Γ₂ := by simp
     rw [h1]
     refine xFacts_insert_of_fact_none (fun it hit => ?_) Γ₁ Γ₂
@@ -430,10 +424,10 @@ theorem XSatBy.imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
       rfl
   -- the old items do not notice the fresh variables
   have h0 : XSatBy E R weak rc' lv
-      (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) := hsat.congr_rc hagree
+      (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂) := hsat.congr_rc hagree
   -- the constraint becomes the record it is resolved by
   have h1 : XSatBy E R weak rc' lv (Γ₁ ++ XItem.solSo X N :: Γ₂) := by
-    refine XSatBy.replace (it := XItem.ded X fun j => .app f hf fun i => ts i j) rfl ?_
+    refine XSatBy.replace (it := XItem.ded X (.app f hf ts)) rfl ?_
       (hold.trans hmid.symm).subset h0
     change rc' τ X = N.subst rc'
     rw [hX, hN, Term.subst_app]
@@ -454,8 +448,8 @@ guessed; the assignment itself does not move, so one lemma does the bookkeeping.
 -/
 
 /-- **Resolving a constraint by a record the assignment already reads as an equation.** -/
-theorem XSatBy.resolve {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
-    {t : Val S α ι τ} (hX : rc τ X = M.subst rc)
+theorem XSatBy.resolve {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {t : Term S α τ} (hX : rc τ X = M.subst rc)
     (hsat : XSatBy E R weak rc lv (Γ₁ ++ XItem.ded X t :: Γ₂)) :
     XSatBy E R weak rc lv (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) :=
   (XSatBy_substSo (soClosed_oneSubst hX) _).mpr
@@ -466,14 +460,14 @@ theorem XSatBy.resolve {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
 /-- **The assignment survives a `Coalesce` step** as soon as it identifies the two recipes. What the
 thesis does with a case analysis on `maxpar(X₁λ)` and `maxpar(X₂λ)` is to *build* such an
 assignment; this is the bookkeeping that follows. -/
-theorem XSatBy.coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+theorem XSatBy.coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ} {t : Term S α τ}
     (hX : rc τ X₂ = rc τ X₁)
     (hsat : XSatBy E R weak rc lv (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
     XSatBy E R weak rc lv (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
-  have h1 : (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) : XSystem S α ι)
+  have h1 : (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) : XSystem S α)
       = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ := by simp
-  have h2 : (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃) : XSystem S α ι)
+  have h2 : (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃) : XSystem S α)
       = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
   rw [h2]
   exact XSatBy.resolve (by rw [hX, Term.subst_var]) (h1 ▸ hsat)
@@ -489,37 +483,37 @@ substituted system through `compFo`.
 -/
 
 /-- **Appending a block that runs.** -/
-theorem XSatBy.append_tail {Γ Δ : XSystem S α ι} (hrun : XRunsFrom E R weak rc lv (Γ ++ Δ) Γ Δ)
+theorem XSatBy.append_tail {Γ Δ : XSystem S α} (hrun : XRunsFrom E R weak rc lv (Γ ++ Δ) Γ Δ)
     (h : XSatBy E R weak rc lv Γ) : XSatBy E R weak rc lv (Γ ++ Δ) := by
-  have h1 := XSatBy.insert_block (Γ₁ := Γ) (Γ₂ := ([] : XSystem S α ι)) (Δ := Δ)
+  have h1 := XSatBy.insert_block (Γ₁ := Γ) (Γ₂ := ([] : XSystem S α)) (Δ := Δ)
     (by simpa using hrun) (by simpa using h)
   simpa using h1
 
 /-- **A record of the unifier holds** wherever it is read, the assignment absorbing the unifier. -/
-theorem xItemOk_records (hlv : compFo μ lv = lv) {xs : List (Sigma α)} {Γ pre : XSystem S α ι}
-    {it : XItem S α ι} (hit : it ∈ xRecordsFo (ι := ι) xs μ) :
+theorem xItemOk_records (hlv : compFo μ lv = lv) {xs : List (Sigma α)} {Γ pre : XSystem S α}
+    {it : XItem S α} (hit : it ∈ xRecordsFo xs μ) :
     XItemOk E R weak rc lv Γ pre it := by
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
-  have heq : Val.isubst lv (fun _ => μ p.1 p.2) = lv p.1 p.2 := by
+  have heq : (μ p.1 p.2).subst lv = lv p.1 p.2 := by
     change compFo μ lv p.1 p.2 = lv p.1 p.2
     rw [hlv]
   cases weak with
   | false => exact heq.symm
   | true =>
-    change Val.Eqv E (lv p.1 p.2) (Val.isubst lv fun _ => μ p.1 p.2)
+    change Conv E (lv p.1 p.2) ((μ p.1 p.2).subst lv)
     rw [heq]
-    exact Val.Eqv.refl _
+    exact Relation.EqvGen.refl _
 
 /-- **The assignment survives the unifier, records and all.** -/
-theorem XSatBy.substFo_records (hlv : compFo μ lv = lv) {Γ : XSystem S α ι} (hμ : FoOk μ Γ)
+theorem XSatBy.substFo_records (hlv : compFo μ lv = lv) {Γ : XSystem S α} (hμ : FoOk μ Γ)
     (xs : List (Sigma α)) (hsat : XSatBy E R weak rc lv Γ) :
     XSatBy E R weak rc lv (xSubstFo μ Γ ++ xRecordsFo xs μ) :=
   XSatBy.append_tail (XRunsFrom.of_forall_mem fun _ hit => xItemOk_records hlv hit)
     ((XSatBy_substFo hμ).mpr (by rw [hlv]; exact hsat))
 
 /-- **The assignment survives a `Project` step.** -/
-theorem XSatBy.project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
-    {t : Val S α ι τ} (xs : List (Sigma α)) (hX : rc τ X = M.subst rc) (hlv : compFo μ lv = lv)
+theorem XSatBy.project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {t : Term S α τ} (xs : List (Sigma α)) (hX : rc τ X = M.subst rc) (hlv : compFo μ lv = lv)
     (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
     (hsat : XSatBy E R weak rc lv (Γ₁ ++ XItem.ded X t :: Γ₂)) :
     XSatBy E R weak rc lv (xSubstFo μ (xSubstSo (oneSubst X M)
@@ -529,10 +523,10 @@ theorem XSatBy.project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
 /-- **The assignment survives a `Constrain` step.** The equality it solves goes away — an equality
 offers no fact and publishes nothing — the normalisation condition it adds holds of the value's
 instance, and the unifier is absorbed. -/
-theorem XSatBy.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem XSatBy.constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     (xs : List (Sigma α)) (hlv : compFo μ lv = lv)
     (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
-    (hnorm : ∀ i : ι, Normal R (Val.isubst lv u i))
+    (hnorm : Normal R (u.subst lv))
     (hsat : XSatBy E R weak rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) :
     XSatBy E R weak rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   refine XSatBy.substFo_records hlv hμ xs ?_
@@ -557,7 +551,7 @@ unifier. The three ingredients are already here: `congr_rc` for the fresh variab
 -/
 
 /-- **The shape the two `Context` rules share.** -/
-theorem XSatBy.insert_block_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (xs : List (Sigma α))
+theorem XSatBy.insert_block_substFo {Γ₁ Γ₂ Δ : XSystem S α} (xs : List (Sigma α))
     (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc' p.1 p.2 = rc p.1 p.2) (hlv : compFo μ lv = lv)
     (hμ : FoOk μ (Γ₁ ++ Δ ++ Γ₂)) (hrun : XRunsFrom E R weak rc' lv (Γ₁ ++ Δ ++ Γ₂) Γ₁ Δ)
     (hsat : XSatBy E R weak rc lv (Γ₁ ++ Γ₂)) :
@@ -566,14 +560,14 @@ theorem XSatBy.insert_block_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (xs : Lis
 
 /-- **A `Context-2` block runs** when its fresh constraints and its normalisation conditions hold at
 the position the step chooses; the equation it records asks nothing of the assignment. -/
-theorem xRunsFrom_block₂ {Γ pre : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+theorem xRunsFrom_block₂ {Γ pre : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀}
     (hys : ∀ q ∈ d.ys,
-      XItemOk E R weak rc lv Γ pre (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+      XItemOk E R weak rc lv Γ pre (XItem.ded (Ys q) q.2 : XItem S α))
     (hls : ∀ q ∈ d.ls,
-      XItemOk E R weak rc lv Γ pre (XItem.norm (fun _ => q.2) : XItem S α ι)) :
-    XRunsFrom E R weak rc lv Γ pre (d.block₂ (ι := ι) Ys rcp ctx') := by
+      XItemOk E R weak rc lv Γ pre (XItem.norm q.2 : XItem S α)) :
+    XRunsFrom E R weak rc lv Γ pre (d.block₂ Ys rcp ctx') := by
   refine XRunsFrom.of_forall_mem fun it hit => ?_
   simp only [Decomp.block₂, Decomp.constraints, Decomp.norms, List.append_assoc, List.mem_append,
     List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hit
@@ -584,13 +578,13 @@ theorem xRunsFrom_block₂ {Γ pre : XSystem S α ι} {τ₀ : S.Srt} {l : Term 
 
 /-- **And so does a `Context-1` block**, the rule it adds asking nothing of the assignment
 either. -/
-theorem xRunsFrom_block₁ {Γ pre : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+theorem xRunsFrom_block₁ {Γ pre : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
     (hys : ∀ q ∈ d.ys,
-      XItemOk E R weak rc lv Γ pre (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+      XItemOk E R weak rc lv Γ pre (XItem.ded (Ys q) q.2 : XItem S α))
     (hls : ∀ q ∈ d.ls,
-      XItemOk E R weak rc lv Γ pre (XItem.norm (fun _ => q.2) : XItem S α ι)) :
-    XRunsFrom E R weak rc lv Γ pre (d.block₁ (ι := ι) Ys rcp rcp' r) := by
+      XItemOk E R weak rc lv Γ pre (XItem.norm q.2 : XItem S α)) :
+    XRunsFrom E R weak rc lv Γ pre (d.block₁ Ys rcp rcp' r) := by
   refine XRunsFrom.of_forall_mem fun it hit => ?_
   simp only [Decomp.block₁, Decomp.constraints, Decomp.norms, List.append_assoc, List.mem_append,
     List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hit
@@ -601,29 +595,29 @@ theorem xRunsFrom_block₁ {Γ pre : XSystem S α ι} {τ₀ : S.Srt} {l r : Ter
   · exact trivial
 
 /-- **The assignment survives a `Context-1` step.** -/
-theorem XSatBy.context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+theorem XSatBy.context₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} (xs : List (Sigma α))
     (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc' p.1 p.2 = rc p.1 p.2) (hlv : compFo μ lv = lv)
     (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
     (hys : ∀ q ∈ d.ys, XItemOk E R weak rc' lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
-      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+      (XItem.ded (Ys q) q.2 : XItem S α))
     (hls : ∀ q ∈ d.ls, XItemOk E R weak rc' lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
-      (XItem.norm (fun _ => q.2) : XItem S α ι))
+      (XItem.norm q.2 : XItem S α))
     (hsat : XSatBy E R weak rc lv (Γ₁ ++ Γ₂)) :
     XSatBy E R weak rc' lv
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) :=
   XSatBy.insert_block_substFo xs hagree hlv hμ (xRunsFrom_block₁ hys hls) hsat
 
 /-- **The assignment survives a `Context-2` step.** -/
-theorem XSatBy.context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+theorem XSatBy.context₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} (xs : List (Sigma α))
     (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc' p.1 p.2 = rc p.1 p.2) (hlv : compFo μ lv = lv)
     (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
     (hys : ∀ q ∈ d.ys, XItemOk E R weak rc' lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
-      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+      (XItem.ded (Ys q) q.2 : XItem S α))
     (hls : ∀ q ∈ d.ls, XItemOk E R weak rc' lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
-      (XItem.norm (fun _ => q.2) : XItem S α ι))
+      (XItem.norm q.2 : XItem S α))
     (hsat : XSatBy E R weak rc lv (Γ₁ ++ Γ₂)) :
     XSatBy E R weak rc' lv (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
   XSatBy.insert_block_substFo xs hagree hlv hμ (xRunsFrom_block₂ hys hls) hsat
@@ -638,25 +632,25 @@ unfolded: `XSatBy.of_runs_insert`. -/
 
 /-- **The system a `Context-1` step builds is satisfied**, the old items' conditions being read
 there and the block's two own conditions holding. -/
-theorem xSatBy_block₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+theorem xSatBy_block₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
     (hold : XRunsFrom E R weak rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) [] (Γ₁ ++ Γ₂))
     (hys : ∀ q ∈ d.ys, XItemOk E R weak rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
-      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+      (XItem.ded (Ys q) q.2 : XItem S α))
     (hls : ∀ q ∈ d.ls, XItemOk E R weak rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
-      (XItem.norm (fun _ => q.2) : XItem S α ι)) :
+      (XItem.norm q.2 : XItem S α)) :
     XSatBy E R weak rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) :=
   XSatBy.of_runs_insert hold (xRunsFrom_block₁ hys hls)
 
 /-- **And so is the one a `Context-2` step builds.** -/
-theorem xSatBy_block₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+theorem xSatBy_block₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀}
     (hold : XRunsFrom E R weak rc lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) [] (Γ₁ ++ Γ₂))
     (hys : ∀ q ∈ d.ys, XItemOk E R weak rc lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
-      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+      (XItem.ded (Ys q) q.2 : XItem S α))
     (hls : ∀ q ∈ d.ls, XItemOk E R weak rc lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
-      (XItem.norm (fun _ => q.2) : XItem S α ι)) :
+      (XItem.norm q.2 : XItem S α)) :
     XSatBy E R weak rc lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) :=
   XSatBy.of_runs_insert hold (xRunsFrom_block₂ hys hls)
 

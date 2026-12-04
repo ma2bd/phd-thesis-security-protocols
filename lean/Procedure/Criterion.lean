@@ -33,13 +33,13 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section Criterion
 
 /-- **The values of the two encodings are the same**, `ofItemW` moving the name a constraint
 introduces and not the term it asks for — so the alphabet bound reads at either. -/
-theorem xValOccursOp_ofCSystemW {W : ∀ τ : S.Srt, α τ → α τ} {f : S.Op} {Γ : CSystem S α ι}
+theorem xValOccursOp_ofCSystemW {W : ∀ τ : S.Srt, α τ → α τ} {f : S.Op} {Γ : CSystem S α Unit}
     (h : xValOccursOp f (ofCSystemW W Γ)) : xValOccursOp f (ofCSystem Γ) := by
   obtain ⟨it, hit, hf⟩ := h
   obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp hit
@@ -49,8 +49,7 @@ theorem xValOccursOp_ofCSystemW {W : ∀ τ : S.Srt, α τ → α τ} {f : S.Op}
     simp only [ofItemW, List.mem_cons, List.not_mem_nil, or_false] at hmem
     subst hmem
     -- the value is the same; the name it introduces is not
-    obtain ⟨i, hi⟩ := hf
-    exact absurd hi Occurs.var_inv
+    exact absurd hf Occurs.var_inv
   | pub w t => simpa only [ofItemW] using hmem
   | eq u v => simpa only [ofItemW] using hmem
   | neq u v => simpa only [ofItemW] using hmem
@@ -76,8 +75,8 @@ shared. And the variables of `var¹(Σ)` that `σ'` does **not** resolve get a c
 section WitnessDag
 
 /-- **A record of `σ` is read off a `solFo` item**, which is what the support of `σ` names. -/
-theorem exists_solFo_of_mem_xSolvedFo {Γ : XSystem S α ι} {p : Sigma α}
-    (h : p ∈ xSolvedFo Γ) : ∃ t : Val S α ι p.1, XItem.solFo p.2 t ∈ Γ := by
+theorem exists_solFo_of_mem_xSolvedFo {Γ : XSystem S α} {p : Sigma α}
+    (h : p ∈ xSolvedFo Γ) : ∃ t : Term S α p.1, XItem.solFo p.2 t ∈ Γ := by
   obtain ⟨it, hit, hs⟩ := List.mem_map.mp h
   cases it with
   | @solFo τ x t =>
@@ -110,7 +109,7 @@ end WitnessDag
 
 section Witness
 
-variable [DecidableEq (Sigma α)] [Kinds S] {E : Rules S α} {Γ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] [Kinds S] {E : Rules S α} {Γ : XSystem S α}
 
 /-- **At a variable the system resolves, the canonical assignment is the record with the constants
 put at the variables it mentions.** This is the `solFo` case of `xSatBy_canonFrom`, read on its
@@ -118,8 +117,8 @@ own: the record's own variables are unresolved (`XSigmaOk`), so the assignment i
 constants there (`isubst_canonFrom`), and the fold passes the record's value through unchanged
 because a well-formed `σ` records each variable once. -/
 theorem canonFrom_lv_eq_of_mem_solFo (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ)
-    {τ : S.Srt} {x : α τ} {t : Val S α ι τ} (hit : XItem.solFo x t ∈ Γ) :
-    (canonFrom hc.rc₀ hc.lv₀ Γ).2 τ x = Val.isubst hc.lv₀ t := by
+    {τ : S.Srt} {x : α τ} {t : Term S α τ} (hit : XItem.solFo x t ∈ Γ) :
+    (canonFrom hc.rc₀ hc.lv₀ Γ).2 τ x = t.subst hc.lv₀ := by
   obtain ⟨Θ, Θ', rfl⟩ := List.append_of_mem hit
   have hnot : (⟨τ, x⟩ : Sigma α) ∉ xSolvedFo Θ' := by
     intro hmem
@@ -131,47 +130,46 @@ theorem canonFrom_lv_eq_of_mem_solFo (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ)
           (canonStep (canonFrom hc.rc₀ hc.lv₀ Θ) (XItem.solFo x t)).2 Θ' := by
     rw [canonFrom_split]
     rfl
-  rw [hsplit, canonFrom_lv_of_not_mem hnot, canonStep_solFo_snd, updSubst_self,
+  rw [hsplit, canonFrom_lv_of_not_mem hnot, canonStep_solFo_snd, updT_self,
     isubst_canonFrom hσ hc hit (fun _ h => h) (fun a ha => List.mem_append_left _ ha)]
 
 /-- **The dag of an assignment read on a set of variables**, the thesis' `|V λ|_st`. -/
-def xLvSt (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (V : Set (Sigma α)) (i : ι) :
-    Set (STerm S α) :=
-  ⋃ p ∈ V, Term.subterms (lv p.1 p.2 i)
+def xLvSt (lv : Subst S α α) (V : Set (Sigma α)) : Set (STerm S α) :=
+  ⋃ p ∈ V, Term.subterms (lv p.1 p.2)
 
 /-- **`prop:resume`'s second condition, bar `prop:terminaison`'s second clause**: the dag of the
 canonical assignment on a set of variables is at most the dag of `σ` plus one vertex per variable
 the system leaves unresolved. With `xStSol ⊆ xStSys` (`xStSys_eq_union`) this is the thesis'
 `|var¹(Σ)λ|_st ≤ |Σ'|¹_st`, read at the size §4.5 actually defines. -/
-theorem ncard_xLvSt_canonFrom_le (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ) (i : ι)
+theorem ncard_xLvSt_canonFrom_le (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ)
     {V : Set (Sigma α)} (hV : V.Finite) :
-    (xLvSt (canonFrom hc.rc₀ hc.lv₀ Γ).2 V i).ncard ≤ (xStSol Γ i).ncard + V.ncard := by
+    (xLvSt (canonFrom hc.rc₀ hc.lv₀ Γ).2 V).ncard ≤ (xStSol Γ).ncard + V.ncard := by
   classical
   set cst : Subst S α α := fun υ y => constTerm (hc.arity υ y) (hc.sort υ y) with hcstdef
   have hatom : ∀ (υ : S.Srt) (y : α υ), (cst υ y).subterms = {(⟨υ, cst υ y⟩ : STerm S α)} :=
     fun υ y => subterms_constTerm _ _
   set T : Set (STerm S α) :=
-    ((fun q : STerm S α => (⟨q.1, q.2.subst cst⟩ : STerm S α)) '' xStSol Γ i)
+    ((fun q : STerm S α => (⟨q.1, q.2.subst cst⟩ : STerm S α)) '' xStSol Γ)
       ∪ ((fun p : Sigma α => (⟨p.1, cst p.1 p.2⟩ : STerm S α)) '' V) with hTdef
-  have hsub : xLvSt (canonFrom hc.rc₀ hc.lv₀ Γ).2 V i ⊆ T := by
+  have hsub : xLvSt (canonFrom hc.rc₀ hc.lv₀ Γ).2 V ⊆ T := by
     intro q hq
     obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
     by_cases hres : p ∈ xSolvedFo Γ
     · -- a resolved variable: the record, with the constants put at its own variables
       obtain ⟨t, hit⟩ := exists_solFo_of_mem_xSolvedFo hres
       rw [canonFrom_lv_eq_of_mem_solFo hσ hc hit, hc.isubst_lv₀] at hqp
-      obtain ⟨w, hw, rfl⟩ := subterms_subst_of_atomic hatom (t i) hqp
+      obtain ⟨w, hw, rfl⟩ := subterms_subst_of_atomic hatom t hqp
       exact Or.inl ⟨w, mem_xStSol_of_mem_subterms
-        (mem_xStSol_of_mem_xSolVals (Γ := Γ) (q := (⟨p.1, t⟩ : XVal S α ι)) ⟨p.2, hit⟩ i) hw,
+        (mem_xStSol_of_mem_xSolVals (Γ := Γ) (q := (⟨p.1, t⟩ : XVal S α)) ⟨p.2, hit⟩) hw,
         rfl⟩
     · -- one the system leaves alone: its own constant, one vertex
       rw [canonFrom_lv_of_not_mem hres] at hqp
       rw [FreshConsts.lv₀, hatom p.1 p.2, Set.mem_singleton_iff] at hqp
       exact Or.inr ⟨p, hp, hqp.symm⟩
   have hfin : T.Finite :=
-    ((xStSol_finite Γ i).image _).union (hV.image _)
+    ((xStSol_finite Γ).image _).union (hV.image _)
   refine le_trans (Set.ncard_le_ncard hsub hfin) (le_trans (Set.ncard_union_le _ _) ?_)
-  exact Nat.add_le_add (Set.ncard_image_le (xStSol_finite Γ i)) (Set.ncard_image_le hV)
+  exact Nat.add_le_add (Set.ncard_image_le (xStSol_finite Γ)) (Set.ncard_image_le hV)
 
 end Witness
 
@@ -179,32 +177,31 @@ variable [DecidableEq (Sigma α)]
 
 /-- **The two kinds of variable are disjoint as soon as the values and the introduced variables
 are**, which is the form §4.3's invariant bundle carries it in. -/
-theorem xKindsOk_of_sep {Γ : XSystem S α ι} (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) :
+theorem xKindsOk_of_sep {Γ : XSystem S α} (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) :
     XKindsOk Γ := by
   intro it hit τ X t hded
   refine Or.inl fun hc => hsep _ hc (xBound_subset_xIntro _ (xDed_subset_xBound _ ?_))
   exact List.mem_map.mpr ⟨it, hit, by rw [hded]; rfl⟩
 
-variable [Kinds S] [Finite ι] [Nonempty ι]
-  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {Γ : XSystem S α ι} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {Γ : XSystem S α} {rc : Subst S α α}
+  {lv : Subst S α α}
 
 /-- **The procedure answers "satisfiable" whenever it should**: from a system the invariants hold of
 and a solution, a standard derivation reaches a resolved system. This is `prop:completude` with the
 data it produces beside the derivation dropped. -/
-theorem exists_resolved_of_xSatBy [Subsingleton ι] (i₀ : ι) (hsub : SubtermProperty R)
+theorem exists_resolved_of_xSatBy (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
-    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R Γ Θ → XRulesFresh R Θ)
+    (hfresh : ∀ Θ : XSystem S α, XStdStar R Γ Θ → XRulesFresh R Θ)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ Λ : XSystem S α ι, XStdStar R Γ Λ ∧ XResolved E R Λ := by
-  have : Fintype ι := Fintype.ofFinite ι
+    ∃ Λ : XSystem S α, XStdStar R Γ Λ ∧ XResolved E R Λ := by
   obtain ⟨Λ, rc', lv', hrun, hres, -, -, -⟩ :=
-    exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar hfresh hcst hinv hpre hrc hsat
+    exists_resolved_of_cases hsub hRE hER hconf hterm hRvar hfresh hcst hinv hpre hrc hsat
   exact ⟨Λ, hrun, hres⟩
 
 /-- **And it answers "satisfiable" only when it should**: a standard derivation that reaches a
@@ -215,9 +212,9 @@ only that the system the derivation **starts** from have them. -/
 theorem xSatBy_of_resolved_stdStar [Nonempty S.Srt] (hinf : FreeConstsInfinite E)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hbase : XReach E R Γ Γ) (hwfs : XSysWF Γ)
-    (hnps : XNpsOk Γ) (hvals : XValsOk Γ) (hkinds : XKindsOk Γ) {Λ : XSystem S α ι}
+    (hnps : XNpsOk Γ) (hvals : XValsOk Γ) (hkinds : XKindsOk Γ) {Λ : XSystem S α}
     (hder : XStdStar R Γ Λ) (hres : XResolved E R Λ) :
-    ∃ (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (rc' : Subst S α α) (lv' : Subst S α α),
       RcOk rc' Γ ∧ XSatBy E R true rc' lv' Γ := by
   have hd : XTransStar R Γ Λ := hder.toTransStar
   have hwfΛ : XSysWF Λ := xSysWF_of_derivation' hwfs hnps hd
@@ -238,10 +235,10 @@ answers `x ▷? x` in `Σ₀`, so the recipes are `rc' ∘ W` where the constrai
 the parameters, which is what `xSatBy_ofCSystem_of_W` asks and `SysWF.csPars_disjoint` makes
 consistent. -/
 theorem sol_of_resolved_stdStarW [Nonempty S.Srt] {W : ∀ τ : S.Srt, α τ → α τ}
-    {Γ₀ : CSystem S α ι} (hinf : FreeConstsInfinite E)
+    {Γ₀ : CSystem S α Unit} (hinf : FreeConstsInfinite E)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀) (hW : WFresh W Γ₀)
-    {Λ : XSystem S α ι} (hder : XStdStar R (ofCSystemW W Γ₀) Λ) (hres : XResolved E R Λ) :
+    {Λ : XSystem S α} (hder : XStdStar R (ofCSystemW W Γ₀) Λ) (hres : XResolved E R Λ) :
     ∃ θ, Sol E Γ₀ θ := by
   classical
   obtain ⟨rc', lv', hrc', hsat'⟩ := xSatBy_of_resolved_stdStar hinf hRfree hRE
@@ -273,9 +270,9 @@ the search space is the systems a standard derivation reaches and the test is re
 those systems are **finitely many** up to renaming is `exists_finite_cover_stdStar_renClosureInj`,
 which reads the derivation's steps at the closure and the measure and the reservations where they
 live — at the finite `ℛ`, the only rule set they can be read at (`not_xResvd_renClosureInj`). -/
-theorem sol_iff_exists_resolved [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
+theorem sol_iff_exists_resolved [Nonempty S.Srt]
     {W : ∀ τ : S.Srt, α τ → α τ}
-    {Γ₀ : CSystem S α ι} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
+    {Γ₀ : CSystem S α Unit} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
@@ -283,13 +280,12 @@ theorem sol_iff_exists_resolved [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) :
     (∃ θ, Sol E Γ₀ θ) ↔
-      ∃ Λ : XSystem S α ι, XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧
+      ∃ Λ : XSystem S α, XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧
         XResolved E (renClosure R) Λ := by
-  have : Fintype ι := Fintype.ofFinite ι
   constructor
   · rintro ⟨θ, hsol⟩
     obtain ⟨Λ, rc', lv', hrun, hres, -, -⟩ :=
-      exists_resolved_of_initial_renClosure i₀ hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+      exists_resolved_of_initial_renClosure hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
     exact ⟨Λ, hrun, hres⟩
   · rintro ⟨Λ, hrun, hres⟩
     exact sol_of_resolved_stdStarW hinf
@@ -304,9 +300,9 @@ restrict to it: the forward one because the freshness convention holds there
 (`exists_resolved_of_initial_renClosureInj`), the backward one because every condition on the rules
 does. This is therefore the statement an executable procedure is to be judged against: its
 soundness says the right-hand side, and its completeness would say the left. -/
-theorem sol_iff_exists_resolved_renClosureInj [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
+theorem sol_iff_exists_resolved_renClosureInj [Nonempty S.Srt]
     {W : ∀ τ : S.Srt, α τ → α τ}
-    {Γ₀ : CSystem S α ι} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
+    {Γ₀ : CSystem S α Unit} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
@@ -314,13 +310,12 @@ theorem sol_iff_exists_resolved_renClosureInj [Subsingleton ι] [Nonempty S.Srt]
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) :
     (∃ θ, Sol E Γ₀ θ) ↔
-      ∃ Λ : XSystem S α ι, XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧
+      ∃ Λ : XSystem S α, XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧
         XResolved E (renClosureInj R) Λ := by
-  have : Fintype ι := Fintype.ofFinite ι
   constructor
   · rintro ⟨θ, hsol⟩
     obtain ⟨Λ, rc', lv', hrun, hres, -, -⟩ :=
-      exists_resolved_of_initial_renClosureInj i₀ hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+      exists_resolved_of_initial_renClosureInj hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
     exact ⟨Λ, hrun, hres⟩
   · rintro ⟨Λ, hrun, hres⟩
     exact sol_of_resolved_stdStarW hinf
@@ -345,23 +340,22 @@ has a solution has one whose **assignment**
   statement — along a run of phases in `Procedure/TermRefine.lean`, and as a polynomial in the
   input's own size in `Procedure/Resume.lean` — so what this returns is the system reached, which
   the caller composes with the bound. -/
-theorem exists_xSatBy_small_of_derivation [Subsingleton ι] [Nonempty S.Srt] {R' : Rules S α}
-    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {Λ : XSystem S α ι}
+theorem exists_xSatBy_small_of_derivation [Nonempty S.Srt] {R' : Rules S α}
+    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α Unit} {Λ : XSystem S α}
     (hinf : FreeConstsInfinite E) (hclo : R' ⊆ renClosure R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
     (hder : XStdStar R' (ofCSystemW W Γ₀) Λ) (hres : XResolved E R' Λ) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (rc : Subst S α α) (lv : Subst S α α),
       RcOk rc (ofCSystem Γ₀) ∧ XSatBy E R' true rc lv (ofCSystem Γ₀) ∧
-      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ), Occurs f (lv τ x)) →
         xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0)) ∧
-      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
-        (xLvSt lv V i).ncard ≤ (xStSys Λ i).ncard + V.ncard := by
+      ∀ V : Set (Sigma α), V.Finite →
+        (xLvSt lv V).ncard ≤ (xStSys Λ).ncard + V.ncard := by
   classical
-  have : Fintype ι := Fintype.ofFinite ι
   have hRfree' : ∀ p ∈ R', ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f := by
     intro p hp f hf
     obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure (hclo hp) hf
@@ -378,13 +372,13 @@ theorem exists_xSatBy_small_of_derivation [Subsingleton ι] [Nonempty S.Srt] {R'
   obtain ⟨hrcΛ, hsatΛ⟩ := xSatBy_canonFrom hRfree' hwfΛ hσΛ hres hc
   -- the canonical assignment's symbols: the system's values' and the construction's constants
   have hsym : ∀ f : S.Op,
-      (∃ (τ : S.Srt) (x : α τ) (i : ι),
-        Occurs f ((canonFrom hc.rc₀ hc.lv₀ Λ).2 τ x i)) →
+      (∃ (τ : S.Srt) (x : α τ),
+        Occurs f ((canonFrom hc.rc₀ hc.lv₀ Λ).2 τ x)) →
       xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0) := by
     intro f hf
-    rcases occurs_canonFrom_lv hf with ⟨υ, y, j, h'⟩ | h'
+    rcases occurs_canonFrom_lv hf with ⟨υ, y, h'⟩ | h'
     · obtain rfl := eq_c_of_occurs_lv₀ hc h'
       exact Or.inr (Or.inr ⟨hc.pub υ y, hc.arity υ y⟩)
     · rcases xOpsFrom_of_derivation hd h' with h'' | ⟨rule, hrule, hfr⟩
@@ -404,9 +398,9 @@ theorem exists_xSatBy_small_of_derivation [Subsingleton ι] [Nonempty S.Srt] {R'
     simp only [hp, ite_true]
   refine ⟨rc, (canonFrom hc.rc₀ hc.lv₀ Λ).2,
     fun p hp => hpar p (by rwa [xPars_ofCSystem] at hp), ?_, hsym,
-    fun V hV i => le_trans (ncard_xLvSt_canonFrom_le hσΛ hc i hV)
-      (Nat.add_le_add_right (Set.ncard_le_ncard (xStSol_subset_xStSys Λ i)
-        (xStSys_finite Λ i)) _)⟩
+    fun V hV => le_trans (ncard_xLvSt_canonFrom_le hσΛ hc hV)
+      (Nat.add_le_add_right (Set.ncard_le_ncard (xStSol_subset_xStSys Λ)
+        (xStSys_finite Λ)) _)⟩
   refine xSatBy_ofCSystem_of_W (W := W) (fun τ x hx => ?_) hpar hpar' ?_
   · rw [hrcdef]
     simp only [ite_eq_right (fun hc' => absurd hx (hwf.csPars_disjoint _ hc'))]
@@ -427,8 +421,8 @@ has a solution has one whose **assignment**
   actually defines (and this is the one place the thesis *uses* the fact that `|Σ|¹_st` counts the
   records). The last step is `prop:terminaison`'s second clause, which is why the system reached is
   returned rather than the bound evaluated — `Procedure/Resume.lean` evaluates it. -/
-theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
-    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+theorem exists_xSatBy_small [Nonempty S.Srt]
+    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α Unit} {θ : Subst S α α}
     (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -437,18 +431,17 @@ theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
     (hsol : Sol E Γ₀ θ) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Λ : XSystem S α ι),
+    ∃ (rc : Subst S α α) (lv : Subst S α α) (Λ : XSystem S α),
       RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosure R) true rc lv (ofCSystem Γ₀) ∧
-      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ), Occurs f (lv τ x)) →
         xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0)) ∧
       XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧
-      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
-        (xLvSt lv V i).ncard ≤ (xStSys Λ i).ncard + V.ncard := by
-  have : Fintype ι := Fintype.ofFinite ι
+      ∀ V : Set (Sigma α), V.Finite →
+        (xLvSt lv V).ncard ≤ (xStSys Λ).ncard + V.ncard := by
   obtain ⟨Λ, -, -, hder, hres, -, -⟩ :=
-    exists_resolved_of_initial_renClosure i₀ hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+    exists_resolved_of_initial_renClosure hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
     exists_xSatBy_small_of_derivation hinf subset_rfl hRE hRfree hW hwf hder hres
   exact ⟨rc, lv, Λ, hrc, hsat, hsym, hder, hsize⟩
@@ -457,8 +450,8 @@ theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
 rule in — so this is the half of `prop:resume`'s first clause that composes with the size bound
 (`Procedure/Resume.lean`). The construction is the one above, read at a derivation of
 `exists_resolved_of_initial_renClosureInj` instead. -/
-theorem exists_xSatBy_small_renClosureInj [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
-    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+theorem exists_xSatBy_small_renClosureInj [Nonempty S.Srt]
+    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α Unit} {θ : Subst S α α}
     (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -467,18 +460,17 @@ theorem exists_xSatBy_small_renClosureInj [Subsingleton ι] [Nonempty S.Srt] (i�
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
     (hsol : Sol E Γ₀ θ) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Λ : XSystem S α ι),
+    ∃ (rc : Subst S α α) (lv : Subst S α α) (Λ : XSystem S α),
       RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosureInj R) true rc lv (ofCSystem Γ₀) ∧
-      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ), Occurs f (lv τ x)) →
         xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0)) ∧
       XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧
-      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
-        (xLvSt lv V i).ncard ≤ (xStSys Λ i).ncard + V.ncard := by
-  have : Fintype ι := Fintype.ofFinite ι
+      ∀ V : Set (Sigma α), V.Finite →
+        (xLvSt lv V).ncard ≤ (xStSys Λ).ncard + V.ncard := by
   obtain ⟨Λ, -, -, hder, hres, -, -⟩ :=
-    exists_resolved_of_initial_renClosureInj i₀ hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+    exists_resolved_of_initial_renClosureInj hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
     exists_xSatBy_small_of_derivation hinf renClosureInj_subset_renClosure hRE hRfree hW hwf
       hder hres
@@ -486,8 +478,8 @@ theorem exists_xSatBy_small_renClosureInj [Subsingleton ι] [Nonempty S.Srt] (i�
 
 /-- **The alphabet half on its own**, which is how `prop:resume`'s third condition reads without the
 size bookkeeping. -/
-theorem exists_xSatBy_symbols [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
-    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+theorem exists_xSatBy_symbols [Nonempty S.Srt]
+    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α Unit} {θ : Subst S α α}
     (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -496,14 +488,14 @@ theorem exists_xSatBy_symbols [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
     (hsol : Sol E Γ₀ θ) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (rc : Subst S α α) (lv : Subst S α α),
       RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosure R) true rc lv (ofCSystem Γ₀) ∧
-      ∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+      ∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ), Occurs f (lv τ x)) →
         xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0) := by
   obtain ⟨rc, lv, -, hrc, hsat, hsym, -, -⟩ :=
-    exists_xSatBy_small i₀ hinf hsub hRE hER hconf hterm hRvar hRfree hcst hW hwf hsol
+    exists_xSatBy_small hinf hsub hRE hER hconf hterm hRvar hRfree hcst hW hwf hsol
   exact ⟨rc, lv, hrc, hsat, hsym⟩
 
 end Criterion
@@ -550,7 +542,7 @@ coarser `renClosure` contains it (`renClosureInj_subset_renClosure`).
 This is not an objection to the chapter. It is what fixes **which** rule set §4.5's reservations are
 read at: the finite `ℛ`, as the thesis has them, and not the presentation of §4.1's per-step
 renaming a step's membership premise uses. -/
-theorem not_xResvd_renClosureInj {Z : (q : Sigma (Hole S α)) → α q.1} {Γ : XSystem S α ι}
+theorem not_xResvd_renClosureInj {Z : (q : Sigma (Hole S α)) → α q.1} {Γ : XSystem S α}
     {τ υ : S.Srt} {l r : Term S α τ} {y x : α υ} (hR : (⟨τ, l, r⟩ : Rule S α) ∈ R)
     (hone : l.varFinset = {⟨υ, y⟩}) (hxΓ : (⟨υ, x⟩ : Sigma α) ∈ xVars Γ) :
     ¬ XResvd (renClosureInj R) Z Γ := by

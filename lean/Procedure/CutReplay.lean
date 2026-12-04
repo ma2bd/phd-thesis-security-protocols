@@ -25,21 +25,21 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section CutFacts
 
 /-- **The facts of a system without the frame item at index `k`**: its constraints, and its rules
 other than the one standing at that index of the frame list. -/
-def xFactsCut (Γ : XSystem S α ι) (k : ℕ) : Set (XFact S α ι) :=
+def xFactsCut (Γ : XSystem S α) (k : ℕ) : Set (XFact S α) :=
   {F | (∃ X : α F.1, F.2.1 = Term.var X ∧ XItem.ded X F.2.2 ∈ Γ) ∨
     XItem.know F.2.1 F.2.2 ∈ (xFrameList Γ).eraseIdx k}
 
-theorem xFactsDed_subset_xFactsCut (Γ : XSystem S α ι) (k : ℕ) :
+theorem xFactsDed_subset_xFactsCut (Γ : XSystem S α) (k : ℕ) :
     xFactsDed Γ ⊆ xFactsCut Γ k := fun _ h => Or.inl h
 
 /-- They are facts of the system. -/
-theorem xFactsCut_subset_xFactsSyn (Γ : XSystem S α ι) (k : ℕ) :
+theorem xFactsCut_subset_xFactsSyn (Γ : XSystem S α) (k : ℕ) :
     xFactsCut Γ k ⊆ xFactsSyn Γ := by
   rintro ⟨τ, M, t⟩ (⟨X, hM, hX⟩ | hr)
   · exact mem_xFactsSyn_iff.mpr (Or.inr ⟨X, hM, hX⟩)
@@ -47,7 +47,7 @@ theorem xFactsCut_subset_xFactsSyn (Γ : XSystem S α ι) (k : ℕ) :
 
 /-- **The frame list of a system cut at a frame item, with that index erased**, is the frame list
 of the system without the item. -/
-theorem xFrameList_eraseIdx_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem xFrameList_eraseIdx_cut {Λ₁ Λ₂ : XSystem S α} {it : XItem S α}
     (hit : XItem.isFrame it = true) {k : ℕ} (hk : (xFrameList Λ₁).length = k) :
     (xFrameList (Λ₁ ++ it :: Λ₂)).eraseIdx k = xFrameList (Λ₁ ++ Λ₂) := by
   subst hk
@@ -55,7 +55,7 @@ theorem xFrameList_eraseIdx_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α
     Nat.sub_self, List.eraseIdx_cons_zero, xFrameList_append]
 
 /-- The item at the cut. -/
-theorem xFrameList_getElem_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem xFrameList_getElem_cut {Λ₁ Λ₂ : XSystem S α} {it : XItem S α}
     (hit : XItem.isFrame it = true) {k : ℕ} (hk : (xFrameList Λ₁).length = k) :
     (xFrameList (Λ₁ ++ it :: Λ₂))[k]? = some it := by
   subst hk
@@ -64,13 +64,13 @@ theorem xFrameList_getElem_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α 
   rfl
 
 /-- The system without the cut item is a sublist of the system. -/
-theorem subset_cut (Λ₁ Λ₂ : XSystem S α ι) (it : XItem S α ι) : Λ₁ ++ Λ₂ ⊆ Λ₁ ++ it :: Λ₂ := by
+theorem subset_cut (Λ₁ Λ₂ : XSystem S α) (it : XItem S α) : Λ₁ ++ Λ₂ ⊆ Λ₁ ++ it :: Λ₂ := by
   intro jt hjt
   simp only [List.mem_append, List.mem_cons] at hjt ⊢
   tauto
 
 /-- **And at a cut they are facts of the system with the cut item removed.** -/
-theorem xFactsCut_subset_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem xFactsCut_subset_cut {Λ₁ Λ₂ : XSystem S α} {it : XItem S α}
     (hit : XItem.isFrame it = true) {k : ℕ} (hk : (xFrameList Λ₁).length = k) :
     xFactsCut (Λ₁ ++ it :: Λ₂) k ⊆ xFactsSyn (Λ₁ ++ Λ₂) := by
   rintro ⟨τ, M, t⟩ (⟨X, hM, hX⟩ | hr)
@@ -85,11 +85,11 @@ theorem xFactsCut_subset_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι
 
 /-- **The image of a frame item standing at another index than `k` stands at another index than
 `k`**, when the frame list is substituted item by item. -/
-theorem mem_eraseIdx_of_frame_eq {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α} {k : ℕ}
+theorem mem_eraseIdx_of_frame_eq {Γ Γ' : XSystem S α} {ρ μ : Subst S α α} {k : ℕ}
     (hframe : xFrameList Γ' = xSubstFo μ (xSubstSo ρ (xFrameList Γ)))
-    {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ}
+    {υ : S.Srt} {N : Term S α υ} {u : Term S α υ}
     (hmem : XItem.know N u ∈ (xFrameList Γ).eraseIdx k) :
-    XItem.know (N.subst ρ) (Val.isubst (diag μ) u) ∈ (xFrameList Γ').eraseIdx k := by
+    XItem.know (N.subst ρ) (u.subst μ) ∈ (xFrameList Γ').eraseIdx k := by
   obtain ⟨j, hj, hjk, hjN⟩ := List.mem_eraseIdx_iff_getElem.mp hmem
   rw [hframe]
   refine List.mem_eraseIdx_iff_getElem.mpr ⟨j, ?_, hjk, ?_⟩
@@ -99,8 +99,8 @@ theorem mem_eraseIdx_of_frame_eq {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α 
 
 /-- **And conversely, an item at another index than `k` is the image of one at another index than
 `k`.** -/
-theorem exists_of_mem_eraseIdx_frame_eq {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α} {k : ℕ}
-    (hframe : xFrameList Γ' = xSubstFo μ (xSubstSo ρ (xFrameList Γ))) {it : XItem S α ι}
+theorem exists_of_mem_eraseIdx_frame_eq {Γ Γ' : XSystem S α} {ρ μ : Subst S α α} {k : ℕ}
+    (hframe : xFrameList Γ' = xSubstFo μ (xSubstSo ρ (xFrameList Γ))) {it : XItem S α}
     (hmem : it ∈ (xFrameList Γ').eraseIdx k) :
     ∃ it₀ ∈ (xFrameList Γ).eraseIdx k, XItem.substFo μ (XItem.substSo ρ it₀) = it := by
   rw [hframe] at hmem
@@ -112,7 +112,7 @@ theorem exists_of_mem_eraseIdx_frame_eq {Γ Γ' : XSystem S α ι} {ρ μ : Subs
 
 /-- **The normalisation conditions of a system cut at a frame item** are those of the system
 without it: a frame item is no normalisation condition. -/
-theorem xNormVals_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem xNormVals_cut {Λ₁ Λ₂ : XSystem S α} {it : XItem S α}
     (hit : XItem.isFrame it = true) :
     xNormVals (Λ₁ ++ it :: Λ₂) = xNormVals (Λ₁ ++ Λ₂) := by
   ext q
@@ -128,7 +128,7 @@ theorem xNormVals_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι}
     · exact Or.inr (Or.inr h)
 
 /-- **The parameters are frame items**, so the frame list publishes as many as the system. -/
-theorem nPars_xFrameList (Γ : XSystem S α ι) : nPars (xFrameList Γ) = nPars Γ := by
+theorem nPars_xFrameList (Γ : XSystem S α) : nPars (xFrameList Γ) = nPars Γ := by
   rw [nPars, nPars, xFrameList, List.filter_filter]
   congr 1
   refine List.filter_congr fun it _ => ?_
@@ -136,10 +136,10 @@ theorem nPars_xFrameList (Γ : XSystem S α ι) : nPars (xFrameList Γ) = nPars 
 
 /-- **Two readings of a frame list substituted item by item agree on each rule's value**: the rule
 stands at one index, and the two images at that index are the same item. -/
-theorem isubst_eq_of_frame_eq {Γ : XSystem S α ι} {ρ₁ μ₁ ρ₂ μ₂ : Subst S α α}
+theorem isubst_eq_of_frame_eq {Γ : XSystem S α} {ρ₁ μ₁ ρ₂ μ₂ : Subst S α α}
     (h : xSubstFo μ₁ (xSubstSo ρ₁ (xFrameList Γ)) = xSubstFo μ₂ (xSubstSo ρ₂ (xFrameList Γ)))
-    {υ : S.Srt} {M₀ : Term S α υ} {v₀ : Val S α ι υ} (hmem : XItem.know M₀ v₀ ∈ Γ) :
-    Val.isubst (diag μ₁) v₀ = Val.isubst (diag μ₂) v₀ := by
+    {υ : S.Srt} {M₀ : Term S α υ} {v₀ : Term S α υ} (hmem : XItem.know M₀ v₀ ∈ Γ) :
+    v₀.subst μ₁ = v₀.subst μ₂ := by
   obtain ⟨j, hj, hjN⟩ := List.mem_iff_getElem.mp (mem_xFrameList_of_know hmem)
   have h' := congrArg (fun L => L[j]?) h
   simp only [xSubstFo, xSubstSo, List.getElem?_map, List.getElem?_eq_getElem hj, hjN,
@@ -159,21 +159,21 @@ variable [DecidableEq (Sigma α)] {R : Rules S α}
 norm-based rules other than the one standing at that index of the frame list. This is what the
 `A`-free replay of `lem:inv_deduc_local`(1) is read over, `lem:secrets`' hypothesis (3a) from the
 source to the pre-resolved system with the added rule cut out. -/
-def xFactsNormCut (R : Rules S α) (Γ : XSystem S α ι) (k : ℕ) : Set (XFact S α ι) :=
+def xFactsNormCut (R : Rules S α) (Γ : XSystem S α) (k : ℕ) : Set (XFact S α) :=
   {F | (∃ X : α F.1, F.2.1 = Term.var X ∧ XItem.ded X F.2.2 ∈ Γ) ∨
     (XItem.know F.2.1 F.2.2 ∈ (xFrameList Γ).eraseIdx k ∧ XNormBased R Γ F.2.2)}
 
-theorem xFactsNormCut_subset_xFactsCut (Γ : XSystem S α ι) (k : ℕ) :
+theorem xFactsNormCut_subset_xFactsCut (Γ : XSystem S α) (k : ℕ) :
     xFactsNormCut R Γ k ⊆ xFactsCut Γ k := fun _ h => h.imp id And.left
 
-theorem xFactsNormCut_subset_xFactsNorm (Γ : XSystem S α ι) (k : ℕ) :
+theorem xFactsNormCut_subset_xFactsNorm (Γ : XSystem S α) (k : ℕ) :
     xFactsNormCut R Γ k ⊆ xFactsNorm R Γ := by
   rintro ⟨τ, M, t⟩ (⟨X, hM, hX⟩ | ⟨hr, hnb⟩)
   · exact Or.inl ⟨X, hM, hX⟩
   · exact Or.inr ⟨xFrameList_subset (List.mem_of_mem_eraseIdx hr), hnb⟩
 
 /-- **At a cut they are facts of `Φ^𝒩, 𝒞` of the system with the cut item removed.** -/
-theorem xFactsNormCut_subset_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem xFactsNormCut_subset_cut {Λ₁ Λ₂ : XSystem S α} {it : XItem S α}
     (hit : XItem.isFrame it = true) {k : ℕ} (hk : (xFrameList Λ₁).length = k) :
     xFactsNormCut R (Λ₁ ++ it :: Λ₂) k ⊆ xFactsNorm R (Λ₁ ++ Λ₂) := by
   rintro ⟨τ, M, t⟩ (⟨X, hM, hX⟩ | ⟨hr, hnb⟩)
@@ -188,7 +188,7 @@ theorem xFactsNormCut_subset_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S �
 
 /-- **And conversely**: the facts of `Φ^𝒩, 𝒞` of the system without the cut item are facts of the
 system without the item at the cut's index. -/
-theorem xFactsNorm_subset_xFactsNormCut_cut {Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem xFactsNorm_subset_xFactsNormCut_cut {Λ₁ Λ₂ : XSystem S α} {it : XItem S α}
     (hit : XItem.isFrame it = true) {k : ℕ} (hk : (xFrameList Λ₁).length = k) :
     xFactsNorm R (Λ₁ ++ Λ₂) ⊆ xFactsNormCut R (Λ₁ ++ it :: Λ₂) k := by
   rintro ⟨τ, M, t⟩ (⟨X, hM, hX⟩ | ⟨hr, hnb⟩)
@@ -207,12 +207,12 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 constraint is `⪯` the recipe at the cut (`cor:appl_context`, `XAwayOk`): that recipe is `⪰` the
 constraint's variable, while a recipe legal at the constraint's position needs no parameter
 published after it and does not mention its variable. -/
-theorem project_rule_mem_eraseIdx {Γ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
-    {u₀ : Val S α ι τ₀} (hwf : XSysWF Γ) (hk : (xFrameList Γ)[k]? = some (XItem.know M₀ u₀))
-    (haway : XAwayOk Γ (some ⟨τ₀, M₀⟩)) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
-    {v : Val S α ι τ} {N : Term S α τ} {t : Val S α ι τ} (hΓ : Γ = Γ₁ ++ XItem.ded X v :: Γ₂)
+theorem project_rule_mem_eraseIdx {Γ : XSystem S α} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    {u₀ : Term S α τ₀} (hwf : XSysWF Γ) (hk : (xFrameList Γ)[k]? = some (XItem.know M₀ u₀))
+    (haway : XAwayOk Γ (some ⟨τ₀, M₀⟩)) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ}
+    {v : Term S α τ} {N : Term S α τ} {t : Term S α τ} (hΓ : Γ = Γ₁ ++ XItem.ded X v :: Γ₂)
     (hrule : XItem.know N t ∈ Γ) (hleg : XRecipeOpen Γ₁ N)
-    (hXN : (⟨τ, X⟩ : Sigma α) ∉ N.varFinset) (hnv : ∀ x : α τ, v ≠ fun _ => Term.var x) :
+    (hXN : (⟨τ, X⟩ : Sigma α) ∉ N.varFinset) (hnv : ∀ x : α τ, v ≠ Term.var x) :
     XItem.know N t ∈ (xFrameList Γ).eraseIdx k := by
   obtain ⟨j, hj, hjN⟩ := List.mem_iff_getElem.mp (mem_xFrameList_of_know hrule)
   refine List.mem_eraseIdx_iff_getElem.mpr ⟨j, hj, ?_, hjN⟩
@@ -250,13 +250,13 @@ constraint it resolves is `⪯` that rule's recipe (`cor:appl_context`, `XAwayOk
 other indices go to the other indices, the other constraints travel, and the resolved constraint is
 replaced by a derivation from constraints or by a rule legal at its position — which is not the rule
 at `k` (`project_rule_mem_eraseIdx`). -/
-theorem xDed_cut_of_resolveData {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α} {k : ℕ}
-    {τ₀ : S.Srt} {M₀ : Term S α τ₀} {u₀ : Val S α ι τ₀}
+theorem xDed_cut_of_resolveData {Γ Γ' : XSystem S α} {ρ μ : Subst S α α} {k : ℕ}
+    {τ₀ : S.Srt} {M₀ : Term S α τ₀} {u₀ : Term S α τ₀}
     (hwf : XSysWF Γ) (hdata : XResolveData Γ Γ' ρ μ)
     (hk : (xFrameList Γ)[k]? = some (XItem.know M₀ u₀))
     (haway : XAwayOk Γ (some ⟨τ₀, M₀⟩)) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsCut Γ k) M t →
-      XDed (xFactsCut Γ' k) (M.subst ρ) (Val.isubst (diag μ) t) := by
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsCut Γ k) M t →
+      XDed (xFactsCut Γ' k) (M.subst ρ) (t.subst μ) := by
   obtain ⟨hframe, τᵣ, X, v, hXv, hfix, hded, -, -, hres⟩ := hdata
   intro τ₁ M₁ t₁ hded'
   refine XDed.map_of_facts (F := xFactsCut Γ k) (F' := xFactsCut Γ' k) (ρ := ρ) (μ := μ)
@@ -287,13 +287,13 @@ theorem xDed_cut_of_resolveData {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α �
 /-- **The same over the norm-based facts**: the normalisation conditions travel, so a norm-based
 value stays norm-based, and the value `Project` resolves a constraint by is a non-pre-resolved term
 of the source, a subterm of a normalised one (`XNpsOk`). -/
-theorem xDedNorm_cut_of_resolveData {R : Rules S α} {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
-    {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀} {u₀ : Val S α ι τ₀}
+theorem xDedNorm_cut_of_resolveData {R : Rules S α} {Γ Γ' : XSystem S α} {ρ μ : Subst S α α}
+    {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀} {u₀ : Term S α τ₀}
     (hwf : XSysWF Γ) (hok : XNpsOk Γ) (hdata : XResolveData Γ Γ' ρ μ)
     (hk : (xFrameList Γ)[k]? = some (XItem.know M₀ u₀))
     (haway : XAwayOk Γ (some ⟨τ₀, M₀⟩)) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNormCut R Γ k) M t →
-      XDed (xFactsNormCut R Γ' k) (M.subst ρ) (Val.isubst (diag μ) t) := by
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsNormCut R Γ k) M t →
+      XDed (xFactsNormCut R Γ' k) (M.subst ρ) (t.subst μ) := by
   obtain ⟨hframe, τᵣ, X, v, hXv, hfix, hded, hnorm, -, hres⟩ := hdata
   have hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ' := by
     rintro q ⟨p, hp, rfl⟩
@@ -321,10 +321,10 @@ theorem xDedNorm_cut_of_resolveData {R : Rules S α} {Γ Γ' : XSystem S α ι} 
         refine .fact (Or.inr ⟨h1, ?_⟩)
         -- the value is the resolved constraint's, a subterm of a normalised one
         rw [hunif]
-        refine XNormBased.map (R := R) (Or.inl fun p hp j => ?_) hnorms
+        refine XNormBased.map (R := R) (Or.inl fun p hp => ?_) hnorms
         rw [Set.mem_singleton_iff] at hp
         subst hp
-        exact hok.nps _ (Or.inl ⟨_, hXv, hnv⟩) j
+        exact hok.nps _ (Or.inl ⟨_, hXv, hnv⟩)
     · -- another constraint travels
       rw [Term.subst_var, hfix ⟨τ, Y⟩ hYX]
       exact .fact (Or.inl ⟨Y, rfl, hded τ Y t hY hYX⟩)
@@ -343,7 +343,7 @@ substituted item by item, the record fixing the parameters and bounded by the ar
 variables it solves (its images legal in the new system), the stratification pre-order transported,
 the derivations avoiding the rule replayed, the normality conditions carried and their pullback for
 the rules of the source. -/
-structure XCutRun (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) (ρ μ : Subst S α α) (k : ℕ) :
+structure XCutRun (R : Rules S α) (Γ Δ : XSystem S α) (ρ μ : Subst S α α) (k : ℕ) :
     Prop where
   frame : xFrameList Δ = xSubstFo μ (xSubstSo ρ (xFrameList Γ))
   pars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2
@@ -354,34 +354,34 @@ structure XCutRun (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) (ρ μ : S
     ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrec Γ M N → XPrec Δ (M.subst ρ) (N.subst ρ)
   precS : ∀ {M N : STerm S α}, ↑M.2.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrecS Γ M N →
     XPrecS Δ (⟨M.1, M.2.subst ρ⟩ : STerm S α) ⟨N.1, N.2.subst ρ⟩
-  rep : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsCut Γ k) M t →
-    XDed (xFactsCut Δ k) (M.subst ρ) (Val.isubst (diag μ) t)
-  repNorm : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNormCut R Γ k) M t →
-    XDed (xFactsNormCut R Δ k) (M.subst ρ) (Val.isubst (diag μ) t)
-  norm : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ →
-    XItem.norm (Val.isubst (diag μ) u) ∈ Δ
-  normPull : ∀ {υ : S.Srt} (M₀ : Term S α υ) (v₀ : Val S α ι υ), XItem.know M₀ v₀ ∈ Γ →
-    XNormBased R Δ (Val.isubst (diag μ) v₀) → XNormBased R Γ v₀
+  rep : ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsCut Γ k) M t →
+    XDed (xFactsCut Δ k) (M.subst ρ) (t.subst μ)
+  repNorm : ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsNormCut R Γ k) M t →
+    XDed (xFactsNormCut R Δ k) (M.subst ρ) (t.subst μ)
+  norm : ∀ {υ : S.Srt} (u : Term S α υ), XItem.norm u ∈ Γ →
+    XItem.norm (u.subst μ) ∈ Δ
+  normPull : ∀ {υ : S.Srt} (M₀ : Term S α υ) (v₀ : Term S α υ), XItem.know M₀ v₀ ∈ Γ →
+    XNormBased R Δ (v₀.subst μ) → XNormBased R Γ v₀
 
-variable {i : ι} {k : ℕ}
+variable {k : ℕ}
 
 /-- The parameters do not move. -/
-theorem XCutRun.pars_eq {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α}
-    (h : XCutRun R i Γ Δ ρ μ k) : xPars Δ = xPars Γ := by
+theorem XCutRun.pars_eq {Γ Δ : XSystem S α} {ρ μ : Subst S α α}
+    (h : XCutRun R Γ Δ ρ μ k) : xPars Δ = xPars Γ := by
   ext p
   rw [← parLevel_pos_iff, ← parLevel_pos_iff, h.parLev]
 
 /-- A rule of the source travels. -/
-theorem XCutRun.know_mem {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α}
-    (h : XCutRun R i Γ Δ ρ μ k) {υ : S.Srt} {M₀ : Term S α υ} {v₀ : Val S α ι υ}
+theorem XCutRun.know_mem {Γ Δ : XSystem S α} {ρ μ : Subst S α α}
+    (h : XCutRun R Γ Δ ρ μ k) {υ : S.Srt} {M₀ : Term S α υ} {v₀ : Term S α υ}
     (hmem : XItem.know M₀ v₀ ∈ Γ) :
-    XItem.know (M₀.subst ρ) (Val.isubst (diag μ) v₀) ∈ Δ := by
+    XItem.know (M₀.subst ρ) (v₀.subst μ) ∈ Δ := by
   refine xFrameList_subset ?_
   rw [h.frame]
   exact List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨_, mem_xFrameList_of_know hmem, rfl⟩, rfl⟩
 
 /-- The empty run. -/
-theorem XCutRun.rfl' (hwf : XSysWF Γ) : XCutRun R i Γ Γ Term.idSubst Term.idSubst k where
+theorem XCutRun.rfl' (hwf : XSysWF Γ) : XCutRun R Γ Γ Term.idSubst Term.idSubst k where
   frame := by rw [xSubstSo_id, xSubstFo_id]
   pars := fun _ _ => rfl
   parLev := fun _ => rfl
@@ -395,14 +395,14 @@ theorem XCutRun.rfl' (hwf : XSysWF Γ) : XCutRun R i Γ Γ Term.idSubst Term.idS
       exact Or.inr hp
   prec := fun M N _ h => by rwa [Term.subst_id, Term.subst_id]
   precS := fun _ h => by simpa using h
-  rep := fun h => by rwa [Term.subst_id, isubst_diag_id]
-  repNorm := fun h => by rwa [Term.subst_id, isubst_diag_id]
-  norm := fun u hu => by rwa [isubst_diag_id]
-  normPull := fun _ _ _ hnb => by rwa [isubst_diag_id] at hnb
+  rep := fun h => by rwa [Term.subst_id, Term.subst_id]
+  repNorm := fun h => by rwa [Term.subst_id, Term.subst_id]
+  norm := fun u hu => by rwa [Term.subst_id]
+  normPull := fun _ _ _ hnb => by rwa [Term.subst_id] at hnb
 
 /-- **A recipe legal at the source is legal, substituted, at the target.** -/
-theorem XCutRun.varFinset_subst_subset {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α}
-    (h : XCutRun R i Γ Δ ρ μ k) {τ : S.Srt} {M : Term S α τ}
+theorem XCutRun.varFinset_subst_subset {Γ Δ : XSystem S α} {ρ μ : Subst S α α}
+    (h : XCutRun R Γ Δ ρ μ k) {τ : S.Srt} {M : Term S α τ}
     (hM : ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ) :
     ↑(M.subst ρ).varFinset ⊆ xPars Δ ∪ xDed Δ := by
   intro r hr
@@ -417,14 +417,14 @@ theorem XCutRun.varFinset_subst_subset {Γ Δ : XSystem S α ι} {ρ μ : Subst 
 
 /-- **The number of parameters does not move**: parameters are frame items, and substitution keeps
 them parameters. -/
-theorem XCutRun.nPars_eq {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α}
-    (h : XCutRun R i Γ Δ ρ μ k) : nPars Δ = nPars Γ := by
+theorem XCutRun.nPars_eq {Γ Δ : XSystem S α} {ρ μ : Subst S α α}
+    (h : XCutRun R Γ Δ ρ μ k) : nPars Δ = nPars Γ := by
   rw [← nPars_xFrameList Δ, h.frame, nPars_substFo, nPars_substSo, nPars_xFrameList]
 
 /-- **`maxar` does not rise through the run** for a recipe legal at the source: a parameter's
 image is itself, of arity `0`, and a constraint variable's image has `maxar` within its arity. -/
-theorem XCutRun.maxar_le {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α} (hwfΔ : XSysWF Δ)
-    (h : XCutRun R i Γ Δ ρ μ k) {τ : S.Srt} {N : Term S α τ}
+theorem XCutRun.maxar_le {Γ Δ : XSystem S α} {ρ μ : Subst S α α} (hwfΔ : XSysWF Δ)
+    (h : XCutRun R Γ Δ ρ μ k) {τ : S.Srt} {N : Term S α τ}
     (hN : ↑N.varFinset ⊆ xPars Γ ∪ xDed Γ) : maxar Δ (N.subst ρ) ≤ maxar Γ N := by
   rw [maxar_subst]
   refine Finset.sup_le fun q hq => ?_
@@ -435,8 +435,8 @@ theorem XCutRun.maxar_le {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α} (hwf�
   · exact le_trans (h.record q hq').2.1 (dedLevel_le_maxar hq)
 
 /-- **And `maxpar` rises at most to the larger of `maxpar` and `maxar`.** -/
-theorem XCutRun.maxpar_le {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α}
-    (h : XCutRun R i Γ Δ ρ μ k) {τ : S.Srt} {N : Term S α τ}
+theorem XCutRun.maxpar_le {Γ Δ : XSystem S α} {ρ μ : Subst S α α}
+    (h : XCutRun R Γ Δ ρ μ k) {τ : S.Srt} {N : Term S α τ}
     (hN : ↑N.varFinset ⊆ xPars Γ ∪ xDed Γ) :
     maxpar Δ (N.subst ρ) ≤ max (maxpar Γ N) (maxar Γ N) := by
   rw [maxpar_subst]
@@ -449,8 +449,8 @@ theorem XCutRun.maxpar_le {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α}
 /-- **A recipe whose bounds at the source lie below a recipe's `maxpar` at the target is `⪯` it
 there**: its parameters stay within that `maxpar`, and its constraint variables keep arities
 below it. -/
-theorem XCutRun.xPrec_of_bounds {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α} (hwfΔ : XSysWF Δ)
-    (h : XCutRun R i Γ Δ ρ μ k) {τ τ' : S.Srt} {N : Term S α τ} {M : Term S α τ'}
+theorem XCutRun.xPrec_of_bounds {Γ Δ : XSystem S α} {ρ μ : Subst S α α} (hwfΔ : XSysWF Δ)
+    (h : XCutRun R Γ Δ ρ μ k) {τ τ' : S.Srt} {N : Term S α τ} {M : Term S α τ'}
     (hN : ↑N.varFinset ⊆ xPars Γ ∪ xDed Γ) (hpar : maxpar Γ N ≤ maxpar Δ M)
     (har : maxar Γ N < maxpar Δ M) : XPrec Δ (N.subst ρ) M := by
   refine ⟨le_trans (h.maxpar_le hN) (max_le hpar (le_of_lt har)), fun p hp => Or.inr ?_⟩
@@ -467,9 +467,9 @@ theorem XCutRun.xPrec_of_bounds {Γ Δ : XSystem S α ι} {ρ μ : Subst S α α
 
 /-- **Two runs compose**, the bounds on the record through `maxpar_subst`/`maxar_subst` and the
 legality of the first record's images in the middle system. -/
-theorem XCutRun.trans {Γ Γ' Δ : XSystem S α ι} {ρ₁ μ₁ ρ₂ μ₂ : Subst S α α} (hwfΔ : XSysWF Δ)
-    (h₁ : XCutRun R i Γ Γ' ρ₁ μ₁ k) (h₂ : XCutRun R i Γ' Δ ρ₂ μ₂ k) :
-    XCutRun R i Γ Δ (compSo ρ₁ ρ₂) (compSo μ₁ μ₂) k := by
+theorem XCutRun.trans {Γ Γ' Δ : XSystem S α} {ρ₁ μ₁ ρ₂ μ₂ : Subst S α α} (hwfΔ : XSysWF Δ)
+    (h₁ : XCutRun R Γ Γ' ρ₁ μ₁ k) (h₂ : XCutRun R Γ' Δ ρ₂ μ₂ k) :
+    XCutRun R Γ Δ (compSo ρ₁ ρ₂) (compSo μ₁ μ₂) k := by
   have hleg : ∀ {τ : S.Srt} (M : Term S α τ), ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ →
       ↑(M.subst ρ₁).varFinset ⊆ xPars Γ' ∪ xDed Γ' := fun M hM => h₁.varFinset_subst_subset hM
   refine ⟨?_, fun p hp => ?_, fun p => (h₂.parLev p).trans (h₁.parLev p), fun p hp => ?_,
@@ -508,13 +508,13 @@ theorem XCutRun.trans {Γ Γ' Δ : XSystem S α ι} {ρ₁ μ₁ ρ₂ μ₂ : S
     exact h₂.prec _ _ (hleg M hM) (h₁.prec M N hM h)
   · have h' := h₂.precS (hleg _ hM) (h₁.precS hM h)
     simpa only [Term.subst_compSo] using h'
-  · rw [Term.subst_compSo, isubst_diag_compSo]
+  · rw [Term.subst_compSo, Term.subst_compSo]
     exact h₂.rep (h₁.rep h)
-  · rw [Term.subst_compSo, isubst_diag_compSo]
+  · rw [Term.subst_compSo, Term.subst_compSo]
     exact h₂.repNorm (h₁.repNorm h)
-  · rw [isubst_diag_compSo]
+  · rw [Term.subst_compSo]
     exact h₂.norm _ (h₁.norm u hu)
-  · rw [isubst_diag_compSo] at hnb
+  · rw [Term.subst_compSo] at hnb
     exact h₁.normPull M₀ v₀ hmem (h₂.normPull _ _ (h₁.know_mem hmem) hnb)
 
 end CutRun
@@ -523,8 +523,7 @@ end CutRun
 
 section CutStep
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι] {R : Rules S α} {i : ι}
-  {k : ℕ}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {k : ℕ}
 
 /-- **One pre-resolution step gives the bundle**, when the first component has not moved: the frame
 equation, the record and the levels are the step's (`exists_xPrecOf_xVnps_of_step`), the order is
@@ -532,17 +531,17 @@ transported by `xPrec_subst`/`xPrecS_subst`, the replay is `xDed_cut_of_resolveD
 pullback is `xFrameList_of_xStep`'s read at the step's own unifier through
 `isubst_eq_of_frame_eq`; the cut item is substituted at its index, and the excused recipe stays
 `⪰` everything unresolved (`xAwayOk_of_record`). -/
-theorem exists_cutStep (i : ι) {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
-    (hok : XNpsOk Γ) (hstep : XStep Γ (some Δ)) (heq : xNarr R Δ i = xNarr R Γ i)
-    {τ₀ : S.Srt} {M₀ : Term S α τ₀} {u₀ : Val S α ι τ₀}
+theorem exists_cutStep {Γ Δ : XSystem S α} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hok : XNpsOk Γ) (hstep : XStep Γ (some Δ)) (heq : xNarr R Δ = xNarr R Γ)
+    {τ₀ : S.Srt} {M₀ : Term S α τ₀} {u₀ : Term S α τ₀}
     (hk : (xFrameList Γ)[k]? = some (XItem.know M₀ u₀)) (haway : XAwayOk Γ (some ⟨τ₀, M₀⟩)) :
-    ∃ ρ μ : Subst S α α, XCutRun R i Γ Δ ρ μ k ∧
-      (xFrameList Δ)[k]? = some (XItem.know (M₀.subst ρ) (Val.isubst (diag μ) u₀)) ∧
+    ∃ ρ μ : Subst S α α, XCutRun R Γ Δ ρ μ k ∧
+      (xFrameList Δ)[k]? = some (XItem.know (M₀.subst ρ) (u₀.subst μ)) ∧
       XAwayOk Δ (some ⟨τ₀, M₀.subst ρ⟩) := by
   have hwf' := xSysWF_of_step hwf hstep
   obtain ⟨ρ, μ, hlev, hrec, -, -, hprec, -, -, hdata⟩ :=
     exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
-  obtain ⟨ρ₂, ν₂, hfr₂, hpull₂⟩ := xFrameList_of_xStep (R := R) i hstep heq
+  obtain ⟨ρ₂, ν₂, hfr₂, hpull₂⟩ := xFrameList_of_xStep (R := R) hstep heq
   obtain ⟨hframe, τᵣ, X, v, hXv, hfix, hded, hnorm, hleg, -⟩ := id hdata
   refine ⟨ρ, μ, ⟨hframe, hrec.1, hlev.1, fun p hp => ⟨(hrec.2 p hp).1, (hrec.2 p hp).2, ?_⟩,
     fun M N hM h => xPrec_subst hwf' hlev hrec hM h, fun hM h => xPrecS_subst hwf' hlev hrec hM h,
@@ -572,34 +571,33 @@ theorem exists_cutStep (i : ι) {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (hst
 the bundles compose (`XCutRun.trans`), and the narr equality at each step is read off the
 monotonicity of the pre-resolution rules and `Discard` along the run (`xTermPreStep_of_prioStar`),
 as `xFrameList_of_preStar` does. -/
-theorem exists_cutRun (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
+theorem exists_cutRun (hR : R.Finite) {Γ Δ : XSystem S α}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ) (hrun : XPreStar Γ Δ)
-    (heq : xNarr R Δ i = xNarr R Γ i) {τ₀ : S.Srt} {M₀ : Term S α τ₀} {u₀ : Val S α ι τ₀}
+    (heq : xNarr R Δ = xNarr R Γ) {τ₀ : S.Srt} {M₀ : Term S α τ₀} {u₀ : Term S α τ₀}
     (hk : (xFrameList Γ)[k]? = some (XItem.know M₀ u₀)) (haway : XAwayOk Γ (some ⟨τ₀, M₀⟩)) :
-    ∃ ρ μ : Subst S α α, XCutRun R i Γ Δ ρ μ k ∧
-      (xFrameList Δ)[k]? = some (XItem.know (M₀.subst ρ) (Val.isubst (diag μ) u₀)) ∧
+    ∃ ρ μ : Subst S α α, XCutRun R Γ Δ ρ μ k ∧
+      (xFrameList Δ)[k]? = some (XItem.know (M₀.subst ρ) (u₀.subst μ)) ∧
       XAwayOk Δ (some ⟨τ₀, M₀.subst ρ⟩) := by
-  have : Finite ι := Finite.of_subsingleton
   revert heq
   induction hrun with
   | refl =>
     exact fun _ => ⟨Term.idSubst, Term.idSubst, XCutRun.rfl' hwf,
-      by rwa [Term.subst_id, isubst_diag_id], by rwa [Term.subst_id]⟩
+      by rwa [Term.subst_id, Term.subst_id], by rwa [Term.subst_id]⟩
   | @tail Θ Λ hrun hstep ih =>
     intro heq
     have hwfΘ := xSysWF_of_prioStar hwf hrun.toPrioStar
     have hstratΘ := xStrat_of_prioStar hwf hstrat hrun.toPrioStar
-    have h1 : xNarr R Θ i ≤ xNarr R Γ i :=
-      (xTermPreStep_of_prioStar i hR hwf hstrat hok hrun.toPrioStar).pre.narr
-    have h2 : xNarr R Λ i ≤ xNarr R Θ i :=
-      (xTermPreStep_of_prioStep i hR hwfΘ hstratΘ (xNpsOk_of_prioStar hok hrun.toPrioStar)
+    have h1 : xNarr R Θ ≤ xNarr R Γ :=
+      (xTermPreStep_of_prioStar hR hwf hstrat hok hrun.toPrioStar).pre.narr
+    have h2 : xNarr R Λ ≤ xNarr R Θ :=
+      (xTermPreStep_of_prioStep hR hwfΘ hstratΘ (xNpsOk_of_prioStar hok hrun.toPrioStar)
         (.pre hstep)).pre.narr
     obtain ⟨ρ₀, μ₀, hcut₀, hk₀, haway₀⟩ := ih (by omega)
     obtain ⟨ρ₁, μ₁, hcut₁, hk₁, haway₁⟩ :=
-      exists_cutStep (R := R) i hwfΘ hstratΘ (xNpsOk_of_prioStar hok hrun.toPrioStar) hstep
+      exists_cutStep (R := R) hwfΘ hstratΘ (xNpsOk_of_prioStar hok hrun.toPrioStar) hstep
         (by omega) hk₀ haway₀
     refine ⟨compSo ρ₀ ρ₁, compSo μ₀ μ₁, hcut₀.trans (xSysWF_of_step hwfΘ hstep) hcut₁, ?_, ?_⟩
-    · rw [hk₁, Term.subst_compSo, isubst_diag_compSo]
+    · rw [hk₁, Term.subst_compSo, Term.subst_compSo]
     · rw [Term.subst_compSo]
       exact haway₁
 

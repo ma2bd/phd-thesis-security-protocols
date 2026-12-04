@@ -87,13 +87,14 @@ theorem not_sol_of_solTest_false {E : List (Rule sig var)}
 theorem exists_fail_of_holdsTest_false {E : List (Rule sig var)}
     {hsub : SubtermProperty (RuleList.toRules E)} (hconf : Confluent (RuleList.toRules E))
     {Γ' : CSystem sig var Unit} {W : ∀ τ : sig.Srt, var τ → var τ} {σ : Subst sig var var}
-    {Λ : XSystem sig var Unit} (h : holdsTest E hsub Γ' W σ Λ = false) :
+    {Λ : XSystem sig var} (h : holdsTest E hsub Γ' W σ Λ = false) :
     ∃ (Zs : List (Sigma var)) (M N : Term sig var ()), XItem.eqn Zs M N ∈ Λ ∧
-      ¬ Val.Eqv (RuleList.toRules E) (dsubst (fo (csRead W Γ' σ) Γ') (M.subst σ))
-        (dsubst (fo (csRead W Γ' σ) Γ') (N.subst σ)) := by
+      ¬ Conv (RuleList.toRules E)
+        ((M.subst σ).subst fun ν y => fo (csRead W Γ' σ) Γ' ν y ())
+        ((N.subst σ).subst fun ν y => fo (csRead W Γ' σ) Γ' ν y ()) := by
   obtain ⟨q, hq, hf⟩ := exists_eq_false_of_all_eq_false h
   obtain ⟨Zs, M, N⟩ := q
-  exact ⟨Zs, M, N, mem_eqnPairs hq, fun hc => (convDec_eq_false hconf).mp hf (hc ())⟩
+  exact ⟨Zs, M, N, mem_eqnPairs hq, (convDec_eq_false hconf).mp hf⟩
 
 /-! ## Satisfaction and the strip, back
 
@@ -104,10 +105,10 @@ satisfying assignment of the tested system satisfies the strip it starts with.
 
 section Back
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
-  {E R : Rules S α} {weak : Bool} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
+  {E R : Rules S α} {weak : Bool} {rc : Subst S α α} {lv : Subst S α α}
 
-theorem xItemOk_of_xCore {Γ pre : XSystem S α ι} {it : XItem S α ι}
+theorem xItemOk_of_xCore {Γ pre : XSystem S α} {it : XItem S α}
     (h : XItemOk E R weak rc lv (xCore Γ) (xCore pre) it) : XItemOk E R weak rc lv Γ pre it := by
   cases it with
   | ded X t =>
@@ -117,8 +118,8 @@ theorem xItemOk_of_xCore {Γ pre : XSystem S α ι} {it : XItem S α ι}
     exact h2
   | _ => exact h
 
-theorem xRunsFrom_of_xCore {Γ : XSystem S α ι} :
-    ∀ {pre rest : XSystem S α ι},
+theorem xRunsFrom_of_xCore {Γ : XSystem S α} :
+    ∀ {pre rest : XSystem S α},
       XRunsFrom E R weak rc lv (xCore Γ) (xCore pre) (xCore rest) →
         XRunsFrom E R weak rc lv Γ pre rest
   | _, [], _ => trivial
@@ -136,7 +137,7 @@ theorem xRunsFrom_of_xCore {Γ : XSystem S α ι} :
       exact hrest
 
 /-- **An assignment satisfying the strip satisfies the leaf.** -/
-theorem xSatBy_of_xCore {Γ : XSystem S α ι} (h : XSatBy E R weak rc lv (xCore Γ)) :
+theorem xSatBy_of_xCore {Γ : XSystem S α} (h : XSatBy E R weak rc lv (xCore Γ)) :
     XSatBy E R weak rc lv Γ :=
   xRunsFrom_of_xCore (pre := []) h
 
@@ -144,10 +145,10 @@ end Back
 
 section Back₀
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- Equations contribute no fact. -/
-theorem xFacts_eqns {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Q : XSystem S α ι}
+theorem xFacts_eqns {rc : Subst S α α} {lv : Subst S α α} {Q : XSystem S α}
     (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xFacts rc lv Q = ∅ := by
   refine Set.eq_empty_iff_forall_notMem.mpr fun F hF => ?_
   obtain ⟨e, he, hf⟩ := List.mem_map.mp hF
@@ -155,7 +156,7 @@ theorem xFacts_eqns {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S �
   cases hf
 
 /-- Nor resolve a first-order variable. -/
-theorem not_mem_xSolvedFo_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) (q : Sigma α) :
+theorem not_mem_xSolvedFo_eqns {Q : XSystem S α} (hQ : ∀ e ∈ Q, XItem.IsEqn e) (q : Sigma α) :
     q ∉ xSolvedFo Q := fun hq => by
   obtain ⟨e, he, hf⟩ := List.mem_map.mp hq
   obtain ⟨Zs, τ, A, B, rfl⟩ := (hQ e he).exists
@@ -164,14 +165,14 @@ theorem not_mem_xSolvedFo_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.Is
 variable [DecidableEq (Sigma α)]
 
 /-- **The values invariant survives the strip** -/
-theorem xValsOk_xCore {Γ : XSystem S α ι} (h : XValsOk Γ) : XValsOk (xCore Γ) := by
+theorem xValsOk_xCore {Γ : XSystem S α} (h : XValsOk Γ) : XValsOk (xCore Γ) := by
   intro it hit p hp hc
   exact h it (mem_xCore.mp hit).1 p hp (mem_map_xCore (fun e he => by
     obtain ⟨_, _, _, _, rfl⟩ := he.exists
     rfl) |>.mp hc)
 
 /-- **and equations appended.** -/
-theorem xValsOk_append_eqns {Λ Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e)
+theorem xValsOk_append_eqns {Λ Q : XSystem S α} (hQ : ∀ e ∈ Q, XItem.IsEqn e)
     (h : XValsOk Λ) : XValsOk (Λ ++ Q) := by
   intro it hit p hp hc
   have hc' : p ∈ xSolvedFo Λ := by
@@ -185,9 +186,9 @@ theorem xValsOk_append_eqns {Λ Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.Is
     exact hp
 
 /-- The facts read the recipes of the rules only. -/
-theorem xFacts_congr_know {rc rc' : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {Γ : XSystem S α ι}
-    (h : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ →
+theorem xFacts_congr_know {rc rc' : Subst S α α} {lv : Subst S α α}
+    {Γ : XSystem S α}
+    (h : ∀ (τ : S.Srt) (M : Term S α τ) (t : Term S α τ), XItem.know M t ∈ Γ →
       ∀ p ∈ M.varFinset, rc' p.1 p.2 = rc p.1 p.2) :
     xFacts rc' lv Γ = xFacts rc lv Γ := by
   have hitem : ∀ it ∈ Γ, XItem.fact rc' lv it = XItem.fact rc lv it := by
@@ -210,11 +211,11 @@ end Back₀
 
 section Back₁
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
-  {E R : Rules S α} {weak : Bool} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
+  {E R : Rules S α} {weak : Bool} {rc : Subst S α α} {lv : Subst S α α}
 
 /-- **An assignment satisfying a system with equations appended satisfies the system.** -/
-theorem xSatBy_of_append_eqns {Λ Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e)
+theorem xSatBy_of_append_eqns {Λ Q : XSystem S α} (hQ : ∀ e ∈ Q, XItem.IsEqn e)
     (h : XSatBy E R weak rc lv (Λ ++ Q)) : XSatBy E R weak rc lv Λ := by
   have h1 := ((XRunsFrom_append _ _ _ _).mp h).1
   exact xRunsFrom_congr_facts (by rw [xFacts_append, xFacts_eqns hQ, Set.union_empty]) _ _ h1
@@ -233,12 +234,12 @@ or rule.
 
 section Patch
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
-  {E R : Rules S α} {weak : Bool} {rc rc' : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
+  {E R : Rules S α} {weak : Bool} {rc rc' : Subst S α α} {lv : Subst S α α}
 
 /-- **A rule's or a record's recipe mentions no binder** of a well-formed system. -/
-theorem not_mem_binders_of_recipeOpen {Γ : XSystem S α ι} (hwf : XSysWF Γ)
-    {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+theorem not_mem_binders_of_recipeOpen {Γ : XSystem S α} (hwf : XSysWF Γ)
+    {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt}
     {M : Term S α τ} (hdec : Γ = Γ₁ ++ Γ₂) (hM : XRecipeOpen Γ₁ M) {p : Sigma α}
     (hp : p ∈ M.varFinset) : p ∉ Zs := by
   intro hpZ
@@ -246,9 +247,9 @@ theorem not_mem_binders_of_recipeOpen {Γ : XSystem S α ι} (hwf : XSysWF Γ)
   · exact not_mem_xPars_of_binder hwf hZs hpZ (by rw [hdec, xPars_append]; exact Or.inl h)
   · exact not_mem_xDed_of_binder hwf hZs hpZ (by rw [hdec, xDed_append]; exact Or.inl h)
 
-theorem xItemOk_patch {Γ pre : XSystem S α ι} (hwf : XSysWF Γ) {Zs : List (Sigma α)}
+theorem xItemOk_patch {Γ pre : XSystem S α} (hwf : XSysWF Γ) {Zs : List (Sigma α)}
     (hZs : Zs ∈ xBinders Γ) (hagree : ∀ p : Sigma α, p ∉ Zs → rc' p.1 p.2 = rc p.1 p.2)
-    {it : XItem S α ι} (hit : it ∈ Γ) (hok : XItemOk E R weak rc lv Γ pre it) :
+    {it : XItem S α} (hit : it ∈ Γ) (hok : XItemOk E R weak rc lv Γ pre it) :
     XItemOk E R weak rc' lv Γ pre it := by
   have hfacts : xFacts rc' lv Γ = xFacts rc lv Γ := xFacts_congr_know fun τ M t hkn p hp => by
     obtain ⟨Γ₁, Γ₂, hdec⟩ := List.append_of_mem hkn
@@ -278,10 +279,10 @@ theorem xItemOk_patch {Γ pre : XSystem S α ι} (hwf : XSysWF Γ) {Zs : List (S
   | solFo x t => exact hok
 
 /-- **An assignment patched at an equation's binders still satisfies the system.** -/
-theorem xSatBy_patch {Γ : XSystem S α ι} (hwf : XSysWF Γ) {Zs : List (Sigma α)}
+theorem xSatBy_patch {Γ : XSystem S α} (hwf : XSysWF Γ) {Zs : List (Sigma α)}
     (hZs : Zs ∈ xBinders Γ) (hagree : ∀ p : Sigma α, p ∉ Zs → rc' p.1 p.2 = rc p.1 p.2)
     (hsat : XSatBy E R weak rc lv Γ) : XSatBy E R weak rc' lv Γ := by
-  have key : ∀ (Δ pre : XSystem S α ι), (∀ it ∈ Δ, it ∈ Γ) →
+  have key : ∀ (Δ pre : XSystem S α), (∀ it ∈ Δ, it ∈ Γ) →
       XRunsFrom E R weak rc lv Γ pre Δ → XRunsFrom E R weak rc' lv Γ pre Δ := by
     intro Δ
     induction Δ with
@@ -299,7 +300,7 @@ end Patch
 section Canonical
 
 variable {R₀ : List (Rule sig var)} {hsubR : SubtermProperty (RuleList.toRules R₀)}
-  {Γ₀ Γ₂ : CSystem sig var Unit} {Λ P : XSystem sig var Unit}
+  {Γ₀ Γ₂ : CSystem sig var Unit} {Λ P : XSystem sig var}
 
 /-- The chapter's hypothesis on the rules, read at the closure. -/
 theorem hRfree_renClosureInj
@@ -355,15 +356,15 @@ values being the leaf's (`xValOccursOp_leafSys`) and the leaf's the input's or t
 theorem occurs_canonSol_leaf [Fresh sig var] {f : sig.Op}
     (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] (Λ, P))
     (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true)
-    (hf : ∃ (τ : sig.Srt) (y : var τ) (i : Unit),
+    (hf : ∃ (τ : sig.Srt) (y : var τ),
       Occurs f ((canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
-        (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 τ y i)) :
+        (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 τ y)) :
     xValOccursOp f (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨
       (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
       (Kinds.Pub f ∧ sig.arity f = 0) := by
   have hPeqn : ∀ e ∈ P, XItem.IsEqn e := fun e he => ((hgood.2 e he).1).isEqn
   rw [canonSol] at hf
-  rcases occurs_canonFrom_lv hf with ⟨υ, y, j, h'⟩ | h'
+  rcases occurs_canonFrom_lv hf with ⟨υ, y, h'⟩ | h'
   · obtain rfl := eq_c_of_occurs_lv₀ _ h'
     exact Or.inr (Or.inr ⟨FreshConsts.pub _ υ y, FreshConsts.arity _ υ y⟩)
   · rcases xOpsFrom_of_derivation hgood.1.toGood.1.toTransStar
@@ -384,7 +385,7 @@ theorem ncard_xLvSt_canonSol_le [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
     (hk : kindsTest (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = true)
     {V : Set (Sigma var)} (hV : V.Finite) :
     (xLvSt (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
-        (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 V default).ncard
+        (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 V).ncard
       ≤ resumeBound (2 * cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀))
           (xStRules (RuleList.toRules R₀)).ncard + V.ncard := by
   have hder := hgood.1.toGood.1
@@ -397,14 +398,14 @@ theorem ncard_xLvSt_canonSol_le [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
     xValsOk_append_eqns (fun _ he => isEqn_of_mem_leafSys_eqns hPeqn he) (xValsOk_xCore hvalsΛ)
   have hsol := ncard_xLvSt_canonFrom_le (xSigmaOk_of_vals hwfΛf hvalsΛf)
     (freshConstsOf (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
-      (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))) (default : Unit) hV
+      (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))) hV
   rw [canonSol]
   refine le_trans hsol (Nat.add_le_add_right (le_trans ?_
     (ncard_xStSys_le_poly_of_leafGood R₀ Γ₀ Γ₂ hwf hgood)) _)
   exact Set.ncard_le_ncard
-    (fun q hq => xStSol_subset_xStSys Λ default
+    (fun q hq => xStSol_subset_xStSys Λ
       (Set.biUnion_subset_biUnion_left (xSolVals_leafSys_subset hPeqn) hq))
-    (xStSys_finite Λ default)
+    (xStSys_finite Λ)
 
 /-- **It is a weak solution of the first system**, read at that system's own names:
 `prop:correction` carries it back along the derivation (`XReach.sound`) and the encoding's
@@ -454,13 +455,13 @@ theorem sol_csRead_canonSol (hwf : sysWFTest Γ₀ = true) (hconf : Confluent (R
         (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1) ∧
     ∀ p ∈ csDed (withTestCS (inclN Γ₀ Γ₂) Γ₀),
-      Val.Eqv (RuleList.toRules R₀)
+      Conv (RuleList.toRules R₀)
         ((canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).2 p.1 p.2)
         (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
             (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₀) p.1 p.2) := by
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀) p.1 p.2 ()) := by
   have hsatS := xSatBy_csRead_canonSol hwf hconf hRfree hder htest hPok hk
   generalize (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
     (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1 = σ₀ at hsatS ⊢
@@ -477,13 +478,13 @@ end Canonical
 section Refutation
 
 /-- The test publishes no parameter. -/
-theorem csPars_sTest {S : Signature} {α : S.Srt → Type} {ι : Type} {τ : S.Srt} (x y : α τ) :
-    csPars (sTest x y : CSystem S α ι) = ∅ := by
+theorem csPars_sTest {S : Signature} {α : S.Srt → Type} {τ : S.Srt} (x y : α τ) :
+    csPars (sTest x y : CSystem S α Unit) = ∅ := by
   ext p
   simp [sTest, csPars, Item.par]
 
 variable {R₀ : List (Rule sig var)} {hsubR : SubtermProperty (RuleList.toRules R₀)}
-  {Γ₀ Γ₂ : CSystem sig var Unit} {Λ P : XSystem sig var Unit}
+  {Γ₀ Γ₂ : CSystem sig var Unit} {Λ P : XSystem sig var}
 
 /-- **The solution test failing refutes the inclusion**: the canonical solution, read at the first
 system, solves it and not the second. -/
@@ -531,24 +532,24 @@ theorem exists_sep_of_holdsOwn_false (hwf : sysWFTest Γ₀ = true)
       (leafOwn Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = false) :
     ∃ A B : Term sig var (),
       Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧
-      Val.Eqv (RuleList.toRules R₀)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
+      Conv (RuleList.toRules R₀)
+        (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ())
+        (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₀)) B) ∧
-      ¬ Val.Eqv (RuleList.toRules R₀)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ()) ∧
+      ¬ Conv (RuleList.toRules R₀)
+        (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₂)) A)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ())
+        (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B) := by
+          (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ()) := by
   -- the frames and the shape
   have hn₀ : maxVar Γ₀ ≤ inclN Γ₀ Γ₂ := le_max_left _ _
   have hn₂ : maxVar Γ₂ ≤ inclN Γ₀ Γ₂ := le_max_right _ _
@@ -699,14 +700,16 @@ theorem exists_sep_of_holdsOwn_false (hwf : sysWFTest Γ₀ = true)
   rw [hsubst₁ M fun q hq hqZ => hfix q ⟨Or.inl (Finset.mem_coe.mpr hq), hqZ⟩,
     hsubst₁ N fun q hq hqZ => hfix q ⟨Or.inr (Finset.mem_coe.mpr hq), hqZ⟩] at hval
   have hbridge : ∀ T : Term sig var (), Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) T →
-      Val.Eqv (RuleList.toRules R₀) (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv₀ T)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) σ₀)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₀)) T) := fun T hT => by
+      Conv (RuleList.toRules R₀) (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv₀ T)
+        (T.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) σ₀)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ()) := fun T hT => by
     have h := eqv_xEval_dsubst hwfS (List.append_nil _).symm heqvS hT
     rw [xEval, encodedTest, xFrame_ofCSystemW]
     rw [xEval] at h
     exact h
-  have hvalS := ((hbridge _ hrecA).symm.trans hval).trans (hbridge _ hrecB)
+  have hvalS := Relation.EqvGen.trans _ _ _
+    (Relation.EqvGen.trans _ _ _ (Relation.EqvGen.symm _ _ (hbridge _ hrecA)) hval)
+    (hbridge _ hrecB)
   exact ⟨_, _, hrecA, hrecB, hvalS, hne⟩
 
 /-- **One of the leaf's own equations failing refutes the inclusion**: the test pair is re-pointed
@@ -794,13 +797,15 @@ theorem exists_sol_not_sol_of_holdsOwn_false (hwf : sysWFTest Γ₀ = true)
       exact ⟨hrecB.1, fun p hp => hvarsB p (Finset.mem_coe.mp hp)⟩
     · rw [hθ'x, hθ'y, ← fo_congr (hagree' Γ₀ hx₀ hy₀)]
       intro i
-      rw [← dsubst_fo_prefix_vars hwfS (fun p hp => Or.inl (hvarsA p hp)) i,
-        ← dsubst_fo_prefix_vars hwfS (fun p hp => Or.inl (hvarsB p hp)) i]
-      exact hvalS i
+      cases i
+      change Conv _ (A.subst fun ν y => fo _ Γ₀ ν y ()) (B.subst fun ν y => fo _ Γ₀ ν y ())
+      rw [← subst_fo_prefix_vars hwfS fun p hp => Or.inl (hvarsA p hp),
+        ← subst_fo_prefix_vars hwfS fun p hp => Or.inl (hvarsB p hp)]
+      exact hvalS
   · intro hs
-    have h4 := ((Sol_append_sTest hxy hx₂).mp hs).2.2.2
+    have h4 := ((Sol_append_sTest hxy hx₂).mp hs).2.2.2 ()
     rw [hθ'x, hθ'y] at h4
-    refine hne fun i => ?_
+    refine hne ?_
     have hfo : fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂ =
         fo θ' Γ₂ := fo_congr fun υ z hz => by
       have hzΓ' : (⟨υ, z⟩ : Sigma var) ∈ csDed (withTestCS (inclN Γ₀ Γ₂) Γ₂) := by
@@ -808,20 +813,18 @@ theorem exists_sol_not_sol_of_holdsOwn_false (hwf : sysWFTest Γ₀ = true)
         exact Or.inl hz
       rw [csRead_of_not_mem (hwfΓ'.csDed_not_csPars _ hzΓ'), ← hagree' Γ₂ hx₂ hy₂ υ z hz,
         csRead_of_not_mem (hwfS.csDed_not_csPars _ (by rwa [hded']))]
-    have hA'' : ∀ j : Unit, dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
-        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂))
-          (A) j =
-        dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂)
-          (A) j :=
-      dsubst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsA p hp)
-    have hB'' : ∀ j : Unit, dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
-        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂))
-          (B) j =
-        dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂)
-          (B) j :=
-      dsubst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsB p hp)
-    rw [hA'' i, hB'' i, hfo]
-    exact h4 i
+    have hA'' : (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ()) =
+        (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂ ν y ()) :=
+      subst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsA p hp)
+    have hB'' : (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ()) =
+        (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂ ν y ()) :=
+      subst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsB p hp)
+    rw [hA'', hB'', hfo]
+    exact h4
 
 
 /-- **At the tool's supply, a minted name lies above every variable of the encoded system**: the
@@ -864,24 +867,24 @@ theorem exists_sep_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest Γ₀ = t
       (leafPend Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) = false) :
     ∃ A B : Term sig var (),
       Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧
-      Val.Eqv (RuleList.toRules R₀)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
+      Conv (RuleList.toRules R₀)
+        (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ())
+        (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₀)) B) ∧
-      ¬ Val.Eqv (RuleList.toRules R₀)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ()) ∧
+      ¬ Conv (RuleList.toRules R₀)
+        (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₂)) A)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ())
+        (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂)
           (canonSol (leafSys Λ P (withTestCS (inclN Γ₀ Γ₂) Γ₂)) R₀ hk
           (xOpFinset (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₂)))).1)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B) := by
+          (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ()) := by
   -- the frames and the shape
   have hn₀ : maxVar Γ₀ ≤ inclN Γ₀ Γ₂ := le_max_left _ _
   have hn₂ : maxVar Γ₂ ≤ inclN Γ₀ Γ₂ := le_max_right _ _
@@ -1085,20 +1088,22 @@ theorem exists_sep_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest Γ₀ = t
       xFrame (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv₀ :=
     xFrame_congr_lv fun υ w t hkn => isubst_congr_of_vars fun q hq =>
       hlvRoot q (mem_xVars_of_mem_xValVars (Set.mem_biUnion hkn (by rw [XItem.valVars]; exact hq)))
-  change Val.Eqv (RuleList.toRules R₀) (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv' _)
+  change Conv (RuleList.toRules R₀) (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv' _)
     (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv' _) at hval
   rw [xEval, xEval, hframe] at hval
-  change Val.Eqv (RuleList.toRules R₀) (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv₀ _)
+  change Conv (RuleList.toRules R₀) (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv₀ _)
     (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv₀ _) at hval
   have hbridge : ∀ T : Term sig var (), Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) T →
-      Val.Eqv (RuleList.toRules R₀) (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv₀ T)
-        (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) σ₀)
-          (withTestCS (inclN Γ₀ Γ₂) Γ₀)) T) := fun T hT => by
+      Conv (RuleList.toRules R₀) (xEval (encodedTest (inclN Γ₀ Γ₂) Γ₀) lv₀ T)
+        (T.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) σ₀)
+          (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ()) := fun T hT => by
     have h := eqv_xEval_dsubst hwfS (List.append_nil _).symm heqvS hT
     rw [xEval, encodedTest, xFrame_ofCSystemW]
     rw [xEval] at h
     exact h
-  have hvalS := ((hbridge _ hrecA).symm.trans hval).trans (hbridge _ hrecB)
+  have hvalS := Relation.EqvGen.trans _ _ _
+    (Relation.EqvGen.trans _ _ _ (Relation.EqvGen.symm _ _ (hbridge _ hrecA)) hval)
+    (hbridge _ hrecB)
   exact ⟨_, _, hrecA, hrecB, hvalS, hne⟩
 
 /-- **One of the pending equations failing refutes the inclusion**: the equation is an equation of
@@ -1190,13 +1195,15 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
       exact ⟨hrecB.1, fun p hp => hvarsB p (Finset.mem_coe.mp hp)⟩
     · rw [hθ'x, hθ'y, ← fo_congr (hagree' Γ₀ hx₀ hy₀)]
       intro i
-      rw [← dsubst_fo_prefix_vars hwfS (fun p hp => Or.inl (hvarsA p hp)) i,
-        ← dsubst_fo_prefix_vars hwfS (fun p hp => Or.inl (hvarsB p hp)) i]
-      exact hvalS i
+      cases i
+      change Conv _ (A.subst fun ν y => fo _ Γ₀ ν y ()) (B.subst fun ν y => fo _ Γ₀ ν y ())
+      rw [← subst_fo_prefix_vars hwfS fun p hp => Or.inl (hvarsA p hp),
+        ← subst_fo_prefix_vars hwfS fun p hp => Or.inl (hvarsB p hp)]
+      exact hvalS
   · intro hs
-    have h4 := ((Sol_append_sTest hxy hx₂).mp hs).2.2.2
+    have h4 := ((Sol_append_sTest hxy hx₂).mp hs).2.2.2 ()
     rw [hθ'x, hθ'y] at h4
-    refine hne fun i => ?_
+    refine hne ?_
     have hfo : fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂ =
         fo θ' Γ₂ := fo_congr fun υ z hz => by
       have hzΓ' : (⟨υ, z⟩ : Sigma var) ∈ csDed (withTestCS (inclN Γ₀ Γ₂) Γ₂) := by
@@ -1204,20 +1211,18 @@ theorem exists_sol_not_sol_of_holdsPend_false [Fresh sig var] (hwf : sysWFTest �
         exact Or.inl hz
       rw [csRead_of_not_mem (hwfΓ'.csDed_not_csPars _ hzΓ'), ← hagree' Γ₂ hx₂ hy₂ υ z hz,
         csRead_of_not_mem (hwfS.csDed_not_csPars _ (by rwa [hded']))]
-    have hA'' : ∀ j : Unit, dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
-        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂))
-          (A) j =
-        dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂)
-          (A) j :=
-      dsubst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsA p hp)
-    have hB'' : ∀ j : Unit, dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
-        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂))
-          (B) j =
-        dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂)
-          (B) j :=
-      dsubst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsB p hp)
-    rw [hA'' i, hB'' i, hfo]
-    exact h4 i
+    have hA'' : (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ()) =
+        (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂ ν y ()) :=
+      subst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsA p hp)
+    have hB'' : (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ()) =
+        (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+        (withTestCS (inclN Γ₀ Γ₂) Γ₂) σ₀) Γ₂ ν y ()) :=
+      subst_fo_prefix_vars hwfΓ' fun p hp => Or.inl (by rw [← hpars₀₂]; exact hvarsB p hp)
+    rw [hA'', hB'', hfo]
+    exact h4
 
 /-- **A negative answer of the leaf test refutes the inclusion.** -/
 theorem exists_sol_not_sol_of_leafIncl_false [Fresh sig var] (hwf : sysWFTest Γ₀ = true)
@@ -1248,7 +1253,7 @@ theorem exists_sol_not_sol_of_leafGood [Fresh sig var] (hwf : sysWFTest Γ₀ = 
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true)
     (hmint : ∀ p : Sigma var, Minted p → p ∉ xVars (encodedTest (inclN Γ₀ Γ₂) Γ₀))
-    {x : XSystem sig var Unit × XSystem sig var Unit}
+    {x : XSystem sig var × XSystem sig var}
     (hgood : LeafGood R₀ R₀ hsubR (encodedTest (inclN Γ₀ Γ₂) Γ₀) [] x)
     (hx : leafIncl R₀ hsubR (withTestCS (inclN Γ₀ Γ₂) Γ₂) (testW (inclN Γ₀ Γ₂) Γ₀) x.1 x.2
       = false) :
@@ -1306,15 +1311,15 @@ theorem exists_small_sol_alternative_of_includeTest {R₀ : List (Rule sig var)}
     (hconf : Confluent (RuleList.toRules R₀))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules R₀) f)
     (hshape : shapeTest Γ₀ Γ₂ = true) (h : includeTest R₀ Γ₀ Γ₂ hwf hsub = false) :
-    ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+    ∃ (rc : Subst sig var var) (lv : Subst sig var var),
       XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true
           (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) lv
           (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∧
       (∀ V : Set (Sigma var), V.Finite →
-        (xLvSt lv V default).ncard
+        (xLvSt lv V).ncard
           ≤ resumeBound (2 * cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀))
               (xStRules (RuleList.toRules R₀)).ncard + V.ncard) ∧
-      (∀ f : sig.Op, (∃ (τ : sig.Srt) (y : var τ) (i : Unit), Occurs f (lv τ y i)) →
+      (∀ f : sig.Op, (∃ (τ : sig.Srt) (y : var τ), Occurs f (lv τ y)) →
         xValOccursOp f (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨
         (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ sig.arity f = 0)) ∧
@@ -1322,16 +1327,16 @@ theorem exists_small_sol_alternative_of_includeTest {R₀ : List (Rule sig var)}
           (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) ∨
         ∃ A B : Term sig var (),
           Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧
-          Val.Eqv (RuleList.toRules R₀)
-            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc)
-              (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A)
-            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc)
-              (withTestCS (inclN Γ₀ Γ₂) Γ₀)) B) ∧
-          ¬ Val.Eqv (RuleList.toRules R₀)
-            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
-              (withTestCS (inclN Γ₀ Γ₂) Γ₂)) A)
-            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
-              (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B)) := by
+          Conv (RuleList.toRules R₀)
+            (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ())
+            (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ()) ∧
+          ¬ Conv (RuleList.toRules R₀)
+            (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ())
+            (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ())) := by
   let _ : Fresh sig var := freshNatAbove (reserved R₀ (withTestCS (inclN Γ₀ Γ₂) Γ₀))
   rw [includeTest] at h
   obtain ⟨x, -, hx⟩ := exists_eq_false_of_all_eq_false h
@@ -1368,15 +1373,15 @@ theorem exists_small_sol_alternative_of_not_incl {R₀ : List (Rule sig var)}
     (hni : ∃ θ : Subst sig var var,
       Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) θ ∧
         ¬ Sol (RuleList.toRules R₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) θ) :
-    ∃ (rc : Subst sig var var) (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ),
+    ∃ (rc : Subst sig var var) (lv : Subst sig var var),
       XSatBy (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) true
           (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) lv
           (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∧
       (∀ V : Set (Sigma var), V.Finite →
-        (xLvSt lv V default).ncard
+        (xLvSt lv V).ncard
           ≤ resumeBound (2 * cSize (withTestCS (inclN Γ₀ Γ₂) Γ₀))
               (xStRules (RuleList.toRules R₀)).ncard + V.ncard) ∧
-      (∀ f : sig.Op, (∃ (τ : sig.Srt) (y : var τ) (i : Unit), Occurs f (lv τ y i)) →
+      (∀ f : sig.Op, (∃ (τ : sig.Srt) (y : var τ), Occurs f (lv τ y)) →
         xValOccursOp f (ofCSystem (withTestCS (inclN Γ₀ Γ₂) Γ₀)) ∨
         (∃ rule ∈ RuleList.toRules R₀, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ sig.arity f = 0)) ∧
@@ -1384,16 +1389,16 @@ theorem exists_small_sol_alternative_of_not_incl {R₀ : List (Rule sig var)}
           (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) ∨
         ∃ A B : Term sig var (),
           Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) A ∧ Recipe (withTestCS (inclN Γ₀ Γ₂) Γ₀) B ∧
-          Val.Eqv (RuleList.toRules R₀)
-            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc)
-              (withTestCS (inclN Γ₀ Γ₂) Γ₀)) A)
-            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc)
-              (withTestCS (inclN Γ₀ Γ₂) Γ₀)) B) ∧
-          ¬ Val.Eqv (RuleList.toRules R₀)
-            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
-              (withTestCS (inclN Γ₀ Γ₂) Γ₂)) A)
-            (dsubst (fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀) (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc)
-              (withTestCS (inclN Γ₀ Γ₂) Γ₂)) B)) := by
+          Conv (RuleList.toRules R₀)
+            (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ())
+            (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₀) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₀) ν y ()) ∧
+          ¬ Conv (RuleList.toRules R₀)
+            (A.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ())
+            (B.subst fun ν y => fo (csRead (testW (inclN Γ₀ Γ₂) Γ₀)
+              (withTestCS (inclN Γ₀ Γ₂) Γ₂) rc) (withTestCS (inclN Γ₀ Γ₂) Γ₂) ν y ())) := by
   obtain ⟨θ, hsol, hnot⟩ := hni
   refine exists_small_sol_alternative_of_includeTest (hwf := hwf) (hsub := hsub) hwf₂ hconf
     hRfree hshape (Bool.eq_false_iff.mpr fun hc => hnot ?_)

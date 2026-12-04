@@ -8,8 +8,7 @@ data `FreshConsts`: one free public constant per variable, a constraint's second
 sharing the constant of the variable it deduces, and the replacement undoing the substitution. This
 file builds that data, which is the "constante publique fraîche `c_x`" of the thesis' proof.
 
-Three pieces are needed. The *symbols and variables a system mentions* are finite, which asks the
-components of a value to be finitely many (`Fintype ι` — chapter 4's systems are single ones). The
+Three pieces are needed. The *symbols and variables a system mentions* are finite. The
 *pairing* is read off the system by a lookup, `xRhsOf`, which is possible without any dependent
 cast because it works on `Sigma α`. And the second- and first-order variables have to be disjoint,
 as §4.1 assumes: `XKindsOk`, which chapter 3's way of writing a constraint (`X ▷? x` with `X = x`)
@@ -20,40 +19,31 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## What a system mentions, as finite sets -/
 
 section Finsets
 
-variable [DecidableEq (Sigma α)] [Fintype ι]
-
-/-- The variables of a value. -/
-def Val.varsFinset {τ : S.Srt} (t : Val S α ι τ) : Finset (Sigma α) :=
-  Finset.univ.biUnion fun i => (t i).varFinset
-
-theorem Val.mem_varsFinset {τ : S.Srt} {t : Val S α ι τ} {p : Sigma α} (h : p ∈ Val.vars t) :
-    p ∈ Val.varsFinset t := by
-  obtain ⟨i, hi⟩ := Set.mem_iUnion.mp h
-  exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, by simpa using hi⟩
+variable [DecidableEq (Sigma α)]
 
 /-- The variables an item mentions. -/
-def XItem.varsFinset : XItem S α ι → Finset (Sigma α)
+def XItem.varsFinset : XItem S α → Finset (Sigma α)
   | .pub (τ := τ) w => {⟨τ, w⟩}
-  | .ded (τ := τ) X t => insert ⟨τ, X⟩ (Val.varsFinset t)
-  | .eq u v => Val.varsFinset u ∪ Val.varsFinset v
-  | .neq u v => Val.varsFinset u ∪ Val.varsFinset v
-  | .know M t => M.varFinset ∪ Val.varsFinset t
+  | .ded (τ := τ) X t => insert ⟨τ, X⟩ t.varFinset
+  | .eq u v => u.varFinset ∪ v.varFinset
+  | .neq u v => u.varFinset ∪ v.varFinset
+  | .know M t => M.varFinset ∪ t.varFinset
   | .eqn _ M N => M.varFinset ∪ N.varFinset
-  | .norm t => Val.varsFinset t
-  | .solFo (τ := τ) x t => insert ⟨τ, x⟩ (Val.varsFinset t)
+  | .norm t => t.varFinset
+  | .solFo (τ := τ) x t => insert ⟨τ, x⟩ t.varFinset
   | .solSo (τ := τ) X M => insert ⟨τ, X⟩ M.varFinset
 
 /-- The variables a system mentions. -/
-def xVarFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
+def xVarFinset (Γ : XSystem S α) : Finset (Sigma α) :=
   Γ.foldr (fun it acc => XItem.varsFinset it ∪ acc) ∅
 
-theorem mem_xVarFinset {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) {p : Sigma α}
+theorem mem_xVarFinset {Γ : XSystem S α} {it : XItem S α} (hit : it ∈ Γ) {p : Sigma α}
     (hp : p ∈ XItem.varsFinset it) : p ∈ xVarFinset Γ := by
   induction Γ with
   | nil => exact absurd hit (by simp)
@@ -64,7 +54,7 @@ theorem mem_xVarFinset {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈
     · exact Finset.mem_union_right _ (ih hit')
 
 /-- **And a variable the system mentions comes from one of its items.** -/
-theorem exists_mem_of_mem_xVarFinset {Γ : XSystem S α ι} {p : Sigma α}
+theorem exists_mem_of_mem_xVarFinset {Γ : XSystem S α} {p : Sigma α}
     (hp : p ∈ xVarFinset Γ) : ∃ it ∈ Γ, p ∈ XItem.varsFinset it := by
   induction Γ with
   | nil => exact absurd hp (by simp [xVarFinset])
@@ -76,7 +66,7 @@ theorem exists_mem_of_mem_xVarFinset {Γ : XSystem S α ι} {p : Sigma α}
       exact ⟨it, List.mem_cons_of_mem _ hit, hpit⟩
 
 /-- **A parameter is a variable the system mentions.** -/
-theorem mem_xVarFinset_of_mem_xPars {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xPars Γ) :
+theorem mem_xVarFinset_of_mem_xPars {Γ : XSystem S α} {p : Sigma α} (hp : p ∈ xPars Γ) :
     p ∈ xVarFinset Γ := by
   obtain ⟨it, hit, hpar⟩ := List.mem_map.mp hp
   cases it with
@@ -87,7 +77,7 @@ theorem mem_xVarFinset_of_mem_xPars {Γ : XSystem S α ι} {p : Sigma α} (hp : 
   | _ => exact absurd hpar (by simp [XItem.par])
 
 /-- **And so is a constraint's variable.** -/
-theorem mem_xVarFinset_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xDed Γ) :
+theorem mem_xVarFinset_of_mem_xDed {Γ : XSystem S α} {p : Sigma α} (hp : p ∈ xDed Γ) :
     p ∈ xVarFinset Γ := by
   obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
   cases it with
@@ -98,7 +88,7 @@ theorem mem_xVarFinset_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : p
   | _ => exact absurd hdv (by simp [XItem.dedVar])
 
 /-- A variable `σ` resolves on the second-order side is one the system mentions. -/
-theorem mem_xVarFinset_of_mem_xSolvedSo {Γ : XSystem S α ι} {p : Sigma α}
+theorem mem_xVarFinset_of_mem_xSolvedSo {Γ : XSystem S α} {p : Sigma α}
     (hp : p ∈ xSolvedSo Γ) : p ∈ xVarFinset Γ := by
   obtain ⟨it, hit, hsv⟩ := List.mem_map.mp hp
   cases it with
@@ -109,7 +99,7 @@ theorem mem_xVarFinset_of_mem_xSolvedSo {Γ : XSystem S α ι} {p : Sigma α}
   | _ => exact absurd hsv (by simp [XItem.solvedSo])
 
 /-- And so is one a recipe mentions. -/
-theorem mem_xVarFinset_of_mem_recipeVars {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
+theorem mem_xVarFinset_of_mem_recipeVars {Γ : XSystem S α} {it : XItem S α} (hit : it ∈ Γ)
     {p : Sigma α} (hp : p ∈ XItem.recipeVars it) : p ∈ xVarFinset Γ := by
   refine mem_xVarFinset hit ?_
   cases it with
@@ -123,7 +113,7 @@ theorem mem_xVarFinset_of_mem_recipeVars {Γ : XSystem S α ι} {it : XItem S α
 
 /-- **So the second-order side of the variables is inside them**, which is where
 `prop:syst_resolus`(2)'s inverse is built. -/
-theorem mem_xVarFinset_of_mem_xSoVars {Γ : XSystem S α ι} {p : Sigma α}
+theorem mem_xVarFinset_of_mem_xSoVars {Γ : XSystem S α} {p : Sigma α}
     (hp : p ∈ xSoVars Γ) : p ∈ xVarFinset Γ := by
   rcases hp.1 with h | h | ⟨it, hit, h⟩
   · exact mem_xVarFinset_of_mem_xDed h
@@ -131,37 +121,31 @@ theorem mem_xVarFinset_of_mem_xSoVars {Γ : XSystem S α ι} {p : Sigma α}
   · exact mem_xVarFinset_of_mem_recipeVars hit h
 
 /-- A variable the values mention is one the system mentions. -/
-theorem mem_xVarFinset_of_valVars {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xValVars Γ) :
+theorem mem_xVarFinset_of_valVars {Γ : XSystem S α} {p : Sigma α} (hp : p ∈ xValVars Γ) :
     p ∈ xVarFinset Γ := by
   obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
   refine mem_xVarFinset hit ?_
   cases it with
   | pub w => exact absurd hp' (by simp [XItem.valVars])
-  | ded X t => exact Finset.mem_insert_of_mem (Val.mem_varsFinset hp')
+  | ded X t => exact Finset.mem_insert_of_mem (Finset.mem_coe.mp hp')
   | eq u v =>
     rcases hp' with h | h
-    exacts [Finset.mem_union_left _ (Val.mem_varsFinset h),
-      Finset.mem_union_right _ (Val.mem_varsFinset h)]
+    exacts [Finset.mem_union_left _ (Finset.mem_coe.mp h),
+      Finset.mem_union_right _ (Finset.mem_coe.mp h)]
   | neq u v =>
     rcases hp' with h | h
-    exacts [Finset.mem_union_left _ (Val.mem_varsFinset h),
-      Finset.mem_union_right _ (Val.mem_varsFinset h)]
-  | know M t => exact Finset.mem_union_right _ (Val.mem_varsFinset hp')
+    exacts [Finset.mem_union_left _ (Finset.mem_coe.mp h),
+      Finset.mem_union_right _ (Finset.mem_coe.mp h)]
+  | know M t => exact Finset.mem_union_right _ (Finset.mem_coe.mp hp')
   | eqn Zs M N => exact absurd hp' (by simp [XItem.valVars])
-  | norm t => exact Val.mem_varsFinset hp'
-  | solFo x t => exact Finset.mem_insert_of_mem (Val.mem_varsFinset hp')
+  | norm t => exact Finset.mem_coe.mp hp'
+  | solFo x t => exact Finset.mem_insert_of_mem (Finset.mem_coe.mp hp')
   | solSo X M => exact absurd hp' (by simp [XItem.valVars])
-
-/-- **The variables of a value, back from the finite set.** -/
-theorem Val.mem_vars_of_mem_varsFinset {τ : S.Srt} {t : Val S α ι τ} {p : Sigma α}
-    (h : p ∈ Val.varsFinset t) : p ∈ Val.vars t := by
-  obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp h
-  exact Set.mem_iUnion.mpr ⟨i, hi⟩
 
 /-- **And the converse of the three inclusions above**: `var(Σ)` as a finite set and `var(Σ)` as a
 set have the same members. Each item's `varsFinset` is covered by one of `xVars`' three parts —
 the values, the recipes, and what the item introduces. -/
-theorem mem_xVars_of_mem_xVarFinset {Γ : XSystem S α ι} {p : Sigma α}
+theorem mem_xVars_of_mem_xVarFinset {Γ : XSystem S α} {p : Sigma α}
     (hp : p ∈ xVarFinset Γ) : p ∈ xVars Γ := by
   obtain ⟨it, hit, hp'⟩ := exists_mem_of_mem_xVarFinset hp
   have hval : p ∈ XItem.valVars it → p ∈ xVars Γ := fun h =>
@@ -179,33 +163,31 @@ theorem mem_xVars_of_mem_xVarFinset {Γ : XSystem S α ι} {p : Sigma α}
     simp only [XItem.varsFinset, Finset.mem_insert] at hp'
     rcases hp' with rfl | h
     · exact hint (by simp [XItem.intro, XItem.bound])
-    · exact hval (Val.mem_vars_of_mem_varsFinset h)
+    · exact hval (Finset.mem_coe.mpr h)
   | eq u v =>
     simp only [XItem.varsFinset, Finset.mem_union] at hp'
     rcases hp' with h | h
-    exacts [hval (Or.inl (Val.mem_vars_of_mem_varsFinset h)),
-      hval (Or.inr (Val.mem_vars_of_mem_varsFinset h))]
+    exacts [hval (Or.inl (Finset.mem_coe.mpr h)), hval (Or.inr (Finset.mem_coe.mpr h))]
   | neq u v =>
     simp only [XItem.varsFinset, Finset.mem_union] at hp'
     rcases hp' with h | h
-    exacts [hval (Or.inl (Val.mem_vars_of_mem_varsFinset h)),
-      hval (Or.inr (Val.mem_vars_of_mem_varsFinset h))]
+    exacts [hval (Or.inl (Finset.mem_coe.mpr h)), hval (Or.inr (Finset.mem_coe.mpr h))]
   | know M t =>
     simp only [XItem.varsFinset, Finset.mem_union] at hp'
     rcases hp' with h | h
-    exacts [hrcp h, hval (Val.mem_vars_of_mem_varsFinset h)]
+    exacts [hrcp h, hval (Finset.mem_coe.mpr h)]
   | eqn Zs M N =>
     simp only [XItem.varsFinset, Finset.mem_union] at hp'
     rcases hp' with h | h
     exacts [hrcp (Or.inl h), hrcp (Or.inr h)]
   | norm t =>
     simp only [XItem.varsFinset] at hp'
-    exact hval (Val.mem_vars_of_mem_varsFinset hp')
+    exact hval (Finset.mem_coe.mpr hp')
   | solFo x t =>
     simp only [XItem.varsFinset, Finset.mem_insert] at hp'
     rcases hp' with rfl | h
     · exact hint (by simp [XItem.intro, XItem.bound])
-    · exact hval (Val.mem_vars_of_mem_varsFinset h)
+    · exact hval (Finset.mem_coe.mpr h)
   | solSo X M =>
     simp only [XItem.varsFinset, Finset.mem_insert] at hp'
     rcases hp' with rfl | h
@@ -218,33 +200,25 @@ end Finsets
 
 section Symbols
 
-variable [DecidableEq S.Op] [Fintype ι]
-
-/-- The symbols of a value. -/
-def Val.opsFinset {τ : S.Srt} (t : Val S α ι τ) : Finset S.Op :=
-  Finset.univ.biUnion fun i => opFinset (t i)
-
-theorem Val.mem_opsFinset {τ : S.Srt} {t : Val S α ι τ} {f : S.Op} (i : ι)
-    (h : Occurs f (t i)) : f ∈ Val.opsFinset t :=
-  Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, mem_opFinset.mpr h⟩
+variable [DecidableEq S.Op]
 
 /-- The symbols an item mentions. -/
-def XItem.opsFinset : XItem S α ι → Finset S.Op
+def XItem.opsFinset : XItem S α → Finset S.Op
   | .pub _ => ∅
-  | .ded _ t => Val.opsFinset t
-  | .eq u v => Val.opsFinset u ∪ Val.opsFinset v
-  | .neq u v => Val.opsFinset u ∪ Val.opsFinset v
-  | .know M t => opFinset M ∪ Val.opsFinset t
+  | .ded _ t => opFinset t
+  | .eq u v => opFinset u ∪ opFinset v
+  | .neq u v => opFinset u ∪ opFinset v
+  | .know M t => opFinset M ∪ opFinset t
   | .eqn _ M N => opFinset M ∪ opFinset N
-  | .norm t => Val.opsFinset t
-  | .solFo _ t => Val.opsFinset t
+  | .norm t => opFinset t
+  | .solFo _ t => opFinset t
   | .solSo _ M => opFinset M
 
 /-- The symbols a system mentions. -/
-def xOpFinset (Γ : XSystem S α ι) : Finset S.Op :=
+def xOpFinset (Γ : XSystem S α) : Finset S.Op :=
   Γ.foldr (fun it acc => XItem.opsFinset it ∪ acc) ∅
 
-theorem mem_xOpFinset {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) {f : S.Op}
+theorem mem_xOpFinset {Γ : XSystem S α} {it : XItem S α} (hit : it ∈ Γ) {f : S.Op}
     (hf : f ∈ XItem.opsFinset it) : f ∈ xOpFinset Γ := by
   induction Γ with
   | nil => exact absurd hit (by simp)
@@ -255,89 +229,61 @@ theorem mem_xOpFinset {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ 
     · exact Finset.mem_union_right _ (ih hit')
 
 /-- A symbol occurring in the system is one the system mentions. -/
-theorem mem_xOpFinset_of_occursOp {Γ : XSystem S α ι} {f : S.Op} (h : xOccursOp f Γ) :
+theorem mem_xOpFinset_of_occursOp {Γ : XSystem S α} {f : S.Op} (h : xOccursOp f Γ) :
     f ∈ xOpFinset Γ := by
   obtain ⟨it, hit, hocc⟩ := h
   refine mem_xOpFinset hit ?_
   cases it with
   | pub w => exact absurd hocc (by simp [XItem.OccursOp])
-  | ded X t =>
-    obtain ⟨i, hi⟩ := hocc
-    exact Val.mem_opsFinset i hi
+  | ded X t => exact mem_opFinset.mpr hocc
   | eq u v =>
-    rcases hocc with ⟨i, hi⟩ | ⟨i, hi⟩
-    exacts [Finset.mem_union_left _ (Val.mem_opsFinset i hi),
-      Finset.mem_union_right _ (Val.mem_opsFinset i hi)]
-  | neq u v =>
-    rcases hocc with ⟨i, hi⟩ | ⟨i, hi⟩
-    exacts [Finset.mem_union_left _ (Val.mem_opsFinset i hi),
-      Finset.mem_union_right _ (Val.mem_opsFinset i hi)]
-  | know M t =>
-    rcases hocc with h | ⟨i, hi⟩
+    rcases hocc with h | h
     exacts [Finset.mem_union_left _ (mem_opFinset.mpr h),
-      Finset.mem_union_right _ (Val.mem_opsFinset i hi)]
+      Finset.mem_union_right _ (mem_opFinset.mpr h)]
+  | neq u v =>
+    rcases hocc with h | h
+    exacts [Finset.mem_union_left _ (mem_opFinset.mpr h),
+      Finset.mem_union_right _ (mem_opFinset.mpr h)]
+  | know M t =>
+    rcases hocc with h | h
+    exacts [Finset.mem_union_left _ (mem_opFinset.mpr h),
+      Finset.mem_union_right _ (mem_opFinset.mpr h)]
   | eqn Zs M N =>
     rcases hocc with h | h
     exacts [Finset.mem_union_left _ (mem_opFinset.mpr h),
       Finset.mem_union_right _ (mem_opFinset.mpr h)]
-  | norm t =>
-    obtain ⟨i, hi⟩ := hocc
-    exact Val.mem_opsFinset i hi
-  | solFo x t =>
-    obtain ⟨i, hi⟩ := hocc
-    exact Val.mem_opsFinset i hi
+  | norm t => exact mem_opFinset.mpr hocc
+  | solFo x t => exact mem_opFinset.mpr hocc
   | solSo X M => exact mem_opFinset.mpr hocc
 
 end Symbols
 
 
 /-- The variables an item's values mention, as a finite set. -/
-def XItem.valVarsFinset [DecidableEq (Sigma α)] [Fintype ι] : XItem S α ι → Finset (Sigma α)
+def XItem.valVarsFinset [DecidableEq (Sigma α)] : XItem S α → Finset (Sigma α)
   | .pub _ => ∅
-  | .ded _ t => Val.varsFinset t
-  | .eq u v => Val.varsFinset u ∪ Val.varsFinset v
-  | .neq u v => Val.varsFinset u ∪ Val.varsFinset v
-  | .know _ t => Val.varsFinset t
+  | .ded _ t => t.varFinset
+  | .eq u v => u.varFinset ∪ v.varFinset
+  | .neq u v => u.varFinset ∪ v.varFinset
+  | .know _ t => t.varFinset
   | .eqn _ _ _ => ∅
-  | .norm t => Val.varsFinset t
-  | .solFo _ t => Val.varsFinset t
+  | .norm t => t.varFinset
+  | .solFo _ t => t.varFinset
   | .solSo _ _ => ∅
 
 /-- The variables the values of a system mention, as a finite set. -/
-def xValVarsFinset [DecidableEq (Sigma α)] [Fintype ι] (Γ : XSystem S α ι) : Finset (Sigma α) :=
+def xValVarsFinset [DecidableEq (Sigma α)] (Γ : XSystem S α) : Finset (Sigma α) :=
   Γ.foldr (fun it acc => XItem.valVarsFinset it ∪ acc) ∅
 
 section ValVarsFinset
 
-variable [DecidableEq (Sigma α)] [Fintype ι]
+variable [DecidableEq (Sigma α)]
 
-theorem XItem.mem_valVarsFinset_iff {it : XItem S α ι} {p : Sigma α} :
+theorem XItem.mem_valVarsFinset_iff {it : XItem S α} {p : Sigma α} :
     p ∈ XItem.valVarsFinset it ↔ p ∈ XItem.valVars it := by
-  cases it with
-  | eqn Zs M N => simp [XItem.valVarsFinset, XItem.valVars]
-  | solSo X M => simp [XItem.valVarsFinset, XItem.valVars]
-  | eq u v =>
-    simp only [XItem.valVarsFinset, XItem.valVars, Finset.mem_union, Set.mem_union]
-    constructor
-    · rintro (h | h)
-      exacts [Or.inl (by simpa [Val.varsFinset, Val.vars] using h),
-        Or.inr (by simpa [Val.varsFinset, Val.vars] using h)]
-    · rintro (h | h)
-      exacts [Or.inl (Val.mem_varsFinset h), Or.inr (Val.mem_varsFinset h)]
-  | neq u v =>
-    simp only [XItem.valVarsFinset, XItem.valVars, Finset.mem_union, Set.mem_union]
-    constructor
-    · rintro (h | h)
-      exacts [Or.inl (by simpa [Val.varsFinset, Val.vars] using h),
-        Or.inr (by simpa [Val.varsFinset, Val.vars] using h)]
-    · rintro (h | h)
-      exacts [Or.inl (Val.mem_varsFinset h), Or.inr (Val.mem_varsFinset h)]
-  | pub w => simp [XItem.valVarsFinset, XItem.valVars]
-  | _ =>
-    simp only [XItem.valVarsFinset, XItem.valVars]
-    exact ⟨fun h => by simpa [Val.varsFinset, Val.vars] using h, Val.mem_varsFinset⟩
+  cases it <;> simp [XItem.valVarsFinset, XItem.valVars]
 
-theorem mem_xValVarsFinset_iff {Γ : XSystem S α ι} {p : Sigma α} :
+theorem mem_xValVarsFinset_iff {Γ : XSystem S α} {p : Sigma α} :
     p ∈ xValVarsFinset Γ ↔ p ∈ xValVars Γ := by
   induction Γ with
   | nil => simp [xValVarsFinset, xValVars]
@@ -358,7 +304,7 @@ theorem mem_xValVarsFinset_iff {Γ : XSystem S α ι} {p : Sigma α} :
         rw [xValVars]
         exact Set.mem_iUnion₂.mpr ⟨it', hit', hp⟩
 
-theorem mem_xVarFinset_of_mem_xValVarsFinset {Γ : XSystem S α ι} {p : Sigma α}
+theorem mem_xVarFinset_of_mem_xValVarsFinset {Γ : XSystem S α} {p : Sigma α}
     (hp : p ∈ xValVarsFinset Γ) : p ∈ xVarFinset Γ :=
   mem_xVarFinset_of_valVars (mem_xValVarsFinset_iff.mp hp)
 
@@ -368,81 +314,67 @@ end ValVarsFinset
 
 section Pairing
 
-variable [Nonempty ι]
-
 /-- The pair a constraint imposes: its second-order variable and the variable it deduces. Both
 live in `Sigma α`, so the lookup below needs no cast. -/
-noncomputable def XItem.rhsPair : XItem S α ι → Option (Sigma α × Sigma α)
-  | .ded (τ := τ) X t =>
-      match t (Classical.arbitrary ι) with
-      | .var x => some (⟨τ, X⟩, ⟨τ, x⟩)
-      | _ => none
+def XItem.rhsPair : XItem S α → Option (Sigma α × Sigma α)
+  | .ded (τ := τ) X (.var x) => some (⟨τ, X⟩, ⟨τ, x⟩)
   | _ => none
 
 @[simp] theorem XItem.rhsPair_ded {τ : S.Srt} (X x : α τ) :
-    XItem.rhsPair (XItem.ded X (fun _ => Term.var x) : XItem S α ι) = some (⟨τ, X⟩, ⟨τ, x⟩) := rfl
+    XItem.rhsPair (XItem.ded X (Term.var x) : XItem S α) = some (⟨τ, X⟩, ⟨τ, x⟩) := rfl
 
 /-- The first component of the pair is the variable the item binds. -/
-theorem XItem.bound_of_rhsPair {it : XItem S α ι} {q r : Sigma α} (h : it.rhsPair = some (q, r)) :
+theorem XItem.bound_of_rhsPair {it : XItem S α} {q r : Sigma α} (h : it.rhsPair = some (q, r)) :
     XItem.bound it = some q := by
   cases it with
   | ded X t =>
-    rw [XItem.rhsPair] at h
-    cases ht : t (Classical.arbitrary ι) with
+    cases t with
     | var x =>
-      rw [ht] at h
+      rw [XItem.rhsPair] at h
       rw [XItem.bound]
       simpa using congrArg Prod.fst (Option.some.inj h)
-    | app f hf ts =>
-      rw [ht] at h
-      exact absurd h (by simp)
+    | app f hf ts => exact absurd h (by simp [XItem.rhsPair])
   | _ => exact absurd h (by simp [XItem.rhsPair])
 
 /-- And it is the second-order variable of a constraint. -/
-theorem XItem.dedVar_of_rhsPair {it : XItem S α ι} {q r : Sigma α} (h : it.rhsPair = some (q, r)) :
+theorem XItem.dedVar_of_rhsPair {it : XItem S α} {q r : Sigma α} (h : it.rhsPair = some (q, r)) :
     XItem.dedVar it = some q := by
   cases it with
   | ded X t =>
-    rw [XItem.rhsPair] at h
-    cases ht : t (Classical.arbitrary ι) with
+    cases t with
     | var x =>
-      rw [ht] at h
+      rw [XItem.rhsPair] at h
       rw [XItem.dedVar]
       simpa using congrArg Prod.fst (Option.some.inj h)
-    | app f hf ts =>
-      rw [ht] at h
-      exact absurd h (by simp)
+    | app f hf ts => exact absurd h (by simp [XItem.rhsPair])
   | _ => exact absurd h (by simp [XItem.rhsPair])
 
 /-- Both components have the same sort. -/
-theorem XItem.sort_of_rhsPair {it : XItem S α ι} {q r : Sigma α} (h : it.rhsPair = some (q, r)) :
+theorem XItem.sort_of_rhsPair {it : XItem S α} {q r : Sigma α} (h : it.rhsPair = some (q, r)) :
     q.1 = r.1 := by
   cases it with
   | ded X t =>
-    rw [XItem.rhsPair] at h
-    cases ht : t (Classical.arbitrary ι) with
+    cases t with
     | var x =>
-      rw [ht] at h
+      rw [XItem.rhsPair] at h
       have h1 := Option.some.inj h
       simp only [Prod.mk.injEq] at h1
       rw [← h1.1, ← h1.2]
-    | app f hf ts =>
-      rw [ht] at h
-      exact absurd h (by simp)
+    | app f hf ts => exact absurd h (by simp [XItem.rhsPair])
   | _ => exact absurd h (by simp [XItem.rhsPair])
 
 variable [DecidableEq (Sigma α)]
 
 /-- The variable a constraint on `p` deduces, or `p` itself when the system has no constraint on
 it. -/
-noncomputable def xRhsOf (p : Sigma α) : XSystem S α ι → Sigma α
+def xRhsOf (p : Sigma α) : XSystem S α → Sigma α
   | [] => p
   | it :: rest =>
       match it.rhsPair with
       | some (q, r) => if q = p then r else xRhsOf p rest
       | none => xRhsOf p rest
 
-theorem xRhsOf_cons_of_ne {p : Sigma α} {it : XItem S α ι} {rest : XSystem S α ι}
+theorem xRhsOf_cons_of_ne {p : Sigma α} {it : XItem S α} {rest : XSystem S α}
     (h : ∀ q r, it.rhsPair = some (q, r) → q ≠ p) : xRhsOf p (it :: rest) = xRhsOf p rest := by
   cases hpair : it.rhsPair with
   | none => simp only [xRhsOf, hpair]
@@ -451,12 +383,12 @@ theorem xRhsOf_cons_of_ne {p : Sigma α} {it : XItem S α ι} {rest : XSystem S 
     simp only [xRhsOf, hpair]
     exact ite_eq_right (h q r hpair)
 
-theorem xRhsOf_cons_ded {τ : S.Srt} (X x : α τ) (rest : XSystem S α ι) :
-    xRhsOf ⟨τ, X⟩ (XItem.ded X (fun _ => Term.var x) :: rest) = ⟨τ, x⟩ := by
+theorem xRhsOf_cons_ded {τ : S.Srt} (X x : α τ) (rest : XSystem S α) :
+    xRhsOf ⟨τ, X⟩ (XItem.ded X (Term.var x) :: rest) = ⟨τ, x⟩ := by
   simp [xRhsOf]
 
 /-- The sort is preserved. -/
-theorem xRhsOf_fst : ∀ {Γ : XSystem S α ι} {p : Sigma α}, (xRhsOf p Γ).1 = p.1
+theorem xRhsOf_fst : ∀ {Γ : XSystem S α} {p : Sigma α}, (xRhsOf p Γ).1 = p.1
   | [], _ => rfl
   | it :: rest, p => by
     cases hpair : it.rhsPair with
@@ -473,7 +405,7 @@ theorem xRhsOf_fst : ∀ {Γ : XSystem S α ι} {p : Sigma α}, (xRhsOf p Γ).1 
         exact xRhsOf_fst
 
 /-- Without a constraint on `p`, the lookup returns `p`. -/
-theorem xRhsOf_eq_self : ∀ {Γ : XSystem S α ι} {p : Sigma α}, p ∉ xDed Γ → xRhsOf p Γ = p
+theorem xRhsOf_eq_self : ∀ {Γ : XSystem S α} {p : Sigma α}, p ∉ xDed Γ → xRhsOf p Γ = p
   | [], _, _ => rfl
   | it :: rest, p, hp => by
     refine (xRhsOf_cons_of_ne fun q r hpair hqp => ?_).trans (xRhsOf_eq_self fun hmem => ?_)
@@ -483,8 +415,8 @@ theorem xRhsOf_eq_self : ∀ {Γ : XSystem S α ι} {p : Sigma α}, p ∉ xDed �
       exact hp (List.mem_map.mpr ⟨it', List.mem_cons_of_mem _ hit', hb⟩)
 
 /-- If no earlier item binds `p`, the lookup passes them by. -/
-theorem xRhsOf_append_of_forall {Γ₁ : XSystem S α ι} {p : Sigma α}
-    (h : ∀ it ∈ Γ₁, XItem.bound it ≠ some p) (Γ₂ : XSystem S α ι) :
+theorem xRhsOf_append_of_forall {Γ₁ : XSystem S α} {p : Sigma α}
+    (h : ∀ it ∈ Γ₁, XItem.bound it ≠ some p) (Γ₂ : XSystem S α) :
     xRhsOf p (Γ₁ ++ Γ₂) = xRhsOf p Γ₂ := by
   induction Γ₁ with
   | nil => rfl
@@ -495,8 +427,8 @@ theorem xRhsOf_append_of_forall {Γ₁ : XSystem S α ι} {p : Sigma α}
     exact ih fun it hit => h it (List.mem_cons_of_mem _ hit)
 
 /-- On a constraint of a well-formed system, the lookup finds the variable it deduces. -/
-theorem xRhsOf_of_mem [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {X x : α τ}
-    (hit : XItem.ded X (fun _ => Term.var x) ∈ Γ) : xRhsOf ⟨τ, X⟩ Γ = ⟨τ, x⟩ := by
+theorem xRhsOf_of_mem [Kinds S] {Γ : XSystem S α} (hwf : XSysWF Γ) {τ : S.Srt} {X x : α τ}
+    (hit : XItem.ded X (Term.var x) ∈ Γ) : xRhsOf ⟨τ, X⟩ Γ = ⟨τ, x⟩ := by
   obtain ⟨Γ₁, Γ₂, rfl⟩ := List.append_of_mem hit
   rw [xRhsOf_append_of_forall (fun it' hit' hb => ?_) _, xRhsOf_cons_ded]
   obtain ⟨Θ, Θ', rfl⟩ := List.append_of_mem hit'
@@ -505,7 +437,7 @@ theorem xRhsOf_of_mem [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S
 
 /-- **A constraint's lookup lands among the values' variables**, being the variable the constraint
 asks for. -/
-theorem mem_xValVars_xRhsOf [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+theorem mem_xValVars_xRhsOf [Kinds S] {Γ : XSystem S α} (hwf : XSysWF Γ)
     (hpre : XPreResolved Γ) {p : Sigma α} (hp : p ∈ xDed Γ) : xRhsOf p Γ ∈ xValVars Γ := by
   classical
   obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
@@ -515,14 +447,14 @@ theorem mem_xValVars_xRhsOf [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ)
     obtain ⟨y, rfl⟩ := hpre.varRhs _ hit
     subst hdv
     rw [xRhsOf_of_mem hwf hit]
-    exact Set.mem_iUnion₂.mpr ⟨_, hit, Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩⟩
+    exact Set.mem_iUnion₂.mpr ⟨_, hit, by simp [XItem.valVars]⟩
   | _ => exact absurd hdv (by simp [XItem.dedVar])
 
 /-- **The lookup is injective off the values' variables**, which is what makes `prop:syst_resolus`
 (2)'s second-order inverse exist. Two constraints with the same lookup are the same constraint
 (`eq_of_ded_of_preResolved`); a constraint and a non-constraint cannot share one, a constraint's
 lookup being a value's variable and a non-constraint's being itself. -/
-theorem xRhsOf_inj_of_not_valVars [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+theorem xRhsOf_inj_of_not_valVars [Kinds S] {Γ : XSystem S α} (hwf : XSysWF Γ)
     (hpre : XPreResolved Γ) {p q : Sigma α} (hp : p ∉ xValVars Γ) (hq : q ∉ xValVars Γ)
     (h : xRhsOf p Γ = xRhsOf q Γ) : p = q := by
   classical
@@ -621,14 +553,14 @@ theorem invIn_eq (V : Finset (Sigma α)) (c : ∀ τ : S.Srt, α τ → S.Op) {�
 variable [DecidableEq (Sigma α)]
 
 /-- The inverse `prop:syst_resolus`(1) takes: at the variables the values of the system mention. -/
-noncomputable def invOf [Fintype ι] (Γ : XSystem S α ι) (c : ∀ τ : S.Srt, α τ → S.Op) :
+noncomputable def invOf (Γ : XSystem S α) (c : ∀ τ : S.Srt, α τ → S.Op) :
     ∀ τ : S.Srt, S.Op → Option (α τ) := invIn (xValVarsFinset Γ) c
 
-theorem invOf_some [Fintype ι] (Γ : XSystem S α ι) (c : ∀ τ : S.Srt, α τ → S.Op) {τ : S.Srt}
+theorem invOf_some (Γ : XSystem S α) (c : ∀ τ : S.Srt, α τ → S.Op) {τ : S.Srt}
     {f : S.Op} (h : (invOf Γ c τ f).isSome) :
     ∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ xValVarsFinset Γ ∧ c τ y = f := invIn_some _ c h
 
-theorem invOf_eq [Fintype ι] (Γ : XSystem S α ι) (c : ∀ τ : S.Srt, α τ → S.Op) {τ : S.Srt}
+theorem invOf_eq (Γ : XSystem S α) (c : ∀ τ : S.Srt, α τ → S.Op) {τ : S.Srt}
     {x : α τ} (hx : (⟨τ, x⟩ : Sigma α) ∈ xValVarsFinset Γ)
     (hinj : ∀ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ xValVarsFinset Γ → c τ y = c τ x → y = x) :
     invOf Γ c τ (c τ x) = some x := invIn_eq _ c hx hinj
@@ -639,10 +571,10 @@ end Back
 
 section Existence
 
-variable [DecidableEq (Sigma α)] [Nonempty ι] {Γ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α}
 
 /-- The lookup either returns its argument or a variable of the system. -/
-theorem xRhsOf_eq_or_mem : ∀ {Γ : XSystem S α ι} {p : Sigma α},
+theorem xRhsOf_eq_or_mem : ∀ {Γ : XSystem S α} {p : Sigma α},
     xRhsOf p Γ = p ∨ ∃ it ∈ Γ, ∃ q, it.rhsPair = some (q, xRhsOf p Γ)
   | [], _ => Or.inl rfl
   | it :: rest, p => by
@@ -661,27 +593,19 @@ theorem xRhsOf_eq_or_mem : ∀ {Γ : XSystem S α ι} {p : Sigma α},
         rcases xRhsOf_eq_or_mem (Γ := rest) (p := p) with h | ⟨it', hit', q', hq'⟩
         exacts [Or.inl h, Or.inr ⟨it', List.mem_cons_of_mem _ hit', q', hq'⟩]
 
-section OfFintype
-
-variable [Fintype ι]
-
 /-- The right-hand side a constraint pairs with is a variable the item mentions. -/
-theorem XItem.mem_varsFinset_of_rhsPair {it : XItem S α ι} {q r : Sigma α}
+theorem XItem.mem_varsFinset_of_rhsPair {it : XItem S α} {q r : Sigma α}
     (h : it.rhsPair = some (q, r)) : r ∈ XItem.varsFinset it := by
   cases it with
   | ded X t =>
-    rw [XItem.rhsPair] at h
-    cases ht : t (Classical.arbitrary ι) with
+    cases t with
     | var y =>
-      rw [ht] at h
+      rw [XItem.rhsPair] at h
       have h1 := Option.some.inj h
       simp only [Prod.mk.injEq] at h1
       rw [← h1.2, XItem.varsFinset]
-      refine Finset.mem_insert_of_mem (Val.mem_varsFinset ?_)
-      exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by rw [ht]; simp⟩
-    | app f hf ts =>
-      rw [ht] at h
-      exact absurd h (by simp)
+      exact Finset.mem_insert_of_mem (by simp)
+    | app f hf ts => exact absurd h (by simp [XItem.rhsPair])
   | _ => exact absurd h (by simp [XItem.rhsPair])
 
 /-- So the lookup stays inside the system. -/
@@ -692,16 +616,14 @@ theorem mem_xVarFinset_xRhsOf {p : Sigma α} (hp : p ∈ xVarFinset Γ) :
     exact hp
   · exact mem_xVarFinset hit (XItem.mem_varsFinset_of_rhsPair hq)
 
-end OfFintype
-
 variable [Kinds S]
 
 /-- Second- and first-order variables are disjoint, as §4.1 assumes: a constraint's second-order
 variable occurs in no value, unless it is the variable it deduces — which is how chapter 3 writes
 a constraint. -/
-def XKindsOk (Γ : XSystem S α ι) : Prop :=
-  ∀ it ∈ Γ, ∀ {τ : S.Srt} (X : α τ) (t : Val S α ι τ), it = XItem.ded X t →
-    (⟨τ, X⟩ : Sigma α) ∉ xValVars Γ ∨ t = fun _ => Term.var X
+def XKindsOk (Γ : XSystem S α) : Prop :=
+  ∀ it ∈ Γ, ∀ {τ : S.Srt} (X : α τ) (t : Term S α τ), it = XItem.ded X t →
+    (⟨τ, X⟩ : Sigma α) ∉ xValVars Γ ∨ t = Term.var X
 
 /-- On a variable the values mention, the lookup is the identity: a second-order variable that
 occurs in a value deduces itself. -/
@@ -713,10 +635,9 @@ theorem xRhsOf_eq_self_of_valVars (hwf : XSysWF Γ) (hpre : XPreResolved Γ) (hk
     | ded X t =>
       rw [XItem.dedVar, Option.some.injEq] at hdv
       obtain ⟨x, rfl⟩ := hpre.varRhs _ hit
-      rcases hkinds _ hit X (fun _ => Term.var x) rfl with hnot | heq
+      rcases hkinds _ hit X (Term.var x) rfl with hnot | heq
       · exact absurd (hdv ▸ hp) hnot
-      · have hxX : x = X := by
-          simpa using congrFun heq (Classical.arbitrary ι)
+      · have hxX : x = X := Term.var.inj heq
         subst hxX
         rw [← hdv]
         exact xRhsOf_of_mem hwf hit
@@ -732,12 +653,11 @@ variable it deduces — so `prop:syst_resolus`(1) applies to every well-formed, 
 whose two kinds of variables are disjoint. The set is what the thesis' "quitte à renommer les
 constantes libres" asks for: `prop:syst_resolus`(2) reads the construction's constants against
 *another* system and two solutions, and that is a finite condition. -/
-theorem exists_freshConsts_avoiding [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
+theorem exists_freshConsts_avoiding (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
     (hpre : XPreResolved Γ) (hkinds : XKindsOk Γ) (V : Finset S.Op) :
     ∃ hc : FreshConsts E Γ, (∀ f, Replaced hc.back f → f ∉ V) ∧
       ∀ f, Replaced hc.backSo f → f ∉ V := by
   classical
-  have : Fintype ι := Fintype.ofFinite ι
   obtain ⟨c₀, -⟩ := exists_fresh_freeConst hinf ∅ (Classical.arbitrary S.Srt)
   obtain ⟨e, he, hinje⟩ := exists_fresh_freeConsts hinf (xOpFinset Γ ∪ V) c₀ (xVarFinset Γ)
   choose d hdpub hdar hdsort hdfree hdnot using
@@ -828,7 +748,7 @@ theorem exists_freshConsts_avoiding [Finite ι] (hinf : FreeConstsInfinite E) (h
     have hX : (⟨τ, X⟩ : Sigma α) ∈ xVarFinset Γ :=
       mem_xVarFinset hit (by rw [XItem.varsFinset]; exact Finset.mem_insert_self _ _)
     have hx : (⟨τ, x⟩ : Sigma α) ∈ xValVars Γ :=
-      Set.mem_iUnion₂.mpr ⟨_, hit, Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩⟩
+      Set.mem_iUnion₂.mpr ⟨_, hit, by simp [XItem.valVars]⟩
     rw [hc_mem τ X hX, xRhsOf_of_mem hwf hit, hc_val τ x hx]
   · -- the replaced symbols are free
     intro f hf
@@ -894,7 +814,7 @@ theorem exists_freshConsts_avoiding [Finite ι] (hinf : FreeConstsInfinite E) (h
 
 
 /-- **And the construction exists**, which is what `prop:syst_resolus`(1) needs. -/
-theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
+theorem exists_freshConsts (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
     (hpre : XPreResolved Γ) (hkinds : XKindsOk Γ) : Nonempty (FreshConsts E Γ) :=
   ⟨(exists_freshConsts_avoiding hinf hwf hpre hkinds ∅).choose⟩
 
@@ -909,9 +829,9 @@ end Existence
 needs exist, so nothing is assumed beyond the conventions of §4.1: the system is well formed, its
 records of `σ` meet nothing else, its two kinds of variables are disjoint, and the rules of `R`
 contain no symbol free in `E`. -/
-theorem xSatisfiable_of_resolved' [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
-    [Nonempty ι] [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
-    {Γ : XSystem S α ι} {Y : Set (Sigma α)}
+theorem xSatisfiable_of_resolved' [Kinds S] [DecidableEq (Sigma α)]
+    [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
+    {Γ : XSystem S α} {Y : Set (Sigma α)}
     (hinf : FreeConstsInfinite E)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hwf : XSysWF Γ) (hσ : XSigmaOk Γ) (hres : XResolved E R Γ) (hkinds : XKindsOk Γ) :

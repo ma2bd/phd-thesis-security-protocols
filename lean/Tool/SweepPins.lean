@@ -31,24 +31,24 @@ open Preliminaires Specification Procedure Compute
 
 /-- **`n` pairwise independent constraints**: `n` parameters, each known to be a distinct name,
 then `n` constraints asking for those names. -/
-def indep (n : ℕ) : XSystem sig var Unit :=
+def indep (n : ℕ) : XSystem sig var :=
   (List.range n).flatMap
-      (fun i => [XItem.pub (τ := ()) i, XItem.know (Term.var (τ := ()) i) (fun _ => nmT i)])
-    ++ (List.range n).map (fun i => XItem.ded (τ := ()) (n + i) (fun _ => nmT i))
+      (fun i => [XItem.pub (τ := ()) i, XItem.know (Term.var (τ := ()) i) (nmT i)])
+    ++ (List.range n).map (fun i => XItem.ded (τ := ()) (n + i) (nmT i))
 
 /-- **One constraint and `k` environment rules that each meet it**: `k` parameters all known to be
 the same name. `Project` can use any of the `k` rules, and the `k` results differ in `σ`, so this is
 genuine branching that `pendSat` preserves. -/
-def ambig (k : ℕ) : XSystem sig var Unit :=
+def ambig (k : ℕ) : XSystem sig var :=
   (List.range k).flatMap
-      (fun i => [XItem.pub (τ := ()) i, XItem.know (Term.var (τ := ()) i) (fun _ => nmT 0)])
-    ++ [XItem.ded (τ := ()) (k + 1) (fun _ => nmT 0)]
+      (fun i => [XItem.pub (τ := ()) i, XItem.know (Term.var (τ := ()) i) (nmT 0)])
+    ++ [XItem.ded (τ := ()) (k + 1) (nmT 0)]
 
 /-- **`n` constraints on the same term**, met by one environment rule: `Coalesce` applies to every
 pair and `Project` to every one. -/
-def dup (n : ℕ) : XSystem sig var Unit :=
-  [XItem.pub (τ := ()) 0, XItem.know (Term.var (τ := ()) 0) (fun _ => nmT 0)]
-    ++ (List.range n).map (fun i => XItem.ded (τ := ()) (i + 1) (fun _ => nmT 0))
+def dup (n : ℕ) : XSystem sig var :=
+  [XItem.pub (τ := ()) 0, XItem.know (Term.var (τ := ()) 0) (nmT 0)]
+    ++ (List.range n).map (fun i => XItem.ded (τ := ()) (i + 1) (nmT 0))
 
 /-- The unrestricted enumerator's branching against `pendStepsAt`'s at the initial pending set
 `xDedVars (indep n)`. -/
@@ -58,7 +58,7 @@ def sweepBranching (n : ℕ) : ℕ × ℕ :=
 
 /-- The leaves `preSat` returns, how many `showSystem` distinguishes, the same two for `pendSat`,
 and whether the two distinct sets coincide. -/
-def sweepCompare (Γ : XSystem sig var Unit) : ℕ × ℕ × ℕ × ℕ × Bool :=
+def sweepCompare (Γ : XSystem sig var) : ℕ × ℕ × ℕ × ℕ × Bool :=
   let full := preSat Γ
   let fullD := (full.map showSystem).eraseDups
   let run := pendSat Γ
@@ -91,20 +91,20 @@ def sweepCompare (Γ : XSystem sig var Unit) : ℕ × ℕ × ℕ × ℕ × Bool 
 /-- **A mid-run shape**: one environment rule whose value is `f(n0)`, and `n` constraints each
 asking for `f(yᵢ)`. Each can be met by `Imitate` or by `Project`, and a `Project` records
 `yᵢ := n0` at the end of the system. -/
-def recs (n : ℕ) : XSystem sig var Unit :=
+def recs (n : ℕ) : XSystem sig var :=
   [XItem.pub (τ := ()) 0,
-   XItem.know (Term.var (τ := ()) 0) (fun _ => userT "f" true [nmT 0])]
+   XItem.know (Term.var (τ := ()) 0) (userT "f" true [nmT 0])]
     ++ (List.range n).map (fun i => XItem.ded (τ := ()) (100 + i)
-        (fun _ => userT "f" true [(Term.var (200 + i) : Term sig var ())]))
+        (userT "f" true [(Term.var (200 + i) : Term sig var ())]))
 
 /-- **The canonical solution read at the original variables only**: the `n` second-order variables
 of the constraints and the `n` first-order variables of their values. -/
-def solAt (n : ℕ) (Γ : XSystem sig var Unit) : String :=
+def solAt (n : ℕ) (Γ : XSystem sig var) : String :=
   if h : kindsTest Γ = true then
     let q := canonSol Γ [] h
     String.intercalate "; "
       ((List.range n).map (fun i => s!"X{i}↦{showTerm (q.1 () (100 + i))}")
-        ++ (List.range n).map (fun i => s!"y{i}↦{showTerm (q.2 () (200 + i) ())}"))
+        ++ (List.range n).map (fun i => s!"y{i}↦{showTerm (q.2 () (200 + i))}"))
   else "kinds fail"
 
 /-- The distinct leaves of `preSat` and `pendSat`, then the distinct solutions of each, then

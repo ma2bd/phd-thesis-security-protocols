@@ -115,12 +115,12 @@ theorem binderRen_inv {Zs : List (Sigma var)} {base : ℕ} (hZ : ∀ z ∈ Zs, z
 
 /-- **The α-variant of an item**: an equation's binders renamed into the block, any other item left
 alone. -/
-def alphaEqnAt (base : ℕ) : XItem sig var Unit → XItem sig var Unit
+def alphaEqnAt (base : ℕ) : XItem sig var → XItem sig var
   | .eqn Zs M N => XItem.ren (binderRen Zs base) (.eqn Zs M N)
   | it => it
 
 /-- The width of the block an item takes: the number of distinct binders of an equation. -/
-def alphaWidth : XItem sig var Unit → ℕ
+def alphaWidth : XItem sig var → ℕ
   | .eqn Zs _ _ => (binderNums Zs).length
   | _ => 0
 
@@ -129,7 +129,7 @@ binders, and they lie below the base. -/
 theorem alphaEqn_alphaEqnAt {Zs : List (Sigma var)} {M N : Term sig var ()} {base : ℕ}
     (hZ : ∀ z ∈ Zs, z.2 < base) (hM : ∀ p ∈ M.varFinset, p.2 < base)
     (hN : ∀ p ∈ N.varFinset, p.2 < base) :
-    AlphaEqn (XItem.eqn Zs M N : XItem sig var Unit) (alphaEqnAt base (XItem.eqn Zs M N)) := by
+    AlphaEqn (XItem.eqn Zs M N : XItem sig var) (alphaEqnAt base (XItem.eqn Zs M N)) := by
   refine ⟨Zs, (), M, N, binderRen Zs base, binderRen Zs base, rfl, binderRen_inv hZ,
     fun p hp => ?_, rfl⟩
   obtain ⟨hfree, hnot⟩ := hp
@@ -143,7 +143,7 @@ theorem alphaEqn_alphaEqnAt {Zs : List (Sigma var)} {M N : Term sig var ()} {bas
 /-- **The variant's binders fill the block.** -/
 theorem alphaEqnAt_binders {Zs : List (Sigma var)} {M N : Term sig var ()} {base : ℕ}
     {Zs' : List (Sigma var)}
-    (h : (alphaEqnAt base (XItem.eqn Zs M N : XItem sig var Unit)).binderList = some Zs') :
+    (h : (alphaEqnAt base (XItem.eqn Zs M N : XItem sig var)).binderList = some Zs') :
     ∀ z ∈ Zs', base ≤ z.2 ∧ z.2 < base + (binderNums Zs).length := by
   simp only [alphaEqnAt, XItem.ren, XItem.binderList, Option.some.injEq] at h
   subst h
@@ -151,7 +151,7 @@ theorem alphaEqnAt_binders {Zs : List (Sigma var)} {M N : Term sig var ()} {base
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hz
   exact swapBlock_mem_block (mem_binderNums_iff.mpr hq)
 
-theorem isEqn_alphaEqnAt {e : XItem sig var Unit} (h : XItem.IsEqn e) (base : ℕ) :
+theorem isEqn_alphaEqnAt {e : XItem sig var} (h : XItem.IsEqn e) (base : ℕ) :
     XItem.IsEqn (alphaEqnAt base e) := by
   obtain ⟨Zs, _, M, N, rfl⟩ := h.exists
   trivial
@@ -159,28 +159,28 @@ theorem isEqn_alphaEqnAt {e : XItem sig var Unit} (h : XItem.IsEqn e) (base : �
 /-! ## A list of equations -/
 
 /-- **The variants of a list of equations**, each in its own block, the blocks consecutive. -/
-def alphaListFrom (base : ℕ) : XSystem sig var Unit → XSystem sig var Unit
+def alphaListFrom (base : ℕ) : XSystem sig var → XSystem sig var
   | [] => []
   | e :: P => alphaEqnAt base e :: alphaListFrom (base + alphaWidth e) P
 
 /-- What the renaming asks of a list of equations: every variable of every equation below the
 base. -/
-def BelowBase (base : ℕ) (P : XSystem sig var Unit) : Prop :=
+def BelowBase (base : ℕ) (P : XSystem sig var) : Prop :=
   ∀ e ∈ P, ∀ (Zs : List (Sigma var)) (M N : Term sig var ()), e = XItem.eqn Zs M N →
     (∀ z ∈ Zs, z.2 < base) ∧ (∀ p ∈ M.varFinset, p.2 < base) ∧ ∀ p ∈ N.varFinset, p.2 < base
 
-theorem BelowBase.mono {base base' : ℕ} (h : base ≤ base') {P : XSystem sig var Unit}
+theorem BelowBase.mono {base base' : ℕ} (h : base ≤ base') {P : XSystem sig var}
     (hP : BelowBase base P) : BelowBase base' P := fun e he Zs M N heq =>
   ⟨fun z hz => lt_of_lt_of_le ((hP e he Zs M N heq).1 z hz) h,
     fun p hp => lt_of_lt_of_le ((hP e he Zs M N heq).2.1 p hp) h,
     fun p hp => lt_of_lt_of_le ((hP e he Zs M N heq).2.2 p hp) h⟩
 
-theorem BelowBase.tail {base : ℕ} {e : XItem sig var Unit} {P : XSystem sig var Unit}
+theorem BelowBase.tail {base : ℕ} {e : XItem sig var} {P : XSystem sig var}
     (h : BelowBase base (e :: P)) : BelowBase base P :=
   fun e' he' => h e' (List.mem_cons_of_mem _ he')
 
 /-- **The variants are α-variants of the equations, one by one.** -/
-theorem forall₂_alphaListFrom : ∀ (P : XSystem sig var Unit), (∀ e ∈ P, XItem.IsEqn e) →
+theorem forall₂_alphaListFrom : ∀ (P : XSystem sig var), (∀ e ∈ P, XItem.IsEqn e) →
     ∀ {base : ℕ}, BelowBase base P → List.Forall₂ AlphaEqn P (alphaListFrom base P)
   | [], _, _, _ => .nil
   | e :: P, hP, base, hb => by
@@ -191,7 +191,7 @@ theorem forall₂_alphaListFrom : ∀ (P : XSystem sig var Unit), (∀ e ∈ P, 
         (hb.tail.mono (Nat.le_add_right _ _)))
 
 /-- **Every binder of the variants is at or above the base.** -/
-theorem alphaListFrom_binders_ge : ∀ (P : XSystem sig var Unit) {base : ℕ},
+theorem alphaListFrom_binders_ge : ∀ (P : XSystem sig var) {base : ℕ},
     (∀ e ∈ P, XItem.IsEqn e) → ∀ e' ∈ alphaListFrom base P, ∀ Zs' : List (Sigma var),
       e'.binderList = some Zs' → ∀ z ∈ Zs', base ≤ z.2
   | [], _, _, _, h, _, _, _, _ => absurd h List.not_mem_nil
@@ -204,7 +204,7 @@ theorem alphaListFrom_binders_ge : ∀ (P : XSystem sig var Unit) {base : ℕ},
           e' he' Zs' hZs' z hz)
 
 /-- **The variants are equations.** -/
-theorem isEqn_of_mem_alphaListFrom : ∀ (P : XSystem sig var Unit) {base : ℕ},
+theorem isEqn_of_mem_alphaListFrom : ∀ (P : XSystem sig var) {base : ℕ},
     (∀ e ∈ P, XItem.IsEqn e) → ∀ e' ∈ alphaListFrom base P, XItem.IsEqn e'
   | [], _, _, _, h => absurd h List.not_mem_nil
   | e :: P, base, hP, e', he' => by
@@ -214,17 +214,17 @@ theorem isEqn_of_mem_alphaListFrom : ∀ (P : XSystem sig var Unit) {base : ℕ}
         e' he'
 
 /-- The width of the blocks a list of equations takes. -/
-def widthSum (P : XSystem sig var Unit) : ℕ := (P.map alphaWidth).sum
+def widthSum (P : XSystem sig var) : ℕ := (P.map alphaWidth).sum
 
 @[simp] theorem widthSum_nil : widthSum [] = 0 := rfl
 
-@[simp] theorem widthSum_cons (e : XItem sig var Unit) (P : XSystem sig var Unit) :
+@[simp] theorem widthSum_cons (e : XItem sig var) (P : XSystem sig var) :
     widthSum (e :: P) = alphaWidth e + widthSum P := by
   rw [widthSum, List.map_cons, List.sum_cons]
   rfl
 
 /-- **Every binder of the variants is below the base moved past all the blocks.** -/
-theorem alphaListFrom_binders_lt : ∀ (P : XSystem sig var Unit) {base : ℕ},
+theorem alphaListFrom_binders_lt : ∀ (P : XSystem sig var) {base : ℕ},
     (∀ e ∈ P, XItem.IsEqn e) → ∀ e' ∈ alphaListFrom base P, ∀ Zs' : List (Sigma var),
       e'.binderList = some Zs' → ∀ z ∈ Zs', z.2 < base + widthSum P
   | [], _, _, _, h, _, _, _, _ => absurd h List.not_mem_nil
@@ -240,7 +240,7 @@ theorem alphaListFrom_binders_lt : ∀ (P : XSystem sig var Unit) {base : ℕ},
       rwa [Nat.add_assoc] at h
 
 /-- **Distinct variants have disjoint binders**, their blocks being consecutive. -/
-theorem alphaListFrom_pairwise : ∀ (P : XSystem sig var Unit) {base : ℕ},
+theorem alphaListFrom_pairwise : ∀ (P : XSystem sig var) {base : ℕ},
     (∀ e ∈ P, XItem.IsEqn e) →
     (alphaListFrom base P).Pairwise (fun e e' => ∀ Zs Zs' : List (Sigma var),
       e.binderList = some Zs → e'.binderList = some Zs' → ∀ z ∈ Zs', z ∉ Zs)

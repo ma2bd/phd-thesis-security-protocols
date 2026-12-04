@@ -68,23 +68,20 @@ def showTerm : ∀ {τ : sig.Srt}, Term sig var τ → String
     | .nm i, _ => s!"n{i}"
     | .pc i, _ => s!"p{i}"
 
-/-- A value, there being one index. -/
-def showVal (t : Val sig var Unit ()) : String := showTerm (t ())
-
 /-- One item of a system. -/
-def showItem : Procedure.XItem sig var Unit → String
+def showItem : Procedure.XItem sig var → String
   | .pub w => s!"pub   {showVarName w}"
-  | .ded X t => s!"ded   {showVarName X} ▷? {showVal t}"
-  | .eq u v => s!"eq    {showVal u} =? {showVal v}"
-  | .neq u v => s!"neq   {showVal u} ≠? {showVal v}"
-  | .know M t => s!"know  {showTerm M} ▷ {showVal t}"
+  | .ded X t => s!"ded   {showVarName X} ▷? {showTerm t}"
+  | .eq u v => s!"eq    {showTerm u} =? {showTerm v}"
+  | .neq u v => s!"neq   {showTerm u} ≠? {showTerm v}"
+  | .know M t => s!"know  {showTerm M} ▷ {showTerm t}"
   | .eqn Zs M N => s!"eqn   ∀{Zs.length}. {showTerm M} ⋈ {showTerm N}"
-  | .norm t => s!"norm  {showVal t} ∈ 𝒩"
-  | .solFo x t => s!"σ     {showVarName x} ↦ {showVal t}"
+  | .norm t => s!"norm  {showTerm t} ∈ 𝒩"
+  | .solFo x t => s!"σ     {showVarName x} ↦ {showTerm t}"
   | .solSo X M => s!"σ     {showVarName X} ↦ {showTerm M}"
 
 /-- A whole system, one item per line. -/
-def showSystem (Γ : Procedure.XSystem sig var Unit) : String :=
+def showSystem (Γ : Procedure.XSystem sig var) : String :=
   String.intercalate "\n" (Γ.map fun it => "  " ++ showItem it)
 
 /-- **An equation's binders**, written as the thesis writes them — `∀Z. M ⋈ M'`. The tool closes
@@ -99,14 +96,14 @@ def showBinders : List (Sigma var) → String
 answer for gets a recipe, one the values mention gets a term, and a parameter nothing — the solution
 keeps a parameter to itself. Which of the three a variable is, is decided rather than read off its
 name: a rule invents variables, and the name it gives them need not match their kind. -/
-def showSolution (Γ : Procedure.XSystem sig var Unit) (E : List (Rule sig var))
+def showSolution (Γ : Procedure.XSystem sig var) (E : List (Rule sig var))
     (h : kindsTest Γ = true) : String :=
   let q := canonSol Γ E h
   String.intercalate "\n" ((xVarList Γ).filterMap fun n =>
     if (⟨(), n⟩ : Sigma var) ∈ xParsFinset Γ then none
     else if (⟨(), n⟩ : Sigma var) ∈ xSoVarsFinset Γ then
       some s!"  {showVarName n} ↦ {showTerm (q.1 () n)}"
-    else some s!"  {showVarName n} ↦ {showTerm (q.2 () n ())}")
+    else some s!"  {showVarName n} ↦ {showTerm (q.2 () n)}")
 
 /-! ## The system the procedure runs on
 
@@ -117,7 +114,7 @@ statement about `Σ` (`sol_of_decideTool`).
 -/
 
 /-- The encoding of the system the file describes. -/
-def encoded (p : Problem) : Procedure.XSystem sig var Unit :=
+def encoded (p : Problem) : Procedure.XSystem sig var :=
   ofCSystemW (Wof p.system) p.system
 
 /-! ## The second verdict: S-equivalence -/
@@ -129,7 +126,7 @@ system, or one of its equations, its own or one the pruning left pending, fails 
 frame (`Tool.leafFail?_sound`). Either way the inclusion fails, by
 `Tool.exists_sol_not_sol_of_includeFind` — the leaf the fused search stopped at carries the whole
 witness — and with it S-equivalence (`Tool.not_sEquiv_of_decideEquiv`). -/
-def failMessage (z : Bool × Procedure.XSystem sig var Unit × Procedure.XSystem sig var Unit ×
+def failMessage (z : Bool × Procedure.XSystem sig var × Procedure.XSystem sig var ×
     Option (List (Sigma var) × Term sig var () × Term sig var ())) : String :=
   "But a leaf of the pruned search from the " ++ (if z.1 then "second" else "first") ++
     " system fails the leaf test. The leaf the rules reach is\n" ++ showSystem z.2.1 ++

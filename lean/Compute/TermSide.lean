@@ -21,15 +21,15 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section Constrain
 
-variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [Inhabited ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
 
 /-- **`Constrain`'s reading**, at any pair of systems the phase goes on to. -/
-theorem stepConstrain_termSide {R : Rules S α} (i : ι) {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepConstrain Γ) (Λ₁ Λ : XSystem S α ι) : XTermSide R i Γ Δ Λ₁ Λ := by
+theorem stepConstrain_termSide {R : Rules S α} {Γ Δ : XSystem S α}
+    (h : Δ ∈ stepConstrain Γ) (Λ₁ Λ : XSystem S α) : XTermSide R Γ Δ Λ₁ Λ := by
   obtain ⟨Γ₁, Γ₂, _, u, v, rfl, -, h⟩ := exists_firstEq_of_mem_stepConstrain h
   cases hu : unify (eqnOf u v) [] with
   | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
@@ -41,28 +41,24 @@ theorem stepConstrain_termSide {R : Rules S α} (i : ι) {Γ Δ : XSystem S α �
       rw [List.mem_singleton] at h
       subst h
       obtain ⟨hmgu, -, -, -, -⟩ := unify_spec hu
-      refine xTermSide_constrain_of_rule i ?_ fun j => ?_
-      · exact (isubst_diag_eq_iff (default : ι)).mpr
-          (hmgu.unifies _ (List.mem_cons_self ..))
-      · rw [val_apply_eq u j (default : ι), val_apply_eq v j (default : ι)]
-        exact hmgu
+      exact xTermSide_constrain_of_rule (hmgu.unifies _ (List.mem_cons_self ..)) hmgu
 
 end Constrain
 
 section Relate
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fresh S α] [Fintype ι]
+variable [Kinds S] [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **`Relate`'s reading** is the rule. -/
-theorem stepRelate_termSide {R : Rules S α} (i : ι) {Γ Δ : XSystem S α ι} (h : Δ ∈ stepRelate Γ)
-    (Λ₁ Λ : XSystem S α ι) : XTermSide R i Γ Δ Λ₁ Λ := by
+theorem stepRelate_termSide {R : Rules S α} {Γ Δ : XSystem S α} (h : Δ ∈ stepRelate Γ)
+    (Λ₁ Λ : XSystem S α) : XTermSide R Γ Δ Λ₁ Λ := by
   rw [stepRelate, List.mem_flatMap] at h
   obtain ⟨itR, hitR, h⟩ := h
   cases itR with
   | know M t =>
     rw [relateAt_know, List.mem_singleton] at h
     subst h
-    exact xTermSide_relate_of_rule i _ hitR fun hc =>
+    exact xTermSide_relate_of_rule _ hitR fun hc =>
       Fresh.fresh_notMem (xVarsFinset Γ) _ (mem_xVarsFinset.mpr hc)
   | _ => exact absurd h (by simp [relateAt])
 
@@ -70,18 +66,18 @@ end Relate
 
 section Narrowing
 
-variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
-  [Fintype ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+  [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **`Narrowing`'s reading at a redex and a copy of a rule**, from the step's own premises and the
 subterm property. -/
-theorem narrowOne_termSide {R : Rules S α} (i : ι) (hsubt : SubtermProperty R)
-    {Γ : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
-    {Δ : XSystem S α ι}
+theorem narrowOne_termSide {R : Rules S α} (hsubt : SubtermProperty R)
+    {Γ : XSystem S α} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
+    {Δ : XSystem S α}
     (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
     (hl : ∀ y : α (S.resSort ρ.head), l ≠ Term.var y)
-    (hst : ⟨S.resSort ρ.head, redex ρ⟩ ∈ xSt Γ (default : ι))
-    (h : Δ ∈ narrowOne Γ ρ l) (Λ₁ Λ : XSystem S α ι) : XTermSide R i Γ Δ Λ₁ Λ := by
+    (hst : ⟨S.resSort ρ.head, redex ρ⟩ ∈ xSt Γ)
+    (h : Δ ∈ narrowOne Γ ρ l) (Λ₁ Λ : XSystem S α) : XTermSide R Γ Δ Λ₁ Λ := by
   cases hu : unify [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
   | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -93,26 +89,26 @@ theorem narrowOne_termSide {R : Rules S α} (i : ι) (hsubt : SubtermProperty R)
       rw [List.mem_singleton] at h
       subst h
       obtain ⟨hmgu, -, -, -, -⟩ := unify_spec hu
-      refine xTermSide_narrowing_of_rule i hsubt hR hl ?_ (forall₂_narrowSys ρ Γ)
-        (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) ?_ ?_ hmgu ⟨default, hst⟩
+      refine xTermSide_narrowing_of_rule hsubt hR hl ?_ (forall₂_narrowSys ρ Γ)
+        (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) ?_ ?_ hmgu hst
       · exact hmgu.unifies _ (List.mem_cons_self ..)
       · intro p hp
         have := unify_dom_subset hu hp
         rw [eqnVars_cons, eqnVars_nil, Finset.union_empty] at this
         exact this
-      · intro υ t ht j hc
+      · intro υ t ht hc
         have hfalse := hnorm (XItem.norm t) ht
         rw [normHits, decide_eq_false_iff_not] at hfalse
         refine hfalse ?_
-        rw [Term.mem_subtermsFinset, val_apply_eq t default j]
+        rw [Term.mem_subtermsFinset]
         exact hc
 
 variable [Fresh S α]
 
 /-- **And the enumerator's steps have it.** -/
-theorem stepNarrow_termSide {R₀ : RuleList S α} (i : ι) (hsubt : SubtermProperty R₀.toRules)
-    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) (Λ₁ Λ : XSystem S α ι) :
-    XTermSide (renClosureInj R₀.toRules) i Γ Δ Λ₁ Λ := by
+theorem stepNarrow_termSide {R₀ : RuleList S α} (hsubt : SubtermProperty R₀.toRules)
+    {Γ Δ : XSystem S α} (h : Δ ∈ stepNarrow R₀ Γ) (Λ₁ Λ : XSystem S α) :
+    XTermSide (renClosureInj R₀.toRules) Γ Δ Λ₁ Λ := by
   rw [stepNarrow_eq, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
@@ -130,7 +126,7 @@ theorem stepNarrow_termSide {R₀ : RuleList S α} (i : ι) (hsubt : SubtermProp
       split at h
       case isFalse => exact absurd h (by simp)
       case isTrue htests =>
-        exact narrowOne_termSide i (subtermProperty_renClosureInj hsubt)
+        exact narrowOne_termSide (subtermProperty_renClosureInj hsubt)
           (mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ l₀)
             (injOnVars_ruleRen Γ l₀))
           (fun y => ne_var_of_isApp htests.1 _ y) hst h Λ₁ Λ
@@ -149,15 +145,15 @@ position. -/
 section Context
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **A `Context-2` step the enumerator makes**, as its data: the cut — a zone end — and the
 premise bundle at it. -/
-theorem stepContext₂_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+theorem stepContext₂_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α}
     (h : Δ ∈ stepContext₂ R₀ Γ) :
-    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+    ∃ (Γ₁ Γ₂ : XSystem S α) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
       (ctx' : Term S (Hole S α) τ₀) (rcp : Subst S (Hole S α) α)
-      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+      (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
       (μ : Subst S α α) (xs : List (Sigma α)),
       Γ = Γ₁ ++ Γ₂ ∧ (∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) ∧
       Δ = xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ ∧
@@ -173,21 +169,22 @@ theorem stepContext₂_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
   exact ⟨c.1, c.2, p.1, _, _, d, ctx', _, _, _, _, _, hΓ, hzone, rfl, hprem⟩
 
 /-- **And its reading**, which is the bundle's with the cut. -/
-theorem stepContext₂_termSide {R₀ : RuleList S α} (i : ι) {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ stepContext₂ R₀ Γ) (Λ₁ Λ : XSystem S α ι) :
-    XTermSide (renClosureInj R₀.toRules) i Γ Δ Λ₁ Λ := by
+theorem stepContext₂_termSide {R₀ : RuleList S α} {Γ Δ : XSystem S α}
+    (h : Δ ∈ stepContext₂ R₀ Γ) (Λ₁ Λ : XSystem S α) :
+    XTermSide (renClosureInj R₀.toRules) Γ Δ Λ₁ Λ := by
   obtain ⟨Γ₁, Γ₂, τ₀, l, r, d, ctx', rcp, tv, Ys, μ, xs, rfl, hzone, rfl, hprem⟩ :=
     stepContext₂_prem h
-  exact xTermSide_context₂_of_rule i d hprem.hproper hprem.hR hprem.hrules hprem.hunif
-    hprem.hsupp hprem.hxs hprem.hqfresh
-    (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))) hprem.hmgu hprem.hμfix hzone
+  exact xTermSide_context₂_of_rule d hprem.hproper hprem.hR hprem.hrules hprem.hunif
+    hprem.hsupp (fun p hp => let ⟨q, hq, hm⟩ := hprem.hxs p hp; ⟨q, hq, by simpa using hm⟩)
+    hprem.hqfresh (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))) hprem.hmgu hprem.hμfix
+    hzone
 
 /-- **A `Context-1` step the enumerator makes**, as its data. -/
-theorem stepContext₁_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+theorem stepContext₁_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α}
     (h : Δ ∈ stepContext₁ R₀ Γ) :
-    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+    ∃ (Γ₁ Γ₂ : XSystem S α) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
       (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
-      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+      (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
       (μ : Subst S α α) (xs : List (Sigma α)),
       Γ = Γ₁ ++ Γ₂ ∧ (∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) ∧
       Δ = xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ ∧
@@ -210,14 +207,14 @@ theorem stepContext₁_prem {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
 
 /-- **The same with the search's data**: the cut's first half is the first half of the cut, and the
 rule carried is the block's, as the target holds it. -/
-theorem stepContext₁Data_prem {R₀ : RuleList S α} {Γ c₁ Δ : XSystem S α ι}
-    {it : XItem S α ι} (h : (c₁, it, Δ) ∈ stepContext₁Data R₀ Γ) :
-    ∃ (Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+theorem stepContext₁Data_prem {R₀ : RuleList S α} {Γ c₁ Δ : XSystem S α}
+    {it : XItem S α} (h : (c₁, it, Δ) ∈ stepContext₁Data R₀ Γ) :
+    ∃ (Γ₂ : XSystem S α) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
       (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
-      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+      (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
       (μ : Subst S α α) (xs : List (Sigma α)),
       Γ = c₁ ++ Γ₂ ∧ (∀ p ∈ xDed Γ₂, nPars c₁ < dedLevel (c₁ ++ Γ₂) p) ∧
-      it = XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ => r)) ∧
+      it = XItem.know (d.ctx.subst rcp') (r.subst μ) ∧
       Δ = xSubstFo μ (c₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ ∧
       XContext₁Prem (renClosureInj R₀.toRules) c₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs := by
   obtain ⟨c, hc, p, hp, d, -, cs, hcs, h⟩ := mem_stepContext₁Data_iff.mp h
@@ -232,32 +229,33 @@ end Context
 
 section ContextSide
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **`Context-1`'s reading from its bundle**, with what the phase owes: the rule the step adds is
 gone by the phase's end — or was there already — and the `Discard` that takes it away is at the
 block's position. -/
-theorem xTermSide_context₁_of_prem {R : Rules S α} (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem S α ι}
+theorem xTermSide_context₁_of_prem {R : Rules S α} {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem S α}
     {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l} {rcp rcp' : Subst S (Hole S α) α}
-    {zc : Subst S α α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {zc : Subst S α α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hprem : XContext₁Prem R Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs)
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
     (hpol : XPolicyRun (xFrameList Γ₁).length Δ Δ')
-    (hdisc : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
+    (hdisc : xNarr R Δ' = xNarr R (Γ₁ ++ Γ₂) → cCount Δ' = cCount (Γ₁ ++ Γ₂) →
       xLevelSum R Δ' = xLevelSum R (Γ₁ ++ Γ₂) →
-      ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+      ∀ (Λ₁ Λ₂ : XSystem S α) (τ : S.Srt) (M : Term S α τ) (t : Term S α τ),
         Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList Γ₁).length →
         ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N)
     (hcut : XDiscardStep Δ Δ'')
-    (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
-      (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
+    (hlen : ∀ Λ₁ Λ₂ : XSystem S α, ∀ (υ₀ : S.Srt) (M₀ N₀ : Term S α υ₀)
+      (t₀ : Term S α υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
       Δ'' = Λ₁ ++ XItem.eqn ([] : List (Sigma α)) N₀ M₀ :: Λ₂ →
       (xFrameList Λ₁).length = (xFrameList Γ₁).length) :
-    XTermSide R i (Γ₁ ++ Γ₂)
+    XTermSide R (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
-  xTermSide_context₁_of_rule i d hprem.hproper hprem.hR hprem.hr hprem.hrules hprem.hsame
-    hprem.hunif hprem.hsupp hprem.hxs hprem.hqfresh
+  xTermSide_context₁_of_rule d hprem.hproper hprem.hR hprem.hr hprem.hrules hprem.hsame
+    hprem.hunif hprem.hsupp
+    (fun p hp => let ⟨q, hq, hm⟩ := hprem.hxs p hp; ⟨q, hq, by simpa using hm⟩) hprem.hqfresh
     (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))) hprem.hmgu hprem.hμfix hpol hdisc hzone
     hcut hlen
 
@@ -274,14 +272,14 @@ conditions and records, and `Context-2` inserts a rule-free block. -/
 section KnowSize
 
 /-- `Narrowing`'s normalisation conditions are no rules. -/
-theorem xKnowSize_xNorms (ρ : ElemRepl S α) : xKnowSize (xNorms (ι := ι) ρ) = 0 := by
+theorem xKnowSize_xNorms (ρ : ElemRepl S α) : xKnowSize (xNorms ρ) = 0 := by
   refine List.countP_eq_zero.mpr fun it hit => ?_
   rw [xNorms, List.mem_ofFn] at hit
   obtain ⟨j, rfl⟩ := hit
   simp [XItem.isKnow]
 
-theorem xKnowSize_le_of_mem_stepRelate [Fresh S α] [DecidableEq (Sigma α)] [Fintype ι]
-    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepRelate Γ) : xKnowSize Δ ≤ xKnowSize Γ := by
+theorem xKnowSize_le_of_mem_stepRelate [Fresh S α] [DecidableEq (Sigma α)]
+    {Γ Δ : XSystem S α} (h : Δ ∈ stepRelate Γ) : xKnowSize Δ ≤ xKnowSize Γ := by
   rw [stepRelate, List.mem_flatMap] at h
   obtain ⟨itR, -, h⟩ := h
   cases itR with
@@ -294,7 +292,7 @@ theorem xKnowSize_le_of_mem_stepRelate [Fresh S α] [DecidableEq (Sigma α)] [Fi
   | _ => exact absurd h (by simp [relateAt])
 
 theorem xKnowSize_le_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq S.Op]
-    [Inhabited ι] [Subsingleton ι] {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain Γ) :
+    {Γ Δ : XSystem S α} (h : Δ ∈ stepConstrain Γ) :
     xKnowSize Δ ≤ xKnowSize Γ := by
   obtain ⟨Γ₁, Γ₂, _, u, v, rfl, -, h⟩ := exists_firstEq_of_mem_stepConstrain h
   cases hu : unify (eqnOf u v) [] with
@@ -312,7 +310,7 @@ theorem xKnowSize_le_of_mem_stepConstrain [DecidableEq (Sigma α)] [DecidableEq 
       omega
 
 theorem xKnowSize_le_of_mem_narrowOne [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Subsingleton ι] {Γ Δ : XSystem S α ι}
+    [DecidableEq (Sigma α)] {Γ Δ : XSystem S α}
     {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)} (h : Δ ∈ narrowOne Γ ρ l) :
     xKnowSize Δ ≤ xKnowSize Γ := by
   cases hu : unify [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
@@ -329,9 +327,8 @@ theorem xKnowSize_le_of_mem_narrowOne [DecidableEq S.Srt] [DecidableEq S.Op]
       omega
 
 theorem xKnowSize_le_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι] [Fresh S α] [Subsingleton ι]
-    {R₀ : RuleList S α}
-    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) :
+    [DecidableEq (Sigma α)] [Fresh S α] {R₀ : RuleList S α}
+    {Γ Δ : XSystem S α} (h : Δ ∈ stepNarrow R₀ Γ) :
     xKnowSize Δ ≤ xKnowSize Γ := by
   rw [stepNarrow_eq, List.mem_flatMap] at h
   obtain ⟨p, -, h⟩ := h
@@ -353,8 +350,8 @@ theorem xKnowSize_le_of_mem_stepNarrow [DecidableEq S.Srt] [DecidableEq S.Op]
       exact absurd h (by simp)
 
 theorem xKnowSize_le_of_mem_stepContext₂ [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
-    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
-    [Fintype ι] [Subsingleton ι] {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+    {R₀ : RuleList S α} {Γ Δ : XSystem S α}
     (h : Δ ∈ stepContext₂ R₀ Γ) : xKnowSize Δ ≤ xKnowSize Γ := by
   obtain ⟨Γ₁, Γ₂, τ₀, l, r, d, ctx', rcp, tv, Ys, μ, xs, rfl, -, rfl, -⟩ := stepContext₂_prem h
   rw [xKnowSize_append (Γ := xSubstFo _ _), xKnowSize_records, xKnowSize_substFo,
@@ -365,8 +362,8 @@ theorem xKnowSize_le_of_mem_stepContext₂ [Kinds S] [DecidablePred (Kinds.Pub (
 
 /-- **The four enumerators add no rule.** -/
 theorem xKnowSize_le_of_mem_mainSteps₄ [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
-    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
-    [Fintype ι] [Subsingleton ι] {R₀ : RuleList S α} {Γ Θ : XSystem S α ι}
+    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+    {R₀ : RuleList S α} {Γ Θ : XSystem S α}
     (h : Θ ∈ mainSteps₄ R₀ Γ) : xKnowSize Θ ≤ xKnowSize Γ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append] at h
   rcases h with ((h | h) | h) | h

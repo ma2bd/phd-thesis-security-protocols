@@ -512,18 +512,17 @@ records of `σ` are not in it, as in the thesis.
 
 section Components
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
-/-- Those terms of the whole system, instantiated by `λ`, component by component. -/
-noncomputable def valTerms [Fintype ι] (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (Γ : XSystem S α ι) : Multiset (STerm S α) :=
-  (↑(Γ.flatMap XItem.measVals) : Multiset ((τ : S.Srt) × Val S α ι τ)).bind
-    fun q => (Finset.univ.val : Multiset ι).map fun i => (⟨q.1, Val.isubst lv q.2 i⟩ : STerm S α)
+/-- Those terms of the whole system, instantiated by `λ`. -/
+def valTerms (lv : Subst S α α)
+    (Γ : XSystem S α) : Multiset (STerm S α) :=
+  (↑(Γ.flatMap XItem.measVals) : Multiset (STerm S α)).map fun q => ⟨q.1, q.2.subst lv⟩
 
 open Classical in
 /-- **The thesis' `t(λ,Σ)`**: those of them that are not `R`-reduced. -/
-noncomputable def tMulti [Fintype ι] (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (Γ : XSystem S α ι) : Multiset (STerm S α) :=
+noncomputable def tMulti (R : Rules S α) (lv : Subst S α α)
+    (Γ : XSystem S α) : Multiset (STerm S α) :=
   (valTerms lv Γ).filter fun p => ¬ Normal R p.2
 
 /-! ### How the terms move
@@ -537,45 +536,44 @@ often unchanged.
 section Terms
 
 /-- What an item puts at the top, read through a unifier: the images of what it put there. -/
-theorem measVals_substFo (μ : Subst S α α) (it : XItem S α ι) :
+theorem measVals_substFo (μ : Subst S α α) (it : XItem S α) :
     XItem.measVals (XItem.substFo μ it)
-      = (XItem.measVals it).map fun q => ⟨q.1, Val.isubst (diag μ) q.2⟩ := by
+      = (XItem.measVals it).map fun q => ⟨q.1, q.2.subst μ⟩ := by
   cases it <;> simp [XItem.substFo, XItem.measVals]
 
-variable [Fintype ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
+variable {lv : Subst S α α} {μ : Subst S α α}
 
 /-- The terms one item puts at the top, instantiated. -/
-noncomputable def itemTerms (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι) :
+def itemTerms (lv : Subst S α α) (it : XItem S α) :
     Multiset (STerm S α) :=
-  (↑(XItem.measVals it) : Multiset ((τ : S.Srt) × Val S α ι τ)).bind
-    fun q => (Finset.univ.val : Multiset ι).map fun i => (⟨q.1, Val.isubst lv q.2 i⟩ : STerm S α)
+  (↑(XItem.measVals it) : Multiset (STerm S α)).map fun q => ⟨q.1, q.2.subst lv⟩
 
-theorem valTerms_cons (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι)
-    (Γ : XSystem S α ι) : valTerms lv (it :: Γ) = itemTerms lv it + valTerms lv Γ := by
-  rw [valTerms, valTerms, itemTerms, List.flatMap_cons, ← Multiset.coe_add, Multiset.add_bind]
+theorem valTerms_cons (lv : Subst S α α) (it : XItem S α)
+    (Γ : XSystem S α) : valTerms lv (it :: Γ) = itemTerms lv it + valTerms lv Γ := by
+  rw [valTerms, valTerms, itemTerms, List.flatMap_cons, ← Multiset.coe_add, Multiset.map_add]
 
 open Classical in
-theorem tMulti_cons (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι)
-    (Γ : XSystem S α ι) :
+theorem tMulti_cons (R : Rules S α) (lv : Subst S α α) (it : XItem S α)
+    (Γ : XSystem S α) :
     tMulti R lv (it :: Γ)
       = Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it) + tMulti R lv Γ := by
   classical
   rw [tMulti, tMulti, valTerms_cons, Multiset.filter_add]
 
-theorem valTerms_append (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ Δ : XSystem S α ι) :
+theorem valTerms_append (lv : Subst S α α) (Γ Δ : XSystem S α) :
     valTerms lv (Γ ++ Δ) = valTerms lv Γ + valTerms lv Δ := by
-  rw [valTerms, valTerms, valTerms, List.flatMap_append, ← Multiset.coe_add, Multiset.add_bind]
+  rw [valTerms, valTerms, valTerms, List.flatMap_append, ← Multiset.coe_add, Multiset.map_add]
 
-theorem tMulti_append (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (Γ Δ : XSystem S α ι) : tMulti R lv (Γ ++ Δ) = tMulti R lv Γ + tMulti R lv Δ := by
+theorem tMulti_append (R : Rules S α) (lv : Subst S α α)
+    (Γ Δ : XSystem S α) : tMulti R lv (Γ ++ Δ) = tMulti R lv Γ + tMulti R lv Δ := by
   classical
   rw [tMulti, tMulti, tMulti, valTerms_append, Multiset.filter_add]
 
 /-- The records of `σ` carry no term the measure reads. -/
-@[simp] theorem valTerms_xRecordsFo (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (xs : List (Sigma α)) (μ : Subst S α α) : valTerms lv (xRecordsFo (ι := ι) xs μ) = 0 := by
+@[simp] theorem valTerms_xRecordsFo (lv : Subst S α α)
+    (xs : List (Sigma α)) (μ : Subst S α α) : valTerms lv (xRecordsFo xs μ) = 0 := by
   rw [valTerms]
-  have h : (xRecordsFo (ι := ι) xs μ).flatMap XItem.measVals = [] := by
+  have h : (xRecordsFo xs μ).flatMap XItem.measVals = [] := by
     refine List.eq_nil_iff_forall_not_mem.mpr fun q hq => ?_
     obtain ⟨it, hit, hq'⟩ := List.mem_flatMap.mp hq
     obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
@@ -583,43 +581,43 @@ theorem tMulti_append (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α 
   rw [h]
   simp
 
-@[simp] theorem tMulti_xRecordsFo (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (xs : List (Sigma α)) (μ : Subst S α α) : tMulti R lv (xRecordsFo (ι := ι) xs μ) = 0 := by
+@[simp] theorem tMulti_xRecordsFo (R : Rules S α) (lv : Subst S α α)
+    (xs : List (Sigma α)) (μ : Subst S α α) : tMulti R lv (xRecordsFo xs μ) = 0 := by
   classical
   rw [tMulti, valTerms_xRecordsFo]
   simp
 
 /-- Substituting the recipes changes no value, so no term either. -/
-theorem valTerms_xSubstSo (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (ρ : Subst S α α)
-    (Γ : XSystem S α ι) : valTerms lv (xSubstSo ρ Γ) = valTerms lv Γ := by
+theorem valTerms_xSubstSo (lv : Subst S α α) (ρ : Subst S α α)
+    (Γ : XSystem S α) : valTerms lv (xSubstSo ρ Γ) = valTerms lv Γ := by
   rw [valTerms, valTerms, xSubstSo, List.flatMap_map]
   refine congrArg _ (congrArg _ (List.flatMap_congr fun it _ => ?_))
   cases it <;> simp [XItem.substSo, XItem.measVals]
 
-theorem tMulti_xSubstSo (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (ρ : Subst S α α)
-    (Γ : XSystem S α ι) : tMulti R lv (xSubstSo ρ Γ) = tMulti R lv Γ := by
+theorem tMulti_xSubstSo (R : Rules S α) (lv : Subst S α α) (ρ : Subst S α α)
+    (Γ : XSystem S α) : tMulti R lv (xSubstSo ρ Γ) = tMulti R lv Γ := by
   classical
   rw [tMulti, tMulti, valTerms_xSubstSo]
 
 /-- And a unifier the assignment absorbs changes no term of `Σλ`. -/
-theorem valTerms_xSubstFo (hlv : compFo μ lv = lv) (Γ : XSystem S α ι) :
+theorem valTerms_xSubstFo (hlv : compFo μ lv = lv) (Γ : XSystem S α) :
     valTerms lv (xSubstFo μ Γ) = valTerms lv Γ := by
   have hlist : (xSubstFo μ Γ).flatMap XItem.measVals
-      = (Γ.flatMap XItem.measVals).map fun q => ⟨q.1, Val.isubst (diag μ) q.2⟩ := by
+      = (Γ.flatMap XItem.measVals).map fun q => ⟨q.1, q.2.subst μ⟩ := by
     rw [xSubstFo, List.flatMap_map, List.map_flatMap]
     exact List.flatMap_congr fun it _ => measVals_substFo μ it
-  rw [valTerms, valTerms, hlist, ← Multiset.map_coe, Multiset.bind_map]
-  refine Multiset.bind_congr fun q _ => ?_
-  rw [isubst_diag, hlv]
+  rw [valTerms, valTerms, hlist, ← Multiset.map_coe, Multiset.map_map]
+  refine Multiset.map_congr rfl fun q _ => ?_
+  simp [subst_compFo, hlv]
 
-theorem tMulti_xSubstFo (R : Rules S α) (hlv : compFo μ lv = lv) (Γ : XSystem S α ι) :
+theorem tMulti_xSubstFo (R : Rules S α) (hlv : compFo μ lv = lv) (Γ : XSystem S α) :
     tMulti R lv (xSubstFo μ Γ) = tMulti R lv Γ := by
   classical
   rw [tMulti, tMulti, valTerms_xSubstFo hlv]
 
 /-- **Item by item, the terms of one system are those of another**: what the rules that replace an
 item in place need, `Coalesce`, `Project`, `Discard` and `Constrain` among them. -/
-theorem valTerms_le_forall₂ {Δ Γ : XSystem S α ι}
+theorem valTerms_le_forall₂ {Δ Γ : XSystem S α}
     (h : List.Forall₂ (fun jt it => itemTerms lv jt ≤ itemTerms lv it) Δ Γ) :
     valTerms lv Δ ≤ valTerms lv Γ := by
   induction h with
@@ -629,7 +627,7 @@ theorem valTerms_le_forall₂ {Δ Γ : XSystem S α ι}
     exact add_le_add hit ih
 
 open Classical in
-theorem tMulti_le_forall₂ {R : Rules S α} {Δ Γ : XSystem S α ι}
+theorem tMulti_le_forall₂ {R : Rules S α} {Δ Γ : XSystem S α}
     (h : List.Forall₂ (fun jt it => itemTerms lv jt ≤ itemTerms lv it) Δ Γ) :
     tMulti R lv Δ ≤ tMulti R lv Γ := by
   rw [tMulti, tMulti]
@@ -638,44 +636,44 @@ theorem tMulti_le_forall₂ {R : Rules S α} {Δ Γ : XSystem S α ι}
 end Terms
 
 /-- Whether an item is an equality constraint. -/
-def XItem.isEq : XItem S α ι → Bool
+def XItem.isEq : XItem S α → Bool
   | .eq _ _ => true
   | _ => false
 
 /-- **The thesis' `c(Σ)`**: the number of equality constraints. -/
-def cCount (Γ : XSystem S α ι) : ℕ := Γ.countP XItem.isEq
+def cCount (Γ : XSystem S α) : ℕ := Γ.countP XItem.isEq
 
 /-- An item that is not an equality constraint does not count. -/
-theorem cCount_cons_of_not_isEq {it : XItem S α ι} (h : XItem.isEq it = false)
-    (Γ : XSystem S α ι) : cCount (it :: Γ) = cCount Γ := by
+theorem cCount_cons_of_not_isEq {it : XItem S α} (h : XItem.isEq it = false)
+    (Γ : XSystem S α) : cCount (it :: Γ) = cCount Γ := by
   rw [cCount, List.countP_cons, h, cCount]
   simp
 
 /-- Replacing an item by one of the same kind leaves the count alone. -/
-theorem cCount_replace {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι}
+theorem cCount_replace {Γ₁ Γ₂ : XSystem S α} {it jt : XItem S α}
     (h : XItem.isEq jt = XItem.isEq it) :
     cCount (Γ₁ ++ jt :: Γ₂) = cCount (Γ₁ ++ it :: Γ₂) := by
   rw [cCount, cCount, List.countP_append, List.countP_append, List.countP_cons,
     List.countP_cons, h]
 
-@[simp] theorem cCount_append (Γ Δ : XSystem S α ι) :
+@[simp] theorem cCount_append (Γ Δ : XSystem S α) :
     cCount (Γ ++ Δ) = cCount Γ + cCount Δ := List.countP_append ..
 
 @[simp] theorem cCount_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
-    cCount (xRecordsFo (ι := ι) xs μ) = 0 := by
+    cCount (xRecordsFo xs μ) = 0 := by
   refine List.countP_eq_zero.mpr fun it hit => ?_
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
   simp [XItem.isEq]
 
 /-- Substituting the recipes changes no equality constraint. -/
-@[simp] theorem cCount_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem cCount_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α) :
     cCount (xSubstSo ρ Γ) = cCount Γ := by
   rw [cCount, cCount, xSubstSo, List.countP_map]
   refine List.countP_congr fun it _ => ?_
   cases it <;> rfl
 
 /-- Nor does substituting the values, the constraint staying an equality constraint. -/
-@[simp] theorem cCount_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem cCount_xSubstFo (μ : Subst S α α) (Γ : XSystem S α) :
     cCount (xSubstFo μ Γ) = cCount Γ := by
   rw [cCount, cCount, xSubstFo, List.countP_map]
   refine List.countP_congr fun it _ => ?_
@@ -689,13 +687,13 @@ open Classical in
 /-- **The thesis' `s(Σ)`**: the number of environment rules that are *not* totally stratified — the
 cardinal of `Φ - Φ^S`. `prop:total_strat_regles` says it is `0` or `1` on a system a standard
 derivation reaches. -/
-noncomputable def sCount (Γ : XSystem S α ι) : ℕ :=
+noncomputable def sCount (Γ : XSystem S α) : ℕ :=
   Γ.countP fun it => !decide (XItem.TotStratOk Γ it)
 
 /-- **A system whose environment rules are all totally stratified has nothing to count**: with
 `prop:total_strat_regles`, this is how the second component is read on a system a standard
 derivation reaches. -/
-theorem sCount_eq_zero_of_totStratSys {Γ : XSystem S α ι} (h : XTotStratSys Γ) : sCount Γ = 0 := by
+theorem sCount_eq_zero_of_totStratSys {Γ : XSystem S α} (h : XTotStratSys Γ) : sCount Γ = 0 := by
   classical
   refine List.countP_eq_zero.mpr fun it hit => ?_
   simp only [decide_eq_false_iff_not, Bool.not_eq_eq_eq_not, Bool.not_true]
@@ -721,49 +719,49 @@ that reads the component asks for the witness.
 
 section MaxparEqns
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
-  {Γ : XSystem S α ι}
+variable {S : Signature} {α : S.Srt → Type} [DecidableEq (Sigma α)]
+  {Γ : XSystem S α}
 
 /-- The `maxpar` of an equation: the greater of its two recipes'. -/
-def XItem.maxparEqn (Γ : XSystem S α ι) : XItem S α ι → ℕ
+def XItem.maxparEqn (Γ : XSystem S α) : XItem S α → ℕ
   | .eqn _ M N => max (maxpar Γ M) (maxpar Γ N)
   | _ => 0
 
 /-- The greatest of them over a family of equations: the thesis' `maxpar(Ψ₀)`. -/
-def maxparEqns (Γ Δ : XSystem S α ι) : ℕ := (Δ.map (XItem.maxparEqn Γ)).foldr max 0
+def maxparEqns (Γ Δ : XSystem S α) : ℕ := (Δ.map (XItem.maxparEqn Γ)).foldr max 0
 
-@[simp] theorem maxparEqns_nil : maxparEqns Γ ([] : XSystem S α ι) = 0 := rfl
+@[simp] theorem maxparEqns_nil : maxparEqns Γ ([] : XSystem S α) = 0 := rfl
 
-@[simp] theorem maxparEqns_cons (Γ : XSystem S α ι) (it : XItem S α ι) (Δ : XSystem S α ι) :
+@[simp] theorem maxparEqns_cons (Γ : XSystem S α) (it : XItem S α) (Δ : XSystem S α) :
     maxparEqns Γ (it :: Δ) = max (XItem.maxparEqn Γ it) (maxparEqns Γ Δ) := rfl
 
 /-- Every equation of the family is below it. -/
-theorem le_maxparEqns_of_mem {Γ : XSystem S α ι} :
-    ∀ {Δ : XSystem S α ι} {it : XItem S α ι}, it ∈ Δ → XItem.maxparEqn Γ it ≤ maxparEqns Γ Δ
+theorem le_maxparEqns_of_mem {Γ : XSystem S α} :
+    ∀ {Δ : XSystem S α} {it : XItem S α}, it ∈ Δ → XItem.maxparEqn Γ it ≤ maxparEqns Γ Δ
   | _ :: Δ, it, hit => by
     rcases List.mem_cons.mp hit with rfl | hit
     · exact le_max_left _ _
     · exact le_trans (le_maxparEqns_of_mem hit) (le_max_right _ _)
 
 /-- And a bound on each of them bounds the family. -/
-theorem maxparEqns_le {Γ : XSystem S α ι} {n : ℕ} :
-    ∀ {Δ : XSystem S α ι}, (∀ it ∈ Δ, XItem.maxparEqn Γ it ≤ n) → maxparEqns Γ Δ ≤ n
+theorem maxparEqns_le {Γ : XSystem S α} {n : ℕ} :
+    ∀ {Δ : XSystem S α}, (∀ it ∈ Δ, XItem.maxparEqn Γ it ≤ n) → maxparEqns Γ Δ ≤ n
   | [], _ => Nat.zero_le n
   | it :: Δ, h => by
     rw [maxparEqns_cons, max_le_iff]
     refine ⟨h it (List.mem_cons_self ..), maxparEqns_le fun jt hjt => ?_⟩
     exact h jt (List.mem_cons_of_mem _ hjt)
 
-theorem maxparEqns_append (Γ : XSystem S α ι) :
-    ∀ (Δ₁ Δ₂ : XSystem S α ι),
+theorem maxparEqns_append (Γ : XSystem S α) :
+    ∀ (Δ₁ Δ₂ : XSystem S α),
       maxparEqns Γ (Δ₁ ++ Δ₂) = max (maxparEqns Γ Δ₁) (maxparEqns Γ Δ₂)
   | [], Δ₂ => by simp
   | it :: Δ₁, Δ₂ => by
     rw [List.cons_append, maxparEqns_cons, maxparEqns_cons, maxparEqns_append Γ Δ₁ Δ₂, max_assoc]
 
 /-- A family read through a map on its items, item by item. -/
-theorem maxparEqns_map_le {Γ : XSystem S α ι} {f : XItem S α ι → XItem S α ι}
-    {Δ : XSystem S α ι} (h : ∀ it ∈ Δ, XItem.maxparEqn Γ (f it) ≤ XItem.maxparEqn Γ it) :
+theorem maxparEqns_map_le {Γ : XSystem S α} {f : XItem S α → XItem S α}
+    {Δ : XSystem S α} (h : ∀ it ∈ Δ, XItem.maxparEqn Γ (f it) ≤ XItem.maxparEqn Γ it) :
     maxparEqns Γ (Δ.map f) ≤ maxparEqns Γ Δ := by
   refine maxparEqns_le fun jt hjt => ?_
   obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
@@ -773,13 +771,13 @@ end MaxparEqns
 
 section Missing
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **The thesis' `Φ^S`**: the environment rules whose recipe is totally stratified, as facts read
 syntactically. -/
-def xFactsStrat (Γ : XSystem S α ι) : Set (XFact S α ι) :=
+def xFactsStrat (Γ : XSystem S α) : Set (XFact S α) :=
   {q | ∃ it ∈ Γ, XItem.TotStratOk Γ it ∧
-    XItem.fact Term.idSubst (dsubstVars S α ι) it = some q}
+    XItem.fact Term.idSubst Term.idSubst it = some q}
 
 /-- **The excused recipe, carried along a step's record.** A phase a `Context-1` step opens keeps
 one recipe out of the frame, and each pre-resolution step of that phase substitutes its own record
@@ -798,8 +796,8 @@ frame from the system (`xFactsStrat`), where the thesis' `Φ₁σ′` is the ima
 system while its image is in the new one — which `prop:total_strat_regles`(ii) permits. With the
 exclusion inside the frame the inclusion `lem:rfun` rests on is clean and needs no arity condition
 at all. -/
-def xFactsAway (Γ : XSystem S α ι) (k : ℕ) (e : Option ((τ : S.Srt) × Term S α τ)) :
-    Set (XFact S α ι) :=
+def xFactsAway (Γ : XSystem S α) (k : ℕ) (e : Option ((τ : S.Srt) × Term S α τ)) :
+    Set (XFact S α) :=
   {q | q ∈ xFactsStrat Γ ∧ maxpar Γ q.2.1 ≤ k ∧
     some (⟨q.1, q.2.1⟩ : (τ : S.Srt) × Term S α τ) ≠ e}
 
@@ -809,52 +807,52 @@ frame the phase of `lem:comp_prio`'s third case reads `Rfun*` over, `k` being th
 Restricting the frame only makes more quadruples missing, so the emptiness it asks for is stronger
 than `R(λ,Σ,t) = ∅` — which is why the first two cases, where the frame is unrestricted, can hand it
 over (`rStar_mono_facts`). -/
-abbrev xFactsBelow (Γ : XSystem S α ι) (k : ℕ) : Set (XFact S α ι) := xFactsAway Γ k none
+abbrev xFactsBelow (Γ : XSystem S α) (k : ℕ) : Set (XFact S α) := xFactsAway Γ k none
 
 /-- **The thesis' `R*(λ, Φ₀, Ψ₀, t)`**: the quadruples `(M₁,t₁,M₂,t₂)` the equations still owe. -/
-def rStar (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (F : Set (XFact S α ι)) (Ψ : XSystem S α ι) {τ : S.Srt} (t : Val S α ι τ) :
-    Set (Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ) :=
-  {q | (⟨τ, q.1, q.2.1⟩ : XFact S α ι) ∈ F ∧ XDed F q.2.2.1 q.2.2.2 ∧
-    Val.isubst lv q.2.1 = t ∧ Val.isubst lv q.2.2.2 = t ∧
-    ¬ ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Ψ ∧
+def rStar (Γ : XSystem S α) (rc : Subst S α α) (lv : Subst S α α)
+    (F : Set (XFact S α)) (Ψ : XSystem S α) {τ : S.Srt} (t : Term S α τ) :
+    Set (Term S α τ × Term S α τ × Term S α τ × Term S α τ) :=
+  {q | (⟨τ, q.1, q.2.1⟩ : XFact S α) ∈ F ∧ XDed F q.2.2.1 q.2.2.2 ∧
+    q.2.1.subst lv = t ∧ q.2.2.2.subst lv = t ∧
+    ¬ ∃ Ψ₀ : XSystem S α, Ψ₀ ⊆ Ψ ∧
       XEqv (xSubstSo rc Ψ₀) ((q.1).subst rc) ((q.2.2.1).subst rc) ∧
       maxparEqns Γ (xSubstSo rc Ψ₀) ≤
         max (maxpar Γ ((q.1).subst rc)) (maxpar Γ ((q.2.2.1).subst rc))}
 
 /-- **The thesis' `R(λ, Σ, t)`**: `R*` read at the system's own totally stratified rules and its own
 equations. -/
-def rSet (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    {τ : S.Srt} (t : Val S α ι τ) :
-    Set (Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ) :=
+def rSet (Γ : XSystem S α) (rc : Subst S α α) (lv : Subst S α α)
+    {τ : S.Srt} (t : Term S α τ) :
+    Set (Term S α τ × Term S α τ × Term S α τ × Term S α τ) :=
   rStar Γ rc lv (xFactsStrat Γ) Γ t
 
 /-- The index of the third component: a value, the thesis' closed `R`-reduced `t`. -/
-abbrev SVal (S : Signature) (α : S.Srt → Type) (ι : Type) : Type := (τ : S.Srt) × Val S α ι τ
+abbrev SVal (S : Signature) (α : S.Srt → Type) : Type := (τ : S.Srt) × Term S α τ
 
 /-- **What the third component asks of a pair `(λ, Σ)`**: each set of missing equations is finite,
 and only finitely many values have one. -/
-structure RFinite (Γ : XSystem S α ι) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : Prop where
+structure RFinite (Γ : XSystem S α) (rc : Subst S α α)
+    (lv : Subst S α α) : Prop where
   /-- Each set is finite, so its cardinal counts it. -/
-  sets : ∀ q : SVal S α ι, (rSet Γ rc lv q.2).Finite
+  sets : ∀ q : SVal S α, (rSet Γ rc lv q.2).Finite
   /-- And only finitely many values have a missing equation. -/
-  support : {q : SVal S α ι | (rSet Γ rc lv q.2).Nonempty}.Finite
+  support : {q : SVal S α | (rSet Γ rc lv q.2).Nonempty}.Finite
 
 open Classical in
 /-- **The thesis' `r(λ,Σ)`**, as a finitely supported function — `0` where the finiteness of the
 support fails, so that the definition is total and `RFinite` is asked for where it is used. -/
-noncomputable def rFun (Γ : XSystem S α ι) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : SVal S α ι →₀ ℕ :=
-  if h : {q : SVal S α ι | (rSet Γ rc lv q.2).Nonempty}.Finite then
+noncomputable def rFun (Γ : XSystem S α) (rc : Subst S α α)
+    (lv : Subst S α α) : SVal S α →₀ ℕ :=
+  if h : {q : SVal S α | (rSet Γ rc lv q.2).Nonempty}.Finite then
     Finsupp.onFinset h.toFinset (fun q => (rSet Γ rc lv q.2).ncard) (by
       intro q hq
       rw [Set.Finite.mem_toFinset]
       exact Set.nonempty_of_ncard_ne_zero hq)
   else 0
 
-theorem rFun_apply (Γ : XSystem S α ι) {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (h : RFinite Γ rc lv) (q : SVal S α ι) :
+theorem rFun_apply (Γ : XSystem S α) {rc : Subst S α α}
+    {lv : Subst S α α} (h : RFinite Γ rc lv) (q : SVal S α) :
     rFun Γ rc lv q = (rSet Γ rc lv q.2).ncard := by
   classical
   rw [rFun]
@@ -864,11 +862,11 @@ theorem rFun_apply (Γ : XSystem S α ι) {rc : Subst S α α}
 
 /-- **The third component is no greater when the quadruples are**: an inclusion into an image gives
 the inequality of the counts, the sets being finite. -/
-theorem rFun_le_of_subset {Γ Γ' : XSystem S α ι} {rc rc' : Subst S α α}
-    {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv')
-    (f : ∀ {τ : S.Srt}, Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ →
-      Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ)
-    (h : ∀ q : SVal S α ι, rSet Γ' rc' lv' q.2 ⊆ f '' rSet Γ rc lv q.2) :
+theorem rFun_le_of_subset {Γ Γ' : XSystem S α} {rc rc' : Subst S α α}
+    {lv lv' : Subst S α α} (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv')
+    (f : ∀ {τ : S.Srt}, Term S α τ × Term S α τ × Term S α τ × Term S α τ →
+      Term S α τ × Term S α τ × Term S α τ × Term S α τ)
+    (h : ∀ q : SVal S α, rSet Γ' rc' lv' q.2 ⊆ f '' rSet Γ rc lv q.2) :
     rFun Γ' rc' lv' ≤ rFun Γ rc lv := by
   refine Finsupp.le_def.mpr fun q => ?_
   rw [rFun_apply Γ' hfin' q, rFun_apply Γ hfin q]
@@ -878,9 +876,9 @@ theorem rFun_le_of_subset {Γ Γ' : XSystem S α ι} {rc rc' : Subst S α α}
 /-- **And it drops when one quadruple is retired**: the sets grow nowhere and lose an element
 somewhere, which is what `Relate` does — the equation it records identifies the two recipes the
 quadruple was about. -/
-theorem rFun_lt_of_subset_of_lt {Γ Γ' : XSystem S α ι} {rc rc' : Subst S α α}
-    {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv')
-    (hle : ∀ q : SVal S α ι, rSet Γ' rc' lv' q.2 ⊆ rSet Γ rc lv q.2) (q₀ : SVal S α ι)
+theorem rFun_lt_of_subset_of_lt {Γ Γ' : XSystem S α} {rc rc' : Subst S α α}
+    {lv lv' : Subst S α α} (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv')
+    (hle : ∀ q : SVal S α, rSet Γ' rc' lv' q.2 ⊆ rSet Γ rc lv q.2) (q₀ : SVal S α)
     (hlt : (rSet Γ' rc' lv' q₀.2).ncard < (rSet Γ rc lv q₀.2).ncard) :
     rFun Γ' rc' lv' < rFun Γ rc lv := by
   refine lt_of_le_of_ne (rFun_le_of_subset hfin hfin' id fun q => ?_) fun hc => ?_
@@ -902,7 +900,7 @@ instance over a finite set of facts. -/
 
 section Counting
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- The elements a list of options carries are finitely many. -/
 theorem finite_some_mem {β : Type} (l : List (Option β)) : {q : β | some q ∈ l}.Finite := by
@@ -911,24 +909,24 @@ theorem finite_some_mem {β : Type} (l : List (Option β)) : {q : β | some q �
   simp [List.mem_filterMap]
 
 /-- **The facts a system offers are finitely many**, being read off its items. -/
-theorem xFacts_finite (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (Γ : XSystem S α ι) : (xFacts rc lv Γ).Finite :=
+theorem xFacts_finite (rc : Subst S α α) (lv : Subst S α α)
+    (Γ : XSystem S α) : (xFacts rc lv Γ).Finite :=
   finite_some_mem (Γ.map (XItem.fact rc lv))
 
 /-- **And so are its totally stratified ones.** -/
-theorem xFactsStrat_finite [DecidableEq (Sigma α)] (Γ : XSystem S α ι) :
+theorem xFactsStrat_finite [DecidableEq (Sigma α)] (Γ : XSystem S α) :
     (xFactsStrat Γ).Finite := by
   refine Set.Finite.subset
-    (finite_some_mem (Γ.map (XItem.fact Term.idSubst (dsubstVars S α ι)))) ?_
+    (finite_some_mem (Γ.map (XItem.fact Term.idSubst Term.idSubst))) ?_
   intro q hq
   obtain ⟨it, hit, -, hfact⟩ := hq
   exact List.mem_map.mpr ⟨it, hit, hfact⟩
 
 /-- The pairs a fact of a finite set offers are finitely many. -/
-theorem facts_pairs_finite {F : Set (XFact S α ι)} (hF : F.Finite) (τ : S.Srt) :
-    {p : Term S α τ × Val S α ι τ | (⟨τ, p.1, p.2⟩ : XFact S α ι) ∈ F}.Finite := by
-  refine Set.Finite.of_finite_image (f := fun p : Term S α τ × Val S α ι τ =>
-    (⟨τ, p.1, p.2⟩ : XFact S α ι)) (hF.subset ?_) ?_
+theorem facts_pairs_finite {F : Set (XFact S α)} (hF : F.Finite) (τ : S.Srt) :
+    {p : Term S α τ × Term S α τ | (⟨τ, p.1, p.2⟩ : XFact S α) ∈ F}.Finite := by
+  refine Set.Finite.of_finite_image (f := fun p : Term S α τ × Term S α τ =>
+    (⟨τ, p.1, p.2⟩ : XFact S α)) (hF.subset ?_) ?_
   · intro q hq
     obtain ⟨p, hp, rfl⟩ := hq
     exact hp
@@ -937,13 +935,13 @@ theorem facts_pairs_finite {F : Set (XFact S α ι)} (hF : F.Finite) (τ : S.Srt
 
 variable [Kinds S]
 
-/-- **Finitely many derivations compute a given value**, read at the one index: a derivation of a
-*variable* instance can only be a fact, and one of an application is either a fact or that
-application over derivations of the arguments' instances. -/
-theorem finite_xDed_eq [Subsingleton ι] {F : Set (XFact S α ι)} (hF : F.Finite) (i₀ : ι)
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} :
+/-- **Finitely many derivations compute a given value**: a derivation of a *variable* instance can
+only be a fact, and one of an application is either a fact or that application over derivations of
+the arguments' instances. -/
+theorem finite_xDed_eq {F : Set (XFact S α)} (hF : F.Finite)
+    {lv : Subst S α α} :
     ∀ {τ : S.Srt} (u : Term S α τ),
-      {p : Term S α τ × Val S α ι τ | XDed F p.1 p.2 ∧ Val.isubst lv p.2 i₀ = u}.Finite := by
+      {p : Term S α τ × Term S α τ | XDed F p.1 p.2 ∧ p.2.subst lv = u}.Finite := by
   intro τ u
   induction u with
   | var x =>
@@ -955,13 +953,13 @@ theorem finite_xDed_eq [Subsingleton ι] {F : Set (XFact S α ι)} (hF : F.Finit
     cases hded with
     | fact h => exact h
     | app hf hpub Ms ts hall =>
-      rw [Val.isubst, Term.subst_app] at hval
+      rw [Term.subst_app] at hval
       exact absurd hval (by simp)
   | @app τ' f hf us ih =>
     refine (Set.Finite.union (facts_pairs_finite hF _)
       (((Set.Finite.pi fun i => ih i).image fun g =>
         ((Term.app f hf fun i => (g i).1 : Term S α τ'),
-          (fun j => Term.app f hf fun i => (g i).2 j : Val S α ι τ'))))).subset ?_
+          (Term.app f hf fun i => (g i).2 : Term S α τ'))))).subset ?_
     intro p hp
     obtain ⟨M, t₂⟩ := p
     obtain ⟨hded, hval⟩ := hp
@@ -970,51 +968,48 @@ theorem finite_xDed_eq [Subsingleton ι] {F : Set (XFact S α ι)} (hF : F.Finit
     | @app τ'' g hg hpub Ms ts hall =>
       refine Or.inr ?_
       -- the instance's head is the derivation's, and its arguments are theirs
-      rw [Val.isubst, Term.subst_app] at hval
+      rw [Term.subst_app] at hval
       obtain ⟨hgf, hus⟩ :
-          g = f ∧ HEq (fun i => (ts i i₀).subst fun υ y => lv υ y i₀) us := by
+          g = f ∧ HEq (fun i => (ts i).subst lv) us := by
         subst hg
         simpa using hval
       subst hgf
-      obtain rfl : (fun i => (ts i i₀).subst fun υ y => lv υ y i₀) = us := eq_of_heq hus
-      refine ⟨fun i => (Ms i, ts i), fun i _ => ⟨hall i, rfl⟩, ?_⟩
-      refine Prod.ext rfl ?_
-      funext j
-      rw [Subsingleton.elim j i₀]
+      obtain rfl : (fun i => (ts i).subst lv) = us := eq_of_heq hus
+      exact ⟨fun i => (Ms i, ts i), fun i _ => ⟨hall i, rfl⟩, rfl⟩
 
 variable [DecidableEq (Sigma α)]
 
 /-- **Each set of missing equations is finite**: its first pair is one of the system's facts and its
 second is a derivation computing the same value, and both are finitely many. -/
-theorem rFinite_sets [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (q : SVal S α ι) : (rSet Γ rc lv q.2).Finite := by
-  refine (Set.Finite.image (fun x : (Term S α q.1 × Val S α ι q.1) ×
-      (Term S α q.1 × Val S α ι q.1) => (x.1.1, x.1.2, x.2.1, x.2.2))
+theorem rFinite_sets (Γ : XSystem S α) (rc : Subst S α α)
+    (lv : Subst S α α) (q : SVal S α) : (rSet Γ rc lv q.2).Finite := by
+  refine (Set.Finite.image (fun x : (Term S α q.1 × Term S α q.1) ×
+      (Term S α q.1 × Term S α q.1) => (x.1.1, x.1.2, x.2.1, x.2.2))
     (Set.Finite.prod (facts_pairs_finite (xFactsStrat_finite Γ) q.1)
-      (finite_xDed_eq (lv := lv) (xFactsStrat_finite Γ) i₀ (q.2 i₀)))).subset ?_
+      (finite_xDed_eq (lv := lv) (xFactsStrat_finite Γ) q.2))).subset ?_
   intro p hp
   obtain ⟨hfact, hded, hval₁, hval₂, -⟩ := hp
-  exact ⟨((p.1, p.2.1), (p.2.2.1, p.2.2.2)), ⟨hfact, hded, congrFun hval₂ i₀⟩, rfl⟩
+  exact ⟨((p.1, p.2.1), (p.2.2.1, p.2.2.2)), ⟨hfact, hded, hval₂⟩, rfl⟩
 
 /-- **And only finitely many values have one**: a value with a missing equation is the instance of
 one of the system's own facts. -/
-theorem rFinite_support (Γ : XSystem S α ι) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
-    {q : SVal S α ι | (rSet Γ rc lv q.2).Nonempty}.Finite := by
+theorem rFinite_support (Γ : XSystem S α) (rc : Subst S α α)
+    (lv : Subst S α α) :
+    {q : SVal S α | (rSet Γ rc lv q.2).Nonempty}.Finite := by
   refine ((xFactsStrat_finite Γ).image fun F =>
-    (⟨F.1, Val.isubst lv F.2.2⟩ : SVal S α ι)).subset ?_
+    (⟨F.1, F.2.2.subst lv⟩ : SVal S α)).subset ?_
   intro q hq
   obtain ⟨p, hfact, -, hval₁, -, -⟩ := hq
   refine ⟨⟨q.1, p.1, p.2.1⟩, hfact, ?_⟩
-  change (⟨q.1, Val.isubst lv p.2.1⟩ : SVal S α ι) = q
+  change (⟨q.1, p.2.1.subst lv⟩ : SVal S α) = q
   rw [hval₁]
 
 /-- **The third component's finiteness, discharged.** The thesis' two counting arguments are
 `facts_pairs_finite` and `finite_xDed_eq`, so the hypothesis every per-rule lemma carries holds of
 every pair `(λ, Σ)`. -/
-theorem rFinite_all [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : RFinite Γ rc lv :=
-  ⟨rFinite_sets i₀ Γ rc lv, rFinite_support Γ rc lv⟩
+theorem rFinite_all (Γ : XSystem S α) (rc : Subst S α α)
+    (lv : Subst S α α) : RFinite Γ rc lv :=
+  ⟨rFinite_sets Γ rc lv, rFinite_support Γ rc lv⟩
 
 end Counting
 
@@ -1023,63 +1018,63 @@ end Counting
 
 section MeasC
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} {R : Rules S α}
+variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
 
 /-- **§4.4's measure of a pair `(λ, Σ)`**: the four components, compared lexicographically from
 left to right. -/
-structure MeasC (S : Signature) (α : S.Srt → Type) (ι : Type) where
+structure MeasC (S : Signature) (α : S.Srt → Type) where
   /-- The reductions still possible in the first-order terms. -/
   tPart : Multiset (STerm S α)
   /-- The environment rules that are not totally stratified. -/
   sPart : ℕ
   /-- The equations `Relate` still has to add. -/
-  rPart : SVal S α ι →₀ ℕ
+  rPart : SVal S α →₀ ℕ
   /-- The equality constraints. -/
   cPart : ℕ
 
 /-- The measure as a tuple, which is where the lexicographic order lives. -/
-def MeasC.tuple (m : MeasC S α ι) :
-    Multiset (STerm S α) × ℕ × (SVal S α ι →₀ ℕ) × ℕ := (m.tPart, m.sPart, m.rPart, m.cPart)
+def MeasC.tuple (m : MeasC S α) :
+    Multiset (STerm S α) × ℕ × (SVal S α →₀ ℕ) × ℕ := (m.tPart, m.sPart, m.rPart, m.cPart)
 
 /-- **The thesis' `>_c`**, read as `<`: the lexicographic order of the four components. -/
-def MeasLt (R : Rules S α) : MeasC S α ι → MeasC S α ι → Prop :=
+def MeasLt (R : Rules S α) : MeasC S α → MeasC S α → Prop :=
   InvImage (Prod.Lex (MultiLt R) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))) MeasC.tuple
 
 /-- **And it is well founded**, each component being: the multiset extension of §4.4's term order,
 the numbers, and the finitely supported functions under the pointwise order. -/
-theorem wellFounded_measLt (hsub : SubtermProperty R) : WellFounded (MeasLt (ι := ι) R) :=
+theorem wellFounded_measLt (hsub : SubtermProperty R) : WellFounded (MeasLt R) :=
   InvImage.wf _ ((wellFounded_multiLt hsub).prod_lex
     (wellFounded_lt.prod_lex (wellFounded_lt.prod_lex wellFounded_lt)))
 
 /-- **The measure's non-strict comparison**, the thesis' `≥_c` read as `≤`. -/
-def MeasLe (R : Rules S α) (m m' : MeasC S α ι) : Prop := m = m' ∨ MeasLt R m m'
+def MeasLe (R : Rules S α) (m m' : MeasC S α) : Prop := m = m' ∨ MeasLt R m m'
 
-theorem MeasLe.refl (m : MeasC S α ι) : MeasLe R m m := Or.inl rfl
+theorem MeasLe.refl (m : MeasC S α) : MeasLe R m m := Or.inl rfl
 
-theorem MeasLe.of_lt {m m' : MeasC S α ι} (h : MeasLt R m m') : MeasLe R m m' := Or.inr h
+theorem MeasLe.of_lt {m m' : MeasC S α} (h : MeasLt R m m') : MeasLe R m m' := Or.inr h
 
 /-- **The order is transitive**, which the well-foundedness does not give and which composing a
 phase needs: a main rule's strict drop followed by the pre-resolution run's. Each component is
 transitive — the multiset extension by `MultiLt.trans` — and the lexicographic order of transitive
 relations is transitive. -/
-theorem MeasLt.trans {m m' m'' : MeasC S α ι} (h : MeasLt R m m') (h' : MeasLt R m' m'') :
+theorem MeasLt.trans {m m' m'' : MeasC S α} (h : MeasLt R m m') (h' : MeasLt R m' m'') :
     MeasLt R m m'' := by
   have htm : IsTrans (Multiset (STerm S α)) (MultiLt R) := ⟨fun _ _ _ => MultiLt.trans⟩
   exact Prod.Lex.trans h h'
 
-theorem MeasLt.trans_le {m m' m'' : MeasC S α ι} (h : MeasLt R m m') (h' : MeasLe R m' m'') :
+theorem MeasLt.trans_le {m m' m'' : MeasC S α} (h : MeasLt R m m') (h' : MeasLe R m' m'') :
     MeasLt R m m'' := by
   rcases h' with rfl | hlt
   · exact h
   · exact h.trans hlt
 
-theorem MeasLe.trans_lt {m m' m'' : MeasC S α ι} (h : MeasLe R m m') (h' : MeasLt R m' m'') :
+theorem MeasLe.trans_lt {m m' m'' : MeasC S α} (h : MeasLe R m m') (h' : MeasLt R m' m'') :
     MeasLt R m m'' := by
   rcases h with rfl | hlt
   · exact h'
   · exact hlt.trans h'
 
-theorem MeasLe.trans {m m' m'' : MeasC S α ι} (h : MeasLe R m m') (h' : MeasLe R m' m'') :
+theorem MeasLe.trans {m m' m'' : MeasC S α} (h : MeasLe R m m') (h' : MeasLe R m' m'') :
     MeasLe R m m'' := by
   rcases h with rfl | hlt
   · exact h'
@@ -1091,27 +1086,27 @@ A rule's lemma compares the four components; these are the four ways the lexicog
 that conclude, and the `≤` version each priority rule produces.
 -/
 
-theorem measLt_of_t {m m' : MeasC S α ι} (h : MultiLt R m.tPart m'.tPart) : MeasLt R m m' :=
+theorem measLt_of_t {m m' : MeasC S α} (h : MultiLt R m.tPart m'.tPart) : MeasLt R m m' :=
   Prod.Lex.left _ _ h
 
-theorem measLt_of_s {m m' : MeasC S α ι} (ht : m.tPart = m'.tPart) (h : m.sPart < m'.sPart) :
+theorem measLt_of_s {m m' : MeasC S α} (ht : m.tPart = m'.tPart) (h : m.sPart < m'.sPart) :
     MeasLt R m m' := by
   rw [MeasLt, InvImage, MeasC.tuple, MeasC.tuple, ht]
   exact Prod.Lex.right _ (Prod.Lex.left _ _ h)
 
-theorem measLt_of_r {m m' : MeasC S α ι} (ht : m.tPart = m'.tPart) (hs : m.sPart = m'.sPart)
+theorem measLt_of_r {m m' : MeasC S α} (ht : m.tPart = m'.tPart) (hs : m.sPart = m'.sPart)
     (h : m.rPart < m'.rPart) : MeasLt R m m' := by
   rw [MeasLt, InvImage, MeasC.tuple, MeasC.tuple, ht, hs]
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ h))
 
-theorem measLt_of_c {m m' : MeasC S α ι} (ht : m.tPart = m'.tPart) (hs : m.sPart = m'.sPart)
+theorem measLt_of_c {m m' : MeasC S α} (ht : m.tPart = m'.tPart) (hs : m.sPart = m'.sPart)
     (hr : m.rPart = m'.rPart) (h : m.cPart < m'.cPart) : MeasLt R m m' := by
   rw [MeasLt, InvImage, MeasC.tuple, MeasC.tuple, ht, hs, hr]
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ h))
 
 /-- **Componentwise, the measure is no greater**: every component compared at large is enough, the
 lexicographic order reading the first strict one. -/
-theorem measLe_of_components {m m' : MeasC S α ι}
+theorem measLe_of_components {m m' : MeasC S α}
     (ht : m.tPart = m'.tPart ∨ MultiLt R m.tPart m'.tPart) (hs : m.sPart ≤ m'.sPart)
     (hr : m.rPart ≤ m'.rPart) (hc : m.cPart ≤ m'.cPart) : MeasLe R m m' := by
   rcases ht with ht | ht
@@ -1129,7 +1124,7 @@ theorem measLe_of_components {m m' : MeasC S α ι}
 
 /-- **The measure drops when the fourth component does** and the first three do not grow: this is
 what `Constrain` produces. -/
-theorem measLt_of_le_of_lt_c {m m' : MeasC S α ι} (ht : MultiLe R m.tPart m'.tPart)
+theorem measLt_of_le_of_lt_c {m m' : MeasC S α} (ht : MultiLe R m.tPart m'.tPart)
     (hs : m.sPart ≤ m'.sPart) (hr : m.rPart ≤ m'.rPart) (hc : m.cPart < m'.cPart) :
     MeasLt R m m' := by
   rcases ht with ht | ht
@@ -1141,7 +1136,7 @@ theorem measLt_of_le_of_lt_c {m m' : MeasC S α ι} (ht : MultiLe R m.tPart m'.t
   · exact measLt_of_t ht
 
 /-- **And when the third does**, which is what `Relate` produces. -/
-theorem measLt_of_le_of_lt_r {m m' : MeasC S α ι} (ht : MultiLe R m.tPart m'.tPart)
+theorem measLt_of_le_of_lt_r {m m' : MeasC S α} (ht : MultiLe R m.tPart m'.tPart)
     (hs : m.sPart ≤ m'.sPart) (hr : m.rPart < m'.rPart) : MeasLt R m m' := by
   rcases ht with ht | ht
   · rcases lt_or_eq_of_le hs with hs' | hs'
@@ -1149,11 +1144,11 @@ theorem measLt_of_le_of_lt_r {m m' : MeasC S α ι} (ht : MultiLe R m.tPart m'.t
     · exact measLt_of_r ht hs' hr
   · exact measLt_of_t ht
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **`m_c(λ, Σ)`**: the measure of a pair, as §4.4 defines it. -/
 noncomputable def measOf (R : Rules S α) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) : MeasC S α ι :=
+    (lv : Subst S α α) (Γ : XSystem S α) : MeasC S α :=
   ⟨tMulti R lv Γ, sCount Γ, rFun Γ rc lv, cCount Γ⟩
 
 end MeasC

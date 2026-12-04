@@ -20,8 +20,8 @@ constraint** (`findPending Γ P`):
    (or fail cleanly with `[]` when neither applies).
 4. Otherwise `t` is a variable with no partner: drop `X` from `P` without modifying `Γ`.
 
-After any rule step `Γ ⟹ Δ`, `pendNext Γ Δ P` retains every still-present constraint of `P` and
-adds any constraint of `Δ` not already present unchanged in `Γ`. That single rule satisfies
+After any rule step `Γ ⟹ Δ`, `pendNext Γ Δ P` retains every still-present constraint of `P`
+and adds any constraint of `Δ` not already present unchanged in `Γ`. That single rule satisfies
 `XPendNext`, is equivariant under invertible renamings (`pendNext_ren`), and is invariant under
 slack differences (`pendNext_subN`), so completeness (`pendSat_complete`) and replay under
 subsumption (`Compute/Prune.lean`) both go through without case splitting on the rule.
@@ -31,7 +31,7 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## Renaming a finite set of variables -/
 
@@ -114,7 +114,7 @@ theorem renFinset_erase {ρ σ : Ren S α} (hinv : RenInv ρ σ) (P : Finset (Si
     have hy' : σ υ y = X := eq_of_heq hy
     simp [← hy', hinv.right]
 
-theorem xDedVars_xRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+theorem xDedVars_xRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α) :
     xDedVars (xRen ρ Γ) = renFinset ρ (xDedVars Γ) := by
   ext p
   rw [mem_xDedVars, mem_renFinset_iff hinv, mem_xDedVars, xDed_xRen]
@@ -125,22 +125,23 @@ theorem xDedVars_xRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S �
   · intro hp
     exact ⟨⟨p.1, σ p.1 p.2⟩, hp, by obtain ⟨τ, x⟩ := p; simp [hinv.right]⟩
 
-theorem xDedVars_congr {Γ Δ : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Δ) :
+theorem xDedVars_congr {Γ Δ : XSystem S α} (h : xDropSlack Γ = xDropSlack Δ) :
     xDedVars Γ = xDedVars Δ := by
   ext p
   rw [mem_xDedVars, mem_xDedVars, xDed_congr h]
 
-theorem xDedVars_subset_xVars {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xDedVars Γ) :
+theorem xDedVars_subset_xVars {Γ : XSystem S α} {p : Sigma α} (hp : p ∈ xDedVars Γ) :
     p ∈ xVars Γ :=
   mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ (mem_xDedVars.mp hp)))
 
-theorem xRen_congr_vars {ρ₁ ρ₂ : Ren S α} {Γ : XSystem S α ι}
+theorem xRen_congr_vars {ρ₁ ρ₂ : Ren S α} {Γ : XSystem S α}
     (h : ∀ p ∈ xVars Γ, ρ₁ p.1 p.2 = ρ₂ p.1 p.2) : xRen ρ₁ Γ = xRen ρ₂ Γ := by
   refine List.map_congr_left fun it hit => ?_
   have hvar : ∀ p ∈ XItem.allVars it, ρ₁ p.1 p.2 = ρ₂ p.1 p.2 :=
     fun p hp => h p (mem_xVars_of_mem_allVars hit hp)
   have hterm : ∀ {υ : S.Srt} (M : Term S α υ),
-      (∀ p ∈ M.varFinset, ρ₁ p.1 p.2 = ρ₂ p.1 p.2) → M.subst ρ₁.toSubst = M.subst ρ₂.toSubst := by
+      (∀ p ∈ M.varFinset, ρ₁ p.1 p.2 = ρ₂ p.1 p.2) →
+      M.subst ρ₁.toSubst = M.subst ρ₂.toSubst := by
     intro υ M
     induction M with
     | var x =>
@@ -153,12 +154,10 @@ theorem xRen_congr_vars {ρ₁ ρ₂ : Ren S α} {Γ : XSystem S α ι}
       congr 1; funext i
       exact ih i fun p hp => hM p (by
         rw [Term.varFinset_app, Finset.mem_biUnion]; exact ⟨i, Finset.mem_univ _, hp⟩)
-  have hval : ∀ {υ : S.Srt} (t : Val S α ι υ),
-      (∀ p ∈ Val.vars t, ρ₁ p.1 p.2 = ρ₂ p.1 p.2) →
-      Val.isubst (diag ρ₁.toSubst) t = Val.isubst (diag ρ₂.toSubst) t := by
-    intro υ t ht
-    funext i
-    exact hterm (t i) fun p hp => ht p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩)
+  have hval : ∀ {υ : S.Srt} (t : Term S α υ),
+      (∀ p ∈ ↑t.varFinset, ρ₁ p.1 p.2 = ρ₂ p.1 p.2) →
+      t.subst ρ₁.toSubst = t.subst ρ₂.toSubst :=
+    fun t ht => hterm t fun p hp => ht p (Finset.mem_coe.mpr hp)
   cases it with
   | pub w =>
     simp only [XItem.ren, XItem.pub.injEq, heq_eq_eq, true_and]
@@ -177,7 +176,8 @@ theorem xRen_congr_vars {ρ₁ ρ₂ : Ren S α} {Γ : XSystem S α ι}
       hval v fun p hp => hvar p (mem_allVars_eq.mpr (Or.inr hp))⟩
   | neq u v =>
     simp only [XItem.ren, XItem.neq.injEq, heq_eq_eq, true_and]
-    have hmem : ∀ {p}, p ∈ Val.vars u ∨ p ∈ Val.vars v → p ∈ XItem.allVars (XItem.neq u v) :=
+    have hmem : ∀ {p}, p ∈ ↑u.varFinset ∨ p ∈ ↑v.varFinset →
+        p ∈ XItem.allVars (XItem.neq u v) :=
       fun hp => Or.inl (Or.inl hp)
     exact ⟨hval u fun p hp => hvar p (hmem (Or.inl hp)),
       hval v fun p hp => hvar p (hmem (Or.inr hp))⟩
@@ -201,30 +201,30 @@ theorem xRen_congr_vars {ρ₁ ρ₂ : Ren S α} {Γ : XSystem S α ι}
 
 end RenFinset
 
-private theorem val_isubst_diag_ren_inv {ρ₁ ρ₂ : Ren S α} (h : ∀ τ x, ρ₂ τ (ρ₁ τ x) = x)
-    {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst (Procedure.diag ρ₂.toSubst) (Val.isubst (Procedure.diag ρ₁.toSubst) t) = t := by
-  classical
-  funext i
-  simp only [Val.isubst, Procedure.diag, Term.subst_subst]
-  exact Term.subst_eq_self_of_eq_var fun p _ => by
-    simp only [Term.subst_var, Ren.toSubst_apply, h]
+private theorem term_subst_ren_inv {ρ₁ ρ₂ : Ren S α}
+    (h : ∀ τ x, ρ₂ τ (ρ₁ τ x) = x) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst ρ₁.toSubst).subst ρ₂.toSubst = t := by
+  induction t with
+  | var x => simp [Ren.toSubst_apply, h]
+  | app f hf args ih =>
+    simp only [Term.subst_app]
+    congr 1; funext i; exact ih i
 
 /-! ## Computable pending-set update `pendNext` -/
 
 section PendNext
 
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- Whether `X ▷? t` is already an item of `Γ` unchanged. -/
-def hasDed (Γ : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ) : Bool :=
+def hasDed (Γ : XSystem S α) {τ : S.Srt} (X : α τ) (t : Term S α τ) : Bool :=
   Γ.any fun
     | .ded (τ := τ') X' t' =>
       decide ((⟨τ', X'⟩ : Sigma α) = ⟨τ, X⟩) &&
-        decide ((⟨τ', t'⟩ : (υ : S.Srt) × Val S α ι υ) = ⟨τ, t⟩)
+        decide ((⟨τ', t'⟩ : (υ : S.Srt) × Term S α υ) = ⟨τ, t⟩)
     | _ => false
 
-theorem hasDed_eq_true {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} :
+theorem hasDed_eq_true {Γ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ} :
     hasDed Γ X t = true ↔ XItem.ded X t ∈ Γ := by
   rw [hasDed, List.any_eq_true]
   constructor
@@ -243,13 +243,13 @@ theorem hasDed_eq_true {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val 
     exact ⟨XItem.ded X t, hit, by simp⟩
 
 /-- Deduction constraints of `Δ` not already present unchanged in `Γ`. -/
-def pendChanged (Γ Δ : XSystem S α ι) : Finset (Sigma α) :=
+def pendChanged (Γ Δ : XSystem S α) : Finset (Sigma α) :=
   (Δ.filterMap fun
     | .ded X t => if hasDed Γ X t then none else some ⟨_, X⟩
     | _ => none).toFinset
 
-theorem mem_pendChanged_iff {Γ Δ : XSystem S α ι} {p : Sigma α} :
-    p ∈ pendChanged Γ Δ ↔ ∃ (t : Val S α ι p.1),
+theorem mem_pendChanged_iff {Γ Δ : XSystem S α} {p : Sigma α} :
+    p ∈ pendChanged Γ Δ ↔ ∃ (t : Term S α p.1),
       XItem.ded p.2 t ∈ Δ ∧ XItem.ded p.2 t ∉ Γ := by
   rw [pendChanged, List.mem_toFinset, List.mem_filterMap]
   constructor
@@ -271,15 +271,15 @@ theorem mem_pendChanged_iff {Γ Δ : XSystem S α ι} {p : Sigma α} :
 
 /-- **Pending-set update across a step `Γ ⟹ Δ`**: keep still-present pending constraints and add
 every constraint of `Δ` that is new or whose right-hand side changed. -/
-def pendNext (Γ Δ : XSystem S α ι) (P : Finset (Sigma α)) : Finset (Sigma α) :=
+def pendNext (Γ Δ : XSystem S α) (P : Finset (Sigma α)) : Finset (Sigma α) :=
   (P ∪ pendChanged Γ Δ) ∩ xDedVars Δ
 
-theorem pendNext_subset_xDedVars (Γ Δ : XSystem S α ι) (P : Finset (Sigma α)) :
+theorem pendNext_subset_xDedVars (Γ Δ : XSystem S α) (P : Finset (Sigma α)) :
     pendNext Γ Δ P ⊆ xDedVars Δ :=
   Finset.inter_subset_right
 
 /-- `pendNext` satisfies `XPendNext` unconditionally. -/
-theorem xPendNext_pendNext (Γ Δ : XSystem S α ι) (P : Finset (Sigma α)) :
+theorem xPendNext_pendNext (Γ Δ : XSystem S α) (P : Finset (Sigma α)) :
     XPendNext Γ Δ P (pendNext Γ Δ P) := by
   intro τ X t hit hnot
   rw [pendNext, Finset.mem_inter, not_and] at hnot
@@ -292,45 +292,47 @@ theorem xPendNext_pendNext (Γ Δ : XSystem S α ι) (P : Finset (Sigma α)) :
   exact h2.2 (mem_pendChanged_iff.mpr ⟨t, hit, hΓ⟩)
 
 /-- `pendChanged` is equivariant under invertible renamings. -/
-theorem pendChanged_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ Δ : XSystem S α ι) :
+theorem pendChanged_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ Δ : XSystem S α) :
     pendChanged (xRen ρ Γ) (xRen ρ Δ) = renFinset ρ (pendChanged Γ Δ) := by
   ext ⟨τ, X⟩
   rw [mem_pendChanged_iff, mem_renFinset_iff hinv, mem_pendChanged_iff]
   constructor
   · rintro ⟨t, hΔ, hΓ⟩
-    refine ⟨Val.isubst (diag σ.toSubst) t, ?_, ?_⟩
+    refine ⟨t.subst σ.toSubst, ?_, ?_⟩
     · have h' : XItem.ren σ (XItem.ded X t) ∈ xRen σ (xRen ρ Δ) :=
         List.mem_map.mpr ⟨_, hΔ, rfl⟩
       rwa [xRen_xRen hinv.left] at h'
     · intro hc
-      have h' : XItem.ren ρ (XItem.ded (σ τ X) (Val.isubst (diag σ.toSubst) t)) ∈ xRen ρ Γ :=
+      have h' : XItem.ren ρ (XItem.ded (σ τ X) (t.subst σ.toSubst)) ∈ xRen ρ Γ :=
         List.mem_map.mpr ⟨_, hc, rfl⟩
-      simp only [XItem.ren, hinv.right, val_isubst_diag_ren_inv hinv.right] at h'
+      simp only [XItem.ren, hinv.right, term_subst_ren_inv hinv.right] at h'
       exact hΓ h'
   · rintro ⟨t, hΔ, hΓ⟩
-    refine ⟨Val.isubst (diag ρ.toSubst) t, ?_, ?_⟩
-    · have h' : XItem.ren ρ (XItem.ded (σ τ X) t) ∈ xRen ρ Δ := List.mem_map.mpr ⟨_, hΔ, rfl⟩
+    refine ⟨t.subst ρ.toSubst, ?_, ?_⟩
+    · have h' : XItem.ren ρ (XItem.ded (σ τ X) t) ∈ xRen ρ Δ :=
+        List.mem_map.mpr ⟨_, hΔ, rfl⟩
       simpa [XItem.ren, hinv.right] using h'
     · intro hc
-      have h' : XItem.ren σ (XItem.ded X (Val.isubst (diag ρ.toSubst) t)) ∈ xRen σ (xRen ρ Γ) :=
+      have h' : XItem.ren σ (XItem.ded X (t.subst ρ.toSubst)) ∈ xRen σ (xRen ρ Γ) :=
         List.mem_map.mpr ⟨_, hc, rfl⟩
       rw [xRen_xRen hinv.left] at h'
-      simp only [XItem.ren, val_isubst_diag_ren_inv hinv.left] at h'
+      simp only [XItem.ren, term_subst_ren_inv hinv.left] at h'
       exact hΓ h'
 
 /-- **`pendNext` is equivariant under invertible renamings.** -/
-theorem pendNext_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ Δ : XSystem S α ι)
+theorem pendNext_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ Δ : XSystem S α)
     (P : Finset (Sigma α)) :
     pendNext (xRen ρ Γ) (xRen ρ Δ) (renFinset ρ P) = renFinset ρ (pendNext Γ Δ P) := by
   simp only [pendNext, pendChanged_ren hinv, xDedVars_xRen hinv, renFinset_union,
     renFinset_inter hinv]
 
 /-- **`pendNext` is invariant under slack differences** (`ded` items are non-slack). -/
-theorem pendNext_congr {Γ Γ' Δ Δ' : XSystem S α ι} (hΓ : xDropSlack Γ = xDropSlack Γ')
+theorem pendNext_congr {Γ Γ' Δ Δ' : XSystem S α} (hΓ : xDropSlack Γ = xDropSlack Γ')
     (hΔ : xDropSlack Δ = xDropSlack Δ') (P : Finset (Sigma α)) :
     pendNext Γ Δ P = pendNext Γ' Δ' P := by
-  have hmem : ∀ {A B : XSystem S α ι}, xDropSlack A = xDropSlack B →
-      ∀ {τ : S.Srt} {X : α τ} {t : Val S α ι τ}, XItem.ded X t ∈ A ↔ XItem.ded X t ∈ B := by
+  have hmem : ∀ {A B : XSystem S α}, xDropSlack A = xDropSlack B →
+      ∀ {τ : S.Srt} {X : α τ} {t : Term S α τ},
+        XItem.ded X t ∈ A ↔ XItem.ded X t ∈ B := by
     intro A B hAB τ X t
     have h1 := mem_xDropSlack_iff (Γ := A) (it := XItem.ded X t)
     have h2 := mem_xDropSlack_iff (Γ := B) (it := XItem.ded X t)
@@ -347,16 +349,16 @@ end PendNext
 
 section FindPartner
 
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- Find the leftmost constraint `X' ▷? t` in `L` with `X' ≠ X`, splitting `L` around it. -/
-def findPartnerIn {τ : S.Srt} (X : α τ) (t : Val S α ι τ) :
-    XSystem S α ι → Option (XSystem S α ι × α τ × XSystem S α ι)
+def findPartnerIn {τ : S.Srt} (X : α τ) (t : Term S α τ) :
+    XSystem S α → Option (XSystem S α × α τ × XSystem S α)
   | [] => none
   | it :: rest =>
     match it with
     | .ded (τ := τ') X' t' =>
-      if h : (⟨τ', t'⟩ : (υ : S.Srt) × Val S α ι υ) = ⟨τ, t⟩ then
+      if h : (⟨τ', t'⟩ : (υ : S.Srt) × Term S α υ) = ⟨τ, t⟩ then
         let X'' : α τ := cast (congrArg α (congrArg Sigma.fst h)) X'
         if (⟨τ, X''⟩ : Sigma α) = ⟨τ, X⟩ then
           (findPartnerIn X t rest).map fun s => (it :: s.1, s.2.1, s.2.2)
@@ -364,8 +366,8 @@ def findPartnerIn {τ : S.Srt} (X : α τ) (t : Val S α ι τ) :
       else (findPartnerIn X t rest).map fun s => (it :: s.1, s.2.1, s.2.2)
     | _ => (findPartnerIn X t rest).map fun s => (it :: s.1, s.2.1, s.2.2)
 
-theorem findPartnerIn_eq_some {τ : S.Srt} {X X' : α τ} {t : Val S α ι τ} :
-    ∀ {L A B : XSystem S α ι}, findPartnerIn X t L = some (A, X', B) ↔
+theorem findPartnerIn_eq_some {τ : S.Srt} {X X' : α τ} {t : Term S α τ} :
+    ∀ {L A B : XSystem S α}, findPartnerIn X t L = some (A, X', B) ↔
       L = A ++ XItem.ded X' t :: B ∧ (⟨τ, X'⟩ : Sigma α) ≠ ⟨τ, X⟩ ∧
         ∀ Y : α τ, XItem.ded Y t ∈ A → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩
   | [], A, B => by
@@ -378,7 +380,7 @@ theorem findPartnerIn_eq_some {τ : S.Srt} {X X' : α τ} {t : Val S α ι τ} :
       cases it with
       | @ded τ' X₀ t₀ =>
         dsimp only at h
-        by_cases ht : (⟨τ', t₀⟩ : (υ : S.Srt) × Val S α ι υ) = ⟨τ, t⟩
+        by_cases ht : (⟨τ', t₀⟩ : (υ : S.Srt) × Term S α υ) = ⟨τ, t⟩
         · obtain ⟨rfl, ht'⟩ := Sigma.mk.injEq .. ▸ ht
           cases eq_of_heq ht'
           simp only [↓reduceDIte, cast_eq] at h
@@ -430,7 +432,7 @@ theorem findPartnerIn_eq_some {τ : S.Srt} {X X' : α τ} {t : Val S α ι τ} :
         cases it with
         | @ded τ' X₀ t₀ =>
           dsimp only
-          by_cases ht : (⟨τ', t₀⟩ : (υ : S.Srt) × Val S α ι υ) = ⟨τ, t⟩
+          by_cases ht : (⟨τ', t₀⟩ : (υ : S.Srt) × Term S α υ) = ⟨τ, t⟩
           · obtain ⟨rfl, ht'⟩ := Sigma.mk.injEq .. ▸ ht
             cases eq_of_heq ht'
             have hX : (⟨τ', X₀⟩ : Sigma α) = ⟨τ', X⟩ := hA X₀ (List.mem_cons_self ..)
@@ -438,8 +440,8 @@ theorem findPartnerIn_eq_some {τ : S.Srt} {X X' : α τ} {t : Val S α ι τ} :
           · simp [ht, hih]
         | _ => simp [hih]
 
-theorem findPartnerIn_eq_none {τ : S.Srt} {X : α τ} {t : Val S α ι τ} :
-    ∀ {L : XSystem S α ι}, findPartnerIn X t L = none ↔
+theorem findPartnerIn_eq_none {τ : S.Srt} {X : α τ} {t : Term S α τ} :
+    ∀ {L : XSystem S α}, findPartnerIn X t L = none ↔
       ∀ Y : α τ, XItem.ded Y t ∈ L → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩
   | [] => by simp [findPartnerIn]
   | it :: rest => by
@@ -449,7 +451,7 @@ theorem findPartnerIn_eq_none {τ : S.Srt} {X : α τ} {t : Val S α ι τ} :
       cases it with
       | @ded τ' X₀ t₀ =>
         dsimp only at h
-        by_cases ht : (⟨τ', t₀⟩ : (υ : S.Srt) × Val S α ι υ) = ⟨τ, t⟩
+        by_cases ht : (⟨τ', t₀⟩ : (υ : S.Srt) × Term S α υ) = ⟨τ, t⟩
         · obtain ⟨rfl, ht'⟩ := Sigma.mk.injEq .. ▸ ht
           cases eq_of_heq ht'
           simp only [↓reduceDIte, cast_eq] at h
@@ -478,7 +480,7 @@ theorem findPartnerIn_eq_none {τ : S.Srt} {X : α τ} {t : Val S α ι τ} :
       cases it with
       | @ded τ' X₀ t₀ =>
         dsimp only
-        by_cases ht : (⟨τ', t₀⟩ : (υ : S.Srt) × Val S α ι υ) = ⟨τ, t⟩
+        by_cases ht : (⟨τ', t₀⟩ : (υ : S.Srt) × Term S α υ) = ⟨τ, t⟩
         · obtain ⟨rfl, ht'⟩ := Sigma.mk.injEq .. ▸ ht
           cases eq_of_heq ht'
           have hX : (⟨τ', X₀⟩ : Sigma α) = ⟨τ', X⟩ := hall X₀ (List.mem_cons_self ..)
@@ -486,36 +488,37 @@ theorem findPartnerIn_eq_none {τ : S.Srt} {X : α τ} {t : Val S α ι τ} :
         · simp [ht, hih]
       | _ => simp [hih]
 
-theorem isLeftPartner_iff_findPartnerIn {Γ₁ A B : XSystem S α ι} {τ : S.Srt} {X X' : α τ}
-    {t : Val S α ι τ} :
+theorem isLeftPartner_iff_findPartnerIn {Γ₁ A B : XSystem S α} {τ : S.Srt} {X X' : α τ}
+    {t : Term S α τ} :
     IsLeftPartner Γ₁ X t A B X' ↔ findPartnerIn X t Γ₁ = some (A, X', B) :=
   findPartnerIn_eq_some.symm
 
-theorem isRightPartner_iff_findPartnerIn {Γ₁ Γ₂ B C : XSystem S α ι} {τ : S.Srt} {X X' : α τ}
-    {t : Val S α ι τ} :
+theorem isRightPartner_iff_findPartnerIn {Γ₁ Γ₂ B C : XSystem S α} {τ : S.Srt}
+    {X X' : α τ} {t : Term S α τ} :
     IsRightPartner Γ₁ Γ₂ X t B C X' ↔
       findPartnerIn X t Γ₁ = none ∧ findPartnerIn X t Γ₂ = some (B, X', C) := by
   rw [IsRightPartner, findPartnerIn_eq_none, findPartnerIn_eq_some]
   tauto
 
-theorem noPartner_iff_findPartnerIn {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
-    {t : Val S α ι τ} :
-    NoPartner Γ₁ Γ₂ X t ↔ findPartnerIn X t Γ₁ = none ∧ findPartnerIn X t Γ₂ = none := by
+theorem noPartner_iff_findPartnerIn {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ}
+    {t : Term S α τ} :
+    NoPartner Γ₁ Γ₂ X t ↔
+      findPartnerIn X t Γ₁ = none ∧ findPartnerIn X t Γ₂ = none := by
   rw [NoPartner, findPartnerIn_eq_none, findPartnerIn_eq_none]
 
 theorem findPartnerIn_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {τ : S.Srt} {X : α τ}
-    {t : Val S α ι τ} (L : XSystem S α ι) :
-    findPartnerIn (ρ τ X) (Val.isubst (diag ρ.toSubst) t) (xRen ρ L) =
+    {t : Term S α τ} (L : XSystem S α) :
+    findPartnerIn (ρ τ X) (t.subst ρ.toSubst) (xRen ρ L) =
       (findPartnerIn X t L).map fun s => (xRen ρ s.1, ρ τ s.2.1, xRen ρ s.2.2) := by
   cases hf : findPartnerIn X t L with
   | none =>
     rw [Option.map_none, findPartnerIn_eq_none]
     intro Y hY
     have hY' : XItem.ded (σ τ Y) t ∈ L := by
-      have h' : XItem.ren σ (XItem.ded Y (Val.isubst (diag ρ.toSubst) t)) ∈ xRen σ (xRen ρ L) :=
+      have h' : XItem.ren σ (XItem.ded Y (t.subst ρ.toSubst)) ∈ xRen σ (xRen ρ L) :=
         List.mem_map.mpr ⟨_, hY, rfl⟩
       rw [xRen_xRen hinv.left] at h'
-      simpa [XItem.ren, val_isubst_diag_ren_inv hinv.left] using h'
+      simpa [XItem.ren, term_subst_ren_inv hinv.left] using h'
     have hEq := (findPartnerIn_eq_none.mp hf) (σ τ Y) hY'
     obtain ⟨-, hYX⟩ := Sigma.mk.injEq .. ▸ hEq
     have hYX' : σ τ Y = X := eq_of_heq hYX
@@ -527,17 +530,17 @@ theorem findPartnerIn_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {τ : S.Srt} 
     refine ⟨by rw [hdec, xRen_append, xRen_cons]; rfl, Ren.sigma_ne hinv.injective hne,
       fun Y hY => ?_⟩
     have hY' : XItem.ded (σ τ Y) t ∈ A := by
-      have h' : XItem.ren σ (XItem.ded Y (Val.isubst (diag ρ.toSubst) t)) ∈ xRen σ (xRen ρ A) :=
+      have h' : XItem.ren σ (XItem.ded Y (t.subst ρ.toSubst)) ∈ xRen σ (xRen ρ A) :=
         List.mem_map.mpr ⟨_, hY, rfl⟩
       rw [xRen_xRen hinv.left] at h'
-      simpa [XItem.ren, val_isubst_diag_ren_inv hinv.left] using h'
+      simpa [XItem.ren, term_subst_ren_inv hinv.left] using h'
     have hEq := hA (σ τ Y) hY'
     obtain ⟨-, hYX⟩ := Sigma.mk.injEq .. ▸ hEq
     have hYX' : σ τ Y = X := eq_of_heq hYX
     simp [← hYX', hinv.right]
 
-theorem findPartnerIn_subN_none {L' L : XSystem S α ι} (hdrop : xDropSlack L' = xDropSlack L)
-    {τ : S.Srt} {X : α τ} {t : Val S α ι τ} :
+theorem findPartnerIn_subN_none {L' L : XSystem S α} (hdrop : xDropSlack L' = xDropSlack L)
+    {τ : S.Srt} {X : α τ} {t : Term S α τ} :
     findPartnerIn X t L' = none ↔ findPartnerIn X t L = none := by
   have hmem : ∀ Y : α τ, XItem.ded Y t ∈ L' ↔ XItem.ded Y t ∈ L := fun Y => by
     have h1 := mem_xDropSlack_iff (Γ := L') (it := XItem.ded Y t)
@@ -546,10 +549,10 @@ theorem findPartnerIn_subN_none {L' L : XSystem S α ι} (hdrop : xDropSlack L' 
     rw [← h1, hdrop, h2]
   simp only [findPartnerIn_eq_none, hmem]
 
-theorem findPartnerIn_subN_some {L' L A B : XSystem S α ι} (hdrop : xDropSlack L' = xDropSlack L)
-    {τ : S.Srt} {X X' : α τ} {t : Val S α ι τ}
+theorem findPartnerIn_subN_some {L' L A B : XSystem S α} (hdrop : xDropSlack L' = xDropSlack L)
+    {τ : S.Srt} {X X' : α τ} {t : Term S α τ}
     (hf : findPartnerIn X t L = some (A, X', B)) :
-    ∃ A' B' : XSystem S α ι, findPartnerIn X t L' = some (A', X', B') ∧
+    ∃ A' B' : XSystem S α, findPartnerIn X t L' = some (A', X', B') ∧
       L' = A' ++ XItem.ded X' t :: B' ∧ xDropSlack A' = xDropSlack A ∧
       xDropSlack B' = xDropSlack B := by
   obtain ⟨hdec, hne, hA⟩ := findPartnerIn_eq_some.mp hf
@@ -570,7 +573,7 @@ section FindPendingEquiv
 
 variable [DecidableEq (Sigma α)]
 
-theorem findPending_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α ι)
+theorem findPending_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α)
     (P : Finset (Sigma α)) :
     findPending (xRen ρ Γ) (renFinset ρ P) =
       (findPending Γ P).map fun s => (xRen ρ s.1, XItem.ren ρ s.2.1, xRen ρ s.2.2) := by
@@ -590,7 +593,8 @@ theorem findPending_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S
       | ded X t =>
         simp only [XItem.dedVar, Option.some.injEq] at hdv
         subst hdv
-        have hiff : (⟨_, ρ _ X⟩ : Sigma α) ∈ renFinset ρ P ↔ (⟨_, X⟩ : Sigma α) ∈ P :=
+        have hiff : (⟨_, ρ _ X⟩ : Sigma α) ∈ renFinset ρ P ↔
+            (⟨_, X⟩ : Sigma α) ∈ P :=
           mem_renFinset_apply_iff hinv (p := ⟨_, X⟩)
         by_cases hq : (⟨_, X⟩ : Sigma α) ∈ P
         · simp [XItem.ren, XItem.dedVar, hiff.mpr hq, hq]
@@ -599,11 +603,12 @@ theorem findPending_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S
           cases findPending rest P <;> rfl
       | _ => simp [XItem.dedVar] at hdv
 
-theorem findPending_subN_none {Γ' Γ : XSystem S α ι} (hdrop : xDropSlack Γ' = xDropSlack Γ)
+theorem findPending_subN_none {Γ' Γ : XSystem S α} (hdrop : xDropSlack Γ' = xDropSlack Γ)
     (P : Finset (Sigma α)) :
     findPending Γ' P = none ↔ findPending Γ P = none := by
   simp only [findPending_eq_none]
-  have hmem : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ' ↔ XItem.ded X t ∈ Γ :=
+  have hmem : ∀ (τ : S.Srt) (X : α τ) (t : Term S α τ),
+      XItem.ded X t ∈ Γ' ↔ XItem.ded X t ∈ Γ :=
     fun τ X t => by
       have h1 := mem_xDropSlack_iff (Γ := Γ') (it := XItem.ded X t)
       have h2 := mem_xDropSlack_iff (Γ := Γ) (it := XItem.ded X t)
@@ -623,11 +628,11 @@ theorem findPending_subN_none {Γ' Γ : XSystem S α ι} (hdrop : xDropSlack Γ'
       exact h _ ((hmem _ X t).mp hit) _ rfl
     | _ => simp [XItem.dedVar] at hp
 
-theorem findPending_eq_some_iff {Γ Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem findPending_eq_some_iff {Γ Γ₁ Γ₂ : XSystem S α} {it : XItem S α}
     {P : Finset (Sigma α)} :
     findPending Γ P = some (Γ₁, it, Γ₂) ↔
       Γ = Γ₁ ++ it :: Γ₂ ∧
-        (∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
+        (∃ (τ : S.Srt) (X : α τ) (t : Term S α τ),
           it = XItem.ded X t ∧ (⟨τ, X⟩ : Sigma α) ∈ P) ∧
         ∀ jt ∈ Γ₁, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ P := by
   constructor
@@ -645,15 +650,16 @@ theorem findPending_eq_some_iff {Γ Γ₁ Γ₂ : XSystem S α ι} {it : XItem S
         have hq : q ∉ P := hpre a (List.mem_cons_self ..) q hdv
         simp [hq, hih]
 
-theorem findPending_subN_some {Γ' Γ Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem findPending_subN_some {Γ' Γ Γ₁ Γ₂ : XSystem S α} {it : XItem S α}
     (hdrop : xDropSlack Γ' = xDropSlack Γ) {P : Finset (Sigma α)}
     (hfp : findPending Γ P = some (Γ₁, it, Γ₂)) :
-    ∃ Γ₁' Γ₂' : XSystem S α ι, findPending Γ' P = some (Γ₁', it, Γ₂') ∧
+    ∃ Γ₁' Γ₂' : XSystem S α, findPending Γ' P = some (Γ₁', it, Γ₂') ∧
       Γ' = Γ₁' ++ it :: Γ₂' ∧ xDropSlack Γ₁' = xDropSlack Γ₁ ∧
       xDropSlack Γ₂' = xDropSlack Γ₂ := by
   obtain ⟨hdec, ⟨τ, X, t, rfl, hXP⟩, hpre⟩ := findPending_eq_some hfp
   obtain ⟨Γ₁', Γ₂', hΓ', h1, h2⟩ := exists_split_cons_of_dropSlack (hdec ▸ hdrop) rfl
-  refine ⟨Γ₁', Γ₂', findPending_eq_some_iff.mpr ⟨hΓ', ⟨τ, X, t, rfl, hXP⟩, ?_⟩, hΓ', h1, h2⟩
+  refine ⟨Γ₁', Γ₂',
+    findPending_eq_some_iff.mpr ⟨hΓ', ⟨τ, X, t, rfl, hXP⟩, ?_⟩, hΓ', h1, h2⟩
   intro jt hjt p hp
   cases jt with
   | ded Y u =>
@@ -672,10 +678,10 @@ end FindPendingEquiv
 section Sweep
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **Single-position pre-resolution steps** at the leftmost pending constraint of `(Γ, P)`. -/
-def pendStepsAt (Γ : XSystem S α ι) (P : Finset (Sigma α)) : List (XSystem S α ι) :=
+def pendStepsAt (Γ : XSystem S α) (P : Finset (Sigma α)) : List (XSystem S α) :=
   match findPending Γ P with
   | none => []
   | some (Γ₁, .ded X t, Γ₂) =>
@@ -689,7 +695,7 @@ def pendStepsAt (Γ : XSystem S α ι) (P : Finset (Sigma α)) : List (XSystem S
         [xSubstSo (oneSubst X' (Term.var X))
           (Γ₁ ++ XItem.ded X t :: (B ++ XItem.solSo X' (Term.var X) :: C))]
       | none =>
-        match t default with
+        match t with
         | .var _ => []
         | .app _ _ _ =>
           imitateAt (xVarsFinset Γ) Γ₁ (XItem.ded X t) Γ₂ ++
@@ -698,7 +704,7 @@ def pendStepsAt (Γ : XSystem S α ι) (P : Finset (Sigma α)) : List (XSystem S
 
 /-- **Every step of `pendStepsAt` is a step of `preSteps`.** This immediately inherits soundness
 and name preservation from `Compute/Steps.lean` and `Compute/Names.lean`. -/
-theorem pendStepsAt_subset_preSteps {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem pendStepsAt_subset_preSteps {Γ Δ : XSystem S α} {P : Finset (Sigma α)}
     (h : Δ ∈ pendStepsAt Γ P) : Δ ∈ preSteps Γ := by
   unfold pendStepsAt at h
   cases hfp : findPending Γ P with
@@ -730,24 +736,26 @@ theorem pendStepsAt_subset_preSteps {Γ Δ : XSystem S α ι} {P : Finset (Sigma
         exact Or.inl (Or.inl (stepCoalesce_complete hne.symm))
       | none =>
         rw [hR] at h
-        cases ht : t default with
-        | var x => rw [ht] at h; simp at h
+        cases t with
+        | var x => simp at h
         | app f hf args =>
-          rw [ht, List.mem_append] at h
+          rw [List.mem_append] at h
           rw [preSteps, List.mem_append, List.mem_append]
           rcases h with h | h
           · refine Or.inl (Or.inr ?_)
             rw [stepImitate, List.mem_flatMap]
-            exact ⟨(Γ₁, XItem.ded X t, Γ₂), hdec ▸ mem_splits_of_eq .., h⟩
+            exact ⟨(Γ₁, XItem.ded X (Term.app f hf args), Γ₂),
+              hdec ▸ mem_splits_of_eq .., h⟩
           · refine Or.inr ?_
             rw [stepProject, List.mem_flatMap]
-            exact ⟨(Γ₁, XItem.ded X t, Γ₂), hdec ▸ mem_splits_of_eq .., h⟩
+            exact ⟨(Γ₁, XItem.ded X (Term.app f hf args), Γ₂),
+              hdec ▸ mem_splits_of_eq .., h⟩
 
-theorem pendStepsAt_sound [Subsingleton ι] {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem pendStepsAt_sound {Γ Δ : XSystem S α} {P : Finset (Sigma α)}
     (h : Δ ∈ pendStepsAt Γ P) : XStep Γ (some Δ) :=
   preSteps_sound (pendStepsAt_subset_preSteps h)
 
-theorem pendStepsAt_names [Subsingleton ι] {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem pendStepsAt_names {Γ Δ : XSystem S α} {P : Finset (Sigma α)}
     (h : Δ ∈ pendStepsAt Γ P) : ∀ p ∈ xVars Δ, OldOrMinted Γ p :=
   preSteps_names (pendStepsAt_subset_preSteps h)
 
@@ -755,19 +763,19 @@ end Sweep
 
 section DropVar
 
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι]
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- If the leftmost pending constraint is a bare variable with no partner, return its variable;
 otherwise `none`. -/
-def pendDropVar (Γ : XSystem S α ι) (P : Finset (Sigma α)) : Option (Sigma α) :=
+def pendDropVar (Γ : XSystem S α) (P : Finset (Sigma α)) : Option (Sigma α) :=
   match findPending Γ P with
   | some (Γ₁, .ded (τ := τ) X t, Γ₂) =>
-    match findPartnerIn X t Γ₁, findPartnerIn X t Γ₂, t default with
+    match findPartnerIn X t Γ₁, findPartnerIn X t Γ₂, t with
     | none, none, .var _ => some ⟨τ, X⟩
     | _, _, _ => none
   | _ => none
 
-theorem pendDropVar_mem {Γ : XSystem S α ι} {P : Finset (Sigma α)} {p : Sigma α}
+theorem pendDropVar_mem {Γ : XSystem S α} {P : Finset (Sigma α)} {p : Sigma α}
     (h : pendDropVar Γ P = some p) : p ∈ P := by
   unfold pendDropVar at h
   cases hfp : findPending Γ P with
@@ -778,22 +786,22 @@ theorem pendDropVar_mem {Γ : XSystem S α ι} {P : Finset (Sigma α)} {p : Sigm
     rw [hfp] at h; dsimp only at h
     cases hL : findPartnerIn X t Γ₁ <;> rw [hL] at h
     · cases hR : findPartnerIn X t Γ₂ <;> rw [hR] at h
-      · cases ht : t default <;> rw [ht] at h
+      · cases t
         · rw [Option.some.injEq] at h; exact h ▸ hXP
         · simp at h
       · simp at h
     · simp at h
 
-theorem pendDropVar_eq_some_of_drop {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X x : α τ}
+theorem pendDropVar_eq_some_of_drop {Γ Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X x : α τ}
     {P : Finset (Sigma α)}
-    (hfp : findPending Γ P = some (Γ₁, XItem.ded X (fun _ => Term.var x), Γ₂))
-    (hno : NoPartner Γ₁ Γ₂ X (fun _ => Term.var x)) :
+    (hfp : findPending Γ P = some (Γ₁, XItem.ded X (Term.var x), Γ₂))
+    (hno : NoPartner Γ₁ Γ₂ X (Term.var x)) :
     pendDropVar Γ P = some ⟨τ, X⟩ := by
   obtain ⟨hL, hR⟩ := noPartner_iff_findPartnerIn.mp hno
   unfold pendDropVar
   simp [hfp, hL, hR]
 
-theorem pendDropVar_subN {Γ' Γ : XSystem S α ι} (hdrop : xDropSlack Γ' = xDropSlack Γ)
+theorem pendDropVar_subN {Γ' Γ : XSystem S α} (hdrop : xDropSlack Γ' = xDropSlack Γ)
     (P : Finset (Sigma α)) : pendDropVar Γ' P = pendDropVar Γ P := by
   cases hfp : findPending Γ P with
   | none =>
@@ -819,7 +827,7 @@ theorem pendDropVar_subN {Γ' Γ : XSystem S α ι} (hdrop : xDropSlack Γ' = xD
         have hR' : findPartnerIn X t Γ₂' = none := (findPartnerIn_subN_none h2).mpr hR
         rw [hR']
 
-theorem pendDropVar_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α ι)
+theorem pendDropVar_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α)
     (P : Finset (Sigma α)) :
     pendDropVar (xRen ρ Γ) (renFinset ρ P) =
       (pendDropVar Γ P).map fun p => ⟨p.1, ρ p.1 p.2⟩ := by
@@ -832,10 +840,7 @@ theorem pendDropVar_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S
     obtain ⟨-, ⟨τ, X, t, rfl, -⟩, -⟩ := findPending_eq_some hfp
     simp only [Option.map_some, XItem.ren, findPartnerIn_ren hinv]
     cases findPartnerIn X t Γ₁ <;> cases findPartnerIn X t Γ₂
-    · have ht : Val.isubst (Procedure.diag ρ.toSubst) t default = (t default).subst ρ.toSubst :=
-        rfl
-      rw [ht]
-      cases t default <;> simp [Ren.toSubst_apply]
+    · cases t <;> simp [Ren.toSubst_apply]
     · rfl
     · rfl
     · rfl
@@ -845,9 +850,9 @@ end DropVar
 section SatGo
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
-theorem pendDropVar_eq_none_of_step {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem pendDropVar_eq_none_of_step {Γ Δ : XSystem S α} {P : Finset (Sigma α)}
     (hstep : Δ ∈ pendStepsAt Γ P) : findPending Γ P ≠ none ∧ pendDropVar Γ P = none := by
   unfold pendStepsAt at hstep
   cases hfp : findPending Γ P with
@@ -862,16 +867,16 @@ theorem pendDropVar_eq_none_of_step {Γ Δ : XSystem S α ι} {P : Finset (Sigma
     · rw [hL] at hstep
       cases hR : findPartnerIn X t Γ₂
       · rw [hR] at hstep
-        cases ht : t default
-        · rw [ht] at hstep; simp at hstep
+        cases t
+        · simp at hstep
         · rfl
       · rfl
     · rfl
 
 /-- **Pending-set pre-resolution to saturation**, starting from `(Γ, P)`.
 Terminates lexicographically on `(prioMeas Γ, P.card)`. -/
-def pendSatGo [Nonempty ι] [Subsingleton ι] (Γ : XSystem S α ι) (P : Finset (Sigma α)) :
-    List (XSystem S α ι) :=
+def pendSatGo (Γ : XSystem S α) (P : Finset (Sigma α)) :
+    List (XSystem S α) :=
   if findPending Γ P = none then
     if preResolvedTest Γ then [Γ] else []
   else if h : (pendDropVar Γ P).isSome then
@@ -885,23 +890,21 @@ decreasing_by
 
 /-- **Top-level pending-set pre-resolution to saturation** from `Θ`, marking all deduction
 constraints of `Θ` initially pending (`xDedVars Θ`). -/
-def pendSat [Nonempty ι] [Subsingleton ι] (Θ : XSystem S α ι) : List (XSystem S α ι) :=
+def pendSat (Θ : XSystem S α) : List (XSystem S α) :=
   pendSatGo Θ (xDedVars Θ)
 
-variable [Nonempty ι] [Subsingleton ι]
-
 /-- Base case membership in `pendSatGo`. -/
-theorem self_mem_pendSatGo {Γ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem self_mem_pendSatGo {Γ : XSystem S α} {P : Finset (Sigma α)}
     (hfp : findPending Γ P = none) (hres : preResolvedTest Γ = true) :
     Γ ∈ pendSatGo Γ P := by
   rw [pendSatGo]
   simp [hfp, hres]
 
 /-- Drop case membership in `pendSatGo`. -/
-theorem mem_pendSatGo_of_drop {Γ Γ₁ Γ₂ Λ : XSystem S α ι} {τ : S.Srt} {X x : α τ}
+theorem mem_pendSatGo_of_drop {Γ Γ₁ Γ₂ Λ : XSystem S α} {τ : S.Srt} {X x : α τ}
     {P : Finset (Sigma α)}
-    (hfp : findPending Γ P = some (Γ₁, XItem.ded X (fun _ => Term.var x), Γ₂))
-    (hno : NoPartner Γ₁ Γ₂ X (fun _ => Term.var x))
+    (hfp : findPending Γ P = some (Γ₁, XItem.ded X (Term.var x), Γ₂))
+    (hno : NoPartner Γ₁ Γ₂ X (Term.var x))
     (hΛ : Λ ∈ pendSatGo Γ (P.erase ⟨τ, X⟩)) : Λ ∈ pendSatGo Γ P := by
   rw [pendSatGo]
   have hne : findPending Γ P ≠ none := by simp [hfp]
@@ -909,7 +912,7 @@ theorem mem_pendSatGo_of_drop {Γ Γ₁ Γ₂ Λ : XSystem S α ι} {τ : S.Srt}
   simp [hne, hd, hΛ]
 
 /-- Step case membership in `pendSatGo`. -/
-theorem mem_pendSatGo_of_step {Γ Δ Λ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem mem_pendSatGo_of_step {Γ Δ Λ : XSystem S α} {P : Finset (Sigma α)}
     (hstep : Δ ∈ pendStepsAt Γ P) (hΛ : Λ ∈ pendSatGo Δ (pendNext Γ Δ P)) :
     Λ ∈ pendSatGo Γ P := by
   obtain ⟨hne, hnd⟩ := pendDropVar_eq_none_of_step hstep
@@ -919,7 +922,7 @@ theorem mem_pendSatGo_of_step {Γ Δ Λ : XSystem S α ι} {P : Finset (Sigma α
   exact ⟨⟨Δ, hstep⟩, List.mem_attach _ _, hΛ⟩
 
 /-- **Soundness of `pendSatGo`**: every output is a pre-resolved system reachable by `XPreStar`. -/
-theorem pendSatGo_sound : ∀ {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)},
+theorem pendSatGo_sound : ∀ {Γ Δ : XSystem S α} {P : Finset (Sigma α)},
     Δ ∈ pendSatGo Γ P → XPreStar Γ Δ ∧ XPreResolved Δ := by
   intro Γ Δ P h
   induction Γ, P using pendSatGo.induct with
@@ -944,12 +947,12 @@ theorem pendSatGo_sound : ∀ {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)},
 
 /-- **Soundness of `pendSat`**: every system returned by the pending-set pre-resolution sweep is
 reached by a `XPreStar` derivation and is pre-resolved. -/
-theorem pendSat_sound {Θ Δ : XSystem S α ι} (h : Δ ∈ pendSat Θ) :
+theorem pendSat_sound {Θ Δ : XSystem S α} (h : Δ ∈ pendSat Θ) :
     XPreStar Θ Δ ∧ XPreResolved Δ :=
   pendSatGo_sound h
 
 theorem pendSatGo_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) :
-    ∀ {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)},
+    ∀ {Γ Δ : XSystem S α} {P : Finset (Sigma α)},
       Δ ∈ pendSatGo Γ P → XAvoids F Γ → XAvoids F Δ := by
   intro Γ Δ P h hΓ
   induction Γ, P using pendSatGo.induct with
@@ -970,15 +973,15 @@ theorem pendSatGo_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) :
     obtain ⟨x, -, hx⟩ := List.mem_flatMap.mp h
     exact ih x hx (xAvoids_of_names hF hΓ (pendStepsAt_names x.2))
 
-theorem pendSat_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {Θ Δ : XSystem S α ι}
+theorem pendSat_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) {Θ Δ : XSystem S α}
     (h : Δ ∈ pendSat Θ) (hΘ : XAvoids F Θ) : XAvoids F Δ :=
   pendSatGo_avoids hF h hΘ
 
 theorem pendSatGo_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
     {F : Set (Sigma α)} (hF : FreshAvoids F) (hsub : xResvdSet R Z ⊆ F) :
-    ∀ {Γ Δ : XSystem S α ι} {P : Finset (Sigma α)}, Δ ∈ pendSatGo Γ P → XAvoids F Γ →
+    ∀ {Γ Δ : XSystem S α} {P : Finset (Sigma α)}, Δ ∈ pendSatGo Γ P → XAvoids F Γ →
       Relation.ReflTransGen
-        (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Γ Δ := by
+        (fun Γ' Δ' : XSystem S α => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Γ Δ := by
   intro Γ Δ P h hΓ
   induction Γ, P using pendSatGo.induct with
   | case1 Γ P hfp hpre =>
@@ -1002,9 +1005,9 @@ theorem pendSatGo_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α 
 
 theorem pendSat_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
     {F : Set (Sigma α)} (hF : FreshAvoids F) (hsub : xResvdSet R Z ⊆ F)
-    {Θ Δ : XSystem S α ι} (h : Δ ∈ pendSat Θ) (hΘ : XAvoids F Θ) :
+    {Θ Δ : XSystem S α} (h : Δ ∈ pendSat Θ) (hΘ : XAvoids F Θ) :
     Relation.ReflTransGen
-      (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ :=
+      (fun Γ' Δ' : XSystem S α => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ :=
   pendSatGo_resvdRun hF hsub h hΘ
 
 end SatGo
@@ -1014,34 +1017,34 @@ end SatGo
 section PendComplete
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **What a pending-set sweep step's covering says**: at any invertible renaming `ρ` of `(Γ, P)`
 fixing `V`, `pendStepsAt (xRen ρ Γ) (renFinset ρ P)` contains a renaming `xRen ρ' Δ` of `Δ`
 whose renaming `ρ'` agrees with `ρ` on every variable of `Γ` (hence keeps `V`, `Γ`, and `P`). -/
-def PendCovered (Γ : XSystem S α ι) (P : Finset (Sigma α)) (Δ : XSystem S α ι) : Prop :=
+def PendCovered (Γ : XSystem S α) (P : Finset (Sigma α)) (Δ : XSystem S α) : Prop :=
   ∀ (ρ σ : Ren S α), RenInv ρ σ →
-    ∃ (Δ' : XSystem S α ι) (ρ' σ' : Ren S α),
+    ∃ (Δ' : XSystem S α) (ρ' σ' : Ren S α),
       Δ' ∈ pendStepsAt (xRen ρ Γ) (renFinset ρ P) ∧
       RenInv ρ' σ' ∧ (∀ p ∈ xVars Γ, ρ' p.1 p.2 = ρ p.1 p.2) ∧ Δ' = xRen ρ' Δ
 
 /-- **A pending-set sweep run whose steps `pendStepsAt` covers.** -/
-inductive XPendEnum : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop
+inductive XPendEnum : XSystem S α → Finset (Sigma α) → XSystem S α → Prop
   | /-- No pending constraint remains and the system is pre-resolved. -/
-    done (Γ : XSystem S α ι) (P : Finset (Sigma α))
+    done (Γ : XSystem S α) (P : Finset (Sigma α))
       (hfp : findPending Γ P = none) (hpre : XPreResolved Γ) : XPendEnum Γ P Γ
   | /-- Leftmost pending constraint is a variable with no partner: drop it from `P`. -/
-    drop {Γ Γ₁ Γ₂ Λ : XSystem S α ι} {τ : S.Srt} {X x : α τ} {P : Finset (Sigma α)}
-      (hfp : findPending Γ P = some (Γ₁, XItem.ded X (fun _ => Term.var x), Γ₂))
-      (hno : NoPartner Γ₁ Γ₂ X (fun _ => Term.var x))
+    drop {Γ Γ₁ Γ₂ Λ : XSystem S α} {τ : S.Srt} {X x : α τ} {P : Finset (Sigma α)}
+      (hfp : findPending Γ P = some (Γ₁, XItem.ded X (Term.var x), Γ₂))
+      (hno : NoPartner Γ₁ Γ₂ X (Term.var x))
       (hrest : XPendEnum Γ (P.erase ⟨τ, X⟩) Λ) : XPendEnum Γ P Λ
   | /-- One covered step at the leftmost pending constraint, advancing `P` by `pendNext`. -/
-    head {Γ Δ Λ : XSystem S α ι} {P : Finset (Sigma α)}
+    head {Γ Δ Λ : XSystem S α} {P : Finset (Sigma α)}
       (hstep : XStep Γ (some Δ)) (hcov : PendCovered Γ P Δ)
       (hrest : XPendEnum Δ (pendNext Γ Δ P) Λ) : XPendEnum Γ P Λ
 
 /-- Every `XPendEnum` run is an `XPreStar` run. -/
-theorem XPendEnum.toPreStar {Γ Λ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem XPendEnum.toPreStar {Γ Λ : XSystem S α} {P : Finset (Sigma α)}
     (h : XPendEnum Γ P Λ) : XPreStar Γ Λ := by
   induction h with
   | done => exact XPreStar.refl _
@@ -1049,21 +1052,21 @@ theorem XPendEnum.toPreStar {Γ Λ : XSystem S α ι} {P : Finset (Sigma α)}
   | head hstep _ _ ih => exact XPreStar.head hstep ih
 
 /-- **Left-partner `Coalesce` covering** for `pendStepsAt`. -/
-theorem pendCovered_coalLeft {Γ Γ₁ Γ₂ A B : XSystem S α ι} {τ : S.Srt} {X X' : α τ}
-    {t : Val S α ι τ} {P : Finset (Sigma α)}
+theorem pendCovered_coalLeft {Γ Γ₁ Γ₂ A B : XSystem S α} {τ : S.Srt} {X X' : α τ}
+    {t : Term S α τ} {P : Finset (Sigma α)}
     (hfp : findPending Γ P = some (Γ₁, XItem.ded X t, Γ₂))
     (hpart : IsLeftPartner Γ₁ X t A B X') :
     PendCovered Γ P (xSubstSo (oneSubst X (Term.var X'))
       (A ++ XItem.ded X' t :: (B ++ XItem.solSo X (Term.var X') :: Γ₂))) := by
   intro ρ σ hinv
   have hfp' : findPending (xRen ρ Γ) (renFinset ρ P) =
-      some (xRen ρ Γ₁, XItem.ded (ρ τ X) (Val.isubst (diag ρ.toSubst) t), xRen ρ Γ₂) := by
+      some (xRen ρ Γ₁, XItem.ded (ρ τ X) (t.subst ρ.toSubst), xRen ρ Γ₂) := by
     rw [findPending_ren hinv, hfp]; rfl
-  have hL : findPartnerIn (ρ τ X) (Val.isubst (diag ρ.toSubst) t) (xRen ρ Γ₁) =
+  have hL : findPartnerIn (ρ τ X) (t.subst ρ.toSubst) (xRen ρ Γ₁) =
       some (xRen ρ A, ρ τ X', xRen ρ B) := by
     rw [findPartnerIn_ren hinv, isLeftPartner_iff_findPartnerIn.mp hpart]; rfl
   refine ⟨xSubstSo (oneSubst (ρ τ X) (Term.var (ρ τ X')))
-    (xRen ρ A ++ XItem.ded (ρ τ X') (Val.isubst (Procedure.diag ρ.toSubst) t) ::
+    (xRen ρ A ++ XItem.ded (ρ τ X') (t.subst ρ.toSubst) ::
       (xRen ρ B ++ XItem.solSo (ρ τ X) (Term.var (ρ τ X')) :: xRen ρ Γ₂)),
     ρ, σ, ?_, hinv, fun _ _ => rfl, ?_⟩
   · unfold pendStepsAt
@@ -1072,8 +1075,8 @@ theorem pendCovered_coalLeft {Γ Γ₁ Γ₂ A B : XSystem S α ι} {τ : S.Srt}
     simp [xRen_append, xRen_cons, XItem.ren, Term.subst_var, Ren.toSubst_apply]
 
 /-- **Right-partner `Coalesce` covering** for `pendStepsAt`. -/
-theorem pendCovered_coalRight {Γ Γ₁ Γ₂ B C : XSystem S α ι} {τ : S.Srt} {X X' : α τ}
-    {t : Val S α ι τ} {P : Finset (Sigma α)}
+theorem pendCovered_coalRight {Γ Γ₁ Γ₂ B C : XSystem S α} {τ : S.Srt} {X X' : α τ}
+    {t : Term S α τ} {P : Finset (Sigma α)}
     (hfp : findPending Γ P = some (Γ₁, XItem.ded X t, Γ₂))
     (hpart : IsRightPartner Γ₁ Γ₂ X t B C X') :
     PendCovered Γ P (xSubstSo (oneSubst X' (Term.var X))
@@ -1081,15 +1084,15 @@ theorem pendCovered_coalRight {Γ Γ₁ Γ₂ B C : XSystem S α ι} {τ : S.Srt
   intro ρ σ hinv
   obtain ⟨hnoL, hR0⟩ := isRightPartner_iff_findPartnerIn.mp hpart
   have hfp' : findPending (xRen ρ Γ) (renFinset ρ P) =
-      some (xRen ρ Γ₁, XItem.ded (ρ τ X) (Val.isubst (diag ρ.toSubst) t), xRen ρ Γ₂) := by
+      some (xRen ρ Γ₁, XItem.ded (ρ τ X) (t.subst ρ.toSubst), xRen ρ Γ₂) := by
     rw [findPending_ren hinv, hfp]; rfl
-  have hL : findPartnerIn (ρ τ X) (Val.isubst (diag ρ.toSubst) t) (xRen ρ Γ₁) = none := by
+  have hL : findPartnerIn (ρ τ X) (t.subst ρ.toSubst) (xRen ρ Γ₁) = none := by
     rw [findPartnerIn_ren hinv, hnoL]; rfl
-  have hR : findPartnerIn (ρ τ X) (Val.isubst (diag ρ.toSubst) t) (xRen ρ Γ₂) =
+  have hR : findPartnerIn (ρ τ X) (t.subst ρ.toSubst) (xRen ρ Γ₂) =
       some (xRen ρ B, ρ τ X', xRen ρ C) := by
     rw [findPartnerIn_ren hinv, hR0]; rfl
   refine ⟨xSubstSo (oneSubst (ρ τ X') (Term.var (ρ τ X)))
-    (xRen ρ Γ₁ ++ XItem.ded (ρ τ X) (Val.isubst (Procedure.diag ρ.toSubst) t) ::
+    (xRen ρ Γ₁ ++ XItem.ded (ρ τ X) (t.subst ρ.toSubst) ::
       (xRen ρ B ++ XItem.solSo (ρ τ X') (Term.var (ρ τ X)) :: xRen ρ C)),
     ρ, σ, ?_, hinv, fun _ _ => rfl, ?_⟩
   · unfold pendStepsAt
@@ -1097,16 +1100,12 @@ theorem pendCovered_coalRight {Γ Γ₁ Γ₂ B C : XSystem S α ι} {τ : S.Srt
   · rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
     simp [xRen_append, xRen_cons, XItem.ren, Term.subst_var, Ren.toSubst_apply]
 
-section SubsingletonCov
-
-variable [Subsingleton ι]
-
 /-- **`Imitate` covering** at the leftmost pending constraint with no partner. -/
-theorem pendCovered_imitate {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+theorem pendCovered_imitate {Γ Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)} {P : Finset (Sigma α)}
-    (hfp : findPending Γ P = some (Γ₁, XItem.ded X (fun j => Term.app f hf fun i => ts i j), Γ₂))
-    (hno : NoPartner Γ₁ Γ₂ X (fun j => Term.app f hf fun i => ts i j))
+    (hfp : findPending Γ P = some (Γ₁, XItem.ded X (Term.app f hf ts), Γ₂))
+    (hno : NoPartner Γ₁ Γ₂ X (Term.app f hf ts))
     (hpub : Kinds.Pub f)
     (hfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ)
     (hinj : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
@@ -1116,20 +1115,18 @@ theorem pendCovered_imitate {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
   intro ρ σ hinv
   obtain ⟨hdec, -, -⟩ := findPending_eq_some hfp
   obtain ⟨hnoL, hnoR⟩ := noPartner_iff_findPartnerIn.mp hno
-  set ts' : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i) :=
-    fun i => Val.isubst (diag ρ.toSubst) (ts i)
-  have ht' : Val.isubst (diag ρ.toSubst) (fun j => Term.app f hf fun i => ts i j) =
-      fun j => Term.app f hf fun i => ts' i j := by
-    funext j; simp [Val.isubst, Procedure.diag, Term.subst_app, ts']
+  set ts' : (i : Fin (S.arity f)) → Term S α (S.argSort f i) :=
+    fun i => (ts i).subst ρ.toSubst
+  have ht' : (Term.app f hf ts).subst ρ.toSubst = Term.app f hf ts' := Term.subst_app ..
   have hfp' : findPending (xRen ρ Γ) (renFinset ρ P) =
-      some (xRen ρ Γ₁, XItem.ded (ρ τ X) (fun j => Term.app f hf fun i => ts' i j), xRen ρ Γ₂) := by
+      some (xRen ρ Γ₁, XItem.ded (ρ τ X) (Term.app f hf ts'), xRen ρ Γ₂) := by
     rw [findPending_ren hinv, hfp]; simp [XItem.ren, ht']
-  have hL : findPartnerIn (ρ τ X) (fun j => Term.app f hf fun i => ts' i j) (xRen ρ Γ₁) = none := by
+  have hL : findPartnerIn (ρ τ X) (Term.app f hf ts') (xRen ρ Γ₁) = none := by
     rw [← ht', findPartnerIn_ren hinv, hnoL]; rfl
-  have hR : findPartnerIn (ρ τ X) (fun j => Term.app f hf fun i => ts' i j) (xRen ρ Γ₂) = none := by
+  have hR : findPartnerIn (ρ τ X) (Term.app f hf ts') (xRen ρ Γ₂) = none := by
     rw [← ht', findPartnerIn_ren hinv, hnoR]; rfl
   have hdec' : xRen ρ Γ =
-      xRen ρ Γ₁ ++ XItem.ded (ρ τ X) (fun j => Term.app f hf fun i => ts' i j) :: xRen ρ Γ₂ := by
+      xRen ρ Γ₁ ++ XItem.ded (ρ τ X) (Term.app f hf ts') :: xRen ρ Γ₂ := by
     rw [hdec, xRen_append, xRen_cons]; simp [XItem.ren, ht']
   set Ys : (i : Fin (S.arity f)) → α (S.argSort f i) :=
     freshFam (xVarsFinset (xRen ρ Γ)) fun i => S.argSort f i
@@ -1140,22 +1137,21 @@ theorem pendCovered_imitate {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
     unfold pendStepsAt
     simp only [hfp', hL, hR, List.mem_append]
     refine Or.inl ?_
-    rw [imitateAt_ded_app]
-    have hts' : (fun i (_ : ι) => ts' i (default : ι)) = ts' :=
-      funext fun i => (val_eq_diag (ts' i) default).symm
-    rw [hts', imitateOne]
+    rw [imitateAt_ded_app, imitateOne]
     simp [hpub, Ys, Δ₀]
   have hfresh' : ∀ i, (⟨S.argSort f i, ρ _ (Xs i)⟩ : Sigma α) ∉ xVars (xRen ρ Γ) :=
     fun i => not_mem_xVars_ren hinv (hfresh i)
-  have hinj' : ∀ i j, (⟨S.argSort f i, ρ _ (Xs i)⟩ : Sigma α) = ⟨S.argSort f j, ρ _ (Xs j)⟩ →
-      i = j :=
+  have hinj' : ∀ i j,
+      (⟨S.argSort f i, ρ _ (Xs i)⟩ : Sigma α) = ⟨S.argSort f j, ρ _ (Xs j)⟩ → i = j :=
     fun i j hc => hinj i j (Ren.sigma_injective hinv.injective (by simpa using hc))
   have hYfresh : ∀ i, (⟨S.argSort f i, Ys i⟩ : Sigma α) ∉ xVars (xRen ρ Γ) :=
     fun i hc => freshFam_notMem _ (xVarsFinset (xRen ρ Γ)) i (mem_xVarsFinset.mpr hc)
-  have hYinj : ∀ i j, (⟨S.argSort f i, Ys i⟩ : Sigma α) = ⟨S.argSort f j, Ys j⟩ → i = j :=
+  have hYinj : ∀ i j,
+      (⟨S.argSort f i, Ys i⟩ : Sigma α) = ⟨S.argSort f j, Ys j⟩ → i = j :=
     freshFam_inj _ (xVarsFinset (xRen ρ Γ))
   obtain ⟨ω, ω', hinvω, hfixω, hΔ₀⟩ :=
-    xRenEq_imitate (V := xVars (xRen ρ Γ)) (Γ := xRen ρ Γ) (Γ₁ := xRen ρ Γ₁) (Γ₂ := xRen ρ Γ₂)
+    xRenEq_imitate (V := xVars (xRen ρ Γ)) (Γ := xRen ρ Γ)
+      (Γ₁ := xRen ρ Γ₁) (Γ₂ := xRen ρ Γ₂)
       (X := ρ τ X) (hf := hf) (ts := ts') (Xs := fun i => ρ _ (Xs i)) (Xs' := Ys)
       hdec' hfresh' hfresh' hinj' hYfresh hYfresh hYinj
   have heq : xRen ρ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
@@ -1163,20 +1159,16 @@ theorem pendCovered_imitate {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) =
       xSubstSo (oneSubst (ρ τ X) (Term.app f hf fun i => Term.var (ρ _ (Xs i))))
         (xRen ρ Γ₁ ++ (List.ofFn fun i => XItem.ded (ρ _ (Xs i)) (ts' i)) ++
-          XItem.solSo (ρ τ X) (Term.app f hf fun i => Term.var (ρ _ (Xs i))) :: xRen ρ Γ₂) := by
+          XItem.solSo (ρ τ X) (Term.app f hf fun i => Term.var (ρ _ (Xs i))) ::
+            xRen ρ Γ₂) := by
     rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
     simp only [XItem.ren, Term.subst_app, Term.subst_var, Ren.toSubst_apply, xRen, List.map_append,
       List.map_cons, List.map_ofFn, ts']
     rfl
   refine ⟨Δ₀, fun υ x => ω υ (ρ υ x), fun υ x => σ υ (ω' υ x), hmem,
-    ⟨fun υ x => by simp [hinvω.left, hinv.left], fun υ x => by simp [hinv.right, hinvω.right]⟩,
+    ⟨fun υ x => by simp [hinvω.left, hinv.left],
+      fun υ x => by simp [hinv.right, hinvω.right]⟩,
     fun p hp => hfixω ⟨p.1, ρ p.1 p.2⟩ (by rw [xVars_xRen]; exact ⟨p, hp, rfl⟩), ?_⟩
-  have hvalComp : ∀ {υ : S.Srt} (u : Val S α ι υ),
-      Val.isubst (Procedure.diag ω.toSubst) (Val.isubst (Procedure.diag ρ.toSubst) u) =
-        Val.isubst (Procedure.diag (Ren.toSubst fun ν y => ω ν (ρ ν y))) u := by
-    intro υ u; funext i
-    simp only [Val.isubst, Procedure.diag, Term.subst_subst]
-    rfl
   have htermComp : ∀ {υ : S.Srt} (M : Term S α υ),
       (M.subst ρ.toSubst).subst ω.toSubst =
         M.subst (Ren.toSubst fun ν y => ω ν (ρ ν y)) := by
@@ -1187,21 +1179,22 @@ theorem pendCovered_imitate {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
   rw [hΔ₀, ← heq]
   simp only [xRen, List.map_map]
   refine List.map_congr_left fun it _ => ?_
-  cases it <;> simp [XItem.ren, hvalComp, htermComp, Function.comp_def]
+  cases it <;> simp [XItem.ren, htermComp, Function.comp_def]
 
 /-- **`Project` covering** at the leftmost pending constraint with no partner. -/
-theorem pendCovered_project {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    {t : Val S α ι τ} {M : Term S α τ} {μ : Subst S α α} {σa : Assoc S α} {P : Finset (Sigma α)}
-    (hfp : findPending Γ P = some (Γ₁, XItem.ded X (fun j => Term.app f hf fun i => ts i j), Γ₂))
-    (hno : NoPartner Γ₁ Γ₂ X (fun j => Term.app f hf fun i => ts i j))
-    (hu : unify [(⟨τ, t default, Term.app f hf fun i => ts i default⟩ : Rule S α)] [] = .success σa)
-    (hmgu : Mgu μ [(⟨τ, t default, Term.app f hf fun i => ts i default⟩ : Rule S α)])
+theorem pendCovered_project {Γ Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    {t : Term S α τ} {M : Term S α τ} {μ : Subst S α α} {σa : Assoc S α}
+    {P : Finset (Sigma α)}
+    (hfp : findPending Γ P = some (Γ₁, XItem.ded X (Term.app f hf ts), Γ₂))
+    (hno : NoPartner Γ₁ Γ₂ X (Term.app f hf ts))
+    (hu : unify [(⟨τ, t, Term.app f hf ts⟩ : Rule S α)] [] = .success σa)
+    (hmgu : Mgu μ [(⟨τ, t, Term.app f hf ts⟩ : Rule S α)])
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
     (hitR : XItem.know M t ∈ Γ)
     (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
-    (hcovt : Val.vars t ⊆ xCovered Γ₁)
+    (hcovt : ↑t.varFinset ⊆ xCovered Γ₁)
     (hintro : ∀ p ∈ Assoc.dom σa, p ∉ xIntro Γ)
     (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved Γ)
     (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) :
@@ -1210,23 +1203,17 @@ theorem pendCovered_project {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
   intro ρ σ hinv
   obtain ⟨hdec, -, -⟩ := findPending_eq_some hfp
   obtain ⟨hnoL, hnoR⟩ := noPartner_iff_findPartnerIn.mp hno
-  set tX : Val S α ι τ := fun j => Term.app f hf fun i => ts i j
-  set tX' : Val S α ι τ := Val.isubst (diag ρ.toSubst) tX
-  set t' : Val S α ι τ := Val.isubst (diag ρ.toSubst) t
+  set tX : Term S α τ := Term.app f hf ts
+  set tX' : Term S α τ := tX.subst ρ.toSubst
+  set t' : Term S α τ := t.subst ρ.toSubst
   set M' : Term S α τ := M.subst ρ.toSubst
-  have htX'app : tX' default = Term.app f hf fun i => (ts i default).subst ρ.toSubst := by
-    rw [show tX' default = (tX default).subst ρ.toSubst from
-      isubst_diag_eq ρ.toSubst tX default default]
-    exact Term.subst_app ..
-  have heqn : [(⟨τ, t' default, tX' default⟩ : Rule S α)] =
-      eqnsRen ρ [(⟨τ, t default, tX default⟩ : Rule S α)] := by
-    simp only [eqnsRen, tX', t', isubst_diag_eq ρ.toSubst _ default default]
-    rfl
-  have hu₂ : unify [(⟨τ, t' default, tX' default⟩ : Rule S α)] [] =
-      .success (Assoc.ren ρ σa) := by
+  have htX'app : tX' = Term.app f hf fun i => (ts i).subst ρ.toSubst := Term.subst_app ..
+  have heqn : [(⟨τ, t', tX'⟩ : Rule S α)] = eqnsRen ρ [(⟨τ, t, tX⟩ : Rule S α)] := rfl
+  have hu₂ : unify [(⟨τ, t', tX'⟩ : Rule S α)] [] = .success (Assoc.ren ρ σa) := by
     rw [heqn, show ([] : Assoc S α) = Assoc.ren ρ [] from rfl, unify_ren hinv.left, hu]; rfl
   have hdom : Assoc.dom (Assoc.ren ρ σa) =
-      (Assoc.dom σa).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := Assoc.dom_ren ρ σa
+      (Assoc.dom σa).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) :=
+    Assoc.dom_ren ρ σa
   have hmemdom : ∀ p : Sigma α, p ∈ Assoc.dom (Assoc.ren ρ σa) ↔
       (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∈ Assoc.dom σa := by
     intro p
@@ -1254,14 +1241,19 @@ theorem pendCovered_project {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
     simp [xRen_append, xRen_cons, XItem.ren, M']
   refine ⟨_, ρ, σ, ?_, hinv, fun _ _ => rfl, rfl⟩
   unfold pendStepsAt
-  simp only [hfp', hL, hR, htX'app, List.mem_append]
-  refine Or.inr (List.mem_flatMap.mpr ⟨XItem.know M' t', List.mem_map.mpr ⟨_, hitR, rfl⟩, ?_⟩)
-  rw [projectAt_ded_know, htX'app]
+  rw [hfp']; dsimp only
+  rw [hL, hR]; dsimp only
+  rw [htX'app]; dsimp only
+  rw [List.mem_append]
+  refine Or.inr (List.mem_flatMap.mpr
+    ⟨XItem.know M' t', List.mem_map.mpr ⟨_, hitR, rfl⟩, ?_⟩)
+  rw [projectAt_ded_know]
   simp only [isApp, ↓reduceIte]
-  rw [hsplit, hshape]
+  rw [← htX'app, hsplit, hshape]
   refine projectOne_complete hu₂ (Mgu.ren hinv hmgu) (fun p hp => ?_) (fun p hp q hq => ?_)
     (xRecipeOpen_ren hleg) ?_ ?_ (fun p hp => ?_) (fun p hp q hq => ?_) ?_
-  · have hσ : (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ Assoc.dom σa := fun hc => hp ((hmemdom p).mpr hc)
+  · have hσ : (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ Assoc.dom σa :=
+      fun hc => hp ((hmemdom p).mpr hc)
     rw [rcRen, hsupp _ hσ, Term.subst_var, Ren.toSubst_apply, hinv.right]
   · obtain ⟨τ', y⟩ := p
     have hy : (⟨τ', σ τ' y⟩ : Sigma α) ∈ Assoc.dom σa := (hmemdom _).mp hp
@@ -1279,7 +1271,7 @@ theorem pendCovered_project {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
     obtain ⟨rfl, hy⟩ := Sigma.mk.injEq .. ▸ hqe
     obtain rfl : y = X := by rw [← hinv.left _ y, eq_of_heq hy, hinv.left]
     exact hX hq
-  · rw [Val.vars_ren, xCovered_xRen]
+  · rw [Term.varFinset_ren, xCovered_xRen]
     exact Set.image_mono hcovt
   · obtain ⟨τ', y⟩ := p
     have hy : (⟨τ', σ τ' y⟩ : Sigma α) ∈ Assoc.dom σa := (hmemdom _).mp hp
@@ -1299,13 +1291,11 @@ theorem pendCovered_project {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
     simp only [xRen_append, xRen_cons, XItem.ren, M'] at hf' ⊢
     exact hf'
 
-end SubsingletonCov
-
 end PendComplete
 
 section PendSatComplete
 
-private theorem xPars_subset_of_xStep [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S α ι}
+private theorem xPars_subset_of_xStep [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S α}
     (h : XStep Γ (some Δ)) : xPars Γ ⊆ xPars Δ := by
   rintro ⟨τ, w⟩ hp
   rw [mem_xPars_iff] at hp ⊢
@@ -1324,12 +1314,12 @@ private theorem xPars_subset_of_xStep [Kinds S] [DecidableEq (Sigma α)] {Γ Δ 
       simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or]; tauto, rfl⟩, rfl⟩)
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Subsingleton ι] [Nonempty ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **Completeness of `pendSatGo`**: every `XPendEnum Γ P Λ` run (with `P ⊆ xDedVars Γ`) is
 reached by `pendSatGo` from any renaming of `(Γ, P)`, up to a renaming fixing
 `V ⊆ xPars Γ ∪ xSoDom Γ`. -/
-theorem pendSatGo_complete {Γ Λ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem pendSatGo_complete {Γ Λ : XSystem S α} {P : Finset (Sigma α)}
     (h : XPendEnum Γ P Λ) (hP : P ⊆ xDedVars Γ) {V : Set (Sigma α)}
     (hV : V ⊆ xPars Γ ∪ xSoDom Γ)
     {ρ σ : Ren S α} (hinv : RenInv ρ σ) (hfix : ∀ p ∈ V, ρ p.1 p.2 = p.2) :
@@ -1343,13 +1333,13 @@ theorem pendSatGo_complete {Γ Λ : XSystem S α ι} {P : Finset (Sigma α)}
     have hP' : P.erase ⟨τ, X⟩ ⊆ xDedVars Γ := (Finset.erase_subset ..).trans hP
     obtain ⟨Λ', hΛ', hren⟩ := ih hP' hV hinv hfix
     have hfp' : findPending (xRen ρ Γ) (renFinset ρ P) =
-        some (xRen ρ Γ₁, XItem.ded (ρ τ X) (fun _ => Term.var (ρ τ x)), xRen ρ Γ₂) := by
+        some (xRen ρ Γ₁, XItem.ded (ρ τ X) (Term.var (ρ τ x)), xRen ρ Γ₂) := by
       rw [findPending_ren hinv, hfp]; rfl
-    have hno' : NoPartner (xRen ρ Γ₁) (xRen ρ Γ₂) (ρ τ X) (fun _ => Term.var (ρ τ x)) := by
+    have hno' : NoPartner (xRen ρ Γ₁) (xRen ρ Γ₂) (ρ τ X) (Term.var (ρ τ x)) := by
       obtain ⟨hL, hR⟩ := noPartner_iff_findPartnerIn.mp hno
       rw [noPartner_iff_findPartnerIn]
-      have hl := findPartnerIn_ren hinv (X := X) (t := fun _ => Term.var x) Γ₁
-      have hr := findPartnerIn_ren hinv (X := X) (t := fun _ => Term.var x) Γ₂
+      have hl := findPartnerIn_ren hinv (X := X) (t := Term.var x) Γ₁
+      have hr := findPartnerIn_ren hinv (X := X) (t := Term.var x) Γ₂
       simp only [hL, hR, Option.map_none] at hl hr
       exact ⟨hl, hr⟩
     rw [renFinset_erase hinv] at hΛ'
@@ -1378,8 +1368,8 @@ theorem pendSatGo_complete {Γ Λ : XSystem S α ι} {P : Finset (Sigma α)}
 /-- **Top-level completeness of `pendSat`**: every enumerated pending-set sweep from
 `(Θ, xDedVars Θ)` is reached by `pendSat` from any renaming of `Θ`, up to a renaming fixing
 `V ⊆ xPars Θ ∪ xSoDom Θ`. -/
-theorem pendSat_complete {Θ Λ : XSystem S α ι} (h : XPendEnum Θ (xDedVars Θ) Λ)
-    {V : Set (Sigma α)} (hV : V ⊆ xPars Θ ∪ xSoDom Θ) {Θ' : XSystem S α ι}
+theorem pendSat_complete {Θ Λ : XSystem S α} (h : XPendEnum Θ (xDedVars Θ) Λ)
+    {V : Set (Sigma α)} (hV : V ⊆ xPars Θ ∪ xSoDom Θ) {Θ' : XSystem S α}
     (hren : XRenEq V Θ Θ') : ∃ Λ' ∈ pendSat Θ', XRenEq V Λ Λ' := by
   obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := hren
   obtain ⟨Λ', hΛ', hren'⟩ := pendSatGo_complete h Finset.Subset.rfl hV hinv hfix

@@ -14,40 +14,38 @@ This file is the first half of that: the size of the constraints' right-hand sid
 `Coalesce` and `Imitate` make. A second-order substitution does not touch a constraint — it rewrites
 recipes, and a constraint carries none — so the two rules' drop is read off the items they replace:
 `Coalesce` turns a constraint into a record, and `Imitate` turns one into its arguments', paying the
-head symbol at every index.
+head symbol.
 -/
 
 namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section DedSize
 
-variable [Fintype ι]
-
 /-- The size of the right-hand side an item asks a recipe for. -/
-def XItem.dedSize : XItem S α ι → ℕ
-  | .ded _ t => ∑ i, (t i).size
+def XItem.dedSize : XItem S α → ℕ
+  | .ded _ t => t.size
   | _ => 0
 
 /-- `Σ`'s constraints, measured by the terms they ask for: the thesis' "taille totale des membres
 droits de contraintes". -/
-def xDedSize (Γ : XSystem S α ι) : ℕ := (Γ.map XItem.dedSize).sum
+def xDedSize (Γ : XSystem S α) : ℕ := (Γ.map XItem.dedSize).sum
 
-@[simp] theorem xDedSize_nil : xDedSize ([] : XSystem S α ι) = 0 := rfl
+@[simp] theorem xDedSize_nil : xDedSize ([] : XSystem S α) = 0 := rfl
 
-@[simp] theorem xDedSize_cons (it : XItem S α ι) (Γ : XSystem S α ι) :
+@[simp] theorem xDedSize_cons (it : XItem S α) (Γ : XSystem S α) :
     xDedSize (it :: Γ) = XItem.dedSize it + xDedSize Γ := rfl
 
-@[simp] theorem xDedSize_append (Γ Δ : XSystem S α ι) :
+@[simp] theorem xDedSize_append (Γ Δ : XSystem S α) :
     xDedSize (Γ ++ Δ) = xDedSize Γ + xDedSize Δ := by
   simp [xDedSize, List.sum_append]
 
 /-- **A second-order substitution leaves the constraints alone**, so it leaves the measure where it
 was: what a rule records in `σ` rewrites recipes, and a constraint carries none. -/
-@[simp] theorem xDedSize_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem xDedSize_substSo (ρ : Subst S α α) (Γ : XSystem S α) :
     xDedSize (xSubstSo ρ Γ) = xDedSize Γ := by
   induction Γ with
   | nil => rfl
@@ -61,57 +59,49 @@ end DedSize
 
 section Drop
 
-variable [Fintype ι] [Nonempty ι]
-
 /-- **`Coalesce` drops the measure**: one of the two constraints becomes a record of `σ`, and the
 second-order substitution the rule applies leaves the others' right-hand sides alone. -/
-theorem xDedSize_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ} (ρ : Subst S α α) :
+theorem xDedSize_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Term S α τ} (ρ : Subst S α α) :
     xDedSize (xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
       < xDedSize (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
-  have hpos : 0 < ∑ i : ι, (t i).size :=
-    Finset.sum_pos (fun i _ => Term.size_pos (t i)) Finset.univ_nonempty
-  have hone : XItem.dedSize (XItem.ded X₁ t : XItem S α ι) = ∑ i : ι, (t i).size := rfl
-  have htwo : XItem.dedSize (XItem.ded X₂ t : XItem S α ι) = ∑ i : ι, (t i).size := rfl
-  have hsol : XItem.dedSize (XItem.solSo X₂ (Term.var X₁) : XItem S α ι) = 0 := rfl
+  have hpos : 0 < t.size := Term.size_pos t
+  have hone : XItem.dedSize (XItem.ded X₁ t : XItem S α) = t.size := rfl
+  have htwo : XItem.dedSize (XItem.ded X₂ t : XItem S α) = t.size := rfl
+  have hsol : XItem.dedSize (XItem.solSo X₂ (Term.var X₁) : XItem S α) = 0 := rfl
   simp only [xDedSize_substSo, xDedSize_append, xDedSize_cons, hone, htwo, hsol]
   omega
 
 /-- **And so does `Imitate`**: the constraint is replaced by one per argument, and the head symbol
-it drops is paid at every index. -/
-theorem xDedSize_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+it drops is paid. -/
+theorem xDedSize_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} (ρ : Subst S α α) :
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (ρ : Subst S α α) :
     xDedSize (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
-      < xDedSize (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
-  have hargs : xDedSize (List.ofFn fun i => (XItem.ded (Xs i) (ts i) : XItem S α ι))
-      = ∑ i, ∑ j : ι, (ts i j).size := by
+      < xDedSize (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) := by
+  have hargs : xDedSize (List.ofFn fun i => (XItem.ded (Xs i) (ts i) : XItem S α))
+      = ∑ i, (ts i).size := by
     rw [xDedSize, List.map_ofFn]
     simp [XItem.dedSize, List.sum_ofFn]
-  have hhead : XItem.dedSize (XItem.ded X (fun j => Term.app f hf fun i => ts i j) :
-        XItem S α ι)
-      = Fintype.card ι + ∑ i, ∑ j : ι, (ts i j).size := by
-    rw [XItem.dedSize]
-    simp only [Term.size_app]
-    rw [Finset.sum_add_distrib, Finset.sum_comm]
-    simp [Finset.card_univ]
+  have hhead : XItem.dedSize (XItem.ded X (Term.app f hf ts) : XItem S α)
+      = 1 + ∑ i, (ts i).size := by
+    rw [XItem.dedSize, Term.size_app]
   have hsol : XItem.dedSize
-      (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) : XItem S α ι) = 0 := rfl
-  have hcard : 0 < Fintype.card ι := Fintype.card_pos
+      (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) : XItem S α) = 0 := rfl
   simp only [xDedSize_substSo, xDedSize_append, xDedSize_cons, hargs, hhead, hsol]
   omega
 
 /-- **And when its unifier moves nothing, `Project` drops the first measure instead**: the system is
 untouched and the constraint becomes a record of `σ`. -/
-theorem xDedSize_project_nil [DecidableEq (Sigma α)] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+theorem xDedSize_project_nil [DecidableEq (Sigma α)] {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt}
     {X : α τ} {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {μ : Subst S α α}
     (hsupp : ∀ p : Sigma α, μ p.1 p.2 = Term.var p.2) :
     xDedSize (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo ([] : List (Sigma α)) μ)
       < xDedSize (Γ₁ ++
-          XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+          XItem.ded X (Term.app f hf ts) :: Γ₂) := by
   have hμ : μ = Term.idSubst := by
     funext υ y
     exact hsupp ⟨υ, y⟩
@@ -119,13 +109,11 @@ theorem xDedSize_project_nil [DecidableEq (Sigma α)] {Γ₁ Γ₂ : XSystem S �
       = xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂) := by
     rw [hμ, xSubstFo]
     exact (List.map_congr_left fun it _ => XItem.substFo_id it).trans (List.map_id _)
-  have hrec : xRecordsFo ([] : List (Sigma α)) μ = ([] : XSystem S α ι) := rfl
-  have hpos : 0 < ∑ i : ι, (Term.app f hf fun k => ts k i).size :=
-    Finset.sum_pos (fun i _ => Term.size_pos _) Finset.univ_nonempty
-  have hone : XItem.dedSize
-      (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)
-      = ∑ i : ι, (Term.app f hf fun k => ts k i).size := rfl
-  have hsol : XItem.dedSize (XItem.solSo X M : XItem S α ι) = 0 := rfl
+  have hrec : xRecordsFo ([] : List (Sigma α)) μ = ([] : XSystem S α) := rfl
+  have hpos : 0 < (Term.app f hf ts).size := Term.size_pos _
+  have hone : XItem.dedSize (XItem.ded X (Term.app f hf ts) : XItem S α)
+      = (Term.app f hf ts).size := rfl
+  have hsol : XItem.dedSize (XItem.solSo X M : XItem S α) = 0 := rfl
   rw [hid, hrec, List.append_nil]
   simp only [xDedSize_substSo, xDedSize_append, xDedSize_cons, hone, hsol]
   omega
@@ -144,7 +132,7 @@ section Values
 variable [DecidableEq (Sigma α)]
 
 /-- A second-order substitution leaves the values alone. -/
-theorem xValVars_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+theorem xValVars_substSo (ρ : Subst S α α) (Γ : XSystem S α) :
     xValVars (xSubstSo ρ Γ) = xValVars Γ := by
   ext p
   simp only [xValVars, xSubstSo, Set.mem_iUnion, exists_prop]
@@ -159,33 +147,31 @@ theorem xValVars_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
 
 /-- The first-order variables the system's values mention and `σ` has not resolved: what `Project`
 consumes when its unifier moves something. -/
-def xUnsolvedFo (Γ : XSystem S α ι) : Set (Sigma α) := xValVars Γ \ xSolved Γ
+def xUnsolvedFo (Γ : XSystem S α) : Set (Sigma α) := xValVars Γ \ xSolved Γ
 
 /-- **`Project` consumes the variables its unifier moves.** They are variables the old values
 mention and `σ` had not resolved, the records resolve them, and the unifier's images avoid them — so
 they leave the unresolved set for good, and nothing new enters it. -/
-theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
     {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {μ : Subst S α α}
     {xs : List (Sigma α)}
-    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hrule : XRule (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) M t)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) :
+    (hxs : ∀ p ∈ xs, p ∈ t.varFinset ∪ (Term.app f hf ts).varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ t.varFinset ∪ (Term.app f hf ts).varFinset) :
     xUnsolvedFo (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo xs μ)
-      ⊆ xUnsolvedFo (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+      ⊆ xUnsolvedFo (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) := by
   classical
-  set Γ : XSystem S α ι :=
-    Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ with hΓ
-  set Δ : XSystem S α ι := xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂) with hΔdef
+  set Γ : XSystem S α :=
+    Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ with hΓ
+  set Δ : XSystem S α := xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂) with hΔdef
   -- the problem's variables are the system's own
-  have hprob : Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) ⊆ xValVars Γ := by
+  have hprob : ∀ {p}, p ∈ t.varFinset ∪ (Term.app f hf ts).varFinset → p ∈ xValVars Γ := by
     intro p hp
-    rcases hp with hp | hp
+    rcases Finset.mem_union.mp hp with hp | hp
     · exact Set.mem_biUnion hrule hp
     · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp
   have hΔsub : xValVars Δ ⊆ xValVars Γ := by
@@ -205,7 +191,7 @@ theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     · refine List.mem_map.mpr ⟨XItem.substFo μ (XItem.substSo (oneSubst X M) it), ?_, ?_⟩
       · exact List.mem_append_left _ (List.mem_map.mpr ⟨_,
           List.mem_map.mpr ⟨it, List.mem_append_left _ h, rfl⟩, rfl⟩)
-      · rw [show ∀ jt : XItem S α ι, XItem.solvedVar (XItem.substFo μ jt)
+      · rw [show ∀ jt : XItem S α, XItem.solvedVar (XItem.substFo μ jt)
             = XItem.solvedVar jt from fun jt => by cases jt <;> rfl, solvedVar_substSo]
         exact hs
     · rcases List.mem_cons.mp h with rfl | h
@@ -213,7 +199,7 @@ theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
       · refine List.mem_map.mpr ⟨XItem.substFo μ (XItem.substSo (oneSubst X M) it), ?_, ?_⟩
         · exact List.mem_append_left _ (List.mem_map.mpr ⟨_,
             List.mem_map.mpr ⟨it, List.mem_append_right _ (List.mem_cons_of_mem _ h), rfl⟩, rfl⟩)
-        · rw [show ∀ jt : XItem S α ι, XItem.solvedVar (XItem.substFo μ jt)
+        · rw [show ∀ jt : XItem S α, XItem.solvedVar (XItem.substFo μ jt)
               = XItem.solvedVar jt from fun jt => by cases jt <;> rfl, solvedVar_substSo]
           exact hs
   -- so the unresolved set shrinks, and it loses the support
@@ -228,43 +214,41 @@ end Values
 
 section Project
 
-variable [Finite ι] [DecidableEq (Sigma α)]
+variable [DecidableEq (Sigma α)]
 
-theorem xUnsolvedFo_finite (Γ : XSystem S α ι) : (xUnsolvedFo Γ).Finite :=
+theorem xUnsolvedFo_finite (Γ : XSystem S α) : (xUnsolvedFo Γ).Finite :=
   Set.Finite.subset (Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.valVars_finite it)
     fun _ hp => hp.1
 
 /-- **And strictly, when the unifier moves something**: the variable it moves was unresolved and is
 not any more. -/
-theorem xUnsolvedFo_project_lt {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem xUnsolvedFo_project_lt {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
     {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {μ : Subst S α α}
     {xs : List (Sigma α)}
-    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hrule : XRule (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) M t)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hxs : ∀ p ∈ xs, p ∈ t.varFinset ∪ (Term.app f hf ts).varFinset)
     (hxsfresh : ∀ p ∈ xs,
-      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ t.varFinset ∪ (Term.app f hf ts).varFinset)
     (hne : xs ≠ []) :
     (xUnsolvedFo (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo xs μ)).ncard
       < (xUnsolvedFo (Γ₁ ++
-          XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)).ncard := by
+          XItem.ded X (Term.app f hf ts) :: Γ₂)).ncard := by
   have hmono := xUnsolvedFo_project hrule hsupp hxs hμvars
-  have hprob : Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)
-        ⊆ xValVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+  have hprob : ∀ {p}, p ∈ t.varFinset ∪ (Term.app f hf ts).varFinset →
+      p ∈ xValVars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) := by
     intro p hp
-    rcases hp with hp | hp
+    rcases Finset.mem_union.mp hp with hp | hp
     · exact Set.mem_biUnion hrule hp
     · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp
   obtain ⟨p₀, hp₀⟩ := List.exists_mem_of_ne_nil xs hne
   have hp₀old : p₀ ∈ xUnsolvedFo (Γ₁ ++
-      XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+      XItem.ded X (Term.app f hf ts) :: Γ₂) :=
     ⟨hprob (hxs p₀ hp₀), fun hc => hxsfresh p₀ hp₀ (xSolved_subset_xIntro _ hc)⟩
   have hp₀new : p₀ ∉ xUnsolvedFo (xSubstFo μ
       (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) := fun hc =>
@@ -273,14 +257,14 @@ theorem xUnsolvedFo_project_lt {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
 
 /-- **The unresolved set only shrinks** when the values do not grow and the records only
 accumulate: what `Coalesce` and `Imitate` need of the component they do not spend. -/
-theorem xUnsolvedFo_ncard_le {Γ Δ : XSystem S α ι} (hval : xValVars Δ ⊆ xValVars Γ)
+theorem xUnsolvedFo_ncard_le {Γ Δ : XSystem S α} (hval : xValVars Δ ⊆ xValVars Γ)
     (hsol : xSolved Γ ⊆ xSolved Δ) : (xUnsolvedFo Δ).ncard ≤ (xUnsolvedFo Γ).ncard :=
   Set.ncard_le_ncard (fun _ hp => ⟨hval hp.1, fun hc => hp.2 (hsol hc)⟩) (xUnsolvedFo_finite Γ)
 
 /-- **`Coalesce` does not add an unresolved variable**: the term the two constraints shared is still
 asked for by the one that stays, and the other's variable becomes a record. -/
-theorem xUnsolvedFo_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ} (ρ : Subst S α α) :
+theorem xUnsolvedFo_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Term S α τ} (ρ : Subst S α α) :
     (xUnsolvedFo (xSubstSo ρ
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))).ncard
       ≤ (xUnsolvedFo (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))).ncard := by
@@ -316,13 +300,13 @@ theorem xUnsolvedFo_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} 
 
 /-- **Nor does `Imitate`**: the fresh constraints ask for the arguments of the term the old one
 asked for. -/
-theorem xUnsolvedFo_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem xUnsolvedFo_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} (ρ : Subst S α α) :
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (ρ : Subst S α α) :
     (xUnsolvedFo (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))).ncard
       ≤ (xUnsolvedFo (Γ₁ ++
-          XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)).ncard := by
+          XItem.ded X (Term.app f hf ts) :: Γ₂)).ncard := by
   refine xUnsolvedFo_ncard_le ?_ ?_
   · rw [xValVars_substSo]
     intro p hp
@@ -332,10 +316,8 @@ theorem xUnsolvedFo_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
       · exact Set.mem_biUnion (List.mem_append_left _ h) hp
       · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h
         refine Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) ?_
-        obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-        refine Set.mem_iUnion.mpr ⟨j, ?_⟩
-        rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
-        exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj⟩
+        rw [XItem.valVars, Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+        exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hp⟩
     · rcases List.mem_cons.mp h with rfl | h
       · exact absurd hp (by simp [XItem.valVars])
       · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _ h)) hp
@@ -365,44 +347,44 @@ what `Discard`'s saturation gives.
 section Rules
 
 /-- An environment rule of the frame. -/
-def XItem.isKnow : XItem S α ι → Bool
+def XItem.isKnow : XItem S α → Bool
   | .know _ _ => true
   | _ => false
 
 /-- The number of environment rules a system carries. -/
-def xKnowSize (Γ : XSystem S α ι) : ℕ := Γ.countP XItem.isKnow
+def xKnowSize (Γ : XSystem S α) : ℕ := Γ.countP XItem.isKnow
 
-@[simp] theorem xKnowSize_nil : xKnowSize ([] : XSystem S α ι) = 0 := rfl
+@[simp] theorem xKnowSize_nil : xKnowSize ([] : XSystem S α) = 0 := rfl
 
-theorem xKnowSize_cons (it : XItem S α ι) (Γ : XSystem S α ι) :
+theorem xKnowSize_cons (it : XItem S α) (Γ : XSystem S α) :
     xKnowSize (it :: Γ) = (if XItem.isKnow it then 1 else 0) + xKnowSize Γ := by
   rw [xKnowSize, List.countP_cons, xKnowSize]
   split <;> omega
 
-theorem xKnowSize_append (Γ Δ : XSystem S α ι) :
+theorem xKnowSize_append (Γ Δ : XSystem S α) :
     xKnowSize (Γ ++ Δ) = xKnowSize Γ + xKnowSize Δ := List.countP_append ..
 
-@[simp] theorem xKnowSize_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem xKnowSize_substSo (ρ : Subst S α α) (Γ : XSystem S α) :
     xKnowSize (xSubstSo ρ Γ) = xKnowSize Γ := by
   rw [xKnowSize, xKnowSize, xSubstSo, List.countP_map]
   refine List.countP_congr fun it _ => ?_
   cases it <;> rfl
 
-@[simp] theorem xKnowSize_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem xKnowSize_substFo (μ : Subst S α α) (Γ : XSystem S α) :
     xKnowSize (xSubstFo μ Γ) = xKnowSize Γ := by
   rw [xKnowSize, xKnowSize, xSubstFo, List.countP_map]
   refine List.countP_congr fun it _ => ?_
   cases it <;> rfl
 
 theorem xKnowSize_records (xs : List (Sigma α)) (μ : Subst S α α) :
-    xKnowSize (xRecordsFo (ι := ι) xs μ) = 0 := by
+    xKnowSize (xRecordsFo xs μ) = 0 := by
   refine List.countP_eq_zero.mpr fun it hit => ?_
   obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
   simp [XItem.isKnow]
 
 /-- **No pre-resolution rule touches the number of environment rules**: each replaces a constraint
 by records and constraints, and substitutes the recipes. -/
-theorem xKnowSize_of_xStep [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S α ι}
+theorem xKnowSize_of_xStep [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S α}
     (h : XStep Γ (some Δ)) : xKnowSize Δ = xKnowSize Γ := by
   cases h with
   | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
@@ -412,7 +394,7 @@ theorem xKnowSize_of_xStep [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S
   | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
     rw [xKnowSize_substSo, xKnowSize_append, xKnowSize_append, xKnowSize_cons, xKnowSize_append,
       xKnowSize_cons]
-    have hofFn : xKnowSize ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι) = 0 := by
+    have hofFn : xKnowSize ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α) = 0 := by
       refine List.countP_eq_zero.mpr fun it hit => ?_
       obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
       simp [XItem.isKnow]
@@ -425,8 +407,8 @@ theorem xKnowSize_of_xStep [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S
     simp [XItem.isKnow]
 
 /-- **And `Discard` drops it**: the rule it reads becomes an equation. -/
-theorem xKnowSize_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} :
+theorem xKnowSize_discard {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {M N : Term S α τ}
+    {t : Term S α τ} :
     xKnowSize (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
       < xKnowSize (Γ₁ ++ XItem.know M t :: Γ₂) := by
   rw [xKnowSize_append, xKnowSize_cons, xKnowSize_append, xKnowSize_cons]
@@ -449,19 +431,19 @@ section NoDiscard
 
 /-- **A step that does not drop the count is no `Discard` step.** -/
 theorem not_discardStep_of_xKnowSize_le [Kinds S] [DecidableEq (Sigma α)]
-    {Γ Δ : XSystem S α ι} (h : xKnowSize Γ ≤ xKnowSize Δ) : ¬ XDiscardStep Γ Δ := by
+    {Γ Δ : XSystem S α} (h : xKnowSize Γ ≤ xKnowSize Δ) : ¬ XDiscardStep Γ Δ := by
   intro hd
   cases hd with
   | mk hded hN hprec => exact absurd h (Nat.not_le.mpr xKnowSize_discard)
 
 /-- An item that is no environment rule does not count. -/
-theorem xKnowSize_cons_of_not_know {it : XItem S α ι} (h : XItem.isKnow it = false)
-    (Γ : XSystem S α ι) : xKnowSize (it :: Γ) = xKnowSize Γ := by
+theorem xKnowSize_cons_of_not_know {it : XItem S α} (h : XItem.isKnow it = false)
+    (Γ : XSystem S α) : xKnowSize (it :: Γ) = xKnowSize Γ := by
   rw [xKnowSize_cons, h]
   simp
 
 /-- **`Narrowing`'s replacement keeps every item's kind**, so it keeps the count. -/
-theorem xKnowSize_of_narrows {ρ : ElemRepl S α} {Γ Γ' : XSystem S α ι}
+theorem xKnowSize_of_narrows {ρ : ElemRepl S α} {Γ Γ' : XSystem S α}
     (h : List.Forall₂ (XItem.Narrows ρ) Γ Γ') : xKnowSize Γ' = xKnowSize Γ := by
   induction h with
   | nil => rfl
@@ -471,18 +453,18 @@ theorem xKnowSize_of_narrows {ρ : ElemRepl S α} {Γ Γ' : XSystem S α ι}
     cases hh <;> rfl
 
 /-- **`Relate` adds a constraint, an equation and a normalisation condition**, and no rule. -/
-theorem xKnowSize_le_relate {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
-    {t : Val S α ι τ} :
+theorem xKnowSize_le_relate {Γ : XSystem S α} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {t : Term S α τ} :
     xKnowSize Γ
       ≤ xKnowSize (Γ ++ [XItem.ded X t, XItem.eqn [] (Term.var X) M, XItem.norm t]) := by
   rw [xKnowSize_append]
   exact Nat.le_add_right ..
 
 /-- **`Constrain` retires the equality constraint and records its unifier**, and no rule. -/
-theorem xKnowSize_le_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {w₁ w₂ : Val S α ι τ}
+theorem xKnowSize_le_constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {w₁ w₂ : Term S α τ}
     {μ : Subst S α α} {zs : List (Sigma α)} :
     xKnowSize (Γ₁ ++ XItem.eq w₁ w₂ :: Γ₂)
-      ≤ xKnowSize (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo (ι := ι) zs μ) := by
+      ≤ xKnowSize (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo zs μ) := by
   rw [xKnowSize_append (Γ := xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁])), xKnowSize_records,
     xKnowSize_substFo, xKnowSize_append, xKnowSize_append, xKnowSize_append,
     xKnowSize_cons_of_not_know rfl]
@@ -490,17 +472,17 @@ theorem xKnowSize_le_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {w�
 
 /-- **`Narrowing` substitutes and appends**, which is what a rule that records a unifier and no
 environment rule does. -/
-theorem xKnowSize_le_append {Γ Γ' Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+theorem xKnowSize_le_append {Γ Γ' Δ : XSystem S α} {μ : Subst S α α} {xs : List (Sigma α)}
     (h : xKnowSize Γ' = xKnowSize Γ) :
-    xKnowSize Γ ≤ xKnowSize (xSubstFo μ (Γ' ++ Δ) ++ xRecordsFo (ι := ι) xs μ) := by
+    xKnowSize Γ ≤ xKnowSize (xSubstFo μ (Γ' ++ Δ) ++ xRecordsFo xs μ) := by
   rw [xKnowSize_append (Γ := xSubstFo μ (Γ' ++ Δ)), xKnowSize_records, xKnowSize_substFo,
     xKnowSize_append, h]
   omega
 
 /-- **And the two `Context` rules insert a block at a cut**, which can only add. -/
-theorem xKnowSize_le_insert {Γ₁ Γ₂ Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)} :
+theorem xKnowSize_le_insert {Γ₁ Γ₂ Δ : XSystem S α} {μ : Subst S α α} {xs : List (Sigma α)} :
     xKnowSize (Γ₁ ++ Γ₂)
-      ≤ xKnowSize (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) := by
+      ≤ xKnowSize (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) := by
   rw [xKnowSize_append (Γ := xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)), xKnowSize_records, xKnowSize_substFo,
     xKnowSize_append, xKnowSize_append, xKnowSize_append]
   omega
@@ -517,20 +499,20 @@ section StepNoDiscard
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
 /-- **A `Narrowing` step is no `Discard` step.** -/
-theorem not_discardStep_of_narrowStep {Γ Δ : XSystem S α ι} (h : XNarrowStep R Γ Δ) :
+theorem not_discardStep_of_narrowStep {Γ Δ : XSystem S α} (h : XNarrowStep R Γ Δ) :
     ¬ XDiscardStep Γ Δ := by
   cases h with
   | mk hR hl hrvars hunif hnar _ _ _ _ _ _ _ _ _ _ _ _ _ =>
     exact not_discardStep_of_xKnowSize_le (xKnowSize_le_append (xKnowSize_of_narrows hnar))
 
 /-- **Nor is a `Context-2` step.** -/
-theorem not_discardStep_of_context₂Step {Γ Δ : XSystem S α ι} (h : XContext₂Step R Γ Δ) :
+theorem not_discardStep_of_context₂Step {Γ Δ : XSystem S α} (h : XContext₂Step R Γ Δ) :
     ¬ XDiscardStep Γ Δ := by
   cases h
   exact not_discardStep_of_xKnowSize_le xKnowSize_le_insert
 
 /-- **Nor a `Context-1` step**, which publishes a rule rather than retiring one. -/
-theorem not_discardStep_of_context₁Step {Γ Δ : XSystem S α ι} (h : XContext₁Step R Γ Δ) :
+theorem not_discardStep_of_context₁Step {Γ Δ : XSystem S α} (h : XContext₁Step R Γ Δ) :
     ¬ XDiscardStep Γ Δ := by
   cases h
   exact not_discardStep_of_xKnowSize_le xKnowSize_le_insert
@@ -546,7 +528,7 @@ section Run
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- A run of the pre-resolution rules can be extended at its head. -/
-theorem XPreStar.head {Γ Δ Θ : XSystem S α ι} (hstep : XStep Γ (some Δ))
+theorem XPreStar.head {Γ Δ Θ : XSystem S α} (hstep : XStep Γ (some Δ))
     (h : XPreStar Δ Θ) : XPreStar Γ Θ := by
   induction h with
   | refl => exact (XPreStar.refl Γ).tail hstep
@@ -556,11 +538,11 @@ end Run
 
 section Measure
 
-variable [Fintype ι] [DecidableEq (Sigma α)]
+variable [DecidableEq (Sigma α)]
 
 /-- **The measure of §4.1.3**: the unresolved first-order variables, then the total size of the
 right-hand sides of the constraints, read lexicographically. -/
-noncomputable def preMeas (Γ : XSystem S α ι) : ℕ × ℕ :=
+noncomputable def preMeas (Γ : XSystem S α) : ℕ × ℕ :=
   ((xUnsolvedFo Γ).ncard, xDedSize Γ)
 
 theorem prodLex_of_le_of_lt {a b c d : ℕ} (h : a ≤ c) (h' : b < d) :
@@ -571,7 +553,7 @@ theorem prodLex_of_le_of_lt {a b c d : ℕ} (h : a ≤ c) (h' : b < d) :
 
 /-- **So the pre-resolution rules terminate**: the thesis' three lines, read as well-foundedness. -/
 theorem wellFounded_preMeas :
-    WellFounded fun Γ Δ : XSystem S α ι =>
+    WellFounded fun Γ Δ : XSystem S α =>
       Prod.Lex (· < ·) (· < ·) (preMeas Γ) (preMeas Δ) :=
   InvImage.wf preMeas (WellFounded.prod_lex wellFounded_lt wellFounded_lt)
 
@@ -579,11 +561,11 @@ end Measure
 
 section Saturate
 
-variable [Kinds S] [Fintype ι] [Nonempty ι] [DecidableEq (Sigma α)]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **Every pre-resolution rule spends the measure**: `Coalesce` and `Imitate` on its second
 component, `Project` on the first when its unifier moves something and on the second otherwise. -/
-theorem preMeas_lt_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) :
+theorem preMeas_lt_of_xStep {Γ Δ : XSystem S α} (h : XStep Γ (some Δ)) :
     Prod.Lex (· < ·) (· < ·) (preMeas Δ) (preMeas Γ) := by
   cases h with
   | coalesce hne => exact prodLex_of_le_of_lt (xUnsolvedFo_coalesce _) (xDedSize_coalesce _)
@@ -603,17 +585,16 @@ end Saturate
 
 section Pre
 
-variable [Kinds S] [Finite ι] [Nonempty ι] [DecidableEq (Sigma α)]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **And a run of them reaches a system no further step applies to.** -/
-theorem exists_preSaturated (Γ : XSystem S α ι) :
-    ∃ Λ : XSystem S α ι, XPreStar Γ Λ ∧ ∀ Θ : XSystem S α ι, ¬ XStep Λ (some Θ) := by
-  have := Fintype.ofFinite ι
+theorem exists_preSaturated (Γ : XSystem S α) :
+    ∃ Λ : XSystem S α, XPreStar Γ Λ ∧ ∀ Θ : XSystem S α, ¬ XStep Λ (some Θ) := by
   refine wellFounded_preMeas.induction
-    (C := fun Δ => ∃ Λ : XSystem S α ι, XPreStar Δ Λ ∧
-      ∀ Θ : XSystem S α ι, ¬ XStep Λ (some Θ)) Γ ?_
+    (C := fun Δ => ∃ Λ : XSystem S α, XPreStar Δ Λ ∧
+      ∀ Θ : XSystem S α, ¬ XStep Λ (some Θ)) Γ ?_
   intro Δ ih
-  by_cases hstep : ∃ Θ : XSystem S α ι, XStep Δ (some Θ)
+  by_cases hstep : ∃ Θ : XSystem S α, XStep Δ (some Θ)
   · obtain ⟨Θ, hΘ⟩ := hstep
     obtain ⟨Λ, hrun, hsat⟩ := ih Θ (preMeas_lt_of_xStep hΘ)
     exact ⟨Λ, XPreStar.head hΘ hrun, hsat⟩
@@ -628,11 +609,9 @@ section Prio
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-variable [Fintype ι] [Nonempty ι]
-
 /-- **The measure of §4.1.3, with `Discard`'s own line in front**: the number of environment rules,
 then the pair of §4.1.3. `Discard` drops the first and the pre-resolution rules leave it alone. -/
-noncomputable def prioMeas (Γ : XSystem S α ι) : ℕ × ℕ × ℕ :=
+noncomputable def prioMeas (Γ : XSystem S α) : ℕ × ℕ × ℕ :=
   (xKnowSize Γ, preMeas Γ)
 
 theorem prodLex_of_le_of_lex {a c : ℕ} {b d : ℕ × ℕ} (h : a ≤ c)
@@ -643,7 +622,7 @@ theorem prodLex_of_le_of_lex {a c : ℕ} {b d : ℕ × ℕ} (h : a ≤ c)
   · exact Prod.Lex.right _ h'
 
 /-- **Every priority rule spends it.** -/
-theorem prioMeas_lt_of_xPrioStep {Γ Δ : XSystem S α ι} (h : XPrioStep Γ Δ) :
+theorem prioMeas_lt_of_xPrioStep {Γ Δ : XSystem S α} (h : XPrioStep Γ Δ) :
     Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)) (prioMeas Δ) (prioMeas Γ) := by
   cases h with
   | pre hstep =>
@@ -654,11 +633,11 @@ end Prio
 
 section PrioWF
 
-variable [Fintype ι] [DecidableEq (Sigma α)]
+variable [DecidableEq (Sigma α)]
 
 /-- **So the priority rules terminate**, `Discard` included. -/
 theorem wellFounded_prioMeas :
-    WellFounded fun Γ Δ : XSystem S α ι =>
+    WellFounded fun Γ Δ : XSystem S α =>
       Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)) (prioMeas Γ) (prioMeas Δ) :=
   InvImage.wf prioMeas
     (WellFounded.prod_lex wellFounded_lt (WellFounded.prod_lex wellFounded_lt wellFounded_lt))

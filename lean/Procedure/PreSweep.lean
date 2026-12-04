@@ -37,7 +37,7 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## Pending-set invariant and re-opening -/
 
@@ -46,10 +46,10 @@ section Invariant
 variable [DecidableEq (Sigma α)]
 
 /-- The second-order variables of deduction constraints in `Γ`, as a finite set. -/
-def xDedVars (Γ : XSystem S α ι) : Finset (Sigma α) :=
+def xDedVars (Γ : XSystem S α) : Finset (Sigma α) :=
   (Γ.filterMap XItem.dedVar).toFinset
 
-@[simp] theorem mem_xDedVars {Γ : XSystem S α ι} {p : Sigma α} :
+@[simp] theorem mem_xDedVars {Γ : XSystem S α} {p : Sigma α} :
     p ∈ xDedVars Γ ↔ p ∈ xDed Γ := by
   simp only [xDedVars, xDed, List.mem_toFinset, List.mem_filterMap, List.mem_map,
     Set.mem_ofPred_eq]
@@ -57,25 +57,25 @@ def xDedVars (Γ : XSystem S α ι) : Finset (Sigma α) :=
 /-- **The pending-set invariant**: every constraint outside `P` has a variable right-hand side, and
 any two constraints outside `P` at distinct positions cover disjoint variables. When no constraint
 of `Γ` lies in `P`, this coincides with `XPreResolved Γ`. -/
-structure XPendInv (Γ : XSystem S α ι) (P : Finset (Sigma α)) : Prop where
+structure XPendInv (Γ : XSystem S α) (P : Finset (Sigma α)) : Prop where
   /-- Every non-pending constraint has a variable right-hand side. -/
-  varRhs : ∀ {τ : S.Srt} (X : α τ) (t : Val S α ι τ),
+  varRhs : ∀ {τ : S.Srt} (X : α τ) (t : Term S α τ),
     XItem.ded X t ∈ Γ → (⟨τ, X⟩ : Sigma α) ∉ P → XItem.VarRhs (XItem.ded X t)
   /-- Distinct non-pending constraints cover disjoint variables. -/
-  disj : ∀ {τ₁ τ₂ : S.Srt} (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (X₁ : α τ₁) (t₁ : Val S α ι τ₁)
-    (X₂ : α τ₂) (t₂ : Val S α ι τ₂),
+  disj : ∀ {τ₁ τ₂ : S.Srt} (Γ₁ Γ₂ Γ₃ : XSystem S α) (X₁ : α τ₁) (t₁ : Term S α τ₁)
+    (X₂ : α τ₂) (t₂ : Term S α τ₂),
     Γ = Γ₁ ++ XItem.ded X₁ t₁ :: (Γ₂ ++ XItem.ded X₂ t₂ :: Γ₃) →
     (⟨τ₁, X₁⟩ : Sigma α) ∉ P → (⟨τ₂, X₂⟩ : Sigma α) ∉ P →
     Disjoint (XItem.covered (XItem.ded X₁ t₁)) (XItem.covered (XItem.ded X₂ t₂))
 
 /-- Every pre-resolved system satisfies `XPendInv` for any pending set (in particular `∅`). -/
-theorem xPendInv_of_preResolved {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
+theorem xPendInv_of_preResolved {Γ : XSystem S α} (hpre : XPreResolved Γ)
     (P : Finset (Sigma α)) : XPendInv Γ P where
   varRhs _ _ hit _ := hpre.varRhs _ hit
   disj Γ₁ Γ₂ Γ₃ _ _ _ _ hdec _ _ := hpre.disj Γ₁ Γ₂ Γ₃ _ _ hdec
 
 /-- Marking all constraints of `Γ` pending trivially satisfies `XPendInv`. -/
-theorem xPendInv_all (Γ : XSystem S α ι) : XPendInv Γ (xDedVars Γ) where
+theorem xPendInv_all (Γ : XSystem S α) : XPendInv Γ (xDedVars Γ) where
   varRhs X _ hit hnot :=
     absurd (mem_xDedVars.mpr (mem_xDed_of_mem hit)) hnot
   disj _ _ _ X₁ t₁ _ _ hdec hnot _ := by
@@ -84,7 +84,7 @@ theorem xPendInv_all (Γ : XSystem S α ι) : XPendInv Γ (xDedVars Γ) where
     exact absurd (mem_xDedVars.mpr (mem_xDed_of_mem hit)) hnot
 
 /-- **When no constraint is pending, `XPendInv` is pre-resolvedness.** -/
-theorem xPreResolved_of_xPendInv {Γ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem xPreResolved_of_xPendInv {Γ : XSystem S α} {P : Finset (Sigma α)}
     (hinv : XPendInv Γ P)
     (hnone : ∀ it ∈ Γ, ∀ p : Sigma α, XItem.dedVar it = some p → p ∉ P) :
     XPreResolved Γ where
@@ -109,8 +109,8 @@ theorem xPreResolved_of_xPendInv {Γ : XSystem S α ι} {P : Finset (Sigma α)}
 
 /-- **Sound re-opening across a step `Γ ⟹ Δ`**: every constraint of `Δ` not in `P'` was already
 present unchanged in `Γ` and already outside `P`. -/
-def XPendNext (Γ Δ : XSystem S α ι) (P P' : Finset (Sigma α)) : Prop :=
-  ∀ {τ : S.Srt} (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →
+def XPendNext (Γ Δ : XSystem S α) (P P' : Finset (Sigma α)) : Prop :=
+  ∀ {τ : S.Srt} (X : α τ) (t : Term S α τ), XItem.ded X t ∈ Δ →
     (⟨τ, X⟩ : Sigma α) ∉ P' → XItem.ded X t ∈ Γ ∧ (⟨τ, X⟩ : Sigma α) ∉ P
 
 /-- Two distinct items in a list occur in one of the two orders. -/
@@ -134,8 +134,8 @@ private theorem exists_split_two_of_ne {α' : Type*} {L : List α'} {a b : α'}
         · exact Or.inr ⟨x :: L₁, L₂, L₃, rfl⟩
 
 /-- Distinct positions in a well-formed system carry distinct constraint variables. -/
-theorem ded_ne_of_split [Kinds S] {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ₁ τ₂ : S.Srt}
-    {X₁ : α τ₁} {t₁ : Val S α ι τ₁} {X₂ : α τ₂} {t₂ : Val S α ι τ₂}
+theorem ded_ne_of_split [Kinds S] {Γ Γ₁ Γ₂ Γ₃ : XSystem S α} {τ₁ τ₂ : S.Srt}
+    {X₁ : α τ₁} {t₁ : Term S α τ₁} {X₂ : α τ₂} {t₂ : Term S α τ₂}
     (hwf : XSysWF Γ) (hdec : Γ = Γ₁ ++ XItem.ded X₁ t₁ :: (Γ₂ ++ XItem.ded X₂ t₂ :: Γ₃)) :
     (⟨τ₁, X₁⟩ : Sigma α) ≠ ⟨τ₂, X₂⟩ := by
   intro heq
@@ -146,7 +146,7 @@ theorem ded_ne_of_split [Kinds S] {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ�
 
 /-- **Universal preservation of `XPendInv`**: any sound re-opening `XPendNext Γ Δ P P'` preserves
 the invariant whenever `Δ` is well formed — one theorem for all ten rules. -/
-theorem XPendInv.of_next [Kinds S] {Γ Δ : XSystem S α ι} {P P' : Finset (Sigma α)}
+theorem XPendInv.of_next [Kinds S] {Γ Δ : XSystem S α} {P P' : Finset (Sigma α)}
     (hinv : XPendInv Γ P) (hwf : XSysWF Δ) (hnext : XPendNext Γ Δ P P') : XPendInv Δ P' where
   varRhs X t hit hnot :=
     let ⟨hitΓ, hnotP⟩ := hnext X t hit hnot
@@ -161,7 +161,7 @@ theorem XPendInv.of_next [Kinds S] {Γ Δ : XSystem S α ι} {P P' : Finset (Sig
     obtain ⟨h1Γ, h1P⟩ := hnext X₁ t₁ hit₁ hnot₁
     obtain ⟨h2Γ, h2P⟩ := hnext X₂ t₂ hit₂ hnot₂
     have hneV : (⟨_, X₁⟩ : Sigma α) ≠ ⟨_, X₂⟩ := ded_ne_of_split hwf hdec
-    have hne : (XItem.ded X₁ t₁ : XItem S α ι) ≠ XItem.ded X₂ t₂ := by
+    have hne : (XItem.ded X₁ t₁ : XItem S α) ≠ XItem.ded X₂ t₂ := by
       intro hc
       exact hneV (by rw [← Option.some.injEq]; exact congrArg XItem.dedVar hc)
     rcases exists_split_two_of_ne h1Γ h2Γ hne with ⟨A, B, C, hΓ⟩ | ⟨A, B, C, hΓ⟩
@@ -170,26 +170,26 @@ theorem XPendInv.of_next [Kinds S] {Γ Δ : XSystem S α ι} {P P' : Finset (Sig
 
 /-- **Syntactic re-opening for any first-order substitution**: constraints of `Γ` whose value
 mentions a variable in `xs` are re-opened, and every other constraint is unchanged. -/
-def xReopenFo (Γ : XSystem S α ι) (xs : Finset (Sigma α)) [Fintype ι] : Finset (Sigma α) :=
+def xReopenFo (Γ : XSystem S α) (xs : Finset (Sigma α)) : Finset (Sigma α) :=
   (Γ.filterMap fun
-    | .ded X t => if (Val.varsFinset t ∩ xs).Nonempty then some ⟨_, X⟩ else none
+    | .ded X t => if (t.varFinset ∩ xs).Nonempty then some ⟨_, X⟩ else none
     | _ => none).toFinset
 
-theorem mem_xReopenFo [Fintype ι] {Γ : XSystem S α ι} {xs : Finset (Sigma α)}
-    {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (hit : XItem.ded X t ∈ Γ)
-    {p : Sigma α} (hp : p ∈ Val.vars t) (hpx : p ∈ xs) :
+theorem mem_xReopenFo {Γ : XSystem S α} {xs : Finset (Sigma α)}
+    {τ : S.Srt} {X : α τ} {t : Term S α τ} (hit : XItem.ded X t ∈ Γ)
+    {p : Sigma α} (hp : p ∈ ↑t.varFinset) (hpx : p ∈ xs) :
     (⟨τ, X⟩ : Sigma α) ∈ xReopenFo Γ xs := by
   rw [xReopenFo, List.mem_toFinset, List.mem_filterMap]
   refine ⟨XItem.ded X t, hit, ?_⟩
-  have hne : (Val.varsFinset t ∩ xs).Nonempty :=
-    ⟨p, Finset.mem_inter.mpr ⟨Val.mem_varsFinset hp, hpx⟩⟩
+  have hne : (t.varFinset ∩ xs).Nonempty :=
+    ⟨p, Finset.mem_inter.mpr ⟨Finset.mem_coe.mp hp, hpx⟩⟩
   simp [hne]
 
 /-- Applying a first-order substitution `μ` supported in `xs` satisfies `XPendNext` when
 `xReopenFo Γ xs` is added to `P`. -/
-theorem xPendNext_substFo [Fintype ι] {Γ recs : XSystem S α ι} {μ : Subst S α α}
+theorem xPendNext_substFo {Γ recs : XSystem S α} {μ : Subst S α α}
     {xs P : Finset (Sigma α)} (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hrecs : ∀ {τ : S.Srt} (X : α τ) (t : Val S α ι τ), XItem.ded X t ∉ recs) :
+    (hrecs : ∀ {τ : S.Srt} (X : α τ) (t : Term S α τ), XItem.ded X t ∉ recs) :
     XPendNext Γ (xSubstFo μ Γ ++ recs) P (P ∪ xReopenFo Γ xs) := by
   intro τ X t hit hnot
   rw [Finset.mem_union, not_or] at hnot
@@ -201,11 +201,9 @@ theorem xPendNext_substFo [Fintype ι] {Γ recs : XSystem S α ι} {μ : Subst S
       obtain ⟨rfl, hYX, hut⟩ := heq
       cases eq_of_heq hYX
       cases eq_of_heq hut
-      have hfix : Val.isubst (diag μ) u = u := by
-        funext i
+      have hfix : u.subst μ = u := by
         refine Term.subst_eq_self_of_eq_var fun q hq => ?_
-        refine hsupp q fun hqx => hnot.2 (mem_xReopenFo hitΓ ?_ hqx)
-        exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩
+        exact hsupp q fun hqx => hnot.2 (mem_xReopenFo hitΓ (Finset.mem_coe.mpr hq) hqx)
       rw [hfix]
       exact ⟨hitΓ, hnot.1⟩
     | _ => simp [XItem.substFo] at heq
@@ -221,8 +219,8 @@ variable [DecidableEq (Sigma α)]
 
 /-- **Locate the leftmost pending constraint in `Γ`**: the first `XItem.ded X t` whose variable
 belongs to `P`, splitting `Γ` at that position. -/
-def findPending : XSystem S α ι → Finset (Sigma α) →
-    Option (XSystem S α ι × XItem S α ι × XSystem S α ι)
+def findPending : XSystem S α → Finset (Sigma α) →
+    Option (XSystem S α × XItem S α × XSystem S α)
   | [], _ => none
   | it :: rest, P =>
     match XItem.dedVar it with
@@ -233,10 +231,10 @@ def findPending : XSystem S α ι → Finset (Sigma α) →
 
 /-- Specification of `findPending = some`: exact decomposition, pending deduction item, and no
 pending deduction item in the prefix. -/
-theorem findPending_eq_some : ∀ {Γ Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem findPending_eq_some : ∀ {Γ Γ₁ Γ₂ : XSystem S α} {it : XItem S α}
     {P : Finset (Sigma α)}, findPending Γ P = some (Γ₁, it, Γ₂) →
     Γ = Γ₁ ++ it :: Γ₂ ∧
-      (∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
+      (∃ (τ : S.Srt) (X : α τ) (t : Term S α τ),
         it = XItem.ded X t ∧ (⟨τ, X⟩ : Sigma α) ∈ P) ∧
       ∀ jt ∈ Γ₁, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ P
   | [], _, _, _, _, h => by simp [findPending] at h
@@ -273,7 +271,7 @@ theorem findPending_eq_some : ∀ {Γ Γ₁ Γ₂ : XSystem S α ι} {it : XItem
         · exact hpre jt hjt' p hp
 
 /-- Specification of `findPending = none`: no constraint in `Γ` belongs to `P`. -/
-theorem findPending_eq_none : ∀ {Γ : XSystem S α ι} {P : Finset (Sigma α)},
+theorem findPending_eq_none : ∀ {Γ : XSystem S α} {P : Finset (Sigma α)},
     findPending Γ P = none ↔ ∀ it ∈ Γ, ∀ p : Sigma α, XItem.dedVar it = some p → p ∉ P
   | [], _ => by simp [findPending]
   | x :: rest, P => by
@@ -302,7 +300,7 @@ theorem findPending_eq_none : ∀ {Γ : XSystem S α ι} {P : Finset (Sigma α)}
           exact h it (List.mem_cons_of_mem _ hit) p hp
 
 /-- **When `findPending Γ P = none`, the invariant makes `Γ` pre-resolved.** -/
-theorem xPreResolved_of_findPending_none {Γ : XSystem S α ι} {P : Finset (Sigma α)}
+theorem xPreResolved_of_findPending_none {Γ : XSystem S α} {P : Finset (Sigma α)}
     (hinv : XPendInv Γ P) (hnone : findPending Γ P = none) : XPreResolved Γ :=
   xPreResolved_of_xPendInv hinv (findPending_eq_none.mp hnone)
 
@@ -314,27 +312,27 @@ section PartnerDef
 
 /-- A constraint `X' ▷? t` in `Γ₁` is the **leftmost partner** of `X ▷? t` when `X' ≠ X` and no
 earlier constraint in `Γ₁` carries `t` with a variable different from `X`. -/
-def IsLeftPartner (Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ)
-    (A B : XSystem S α ι) (X' : α τ) : Prop :=
+def IsLeftPartner (Γ₁ : XSystem S α) {τ : S.Srt} (X : α τ) (t : Term S α τ)
+    (A B : XSystem S α) (X' : α τ) : Prop :=
   Γ₁ = A ++ XItem.ded X' t :: B ∧ (⟨τ, X'⟩ : Sigma α) ≠ ⟨τ, X⟩ ∧
     ∀ (Y : α τ), XItem.ded Y t ∈ A → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩
 
 /-- A constraint `X' ▷? t` in `Γ₂` is the **leftmost right partner** of `X ▷? t` when no partner
 stands in `Γ₁`, `X' ≠ X`, and no earlier constraint in `Γ₂` carries `t` with a variable different
 from `X`. -/
-def IsRightPartner (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ)
-    (B C : XSystem S α ι) (X' : α τ) : Prop :=
+def IsRightPartner (Γ₁ Γ₂ : XSystem S α) {τ : S.Srt} (X : α τ) (t : Term S α τ)
+    (B C : XSystem S α) (X' : α τ) : Prop :=
   Γ₂ = B ++ XItem.ded X' t :: C ∧ (⟨τ, X'⟩ : Sigma α) ≠ ⟨τ, X⟩ ∧
     (∀ (Y : α τ), XItem.ded Y t ∈ Γ₁ → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩) ∧
     (∀ (Y : α τ), XItem.ded Y t ∈ B → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩)
 
 /-- No other constraint in `Γ₁` or `Γ₂` asks for the same value `t`. -/
-def NoPartner (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ) : Prop :=
+def NoPartner (Γ₁ Γ₂ : XSystem S α) {τ : S.Srt} (X : α τ) (t : Term S α τ) : Prop :=
   (∀ (Y : α τ), XItem.ded Y t ∈ Γ₁ → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩) ∧
     (∀ (Y : α τ), XItem.ded Y t ∈ Γ₂ → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩)
 
-private theorem exists_leftmost_in_list {L : XSystem S α ι} {τ : S.Srt} (X : α τ)
-    (t : Val S α ι τ) :
+private theorem exists_leftmost_in_list {L : XSystem S α} {τ : S.Srt} (X : α τ)
+    (t : Term S α τ) :
     (∃ A B X', L = A ++ XItem.ded X' t :: B ∧ (⟨τ, X'⟩ : Sigma α) ≠ ⟨τ, X⟩ ∧
       ∀ Y : α τ, XItem.ded Y t ∈ A → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩) ∨
       (∀ Y : α τ, XItem.ded Y t ∈ L → (⟨τ, Y⟩ : Sigma α) = ⟨τ, X⟩) := by
@@ -357,7 +355,7 @@ private theorem exists_leftmost_in_list {L : XSystem S α ι} {τ : S.Srt} (X : 
 
 /-- **Trichotomy for a constraint in hand**: either it has a leftmost partner to its left, or none
 to its left and a leftmost partner to its right, or no partner anywhere in the system. -/
-theorem partner_trichotomy (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (X : α τ) (t : Val S α ι τ) :
+theorem partner_trichotomy (Γ₁ Γ₂ : XSystem S α) {τ : S.Srt} (X : α τ) (t : Term S α τ) :
     (∃ A B X', IsLeftPartner Γ₁ X t A B X') ∨
       (∃ B C X', IsRightPartner Γ₁ Γ₂ X t B C X') ∨
       NoPartner Γ₁ Γ₂ X t := by
@@ -374,19 +372,19 @@ section Partner
 variable [DecidableEq (Sigma α)]
 
 /-- **Dropping a variable constraint with no partner preserves `XPendInv`.** -/
-theorem XPendInv.erase_of_noPartner [Kinds S] [Nonempty ι] {Γ Γ₁ Γ₂ : XSystem S α ι}
+theorem XPendInv.erase_of_noPartner [Kinds S] {Γ Γ₁ Γ₂ : XSystem S α}
     {P : Finset (Sigma α)} {τ : S.Srt} {X x : α τ}
-    (hdec : Γ = Γ₁ ++ XItem.ded X (fun _ => Term.var x) :: Γ₂)
+    (hdec : Γ = Γ₁ ++ XItem.ded X (Term.var x) :: Γ₂)
     (hinv : XPendInv Γ P) (hwf : XSysWF Γ)
-    (hno : NoPartner Γ₁ Γ₂ X (fun _ => Term.var x)) :
+    (hno : NoPartner Γ₁ Γ₂ X (Term.var x)) :
     XPendInv Γ (P.erase ⟨τ, X⟩) where
   varRhs Y u hit hnot := by
     rw [Finset.mem_erase, not_and_or] at hnot
     rcases hnot with hEq | hnotP
     · rw [Classical.not_not] at hEq
-      have hXmem : XItem.ded X (fun _ => Term.var x) ∈ Γ := by
+      have hXmem : XItem.ded X (Term.var x) ∈ Γ := by
         rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..)
-      have hsame : (XItem.ded Y u : XItem S α ι) = XItem.ded X (fun _ => Term.var x) := by
+      have hsame : (XItem.ded Y u : XItem S α) = XItem.ded X (Term.var x) := by
         by_contra hne
         rcases exists_split_two_of_ne hit hXmem hne with ⟨A, B, C, hΓ⟩ | ⟨A, B, C, hΓ⟩
         · exact ded_ne_of_split hwf hΓ hEq
@@ -397,10 +395,10 @@ theorem XPendInv.erase_of_noPartner [Kinds S] [Nonempty ι] {Γ Γ₁ Γ₂ : XS
   disj A B C X₁ t₁ X₂ t₂ hsplit hnot₁ hnot₂ := by
     have hne : (⟨_, X₁⟩ : Sigma α) ≠ ⟨_, X₂⟩ := ded_ne_of_split hwf hsplit
     rw [Finset.mem_erase, not_and_or] at hnot₁ hnot₂
-    have hitOf (υ : S.Srt) (Y : α υ) (u : Val S α ι υ) (hmem : XItem.ded Y u ∈ Γ)
+    have hitOf (υ : S.Srt) (Y : α υ) (u : Term S α υ) (hmem : XItem.ded Y u ∈ Γ)
         (hEq : (⟨υ, Y⟩ : Sigma α) = ⟨τ, X⟩) :
-        (XItem.ded Y u : XItem S α ι) = XItem.ded X (fun _ => Term.var x) := by
-      have hXmem : XItem.ded X (fun _ => Term.var x) ∈ Γ := by
+        (XItem.ded Y u : XItem S α) = XItem.ded X (Term.var x) := by
+      have hXmem : XItem.ded X (Term.var x) ∈ Γ := by
         rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..)
       by_contra hneq
       rcases exists_split_two_of_ne hmem hXmem hneq with ⟨D, E, F, hΓ⟩ | ⟨D, E, F, hΓ⟩
@@ -412,18 +410,16 @@ theorem XPendInv.erase_of_noPartner [Kinds S] [Nonempty ι] {Γ Γ₁ Γ₂ : XS
       rw [hsplit]
       exact List.mem_append_right _
         (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
-    have hdisjWithX (υ : S.Srt) (Y : α υ) (u : Val S α ι υ) (hmem : XItem.ded Y u ∈ Γ)
+    have hdisjWithX (υ : S.Srt) (Y : α υ) (u : Term S α υ) (hmem : XItem.ded Y u ∈ Γ)
         (hnotY : (⟨υ, Y⟩ : Sigma α) ∉ P) (hneY : (⟨υ, Y⟩ : Sigma α) ≠ ⟨τ, X⟩) :
-        Disjoint (XItem.covered (XItem.ded X (fun _ : ι => Term.var x)))
+        Disjoint (XItem.covered (XItem.ded X (Term.var x)))
           (XItem.covered (XItem.ded Y u)) := by
       obtain ⟨y, rfl⟩ := hinv.varRhs Y u hmem hnotY
       rw [Set.disjoint_left]
       intro p hpX hpY
-      obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hpX
-      obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hpY
-      simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hpi hpj
-      subst hpi
-      obtain ⟨rfl, hxy⟩ := Sigma.mk.injEq .. ▸ hpj
+      simp only [XItem.covered, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hpX hpY
+      subst hpX
+      obtain ⟨rfl, hxy⟩ := Sigma.mk.injEq .. ▸ hpY
       cases eq_of_heq hxy
       rw [hdec, List.mem_append, List.mem_cons] at hmem
       rcases hmem with hL | hEq | hR
@@ -461,44 +457,44 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 satisfies `XPendNext` on every `XStep`, a run predicate `Run Γ P Λ`, and position-scoped coverings
 for the leftmost pending constraint's three cases. -/
 structure PreSweepSpec
-    (lvv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop)
-    (Cov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop)
-    (nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α))
-    (Run : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop) : Prop where
+    (lvv : Subst S α α)
+    (QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop)
+    (Cov : XSystem S α → Finset (Sigma α) → XSystem S α → Prop)
+    (nextP : XSystem S α → XSystem S α → Finset (Sigma α) → Finset (Sigma α))
+    (Run : XSystem S α → Finset (Sigma α) → XSystem S α → Prop) : Prop where
   /-- The unifier for any equation `lvv` solves (used by `Project`, `Constrain`, and `Narrowing`).
   -/
-  unifier : ∀ {υ : S.Srt} {t t₀ : Val S α ι υ}, Val.isubst lvv t = Val.isubst lvv t₀ →
+  unifier : ∀ {υ : S.Srt} {t t₀ : Term S α υ}, t.subst lvv = t₀.subst lvv →
     ∃ (μ : Subst S α α) (xs : List (Sigma α)), QP t t₀ μ xs ∧
-      Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
+      t.subst μ = t₀.subst μ ∧
       (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
-      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑t₀.varFinset) ∧ xs.Nodup ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
-      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
-      compFo μ lvv = lvv ∧ ∀ i : ι, Mgu μ [(⟨υ, t i, t₀ i⟩ : Rule S α)]
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑t.varFinset ∪ ↑t₀.varFinset) ∧
+      compFo μ lvv = lvv ∧ Mgu μ [(⟨υ, t, t₀⟩ : Rule S α)]
   /-- `nextP` is a sound re-opening for every pre-resolution step. -/
-  next : ∀ {Γ Δ : XSystem S α ι} (P : Finset (Sigma α)),
+  next : ∀ {Γ Δ : XSystem S α} (P : Finset (Sigma α)),
     XStep Γ (some Δ) → XPendNext Γ Δ P (nextP Γ Δ P)
   /-- Base case: no pending constraint remains and the system is pre-resolved. -/
-  done : ∀ (Γ : XSystem S α ι) (P : Finset (Sigma α)),
+  done : ∀ (Γ : XSystem S α) (P : Finset (Sigma α)),
     findPending Γ P = none → XPreResolved Γ → Run Γ P Γ
   /-- Drop case: the leftmost pending constraint is a variable with no partner. -/
-  drop : ∀ {Γ Γ₁ Γ₂ Λ : XSystem S α ι} {τ : S.Srt} {X x : α τ} {P : Finset (Sigma α)},
-    findPending Γ P = some (Γ₁, XItem.ded X (fun _ => Term.var x), Γ₂) →
-    NoPartner Γ₁ Γ₂ X (fun _ => Term.var x) →
+  drop : ∀ {Γ Γ₁ Γ₂ Λ : XSystem S α} {τ : S.Srt} {X x : α τ} {P : Finset (Sigma α)},
+    findPending Γ P = some (Γ₁, XItem.ded X (Term.var x), Γ₂) →
+    NoPartner Γ₁ Γ₂ X (Term.var x) →
     Run Γ (P.erase ⟨τ, X⟩) Λ → Run Γ P Λ
   /-- Rule step case: a covered pre-resolution step advances `(Γ, P)` to `(Δ, nextP Γ Δ P)`. -/
-  head : ∀ {Γ Δ Λ : XSystem S α ι} {P : Finset (Sigma α)},
+  head : ∀ {Γ Δ Λ : XSystem S α} {P : Finset (Sigma α)},
     XStep Γ (some Δ) → Cov Γ P Δ → Run Δ (nextP Γ Δ P) Λ → Run Γ P Λ
   /-- Covering for a leftmost left-partner `Coalesce`. -/
-  coalLeft : ∀ {Γ Γ₁ Γ₂ A B : XSystem S α ι} {τ : S.Srt} {X X' : α τ} {t : Val S α ι τ}
+  coalLeft : ∀ {Γ Γ₁ Γ₂ A B : XSystem S α} {τ : S.Srt} {X X' : α τ} {t : Term S α τ}
     {P : Finset (Sigma α)},
     findPending Γ P = some (Γ₁, XItem.ded X t, Γ₂) →
     IsLeftPartner Γ₁ X t A B X' →
     Cov Γ P (xSubstSo (oneSubst X (Term.var X'))
       (A ++ XItem.ded X' t :: (B ++ XItem.solSo X (Term.var X') :: Γ₂)))
   /-- Covering for a leftmost right-partner `Coalesce`. -/
-  coalRight : ∀ {Γ Γ₁ Γ₂ B C : XSystem S α ι} {τ : S.Srt} {X X' : α τ} {t : Val S α ι τ}
+  coalRight : ∀ {Γ Γ₁ Γ₂ B C : XSystem S α} {τ : S.Srt} {X X' : α τ} {t : Term S α τ}
     {P : Finset (Sigma α)},
     findPending Γ P = some (Γ₁, XItem.ded X t, Γ₂) →
     IsRightPartner Γ₁ Γ₂ X t B C X' →
@@ -506,21 +502,21 @@ structure PreSweepSpec
       (Γ₁ ++ XItem.ded X t :: (B ++ XItem.solSo X' (Term.var X) :: C)))
   /-- Position-scoped covering for `Imitate`/`Project` when no partner exists and the RHS is an
   application. -/
-  atApp : ∀ {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {P : Finset (Sigma α)},
-    findPending Γ P = some (Γ₁, XItem.ded X (fun j => Term.app f hf fun i => ts i j), Γ₂) →
-    NoPartner Γ₁ Γ₂ X (fun j => Term.app f hf fun i => ts i j) →
+  atApp : ∀ {Γ Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {P : Finset (Sigma α)},
+    findPending Γ P = some (Γ₁, XItem.ded X (Term.app f hf ts), Γ₂) →
+    NoPartner Γ₁ Γ₂ X (Term.app f hf ts) →
     PreCovAt Γ₁ Γ₂ X hf ts lvv QP (fun Γ' Δ' => Cov Γ' P Δ')
 
 /-- Adapting a global `PreCovSpec` (which ignores `P`) into a `PreSweepSpec` using the trivial
 re-opening `nextP _ Δ _ := xDedVars Δ`. -/
 theorem PreSweepSpec.ofPreCovSpec
-    {lvv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov Run : XSystem S α ι → XSystem S α ι → Prop}
-    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
-    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
-    (hcov : ∀ Θ : XSystem S α ι, PreCovSpec Θ lvv QP Cov) :
+    {lvv : Subst S α α}
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov Run : XSystem S α → XSystem S α → Prop}
+    (hrefl : ∀ Θ : XSystem S α, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hcov : ∀ Θ : XSystem S α, PreCovSpec Θ lvv QP Cov) :
     PreSweepSpec lvv QP (fun Θ _ Δ => Cov Θ Δ) (fun _ Δ _ => xDedVars Δ)
       (fun Θ _ Λ => Run Θ Λ) where
   unifier heq := (hcov []).unifier heq
@@ -544,48 +540,48 @@ end SweepSpec
 
 section SweepMeasSec
 
-variable [DecidableEq (Sigma α)] [Fintype ι]
+variable [DecidableEq (Sigma α)]
 
 /-- Measure for the pending-set sweep: §4.1.3's pre-resolution measure, then `|P|`. -/
-private abbrev SweepMeas (S : Signature) (α : S.Srt → Type) (ι : Type) :=
-  XSystem S α ι × Finset (Sigma α)
+private abbrev SweepMeas (S : Signature) (α : S.Srt → Type) :=
+  XSystem S α × Finset (Sigma α)
 
-private def sweepLt : SweepMeas S α ι → SweepMeas S α ι → Prop :=
-  Prod.Lex (InvImage (Prod.Lex (· < ·) (· < ·)) (preMeas (S := S) (α := α) (ι := ι)))
+private def sweepLt : SweepMeas S α → SweepMeas S α → Prop :=
+  Prod.Lex (InvImage (Prod.Lex (· < ·) (· < ·)) (preMeas (S := S) (α := α)))
     (InvImage (· < ·) Finset.card)
 
-private theorem wellFounded_sweepLt : WellFounded (sweepLt (S := S) (α := α) (ι := ι)) :=
+private theorem wellFounded_sweepLt : WellFounded (sweepLt (S := S) (α := α)) :=
   WellFounded.prod_lex wellFounded_preMeas (InvImage.wf _ wellFounded_lt)
 
 end SweepMeasSec
 
 section SweepComplete
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
 
 /-- **The pending-set pre-resolution phase.** Starting from `(Γ, P)` satisfying `XPendInv Γ P`,
 a satisfied system carrying `XPhaseOkBut` and `XPreRun` reaches a pre-resolved system by the
 leftmost-pending sweep, keeping the solution, the invariants, and the measure. -/
-theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {k : ℕ} {b : Prop}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hQ : SubClosed i₀ Q) (Γ : XSystem S α ι) (P : Finset (Sigma α)) (rc : Subst S α α)
+theorem exists_pendResolved_of_preData {Q : SVal S α → Prop} {k : ℕ} {b : Prop}
+    {lv : Subst S α α}
+    (hQ : SubClosed Q) (Γ : XSystem S α) (P : Finset (Sigma α)) (rc : Subst S α α)
     (hinvP : XPendInv Γ P) (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun Q k Γ rc lv b)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
-    {Run : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {nextP : XSystem S α → XSystem S α → Finset (Sigma α) → Finset (Sigma α)}
+    {Run : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
     (hspec : PreSweepSpec lv QP Cov nextP Run) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ P Λ ∧ XPreResolved Λ ∧
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ P Λ ∧ XPreResolved Λ ∧
       XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreRun Q k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧
       XLinkStep rc Γ rc' Λ := by
-  refine (wellFounded_sweepLt (S := S) (α := α) (ι := ι)).induction
+  refine (wellFounded_sweepLt (S := S) (α := α)).induction
     (C := fun st => ∀ rc₀ : Subst S α α, XPendInv st.1 st.2 → XPhaseOkBut st.1 rc₀ →
       RcOk rc₀ st.1 → XSatBy E R false rc₀ lv st.1 → XPreRun Q k st.1 rc₀ lv b →
-      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar st.1 Λ ∧ Run st.1 st.2 Λ ∧
+      ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar st.1 Λ ∧ Run st.1 st.2 Λ ∧
         XPreResolved Λ ∧ XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
         XPreRun Q k Λ rc' lv b ∧
         (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv st.1) ∧
@@ -603,13 +599,13 @@ theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {
     obtain ⟨hdec, ⟨τ, X, t, rfl, hXP⟩, -⟩ := findPending_eq_some hfp
     -- extract the restricted derivations once, for any step we take on `Θ`
     have mkStep (hnotpre : ¬ XPreResolved Θ) :
-        ∀ {Δ : XSystem S α ι} {rc₁ : Subst S α α},
+        ∀ {Δ : XSystem S α} {rc₁ : Subst S α α},
           XStep Θ (some Δ) → Cov Θ P₀ Δ → XPhaseOkBut Δ rc₁ → RcOk rc₁ Δ →
           XSatBy E R false rc₁ lv Δ → XPreRun Q k Δ rc₁ lv b →
           (b → MeasLe R (measOf R rc₁ lv Δ) (measOf R rc₀ lv Θ) ∧
             rFun Δ rc₁ lv ≤ rFun Θ rc₀ lv) →
           MultiLe R (tMulti R lv Δ) (tMulti R lv Θ) → XLinkStep rc₀ Θ rc₁ Δ →
-          ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ Run Θ P₀ Λ ∧
+          ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar Θ Λ ∧ Run Θ P₀ Λ ∧
             XPreResolved Λ ∧ XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
             XPreRun Q k Λ rc' lv b ∧
             (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧
@@ -629,12 +625,12 @@ theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {
         MultiLe.trans htΛ htΔ, hlinkΔ.trans hlinkΛ⟩
     -- helper for the `XPreRun` plumbing shared by the three rule branches
     have hrunStep (hnotpre : ¬ XPreResolved Θ) :
-        ∀ {Ψ : XSystem S α ι} {exc : Option ((ν : S.Srt) × Term S α ν)},
+        ∀ {Ψ : XSystem S α} {exc : Option ((ν : S.Srt) × Term S α ν)},
           XPreData Q k Ψ Θ rc₀ lv exc → (b → exc = none) →
-          ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Θ →
-            (⟨υ, u⟩ : XVal S α ι) ∈ xNps Θ →
-            ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc₀ = rc₀ υ Y ∧
-              Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsAway Θ k exc) N w := by
+          ∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ), XItem.ded Y u ∈ Θ →
+            (⟨υ, u⟩ : XVal S α) ∈ xNps Θ →
+            ∃ (N : Term S α υ) (w : Term S α υ), N.subst rc₀ = rc₀ υ Y ∧
+              w.subst lv = u.subst lv ∧ XDed (xFactsAway Θ k exc) N w := by
       intro Ψ exc hdata _ υ Y u hit hnps
       cases exc with
       | none =>
@@ -654,7 +650,7 @@ theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {
         rw [hsplit]
         exact List.mem_append_right _
           (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
-      have hnps : (⟨τ, t⟩ : XVal S α ι) ∈ xNps Θ :=
+      have hnps : (⟨τ, t⟩ : XVal S α) ∈ xNps Θ :=
         Or.inr ⟨X', X, hit₁, hit₂, fun hc => hpart.2.1 (by rw [hc])⟩
       have hnotpre : ¬ XPreResolved Θ := fun hpre => by
         have := xNps_eq_empty_of_preResolved hpre
@@ -662,7 +658,7 @@ theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {
       obtain ⟨Ψ, exc, hdata, hb⟩ := hdataΘ
       obtain ⟨Δ, rc₁, hstep, hcov, hrc₁, hsat₁, hmeas₁, ht₁, hlevels₁, havoids₁, ⟨μ, hvals, hlv⟩,
           hlink₁, Ψ', exc', heqn', hbut', haway', hnone', htr⟩ :=
-        exists_pre_step_of_same i₀ hsplit hpart.2.1 hinvΘ.wf hinvΘ.strat hrcΘ hdata.tot hdata.away
+        exists_pre_step_of_same hsplit hpart.2.1 hinvΘ.wf hinvΘ.strat hrcΘ hdata.tot hdata.away
           hdata.eqns hinvΘ.levels hinvΘ.avoids (P := Q) (k := k) hQ.arg (hdata.empty hnotpre)
           (hdata.nps _ hnps) (hrunStep hnotpre hdata hb) hsatΘ
           (Cov := fun Γ' Δ' => Cov Γ' P₀ Δ') (hspec.coalLeft hfp hpart)
@@ -683,7 +679,7 @@ theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {
         exact List.mem_append_right _
           (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
       have hne : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, X'⟩ := hpart.2.1.symm
-      have hnps : (⟨τ, t⟩ : XVal S α ι) ∈ xNps Θ :=
+      have hnps : (⟨τ, t⟩ : XVal S α) ∈ xNps Θ :=
         Or.inr ⟨X, X', hit₁, hit₂, fun hc => hne (by rw [hc])⟩
       have hnotpre : ¬ XPreResolved Θ := fun hpre => by
         have := xNps_eq_empty_of_preResolved hpre
@@ -691,7 +687,7 @@ theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {
       obtain ⟨Ψ, exc, hdata, hb⟩ := hdataΘ
       obtain ⟨Δ, rc₁, hstep, hcov, hrc₁, hsat₁, hmeas₁, ht₁, hlevels₁, havoids₁, ⟨μ, hvals, hlv⟩,
           hlink₁, Ψ', exc', heqn', hbut', haway', hnone', htr⟩ :=
-        exists_pre_step_of_same i₀ hsplit hne hinvΘ.wf hinvΘ.strat hrcΘ hdata.tot hdata.away
+        exists_pre_step_of_same hsplit hne hinvΘ.wf hinvΘ.strat hrcΘ hdata.tot hdata.away
           hdata.eqns hinvΘ.levels hinvΘ.avoids (P := Q) (k := k) hQ.arg (hdata.empty hnotpre)
           (hdata.nps _ hnps) (hrunStep hnotpre hdata hb) hsatΘ
           (Cov := fun Γ' Δ' => Cov Γ' P₀ Δ') (hspec.coalRight hfp hpart)
@@ -702,13 +698,10 @@ theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {
           fun _ q hq => htr q.1 q.2 (hdata.empty hnotpre q hq),
           hQ.valsIn hlv hvals hdata.nps⟩, fun hb' => hnone' (hb hb')⟩
         (fun hb' => hmeas₁ (hb hb')) ht₁ hlink₁
-    · -- **Cases 2 & 3**: no partner anywhere in `Θ`; inspect `t i₀`
-      cases ht₀ : t i₀ with
+    · -- **Cases 2 & 3**: no partner anywhere in `Θ`; inspect `t`
+      cases t with
       | var x =>
         -- **Case 3**: variable RHS with no partner → drop `X` from `P₀`
-        have hteq : t = fun _ => Term.var x := by
-          funext j; rw [Subsingleton.elim j i₀, ht₀]
-        subst hteq
         have hinvP₁ : XPendInv Θ (P₀.erase ⟨τ, X⟩) :=
           hinvP₀.erase_of_noPartner hdec hinvΘ.wf hno
         have hlt : sweepLt (Θ, P₀.erase ⟨τ, X⟩) (Θ, P₀) :=
@@ -717,23 +710,17 @@ theorem exists_pendResolved_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {
           ih (Θ, P₀.erase ⟨τ, X⟩) hlt rc₀ hinvP₁ hinvΘ hrcΘ hsatΘ hdataΘ
         exact ⟨Λ, rc', hrun, hspec.drop hfp hno hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ,
           hmeasΛ, htΛ, hlinkΛ⟩
-      | app f hf args =>
+      | app f hf ts =>
         -- **Case 2**: application RHS with no partner → `Imitate` or `Project` at this position
-        have hteq : t = fun _ => Term.app f hf fun i => (fun i (_ : ι) => args i) i i₀ := by
-          funext j; rw [Subsingleton.elim j i₀, ht₀]
-        set ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i) := fun i _ => args i
-        have hteq' : t = fun j => Term.app f hf fun i => ts i j := by
-          funext j; rw [Subsingleton.elim j i₀, ht₀]
-        subst hteq'
-        have hnps : (⟨τ, fun j => Term.app f hf fun i => ts i j⟩ : XVal S α ι) ∈ xNps Θ :=
-          nps_of_dec i₀ hdec
+        have hnps : (⟨τ, Term.app f hf ts⟩ : XVal S α) ∈ xNps Θ :=
+          nps_of_dec hdec
         have hnotpre : ¬ XPreResolved Θ := fun hpre => by
           have := xNps_eq_empty_of_preResolved hpre
           rw [this] at hnps; exact Set.notMem_empty _ hnps
         obtain ⟨Ψ, exc, hdata, hb⟩ := hdataΘ
         obtain ⟨Δ, rc₁, hstep, hcov, hrc₁, hsat₁, hmeas₁, ht₁, hlevels₁, havoids₁,
             ⟨μ, hvals, hlv, -⟩, hlink₁, Ψ', exc', heqn', hbut', haway', hnone', htr⟩ :=
-          exists_pre_step_of_app i₀ hdec hinvΘ.wf hinvΘ.strat hdata.tot hdata.away hrcΘ hsatΘ
+          exists_pre_step_of_app hdec hinvΘ.wf hinvΘ.strat hdata.tot hdata.away hrcΘ hsatΘ
             hinvΘ.sep hinvΘ.levels hinvΘ.avoids hdata.eqns
             (hrunStep hnotpre hdata hb τ X _ (mem_ded_of_dec hdec) hnps)
             (hspec.atApp hfp hno)
@@ -750,35 +737,35 @@ starting from `(Γ, P)` where `Γ` has a single non-pre-resolved value `t₀` as
 constraint, the sweep drops already-settled constraints from `P`, takes the first `Imitate` or
 `Project` step on `t₀` (landing strictly below `t₀`), and hands off to
 `exists_pendResolved_of_preData`. -/
-theorem exists_pendResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (P : Finset (Sigma α))
-    (rc : Subst S α α) {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ₀ : S.Srt} {t₀ : Val S α ι τ₀}
+theorem exists_pendResolved_of_single (Γ Ψ : XSystem S α) (P : Finset (Sigma α))
+    (rc : Subst S α α) {lv : Subst S α α} {τ₀ : S.Srt} {t₀ : Term S α τ₀}
     {k : ℕ}
     (hinvP : XPendInv Γ P) (hinv : XPhaseOkBut Γ rc) (htot : XTotStratSys Γ)
     (heqn : XEqnsOk Ψ Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (harity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k)
-    (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
-      (∀ i, Normal R (u i)) → rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅)
-    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
+    (hempty : ∀ (ν : S.Srt) (u : Term S α ν), IsProperSubterm u (t₀.subst lv) →
+      Normal R u → rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅)
+    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α))
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
-    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
-      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
-    {Run : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Term S α υ), XRule Γ N u →
+      ∀ y : α υ, u ≠ Term.var y)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {nextP : XSystem S α → XSystem S α → Finset (Sigma α) → Finset (Sigma α)}
+    {Run : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
     (hspec : PreSweepSpec lv QP Cov nextP Run) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ P Λ ∧ XPreResolved Λ ∧
+    ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ P Λ ∧ XPreResolved Λ ∧
       XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
-      XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
-        ∀ i, Normal R (q.2 i)) k Λ rc' lv True ∧
+      XPreRun (fun q : SVal S α => IsProperSubterm q.2 (t₀.subst lv) ∧
+        Normal R q.2) k Λ rc' lv True ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Λ := by
   refine (InvImage.wf Finset.card wellFounded_lt).induction
     (C := fun P₀ => XPendInv Γ P₀ →
-      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ P₀ Λ ∧ XPreResolved Λ ∧
+      ∃ (Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ P₀ Λ ∧ XPreResolved Λ ∧
         XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
-        XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
-          ∀ i, Normal R (q.2 i)) k Λ rc' lv True ∧
+        XPreRun (fun q : SVal S α => IsProperSubterm q.2 (t₀.subst lv) ∧
+          Normal R q.2) k Λ rc' lv True ∧
         MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
         MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Λ)
     P ?_ hinvP
@@ -802,7 +789,7 @@ theorem exists_pendResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (P :
         by_contra hne
         have hX : XItem.ded X t ∈ Γ := by
           rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..)
-        have hnps : (⟨τ, t⟩ : XVal S α ι) ∈ xNps Γ :=
+        have hnps : (⟨τ, t⟩ : XVal S α) ∈ xNps Γ :=
           Or.inr ⟨Y, X, hY, hX, fun hc => hne (by rw [hc])⟩
         have heq := hsingle _ hnps
         obtain ⟨rfl, ht'⟩ := Sigma.mk.injEq .. ▸ heq
@@ -811,27 +798,20 @@ theorem exists_pendResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (P :
       exact ⟨fun Y hY => noOf Y (by rw [hdec]; exact List.mem_append_left _ hY),
         fun Y hY => noOf Y (by
           rw [hdec]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hY))⟩
-    cases ht₀ : t i₀ with
+    cases t with
     | var x =>
-      have hteq : t = fun _ => Term.var x := by
-        funext j; rw [Subsingleton.elim j i₀, ht₀]
-      subst hteq
       have hinvP₁ : XPendInv Γ (P₀.erase ⟨τ, X⟩) :=
         hinvP₀.erase_of_noPartner hdec hinv.wf hno
       obtain ⟨Λ, rc', hrun, hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hle, hr, ht, hlink⟩ :=
         ih (P₀.erase ⟨τ, X⟩) (Finset.card_erase_lt_of_mem hXP) hinvP₁
       exact ⟨Λ, rc', hrun, hspec.drop hfp hno hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ,
         hle, hr, ht, hlink⟩
-    | app f hf args =>
-      set ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i) := fun i _ => args i
-      have hteq : t = fun j => Term.app f hf fun i => ts i j := by
-        funext j; rw [Subsingleton.elim j i₀, ht₀]
-      subst hteq
+    | app f hf ts =>
       have hit := mem_ded_of_dec hdec
-      have hnps := nps_of_dec i₀ hdec
+      have hnps := nps_of_dec hdec
       obtain ⟨Δ, rc₁, hstep, hcov, hrc₁, hsat₁, hmeas₁, ht₁, hlevels₁, havoids₁,
           ⟨μ, -, hlv, hstrict⟩, hlink₁, Ψ', exc', heqn', -, -, hnone', htr⟩ :=
-        exists_pre_step_of_app i₀ (exc := none) hdec hinv.wf hinv.strat htot.but
+        exists_pre_step_of_app (exc := none) hdec hinv.wf hinv.strat htot.but
           (by simp [XAwayOk]) hrc hsat hinv.sep hinv.levels hinv.avoids heqn
           (exists_xDed_restricted htot hrc hsat hinv.levels hit
             (harity ⟨τ, X⟩ (mem_xVnps.mpr ⟨_, hit, Or.inl hnps⟩)))
@@ -840,22 +820,19 @@ theorem exists_pendResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (P :
       obtain rfl : exc' = none := hnone' rfl
       have hokΔ := hinv.step hstep hlevels₁ havoids₁
       have hinvP₁ : XPendInv Δ (nextP Γ Δ P₀) := hinvP₀.of_next hokΔ.wf (hspec.next P₀ hstep)
-      have hdataΔ : XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
-            ∀ i, Normal R (q.2 i)) k Δ rc₁ lv True :=
+      have hdataΔ : XPreRun (fun q : SVal S α => IsProperSubterm q.2 (t₀.subst lv) ∧
+            Normal R q.2) k Δ rc₁ lv True :=
         ⟨Ψ', none, ⟨heqn',
           xTotStratSys_of_step hinv.wf (xSysWF_of_step hinv.wf hstep) hinv.strat hstep htot |>.but,
           by simp [XAwayOk],
           dedLevel_le_of_step hinv.wf (xSysWF_of_step hinv.wf hstep) hinv.strat hstep harity,
           fun _ q hq => htr q.1 q.2 (hempty q.1 q.2 hq.1 hq.2),
-          fun q hq => by
-            obtain ⟨j, hj⟩ := isProperSubterm_of_valsInStrict hlv (hstrict τ₀ t₀ hsingle hone hΦ)
-              hq i₀
-            exact ⟨by rwa [Subsingleton.elim j i₀] at hj,
-              fun i => normal_of_mem_xNps hsat₁ hokΔ.nps
-                (fun u _ a b => by rw [Subsingleton.elim a b]) hq i⟩⟩, fun _ => rfl⟩
+          fun q hq =>
+            ⟨isProperSubterm_of_valsInStrict hlv (hstrict τ₀ t₀ hsingle hone hΦ) hq,
+              normal_of_mem_xNps hsat₁ hokΔ.nps hq⟩⟩, fun _ => rfl⟩
       obtain ⟨Λ, rc₂, hrun, hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hmeasΛ, htΛ, hlinkΛ⟩ :=
-        exists_pendResolved_of_preData i₀
-          ((subClosed_properSubterm i₀ (Val.isubst lv t₀)).and (subClosed_normal i₀ R))
+        exists_pendResolved_of_preData
+          ((subClosed_properSubterm (t₀.subst lv)).and (subClosed_normal R))
           Δ (nextP Γ Δ P₀) rc₁ hinvP₁ hokΔ hrc₁ hsat₁ hdataΔ hspec
       exact ⟨Λ, rc₂, XPreStar.head hstep hrun, hspec.head hstep hcov hrunc, hpreΛ, hokΛ, hrcΛ,
         hsatΛ, hdataΛ, MeasLe.trans (hmeasΛ trivial).1 hle₁, le_trans (hmeasΛ trivial).2 hr₁,
@@ -863,91 +840,91 @@ theorem exists_pendResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (P :
 
 /-- **The priority phase using the pending-set sweep**, starting from all constraints pending
 (`xDedVars Γ`), followed by `Discard` to exhaustion. -/
-theorem exists_pendPrio_seq_of_preData (i₀ : ι) {Q : SVal S α ι → Prop} {k : ℕ} {b : Prop}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hQ : SubClosed i₀ Q) (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOkBut Γ rc)
+theorem exists_pendPrio_seq_of_preData {Q : SVal S α → Prop} {k : ℕ} {b : Prop}
+    {lv : Subst S α α}
+    (hQ : SubClosed Q) (Γ : XSystem S α) (rc : Subst S α α) (hinv : XPhaseOkBut Γ rc)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun Q k Γ rc lv b)
-    (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
-    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
-    {Run : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    (htotsys : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
+    (htoteqn : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {nextP : XSystem S α → XSystem S α → Finset (Sigma α) → Finset (Sigma α)}
+    {Run : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
     (hspec : PreSweepSpec lv QP Cov nextP Run) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ (xDedVars Γ) Λ₁ ∧
+    ∃ (Λ₁ Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ (xDedVars Γ) Λ₁ ∧
       XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv Λ ∧ XPreRun Q k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧
       XLinkStep rc Γ rc' Λ := by
   obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hmeas₁, ht₁, hlink₁⟩ :=
-    exists_pendResolved_of_preData i₀ hQ Γ (xDedVars Γ) rc (xPendInv_all Γ) hinv hrc hsat hdata
+    exists_pendResolved_of_preData hQ Γ (xDedVars Γ) rc (xPendInv_all Γ) hinv hrc hsat hdata
       hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂, hlink₂⟩ :=
-    exists_discarded_of_preData i₀ Λ₁ rc₁
+    exists_discarded_of_preData Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
   exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
     fun hb => ⟨MeasLe.trans hle₂ (hmeas₁ hb).1, le_trans hr₂ (hmeas₁ hb).2⟩,
     MultiLe.trans ht₂ ht₁, hlink₁.trans hlink₂⟩
 
 /-- **The same, with `Discard` respecting clause (3) at a cut** (`Context-1`'s phase). -/
-theorem exists_pendPrio_seq_policy (i₀ : ι) {Q : SVal S α ι → Prop} {k : ℕ} {b : Prop}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (kc : ℕ) (hQ : SubClosed i₀ Q) (Γ : XSystem S α ι) (rc : Subst S α α)
+theorem exists_pendPrio_seq_policy {Q : SVal S α → Prop} {k : ℕ} {b : Prop}
+    {lv : Subst S α α}
+    (kc : ℕ) (hQ : SubClosed Q) (Γ : XSystem S α) (rc : Subst S α α)
     (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hdata : XPreRun Q k Γ rc lv b)
-    (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
-    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
-    {Run : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    (htotsys : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
+    (htoteqn : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {nextP : XSystem S α → XSystem S α → Finset (Sigma α) → Finset (Sigma α)}
+    {Run : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
     (hspec : PreSweepSpec lv QP Cov nextP Run) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ (xDedVars Γ) Λ₁ ∧
+    ∃ (Λ₁ Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ (xDedVars Γ) Λ₁ ∧
       XPreResolved Λ₁ ∧ XPolicyRun kc Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv Λ ∧ XPreRun Q k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧
       XLinkStep rc Γ rc' Λ := by
   obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hmeas₁, ht₁, hlink₁⟩ :=
-    exists_pendResolved_of_preData i₀ hQ Γ (xDedVars Γ) rc (xPendInv_all Γ) hinv hrc hsat hdata
+    exists_pendResolved_of_preData hQ Γ (xDedVars Γ) rc (xPendInv_all Γ) hinv hrc hsat hdata
       hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂, hlink₂⟩ :=
-    exists_discarded_policy i₀ kc Λ₁ rc₁
+    exists_discarded_policy kc Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
   exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
     fun hb => ⟨MeasLe.trans hle₂ (hmeas₁ hb).1, le_trans hr₂ (hmeas₁ hb).2⟩,
     MultiLe.trans ht₂ ht₁, hlink₁.trans hlink₂⟩
 
 /-- **The priority phase for `Relate` using the pending-set sweep**, starting from `xDedVars Γ`. -/
-theorem exists_pendPrio_seq_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc : Subst S α α)
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {k : ℕ}
+theorem exists_pendPrio_seq_of_single (Γ Ψ : XSystem S α) (rc : Subst S α α)
+    {lv : Subst S α α} {τ₀ : S.Srt} {t₀ : Term S α τ₀} {k : ℕ}
     (hinv : XPhaseOkBut Γ rc) (htot : XTotStratSys Γ) (heqn : XEqnsOk Ψ Γ)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (harity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k)
-    (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
-      (∀ i, Normal R (u i)) → rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅)
-    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
+    (hempty : ∀ (ν : S.Srt) (u : Term S α ν), IsProperSubterm u (t₀.subst lv) →
+      Normal R u → rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅)
+    (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α))
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
-    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
-      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
-    (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
-    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
-    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
-    {Cov : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
-    {nextP : XSystem S α ι → XSystem S α ι → Finset (Sigma α) → Finset (Sigma α)}
-    {Run : XSystem S α ι → Finset (Sigma α) → XSystem S α ι → Prop}
+    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Term S α υ), XRule Γ N u →
+      ∀ y : α υ, u ≠ Term.var y)
+    (htotsys : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
+    (htoteqn : ∀ Λ₁ : XSystem S α, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Term S α υ → Term S α υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
+    {nextP : XSystem S α → XSystem S α → Finset (Sigma α) → Finset (Sigma α)}
+    {Run : XSystem S α → Finset (Sigma α) → XSystem S α → Prop}
     (hspec : PreSweepSpec lv QP Cov nextP Run) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ (xDedVars Γ) Λ₁ ∧
+    ∃ (Λ₁ Λ : XSystem S α) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ (xDedVars Γ) Λ₁ ∧
       XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv Λ ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) ∧ XLinkStep rc Γ rc' Λ := by
   obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hle₁, hr₁, ht₁, hlink₁⟩ :=
-    exists_pendResolved_of_single i₀ Γ Ψ (xDedVars Γ) rc (xPendInv_all Γ) hinv htot heqn hrc hsat
+    exists_pendResolved_of_single Γ Ψ (xDedVars Γ) rc (xPendInv_all Γ) hinv htot heqn hrc hsat
       harity hempty hsingle hone hΦ hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hle₂, hr₂, ht₂, hlink₂⟩ :=
-    exists_discarded_of_preData i₀ Λ₁ rc₁
+    exists_discarded_of_preData Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
   exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂,
     MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁, hlink₁.trans hlink₂⟩
@@ -969,25 +946,25 @@ variable [Kinds S] [DecidableEq (Sigma α)] {τ₀ : S.Srt} {l : Term S α τ₀
 equation, plus the equation recording that the rule `Context-1` would have added is already
 reachable by the recipe `N` — and not the rule. -/
 def Decomp.block₁' (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
-    (rcp rcp' : Subst S (Hole S α) α) (N : Term S α τ₀) : XSystem S α ι :=
-  d.constraints (ι := ι) Ys ++ d.norms ++
+    (rcp rcp' : Subst S (Hole S α) α) (N : Term S α τ₀) : XSystem S α :=
+  d.constraints Ys ++ d.norms ++
     [XItem.eqn [] N (d.ctx.subst rcp'),
       XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]
 
 /-- **`block₁` cut at the rule it derives.** -/
 theorem append_block₁_eq (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
-    (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) (A B : XSystem S α ι) :
+    (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) (A B : XSystem S α) :
     A ++ d.block₁ Ys rcp rcp' r ++ B
-      = (A ++ d.constraints (ι := ι) Ys ++ d.norms)
-          ++ XItem.know (d.ctx.subst rcp') (fun _ => r)
+      = (A ++ d.constraints Ys ++ d.norms)
+          ++ XItem.know (d.ctx.subst rcp') r
             :: XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') :: B := by
   simp [Decomp.block₁, List.append_assoc]
 
 /-- **And `block₁'` cut at the equation that replaces it.** -/
 theorem append_block₁'_eq (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
-    (rcp rcp' : Subst S (Hole S α) α) (N : Term S α τ₀) (A B : XSystem S α ι) :
+    (rcp rcp' : Subst S (Hole S α) α) (N : Term S α τ₀) (A B : XSystem S α) :
     A ++ d.block₁' Ys rcp rcp' N ++ B
-      = (A ++ d.constraints (ι := ι) Ys ++ d.norms)
+      = (A ++ d.constraints Ys ++ d.norms)
           ++ XItem.eqn [] N (d.ctx.subst rcp')
             :: XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') :: B := by
   simp [Decomp.block₁', List.append_assoc]
@@ -995,13 +972,13 @@ theorem append_block₁'_eq (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α 
 /-- **The fused block is what a `Discard` makes of `Context-1`'s.** -/
 theorem xDiscardStep_block₁ (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
     (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) (N : Term S α τ₀)
-    (A B : XSystem S α ι)
-    (hded : XDed (xFactsSyn ((A ++ d.constraints (ι := ι) Ys ++ d.norms)
+    (A B : XSystem S α)
+    (hded : XDed (xFactsSyn ((A ++ d.constraints Ys ++ d.norms)
         ++ XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') :: B))
-      N (fun _ => r))
-    (hN : XRecipeOpen (A ++ d.constraints (ι := ι) Ys ++ d.norms) N)
-    (hprec : XPrec ((A ++ d.constraints (ι := ι) Ys ++ d.norms)
-        ++ XItem.know (d.ctx.subst rcp') (fun _ => r)
+      N r)
+    (hN : XRecipeOpen (A ++ d.constraints Ys ++ d.norms) N)
+    (hprec : XPrec ((A ++ d.constraints Ys ++ d.norms)
+        ++ XItem.know (d.ctx.subst rcp') r
           :: XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') :: B)
       N (d.ctx.subst rcp')) :
     XDiscardStep (A ++ d.block₁ Ys rcp rcp' r ++ B) (A ++ d.block₁' Ys rcp rcp' N ++ B) := by

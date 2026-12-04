@@ -24,7 +24,7 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section PremMove
 
@@ -34,12 +34,12 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 right over the `pub`-free stretch that follows it, and every premise either speaks of the system —
 unchanged — or of the prefix, where it is monotone. The target of the step at the new cut is the old
 one with the block moved past that stretch. -/
-theorem XContext₂Prem.move {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+theorem XContext₂Prem.move {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀}
     {d : Decomp l} {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {μ : Subst S α α} {xs : List (Sigma α)} (hwf : XSysWF (Γ₁ ++ Γ₂))
     (h : XContext₂Prem R Γ₁ Γ₂ (r := r) d ctx' rcp tv Ys μ xs) :
-    ∃ C B : XSystem S α ι, Γ₂ = C ++ B ∧ (∀ it ∈ C, XItem.par it = none) ∧
+    ∃ C B : XSystem S α, Γ₂ = C ++ B ∧ (∀ it ∈ C, XItem.par it = none) ∧
       (∀ p ∈ xDed B, nPars (Γ₁ ++ C) < dedLevel (Γ₁ ++ C ++ B) p) ∧
       XContext₂Prem R (Γ₁ ++ C) B (r := r) d ctx' rcp tv Ys μ xs := by
   obtain ⟨C, B, hCB, hCpar, -, hzone⟩ := exists_zone_end (Γ₁ := Γ₁) (Γ₂ := Γ₂) hwf
@@ -72,12 +72,12 @@ theorem XContext₂Prem.move {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l 
     exact Set.subset_union_left
 
 /-- **And a `Context-1` step's.** -/
-theorem XContext₁Prem.move {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+theorem XContext₁Prem.move {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀}
     {d : Decomp l} {rcp rcp' : Subst S (Hole S α) α} {zc : Subst S α α}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {μ : Subst S α α} {xs : List (Sigma α)} (hwf : XSysWF (Γ₁ ++ Γ₂))
     (h : XContext₁Prem R Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs) :
-    ∃ C B : XSystem S α ι, Γ₂ = C ++ B ∧ (∀ it ∈ C, XItem.par it = none) ∧
+    ∃ C B : XSystem S α, Γ₂ = C ++ B ∧ (∀ it ∈ C, XItem.par it = none) ∧
       (∀ p ∈ xDed B, nPars (Γ₁ ++ C) < dedLevel (Γ₁ ++ C ++ B) p) ∧
       XContext₁Prem R (Γ₁ ++ C) B (r := r) d rcp rcp' zc tv Ys μ xs := by
   obtain ⟨C, B, hCB, hCpar, -, hzone⟩ := exists_zone_end (Γ₁ := Γ₁) (Γ₂ := Γ₂) hwf
@@ -118,7 +118,7 @@ past a `pub`-free stretch. The two systems are written `A ++ Δ ++ C ++ B` and `
 as `parLevel_move_block` and `dedLevel_move_block` write them. -/
 
 /-- The permutation the move is. -/
-theorem perm_move_block (A C B Δ : XSystem S α ι) : (A ++ Δ ++ C ++ B).Perm (A ++ C ++ Δ ++ B) := by
+theorem perm_move_block (A C B Δ : XSystem S α) : (A ++ Δ ++ C ++ B).Perm (A ++ C ++ Δ ++ B) := by
   have h1 : A ++ Δ ++ C ++ B = A ++ (Δ ++ C ++ B) := by simp
   have h2 : A ++ C ++ Δ ++ B = A ++ (C ++ Δ ++ B) := by simp
   rw [h1, h2]
@@ -126,7 +126,7 @@ theorem perm_move_block (A C B Δ : XSystem S α ι) : (A ++ Δ ++ C ++ B).Perm 
 
 section MoveLevels
 
-variable [DecidableEq (Sigma α)] {A C B Δ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {A C B Δ : XSystem S α}
   (hΔ : ∀ it ∈ Δ, XItem.par it = none) (hC : ∀ it ∈ C, XItem.par it = none)
 
 include hΔ hC
@@ -174,14 +174,14 @@ end MoveLevels
 
 section MoveReadings
 
-variable [Kinds S] [DecidableEq (Sigma α)] {A C B Δ : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {A C B Δ : XSystem S α}
   (hΔ : ∀ it ∈ Δ, XItem.par it = none) (hC : ∀ it ∈ C, XItem.par it = none)
 
 include hΔ hC
 
 /-- **The quadruples the equations owe**, read through the levels only. -/
-theorem rStar_move_block {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {F : Set (XFact S α ι)} {Ψ : XSystem S α ι} {τ : S.Srt} {t : Val S α ι τ} :
+theorem rStar_move_block {rc : Subst S α α} {lv : Subst S α α}
+    {F : Set (XFact S α)} {Ψ : XSystem S α} {τ : S.Srt} {t : Term S α τ} :
     rStar (A ++ C ++ Δ ++ B) rc lv F Ψ t = rStar (A ++ Δ ++ C ++ B) rc lv F Ψ t :=
   rStar_congr_levels (xLevelsOk_move_block hΔ hC)
 
@@ -189,10 +189,10 @@ end MoveReadings
 
 section MoveMulti
 
-variable [Fintype ι] {R : Rules S α}
+variable {R : Rules S α}
 
 /-- **The multiset of the values' terms** sees the items, not their order. -/
-theorem tMulti_perm {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ Δ : XSystem S α ι} (h : Γ.Perm Δ) :
+theorem tMulti_perm {lv : Subst S α α} {Γ Δ : XSystem S α} (h : Γ.Perm Δ) :
     tMulti R lv Γ = tMulti R lv Δ := by
   unfold tMulti valTerms
   rw [Multiset.coe_eq_coe.mpr (h.flatMap_right XItem.measVals)]

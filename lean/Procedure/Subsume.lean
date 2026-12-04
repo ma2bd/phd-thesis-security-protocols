@@ -191,13 +191,13 @@ end Std
 
 section Deriv
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
+variable {S : Signature} {α : S.Srt → Type} [Kinds S] [DecidableEq (Sigma α)]
   {R : Rules S α}
 
 /-- **A derivation written out**: the list of systems it passes through. `XTransStar` is a
 reflexive-transitive closure and so forgets them, which is what this argument cannot afford. -/
-theorem exists_chain_of_transStar {Γ Δ : XSystem S α ι} (h : XTransStar R Γ Δ) :
-    ∃ L : List (XSystem S α ι), List.IsChain (XTrans R) L ∧ L.head? = some Γ ∧
+theorem exists_chain_of_transStar {Γ Δ : XSystem S α} (h : XTransStar R Γ Δ) :
+    ∃ L : List (XSystem S α), List.IsChain (XTrans R) L ∧ L.head? = some Γ ∧
       L.getLast? = some Δ := by
   induction h with
   | refl => exact ⟨[Γ], List.isChain_singleton Γ, rfl, rfl⟩
@@ -216,7 +216,7 @@ theorem exists_chain_of_transStar {Γ Δ : XSystem S α ι} (h : XTransStar R Γ
       rfl
 
 /-- **And a list of systems is a derivation.** -/
-theorem transStar_of_chain : ∀ (L : List (XSystem S α ι)) (Γ Δ : XSystem S α ι),
+theorem transStar_of_chain : ∀ (L : List (XSystem S α)) (Γ Δ : XSystem S α),
     List.IsChain (XTrans R) L → L.head? = some Γ → L.getLast? = some Δ → XTransStar R Γ Δ := by
   intro L
   induction L with
@@ -238,11 +238,11 @@ which, if `Σ` appears before `Σ'`, then `Σ ≱ Σ'`" (`procedure.tex:1902–1
 it before standardness is defined, of *any* derivation, and that is the form here: whatever the end
 of the derivation carries and the subsumption order transports — being resolved, and satisfying
 `θ` — is carried by the end of a derivation of no greater length that loops nowhere. -/
-theorem exists_noLoop_of_transStar {Sub : XSystem S α ι → XSystem S α ι → Prop}
-    {Good : XSystem S α ι → Prop} (hsub : ∀ a b, Sub a b → Good b → Good a)
-    (hlift : XReplays (XTrans R) Sub) {Γ Δ : XSystem S α ι} (hder : XTransStar R Γ Δ)
+theorem exists_noLoop_of_transStar {Sub : XSystem S α → XSystem S α → Prop}
+    {Good : XSystem S α → Prop} (hsub : ∀ a b, Sub a b → Good b → Good a)
+    (hlift : XReplays (XTrans R) Sub) {Γ Δ : XSystem S α} (hder : XTransStar R Γ Δ)
     (hgood : Good Δ) :
-    ∃ (L : List (XSystem S α ι)) (Δ' : XSystem S α ι), List.IsChain (XTrans R) L ∧
+    ∃ (L : List (XSystem S α)) (Δ' : XSystem S α), List.IsChain (XTrans R) L ∧
       L.head? = some Γ ∧ L.getLast? = some Δ' ∧ NoLoop Sub L ∧ Good Δ' ∧ XTransStar R Γ Δ' := by
   obtain ⟨L, hchain, hhead, hlast⟩ := exists_chain_of_transStar hder
   obtain ⟨L', Δ', hchain', hhead', hlast', -, hnl, hgood'⟩ :=

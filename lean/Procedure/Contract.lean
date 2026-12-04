@@ -28,10 +28,9 @@ compiled environment of all five libraries and enforces the second.
 
 /--
 info: @Procedure.exists_resolved_of_initial_renClosure : ∀ {S : Preliminaires.Signature} {α :
-  S.Srt → Type} {ι : Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)]
-  [Fintype ι] [Nonempty ι] [Subsingleton ι] [∀ (τ : S.Srt), Infinite (α τ)] {E R :
-  Preliminaires.Rules S α} {θ : Preliminaires.Subst S α α} (i₀ : ι) {Γ₀ :
-  Specification.CSystem S α ι} {W : (τ : S.Srt) → α τ → α τ}, Preliminaires.SubtermProperty
+  S.Srt → Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] [∀ (τ : S.Srt),
+  Infinite (α τ)] {E R : Preliminaires.Rules S α} {θ : Preliminaires.Subst S α α} {Γ₀ :
+  Specification.CSystem S α Unit} {W : (τ : S.Srt) → α τ → α τ}, Preliminaires.SubtermProperty
   R → (∀ p ∈ R, Preliminaires.Conv E p.lhs p.rhs) → (∀ p ∈ E, Preliminaires.Conv R p.lhs
   p.rhs) → Preliminaires.Confluent R → Preliminaires.Terminating R → (∀ (υ : S.Srt) (l' r' :
   Preliminaires.Term S α υ), ⟨υ, (l', r')⟩ ∈ R → ∀ (y : α υ), l' ≠ Preliminaires.Term.var y)
@@ -48,17 +47,15 @@ info: @Procedure.exists_resolved_of_initial_renClosure : ∀ {S : Preliminaires.
 
 /--
 info: @Procedure.exists_resolved_of_initial : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type}
-  {ι : Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] [Fintype ι]
-  [Nonempty ι] [Subsingleton ι] [∀ (τ : S.Srt), Infinite (α τ)] {E R : Preliminaires.Rules S
-  α} {θ : Preliminaires.Subst S α α} (i₀ : ι) {Γ₀ : Specification.CSystem S α ι} {W : (τ :
-  S.Srt) → α τ → α τ}, Preliminaires.SubtermProperty R → (∀ p ∈ R, Preliminaires.Conv E
-  p.lhs p.rhs) → (∀ p ∈ E, Preliminaires.Conv R p.lhs p.rhs) → Preliminaires.Confluent R →
-  Preliminaires.Terminating R → (∀ (υ : S.Srt) (l' r' : Preliminaires.Term S α υ), ⟨υ, (l',
-  r')⟩ ∈ R → ∀ (y : α υ), l' ≠ Preliminaires.Term.var y) → (∀ (υ : S.Srt),
-  Specification.PubTerm (Specification.cstTerm S α υ)) → Procedure.WFresh W Γ₀
-  → Specification.SysWF
-  Γ₀ → Specification.Sol E Γ₀ θ → (∀ (Θ : Procedure.XSystem S α ι), Procedure.XStdStar R
-  (Procedure.ofCSystemW W Γ₀) Θ → Procedure.XRulesFresh R Θ) → ∃ Λ rc' lv',
+  [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] [∀ (τ : S.Srt), Infinite
+  (α τ)] {E R : Preliminaires.Rules S α} {θ : Preliminaires.Subst S α α} {Γ₀ :
+  Specification.CSystem S α Unit} {W : (τ : S.Srt) → α τ → α τ}, Preliminaires.SubtermProperty
+  R → (∀ p ∈ R, Preliminaires.Conv E p.lhs p.rhs) → (∀ p ∈ E, Preliminaires.Conv R p.lhs
+  p.rhs) → Preliminaires.Confluent R → Preliminaires.Terminating R → (∀ (υ : S.Srt) (l' r' :
+  Preliminaires.Term S α υ), ⟨υ, (l', r')⟩ ∈ R → ∀ (y : α υ), l' ≠ Preliminaires.Term.var y) →
+  (∀ (υ : S.Srt), Specification.PubTerm (Specification.cstTerm S α υ)) → Procedure.WFresh W Γ₀
+  → Specification.SysWF Γ₀ → Specification.Sol E Γ₀ θ → (∀ (Θ : Procedure.XSystem S α),
+  Procedure.XStdStar R (Procedure.ofCSystemW W Γ₀) Θ → Procedure.XRulesFresh R Θ) → ∃ Λ rc' lv',
   Procedure.XStdStar R (Procedure.ofCSystemW W Γ₀) Λ ∧ Procedure.XResolved E R Λ ∧
   Procedure.RcOk rc' Λ ∧ Procedure.XSatBy E R false rc' lv' Λ ∧
   Procedure.XLinkStep (Procedure.rcW W (Procedure.rcOfSol Γ₀ θ)) (Procedure.ofCSystemW W Γ₀) rc' Λ
@@ -67,52 +64,50 @@ info: @Procedure.exists_resolved_of_initial : ∀ {S : Preliminaires.Signature} 
 #check @Procedure.exists_resolved_of_initial
 
 /--
-info: @Procedure.sol_iff_exists_resolved : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type} {ι :
-  Type} [inst : DecidableEq (Sigma α)] [inst_1 : Specification.Kinds S] [Finite ι] [Nonempty ι]
-  [∀ (τ : S.Srt), Infinite (α τ)] {E R : Preliminaires.Rules S α} [Subsingleton ι] [Nonempty
-  S.Srt] (i₀ : ι) {W : (τ : S.Srt) → α τ → α τ} {Γ₀ : Specification.CSystem S α ι},
-  Specification.FreeConstsInfinite E → Preliminaires.SubtermProperty R → (∀ p ∈ R,
-  Preliminaires.Conv E p.lhs p.rhs) → (∀ p ∈ E, Preliminaires.Conv R p.lhs p.rhs) →
-  Preliminaires.Confluent R → Preliminaires.Terminating R → (∀ (υ : S.Srt) (l' r' :
-  Preliminaires.Term S α υ), ⟨υ, (l', r')⟩ ∈ R → ∀ (y : α υ), l' ≠ Preliminaires.Term.var y) →
-  (∀ p ∈ R, ∀ (f : S.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs →
-  ¬Preliminaires.FreeSem E f) → (∀ (υ : S.Srt), Specification.PubTerm (Specification.cstTerm S α
-  υ)) → Procedure.WFresh W Γ₀ → Specification.SysWF Γ₀ → ((∃ θ, Specification.Sol E Γ₀ θ) ↔ ∃ Λ,
-  Procedure.XStdStar (Preliminaires.renClosure R) (Procedure.ofCSystemW W Γ₀) Λ ∧
-  Procedure.XResolved E (Preliminaires.renClosure R) Λ)
+info: @Procedure.sol_iff_exists_resolved : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type}
+  [inst : DecidableEq (Sigma α)] [inst_1 : Specification.Kinds S] [∀ (τ : S.Srt), Infinite
+  (α τ)] {E R : Preliminaires.Rules S α} [Nonempty S.Srt] {W : (τ : S.Srt) → α τ → α τ} {Γ₀ :
+  Specification.CSystem S α Unit}, Specification.FreeConstsInfinite E →
+  Preliminaires.SubtermProperty R → (∀ p ∈ R, Preliminaires.Conv E p.lhs p.rhs) → (∀ p ∈ E,
+  Preliminaires.Conv R p.lhs p.rhs) → Preliminaires.Confluent R → Preliminaires.Terminating R →
+  (∀ (υ : S.Srt) (l' r' : Preliminaires.Term S α υ), ⟨υ, (l', r')⟩ ∈ R → ∀ (y : α υ), l' ≠
+  Preliminaires.Term.var y) → (∀ p ∈ R, ∀ (f : S.Op), Preliminaires.Occurs f p.lhs ∨
+  Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem E f) → (∀ (υ : S.Srt),
+  Specification.PubTerm (Specification.cstTerm S α υ)) → Procedure.WFresh W Γ₀ →
+  Specification.SysWF Γ₀ → ((∃ θ, Specification.Sol E Γ₀ θ) ↔ ∃ Λ, Procedure.XStdStar
+  (Preliminaires.renClosure R) (Procedure.ofCSystemW W Γ₀) Λ ∧ Procedure.XResolved E
+  (Preliminaires.renClosure R) Λ)
 -/
 #guard_msgs (whitespace := lax) in
 #check @Procedure.sol_iff_exists_resolved
 
 /--
 info: @Procedure.xSatisfiable_of_resolved_derivation : ∀ {S : Preliminaires.Signature} {α :
-  S.Srt → Type} {ι : Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)]
-  [Nonempty ι] [∀ (τ : S.Srt), Infinite (α τ)] {E R : Preliminaires.Rules S α} {Y : Set
-  (Sigma α)} {Γ₀ : Specification.CSystem S α ι}, (∀ p ∈ R, ∀ (f : S.Op),
-  Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem E f)
-  → Specification.SysWF Γ₀ → ∀ {Γ : Procedure.XSystem S α ι}, Procedure.XTransStar R
-  (Procedure.ofCSystem Γ₀) Γ → Procedure.XResolved E R Γ → ∀ (hc : Procedure.FreshConsts E
-  Γ), Procedure.XSatisfiable E R Y Γ
+  S.Srt → Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] [∀ (τ : S.Srt),
+  Infinite (α τ)] {E R : Preliminaires.Rules S α} {Y : Set (Sigma α)} {Γ₀ :
+  Specification.CSystem S α Unit}, (∀ p ∈ R, ∀ (f : S.Op), Preliminaires.Occurs f p.lhs ∨
+  Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem E f) → Specification.SysWF Γ₀ → ∀ {Γ :
+  Procedure.XSystem S α}, Procedure.XTransStar R (Procedure.ofCSystem Γ₀) Γ →
+  Procedure.XResolved E R Γ → ∀ (hc : Procedure.FreshConsts E Γ), Procedure.XSatisfiable E R Y Γ
 -/
 #guard_msgs (whitespace := lax) in
 #check @Procedure.xSatisfiable_of_resolved_derivation
 
 /--
 info: @Procedure.xSatisfiable_of_resolved : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type}
-  {ι : Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] {E R :
-  Preliminaires.Rules S α} {Γ : Procedure.XSystem S α ι} [Nonempty ι] [∀ (τ : S.Srt),
-  Infinite (α τ)] {Y : Set (Sigma α)}, (∀ p ∈ R, ∀ (f : S.Op), Preliminaires.Occurs f p.lhs
-  ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem E f) → Procedure.XSysWF Γ →
-  Procedure.XSigmaOk Γ → Procedure.XResolved E R Γ → ∀ (hc : Procedure.FreshConsts E Γ),
-  Procedure.XSatisfiable E R Y Γ
+  [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] {E R :
+  Preliminaires.Rules S α} {Γ : Procedure.XSystem S α} [∀ (τ : S.Srt), Infinite (α τ)] {Y :
+  Set (Sigma α)}, (∀ p ∈ R, ∀ (f : S.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f
+  p.rhs → ¬Preliminaires.FreeSem E f) → Procedure.XSysWF Γ → Procedure.XSigmaOk Γ →
+  Procedure.XResolved E R Γ → ∀ (hc : Procedure.FreshConsts E Γ), Procedure.XSatisfiable E R Y Γ
 -/
 #guard_msgs (whitespace := lax) in
 #check @Procedure.xSatisfiable_of_resolved
 
 /--
-info: @Procedure.xSatisfiable_ofCSystem : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type} {ι
-  : Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] {E R :
-  Preliminaires.Rules S α} {Γ : Specification.CSystem S α ι} {Y : Set (Sigma α)},
+info: @Procedure.xSatisfiable_ofCSystem : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type}
+  [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] {E R :
+  Preliminaires.Rules S α} {Γ : Specification.CSystem S α Unit} {Y : Set (Sigma α)},
   Specification.SysWF Γ → Specification.Satisfiable E Γ → Procedure.XSatisfiable E R Y
   (Procedure.ofCSystem Γ)
 -/
@@ -120,10 +115,9 @@ info: @Procedure.xSatisfiable_ofCSystem : ∀ {S : Preliminaires.Signature} {α 
 #check @Procedure.xSatisfiable_ofCSystem
 
 /--
-info: @Procedure.xSysWF_ofCSystem : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type} {ι :
-  Type} [inst : Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] [Nonempty ι] {Γ :
-  Specification.CSystem S α ι}, Specification.SysWF Γ → Procedure.XSysWF
-  (Procedure.ofCSystem Γ)
+info: @Procedure.xSysWF_ofCSystem : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type} [inst :
+  Specification.Kinds S] [inst_1 : DecidableEq (Sigma α)] {Γ : Specification.CSystem S α Unit},
+  Specification.SysWF Γ → Procedure.XSysWF (Procedure.ofCSystem Γ)
 -/
 #guard_msgs (whitespace := lax) in
 #check @Procedure.xSysWF_ofCSystem

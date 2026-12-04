@@ -28,7 +28,7 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## Binder avoidance under a renaming -/
 
@@ -57,7 +57,7 @@ theorem soAvoids_rcRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) {rc : Subst S α
 
 /-- **An assignment avoiding an equation avoids its renaming**, read through the renaming, when the
 renaming fixes the equation's free variables. -/
-theorem avoidsEqn_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {rc : Subst S α α} {e : XItem S α ι}
+theorem avoidsEqn_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {rc : Subst S α α} {e : XItem S α}
     (heqn : XItem.IsEqn e) (hfix : ∀ p ∈ e.eqnFreeOf, σ p.1 p.2 = p.2) (h : AvoidsEqn rc e) :
     AvoidsEqn (rcRen σ ρ rc) (XItem.ren σ e) := by
   obtain ⟨Zs, τ, M, N, rfl⟩ := heqn.exists
@@ -67,7 +67,7 @@ theorem avoidsEqn_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {rc : Subst S α 
   intro Zs' hZs'
   simp only [XItem.ren, XItem.binderList, Option.some.injEq] at hZs'
   subst hZs'
-  rw [show (XItem.ren σ (XItem.eqn Zs M N : XItem S α ι)).eqnFreeOf = eqnFree Zs M N from
+  rw [show (XItem.ren σ (XItem.eqn Zs M N : XItem S α)).eqnFreeOf = eqnFree Zs M N from
     eqnFree_ren hfix' hinj]
   refine ⟨fun p hp => ?_, fun p hp _ q hq => ?_⟩
   · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hp
@@ -119,15 +119,15 @@ theorem soAvoidsOn_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {Zs : Li
     · rw [rcPatch_of_not_mem hpB] at hq
       exact h.2 p hp hpZ q hq
 
-theorem avoidsEqn_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {e : XItem S α ι}
+theorem avoidsEqn_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {e : XItem S α}
     (h : AvoidsEqn rc e) : AvoidsEqn (rcPatch rc B) e :=
   fun Zs hZs => soAvoidsOn_rcPatch (h Zs hZs)
 
 /-- **The binders of a system's equations**, as a finite set. -/
-def bindersFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
+def bindersFinset (Γ : XSystem S α) : Finset (Sigma α) :=
   Γ.foldr (fun e acc => (e.binderList.getD []).toFinset ∪ acc) ∅
 
-theorem mem_bindersFinset_of {Γ : XSystem S α ι} {e : XItem S α ι} (he : e ∈ Γ)
+theorem mem_bindersFinset_of {Γ : XSystem S α} {e : XItem S α} (he : e ∈ Γ)
     {Zs : List (Sigma α)} (hZs : e.binderList = some Zs) {p : Sigma α} (hp : p ∈ Zs) :
     p ∈ bindersFinset Γ := by
   induction Γ with
@@ -137,7 +137,7 @@ theorem mem_bindersFinset_of {Γ : XSystem S α ι} {e : XItem S α ι} (he : e 
     · exact Finset.mem_union_left _ (by rw [hZs]; exact List.mem_toFinset.mpr hp)
     · exact Finset.mem_union_right _ (ih he)
 
-theorem exists_of_mem_bindersFinset {Γ : XSystem S α ι} {p : Sigma α} (h : p ∈ bindersFinset Γ) :
+theorem exists_of_mem_bindersFinset {Γ : XSystem S α} {p : Sigma α} (h : p ∈ bindersFinset Γ) :
     ∃ e ∈ Γ, ∃ Zs : List (Sigma α), e.binderList = some Zs ∧ p ∈ Zs := by
   induction Γ with
   | nil => simp [bindersFinset] at h
@@ -174,20 +174,20 @@ satisfying the leaf — its recipe at each constraint legal at the constraint's 
 avoiding its equations' binders, and α-variants `P'` of the pending equations `P`, whose binders
 `rc` avoids too, such that `θ` and `rc` are identified on `V` by the equations of the leaf and the
 variants. -/
-def CarryAt (E R : Rules S α) (V : Set (Sigma α)) (θ : Subst S α α) (Λ P : XSystem S α ι) : Prop :=
-  ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (P' : XSystem S α ι),
+def CarryAt (E R : Rules S α) (V : Set (Sigma α)) (θ : Subst S α α) (Λ P : XSystem S α) : Prop :=
+  ∃ (rc : Subst S α α) (lv : Subst S α α) (P' : XSystem S α),
     XSatBy E R false rc lv Λ ∧ RcOk rc Λ ∧
     (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs) ∧
+      (XItem.eqn Zs A B : XItem S α) ∈ Λ → SoAvoids rc Zs) ∧
     List.Forall₂ AlphaEqn P P' ∧ (∀ e ∈ P', AvoidsEqn rc e) ∧ XLinked V θ rc (Λ ++ P')
 
 variable {E R : Rules S α} {V : Set (Sigma α)} {θ : Subst S α α}
 
 /-- **From the input's solution**, no pending equation yet. -/
-theorem CarryAt.of_sol {Λ : XSystem S α ι} {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hsat : XSatBy E R false rc lv Λ) (hrc : RcOk rc Λ)
+theorem CarryAt.of_sol {Λ : XSystem S α} {rc : Subst S α α}
+    {lv : Subst S α α} (hsat : XSatBy E R false rc lv Λ) (hrc : RcOk rc Λ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Λ → SoAvoids rc Zs)
     (hlink : XLinked V θ rc Λ) : CarryAt E R V θ Λ [] :=
   ⟨rc, lv, [], hsat, hrc, havoid, .nil, fun _ h => absurd h List.not_mem_nil,
     by rw [List.append_nil]; exact hlink⟩
@@ -204,16 +204,16 @@ theorem forall₂_imp_mem {β γ : Type} {Rel Rel' : β → γ → Prop} :
 /-- **Across a replay.** The poorer leaf `Λ'` replays the richer `Λ` through `ρ` fixing `V'`, every
 equation of `Λ` being one of `ρΛ'` or reading, under `rc`, as a pruned equation — one of the pending
 `P` (`hE`), whose free variables lie in `V'` (`hfree`). -/
-theorem CarryAt.repl {Λ Λ' P : XSystem S α ι} (h : CarryAt E R V θ Λ P) {V' : Set (Sigma α)}
+theorem CarryAt.repl {Λ Λ' P : XSystem S α} (h : CarryAt E R V θ Λ P) {V' : Set (Sigma α)}
     {ρ σ : Ren S α} (hrepl : XRepl V' ρ σ Λ' Λ) (hVV' : V ⊆ V')
     (hθ : ∀ p ∈ V, ∀ q ∈ (θ p.1 p.2).varFinset, q ∈ V')
-    {Γ' Δ₁ : XSystem S α ι} (htrack : XEqnTrack Γ' Δ₁ (xRen ρ Λ') Λ)
+    {Γ' Δ₁ : XSystem S α} (htrack : XEqnTrack Γ' Δ₁ (xRen ρ Λ') Λ)
     (hE : ∀ e ∈ Δ₁, XItem.IsEqn e → e ∉ Γ' → e ∈ P)
     (hfree : ∀ e ∈ P, XItem.IsEqn e ∧ ∀ p ∈ e.eqnFreeOf, p ∈ V') :
     CarryAt E R V θ Λ' P := by
   obtain ⟨rc, lv, P', hsat, hrc, havoid, halpha, havoidP, hlink⟩ := h
   have hfixσ : ∀ p ∈ V', σ p.1 p.2 = p.2 := hrepl.inv.fix_symm hrepl.fix
-  refine ⟨rcRen σ ρ rc, lvRen σ ρ lv, xRen σ P', xSatBy_of_subN_ren hrepl.inv hrepl.sub hsat,
+  refine ⟨rcRen σ ρ rc, rcRen σ ρ lv, xRen σ P', xSatBy_of_subN_ren hrepl.inv hrepl.sub hsat,
     rcOk_of_subN_ren hrepl.inv hrepl.sub hrc, ?_, ?_, ?_, ?_⟩
   · -- the poorer leaf's binders are the richer's, renamed
     intro Zs υ A B hit
@@ -270,11 +270,10 @@ theorem CarryAt.repl {Λ Λ' P : XSystem S α ι} (h : CarryAt E R V θ Λ P) {V
 /-- **Across a descent.** New pending equations `Q`, free over the leaf's variables, get fresh
 α-variants, and the assignment is patched to the identity on their binders: the leaf, the old
 variants and the link do not see the patch, and the new variants are avoided. -/
-theorem CarryAt.extend [Finite ι] [∀ τ : S.Srt, Infinite (α τ)] {Λ P Q : XSystem S α ι}
+theorem CarryAt.extend [∀ τ : S.Srt, Infinite (α τ)] {Λ P Q : XSystem S α}
     (h : CarryAt E R V θ Λ P) (hV : V ⊆ xVars Λ)
     (hQ : ∀ e ∈ Q, XItem.IsEqn e ∧ ∀ p ∈ e.eqnFreeOf, p ∈ xVars Λ) :
     CarryAt E R V θ Λ (P ++ Q) := by
-  have := Fintype.ofFinite ι
   obtain ⟨rc, lv, P', hsat, hrc, havoid, halpha, havoidP, hlink⟩ := h
   -- what the fresh binders must avoid: the leaf, the old variants, and the leaf's recipes
   obtain ⟨Q', hQ', hfresh⟩ := exists_alpha_list Q (fun e he => (hQ e he).1)
@@ -328,7 +327,7 @@ section Free
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **The free variables of a legal pending equation are variables the system keeps.** -/
-theorem PendOk.eqnFreeOf_subset {Γ : XSystem S α ι} {e : XItem S α ι} (h : PendOk Γ e) :
+theorem PendOk.eqnFreeOf_subset {Γ : XSystem S α} {e : XItem S α} (h : PendOk Γ e) :
     e.eqnFreeOf ⊆ xKeep Γ := by
   obtain ⟨Zs, τ, M, N, rfl, hM, hN⟩ := h
   intro p hp
@@ -342,11 +341,11 @@ end Free
 section Walk
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules} {F : Set (Sigma α)}
 
 /-- **A literal chain keeps the parameters and the resolved variables.** -/
-theorem Lit.xKeep_mono : ∀ {n : Nat} {Γ Λ : XSystem S α ι}, Lit E R₀ n Γ Λ →
+theorem Lit.xKeep_mono : ∀ {n : Nat} {Γ Λ : XSystem S α}, Lit E R₀ n Γ Λ →
     xKeep Γ ⊆ xKeep Λ
   | _, _, _, .zero _ => subset_rfl
   | _, _, _, .phase _ hΘ hΔ hΔ' hrest =>
@@ -364,16 +363,16 @@ equations (`discardTree`, `policyTree`): below a node, every system its `Discard
 node whose list extends the node's; every node carries the search invariant, its pending equations
 legal at it; and every node's list holds what the phases pruned at it would have added. -/
 def TreeOk (R₀ : RuleList S α) (F : Set (Sigma α))
-    (T : List (XSystem S α ι × XSystem S α ι)) : Prop :=
-  (∀ x ∈ T, ∀ {z'' : XSystem S α ι}, z'' ∈ discardAll x.1 →
-    ∃ R : XSystem S α ι, (z'', x.2 ++ R) ∈ T) ∧
+    (T : List (XSystem S α × XSystem S α)) : Prop :=
+  (∀ x ∈ T, ∀ {z'' : XSystem S α}, z'' ∈ discardAll x.1 →
+    ∃ R : XSystem S α, (z'', x.2 ++ R) ∈ T) ∧
   (∀ x ∈ T, SearchInv R₀ F x.1) ∧ (∀ x ∈ T, ∀ e ∈ x.2, PendOk x.1 e) ∧
   ∀ x ∈ T, ∀ e ∈ prunedExtras R₀ x.1, e ∈ x.2
 
 /-- **A phase's `Discard` tree is one**, the phase starting at a system carrying the invariant with
 pending equations legal there. -/
-theorem treeOk_discardTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} (hΓ : SearchInv R₀ F Γ)
-    (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ pendSat Θ) {P : XSystem S α ι}
+theorem treeOk_discardTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α} (hΓ : SearchInv R₀ F Γ)
+    (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ pendSat Θ) {P : XSystem S α}
     (hP : ∀ e ∈ P, PendOk Δ e) : TreeOk R₀ F (discardTree R₀ P Δ) :=
   have hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z' := fun _ hz' => hΓ.phase D hΘ hΔ hz'
   ⟨fun _ hx _ hz'' => exists_mem_discardTree_below hx hz'',
@@ -381,9 +380,9 @@ theorem treeOk_discardTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} (h
     fun _ hx => pendOk_of_mem_discardTree hall hP hx,
     fun _ hx => (mem_of_mem_discardTree hx).2.1⟩
 
-theorem treeOk_policyTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} {k : Nat}
+theorem treeOk_policyTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α} {k : Nat}
     (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ pendSat Θ)
-    {P : XSystem S α ι} (hP : ∀ e ∈ P, PendOk Δ e) :
+    {P : XSystem S α} (hP : ∀ e ∈ P, PendOk Δ e) :
     TreeOk R₀ F (policyTree R₀ k P Δ) :=
   have hall : ∀ z' ∈ discardAll Δ, SearchInv R₀ F z' := fun _ hz' => hΓ.phase D hΘ hΔ hz'
   ⟨fun _ hx _ hz'' => exists_mem_policyTree_below hx hz'',
@@ -392,7 +391,7 @@ theorem treeOk_policyTree (D : TermData R₀ F) {Γ Θ Δ : XSystem S α ι} {k 
     fun _ hx => (mem_of_mem_policyTree hx).2.1⟩
 
 /-- **And the opening run's.** -/
-theorem treeOk_root {Γ₀ : XSystem S α ι} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z') :
+theorem treeOk_root {Γ₀ : XSystem S α} (hall : ∀ z' ∈ discardAll Γ₀, SearchInv R₀ F z') :
     TreeOk R₀ F (discardTree R₀ [] Γ₀) :=
   ⟨fun _ hx _ hz'' => exists_mem_discardTree_below hx hz'',
     fun _ hx => hall _ (mem_discardAll_of_mem_discardTree hx),
@@ -403,9 +402,9 @@ variable [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **The solution carried to a node below**: the pending equations a node's list extends another's
 by are legal at the node, hence free over the variables a system below keeps. -/
-theorem CarryAt.extendBelow {T : List (XSystem S α ι × XSystem S α ι)} (hT : TreeOk R₀ F T)
-    {z : XSystem S α ι} {Q R : XSystem S α ι} (hz : (z, Q ++ R) ∈ T) {V : Set (Sigma α)}
-    {θ : Subst S α α} {Λ : XSystem S α ι} (hkeep : xKeep z ⊆ xKeep Λ) (hV : V ⊆ xKeep Λ)
+theorem CarryAt.extendBelow {T : List (XSystem S α × XSystem S α)} (hT : TreeOk R₀ F T)
+    {z : XSystem S α} {Q R : XSystem S α} (hz : (z, Q ++ R) ∈ T) {V : Set (Sigma α)}
+    {θ : Subst S α α} {Λ : XSystem S α} (hkeep : xKeep z ⊆ xKeep Λ) (hV : V ⊆ xKeep Λ)
     (h : CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ Q) :
     CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ (Q ++ R) :=
   h.extend (hV.trans (xKeep_subset_xVars Λ)) fun e he =>
@@ -422,7 +421,7 @@ carried across (`CarryAt.repl`) and down (`CarryAt.extendBelow`); a phase the se
 descends into its own tree, the solution extended likewise; and a node of the chain the search
 would stop at is not a phase's start (`XOpen.notRes`). -/
 theorem exists_leaf_of_lit (D : TermData R₀ F)
-    (trigger : XSystem S α ι → XSystem S α ι → Bool)
+    (trigger : XSystem S α → XSystem S α → Bool)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hsubR : SubtermProperty R₀.toRules)
     (hRE : ∀ p ∈ R₀.toRules, Conv E.toRules p.lhs p.rhs)
@@ -433,9 +432,9 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     {V : Set (Sigma α)} {θ : Subst S α α}
     (hθ : ∀ p ∈ V, ∀ q ∈ (θ p.1 p.2).varFinset, q ∈ V) :
-    ∀ (n : Nat) (T : List (XSystem S α ι × XSystem S α ι)),
+    ∀ (n : Nat) (T : List (XSystem S α × XSystem S α)),
       TreeOk R₀ F T → (∀ z ∈ T, XValsOk z.1) →
-      ∀ {Γ' Q Λ : XSystem S α ι}, (Γ', Q) ∈ T → Lit E R₀ n Γ' Λ →
+      ∀ {Γ' Q Λ : XSystem S α}, (Γ', Q) ∈ T → Lit E R₀ n Γ' Λ →
         XResolved E.toRules (renClosureInj R₀.toRules) Λ → V ⊆ xKeep Γ' →
         CarryAt E.toRules (renClosureInj R₀.toRules) V θ Λ Q →
         ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e),
@@ -460,10 +459,10 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
       hV (hθ p hp q hq)
     -- a pruned phase: the rest of the chain replays from an end of the source's `Discard` run,
     -- a node below the source, and the solution follows
-    have pruned : ∀ {Δ₁ Δ₁' Λ' : XSystem S α ι} {ρ' σ' : Ren S α} {m : Nat},
+    have pruned : ∀ {Δ₁ Δ₁' Λ' : XSystem S α} {ρ' σ' : Ren S α} {m : Nat},
         Δ₁' ∈ discardAll Δ₁ → XSubN Γ' Δ₁ → Lit E R₀ m Δ₁' Λ →
         (∀ e ∈ Δ₁, XItem.IsEqn e → e ∉ Γ' → e ∈ Q) →
-        (∀ {Γ'' : XSystem S α ι}, Γ'' ∈ discardAll Γ' → ∀ {Λ'' : XSystem S α ι} {ρ'' σ'' : Ren S α},
+        (∀ {Γ'' : XSystem S α}, Γ'' ∈ discardAll Γ' → ∀ {Λ'' : XSystem S α} {ρ'' σ'' : Ren S α},
           Lit E R₀ m Γ'' Λ'' → XRepl (xKeep Γ') ρ'' σ'' Λ'' Λ →
           XEqnTrack Γ' Δ₁ (xRen ρ'' Λ'') Λ →
           ∃ x ∈ T, ∀ (hinv : SearchInv R₀ F x.1) (hP' : ∀ e ∈ x.2, PendOk x.1 e),
@@ -509,8 +508,8 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
           (hcarry.extendBelow hT' hR hkeepΛ ((hV.trans hkeepΔ₁').trans hkeepΛ))
         refine ⟨(Γ', Q), hΓ'T, fun hinv hP' => ?_⟩
         have hnorm : normTest R₀ Γ' = true :=
-          normTest_of_norm fun _ _ hit i u hu =>
-            hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
+          normTest_of_norm fun _ _ hit u hu =>
+            hopen.norm hit u (step_renClosureInj_iff.mpr hu)
         have hneq : neqTest E hsubE Γ' = true :=
           neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
         have heqt : eqTest E hsubE Γ' = true := by
@@ -604,8 +603,8 @@ theorem exists_leaf_of_lit (D : TermData R₀ F)
             (hcarry.extendBelow hT' hR hkeepΛ ((hV.trans hkeepΔ₁').trans hkeepΛ))
           refine ⟨(Γ', Q), hΓ'T, fun hinv hP' => ?_⟩
           have hnorm : normTest R₀ Γ' = true :=
-            normTest_of_norm fun _ _ hit i u hu =>
-              hopen.norm hit i u (step_renClosureInj_iff.mpr hu)
+            normTest_of_norm fun _ _ hit u hu =>
+              hopen.norm hit u (step_renClosureInj_iff.mpr hu)
           have hneq : neqTest E hsubE Γ' = true :=
             neqTest_of_neqv hconf fun _ _ _ hit => hopen.neq hit
           have heqt : eqTest E hsubE Γ' = true := by
@@ -641,7 +640,7 @@ with the leaf's pending equations. The literal chain is read off the derivation
 (`CarryAt.repl` at an invertible renaming), then extended by the pending equations of the node of
 the opening run the chain starts at (`CarryAt.extendBelow`) before the walk. -/
 theorem exists_leaf_carry (D : TermData R₀ F)
-    (trigger : XSystem S α ι → XSystem S α ι → Bool)
+    (trigger : XSystem S α → XSystem S α → Bool)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hsubR : SubtermProperty R₀.toRules)
     (hRE : ∀ p ∈ R₀.toRules, Conv E.toRules p.lhs p.rhs)
@@ -650,16 +649,16 @@ theorem exists_leaf_carry (D : TermData R₀ F)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
-    {Γ₀ : XSystem S α ι} (hok : XSysOk Γ₀) (hvals : XValsOk Γ₀) (hav : XAvoids F Γ₀)
+    {Γ₀ : XSystem S α} (hok : XSysOk Γ₀) (hvals : XValsOk Γ₀) (hav : XAvoids F Γ₀)
     (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
-    {Λ : XSystem S α ι} (hstd : XStdEnum E.toRules R₀ Γ₀ Λ)
+    {Λ : XSystem S α} (hstd : XStdEnum E.toRules R₀ Γ₀ Λ)
     (hres : XResolved E.toRules (renClosureInj R₀.toRules) Λ) {θ rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {lv : Subst S α α}
     (hθ : ∀ p ∈ xKeep Γ₀, ∀ q ∈ (θ p.1 p.2).varFinset, q ∈ xKeep Γ₀)
     (hsat : XSatBy E.toRules (renClosureInj R₀.toRules) false rc lv Λ) (hrc : RcOk rc Λ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Λ → SoAvoids rc Zs)
     (hlink : XLinked (xKeep Γ₀) θ rc Λ) :
     ∃ x ∈ leavesSys D E hsubE trigger Γ₀ hok hav hpre htot hpf,
       CarryAt E.toRules (renClosureInj R₀.toRules) (xKeep Γ₀) θ x.1.1 x.1.2 := by

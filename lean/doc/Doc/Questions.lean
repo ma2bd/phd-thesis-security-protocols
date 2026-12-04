@@ -27,8 +27,10 @@ described here.
 {docstring Val}
 
 A value is one term per *component*. With `ι = Unit` it is a term, which is the thesis' §3.1.1; with
-`ι = Bool` it is a double term `diff[u₁,u₂]`, which is §3.1.4. The procedure is written once, at an
-arbitrary `ι`, and the places that genuinely need a single component say so with `Subsingleton ι`.
+`ι = Bool` it is a double term `diff[u₁,u₂]`, which is §3.1.4. Chapter 3 shares its calculus and
+symbolic semantics across both via `ι`, and projects bi-processes to single-component systems
+(`CSystem S α Unit`) via `csFst` and `csSnd`. Chapter 4 starts from `CSystem S α Unit` (`ofCSystem`,
+`ofCSystemW`) and works directly on plain terms `Term S α τ`, with no component index.
 
 # Intruder constraint systems
 

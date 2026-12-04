@@ -137,7 +137,7 @@ here: the rewrite rules are convergent-and-agreeing in the two ways the criterio
 (`hpc`, which is the **test** `noPcTest` rather than the chapter's quantified statement, spent
 through `noPc_of_test`), and the system is well formed (`hwf`, which `sysWFTest` decides). -/
 theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule sig var)}
-    {depth phases : ℕ} {hsub : SubtermProperty (RuleList.toRules E)} {Λ : XSystem sig var Unit}
+    {depth phases : ℕ} {hsub : SubtermProperty (RuleList.toRules E)} {Λ : XSystem sig var}
     (hconf : Confluent (RuleList.toRules E))
     (hpc : noPcTest E = true)
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
@@ -162,7 +162,7 @@ travel along a derivation from an encoded system (`xSysWF_of_derivation'`,
 `xSigmaOk_of_derivation'`). So the second half of the positive verdict — the assignment it displays
 — is a claim about the printed system and not a pointer to a theorem about some other one. -/
 theorem canonSol_spec_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule sig var)}
-    {depth phases : ℕ} {hsub : SubtermProperty (RuleList.toRules E)} {Λ : XSystem sig var Unit}
+    {depth phases : ℕ} {hsub : SubtermProperty (RuleList.toRules E)} {Λ : XSystem sig var}
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
@@ -205,7 +205,7 @@ which is `def:theorie_st` (`lhs_ne_var_of_subtermProperty`,
 theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (Rule sig var)}
     (hsub : SubtermProperty (RuleList.toRules R₀)) (hconf : Confluent (RuleList.toRules R₀))
     (hwf : SysWF Γ₀) (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
-    ∃ (depth phases : ℕ) (Λ : XSystem sig var Unit),
+    ∃ (depth phases : ℕ) (Λ : XSystem sig var),
       searchFirst? depth phases R₀ R₀ hsub (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
   -- the two conditions on the rules' shape are `def:theorie_st`'s, which `hsub` is
   have hRvar := lhs_ne_var_of_subtermProperty hsub
@@ -213,7 +213,7 @@ theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (R
     rhs_varFinset_subset_of_subtermProperty hsub p (RuleList.mem_toRules.mpr hp)
   obtain ⟨θ, hsol⟩ := hsol
   obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
-    exists_resolved_enum (i₀ := ()) hvars hsub
+    exists_resolved_enum hvars hsub
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) hwf hsol

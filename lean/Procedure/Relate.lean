@@ -17,11 +17,11 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section Rule
 
-variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α}
 
 end Rule
 
@@ -29,8 +29,8 @@ end Rule
 
 section Relate
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {E R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : Subst S α α} {Γ : XSystem S α}
 
 /-- **The thesis' `Relate` lemma**, in the three conclusions this development has: the step applies,
 the assignment survives it, and the measure *drops*. The step is guessed at a quadruple the
@@ -42,27 +42,27 @@ component's other sets only shrink.
 The last conclusion, `rc' X₀ = M₂ρ`, is the one the proof used to turn on and is stated here because
 it settles a design question: `Relate`'s fresh variable is not bookkeeping, it is the rule's
 content. -/
-theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀ t₂ : Val S α ι τ}
+theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀ t₂ : Term S α τ}
     (hwf : XSysWF Γ)
     (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
     (hrc : RcOk rc Γ) (hstrat : XTotStratSys Γ)
     (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
-    (hnorm : ∀ i : ι, Normal R (Val.isubst lv t₀ i))
+    (hnorm : Normal R (t₀.subst lv))
     (hfin : RFinite Γ rc lv)
     (hfin' : ∀ rc' : Subst S α α,
       RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv)
-    (hq : ((M₀, t₀, M₂, t₂) : Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ)
-      ∈ rSet Γ rc lv (Val.isubst lv t₀))
+    (hq : ((M₀, t₀, M₂, t₂) : Term S α τ × Term S α τ × Term S α τ × Term S α τ)
+      ∈ rSet Γ rc lv (t₀.subst lv))
     (hsat : XSatBy E R false rc lv Γ) :
     XMainStep R Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
       ∃ rc' : Subst S α α,
         RcOk rc' (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
         XSatBy E R false rc' lv
           (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
-        (∀ q : SVal S α ι,
+        (∀ q : SVal S α,
           rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv q.2
             ⊆ rSet Γ rc lv q.2) ∧
-        (∀ (υ : S.Srt) (u : Val S α ι υ),
+        (∀ (υ : S.Srt) (u : Term S α υ),
           rStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
               (xFactsStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
               (Γ.filter XItem.isEqn) u
@@ -85,7 +85,7 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
     fun p hp => hrcne p fun hc => hX₀ (hc ▸ hp)
   have hrcX₀ : rc' τ X₀ = M₂.subst rc := by rw [hrc'def, compSo, oneSubst_self]
   -- it is a legal recipe, and it derives the value the constraint asks for
-  have hded₂syn : XDed (xFacts Term.idSubst (dsubstVars S α ι) Γ) M₂ t₂ :=
+  have hded₂syn : XDed (xFacts Term.idSubst Term.idSubst Γ) M₂ t₂ :=
     hded₂.mono fun q hq' => by
       obtain ⟨it, hit, -, hfact⟩ := hq'
       exact List.mem_map.mpr ⟨it, hit, hfact⟩
@@ -95,7 +95,7 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
     exact xRecipe_subst hrc hsat hM₂open
   have hfactseq : xFacts rc' lv Γ = xFacts rc lv Γ :=
     xFacts_congr_rc fun it hit p hp => hagree p (mem_xVars_of_mem_recipeVars hit hp)
-  have hded : XDed (xFacts rc' lv Γ) (rc' τ X₀) (Val.isubst lv t₀) := by
+  have hded : XDed (xFacts rc' lv Γ) (rc' τ X₀) (t₀.subst lv) := by
     rw [hfactseq, hrcX₀, ← ht₂]
     exact XDed.inst_of_syn_of_cons (V := xPars Γ ∪ xDed Γ) hrc
       (fun υ x s _ hit => xDed_of_xSatBy hsat hit)
@@ -138,7 +138,7 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl <;> exact absurd hfact (by simp [XItem.fact])
   -- the quadruples read over the equations the system had *before* the step
-  have hleΨ : ∀ (υ : S.Srt) (u : Val S α ι υ),
+  have hleΨ : ∀ (υ : S.Srt) (u : Term S α υ),
       rStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
           (xFactsStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
           (Γ.filter XItem.isEqn) u
@@ -150,24 +150,24 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
         (fun p hp => hagree p (mem_xVars_of_mem_xRcDom hp)),
       rStar_filter_isEqn]
     exact subset_rfl
-  have hle : ∀ q : SVal S α ι,
+  have hle : ∀ q : SVal S α,
       rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv q.2
         ⊆ rSet Γ rc lv q.2 := fun q =>
     subset_trans (rStar_anti_eqns fun _ _ _ _ h =>
       List.mem_append_left _ (List.mem_filter.mp h).1) (hleΨ q.1 q.2)
   -- the quadruple is no longer missing: the equation the step records identifies its recipes
-  have hqout : ((M₀, t₀, M₂, t₂) : Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ)
+  have hqout : ((M₀, t₀, M₂, t₂) : Term S α τ × Term S α τ × Term S α τ × Term S α τ)
       ∉ rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
-        (Val.isubst lv t₀) := by
+        (t₀.subst lv) := by
     rintro ⟨-, -, -, -, hmiss'⟩
     refine hmiss' ⟨[XItem.eqn [] (Term.var X₀) M₀], fun x hx => ?_, ?_, ?_⟩
     · rw [List.mem_singleton.mp hx]
       exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
     · have hitem : XItem.eqn [] (M₂.subst rc') (M₀.subst rc')
-          ∈ xSubstSo rc' ([XItem.eqn [] (Term.var X₀) M₀] : XSystem S α ι) := by
+          ∈ xSubstSo rc' ([XItem.eqn [] (Term.var X₀) M₀] : XSystem S α) := by
         refine List.mem_map.mpr ⟨XItem.eqn [] (Term.var X₀) M₀, List.mem_singleton_self _, ?_⟩
         rw [XItem.substSo, Term.subst_var, hrcX₀, ← hM₂eq]
-      have h := XEqv.step (Γ := xSubstSo rc' ([XItem.eqn [] (Term.var X₀) M₀] : XSystem S α ι))
+      have h := XEqv.step (Γ := xSubstSo rc' ([XItem.eqn [] (Term.var X₀) M₀] : XSystem S α))
         (Zs := []) (M := M₂.subst rc') (N := M₀.subst rc') hitem Term.idSubst fun υ y _ => rfl
       rw [Term.subst_id, Term.subst_id] at h
       exact h.symm
@@ -177,9 +177,9 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
       omega
   refine ⟨hle, hleΨ, ?_, hrcne, hrecipe, hrcX₀⟩
   refine measLt_relate hnorm hfin (hfin' rc') hstrat
-    (xTotStratSys_relate hwf hwf' hstrat) hle ⟨τ, Val.isubst lv t₀⟩ ?_
-  refine Set.ncard_lt_ncard ⟨hle ⟨τ, Val.isubst lv t₀⟩, fun hc => hqout (hc ?_)⟩
-    (hfin.sets ⟨τ, Val.isubst lv t₀⟩)
+    (xTotStratSys_relate hwf hwf' hstrat) hle ⟨τ, t₀.subst lv⟩ ?_
+  refine Set.ncard_lt_ncard ⟨hle ⟨τ, t₀.subst lv⟩, fun hc => hqout (hc ?_)⟩
+    (hfin.sets ⟨τ, t₀.subst lv⟩)
   exact ⟨hfact₀, hded₂, rfl, ht₂, hmiss⟩
 
 /-! ## `lem:comp_prio`'s first case
@@ -192,7 +192,7 @@ is that case, assembled. -/
 
 section Prio
 
-variable [∀ τ : S.Srt, Infinite (α τ)] {Γ : XSystem S α ι}
+variable [∀ τ : S.Srt, Infinite (α τ)] {Γ : XSystem S α}
 
 /-- **The first case of the progression lemma**: a system missing an equation admits a `Relate`
 step, at a value minimal for the subterm order — the assignment survives it, the measure drops, and
@@ -200,12 +200,12 @@ below that value nothing is missing any more. The normality hypothesis is the th
 `ℝ(λ,Σ,t)` at *`R`-reduced* `t` only: it is the environment rules' values that index the set, and
 along a standard derivation those are reduced. This is `lem:comp_relate`, the rule's own plank of
 §4.4's completeness. -/
-theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSysWF Γ)
+theorem exists_relate_of_rSet_nonempty (hwf : XSysWF Γ)
     (hrc : RcOk rc Γ)
     (hstrat : XTotStratSys Γ)
     (hsat : XSatBy E R false rc lv Γ)
-    (hne : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty) :
-    ∃ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ) (rc' : Subst S α α),
+    (hne : ∃ q : SVal S α, Normal R q.2 ∧ (rSet Γ rc lv q.2).Nonempty) :
+    ∃ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Term S α υ) (rc' : Subst S α α),
       XMainStep R Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
         RcOk rc' (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
         XSatBy E R false rc' lv
@@ -216,27 +216,27 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
         XRule Γ M₀ t₀ ∧ (⟨υ, X₀⟩ : Sigma α) ∉ xVars Γ ∧
         (∀ p : Sigma α, p ≠ (⟨υ, X₀⟩ : Sigma α) → rc' p.1 p.2 = rc p.1 p.2) ∧
         XRecipe Γ (rc' υ X₀) ∧
-        ∀ (ν : S.Srt) (u : Val S α ι ν), (∀ i, Normal R (u i)) →
-          IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
+        ∀ (ν : S.Srt) (u : Term S α ν), Normal R u →
+          IsProperSubterm u (t₀.subst lv) →
           rStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
               (xFactsStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
                 XItem.norm t₀])) (Γ.filter XItem.isEqn) u = ∅ := by
   classical
-  have hfin : RFinite Γ rc lv := rFinite_all i₀ Γ rc lv
-  have hfin' : ∀ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ)
+  have hfin : RFinite Γ rc lv := rFinite_all Γ rc lv
+  have hfin' : ∀ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Term S α υ)
       (rc' : Subst S α α),
       RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv :=
-    fun υ X₀ M₀ t₀ rc' => rFinite_all i₀ _ rc' lv
+    fun υ X₀ M₀ t₀ rc' => rFinite_all _ rc' lv
   -- a minimal *reduced* value missing an equation, and the quadruple it misses
-  obtain ⟨q, hqn, hq, hmin⟩ := exists_rSet_nonempty_min_on i₀ hne
+  obtain ⟨q, hqn, hq, hmin⟩ := exists_rSet_nonempty_min_on hne
   obtain ⟨⟨M₁, t₁, M₂, t₂⟩, hfact, hded, hval₁, hval₂, hno⟩ := hq
   -- the rule whose value indexes the set, and that value is reduced because the index is
   have hrule₁ : XRule Γ M₁ t₁ := xRule_of_mem_xFactsStrat hfact
-  have hnorm : ∀ i, Normal R (Val.isubst lv t₁ i) := fun i => hval₁ ▸ hqn i
+  have hnorm : Normal R (t₁.subst lv) := hval₁ ▸ hqn
   obtain ⟨X₀, hX₀⟩ := exists_fresh_sigma (xVars_finite Γ) q.1
   have hq' : ((M₁, t₁, M₂, t₂) :
-      Term S α q.1 × Val S α ι q.1 × Term S α q.1 × Val S α ι q.1)
-      ∈ rSet Γ rc lv (Val.isubst lv t₁) := by
+      Term S α q.1 × Term S α q.1 × Term S α q.1 × Term S α q.1)
+      ∈ rSet Γ rc lv (t₁.subst lv) := by
     rw [hval₁]
     exact ⟨hfact, hded, hval₁, hval₂, hno⟩
   obtain ⟨hstep, rc', hrc', hsat', -, hsub, hlt, hrcne, hrecipe, -⟩ :=

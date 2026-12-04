@@ -26,13 +26,13 @@ open Preliminaires Specification
 
 section Replace
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- Two systems that differ at one item, the rest untouched — for a reflexive relation, which is
 what the comparison of the terms is. -/
-theorem forall₂_replace_of_refl {P : XItem S α ι → XItem S α ι → Prop} (hP : ∀ it, P it it)
-    {jt it : XItem S α ι} (h : P jt it) :
-    ∀ (Γ₁ Γ₂ : XSystem S α ι), List.Forall₂ P (Γ₁ ++ jt :: Γ₂) (Γ₁ ++ it :: Γ₂)
+theorem forall₂_replace_of_refl {P : XItem S α → XItem S α → Prop} (hP : ∀ it, P it it)
+    {jt it : XItem S α} (h : P jt it) :
+    ∀ (Γ₁ Γ₂ : XSystem S α), List.Forall₂ P (Γ₁ ++ jt :: Γ₂) (Γ₁ ++ it :: Γ₂)
   | [], _ => List.Forall₂.cons h (List.forall₂_same.mpr fun x _ => hP x)
   | a :: Γ₁, Γ₂ => List.Forall₂.cons (hP a) (forall₂_replace_of_refl hP h Γ₁ Γ₂)
 
@@ -53,18 +53,18 @@ first component reads. -/
 
 section St
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- And so is each of its subterms. -/
-theorem mem_xSt_of_mem_subterms {Γ : XSystem S α ι} {i : ι} {q w : STerm S α} (hq : q ∈ xSt Γ i)
-    (hw : w ∈ q.2.subterms) : w ∈ xSt Γ i := by
+theorem mem_xSt_of_mem_subterms {Γ : XSystem S α} {q w : STerm S α} (hq : q ∈ xSt Γ)
+    (hw : w ∈ q.2.subterms) : w ∈ xSt Γ := by
   obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
   exact Set.mem_biUnion hp (Term.subterms_subset hqp hw)
 
 /-- The values the measure reads are the item's values. -/
-theorem vars_subset_valVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem S α ι}
-    {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) :
-    Val.vars q.2 ⊆ XItem.valVars it := by
+theorem vars_subset_valVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem S α}
+    {q : (τ : S.Srt) × Term S α τ} (hq : q ∈ XItem.measVals it) :
+    ↑q.2.varFinset ⊆ XItem.valVars it := by
   cases it with
   | pub w => exact absurd hq (by simp [XItem.measVals])
   | ded X t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
@@ -82,9 +82,9 @@ theorem vars_subset_valVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem
   | _ => exact absurd hq (by simp [XItem.measVals])
 
 /-- **So a term of the system has only the system's own value variables.** -/
-theorem vars_subset_phiVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem S α ι}
-    {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) :
-    Val.vars q.2 ⊆ XItem.phiVars it := by
+theorem vars_subset_phiVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem S α}
+    {q : (τ : S.Srt) × Term S α τ} (hq : q ∈ XItem.measVals it) :
+    ↑q.2.varFinset ⊆ XItem.phiVars it := by
   cases it with
   | pub w => exact absurd hq (by simp [XItem.measVals])
   | ded X t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
@@ -107,25 +107,25 @@ theorem vars_subset_phiVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem
 /-- **A variable of one of the system's terms is a variable of `Φ, 𝒞`** — the reading
 `Narrowing`'s side condition on its redex asks for, and the one a normality condition cannot
 satisfy. -/
-theorem mem_xPhiVars_of_mem_varFinset_xSt [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
-    {i : ι} {q : STerm S α} (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
+theorem mem_xPhiVars_of_mem_varFinset_xSt [DecidableEq (Sigma α)] {Γ : XSystem S α}
+    {q : STerm S α} (hq : q ∈ xSt Γ) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
     p ∈ xPhiVars Γ := by
   obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
   obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp (by simpa using hw)
   refine Set.mem_biUnion hit (vars_subset_phiVars_of_mem_measVals hwit ?_)
-  exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hqw hp)⟩
+  exact Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hqw hp)
 
-theorem mem_xValVars_of_mem_varFinset_xSt [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
-    {i : ι} {q : STerm S α} (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
+theorem mem_xValVars_of_mem_varFinset_xSt [DecidableEq (Sigma α)] {Γ : XSystem S α}
+    {q : STerm S α} (hq : q ∈ xSt Γ) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
     p ∈ xValVars Γ := by
   obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
   obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp (by simpa using hw)
   refine Set.mem_biUnion hit (vars_subset_valVars_of_mem_measVals hwit ?_)
-  exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hqw hp)⟩
+  exact Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hqw hp)
 
 /-- And so only the system's variables. -/
-theorem mem_xVars_of_mem_varFinset_xSt [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
-    {i : ι} {q : STerm S α} (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
+theorem mem_xVars_of_mem_varFinset_xSt [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α}
+    {q : STerm S α} (hq : q ∈ xSt Γ) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
     p ∈ xVars Γ :=
   mem_xVars_of_mem_xValVars (mem_xValVars_of_mem_varFinset_xSt hq hp)
 
@@ -133,41 +133,38 @@ end St
 
 section Minimal
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Fintype ι] {R : Rules S α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
+  {lv : Subst S α α}
 
 /-- **A system whose measure carries a term has one whose instance is reducible.** This is the
-negation of `tMulti_eq_zero_of_normal`, read at the one index. -/
-theorem exists_mem_xSt_not_normal [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
+negation of `tMulti_eq_zero_of_normal`. -/
+theorem exists_mem_xSt_not_normal {Γ : XSystem S α}
     (h : tMulti R lv Γ ≠ 0) :
-    ∃ q ∈ xSt Γ i₀, ¬ Normal R (q.2.subst fun υ y => lv υ y i₀) := by
+    ∃ q ∈ xSt Γ, ¬ Normal R (q.2.subst lv) := by
   classical
   obtain ⟨p, hp⟩ := Multiset.exists_mem_of_ne_zero h
-  rw [tMulti, Multiset.mem_filter, valTerms, Multiset.mem_bind] at hp
-  obtain ⟨⟨q, hq, hpq⟩, hnot⟩ := hp
+  rw [tMulti, Multiset.mem_filter, valTerms, Multiset.mem_map] at hp
+  obtain ⟨⟨q, hq, rfl⟩, hnot⟩ := hp
   obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hq)
-  obtain ⟨i, -, rfl⟩ := Multiset.mem_map.mp hpq
-  refine ⟨⟨q.1, q.2 i₀⟩, mem_xSt_of_mem_measVals hit hqit i₀, ?_⟩
-  rwa [Subsingleton.elim i₀ i]
+  exact ⟨q, mem_xSt_of_mem_measVals hit hqit, hnot⟩
 
 /-- **So it has a minimal one**: no term of the system whose instance is a *proper* subterm of this
 one's is reducible. The size of the instance drops along the subterm order, which is what makes the
 minimum exist. -/
-theorem exists_mem_xSt_not_normal_min [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
+theorem exists_mem_xSt_not_normal_min {Γ : XSystem S α}
     (h : tMulti R lv Γ ≠ 0) :
-    ∃ q ∈ xSt Γ i₀, ¬ Normal R (q.2.subst fun υ y => lv υ y i₀) ∧
-      ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀)
-          (q.2.subst fun υ y => lv υ y i₀) →
-        Normal R (w.2.subst fun υ y => lv υ y i₀) := by
+    ∃ q ∈ xSt Γ, ¬ Normal R (q.2.subst lv) ∧
+      ∀ w ∈ xSt Γ, IsProperSubterm (w.2.subst lv) (q.2.subst lv) →
+        Normal R (w.2.subst lv) := by
   classical
-  have hex : ∃ n : ℕ, ∃ q ∈ xSt Γ i₀, ¬ Normal R (q.2.subst fun υ y => lv υ y i₀) ∧
-      (q.2.subst fun υ y => lv υ y i₀).size = n := by
-    obtain ⟨q, hq, hnot⟩ := exists_mem_xSt_not_normal i₀ h
+  have hex : ∃ n : ℕ, ∃ q ∈ xSt Γ, ¬ Normal R (q.2.subst lv) ∧
+      (q.2.subst lv).size = n := by
+    obtain ⟨q, hq, hnot⟩ := exists_mem_xSt_not_normal h
     exact ⟨_, q, hq, hnot, rfl⟩
   obtain ⟨q, hq, hnot, hsize⟩ := Nat.find_spec hex
   refine ⟨q, hq, hnot, fun w hw hlt => ?_⟩
   by_contra hc
-  refine Nat.find_min hex (m := (w.2.subst fun υ y => lv υ y i₀).size) ?_ ⟨w, hw, hc, rfl⟩
+  refine Nat.find_min hex (m := (w.2.subst lv).size) ?_ ⟨w, hw, hc, rfl⟩
   have h1 := Term.size_lt_of_isProperSubterm hlt
   omega
 
@@ -178,43 +175,42 @@ need that *and* that no non-variable term of the system computes the same value 
 public context the constraint's derivation gives could be a bare hole, which has no internal
 position for the step to fire at. Minimising the instance's size over all the system's terms and
 then asking whether a non-variable term attains the minimum settles both at once. -/
-theorem exists_mem_xSt_min_cases [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
+theorem exists_mem_xSt_min_cases {Γ : XSystem S α}
     (h : tMulti R lv Γ ≠ 0) :
     (∃ (f : S.Op) (ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
-        (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ i₀ ∧
-        ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀) ∧
-        ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀)
-            ((Term.app f rfl ws).subst fun υ y => lv υ y i₀) →
-          Normal R (w.2.subst fun υ y => lv υ y i₀)) ∨
-      ∃ (τ₀ : S.Srt) (x₀ : α τ₀), (⟨τ₀, Term.var x₀⟩ : STerm S α) ∈ xSt Γ i₀ ∧
-        ¬ Normal R (lv τ₀ x₀ i₀) ∧
-        (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
-          Normal R (w.2.subst fun υ y => lv υ y i₀)) ∧
-        ∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
-          (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
-          Normal R (w.2.subst fun υ y => lv υ y i₀) := by
+        (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ ∧
+        ¬ Normal R ((Term.app f rfl ws).subst lv) ∧
+        ∀ w ∈ xSt Γ, IsProperSubterm (w.2.subst lv) ((Term.app f rfl ws).subst lv) →
+          Normal R (w.2.subst lv)) ∨
+      ∃ (τ₀ : S.Srt) (x₀ : α τ₀), (⟨τ₀, Term.var x₀⟩ : STerm S α) ∈ xSt Γ ∧
+        ¬ Normal R (lv τ₀ x₀) ∧
+        (∀ w ∈ xSt Γ, IsProperSubterm (w.2.subst lv) (lv τ₀ x₀) →
+          Normal R (w.2.subst lv)) ∧
+        ∀ w ∈ xSt Γ, (∀ y : α w.1, w.2 ≠ Term.var y) →
+          (⟨w.1, w.2.subst lv⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀⟩ →
+          Normal R (w.2.subst lv) := by
   classical
-  have hex : ∃ n : ℕ, ∃ q ∈ xSt Γ i₀, ¬ Normal R (q.2.subst fun υ y => lv υ y i₀) ∧
-      (q.2.subst fun υ y => lv υ y i₀).size = n := by
-    obtain ⟨q, hq, hnot⟩ := exists_mem_xSt_not_normal i₀ h
+  have hex : ∃ n : ℕ, ∃ q ∈ xSt Γ, ¬ Normal R (q.2.subst lv) ∧
+      (q.2.subst lv).size = n := by
+    obtain ⟨q, hq, hnot⟩ := exists_mem_xSt_not_normal h
     exact ⟨_, q, hq, hnot, rfl⟩
   obtain ⟨q, hq, hnot, hsize⟩ := Nat.find_spec hex
   -- nothing with a reducible instance is smaller than the minimum
-  have hmin : ∀ w ∈ xSt Γ i₀, (w.2.subst fun υ y => lv υ y i₀).size < Nat.find hex →
-      Normal R (w.2.subst fun υ y => lv υ y i₀) := by
+  have hmin : ∀ w ∈ xSt Γ, (w.2.subst lv).size < Nat.find hex →
+      Normal R (w.2.subst lv) := by
     intro w hw hlt
     by_contra hc
     exact Nat.find_min hex hlt ⟨w, hw, hc, rfl⟩
-  by_cases hca : ∃ q' ∈ xSt Γ i₀, (¬ ∃ y : α q'.1, q'.2 = Term.var y) ∧
-      ¬ Normal R (q'.2.subst fun υ y => lv υ y i₀) ∧
-      (q'.2.subst fun υ y => lv υ y i₀).size = Nat.find hex
+  by_cases hca : ∃ q' ∈ xSt Γ, (¬ ∃ y : α q'.1, q'.2 = Term.var y) ∧
+      ¬ Normal R (q'.2.subst lv) ∧
+      (q'.2.subst lv).size = Nat.find hex
   · -- a non-variable term attains the minimum: the redex is at its root
     obtain ⟨⟨υ, t⟩, hq', hnv, hnot', hsz'⟩ := hca
     cases t with
     | var y => exact absurd ⟨y, rfl⟩ hnv
     | app f hf ws =>
       subst hf
-      have hsz : ((Term.app f rfl ws).subst fun υ' y => lv υ' y i₀).size = Nat.find hex := hsz'
+      have hsz : ((Term.app f rfl ws).subst lv).size = Nat.find hex := hsz'
       refine Or.inl ⟨f, ws, hq', hnot', fun w hw hlt => ?_⟩
       refine hmin w hw ?_
       have h1 := Term.size_lt_of_isProperSubterm hlt
@@ -225,7 +221,7 @@ theorem exists_mem_xSt_min_cases [Subsingleton ι] {Γ : XSystem S α ι} (i₀ 
       by_contra hc
       exact hca ⟨⟨τ₀, t⟩, hq, hc, hnot, hsize⟩
     obtain ⟨x₀, rfl⟩ := hvar
-    have hsz : (lv τ₀ x₀ i₀).size = Nat.find hex := hsize
+    have hsz : (lv τ₀ x₀).size = Nat.find hex := hsize
     refine Or.inr ⟨τ₀, x₀, hq, hnot, fun w hw hlt => ?_, fun w hw hnv heq => ?_⟩
     · refine hmin w hw ?_
       have h1 := Term.size_lt_of_isProperSubterm hlt
@@ -234,7 +230,7 @@ theorem exists_mem_xSt_min_cases [Subsingleton ι] {Γ : XSystem S α ι} (i₀ 
       refine hca ⟨w, hw, fun hcc => ?_, hc, ?_⟩
       · obtain ⟨y, hy⟩ := hcc
         exact hnv y hy
-      · have h1 : (w.2.subst fun υ y => lv υ y i₀).size = (lv τ₀ x₀ i₀).size :=
+      · have h1 : (w.2.subst lv).size = (lv τ₀ x₀).size :=
           congrArg (fun r : STerm S α => r.2.size) heq
         omega
 
@@ -242,12 +238,12 @@ end Minimal
 
 section Reduce
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Fintype ι] {R : Rules S α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
+variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
+  {lv : Subst S α α} {μ : Subst S α α}
 
 open Classical in
 /-- Removing an item can only remove terms. -/
-theorem tMulti_le_remove (Γ₁ Γ₂ : XSystem S α ι) (it : XItem S α ι) :
+theorem tMulti_le_remove (Γ₁ Γ₂ : XSystem S α) (it : XItem S α) :
     tMulti R lv (Γ₁ ++ Γ₂) ≤ tMulti R lv (Γ₁ ++ it :: Γ₂) := by
   rw [tMulti_append, tMulti_append, tMulti_cons]
   have h : tMulti R lv Γ₂
@@ -256,37 +252,35 @@ theorem tMulti_le_remove (Γ₁ Γ₂ : XSystem S α ι) (it : XItem S α ι) :
   exact add_le_add le_rfl h
 
 /-- **A system whose terms are all `R`-reduced carries none the measure reads.** -/
-theorem tMulti_eq_zero_of_normal {Δ : XSystem S α ι}
-    (h : ∀ it ∈ Δ, ∀ q ∈ XItem.measVals it, ∀ i : ι, Normal R (Val.isubst lv q.2 i)) :
+theorem tMulti_eq_zero_of_normal {Δ : XSystem S α}
+    (h : ∀ it ∈ Δ, ∀ q ∈ XItem.measVals it, Normal R (q.2.subst lv)) :
     tMulti R lv Δ = 0 := by
   classical
   rw [tMulti]
   refine Multiset.filter_eq_nil.mpr fun p hp => ?_
-  rw [valTerms, Multiset.mem_bind] at hp
-  obtain ⟨q, hq, hpq⟩ := hp
+  rw [valTerms, Multiset.mem_map] at hp
+  obtain ⟨q, hq, rfl⟩ := hp
   obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hq)
-  obtain ⟨i, -, rfl⟩ := Multiset.mem_map.mp hpq
-  exact not_not_intro (h it hit q hqit i)
+  exact not_not_intro (h it hit q hqit)
 
 open Classical in
 /-- **And conversely**: the thesis' `t(λ,Σ) = ∅` says every term of the system is `R`-reduced under
 the assignment, which is how the progression lemma reads the first component. -/
-theorem normal_of_tMulti_eq_zero {Δ : XSystem S α ι} (h : tMulti R lv Δ = 0) {it : XItem S α ι}
-    (hit : it ∈ Δ) {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) (i : ι) :
-    Normal R (Val.isubst lv q.2 i) := by
+theorem normal_of_tMulti_eq_zero {Δ : XSystem S α} (h : tMulti R lv Δ = 0) {it : XItem S α}
+    (hit : it ∈ Δ) {q : (τ : S.Srt) × Term S α τ} (hq : q ∈ XItem.measVals it) :
+    Normal R (q.2.subst lv) := by
   by_contra hc
-  have hmem : (⟨q.1, Val.isubst lv q.2 i⟩ : STerm S α) ∈ tMulti R lv Δ := by
-    rw [tMulti, Multiset.mem_filter, valTerms, Multiset.mem_bind]
-    exact ⟨⟨q, Multiset.mem_coe.mpr (List.mem_flatMap.mpr ⟨it, hit, hq⟩),
-      Multiset.mem_map.mpr ⟨i, by simp, rfl⟩⟩, hc⟩
+  have hmem : (⟨q.1, q.2.subst lv⟩ : STerm S α) ∈ tMulti R lv Δ := by
+    rw [tMulti, Multiset.mem_filter, valTerms, Multiset.mem_map]
+    exact ⟨⟨q, Multiset.mem_coe.mpr (List.mem_flatMap.mpr ⟨it, hit, hq⟩), rfl⟩, hc⟩
   rw [h] at hmem
   exact absurd hmem (Multiset.notMem_zero _)
 
 /-! ## The rules that drop a value -/
 
 /-- **Discard loses the value of the rule it drops**: the equation it records has none. -/
-theorem tMulti_le_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} :
+theorem tMulti_le_discard {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {M N : Term S α τ}
+    {t : Term S α τ} :
     tMulti R lv (Γ₁ ++ XItem.eqn [] N M :: Γ₂) ≤ tMulti R lv (Γ₁ ++ XItem.know M t :: Γ₂) := by
   refine tMulti_le_forall₂ (forall₂_replace_of_refl
     (P := fun jt it => itemTerms lv jt ≤ itemTerms lv it) (fun _ => le_rfl) ?_ Γ₁ Γ₂)
@@ -294,12 +288,12 @@ theorem tMulti_le_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Te
 
 /-- **Constrain loses both sides of the equation it solves**: what it records in their place is a
 normalisation condition, which the measure does not read. -/
-theorem tMulti_le_constrain (hlv : compFo μ lv = lv) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
-    {u v : Val S α ι τ} {xs : List (Sigma α)} :
+theorem tMulti_le_constrain (hlv : compFo μ lv = lv) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt}
+    {u v : Term S α τ} {xs : List (Sigma α)} :
     tMulti R lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
       ≤ tMulti R lv (Γ₁ ++ XItem.eq u v :: Γ₂) := by
   rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv, tMulti_append]
-  have hnorm : tMulti R lv ([XItem.norm u] : XSystem S α ι) = 0 := by
+  have hnorm : tMulti R lv ([XItem.norm u] : XSystem S α) = 0 := by
     classical
     rw [tMulti, valTerms]
     simp [XItem.measVals]
@@ -307,37 +301,37 @@ theorem tMulti_le_constrain (hlv : compFo μ lv = lv) {Γ₁ Γ₂ : XSystem S �
   exact tMulti_le_remove Γ₁ Γ₂ (XItem.eq u v)
 
 /-- The two terms an equality constraint puts at the top. -/
-theorem itemTerms_eq {υ : S.Srt} (u v : Val S α ι υ) :
-    itemTerms lv (XItem.eq u v : XItem S α ι)
-      = (Finset.univ.val : Multiset ι).map (fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))
-        + (Finset.univ.val : Multiset ι).map (fun i => (⟨υ, Val.isubst lv v i⟩ : STerm S α)) := by
-  simp [itemTerms, XItem.measVals, Multiset.bind, Multiset.join]
+theorem itemTerms_eq {υ : S.Srt} (u v : Term S α υ) :
+    itemTerms lv (XItem.eq u v : XItem S α)
+      = ({⟨υ, u.subst lv⟩} : Multiset (STerm S α)) + {⟨υ, v.subst lv⟩} := by
+  simp [itemTerms, XItem.measVals]
+  rfl
 
-theorem itemTerms_neq {υ : S.Srt} (u v : Val S α ι υ) :
-    itemTerms lv (XItem.neq u v : XItem S α ι)
-      = (Finset.univ.val : Multiset ι).map (fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))
-        + (Finset.univ.val : Multiset ι).map (fun i => (⟨υ, Val.isubst lv v i⟩ : STerm S α)) := by
-  simp [itemTerms, XItem.measVals, Multiset.bind, Multiset.join]
+theorem itemTerms_neq {υ : S.Srt} (u v : Term S α υ) :
+    itemTerms lv (XItem.neq u v : XItem S α)
+      = ({⟨υ, u.subst lv⟩} : Multiset (STerm S α)) + {⟨υ, v.subst lv⟩} := by
+  simp [itemTerms, XItem.measVals]
+  rfl
 
 open Classical in
 /-- **Relate changes no term the measure reads.** The value of the constraint it opens is one the
 system already knows and its instance is `R`-reduced — which is the thesis' own hypothesis on the
 rule, `tλ` being in normal form — so the filter drops it, and the equation and the normalisation
 condition it records carry no term at all. -/
-theorem tMulti_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
-    {t₀ : Val S α ι τ} (hnorm : ∀ i : ι, Normal R (Val.isubst lv t₀ i)) :
+theorem tMulti_relate {Γ : XSystem S α} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Term S α τ} (hnorm : Normal R (t₀.subst lv)) :
     tMulti R lv (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
       = tMulti R lv Γ := by
   rw [tMulti_append]
   have hded : Multiset.filter (fun p => ¬ Normal R p.2)
-      (itemTerms lv (XItem.ded X₀ t₀ : XItem S α ι)) = 0 := by
+      (itemTerms lv (XItem.ded X₀ t₀ : XItem S α)) = 0 := by
     refine Multiset.filter_eq_nil.mpr fun p hp => ?_
-    simp only [itemTerms, XItem.measVals, Multiset.coe_singleton, Multiset.singleton_bind,
-      Multiset.mem_map] at hp
-    obtain ⟨i, -, rfl⟩ := hp
-    exact not_not_intro (hnorm i)
+    simp only [itemTerms, XItem.measVals, Multiset.coe_singleton, Multiset.map_singleton,
+      Multiset.mem_singleton] at hp
+    subst hp
+    exact not_not_intro hnorm
   have htail : tMulti R lv
-      ([XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] : XSystem S α ι) = 0 := by
+      ([XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] : XSystem S α) = 0 := by
     rw [tMulti_cons, hded, Multiset.zero_add, tMulti_cons, tMulti_cons]
     simp [itemTerms, XItem.measVals, tMulti, valTerms]
   rw [htail, add_zero]
@@ -351,38 +345,37 @@ to the first component is uniform — every term of `Σλ'` is a reduct of the c
 
 section Assignment
 
-variable {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {lv' : Subst S α α}
 
 open Classical in
 /-- **The terms the measure reads depend on the assignment only at the variables the values
 mention**, which is what a rule that *extends* the assignment at fresh variables needs: the
 extension leaves the component where it was. -/
-theorem tMulti_congr_lv {Γ : XSystem S α ι}
-    (h : ∀ q ∈ Γ.flatMap XItem.measVals, Val.isubst lv' q.2 = Val.isubst lv q.2) :
+theorem tMulti_congr_lv {Γ : XSystem S α}
+    (h : ∀ q ∈ Γ.flatMap XItem.measVals, q.2.subst lv' = q.2.subst lv) :
     tMulti R lv' Γ = tMulti R lv Γ := by
   rw [tMulti, tMulti, valTerms, valTerms]
-  refine congrArg _ (Multiset.bind_congr fun q hq => ?_)
-  exact Multiset.map_congr rfl fun i _ => by rw [h q (by simpa using hq)]
+  refine congrArg _ (Multiset.map_congr rfl fun q hq => ?_)
+  rw [h q (by simpa using hq)]
 
 open Classical in
 /-- **A reduced assignment does not add a term the measure reads**, item by item. -/
 theorem multiLe_itemTerms_of_lv
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    (it : XItem S α ι) :
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    (it : XItem S α) :
     MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' it))
       (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
   rw [itemTerms, itemTerms]
-  refine multiLe_bind_filter fun q _ => ?_
-  refine multiLe_map_filter fun i _ => ?_
-  refine ⟨Val.isubst lv' q.2 i, ?_, Term.self_mem_subterms _⟩
-  exact Step.reflTransGen_subst_pointwise (fun υ y => hred υ y i) (q.2 i)
+  refine multiLe_map_filter fun q _ => ?_
+  refine ⟨q.2.subst lv', ?_, Term.self_mem_subterms _⟩
+  exact Step.reflTransGen_subst_pointwise hred q.2
 
 /-- **So it does not add one to the system either.** -/
 theorem multiLe_tMulti_of_lv
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i)) :
-    ∀ Γ : XSystem S α ι, MultiLe R (tMulti R lv' Γ) (tMulti R lv Γ)
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y)) :
+    ∀ Γ : XSystem S α, MultiLe R (tMulti R lv' Γ) (tMulti R lv Γ)
   | [] => MultiLe.refl
   | it :: Γ => by
     classical
@@ -391,46 +384,43 @@ theorem multiLe_tMulti_of_lv
 
 open Classical in
 /-- **The strict decrease at one value of one item the assignment reduces**: the value is one the
-measure reads, and at one index its instance both moves and was reducible. -/
+measure reads, and its instance both moves and was reducible. -/
 theorem multiLt_itemTerms_of_lv
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {it : XItem S α ι} {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it)
-    (hwit : ∃ i : ι, Val.isubst lv' q.2 i ≠ Val.isubst lv q.2 i ∧
-      ¬ Normal R (Val.isubst lv q.2 i)) :
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {it : XItem S α} {q : (τ : S.Srt) × Term S α τ} (hq : q ∈ XItem.measVals it)
+    (hwit : q.2.subst lv' ≠ q.2.subst lv ∧ ¬ Normal R (q.2.subst lv)) :
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' it))
       (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
-  obtain ⟨i₀, hne, hn⟩ := hwit
-  have hbelow : ∀ (p : (τ : S.Srt) × Val S α ι τ) (i : ι),
-      Below R (⟨p.1, Val.isubst lv' p.2 i⟩ : STerm S α) ⟨p.1, Val.isubst lv p.2 i⟩ :=
-    fun p i => ⟨Val.isubst lv' p.2 i,
-      Step.reflTransGen_subst_pointwise (fun υ y => hred υ y i) (p.2 i),
+  obtain ⟨hne, hn⟩ := hwit
+  have hbelow : ∀ p : (τ : S.Srt) × Term S α τ,
+      Below R (⟨p.1, p.2.subst lv'⟩ : STerm S α) ⟨p.1, p.2.subst lv⟩ :=
+    fun p => ⟨p.2.subst lv', Step.reflTransGen_subst_pointwise hred p.2,
       Term.self_mem_subterms _⟩
   rw [itemTerms, itemTerms]
-  refine multiLt_bind_filter (fun p _ => multiLe_map_filter fun i _ => hbelow p i)
-    ⟨q, Multiset.mem_coe.mpr hq, multiLt_map_filter (fun i _ => hbelow q i) ?_⟩
-  exact ⟨i₀, Finset.mem_val.mpr (Finset.mem_univ i₀), by simpa using hne, hn⟩
+  refine multiLt_map_filter (fun p _ => hbelow p) ?_
+  exact ⟨q, Multiset.mem_coe.mpr hq, by simpa using hne, hn⟩
 
 open Classical in
 /-- **In particular at a constraint**, which is where a `Context` step is guessed. -/
 theorem multiLt_itemTerms_ded_of_lv
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} {X : α υ} {u : Val S α ι υ}
-    (hwit : ∃ i : ι, Val.isubst lv' u i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {υ : S.Srt} {X : α υ} {u : Term S α υ}
+    (hwit : u.subst lv' ≠ u.subst lv ∧ ¬ Normal R (u.subst lv)) :
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv' (XItem.ded X u : XItem S α ι)))
+        (itemTerms lv' (XItem.ded X u : XItem S α)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.ded X u : XItem S α ι))) :=
+        (itemTerms lv (XItem.ded X u : XItem S α))) :=
   multiLt_itemTerms_of_lv hred (q := ⟨υ, u⟩)
     (by rw [XItem.measVals]; exact List.mem_singleton.mpr rfl) hwit
 
 open Classical in
 /-- **So the system's terms strictly decrease** when one of its items' do. -/
 theorem multiLt_tMulti_of_lv
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {Γ₁ Γ₂ : XSystem S α} {it : XItem S α}
     (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' it))
       (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it))) :
     MultiLt R (tMulti R lv' (Γ₁ ++ it :: Γ₂)) (tMulti R lv (Γ₁ ++ it :: Γ₂)) := by
@@ -442,12 +432,12 @@ open Classical in
 /-- **The strict drop a `Context` step spends.** The assignment reduces everywhere, and at the
 constraint the step was guessed from it moves a value that was reducible — which is what the step is
 guessed from. -/
-theorem multiLt_tMulti_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    (hwit : ∃ i : ι, lv' τ₀ x₀ i ≠ lv τ₀ x₀ i ∧ ¬ Normal R (lv τ₀ x₀ i)) :
-    MultiLt R (tMulti R lv' (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂))
-      (tMulti R lv (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)) :=
+theorem multiLt_tMulti_context {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    (hwit : lv' τ₀ x₀ ≠ lv τ₀ x₀ ∧ ¬ Normal R (lv τ₀ x₀)) :
+    MultiLt R (tMulti R lv' (Γ₁ ++ (XItem.ded X₀ (Term.var x₀) : XItem S α) :: Γ₂))
+      (tMulti R lv (Γ₁ ++ (XItem.ded X₀ (Term.var x₀) : XItem S α) :: Γ₂)) :=
   multiLt_tMulti_of_lv hred (multiLt_itemTerms_ded_of_lv hred (by simpa using hwit))
 
 end Assignment
@@ -468,42 +458,42 @@ that leaves the assignment alone.
 
 section Narrowing
 
-variable {ρ₀ : ElemRepl S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {ρ₀ : ElemRepl S α} {lv' : Subst S α α}
 
 open Classical in
-/-- **A narrowed value's reducible terms are no more than the value's**, component by component:
+/-- **A narrowed value's reducible terms are no more than the value's**:
 what the replacement puts there is a reduct. -/
 theorem multiLe_one_value
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} (u u' : Val S α ι υ) (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i)) :
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {υ : S.Srt} (u u' : Term S α υ) (hrep : SynReplaces ρ₀ u u') :
     MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2)
-        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)))
+        ({⟨υ, u'.subst lv'⟩} : Multiset (STerm S α)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
-        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
-  refine multiLe_map_filter fun i _ => ?_
-  exact ⟨Val.isubst lv' u' i, reflTransGen_of_replaces hkey hred hrep i,
-    Term.self_mem_subterms _⟩
+        ({⟨υ, u.subst lv⟩} : Multiset (STerm S α))) := by
+  simpa using multiLe_map_filter (I := ({()} : Multiset Unit))
+    (f := fun _ => (⟨υ, u.subst lv⟩ : STerm S α))
+    (g := fun _ => (⟨υ, u'.subst lv'⟩ : STerm S α))
+    fun _ _ => ⟨u'.subst lv', reflTransGen_of_replaces hkey hred hrep,
+      Term.self_mem_subterms _⟩
 
 open Classical in
 /-- **A narrowed item's reducible terms are no more than the item's**, term by term. -/
 theorem multiLe_itemTerms_narrows
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {it jt : XItem S α ι} (h : XItem.Narrows ρ₀ it jt) :
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {it jt : XItem S α} (h : XItem.Narrows ρ₀ it jt) :
     MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
       (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
-  have hval : ∀ {υ : S.Srt} (u u' : Val S α ι υ), (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
+  have hval : ∀ {υ : S.Srt} (u u' : Term S α υ), SynReplaces ρ₀ u u' →
       MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2)
-          ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)))
+          ({⟨υ, u'.subst lv'⟩} : Multiset (STerm S α)))
         (Multiset.filter (fun p => ¬ Normal R p.2)
-          ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) :=
+          ({⟨υ, u.subst lv⟩} : Multiset (STerm S α))) :=
     fun u u' hrep => multiLe_one_value hkey hred u u' hrep
   cases h with
   | pub w => simp [itemTerms, XItem.measVals, MultiLe]
@@ -522,12 +512,11 @@ theorem multiLe_itemTerms_narrows
 
 /-- **So the narrowed system's are no more than the system's.** -/
 theorem multiLe_tMulti_narrows
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {Γ Γ'' : XSystem S α ι} (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') :
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {Γ Γ'' : XSystem S α} (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') :
     MultiLe R (tMulti R lv' Γ'') (tMulti R lv Γ) := by
   induction hnar with
   | nil => exact multiLe_tMulti_of_lv hred []
@@ -536,10 +525,10 @@ theorem multiLe_tMulti_narrows
     exact MultiLe.add (multiLe_itemTerms_narrows hkey hred hit) ih
 
 /-- The normalisation conditions a `Narrowing` step records carry no term the measure reads. -/
-@[simp] theorem tMulti_xNorms : tMulti R lv (xNorms (ι := ι) ρ₀) = 0 := by
+@[simp] theorem tMulti_xNorms : tMulti R lv (xNorms ρ₀) = 0 := by
   classical
   rw [tMulti, valTerms]
-  have h : (xNorms (ι := ι) ρ₀).flatMap XItem.measVals = [] := by
+  have h : (xNorms ρ₀).flatMap XItem.measVals = [] := by
     refine List.eq_nil_iff_forall_not_mem.mpr fun q hq => ?_
     obtain ⟨it, hit, hq'⟩ := List.mem_flatMap.mp hq
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
@@ -549,12 +538,11 @@ theorem multiLe_tMulti_narrows
 
 /-- **Narrowing does not add a term the measure reads.** -/
 theorem tMulti_le_narrowing (hlv : compFo μ lv' = lv')
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {Γ Γ'' : XSystem S α ι} (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {Γ Γ'' : XSystem S α} (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
     {xs : List (Sigma α)} :
     MultiLe R (tMulti R lv' (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
       (tMulti R lv Γ) := by
@@ -563,77 +551,72 @@ theorem tMulti_le_narrowing (hlv : compFo μ lv' = lv')
   exact multiLe_tMulti_narrows hkey hred hnar
 
 open Classical in
-/-- **The strict decrease at one value**: the replacement makes its instance a proper reduct at some
-component, and that instance was reducible. -/
+/-- **The strict decrease at one value**: the replacement makes its instance a proper reduct,
+and that instance was reducible. -/
 theorem multiLt_one_value
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hwit : ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {υ : S.Srt} {u u' : Term S α υ} (hrep : SynReplaces ρ₀ u u')
+    (hwit : u'.subst lv' ≠ u.subst lv ∧ ¬ Normal R (u.subst lv)) :
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)))
+        ({⟨υ, u'.subst lv'⟩} : Multiset (STerm S α)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
-        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
-  obtain ⟨i₀, hne, hn⟩ := hwit
-  refine multiLt_map_filter (f := fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))
-    (g := fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)) (fun i _ => ?_) ?_
-  · exact ⟨Val.isubst lv' u' i, reflTransGen_of_replaces hkey hred hrep i,
-      Term.self_mem_subterms _⟩
-  · refine ⟨i₀, Finset.mem_val.mpr (Finset.mem_univ i₀), ?_, hn⟩
-    simpa using hne
+        ({⟨υ, u.subst lv⟩} : Multiset (STerm S α))) := by
+  obtain ⟨hne, hn⟩ := hwit
+  simpa using multiLt_map_filter (I := ({()} : Multiset Unit))
+    (f := fun _ => (⟨υ, u.subst lv⟩ : STerm S α))
+    (g := fun _ => (⟨υ, u'.subst lv'⟩ : STerm S α))
+    (fun _ _ => ⟨u'.subst lv', reflTransGen_of_replaces hkey hred hrep,
+      Term.self_mem_subterms _⟩)
+    ⟨(), Multiset.mem_singleton_self (), by simpa using hne, hn⟩
 
 open Classical in
 /-- The same for a constraint, which is where a `Narrowing` step is usually guessed. -/
 theorem multiLt_itemTerms_ded
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} {X : α υ} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hwit : ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {υ : S.Srt} {X : α υ} {u u' : Term S α υ} (hrep : SynReplaces ρ₀ u u')
+    (hwit : u'.subst lv' ≠ u.subst lv ∧ ¬ Normal R (u.subst lv)) :
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv' (XItem.ded X u' : XItem S α ι)))
+        (itemTerms lv' (XItem.ded X u' : XItem S α)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.ded X u : XItem S α ι))) := by
+        (itemTerms lv (XItem.ded X u : XItem S α))) := by
   simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hred hrep hwit
 
 open Classical in
 /-- And for an environment rule. -/
 theorem multiLt_itemTerms_know
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} {M : Term S α υ} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hwit : ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {υ : S.Srt} {M : Term S α υ} {u u' : Term S α υ} (hrep : SynReplaces ρ₀ u u')
+    (hwit : u'.subst lv' ≠ u.subst lv ∧ ¬ Normal R (u.subst lv)) :
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv' (XItem.know M u' : XItem S α ι)))
+        (itemTerms lv' (XItem.know M u' : XItem S α)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.know M u : XItem S α ι))) := by
+        (itemTerms lv (XItem.know M u : XItem S α))) := by
   simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hred hrep hwit
 
 open Classical in
 /-- And for an equality constraint, whose *other* side only reduces. -/
 theorem multiLt_itemTerms_eq
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} {u u' v v' : Val S α ι υ} (hu : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hv : ∀ i, SynReplaces ρ₀ (v i) (v' i))
-    (hwit : (∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧
-        ¬ Normal R (Val.isubst lv u i)) ∨
-      ∃ i : ι, Val.isubst lv' v' i ≠ Val.isubst lv v i ∧ ¬ Normal R (Val.isubst lv v i)) :
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {υ : S.Srt} {u u' v v' : Term S α υ} (hu : SynReplaces ρ₀ u u')
+    (hv : SynReplaces ρ₀ v v')
+    (hwit : (u'.subst lv' ≠ u.subst lv ∧ ¬ Normal R (u.subst lv)) ∨
+      (v'.subst lv' ≠ v.subst lv ∧ ¬ Normal R (v.subst lv))) :
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv' (XItem.eq u' v' : XItem S α ι)))
+        (itemTerms lv' (XItem.eq u' v' : XItem S α)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.eq u v : XItem S α ι))) := by
+        (itemTerms lv (XItem.eq u v : XItem S α))) := by
   rw [itemTerms_eq, itemTerms_eq, Multiset.filter_add, Multiset.filter_add]
   rcases hwit with hwit | hwit
   · exact multiLt_add_of_lt_of_le (multiLt_one_value hkey hred hu hwit)
@@ -644,20 +627,18 @@ theorem multiLt_itemTerms_eq
 open Classical in
 /-- And for a disequality constraint. -/
 theorem multiLt_itemTerms_neq
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} {u u' v v' : Val S α ι υ} (hu : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hv : ∀ i, SynReplaces ρ₀ (v i) (v' i))
-    (hwit : (∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧
-        ¬ Normal R (Val.isubst lv u i)) ∨
-      ∃ i : ι, Val.isubst lv' v' i ≠ Val.isubst lv v i ∧ ¬ Normal R (Val.isubst lv v i)) :
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {υ : S.Srt} {u u' v v' : Term S α υ} (hu : SynReplaces ρ₀ u u')
+    (hv : SynReplaces ρ₀ v v')
+    (hwit : (u'.subst lv' ≠ u.subst lv ∧ ¬ Normal R (u.subst lv)) ∨
+      (v'.subst lv' ≠ v.subst lv ∧ ¬ Normal R (v.subst lv))) :
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv' (XItem.neq u' v' : XItem S α ι)))
+        (itemTerms lv' (XItem.neq u' v' : XItem S α)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.neq u v : XItem S α ι))) := by
+        (itemTerms lv (XItem.neq u v : XItem S α))) := by
   rw [itemTerms_neq, itemTerms_neq, Multiset.filter_add, Multiset.filter_add]
   rcases hwit with hwit | hwit
   · exact multiLt_add_of_lt_of_le (multiLt_one_value hkey hred hu hwit)
@@ -669,12 +650,11 @@ open Classical in
 /-- **Narrowing decreases the first component**, the system split at the item the step was guessed
 from: everything else is no greater, and there the terms strictly decrease. -/
 theorem tMulti_lt_narrowing (hlv : compFo μ lv' = lv')
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α ι} {it jt : XItem S α ι}
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α} {it jt : XItem S α}
     (hnar₁ : List.Forall₂ (XItem.Narrows ρ₀) Γ₁ Γ₁'')
     (hnar₂ : List.Forall₂ (XItem.Narrows ρ₀) Γ₂ Γ₂'')
     (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
@@ -693,13 +673,13 @@ variable [DecidableEq (Sigma α)]
 
 /-- **Coalesce loses the value of the constraint it resolves** and touches nothing else the measure
 reads: the record it applies substitutes recipes only. -/
-theorem tMulti_le_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ} :
+theorem tMulti_le_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Term S α τ} :
     tMulti R lv (xSubstSo (oneSubst X₂ (Term.var X₁))
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
       ≤ tMulti R lv (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
   rw [tMulti_xSubstSo]
-  have hsplit : ∀ jt : XItem S α ι, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
+  have hsplit : ∀ jt : XItem S α, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
       = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ jt :: Γ₃ := by
     intro jt
     simp
@@ -710,12 +690,12 @@ theorem tMulti_le_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
 
 /-- **Project loses the value of the constraint it resolves** as well: its record substitutes the
 recipes, and its unifier the values, which the assignment absorbs. -/
-theorem tMulti_le_project (hlv : compFo μ lv = lv) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+theorem tMulti_le_project (hlv : compFo μ lv = lv) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ}
     {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {xs : List (Sigma α)} :
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {xs : List (Sigma α)} :
     tMulti R lv (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
         ++ xRecordsFo xs μ)
-      ≤ tMulti R lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+      ≤ tMulti R lv (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) := by
   rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv, tMulti_xSubstSo]
   refine tMulti_le_forall₂ (forall₂_replace_of_refl
     (P := fun jt it => itemTerms lv jt ≤ itemTerms lv it) (fun _ => le_rfl) ?_ Γ₁ Γ₂)
@@ -724,129 +704,115 @@ theorem tMulti_le_project (hlv : compFo μ lv = lv) {Γ₁ Γ₂ : XSystem S α 
 /-- **Imitate changes no term at all**: the values it inserts are the arguments of the value it
 resolves, and that value's instance is `R`-reduced — `prop:inv_calN` — so neither it nor its
 arguments are read by the measure. -/
-theorem tMulti_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem tMulti_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hnorm : ∀ j : ι,
-      Normal R ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j)) :
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hnorm : Normal R ((Term.app f hf ts).subst lv)) :
     tMulti R lv (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
-      = tMulti R lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+      = tMulti R lv (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) := by
   classical
   -- the arguments' instances are subterms of the value's, hence `R`-reduced too
-  have harg : ∀ (i : Fin (S.arity f)) (j : ι), Normal R ((Val.isubst lv (ts i)) j) := by
-    intro i j
-    refine (hnorm j).of_isProperSubterm ?_
-    have hval : (Val.isubst lv (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) j
-        = Term.app f hf fun i => (ts i j).subst fun υ y => lv υ y j := Term.subst_app ..
-    rw [hval]
-    exact IsProperSubterm.direct hf (fun k => (ts k j).subst fun υ y => lv υ y j) i
+  have harg : ∀ i : Fin (S.arity f), Normal R ((ts i).subst lv) := by
+    intro i
+    refine hnorm.of_isProperSubterm ?_
+    rw [Term.subst_app]
+    exact IsProperSubterm.direct hf (fun k => (ts k).subst lv) i
   -- so neither the constraint the rule resolves nor the ones it inserts carry a term
-  have hzero : ∀ (υ : S.Srt) (Y : α υ) (w : Val S α ι υ),
-      (∀ j : ι, Normal R ((Val.isubst lv w) j)) →
-      tMulti R lv ([XItem.ded Y w] : XSystem S α ι) = 0 := by
+  have hzero : ∀ (υ : S.Srt) (Y : α υ) (w : Term S α υ),
+      Normal R (w.subst lv) →
+      tMulti R lv ([XItem.ded Y w] : XSystem S α) = 0 := by
     intro υ Y w hw
     rw [tMulti, valTerms]
     refine Multiset.filter_eq_nil.mpr ?_
     intro p hp
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, XItem.measVals,
-      Multiset.mem_bind, Multiset.mem_map] at hp
-    obtain ⟨q, hq, j, -, rfl⟩ := hp
-    obtain rfl : q = ⟨υ, w⟩ := by simpa using hq
-    exact not_not_intro (hw j)
+      Multiset.coe_singleton, Multiset.map_singleton, Multiset.mem_singleton] at hp
+    subst hp
+    exact not_not_intro hw
   rw [tMulti_xSubstSo, tMulti_append, tMulti_append, tMulti_cons, tMulti_append, tMulti_cons]
   have hsol : Multiset.filter (fun p => ¬ Normal R p.2)
-      (itemTerms lv (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) : XItem S α ι))
+      (itemTerms lv (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) : XItem S α))
       = 0 := by
     simp [itemTerms, XItem.measVals]
   have hX : Multiset.filter (fun p => ¬ Normal R p.2)
-      (itemTerms lv (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)) = 0 := by
-    have h := hzero τ X (fun j => Term.app f hf fun i => ts i j) hnorm
+      (itemTerms lv (XItem.ded X (Term.app f hf ts) : XItem S α)) = 0 := by
+    have h := hzero τ X (Term.app f hf ts) hnorm
     rw [tMulti, valTerms] at h
     simpa [itemTerms] using h
-  have hnew : tMulti R lv ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι) = 0 := by
+  have hnew : tMulti R lv ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α) = 0 := by
     refine Multiset.eq_zero_of_forall_notMem fun p hp => ?_
     rw [tMulti, valTerms, Multiset.mem_filter] at hp
     obtain ⟨hmem, hnot⟩ := hp
-    rw [Multiset.mem_bind] at hmem
-    obtain ⟨q, hq, hpq⟩ := hmem
+    rw [Multiset.mem_map] at hmem
+    obtain ⟨q, hq, rfl⟩ := hmem
     obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hq)
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
     obtain rfl : q = ⟨S.argSort f i, ts i⟩ := by simpa [XItem.measVals] using hqit
-    obtain ⟨j, -, rfl⟩ := Multiset.mem_map.mp hpq
-    exact hnot (harg i j)
+    exact hnot (harg i)
   rw [hsol, hX, hnew]
   simp
-
-
 
 /-- **And it does not raise the component when that value still reduces**: the terms `Imitate`
 inserts are the arguments of the one it loses, so each is a *proper subterm* of it — strictly below
 it for the thesis' order, and reducible only if it is. So the comparison needs no normality
 hypothesis, which is what the thesis' own statement of the lemma says, its
 "`f(t₁,…,tₙ)λ` est `𝓡`-réduit" being struck out. -/
-theorem tMulti_le_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem tMulti_le_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} :
     MultiLe R (tMulti R lv (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
-      (tMulti R lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+      (tMulti R lv (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) := by
   classical
-  by_cases hnorm : ∀ j : ι,
-      Normal R ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j)
+  by_cases hnorm : Normal R ((Term.app f hf ts).subst lv)
   · exact Or.inl (tMulti_imitate hnorm)
   -- the arguments' instances are proper subterms of the value's
-  have hsub : ∀ (i : Fin (S.arity f)) (j : ι),
-      IsProperSubterm ((Val.isubst lv (ts i)) j)
-        ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j) := by
-    intro i j
-    have hval : (Val.isubst lv (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) j
-        = Term.app f hf fun i => (ts i j).subst fun υ y => lv υ y j := Term.subst_app ..
-    rw [hval]
-    exact IsProperSubterm.direct hf (fun k => (ts k j).subst fun υ y => lv υ y j) i
+  have hsub : ∀ i : Fin (S.arity f),
+      IsProperSubterm ((ts i).subst lv) ((Term.app f hf ts).subst lv) := by
+    intro i
+    rw [Term.subst_app]
+    exact IsProperSubterm.direct hf (fun k => (ts k).subst lv) i
   have hsol : Multiset.filter (fun p => ¬ Normal R p.2)
-      (itemTerms lv (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) : XItem S α ι))
+      (itemTerms lv (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) : XItem S α))
       = 0 := by
     simp [itemTerms, XItem.measVals]
   have hLHS : tMulti R lv (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
       = tMulti R lv Γ₁ + tMulti R lv Γ₂
-        + tMulti R lv ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι) := by
+        + tMulti R lv ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α) := by
     rw [tMulti_xSubstSo, tMulti_append, tMulti_append, tMulti_cons, hsol, zero_add]
     exact add_right_comm _ _ _
-  have hRHS : tMulti R lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+  have hRHS : tMulti R lv (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
       = tMulti R lv Γ₁ + tMulti R lv Γ₂
         + Multiset.filter (fun p => ¬ Normal R p.2)
-          (itemTerms lv (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)) := by
+          (itemTerms lv (XItem.ded X (Term.app f hf ts) : XItem S α)) := by
     rw [tMulti_append, tMulti_cons, ← add_assoc]
     exact add_right_comm _ _ _
-  -- the value's own reducible instances, which are what the step loses
-  have hmemold : ∀ j : ι,
-      ¬ Normal R ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j) →
-      (⟨τ, (Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j⟩ : STerm S α)
+  -- the value's own reducible instance, which is what the step loses
+  have hmemold :
+      (⟨τ, (Term.app f hf ts).subst lv⟩ : STerm S α)
         ∈ Multiset.filter (fun p => ¬ Normal R p.2)
-          (itemTerms lv (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)) := by
-    intro j hj
-    simp [itemTerms, XItem.measVals, Multiset.mem_filter, hj]
-  obtain ⟨j₀, hj₀⟩ := not_forall.mp hnorm
+          (itemTerms lv (XItem.ded X (Term.app f hf ts) : XItem S α)) := by
+    simp only [itemTerms, XItem.measVals, Multiset.coe_singleton, Multiset.map_singleton,
+      Multiset.mem_filter, Multiset.mem_singleton, true_and]
+    exact hnorm
   refine Or.inr ⟨tMulti R lv Γ₁ + tMulti R lv Γ₂,
-    tMulti R lv ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι),
+    tMulti R lv ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α),
     Multiset.filter (fun p => ¬ Normal R p.2)
-      (itemTerms lv (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)),
+      (itemTerms lv (XItem.ded X (Term.app f hf ts) : XItem S α)),
     fun hc => ?_, hLHS, hRHS, fun y hy => ?_⟩
-  · exact absurd (hc ▸ hmemold j₀ hj₀) (Multiset.notMem_zero _)
-  -- and each term it inserts is strictly below the one it lost, at the same index
-  rw [tMulti, valTerms, Multiset.mem_filter, Multiset.mem_bind] at hy
-  obtain ⟨⟨q, hq, hyq⟩, hynot⟩ := hy
+  · exact absurd (hc ▸ hmemold) (Multiset.notMem_zero _)
+  -- and each term it inserts is strictly below the one it lost
+  rw [tMulti, valTerms, Multiset.mem_filter, Multiset.mem_map] at hy
+  obtain ⟨⟨q, hq, rfl⟩, -⟩ := hy
   obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hq)
   obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
   obtain rfl : q = ⟨S.argSort f i, ts i⟩ := by simpa [XItem.measVals] using hqit
-  obtain ⟨j, -, rfl⟩ := Multiset.mem_map.mp hyq
-  refine ⟨_, hmemold j fun hc => hynot ?_, Or.inr (hsub i j)⟩
-  exact hc.of_isProperSubterm (hsub i j)
+  exact ⟨_, hmemold, Or.inr (hsub i)⟩
 
 /-! ## The Context rules
 
@@ -859,44 +825,44 @@ grow, the rest of the system being read under an assignment that only reduces.
 
 section Context
 
-variable [Kinds S] {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ₀ : S.Srt} {l : Term S α τ₀}
+variable [Kinds S] {lv' : Subst S α α} {τ₀ : S.Srt} {l : Term S α τ₀}
   {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
 
 /-- The block `Context-1` inserts carries no term the measure reads. -/
 theorem tMulti_block₁_eq_zero (d : Decomp l) {r : Term S α τ₀}
-    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv υ y i))
-    (hr : ∀ i : ι, Normal R (r.subst fun υ y => lv υ y i)) :
-    tMulti R lv (d.block₁ (ι := ι) Ys rcp rcp' r) = 0 := by
-  refine tMulti_eq_zero_of_normal fun it hit q hq i => ?_
+    (hys : ∀ q ∈ d.ys, Normal R ((q.2).subst lv))
+    (hr : Normal R (r.subst lv)) :
+    tMulti R lv (d.block₁ Ys rcp rcp' r) = 0 := by
+  refine tMulti_eq_zero_of_normal fun it hit q hq => ?_
   rw [Decomp.block₁] at hit
   rcases List.mem_append.mp hit with hj | hj
   · rcases List.mem_append.mp hj with hj | hj
     · rw [Decomp.constraints] at hj
       obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hj
-      obtain rfl : q = ⟨q'.1, fun _ => q'.2⟩ := by simpa [XItem.measVals] using hq
-      exact hys q' hq' i
+      obtain rfl : q = q' := by simpa [XItem.measVals] using hq
+      exact hys q hq'
     · rw [Decomp.norms] at hj
       obtain ⟨q', -, rfl⟩ := List.mem_map.mp hj
       exact absurd hq (by simp [XItem.measVals])
   rcases List.mem_cons.mp hj with rfl | hj
-  · obtain rfl : q = ⟨τ₀, fun _ => r⟩ := by simpa [XItem.measVals] using hq
-    exact hr i
+  · obtain rfl : q = ⟨τ₀, r⟩ := by simpa [XItem.measVals] using hq
+    exact hr
   · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
       simpa using hj
     exact absurd hq (by simp [XItem.measVals])
 
 /-- And so does the block `Context-2` inserts, which derives no rule. -/
 theorem tMulti_block₂_eq_zero (d : Decomp l) {ctx' : Term S (Hole S α) τ₀}
-    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv υ y i)) :
-    tMulti R lv (d.block₂ (ι := ι) Ys rcp ctx') = 0 := by
-  refine tMulti_eq_zero_of_normal fun it hit q hq i => ?_
+    (hys : ∀ q ∈ d.ys, Normal R ((q.2).subst lv)) :
+    tMulti R lv (d.block₂ Ys rcp ctx') = 0 := by
+  refine tMulti_eq_zero_of_normal fun it hit q hq => ?_
   rw [Decomp.block₂] at hit
   rcases List.mem_append.mp hit with hj | hj
   · rcases List.mem_append.mp hj with hj | hj
     · rw [Decomp.constraints] at hj
       obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hj
-      obtain rfl : q = ⟨q'.1, fun _ => q'.2⟩ := by simpa [XItem.measVals] using hq
-      exact hys q' hq' i
+      obtain rfl : q = q' := by simpa [XItem.measVals] using hq
+      exact hys q hq'
     · rw [Decomp.norms] at hj
       obtain ⟨q', -, rfl⟩ := List.mem_map.mp hj
       exact absurd hq (by simp [XItem.measVals])
@@ -905,12 +871,12 @@ theorem tMulti_block₂_eq_zero (d : Decomp l) {ctx' : Term S (Hole S α) τ₀}
     exact absurd hq (by simp [XItem.measVals])
 
 /-- **Context-1 does not add a term the measure reads.** -/
-theorem tMulti_le_context₁ (d : Decomp l) {r : Term S α τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+theorem tMulti_le_context₁ (d : Decomp l) {r : Term S α τ₀} {Γ₁ Γ₂ : XSystem S α}
     {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
-    (hr : ∀ i : ι, Normal R (r.subst fun υ y => lv' υ y i)) :
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    (hys : ∀ q ∈ d.ys, Normal R ((q.2).subst lv'))
+    (hr : Normal R (r.subst lv')) :
     MultiLe R (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
       (tMulti R lv (Γ₁ ++ Γ₂)) := by
   rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv', tMulti_append,
@@ -918,11 +884,11 @@ theorem tMulti_le_context₁ (d : Decomp l) {r : Term S α τ₀} {Γ₁ Γ₂ :
   exact MultiLe.add (multiLe_tMulti_of_lv hred Γ₁) (multiLe_tMulti_of_lv hred Γ₂)
 
 /-- **And neither does Context-2.** -/
-theorem tMulti_le_context₂ (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+theorem tMulti_le_context₂ (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {Γ₁ Γ₂ : XSystem S α}
     {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i)) :
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    (hys : ∀ q ∈ d.ys, Normal R ((q.2).subst lv')) :
     MultiLe R (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
       (tMulti R lv (Γ₁ ++ Γ₂)) := by
   rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv', tMulti_append,
@@ -932,10 +898,10 @@ theorem tMulti_le_context₂ (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {�
 open Classical in
 /-- **Context-1 lowers the first component** as soon as the assignment strictly reduces the system's
 terms — which is what the step is guessed from, a redex inside the values disappearing. -/
-theorem tMulti_lt_context₁ (d : Decomp l) {r : Term S α τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+theorem tMulti_lt_context₁ (d : Decomp l) {r : Term S α τ₀} {Γ₁ Γ₂ : XSystem S α}
     {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
-    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
-    (hr : ∀ i : ι, Normal R (r.subst fun υ y => lv' υ y i))
+    (hys : ∀ q ∈ d.ys, Normal R ((q.2).subst lv'))
+    (hr : Normal R (r.subst lv'))
     (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
     MultiLt R (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
         ++ xRecordsFo xs μ)) (tMulti R lv (Γ₁ ++ Γ₂)) := by
@@ -945,9 +911,9 @@ theorem tMulti_lt_context₁ (d : Decomp l) {r : Term S α τ₀} {Γ₁ Γ₂ :
 
 open Classical in
 /-- **And so does Context-2.** -/
-theorem tMulti_lt_context₂ (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+theorem tMulti_lt_context₂ (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {Γ₁ Γ₂ : XSystem S α}
     {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
-    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
+    (hys : ∀ q ∈ d.ys, Normal R ((q.2).subst lv'))
     (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
     MultiLt R (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
         ++ xRecordsFo xs μ)) (tMulti R lv (Γ₁ ++ Γ₂)) := by
@@ -963,18 +929,18 @@ end Reduce
 
 section Image
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- **And what a substituted item offers is the image of what it offered**: the recipes take `ρ` and
 the values take `μ`, which is what `xFactsSubst₂` does to a fact. A parameter's recipe is untouched,
 `ρ` fixing the parameters. -/
-theorem fact_substFo_substSo {Δ : XSystem S α ι} {ρ μ : Subst S α α}
-    (_hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2) {it : XItem S α ι} (hit : it ∈ Δ)
-    {q : XFact S α ι}
-    (hq : XItem.fact Term.idSubst (dsubstVars S α ι)
+theorem fact_substFo_substSo {Δ : XSystem S α} {ρ μ : Subst S α α}
+    (_hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2) {it : XItem S α} (hit : it ∈ Δ)
+    {q : XFact S α}
+    (hq : XItem.fact Term.idSubst Term.idSubst
       (XItem.substFo μ (XItem.substSo ρ it)) = some q) :
-    ∃ p : XFact S α ι, XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
-      q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩ := by
+    ∃ p : XFact S α, XItem.fact Term.idSubst Term.idSubst it = some p ∧
+      q = ⟨p.1, (p.2.1).subst ρ, p.2.2.subst μ⟩ := by
   cases it with
   | @know τ M t =>
     refine ⟨⟨τ, M, t⟩, by simp [XItem.fact], ?_⟩
@@ -983,19 +949,19 @@ theorem fact_substFo_substSo {Δ : XSystem S α ι} {ρ μ : Subst S α α}
 
 /-- **And the equations it keeps**: an equation of the old system, read under the substitution of
 the recipes, is one of the new system's as soon as the item it comes from is still there. -/
-theorem eqn_mem_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
+theorem eqn_mem_substs {Γ Δ E : XSystem S α} {ρ μ : Subst S α α}
     (h : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → (XItem.eqn Zs A B : XItem S α ι) ∈ Δ)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → (XItem.eqn Zs A B : XItem S α) ∈ Δ)
     {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
-    (hmem : (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ Γ) :
-    (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstFo μ (xSubstSo ρ Δ) ++ E := by
+    (hmem : (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo ρ Γ) :
+    (XItem.eqn Zs A B : XItem S α) ∈ xSubstFo μ (xSubstSo ρ Δ) ++ E := by
   obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
   exact List.mem_append_left _ (List.mem_map.mpr
     ⟨XItem.substSo ρ (XItem.eqn Zs A₁ B₁),
       List.mem_map.mpr ⟨_, h Zs υ A₁ B₁ hmem₁, rfl⟩, rfl⟩)
 
 /-- **The identity substitutes nothing**, in either direction. -/
-@[simp] theorem xSubstSo_id (Γ : XSystem S α ι) : xSubstSo Term.idSubst Γ = Γ := by
+@[simp] theorem xSubstSo_id (Γ : XSystem S α) : xSubstSo Term.idSubst Γ = Γ := by
   rw [xSubstSo]
   refine List.map_congr_left (fun it _ => ?_) |>.trans (List.map_id _)
   cases it <;> simp [XItem.substSo, Term.subst_id]
@@ -1005,39 +971,36 @@ section SubstFoFix
 variable [DecidableEq (Sigma α)]
 
 /-- **A substitution that fixes a value's variables fixes the value.** -/
-theorem Val.isubst_diag_eq_self {μ : Subst S α α} {τ : S.Srt} {t : Val S α ι τ}
-    (hfix : ∀ p ∈ Val.vars t, μ p.1 p.2 = Term.var p.2) :
-    Val.isubst (diag μ) t = t := by
-  funext i
-  rw [isubst_diag_apply]
-  exact Term.subst_eq_self_of_eq_var fun p hp =>
-    hfix p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩)
+theorem subst_compFo_eq_self {μ : Subst S α α} {τ : S.Srt} {t : Term S α τ}
+    (hfix : ∀ p ∈ (t.varFinset : Set (Sigma α)), μ p.1 p.2 = Term.var p.2) :
+    t.subst μ = t :=
+  Term.subst_eq_self_of_eq_var fun p hp => hfix p (Finset.mem_coe.mpr hp)
 
 
 /-- **And one that fixes an item's values fixes the item**: `substFo` reads the item nowhere
 else. -/
-theorem XItem.substFo_eq_self {μ : Subst S α α} {it : XItem S α ι}
+theorem XItem.substFo_eq_self {μ : Subst S α α} {it : XItem S α}
     (hfix : ∀ p ∈ XItem.valVars it, μ p.1 p.2 = Term.var p.2) :
     XItem.substFo μ it = it := by
   cases it with
   | pub w => rfl
   | eqn Zs M N => rfl
   | solSo X M => rfl
-  | ded X t => rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p hp)]
-  | know M t => rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p hp)]
-  | norm t => rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p hp)]
-  | solFo x t => rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p hp)]
+  | ded X t => rw [XItem.substFo, subst_compFo_eq_self (fun p hp => hfix p hp)]
+  | know M t => rw [XItem.substFo, subst_compFo_eq_self (fun p hp => hfix p hp)]
+  | norm t => rw [XItem.substFo, subst_compFo_eq_self (fun p hp => hfix p hp)]
+  | solFo x t => rw [XItem.substFo, subst_compFo_eq_self (fun p hp => hfix p hp)]
   | eq u v =>
-    rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inl hp)),
-      Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inr hp))]
+    rw [XItem.substFo, subst_compFo_eq_self (fun p hp => hfix p (Or.inl hp)),
+      subst_compFo_eq_self (fun p hp => hfix p (Or.inr hp))]
   | neq u v =>
-    rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inl hp)),
-      Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inr hp))]
+    rw [XItem.substFo, subst_compFo_eq_self (fun p hp => hfix p (Or.inl hp)),
+      subst_compFo_eq_self (fun p hp => hfix p (Or.inr hp))]
 
 /-- **And a unifier that fixes a system's values fixes the system** — which is the branch of
 `lem:term_princ` the endgame runs in: a step whose unifier moves nothing the system has is a pure
 insertion, so what it leaves is what it was given, item for item. -/
-theorem xSubstFo_eq_self_of_fix {μ : Subst S α α} {Γ : XSystem S α ι}
+theorem xSubstFo_eq_self_of_fix {μ : Subst S α α} {Γ : XSystem S α}
     (hfix : ∀ p ∈ xValVars Γ, μ p.1 p.2 = Term.var p.2) : xSubstFo μ Γ = Γ := by
   rw [xSubstFo]
   refine (List.map_congr_left fun it hit => ?_).trans (List.map_id _)
@@ -1047,7 +1010,7 @@ theorem xSubstFo_eq_self_of_fix {μ : Subst S α α} {Γ : XSystem S α ι}
 /-- **And a whole system's.** This is what says a step whose unifier the system's variables escape
 is a pure *insertion* — the reading `lem:term_princ`'s endgame needs of a `Context` step in the
 branch where the fifth component has not dropped. -/
-theorem xSubstFo_eq_self {μ : Subst S α α} {Γ : XSystem S α ι}
+theorem xSubstFo_eq_self {μ : Subst S α α} {Γ : XSystem S α}
     (hfix : ∀ p ∈ xValVars Γ, μ p.1 p.2 = Term.var p.2) : xSubstFo μ Γ = Γ := by
   rw [xSubstFo]
   refine (List.map_congr_left fun it hit => ?_).trans (List.map_id _)
@@ -1055,13 +1018,13 @@ theorem xSubstFo_eq_self {μ : Subst S α α} {Γ : XSystem S α ι}
 
 end SubstFoFix
 
-@[simp] theorem xSubstFo_id (Γ : XSystem S α ι) : xSubstFo Term.idSubst Γ = Γ := by
+@[simp] theorem xSubstFo_id (Γ : XSystem S α) : xSubstFo Term.idSubst Γ = Γ := by
   rw [xSubstFo]
   exact List.map_congr_left (fun it _ => XItem.substFo_id it) |>.trans (List.map_id _)
 
 /-- Membership survives replacing one item by another, for an item distinct from the one
 replaced. -/
-theorem mem_replace_of_ne {Γ₁ Γ₂ : XSystem S α ι} {it jt kt : XItem S α ι}
+theorem mem_replace_of_ne {Γ₁ Γ₂ : XSystem S α} {it jt kt : XItem S α}
     (h : kt ∈ Γ₁ ++ it :: Γ₂) (hne : kt ≠ it) : kt ∈ Γ₁ ++ jt :: Γ₂ := by
   rcases List.mem_append.mp h with h' | h'
   · exact List.mem_append_left _ h'
@@ -1069,20 +1032,20 @@ theorem mem_replace_of_ne {Γ₁ Γ₂ : XSystem S α ι} {it jt kt : XItem S α
       (List.mem_cons_of_mem _ ((List.mem_cons.mp h').resolve_left hne))
 
 /-- And it survives dropping one, for an item distinct from it. -/
-theorem mem_drop_of_ne {Γ₁ Γ₂ : XSystem S α ι} {it kt : XItem S α ι}
+theorem mem_drop_of_ne {Γ₁ Γ₂ : XSystem S α} {it kt : XItem S α}
     (h : kt ∈ Γ₁ ++ it :: Γ₂) (hne : kt ≠ it) : kt ∈ Γ₁ ++ Γ₂ := by
   rcases List.mem_append.mp h with h' | h'
   · exact List.mem_append_left _ h'
   · exact List.mem_append_right _ ((List.mem_cons.mp h').resolve_left hne)
 
 /-- **`Coalesce` keeps the equations**, the constraint it resolves not being one. -/
-theorem eqn_mem_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ} {ρ : Subst S α α} {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
-    (hmem : (XItem.eqn Zs A B : XItem S α ι)
+theorem eqn_mem_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Term S α τ} {ρ : Subst S α α} {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
+    (hmem : (XItem.eqn Zs A B : XItem S α)
       ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
-    (XItem.eqn Zs A B : XItem S α ι)
+    (XItem.eqn Zs A B : XItem S α)
       ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)) := by
-  have hsplit : ∀ jt : XItem S α ι, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
+  have hsplit : ∀ jt : XItem S α, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
       = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ jt :: Γ₃ := by
     intro jt
     simp
@@ -1092,13 +1055,13 @@ theorem eqn_mem_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
   exact eqn_mem_substs (fun _ _ _ _ h => mem_replace_of_ne h (by simp)) hmem
 
 /-- **`Imitate` too**, the constraints it opens and the record it keeps not being equations. -/
-theorem eqn_mem_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem eqn_mem_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {M : Term S α τ} {ρ : Subst S α α}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {M : Term S α τ} {ρ : Subst S α α}
     {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
-    (hmem : (XItem.eqn Zs A B : XItem S α ι)
-      ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
-    (XItem.eqn Zs A B : XItem S α ι)
+    (hmem : (XItem.eqn Zs A B : XItem S α)
+      ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) :
+    (XItem.eqn Zs A B : XItem S α)
       ∈ xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X M :: Γ₂) := by
   rw [← List.append_nil (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
@@ -1110,25 +1073,25 @@ theorem eqn_mem_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
   · exact Or.inr (List.mem_cons_of_mem _ h')
 
 /-- **`Project` too**, the constraint it resolves not being one. -/
-theorem eqn_mem_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+theorem eqn_mem_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {M : Term S α τ} {ρ μ : Subst S α α} {xs : List (Sigma α)}
     {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
-    (hmem : (XItem.eqn Zs A B : XItem S α ι)
-      ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
-    (XItem.eqn Zs A B : XItem S α ι)
+    (hmem : (XItem.eqn Zs A B : XItem S α)
+      ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) :
+    (XItem.eqn Zs A B : XItem S α)
       ∈ xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ :=
   eqn_mem_substs (fun _ _ _ _ h => mem_replace_of_ne h (by simp)) hmem
 
 /-- **And `Constrain`**, the equality it solves not being an equation of `Ψ`. -/
-theorem eqn_mem_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem eqn_mem_constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     {μ : Subst S α α} {xs : List (Sigma α)}
     {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
-    (hmem : (XItem.eqn Zs A B : XItem S α ι)
+    (hmem : (XItem.eqn Zs A B : XItem S α)
       ∈ xSubstSo Term.idSubst (Γ₁ ++ XItem.eq u v :: Γ₂)) :
-    (XItem.eqn Zs A B : XItem S α ι)
+    (XItem.eqn Zs A B : XItem S α)
       ∈ xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ := by
-  rw [show (Γ₁ ++ Γ₂ ++ [XItem.norm u] : XSystem S α ι)
+  rw [show (Γ₁ ++ Γ₂ ++ [XItem.norm u] : XSystem S α)
       = xSubstSo Term.idSubst (Γ₁ ++ Γ₂ ++ [XItem.norm u]) from (xSubstSo_id _).symm]
   refine eqn_mem_substs (fun _ _ _ _ h => ?_) hmem
   exact List.mem_append_left _ (mem_drop_of_ne h (by simp))
@@ -1137,20 +1100,20 @@ end Image
 
 section FactsStrat
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+variable {S : Signature} {α : S.Srt → Type} [DecidableEq (Sigma α)]
 
 /-- **So when the old system's rules are all totally stratified, `Φ^S` is `Φ`** and the inclusion
 `lem:rfun` asks for says only that every rule of the new system is the image of one of the old. That
 is the setting of `prop:total_strat_regles` — along a standard derivation the second component of
 the measure is zero — and it is what makes the third component's comparison per rule a membership
 chase instead of a stratification argument. -/
-theorem xFactsStrat_subset_of_totStratSys {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+theorem xFactsStrat_subset_of_totStratSys {Γ Γ' : XSystem S α} {ρ μ : Subst S α α}
     (hstrat : XTotStratSys Γ)
-    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α ι,
-      XItem.fact Term.idSubst (dsubstVars S α ι) jt = some q →
-      ∃ it ∈ Γ, ∃ p : XFact S α ι,
-        XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
-          q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩) :
+    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α,
+      XItem.fact Term.idSubst Term.idSubst jt = some q →
+      ∃ it ∈ Γ, ∃ p : XFact S α,
+        XItem.fact Term.idSubst Term.idSubst it = some p ∧
+          q = ⟨p.1, (p.2.1).subst ρ, p.2.2.subst μ⟩) :
     xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ) := by
   rintro q ⟨jt, hjt, -, hq⟩
   obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hq
@@ -1159,11 +1122,11 @@ theorem xFactsStrat_subset_of_totStratSys {Γ Γ' : XSystem S α ι} {ρ μ : Su
 /-- **The inclusion `lem:rfun` asks for, for a rule that substitutes and inserts.** The new system
 is the old one's items — some of them replaced by items that offer no environment rule — read under
 the two substitutions, followed by a block that offers none either. -/
-theorem xFactsStrat_subset_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
+theorem xFactsStrat_subset_substs {Γ Δ E : XSystem S α} {ρ μ : Subst S α α}
     (hstrat : XTotStratSys Γ) (hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2)
-    (hΔ : ∀ it ∈ Δ, (∃ q : XFact S α ι,
-      XItem.fact Term.idSubst (dsubstVars S α ι) it = some q) → it ∈ Γ)
-    (hE : ∀ jt ∈ E, XItem.fact Term.idSubst (dsubstVars S α ι) jt = none) :
+    (hΔ : ∀ it ∈ Δ, (∃ q : XFact S α,
+      XItem.fact Term.idSubst Term.idSubst it = some q) → it ∈ Γ)
+    (hE : ∀ jt ∈ E, XItem.fact Term.idSubst Term.idSubst jt = none) :
     xFactsStrat (xSubstFo μ (xSubstSo ρ Δ) ++ E) ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ) := by
   refine xFactsStrat_subset_of_totStratSys hstrat fun jt hjt q hq => ?_
   rcases List.mem_append.mp hjt with hjt' | hjt'
@@ -1177,7 +1140,7 @@ theorem xFactsStrat_subset_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S �
 /-- **And the same for the restricted frame**: a rule of the new system whose recipe needs at most
 `k` parameters is the image of one whose own recipe needs at most `k`, because a record that leaves
 the parameters alone can only *raise* what a recipe needs. -/
-theorem xFactsBelow_subset_substs {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α} {k : ℕ}
+theorem xFactsBelow_subset_substs {Γ Γ' : XSystem S α} {ρ μ : Subst S α α} {k : ℕ}
     (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
     (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ)) :
     xFactsBelow Γ' k ⊆ xFactsSubst₂ ρ μ (xFactsBelow Γ k) := by
@@ -1196,15 +1159,15 @@ inclusion is immediate: a fact of the new system below the cut and away from the
 excused recipe has a preimage below the cut and away from the excused recipe itself, and that
 preimage `XTotStratBut Γ e` stratifies. At `e = none` nothing is excused and this is the plain
 inclusion. -/
-theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
+theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α}
     {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
     (_hwf : XSysWF Γ) (hstrat : XTotStratBut Γ e)
     (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
-    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α ι,
-      XItem.fact Term.idSubst (dsubstVars S α ι) jt = some q →
-      ∃ it ∈ Γ, ∃ p : XFact S α ι,
-        XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
-          q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩) :
+    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α,
+      XItem.fact Term.idSubst Term.idSubst jt = some q →
+      ∃ it ∈ Γ, ∃ p : XFact S α,
+        XItem.fact Term.idSubst Term.idSubst it = some p ∧
+          q = ⟨p.1, (p.2.1).subst ρ, p.2.2.subst μ⟩) :
     xFactsAway Γ' k (eSubst ρ e) ⊆ xFactsSubst₂ ρ μ (xFactsAway Γ k e) := by
   rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk, hqe⟩
   obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hfact
@@ -1219,7 +1182,7 @@ theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
   | pub w => trivial
   | know M t =>
     refine hstrat _ hit fun hc => hpe ?_
-    have hpeq : p = (⟨_, M, t⟩ : XFact S α ι) := by
+    have hpeq : p = (⟨_, M, t⟩ : XFact S α) := by
       simpa [XItem.fact] using hp.symm
     rw [hpeq]
     exact hc
@@ -1230,16 +1193,16 @@ excused — a `Context-1` step fires on a pre-resolved system, where `prop:total
 in full — and it is the **new** frame that keeps one recipe out: the one the step just published,
 which has no preimage. So `himg` is asked only of the items the new frame still reads, and the rule
 the step added is exactly the one it is not asked of. -/
-theorem xFactsAway_subset_of_totStratSys [Kinds S] {Γ Γ' : XSystem S α ι}
+theorem xFactsAway_subset_of_totStratSys [Kinds S] {Γ Γ' : XSystem S α}
     {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
     (hstrat : XTotStratSys Γ)
     (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
-    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α ι,
-      XItem.fact Term.idSubst (dsubstVars S α ι) jt = some q →
+    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α,
+      XItem.fact Term.idSubst Term.idSubst jt = some q →
       some (⟨q.1, q.2.1⟩ : (τ : S.Srt) × Term S α τ) ≠ e →
-      ∃ it ∈ Γ, ∃ p : XFact S α ι,
-        XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
-          q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩) :
+      ∃ it ∈ Γ, ∃ p : XFact S α,
+        XItem.fact Term.idSubst Term.idSubst it = some p ∧
+          q = ⟨p.1, (p.2.1).subst ρ, p.2.2.subst μ⟩) :
     xFactsAway Γ' k e ⊆ xFactsSubst₂ ρ μ (xFactsBelow Γ k) := by
   rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk, hqe⟩
   obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hfact hqe
@@ -1250,16 +1213,16 @@ theorem xFactsAway_subset_of_totStratSys [Kinds S] {Γ Γ' : XSystem S α ι}
 
 /-- **`Coalesce`'s inclusion**: the constraint it resolves offers no environment rule, so the rules
 of the new system are the old ones with the record applied to their recipes. -/
-theorem xFactsStrat_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ} {ρ : Subst S α α}
+theorem xFactsStrat_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Term S α τ} {ρ : Subst S α α}
     (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
     (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)),
       ρ p.1 p.2 = Term.var p.2) :
     xFactsStrat (xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
       ⊆ xFactsSubst₂ ρ Term.idSubst
         (xFactsStrat (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) := by
-  have hbridge : ∀ Δ : XSystem S α ι,
-      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α ι) := by
+  have hbridge : ∀ Δ : XSystem S α,
+      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α) := by
     intro Δ
     rw [xSubstFo_id, List.append_nil]
   rw [hbridge]
@@ -1276,19 +1239,19 @@ theorem xFactsStrat_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} 
   · exact List.mem_append_right _ (List.mem_cons_of_mem _ h')
 
 /-- **`Imitate`'s**: the constraints it opens and the record it keeps offer none either. -/
-theorem xFactsStrat_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem xFactsStrat_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {M : Term S α τ} {ρ : Subst S α α}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {M : Term S α τ} {ρ : Subst S α α}
     (hstrat : XTotStratSys
-      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hpars : ∀ p ∈ xPars (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2) :
     xFactsStrat (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X M :: Γ₂))
       ⊆ xFactsSubst₂ ρ Term.idSubst
-        (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
-  have hbridge : ∀ Δ : XSystem S α ι,
-      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α ι) := by
+        (xFactsStrat (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) := by
+  have hbridge : ∀ Δ : XSystem S α,
+      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α) := by
     intro Δ
     rw [xSubstFo_id, List.append_nil]
   rw [hbridge]
@@ -1303,15 +1266,15 @@ theorem xFactsStrat_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
   · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
 
 /-- **`Project`'s**: the constraint it resolves goes away and the records offer nothing. -/
-theorem xFactsStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+theorem xFactsStrat_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {M : Term S α τ} {ρ μ : Subst S α α} {xs : List (Sigma α)}
     (hstrat : XTotStratSys
-      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2) :
     xFactsStrat (xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ)
       ⊆ xFactsSubst₂ ρ μ
-        (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+        (xFactsStrat (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) := by
   refine xFactsStrat_subset_substs hstrat hpars (fun it hit hfact => ?_) (fun jt hjt => ?_)
   · rcases List.mem_append.mp hit with h | h
     · exact List.mem_append_left _ h
@@ -1323,14 +1286,14 @@ theorem xFactsStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
 
 /-- **The same for a rule that substitutes and inserts**, on the cut and with one rule excused:
 this is `xFactsStrat_subset_substs` read through `xFactsAway_subset_of_totStratBut`. -/
-theorem xFactsAway_subset_substs_but [Kinds S] {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
+theorem xFactsAway_subset_substs_but [Kinds S] {Γ Δ E : XSystem S α} {ρ μ : Subst S α α}
     {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)} (hwf : XSysWF Γ)
     (hstrat : XTotStratBut Γ e) (hlev : XLevelsOk Γ (xSubstFo μ (xSubstSo ρ Δ) ++ E))
     (hparsΓ : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
     (hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2)
-    (hΔ : ∀ it ∈ Δ, (∃ q : XFact S α ι,
-      XItem.fact Term.idSubst (dsubstVars S α ι) it = some q) → it ∈ Γ)
-    (hE : ∀ jt ∈ E, XItem.fact Term.idSubst (dsubstVars S α ι) jt = none) :
+    (hΔ : ∀ it ∈ Δ, (∃ q : XFact S α,
+      XItem.fact Term.idSubst Term.idSubst it = some q) → it ∈ Γ)
+    (hE : ∀ jt ∈ E, XItem.fact Term.idSubst Term.idSubst jt = none) :
     xFactsAway (xSubstFo μ (xSubstSo ρ Δ) ++ E) k (eSubst ρ e)
       ⊆ xFactsSubst₂ ρ μ (xFactsAway Γ k e) := by
   refine xFactsAway_subset_of_totStratBut hwf hstrat hlev hparsΓ fun jt hjt q hq => ?_
@@ -1343,8 +1306,8 @@ theorem xFactsAway_subset_substs_but [Kinds S] {Γ Δ E : XSystem S α ι} {ρ �
     exact absurd hq (by simp)
 
 /-- **`Coalesce`'s inclusion on the cut**, with one rule excused. -/
-theorem xFactsAway_coalesce_but [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ} {ρ : Subst S α α} {k : ℕ} {e : Option ((υ : S.Srt) × Term S α υ)}
+theorem xFactsAway_coalesce_but [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Term S α τ} {ρ : Subst S α α} {k : ℕ} {e : Option ((υ : S.Srt) × Term S α υ)}
     (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
     (hstrat : XTotStratBut (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) e)
     (hlev : XLevelsOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
@@ -1358,8 +1321,8 @@ theorem xFactsAway_coalesce_but [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} 
         (eSubst ρ e)
       ⊆ xFactsSubst₂ ρ Term.idSubst
         (xFactsAway (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) k e) := by
-  have hbridge : ∀ Δ : XSystem S α ι,
-      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α ι) := by
+  have hbridge : ∀ Δ : XSystem S α,
+      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α) := by
     intro Δ
     rw [xSubstFo_id, List.append_nil]
   rw [hbridge] at hlev ⊢
@@ -1377,26 +1340,26 @@ theorem xFactsAway_coalesce_but [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} 
   · exact List.mem_append_right _ (List.mem_cons_of_mem _ h')
 
 /-- **`Imitate`'s**, the same way. -/
-theorem xFactsAway_imitate_but [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem xFactsAway_imitate_but [Kinds S] {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {M : Term S α τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {M : Term S α τ}
     {ρ : Subst S α α} {k : ℕ} {e : Option ((υ : S.Srt) × Term S α υ)}
-    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hstrat : XTotStratBut
-      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) e)
-    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) e)
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
       (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X M :: Γ₂)))
-    (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
+    (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂),
       ρ p.1 p.2 = Term.var p.2)
     (hpars : ∀ p ∈ xPars (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
       XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2) :
     xFactsAway (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X M :: Γ₂)) k (eSubst ρ e)
       ⊆ xFactsSubst₂ ρ Term.idSubst
-        (xFactsAway (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) k e) := by
-  have hbridge : ∀ Δ : XSystem S α ι,
-      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α ι) := by
+        (xFactsAway (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) k e) := by
+  have hbridge : ∀ Δ : XSystem S α,
+      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α) := by
     intro Δ
     rw [xSubstFo_id, List.append_nil]
   rw [hbridge] at hlev ⊢
@@ -1412,22 +1375,22 @@ theorem xFactsAway_imitate_but [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S
   · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
 
 /-- **And `Project`'s**, where the unifier is applied as well. -/
-theorem xFactsAway_project_but [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+theorem xFactsAway_project_but [Kinds S] {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {M : Term S α τ} {ρ μ : Subst S α α} {xs : List (Sigma α)} {k : ℕ}
     {e : Option ((υ : S.Srt) × Term S α υ)}
-    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hstrat : XTotStratBut
-      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) e)
-    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) e)
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
       (xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ))
-    (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
+    (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂),
       ρ p.1 p.2 = Term.var p.2)
     (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2) :
     xFactsAway (xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) k
         (eSubst ρ e)
       ⊆ xFactsSubst₂ ρ μ
-        (xFactsAway (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) k e) := by
+        (xFactsAway (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) k e) := by
   refine xFactsAway_subset_substs_but hwf hstrat hlev hparsΓ hpars
     (fun it hit hfact => ?_) (fun jt hjt => ?_)
   · rcases List.mem_append.mp hit with h | h
@@ -1440,12 +1403,12 @@ theorem xFactsAway_project_but [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S
 
 /-- **And `Constrain`'s**: the equality it solves offers none, and neither does the normalisation
 condition it records. -/
-theorem xFactsStrat_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem xFactsStrat_constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hstrat : XTotStratSys (Γ₁ ++ XItem.eq u v :: Γ₂)) :
     xFactsStrat (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
       ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat (Γ₁ ++ XItem.eq u v :: Γ₂)) := by
-  rw [show (Γ₁ ++ Γ₂ ++ [XItem.norm u] : XSystem S α ι)
+  rw [show (Γ₁ ++ Γ₂ ++ [XItem.norm u] : XSystem S α)
       = xSubstSo Term.idSubst (Γ₁ ++ Γ₂ ++ [XItem.norm u]) from (xSubstSo_id _).symm]
   refine xFactsStrat_subset_substs hstrat (by simp) (fun it hit hfact => ?_) (fun jt hjt => ?_)
   · rcases List.mem_append.mp hit with h | h
@@ -1463,12 +1426,12 @@ its `Φ₁` takes out by hand. Here the cut at `k` does it: a rule of `Φ₀` is
 needs more parameters than `cor:appl_narrowing` allows what the step leaves unresolved, and the
 hypothesis `hk` is exactly that reading. Below the cut nothing is replaced, and the inclusion is the
 one `lem:rfun` asks for. -/
-theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α} {ρ₀ : ElemRepl S α}
     {μ : Subst S α α} {xs : List (Sigma α)} {k : ℕ}
     (hstrat : XTotStratSys Γ) (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
-    (hk : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
-      (∃ i : ι, (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ :
-        (υ : S.Srt) × Term S α υ) ∈ (t i).subterms) → k < maxpar Γ M) :
+    (hk : ∀ (τ : S.Srt) (M : Term S α τ) (t : Term S α τ), XRule Γ M t →
+      (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ :
+        (υ : S.Srt) × Term S α υ) ∈ t.subterms → k < maxpar Γ M) :
     xFactsBelow (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) k
       ⊆ xFactsSubst₂ Term.idSubst μ (xFactsBelow Γ k) := by
   rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk, -⟩
@@ -1478,17 +1441,17 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
     rcases List.mem_append.mp hit'' with h | h
     · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar h
       -- below the cut the replacement found nothing, so the value is the one it was
-      have key : ∀ {τ : S.Srt} (M : Term S α τ) (t t' : Val S α ι τ), XRule Γ M t →
-          (∀ i, SynReplaces ρ₀ (t i) (t' i)) → maxpar Γ M ≤ k → t' = t := by
+      have key : ∀ {τ : S.Srt} (M : Term S α τ) (t t' : Term S α τ), XRule Γ M t →
+          SynReplaces ρ₀ t t' → maxpar Γ M ≤ k → t' = t := by
         intro τ M t t' hrule hr hle
-        refine funext fun i => eq_of_synReplaces (hr i) fun hc => ?_
-        have hlt := hk τ M t hrule ⟨i, hc⟩
+        refine eq_of_synReplaces hr fun hc => ?_
+        have hlt := hk τ M t hrule hc
         omega
       cases hnarrow with
       | @pub τ w =>
         exact absurd hfact (by simp [XItem.substFo, XItem.fact])
       | @know τ M t t' hr =>
-        have hqe : q = ⟨τ, M, Val.isubst (diag μ) t'⟩ := by
+        have hqe : q = ⟨τ, M, t'.subst μ⟩ := by
           simpa [XItem.substFo, XItem.fact] using hfact.symm
         have hmax : maxpar Γ M ≤ k := by
           rw [hqe] at hqk
@@ -1507,13 +1470,13 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
 normalisation conditions and the equation between the two readings of the decomposition — so the
 rules of the new system are the old ones with the unifier applied to their values. `Context-1`'s is
 the one that needs the excused form, its block carrying the rule the step derives. -/
-theorem xFactsStrat_context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+theorem xFactsStrat_context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hstrat : XTotStratSys (Γ₁ ++ Γ₂)) :
     xFactsStrat (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
       ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat (Γ₁ ++ Γ₂)) := by
-  rw [show (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂ : XSystem S α ι)
+  rw [show (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂ : XSystem S α)
       = xSubstSo Term.idSubst (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) from (xSubstSo_id _).symm]
   refine xFactsStrat_subset_substs hstrat (by simp) (fun it hit hfact => ?_) (fun jt hjt => ?_)
   · rcases List.mem_append.mp hit with h | h
@@ -1541,7 +1504,7 @@ theorem xFactsStrat_context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ 
 published rule is the only item of the block that offers a rule at all, and `xFactsAway` is
 precisely the frame that leaves it out — which is why the old system can be read with nothing
 excused, as a pre-resolved system must be. -/
-theorem xFactsAway_context₁ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+theorem xFactsAway_context₁ [Kinds S] {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt}
     {l r : Term S α τ₀} (d : Decomp l) {rcp rcp' : Subst S (Hole S α) α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)} {k : ℕ}
     (hstrat : XTotStratSys (Γ₁ ++ Γ₂))
@@ -1554,7 +1517,7 @@ theorem xFactsAway_context₁ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ :
   rcases List.mem_append.mp hjt with hj | hj
   · obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hj
     -- the preimage's own fact, the record being the identity on recipes
-    have hq' : XItem.fact Term.idSubst (dsubstVars S α ι)
+    have hq' : XItem.fact Term.idSubst Term.idSubst
         (XItem.substFo μ (XItem.substSo Term.idSubst it)) = some q := by
       rwa [XItem.substSo_id]
     obtain ⟨p, hp, hqp⟩ := fact_substFo_substSo (ρ := Term.idSubst) (by simp) hit hq'
@@ -1576,8 +1539,7 @@ theorem xFactsAway_context₁ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ :
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
         rcases hk with rfl | rfl
         · refine hqe ?_
-          obtain rfl : p = (⟨τ₀, d.ctx.subst rcp',
-              dsubst (dsubstVars S α ι) r⟩ : XFact S α ι) := by
+          obtain rfl : p = (⟨τ₀, d.ctx.subst rcp', r⟩ : XFact S α) := by
             simpa [XItem.fact] using hp.symm
           rw [hqp]
           simp
@@ -1592,25 +1554,24 @@ end FactsStrat
 
 section Witness
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} {R : Rules S α}
-  {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {ρ₀ : ElemRepl S α}
+variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
+  {lv lv' : Subst S α α} {ρ₀ : ElemRepl S α}
 
 /-- **The witness of the strict decrease**: at the component where the redex occurs, what the step
 leaves is a *different* term — a strict reduction cannot come back — and what it replaces was
 reducible, there being a step out of it. So the hypothesis the strict comparisons ask for is read
 off the one fact that `Narrowing` is guessed from: the redex occurs in the value. -/
 theorem exists_wit_of_hasMatch (hsub : SubtermProperty R)
-    (hkey : ∀ i : ι, Relation.TransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i)) {i₀ : ι}
-    (hm : HasMatch (∅ : Rules S α) ρ₀ (u i₀)) :
-    ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i) := by
-  have h1 : Relation.TransGen (Step R) (Val.isubst lv u i₀) (Val.isubst lv' u' i₀) :=
+    (hkey : Relation.TransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {υ : S.Srt} {u u' : Term S α υ} (hrep : SynReplaces ρ₀ u u')
+    (hm : HasMatch (∅ : Rules S α) ρ₀ u) :
+    u'.subst lv' ≠ u.subst lv ∧ ¬ Normal R (u.subst lv) := by
+  have h1 : Relation.TransGen (Step R) (u.subst lv) (u'.subst lv') :=
     transGen_of_replaces hkey hred hrep hm
-  refine ⟨i₀, ne_of_transGen hsub h1, fun hn => ?_⟩
+  refine ⟨ne_of_transGen hsub h1, fun hn => ?_⟩
   obtain ⟨c, hstep, -⟩ := Relation.TransGen.head'_iff.mp h1
   exact absurd hstep (hn c)
 
@@ -1670,23 +1631,21 @@ open Classical in
 sits: in an environment rule, a constraint, an equality or a disequality. The witness is the
 occurrence of the redex in the value (`HasMatch`), and the other values of the same item only
 reduce. -/
-theorem multiLt_itemTerms_narrows_mem [Fintype ι] (hsub : SubtermProperty R)
-    (hkeyt : ∀ i : ι, Relation.TransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {it jt : XItem S α ι} (hnar : XItem.Narrows ρ₀ it jt) {υ : S.Srt} {w : Val S α ι υ}
-    (hq : (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) ∈ XItem.measVals it) {i₀ : ι}
-    (hm : HasMatch (∅ : Rules S α) ρ₀ (w i₀)) :
+theorem multiLt_itemTerms_narrows_mem (hsub : SubtermProperty R)
+    (hkeyt : Relation.TransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
+    {it jt : XItem S α} (hnar : XItem.Narrows ρ₀ it jt) {υ : S.Srt} {w : Term S α υ}
+    (hq : (⟨υ, w⟩ : (τ : S.Srt) × Term S α τ) ∈ XItem.measVals it)
+    (hm : HasMatch (∅ : Rules S α) ρ₀ w) :
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
       (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
-  have hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ' y => lv' υ' y i)
-      (ρ₀.target.subst fun υ' y => lv' υ' y i) := fun i => (hkeyt i).to_reflTransGen
+  have hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv') := hkeyt.to_reflTransGen
   -- in each case the value the redex sits in is one of the item's, and `w` is it
-  have hval : ∀ {ν : S.Srt} (u : Val S α ι ν),
-      (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, u⟩ → ∃ h : υ = ν, h ▸ w = u := by
+  have hval : ∀ {ν : S.Srt} (u : Term S α ν),
+      (⟨υ, w⟩ : (τ : S.Srt) × Term S α τ) = ⟨ν, u⟩ → ∃ h : υ = ν, h ▸ w = u := by
     intro ν u heq
     obtain ⟨rfl, hh⟩ := Sigma.mk.injEq .. ▸ heq
     exact ⟨rfl, eq_of_heq hh⟩
@@ -1700,8 +1659,8 @@ theorem multiLt_itemTerms_narrows_mem [Fintype ι] (hsub : SubtermProperty R)
     exact multiLt_itemTerms_know hkey hred hrep (exists_wit_of_hasMatch hsub hkeyt hred hrep hm)
   | @eq ν u u' v v' hu hv =>
     rcases (by simpa [XItem.measVals] using hq :
-        (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, u⟩ ∨
-          (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, v⟩) with hc | hc
+        (⟨υ, w⟩ : (τ : S.Srt) × Term S α τ) = ⟨ν, u⟩ ∨
+          (⟨υ, w⟩ : (τ : S.Srt) × Term S α τ) = ⟨ν, v⟩) with hc | hc
     · obtain ⟨rfl, rfl⟩ := hval _ hc
       exact multiLt_itemTerms_eq hkey hred hu hv
         (Or.inl (exists_wit_of_hasMatch hsub hkeyt hred hu hm))
@@ -1710,8 +1669,8 @@ theorem multiLt_itemTerms_narrows_mem [Fintype ι] (hsub : SubtermProperty R)
         (Or.inr (exists_wit_of_hasMatch hsub hkeyt hred hv hm))
   | @neq ν u u' v v' hu hv =>
     rcases (by simpa [XItem.measVals] using hq :
-        (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, u⟩ ∨
-          (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, v⟩) with hc | hc
+        (⟨υ, w⟩ : (τ : S.Srt) × Term S α τ) = ⟨ν, u⟩ ∨
+          (⟨υ, w⟩ : (τ : S.Srt) × Term S α τ) = ⟨ν, v⟩) with hc | hc
     · obtain ⟨rfl, rfl⟩ := hval _ hc
       exact multiLt_itemTerms_neq hkey hred hu hv
         (Or.inl (exists_wit_of_hasMatch hsub hkeyt hred hu hm))
@@ -1735,19 +1694,19 @@ pieces that reading does not depend on the rule.
 
 section Comparison
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- The identity substitution is absorbed by any assignment of recipes … -/
 @[simp] theorem compSo_id (rc : Subst S α α) : compSo Term.idSubst rc = rc := rfl
 
 /-- … and by any assignment of values. -/
-@[simp] theorem compFo_id (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+@[simp] theorem compFo_id (lv : Subst S α α) :
     compFo Term.idSubst lv = lv := rfl
 
 /-! ### The rules that substitute and drop -/
 
 /-- The fourth component is blind to what a `Narrowing` step does to the values. -/
-theorem cCount_forall₂_narrows {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
+theorem cCount_forall₂_narrows {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α}
     (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') : cCount Γ'' = cCount Γ := by
   induction hnar with
   | nil => rfl
@@ -1758,13 +1717,13 @@ theorem cCount_forall₂_narrows {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α
     exact congrArg (fun n => n + _) ih
 
 /-- The normalisation conditions a step records are not equality constraints. -/
-@[simp] theorem cCount_xNorms {ρ₀ : ElemRepl S α} : cCount (xNorms (ι := ι) ρ₀) = 0 := by
+@[simp] theorem cCount_xNorms {ρ₀ : ElemRepl S α} : cCount (xNorms ρ₀) = 0 := by
   refine List.countP_eq_zero.mpr fun it hit => ?_
   obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
   simp [XItem.isEq]
 
 /-- The identity substitution changes no set of rules … -/
-@[simp] theorem xFactsSubst₂_id (F : Set (XFact S α ι)) :
+@[simp] theorem xFactsSubst₂_id (F : Set (XFact S α)) :
     xFactsSubst₂ Term.idSubst Term.idSubst F = F := by
   ext q
   constructor
@@ -1777,9 +1736,9 @@ variable [DecidableEq (Sigma α)]
 
 /-- Total stratification reads only the levels, so two systems with the same levels count the same
 rules. -/
-theorem xItem_totStratOk_congr {Γ Γ' : XSystem S α ι}
+theorem xItem_totStratOk_congr {Γ Γ' : XSystem S α}
     (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
-    (hded : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q) (it : XItem S α ι) :
+    (hded : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q) (it : XItem S α) :
     XItem.TotStratOk Γ' it ↔ XItem.TotStratOk Γ it := by
   have hmaxpar : ∀ {τ : S.Srt} (M : Term S α τ), maxpar Γ' M = maxpar Γ M :=
     fun M => Finset.sup_congr rfl fun q _ => hpar q
@@ -1793,7 +1752,7 @@ theorem xItem_totStratOk_congr {Γ Γ' : XSystem S α ι}
 
 open Classical in
 /-- So the second component is read on either system. -/
-theorem sCount_congr {Γ Γ' : XSystem S α ι}
+theorem sCount_congr {Γ Γ' : XSystem S α}
     (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
     (hded : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q) :
     sCount Γ' = Γ'.countP fun it => !decide (XItem.TotStratOk Γ it) := by
@@ -1805,7 +1764,7 @@ theorem sCount_congr {Γ Γ' : XSystem S α ι}
 open Classical in
 /-- **Replacing an item by one that is totally stratified does not raise the second component**, the
 levels being the same on both sides. -/
-theorem sCount_replace_le {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι}
+theorem sCount_replace_le {Γ₁ Γ₂ : XSystem S α} {it jt : XItem S α}
     (hpar : ∀ q : Sigma α, parLevel (Γ₁ ++ jt :: Γ₂) q = parLevel (Γ₁ ++ it :: Γ₂) q)
     (hded : ∀ q : Sigma α, dedLevel (Γ₁ ++ jt :: Γ₂) q = dedLevel (Γ₁ ++ it :: Γ₂) q)
     (hjt : XItem.TotStratOk (Γ₁ ++ it :: Γ₂) jt) :
@@ -1820,7 +1779,7 @@ open Classical in
 /-- **The second component does not grow** when the new system is the old one's items, a sublist of
 them mapped by something that keeps the recipes, together with items whose stratification is free —
 which is what every rule but `Context-1` does to the environment rules. -/
-theorem sCount_le_append_map {Γ Δ E : XSystem S α ι} {f : XItem S α ι → XItem S α ι}
+theorem sCount_le_append_map {Γ Δ E : XSystem S α} {f : XItem S α → XItem S α}
     (hsub : Δ.Sublist Γ)
     (hstrat : ∀ it ∈ Δ, XItem.TotStratOk Γ it → XItem.TotStratOk (Δ.map f ++ E) (f it))
     (hE : ∀ it ∈ E, XItem.TotStratOk (Δ.map f ++ E) it) :
@@ -1836,29 +1795,29 @@ theorem sCount_le_append_map {Γ Δ E : XSystem S α ι} {f : XItem S α ι → 
   exact fun hc => hne (hstrat it hit hc)
 
 /-- On a system all of whose environment rules are totally stratified, every rule is in `Φ^S`. -/
-theorem mem_xFactsStrat_of_totStratSys {Γ : XSystem S α ι} (h : XTotStratSys Γ)
-    {it : XItem S α ι} (hit : it ∈ Γ) {q : XFact S α ι}
-    (hq : XItem.fact Term.idSubst (dsubstVars S α ι) it = some q) : q ∈ xFactsStrat Γ :=
+theorem mem_xFactsStrat_of_totStratSys {Γ : XSystem S α} (h : XTotStratSys Γ)
+    {it : XItem S α} (hit : it ∈ Γ) {q : XFact S α}
+    (hq : XItem.fact Term.idSubst Term.idSubst it = some q) : q ∈ xFactsStrat Γ :=
   ⟨it, hit, h it hit, hq⟩
 
 variable [Kinds S] {R : Rules S α} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} [Fintype ι]
+  {lv : Subst S α α}
 
 /-- **Discard does not raise the measure**: it drops the value of the rule it removes, records an
 equation in its place, and moves nothing else — not the levels, so the same rules count as totally
 stratified, not the equality constraints, and not the quadruples, by `lem:rfun` with an identity
 record. -/
-theorem measLe_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+theorem measLe_discard {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {M N : Term S α τ} {t : Term S α τ}
     (hfin : RFinite (Γ₁ ++ XItem.know M t :: Γ₂) rc lv)
     (hfin' : RFinite (Γ₁ ++ XItem.eqn [] N M :: Γ₂) rc lv) :
     MeasLe R (measOf R rc lv (Γ₁ ++ XItem.eqn [] N M :: Γ₂))
       (measOf R rc lv (Γ₁ ++ XItem.know M t :: Γ₂)) := by
   classical
   set Γ := Γ₁ ++ XItem.know M t :: Γ₂ with hΓ
-  set Γ' := Γ₁ ++ (XItem.eqn [] N M : XItem S α ι) :: Γ₂ with hΓ'
+  set Γ' := Γ₁ ++ (XItem.eqn [] N M : XItem S α) :: Γ₂ with hΓ'
   -- the two systems bind the same variables at the same places
   have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
-    (it' := (XItem.eqn [] N M : XItem S α ι)) rfl rfl
+    (it' := (XItem.eqn [] N M : XItem S α)) rfl rfl
   have hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q :=
     fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ h => h.1) hf) q
   have hded : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q := fun q => dedLevel_forall₂ hf q
@@ -1890,7 +1849,7 @@ theorem measLe_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term 
 /-- **Constrain lowers the measure**: it solves an equality constraint, so the fourth component
 drops, while the first three do not grow — the unifier being absorbed by the assignment, and both
 systems having all their environment rules totally stratified. -/
-theorem measLt_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem measLt_constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv = lv)
     (hfin : RFinite (Γ₁ ++ XItem.eq u v :: Γ₂) rc lv)
     (hfin' : RFinite (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv)
@@ -1899,8 +1858,8 @@ theorem measLt_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
     (hfacts : xFactsStrat (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
       ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat (Γ₁ ++ XItem.eq u v :: Γ₂)))
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo Term.idSubst (Γ₁ ++ XItem.eq u v :: Γ₂) →
-      (XItem.eqn Zs A B : XItem S α ι)
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo Term.idSubst (Γ₁ ++ XItem.eq u v :: Γ₂) →
+      (XItem.eqn Zs A B : XItem S α)
         ∈ xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) :
     MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
       (measOf R rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) := by
@@ -1911,9 +1870,9 @@ theorem measLt_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
   · -- one equality constraint fewer
     rw [measOf, measOf]
     change cCount (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
-      < cCount (Γ₁ ++ (XItem.eq u v : XItem S α ι) :: Γ₂)
-    have h1 : cCount ([XItem.norm u] : XSystem S α ι) = 0 := by simp [cCount, XItem.isEq]
-    have h2 : cCount (Γ₁ ++ (XItem.eq u v : XItem S α ι) :: Γ₂)
+      < cCount (Γ₁ ++ (XItem.eq u v : XItem S α) :: Γ₂)
+    have h1 : cCount ([XItem.norm u] : XSystem S α) = 0 := by simp [cCount, XItem.isEq]
+    have h2 : cCount (Γ₁ ++ (XItem.eq u v : XItem S α) :: Γ₂)
         = cCount Γ₁ + (1 + cCount Γ₂) := by
       simp only [cCount, List.countP_append, List.countP_cons, XItem.isEq, ite_true]
       omega
@@ -1923,7 +1882,7 @@ theorem measLt_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
 
 /-- **Coalesce does not raise the measure**: it loses the value of the constraint it resolves and
 substitutes recipes, which no component but the first reads. -/
-theorem measLe_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+theorem measLe_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ} {t : Term S α τ}
     (hfin : RFinite (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) rc lv)
     (hfin' : RFinite (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc lv)
@@ -1939,14 +1898,14 @@ theorem measLe_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁
       ⊆ xFactsSubst₂ (oneSubst X₂ (Term.var X₁)) Term.idSubst
         (xFactsStrat (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))))
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo (oneSubst X₂ (Term.var X₁))
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo (oneSubst X₂ (Term.var X₁))
           (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) →
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo (oneSubst X₂ (Term.var X₁))
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo (oneSubst X₂ (Term.var X₁))
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) :
     MeasLe R (measOf R rc lv (xSubstSo (oneSubst X₂ (Term.var X₁))
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
       (measOf R rc lv (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) := by
-  have hsplit : ∀ jt : XItem S α ι, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
+  have hsplit : ∀ jt : XItem S α, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
       = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ jt :: Γ₃ := by
     intro jt
     simp
@@ -1961,18 +1920,18 @@ theorem measLe_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁
 
 /-- **Imitate does not raise it either**: it changes no term when the value it resolves is
 `R`-reduced, and loses that value for its arguments when it is not. -/
-theorem measLe_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem measLe_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hfin : RFinite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv)
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hfin : RFinite (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) rc lv)
     (hfin' : RFinite (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) rc lv)
-    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hstrat' : XTotStratSys (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
-    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
       (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
@@ -1981,27 +1940,27 @@ theorem measLe_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
       ⊆ xFactsSubst₂ (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) Term.idSubst
-        (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)))
+        (xFactsStrat (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)))
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι)
+      (XItem.eqn Zs A B : XItem S α)
           ∈ xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
-            (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) →
-      (XItem.eqn Zs A B : XItem S α ι)
+            (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) →
+      (XItem.eqn Zs A B : XItem S α)
         ∈ xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
           (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
             XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) :
     MeasLe R (measOf R rc lv (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
-      (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+      (measOf R rc lv (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) := by
   refine measLe_of_components tMulti_le_imitate ?_ ?_ ?_
   · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
       sCount_eq_zero_of_totStratSys hstrat']
   · exact rFun_le_of_step hlev hfin hfin' hrc rfl hfacts heqns
   · rw [measOf, measOf]
     change cCount (xSubstSo _ _)
-      ≤ cCount (Γ₁ ++ (XItem.ded X fun j => Term.app f hf fun i => ts i j) :: Γ₂)
-    have hofFn : cCount ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι) = 0 := by
+      ≤ cCount (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
+    have hofFn : cCount ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α) = 0 := by
       refine List.countP_eq_zero.mpr fun it hit => ?_
       obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
       simp [XItem.isEq]
@@ -2009,35 +1968,35 @@ theorem measLe_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
       cCount_cons_of_not_isEq
         (it := XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) (by simp [XItem.isEq]),
       cCount_append, cCount_cons_of_not_isEq
-        (it := XItem.ded X fun j => Term.app f hf fun i => ts i j) (by simp [XItem.isEq])]
+        (it := XItem.ded X (Term.app f hf ts)) (by simp [XItem.isEq])]
     omega
 
 /-- **Project does not raise the measure**: it loses the value of the constraint it resolves,
 records a recipe for it, and unifies — and the assignment absorbs the unifier. -/
-theorem measLe_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ} {f : S.Op}
-    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+theorem measLe_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {M : Term S α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv = lv)
     (hrc : compSo (oneSubst X M) rc = rc)
-    (hfin : RFinite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv)
+    (hfin : RFinite (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) rc lv)
     (hfin' : RFinite (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
       ++ xRecordsFo xs μ) rc lv)
-    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hstrat' : XTotStratSys (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
       ++ xRecordsFo xs μ))
-    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
       (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ))
     (hfacts : xFactsStrat (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
         ++ xRecordsFo xs μ)
       ⊆ xFactsSubst₂ (oneSubst X M) μ
-        (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)))
+        (xFactsStrat (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)))
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo (oneSubst X M)
-          (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) →
-      (XItem.eqn Zs A B : XItem S α ι)
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo (oneSubst X M)
+          (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) →
+      (XItem.eqn Zs A B : XItem S α)
         ∈ xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) :
     MeasLe R (measOf R rc lv (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
         ++ xRecordsFo xs μ))
-      (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+      (measOf R rc lv (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) := by
   refine measLe_of_components (MultiLe.of_le (tMulti_le_project hlv)) ?_ ?_ ?_
   · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
       sCount_eq_zero_of_totStratSys hstrat']
@@ -2045,18 +2004,17 @@ theorem measLe_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
   · rw [measOf, measOf]
     change cCount (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
         ++ xRecordsFo xs μ)
-      ≤ cCount (Γ₁ ++ (XItem.ded X fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      ≤ cCount (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)
     rw [cCount_append, cCount_xRecordsFo, Nat.add_zero, cCount_xSubstFo, cCount_xSubstSo,
       cCount_append, cCount_cons_of_not_isEq (it := XItem.solSo X M) (by simp [XItem.isEq]),
       cCount_append, cCount_cons_of_not_isEq
-        (it := XItem.ded X fun j => Term.app f hf fun i => ts i j) (by simp [XItem.isEq])]
+        (it := XItem.ded X (Term.app f hf ts)) (by simp [XItem.isEq])]
 
 /-- **Narrowing does not raise the measure** … -/
-theorem measLe_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι} {μ : Subst S α α}
+theorem measLe_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α} {μ : Subst S α α}
     {xs : List (Sigma α)} (hlv : compFo μ lv = lv)
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv) (ρ₀.target.subst lv))
     (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
     (hfin : RFinite Γ rc lv)
     (hfin' : RFinite (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) rc lv)
@@ -2065,11 +2023,11 @@ theorem measLe_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι} {μ
     (hfacts : xFactsStrat (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ)
       ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat Γ))
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo Term.idSubst Γ →
-      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) :
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstSo Term.idSubst Γ →
+      (XItem.eqn Zs A B : XItem S α) ∈ xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) :
     MeasLe R (measOf R rc lv (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
       (measOf R rc lv Γ) := by
-  refine measLe_of_components (tMulti_le_narrowing hlv hkey (fun _ _ _ => .refl) hnar) ?_ ?_ ?_
+  refine measLe_of_components (tMulti_le_narrowing hlv hkey (fun _ _ => .refl) hnar) ?_ ?_ ?_
   · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
       sCount_eq_zero_of_totStratSys hstrat']
   · exact rFun_le_of_step (xLevelsOk_narrowing hnar) hfin hfin' rfl hlv hfacts heqns
@@ -2082,14 +2040,13 @@ open Classical in
 /-- **And it lowers it** where the step was guessed from, the first component deciding — which is
 why the moved assignment costs nothing here: the other three components never have to be compared,
 and the first one reads the two movements together. -/
-theorem measLt_narrowing {ρ₀ : ElemRepl S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α ι}
-    {it jt : XItem S α ι} {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv' = lv')
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+theorem measLt_narrowing {ρ₀ : ElemRepl S α} {lv' : Subst S α α}
+    {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α}
+    {it jt : XItem S α} {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv' = lv')
+    (hkey : Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst lv') (ρ₀.target.subst lv'))
+    (hred : ∀ (υ : S.Srt) (y : α υ),
+      Relation.ReflTransGen (Step R) (lv υ y) (lv' υ y))
     (hnar₁ : List.Forall₂ (XItem.Narrows ρ₀) Γ₁ Γ₁'')
     (hnar₂ : List.Forall₂ (XItem.Narrows ρ₀) Γ₂ Γ₂'')
     (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
@@ -2105,18 +2062,18 @@ open Classical in
 /-- **Relate lowers the measure**: it retires one of the quadruples the equations owed, and changes
 nothing the first, second or fourth component reads — the value of the constraint it opens having an
 `R`-reduced instance. -/
-theorem measLt_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
-    {t₀ : Val S α ι τ} {rc' : Subst S α α}
-    (hnorm : ∀ i : ι, Normal R (Val.isubst lv t₀ i))
+theorem measLt_relate {Γ : XSystem S α} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Term S α τ} {rc' : Subst S α α}
+    (hnorm : Normal R (t₀.subst lv))
     (hfin : RFinite Γ rc lv)
     (hfin' : RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv)
     (hstrat : XTotStratSys Γ)
     (hstrat' : XTotStratSys (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
       XItem.norm t₀]))
-    (hle : ∀ q : SVal S α ι,
+    (hle : ∀ q : SVal S α,
       rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv q.2
         ⊆ rSet Γ rc lv q.2)
-    (q₀ : SVal S α ι)
+    (q₀ : SVal S α)
     (hlt : (rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
         rc' lv q₀.2).ncard < (rSet Γ rc lv q₀.2).ncard) :
     MeasLt R (measOf R rc' lv
@@ -2128,23 +2085,23 @@ theorem measLt_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ :
   · exact rFun_lt_of_subset_of_lt hfin hfin' hle q₀ hlt
 
 /-- **Context-1 lowers the measure**, the first component deciding. -/
-theorem measLt_context₁ {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {rc' μ : Subst S α α} {τ₀ : S.Srt}
+theorem measLt_context₁ {lv' : Subst S α α} {rc' μ : Subst S α α} {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) {r : Term S α τ₀}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
-    {Γ₁ Γ₂ : XSystem S α ι} {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
-    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
-    (hr : ∀ i : ι, Normal R (r.subst fun υ y => lv' υ y i))
+    {Γ₁ Γ₂ : XSystem S α} {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
+    (hys : ∀ q ∈ d.ys, Normal R ((q.2).subst lv'))
+    (hr : Normal R (r.subst lv'))
     (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
     MeasLt R (measOf R rc' lv' (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
         ++ xRecordsFo xs μ)) (measOf R rc lv (Γ₁ ++ Γ₂)) :=
   measLt_of_t (tMulti_lt_context₁ d hlv' hys hr hstrict)
 
 /-- **And so does Context-2.** -/
-theorem measLt_context₂ {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {rc' μ : Subst S α α} {τ₀ : S.Srt}
+theorem measLt_context₂ {lv' : Subst S α α} {rc' μ : Subst S α α} {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) {ctx' : Term S (Hole S α) τ₀}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {Γ₁ Γ₂ : XSystem S α ι} {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
-    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
+    {Γ₁ Γ₂ : XSystem S α} {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
+    (hys : ∀ q ∈ d.ys, Normal R ((q.2).subst lv'))
     (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
     MeasLt R (measOf R rc' lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
         ++ xRecordsFo xs μ)) (measOf R rc lv (Γ₁ ++ Γ₂)) :=

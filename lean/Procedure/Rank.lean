@@ -25,22 +25,22 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section Rank
 
 variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+  {lv : Subst S α α} {Γ : XSystem S α}
 
 /-- **`lem:rank`'s second half.** -/
-theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcOk rc Γ)
+theorem covering_lt_of_uses {Γf : XSystem S α} (hwf : XSysWF Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (hstrat : ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν), XRule Γf M t → XRuleOkOn Γ M t)
-    {τ υ : S.Srt} {P : Term S α τ} {w : Val S α ι υ}
-    (hused : ∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
-      q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γf ∧ x ∈ Val.vars q.2.2 ∧
+    (hstrat : ∀ (ν : S.Srt) (M : Term S α ν) (t : Term S α ν), XRule Γf M t → XRuleOkOn Γ M t)
+    {τ υ : S.Srt} {P : Term S α τ} {w : Term S α υ}
+    (hused : ∀ x ∈ w.varFinset, ∃ q : XFact S α,
+      q ∈ xFacts Term.idSubst Term.idSubst Γf ∧ x ∈ q.2.2.varFinset ∧
         (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms) :
-    ∀ x ∈ Val.vars w, x ∈ xCovered Γ → ∃ p : Sigma α, XCovers Γ p x ∧
+    ∀ x ∈ w.varFinset, x ∈ xCovered Γ → ∃ p : Sigma α, XCovers Γ p x ∧
       (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
         (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
   intro x hx hxcov
@@ -50,9 +50,9 @@ theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcO
   have hrule : XRuleOkOn Γ q.2.1 q.2.2 := by
     cases it with
     | @know τ' M u =>
-      have hf : some (⟨τ', (M.subst Term.idSubst,
-          Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact
-      simp only [Option.some.injEq, Val.isubst_dsubstVars, Term.subst_id] at hf
+      have hf : some (⟨τ', (M.subst Term.idSubst, u.subst Term.idSubst)⟩ : XFact S α) =
+          some q := hfact
+      simp only [Option.some.injEq, Term.subst_id] at hf
       subst hf
       exact hstrat _ _ _ hit
     | _ => exact absurd hfact (by simp [XItem.fact])
@@ -84,9 +84,9 @@ theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcO
 /-- **`lem:rank`'s second half, read off a derivation.** -/
 theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} (h : XDed (xFacts rc lv Γ) P v) :
-    ∃ w : Val S α ι τ, Val.isubst lv w = v ∧
-      ∀ x ∈ Val.vars w, x ∈ xCovered Γ → ∃ p : Sigma α, XCovers Γ p x ∧
+    {τ : S.Srt} {P : Term S α τ} {v : Term S α τ} (h : XDed (xFacts rc lv Γ) P v) :
+    ∃ w : Term S α τ, w.subst lv = v ∧
+      ∀ x ∈ w.varFinset, x ∈ xCovered Γ → ∃ p : Sigma α, XCovers Γ p x ∧
         (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
           (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
   obtain ⟨w, hw, hused⟩ := exists_symb_of_xDed hrc h
@@ -106,35 +106,30 @@ constraint.
 
 section PreResolved
 
-variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α}
 
 /-- **In a pre-resolved system the constraint that covers a variable is the one that asks for
 it.** -/
 theorem eq_of_xCovers_of_preResolved (hres : XPreResolved Γ) {τ : S.Srt} {Y y : α τ}
-    (hitY : XItem.ded Y (fun _ => Term.var y) ∈ Γ) {p : Sigma α}
+    (hitY : XItem.ded Y (Term.var y) ∈ Γ) {p : Sigma α}
     (hcov : XCovers Γ p (⟨τ, y⟩ : Sigma α)) : p = ⟨τ, Y⟩ := by
   obtain ⟨it, hit, hd, hy⟩ := hcov
   obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
-  obtain ⟨z, rfl⟩ : ∃ z : α p.1, s = fun _ => Term.var z := hres.varRhs _ hit
-  obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hy
-  rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi
-  have hzy : (⟨p.1, z⟩ : Sigma α) = ⟨τ, y⟩ := hi.symm
-  by_cases hne : (XItem.ded p.2 (fun _ => Term.var z) : XItem S α ι)
-      = XItem.ded Y (fun _ => Term.var y)
+  obtain ⟨z, rfl⟩ : ∃ z : α p.1, s = Term.var z := hres.varRhs _ hit
+  rw [XItem.covered, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hy
+  have hzy : (⟨p.1, z⟩ : Sigma α) = ⟨τ, y⟩ := hy.symm
+  by_cases hne : (XItem.ded p.2 (Term.var z) : XItem S α)
+      = XItem.ded Y (Term.var y)
   · have h1 : (some ⟨p.1, p.2⟩ : Option (Sigma α)) = some ⟨τ, Y⟩ := congrArg XItem.dedVar hne
     exact Option.some.inj h1
   · -- two constraints asking for the same variable would cover it both, which is forbidden
     have hmem₁ : (⟨τ, y⟩ : Sigma α)
-        ∈ XItem.covered (XItem.ded p.2 (fun _ => Term.var z) : XItem S α ι) := by
-      rw [XItem.covered]
-      exact Set.mem_iUnion.mpr ⟨i, by
-        rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton]
-        exact hzy.symm⟩
+        ∈ XItem.covered (XItem.ded p.2 (Term.var z) : XItem S α) := by
+      rw [XItem.covered, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton]
+      exact hzy.symm
     have hmem₂ : (⟨τ, y⟩ : Sigma α)
-        ∈ XItem.covered (XItem.ded Y (fun _ => Term.var y) : XItem S α ι) := by
-      rw [XItem.covered]
-      exact Set.mem_iUnion.mpr ⟨i, by
-        rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton]⟩
+        ∈ XItem.covered (XItem.ded Y (Term.var y) : XItem S α) := by
+      rw [XItem.covered, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton]
     obtain ⟨Δ₁, Δ₂, Δ₃, hs⟩ := exists_split hit hitY hne
     rcases hs with hs | hs
     · exact absurd hmem₂ (Set.disjoint_left.mp (hres.disj Δ₁ Δ₂ Δ₃ _ _ hs) hmem₁)
@@ -146,13 +141,13 @@ ask for — smaller in the parameters it needs or, those being equal, in size. T
 second half in the form `Narrowing`'s construction uses it: the measure is what lets the values be
 defined by an induction along the constraints. -/
 theorem exists_val_lt_of_ded [Kinds S] {E R : Rules S α} {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    {lv : Subst S α α} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
     (hres : XPreResolved Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {X x : α τ}
-    (hit : XItem.ded X (fun _ => Term.var x) ∈ Γ) :
-    ∃ w : Val S α ι τ, Val.isubst lv w = lv τ x ∧
-      ∀ (υ : S.Srt) (Y y : α υ), XItem.ded Y (fun _ => Term.var y) ∈ Γ →
-        (⟨υ, y⟩ : Sigma α) ∈ Val.vars w →
+    (hit : XItem.ded X (Term.var x) ∈ Γ) :
+    ∃ w : Term S α τ, w.subst lv = lv τ x ∧
+      ∀ (υ : S.Srt) (Y y : α υ), XItem.ded Y (Term.var y) ∈ Γ →
+        (⟨υ, y⟩ : Sigma α) ∈ w.varFinset →
           maxpar Γ (rc υ Y) < maxpar Γ (rc τ X) ∨
             (maxpar Γ (rc υ Y) ≤ maxpar Γ (rc τ X) ∧ (rc υ Y).size < (rc τ X).size) := by
   obtain ⟨w, hw, hcov⟩ :=
@@ -160,25 +155,20 @@ theorem exists_val_lt_of_ded [Kinds S] {E R : Rules S α} {rc : Subst S α α}
   refine ⟨w, ?_, fun υ Y y hitY hy => ?_⟩
   · rw [hw]
     rfl
-  · obtain ⟨p, hcovp, hlt⟩ := hcov ⟨υ, y⟩ hy (mem_xCovered_of_ded_var hitY hy)
+  · obtain ⟨p, hcovp, hlt⟩ := hcov ⟨υ, y⟩ hy (mem_xCovered_of_ded_var hitY)
     obtain rfl : p = (⟨υ, Y⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitY hcovp
     rcases hlt with hlt | ⟨hle, hsub⟩
     · exact Or.inl hlt
     · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hsub⟩
 
-/-- **Distinct constraints of a pre-resolved system ask for distinct variables.** The values being
-`ι`-indexed families, this needs `ι` to have an index at all: for an empty `ι` every value is the
-empty family and a constraint asks for nothing. -/
-theorem eq_of_asked_eq [Nonempty ι] (hres : XPreResolved Γ) {τ υ : S.Srt} {X : α τ} {Y : α υ}
-    {x : α τ}
-    {y : α υ} (hitX : XItem.ded X (fun _ => Term.var x) ∈ Γ)
-    (hitY : XItem.ded Y (fun _ => Term.var y) ∈ Γ) (h : (⟨τ, x⟩ : Sigma α) = ⟨υ, y⟩) :
+/-- **Distinct constraints of a pre-resolved system ask for distinct variables.** -/
+theorem eq_of_asked_eq (hres : XPreResolved Γ) {τ υ : S.Srt} {X : α τ} {Y : α υ}
+    {x : α τ} {y : α υ} (hitX : XItem.ded X (Term.var x) ∈ Γ)
+    (hitY : XItem.ded Y (Term.var y) ∈ Γ) (h : (⟨τ, x⟩ : Sigma α) = ⟨υ, y⟩) :
     (⟨τ, X⟩ : Sigma α) = ⟨υ, Y⟩ := by
   refine eq_of_xCovers_of_preResolved hres hitY ⟨_, hitX, rfl, ?_⟩
-  rw [XItem.covered, ← h]
-  exact Set.mem_iUnion.mpr ⟨Classical.arbitrary _, by
-    rw [Finset.mem_coe, Term.varFinset_var]
-    exact Finset.mem_singleton_self _⟩
+  rw [XItem.covered, ← h, Finset.mem_coe, Term.varFinset_var]
+  exact Finset.mem_singleton_self _
 
 /-- **A relation that decreases a pair of numbers lexicographically has no cycle.** This is how the
 measure of `lem:rank`'s second half gives the acyclicity an unfolding asks for. -/
