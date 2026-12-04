@@ -32,7 +32,7 @@ Conclusion (e) of the lemma compares two substitutions through the equations, so
 congruence `⋈_Ψ` is: substitutions related at each variable of a term build related instances of
 it. This is a general property of `XEqv`, kept here for want of another user. -/
 
-theorem XEqv.subst_congr_of_vars [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι}
+theorem XEqv.subst_congr_of_vars [DecidableEq (Sigma α)] {Γ : XSystem S α}
     {σ σ' : Subst S α α} :
     ∀ {τ : S.Srt} {t : Term S α τ},
       (∀ p ∈ t.varFinset, XEqv Γ (σ p.1 p.2) (σ' p.1 p.2)) → XEqv Γ (t.subst σ) (t.subst σ')
@@ -571,12 +571,10 @@ theorem mem_subterms_of_pow_subst_ne {U₀ : SoSys S α} {X₀ : Sigma α} {M N 
   · exact hin
   · exact mem_subterms_of_isProperSubterm hps
 
-variable {ι : Type}
-
 /-- **Conclusion (e)'s first item**: the unfolding moves an image only along the single equation
 `Mλ ⋈ Nλ`. The unfolding replaces `X₀` by `N` — one use of the equation — and the other variables
 by images the induction already relates. -/
-theorem xEqv_pow_subst {Γ : XSystem S α ι} {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+theorem xEqv_pow_subst {Γ : XSystem S α} {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hMN : ∀ p ∈ N.varFinset,
       (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms)
@@ -618,7 +616,7 @@ theorem xEqv_pow_subst {Γ : XSystem S α ι} {U₀ : SoSys S α} {X₀ : Sigma 
 /-- **Conclusion (e)'s second item**: the unfolding never asks for more parameters, because the new
 recipe does not — hypothesis (2) — and every other variable keeps the parameters of an image the
 old solution already had. -/
-theorem maxpar_pow_subst_le {Γ : XSystem S α ι} {U₀ : SoSys S α} {X₀ : Sigma α}
+theorem maxpar_pow_subst_le {Γ : XSystem S α} {U₀ : SoSys S α} {X₀ : Sigma α}
     {M N : Term S α X₀.1} {lam : Subst S α α}
     (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hMN : ∀ p ∈ N.varFinset,
@@ -698,9 +696,9 @@ theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term
       M.subst lam' = M.subst lam ∧ N.subst lam' = N.subst lam ∧
       (∀ p : Sigma α, lam' p.1 p.2 ≠ lam p.1 p.2 →
         (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms) ∧
-      (∀ {ι : Type} {Γ : XSystem S α ι}, XEqv Γ (M.subst lam) (N.subst lam) →
+      (∀ {Γ : XSystem S α}, XEqv Γ (M.subst lam) (N.subst lam) →
         ∀ p : Sigma α, XEqv Γ (lam' p.1 p.2) (lam p.1 p.2)) ∧
-      (∀ {ι : Type} {Γ : XSystem S α ι}, maxpar Γ (N.subst lam) ≤ maxpar Γ (M.subst lam) →
+      (∀ {Γ : XSystem S α}, maxpar Γ (N.subst lam) ≤ maxpar Γ (M.subst lam) →
         ∀ p : Sigma α, maxpar Γ (lam' p.1 p.2) ≤ maxpar Γ (lam p.1 p.2)) ∧
       (∀ p q : Sigma α, q ∈ (lam' p.1 p.2).varFinset →
         q ∈ (lam p.1 p.2).varFinset ∨ ∃ r ∈ U₀.vars,
@@ -721,10 +719,10 @@ theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term
   · intro p hne
     rw [newSol, compSo] at hne
     exact mem_subterms_of_pow_subst_ne hsol hnv k p hne
-  · intro _ _ heq p
+  · intro _ heq p
     rw [newSol, compSo]
     exact xEqv_pow_subst hsol hMN heq k p
-  · intro _ _ hmax p
+  · intro _ hmax p
     rw [newSol, compSo]
     exact maxpar_pow_subst_le hsol hMN hmax k p
   · intro p q hq
@@ -748,7 +746,7 @@ proves the other half, which is `lem:ordering`(5). -/
 
 section Prec
 
-variable [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι} {σ : Subst S α α}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α} {σ : Subst S α α}
 
 /-- **`lem:ordering`(5), the direction the completeness proof uses**: when `M₁ ⪯ M₂` and `M₂` is not
 a variable of `M₁`, no image of a variable of `M₁` holds `M₂σ`. A variable of `M₁` is either a

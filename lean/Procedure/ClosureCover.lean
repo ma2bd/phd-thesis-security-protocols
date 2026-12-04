@@ -33,7 +33,7 @@ open Preliminaires Specification
 
 namespace Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section RenVars
 
@@ -73,14 +73,14 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 /-- The constraints read the `yᵢ` holes and the names bound at them. -/
 theorem Decomp.constraints_eq_of_agree {τ₀ : S.Srt} {l l' : Term S α τ₀} (d : Decomp l)
     (d' : Decomp l') {Ys Ys' : (q : Sigma (Hole S α)) → α q.1} (hys : d.ys = d'.ys)
-    (hYs : ∀ q ∈ d.ys, Ys q = Ys' q) : d.constraints (ι := ι) Ys = d'.constraints Ys' := by
+    (hYs : ∀ q ∈ d.ys, Ys q = Ys' q) : d.constraints Ys = d'.constraints Ys' := by
   change d.ys.map _ = d'.ys.map _
   rw [← hys]
   exact List.map_congr_left fun q hq => by rw [hYs q hq]
 
 /-- The normalisation conditions read the `lᵢ` holes. -/
 theorem Decomp.norms_eq_of_agree {τ₀ : S.Srt} {l l' : Term S α τ₀} (d : Decomp l) (d' : Decomp l')
-    (hls : d.ls = d'.ls) : d.norms (ι := ι) = d'.norms := by
+    (hls : d.ls = d'.ls) : d.norms = d'.norms := by
   change d.ls.map _ = d'.ls.map _
   rw [hls]
 
@@ -94,7 +94,7 @@ theorem Decomp.block₂_eq_of_agree {τ₀ : S.Srt} {l l' : Term S α τ₀} (d 
     {ctx' ctx'' : Term S (Hole S α) τ₀} (hls : d.ls = d'.ls) (hys : d.ys = d'.ys)
     (hYs : ∀ q ∈ d.ys, Ys q = Ys' q) (hbind : d.binders Ys = d'.binders Ys')
     (hctx : d.ctx.subst rcp = d'.ctx.subst rcp') (hctx' : ctx'.subst rcp = ctx''.subst rcp') :
-    d.block₂ (ι := ι) Ys rcp ctx' = d'.block₂ Ys' rcp' ctx'' := by
+    d.block₂ Ys rcp ctx' = d'.block₂ Ys' rcp' ctx'' := by
   change d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)]
     = d'.constraints Ys' ++ d'.norms ++
@@ -108,12 +108,12 @@ theorem Decomp.block₁_eq_of_agree {τ₀ : S.Srt} {l l' : Term S α τ₀} (d 
     {rcp rcp' rcpb rcpb' : Subst S (Hole S α) α} {r r' : Term S α τ₀} (hls : d.ls = d'.ls)
     (hys : d.ys = d'.ys) (hYs : ∀ q ∈ d.ys, Ys q = Ys' q) (hbind : d.binders Ys = d'.binders Ys')
     (hctx : d.ctx.subst rcp = d'.ctx.subst rcp') (hctxb : d.ctx.subst rcpb = d'.ctx.subst rcpb')
-    (hr : r = r') : d.block₁ (ι := ι) Ys rcp rcpb r = d'.block₁ Ys' rcp' rcpb' r' := by
+    (hr : r = r') : d.block₁ Ys rcp rcpb r = d'.block₁ Ys' rcp' rcpb' r' := by
   change d.constraints Ys ++ d.norms ++
-      [XItem.know (d.ctx.subst rcpb) (fun _ => r),
+      [XItem.know (d.ctx.subst rcpb) r,
         XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcpb)]
     = d'.constraints Ys' ++ d'.norms ++
-      [XItem.know (d'.ctx.subst rcpb') (fun _ => r'),
+      [XItem.know (d'.ctx.subst rcpb') r',
         XItem.eqn (d'.binders Ys') (d'.ctx.subst rcp') (d'.ctx.subst rcpb')]
   rw [d.constraints_eq_of_agree d' hys hYs, d.norms_eq_of_agree d' hls, hbind, hctx, hctxb, hr]
 
@@ -129,43 +129,40 @@ variable of the unified value, which the unified item still carries. At a `Conte
 one of the `lᵢ` and the value that of the item reused at its hole; this is what makes the step's
 fresh copy of the rule unreserved once the target is, a reserved name being a variable of no
 system. -/
-theorem mem_xVars_target_of_unif {Θ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} {u : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} (i : ι)
-    (hmem : XItem.know M t ∈ Θ)
-    (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) (fun _ => u))
+theorem mem_xVars_target_of_unif {Θ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} {u : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hmem : XItem.know M t ∈ Θ) (hunif : t.subst μ = u.subst μ)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) {p : Sigma α}
     (hp : p ∈ u.varFinset) :
     p ∈ xVars (xSubstFo μ Θ ++ xRecordsFo xs μ) := by
   by_cases hpxs : p ∈ xs
   · -- solved: recorded
     refine mem_xVars_of_mem_xIntro
-      (Set.mem_biUnion (x := XItem.solFo (ι := ι) p.2 (fun _ => μ p.1 p.2)) ?_ rfl)
+      (Set.mem_biUnion (x := XItem.solFo p.2 (μ p.1 p.2)) ?_ rfl)
     exact List.mem_append_right _ (List.mem_map.mpr ⟨p, hpxs, rfl⟩)
   · -- fixed: a variable of the unified value
-    have hu : p ∈ ((Val.isubst (diag μ) (fun _ => u) : Val S α ι τ) i).varFinset := by
-      change p ∈ (u.subst fun υ y => μ υ y).varFinset
+    have hu : p ∈ (u.subst μ).varFinset := by
       rw [Term.varFinset_subst]
       refine Finset.mem_biUnion.mpr ⟨p, hp, ?_⟩
       rw [hsupp p hpxs, Term.varFinset_var]
       exact Finset.mem_singleton_self _
     rw [← hunif] at hu
     refine mem_xVars_of_mem_xValVars
-      (Set.mem_biUnion (x := XItem.know M (Val.isubst (diag μ) t)) ?_ ?_)
-    · exact List.mem_append_left _ (List.mem_map.mpr ⟨XItem.know M t, hmem, rfl⟩)
-    · exact Set.mem_iUnion.mpr ⟨i, hu⟩
+      (Set.mem_biUnion (x := XItem.know M (t.subst μ)) ?_ hu)
+    exact List.mem_append_left _ (List.mem_map.mpr ⟨XItem.know M t, hmem, rfl⟩)
 
 /-- **The variables of a `Narrowing` step's rule survive into its target**: a solved one is
 recorded, and one the unifier fixes is a variable of the unified redex, whose arguments the step
 marks normal. -/
-theorem mem_xVars_narrowing_target {Γ₁ : XSystem S α ι} {e : ElemRepl S α}
-    {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)} (i : ι)
+theorem mem_xVars_narrowing_target {Γ₁ : XSystem S α} {e : ElemRepl S α}
+    {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)}
     (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) {p : Sigma α}
     (hp : p ∈ l.varFinset) :
     p ∈ xVars (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) := by
   by_cases hpxs : p ∈ xs
   · refine mem_xVars_of_mem_xIntro
-      (Set.mem_biUnion (x := XItem.solFo (ι := ι) p.2 (fun _ => μ p.1 p.2)) ?_ rfl)
+      (Set.mem_biUnion (x := XItem.solFo p.2 (μ p.1 p.2)) ?_ rfl)
     exact List.mem_append_right _ (List.mem_map.mpr ⟨p, hpxs, rfl⟩)
   · have hu : p ∈ ((Term.app e.head rfl e.args).subst μ).varFinset := by
       rw [hunif, Term.varFinset_subst]
@@ -175,17 +172,15 @@ theorem mem_xVars_narrowing_target {Γ₁ : XSystem S α ι} {e : ElemRepl S α}
     rw [Term.subst_app, Term.varFinset_app] at hu
     obtain ⟨j, -, hj⟩ := Finset.mem_biUnion.mp hu
     refine mem_xVars_of_mem_xValVars (Set.mem_biUnion
-      (x := XItem.norm (Val.isubst (diag μ) (fun _ : ι => e.args j))) ?_ ?_)
-    · exact List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.norm (fun _ => e.args j), List.mem_append_right _ (List.mem_ofFn.mpr ⟨j, rfl⟩),
-          rfl⟩)
-    · exact Set.mem_iUnion.mpr ⟨i, hj⟩
+      (x := XItem.norm ((e.args j).subst μ)) ?_ hj)
+    exact List.mem_append_left _ (List.mem_map.mpr
+      ⟨XItem.norm (e.args j), List.mem_append_right _ (List.mem_ofFn.mpr ⟨j, rfl⟩), rfl⟩)
 
 end Survive
 
 section Context₂
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Finite ι] {R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
   {Z : (q : Sigma (Hole S α)) → α q.1}
 
 /-- **`Context-2` branches finitely up to renaming at the closure.** The datum is the one the cover
@@ -203,20 +198,20 @@ variables of the `lᵢ` and `Ys₁ ↦ Ys₂` on the block's fresh family, exten
 image sets are fresh — the `lᵢ`'s copies by `mem_xVars_target_of_unif` — and it leaves the `z_j`'s
 copies alone, which `Decomp.block₂_eq_of_agree` allows. The two unifiers are conjugate rather than
 equal, `μ₂ = rcRen ρ σ μ₁` by `Mgu.ren` and `Mgu.eq_of_suppIn`. -/
-theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
-    (hR : R.Finite) (hsubt : SubtermProperty R) (Γ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
+theorem exists_finite_cover_context₂_renClosureInj
+    (hR : R.Finite) (hsubt : SubtermProperty R) (Γ : XSystem S α) :
+    ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Δ, XContext₂Step (renClosureInj R) Γ Δ → XResvd R Z Δ →
         ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ := by
   classical
-  suffices h : ∃ T : Set (XSystem S α ι), T.Finite ∧
+  suffices h : ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Δ, (XContext₂Step (renClosureInj R) Γ Δ ∧ XResvd R Z Δ) →
         ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ by
     obtain ⟨T, hT, hcov⟩ := h
     exact ⟨T, hT, fun Δ h₁ h₂ => hcov Δ ⟨h₁, h₂⟩⟩
   refine exists_finite_cover_of_data
-    (D := {q : (XSystem S α ι × XSystem S α ι) × CtxData (S := S) (α := α) ×
-        List (XItem S α ι) × List (Sigma α) |
+    (D := {q : (XSystem S α × XSystem S α) × CtxData (S := S) (α := α) ×
+        List (XItem S α) × List (Sigma α) |
       (Γ = q.1.1 ++ q.1.2) ∧
       (∃ r : Term S α q.2.1.1, (⟨q.2.1.1, q.2.1.2.1, r⟩ : Rule S α) ∈ R ∧
         q.2.1.2.2.2 ∈ ctxsOver r) ∧
@@ -226,7 +221,7 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
     ?_
     (P := fun Δ q => ∃ (ρ' σ' : Ren S α) (hinv : RenInv ρ' σ')
       (Ys : (q' : Sigma (Hole S α)) → α q'.1) (rcp : Subst S (Hole S α) α)
-      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (μ : Subst S α α),
+      (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ) (μ : Subst S α α),
       Γ = q.1.1 ++ q.1.2 ∧
       (∀ q' ∈ (q.2.1.2.2.1).ls, ∀ p ∈ (q'.2).varFinset,
         (⟨p.1, ρ' p.1 p.2⟩ : Sigma α) ∉ xVars Γ ∧
@@ -250,7 +245,7 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
         (⟨q'.1, Ys q'⟩ : Sigma α) = ⟨q''.1, Ys q''⟩ → q' = q'') ∧
       (∀ q' : Sigma (Hole S α), HoleIn q' (q.2.1.2.2.2) → q' ∈ (q.2.1.2.2.1).pars) ∧
       Mgu μ (((q.2.1.2.2.1).ren hinv).ls.map fun q' =>
-        (⟨q'.1, tv q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) ∧
+        (⟨q'.1, tv q'.1 q'.2, q'.2⟩ : Rule S α)) ∧
       (∀ p : Sigma α, p ∉ q.2.2.2.map (fun p : Sigma α => (⟨p.1, ρ' p.1 p.2⟩ : Sigma α)) →
         μ p.1 p.2 = Term.var p.2) ∧
       (∀ p ∈ q.2.2.2.map (fun p : Sigma α => (⟨p.1, ρ' p.1 p.2⟩ : Sigma α)),
@@ -302,7 +297,7 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
       have hΔ : ∀ q ∈ d.ls, ∀ p ∈ (q.2).varFinset,
           p ∈ xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
         intro q hq p hp
-        refine mem_xVars_target_of_unif (M := rcp q.1 q.2) i₀ ?_ (hunif q hq) hsupp hp
+        refine mem_xVars_target_of_unif (M := rcp q.1 q.2) ?_ (hunif q hq) hsupp hp
         rcases List.mem_append.mp (hrules q hq) with h | h
         · exact List.mem_append_left _ (List.mem_append_left _ h)
         · exact List.mem_append_right _ h
@@ -311,7 +306,7 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
           p ∈ xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
         intro p hp
         refine mem_xVars_of_mem_xIntro
-          (Set.mem_biUnion (x := XItem.solFo (ι := ι) p.2 (fun _ => μ p.1 p.2)) ?_ rfl)
+          (Set.mem_biUnion (x := XItem.solFo p.2 (μ p.1 p.2)) ?_ rfl)
         exact List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)
       -- the invented variables are the target's own, so the reservations miss them
       have hYsΔ : ∀ q' ∈ d.ys ++ d.zs, (⟨q'.1, Ys q'⟩ : Sigma α) ∉ xResvdSet R Z := by
@@ -319,14 +314,14 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
         refine hresΔ _ (mem_xVars_of_mem_xIntro ?_)
         rcases List.mem_append.mp hq' with hq'' | hq''
         · refine Set.mem_biUnion
-            (x := XItem.substFo μ (XItem.ded (ι := ι) (Ys q') (fun _ => q'.2))) ?_ rfl
+            (x := XItem.substFo μ (XItem.ded (Ys q') q'.2)) ?_ rfl
           refine List.mem_append_left _ (List.mem_map.mpr
-            ⟨XItem.ded (Ys q') (fun _ => q'.2), ?_, rfl⟩)
+            ⟨XItem.ded (Ys q') q'.2, ?_, rfl⟩)
           refine List.mem_append_left _ (List.mem_append_right _
             (List.mem_append_left _ (List.mem_append_left _ ?_)))
           exact List.mem_map.mpr ⟨q', hq'', rfl⟩
         · refine Set.mem_biUnion
-            (x := XItem.substFo μ (XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp)
+            (x := XItem.substFo μ (XItem.eqn (d.binders Ys) (d.ctx.subst rcp)
               (ctx'.subst rcp))) ?_ ?_
           · refine List.mem_append_left _ (List.mem_map.mpr
               ⟨XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp), ?_, rfl⟩)
@@ -353,7 +348,7 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
         intro p hp
         obtain ⟨p₁, hp₁, rfl⟩ := List.mem_map.mp hp
         obtain ⟨q, hq, hq'⟩ := hxs p₁ hp₁
-        rcases hq' with h | h
+        rcases Finset.mem_union.mp hq' with h | h
         · -- a variable of the system: a rule variable would be recorded, hence not reserved
           have hp₁Γ : p₁ ∈ xVars (Γ₁ ++ Γ₂) :=
             mem_xVars_of_mem_xValVars (Set.mem_biUnion (hrules q hq) h)
@@ -407,7 +402,7 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
       -- the step's data, read at the rule's decomposition
       have hctx'eq : ctx' = (ctx'.subst (holeRen σ').toSubst).subst (holeRen ρ').toSubst :=
         (Term.subst_ren_ren (renInv_holeRen hinv).right ctx').symm
-      have hblock : d.block₂ (ι := ι) Ys rcp ctx' = (d₀.ren hinv).block₂ Ys rcp
+      have hblock : d.block₂ Ys rcp ctx' = (d₀.ren hinv).block₂ Ys rcp
           ((ctx'.subst (holeRen σ').toSubst).subst (holeRen ρ').toSubst) :=
         Decomp.block₂_eq_of_agree d (d₀.ren hinv) hls hys (fun _ _ => rfl)
           (by
@@ -460,7 +455,7 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
       · rw [← hys, ← hzs]
         exact hYinj
       · rw [← hls]
-        exact hmgu i₀
+        exact hmgu
       · rw [hxs']
         exact hsupp
       · rw [hxs']
@@ -654,22 +649,22 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
         exact Term.subst_ren_eq_self fun p hp => hfixΓ p (hrcpΓ₂ q₀ hq p hp)
       · rw [hfresh₁' q₀ hq, hfresh₂' q₀ hq, Term.subst_var, Ren.toSubst_apply, hρYs q₀ hq]
     -- the two unifiers are conjugate: both solve the second step's problem
-    have htvΓ₂ : ∀ q₀ ∈ d₀.ls, ∀ p ∈ (tv₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2) i₀).varFinset,
+    have htvΓ₂ : ∀ q₀ ∈ d₀.ls, ∀ p ∈ (tv₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2)).varFinset,
         p ∈ xVars (Γ₁ ++ Γ₂) :=
       fun q₀ hq₀ p hp => mem_xVars_of_mem_xValVars
-        (Set.mem_biUnion (hknow₂ _ (hmemL hinv₂ q₀ hq₀)) (Set.mem_iUnion.mpr ⟨i₀, hp⟩))
+        (Set.mem_biUnion (hknow₂ _ (hmemL hinv₂ q₀ hq₀)) hp)
     have heqs : ((d₀.ren hinv₁).ls.map fun q' =>
-          (⟨q'.1, tv₁ q'.1 q'.2 i₀, q'.2⟩ : Rule S α)).map (substEqn ρ.toSubst)
-        = (d₀.ren hinv₂).ls.map fun q' => (⟨q'.1, tv₂ q'.1 q'.2 i₀, q'.2⟩ : Rule S α) := by
+          (⟨q'.1, tv₁ q'.1 q'.2, q'.2⟩ : Rule S α)).map (substEqn ρ.toSubst)
+        = (d₀.ren hinv₂).ls.map fun q' => (⟨q'.1, tv₂ q'.1 q'.2, q'.2⟩ : Rule S α) := by
       simp only [Decomp.ren_ls, List.map_map]
       refine List.map_congr_left fun q₀ hq₀ => ?_
-      change (⟨q₀.1, (tv₁ q₀.1 (holeRen ρ₁ q₀.1 q₀.2) i₀).subst ρ.toSubst,
+      change (⟨q₀.1, (tv₁ q₀.1 (holeRen ρ₁ q₀.1 q₀.2)).subst ρ.toSubst,
           ((q₀.2).subst ρ₁.toSubst).subst ρ.toSubst⟩ : Rule S α)
-        = ⟨q₀.1, tv₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2) i₀, (q₀.2).subst ρ₂.toSubst⟩
+        = ⟨q₀.1, tv₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2), (q₀.2).subst ρ₂.toSubst⟩
       rw [(hrcpls q₀ hq₀).2, hholeT q₀ (hVls_ls q₀ hq₀),
         Term.subst_ren_eq_self fun p hp => hfixΓ p (htvΓ₂ q₀ hq₀ p hp)]
     have hμ₁ρ : Mgu (rcRen ρ σ μ₁)
-        ((d₀.ren hinv₂).ls.map fun q' => (⟨q'.1, tv₂ q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) := by
+        ((d₀.ren hinv₂).ls.map fun q' => (⟨q'.1, tv₂ q'.1 q'.2, q'.2⟩ : Rule S α)) := by
       have h := Mgu.ren hinv hmgu₁
       rwa [heqs] at h
     -- the first step's list `xs`, renamed, is the second's
@@ -714,7 +709,7 @@ theorem exists_finite_cover_context₂_renClosureInj (i₀ : ι)
     have h2 : xRen ρ Γ₂ = Γ₂ :=
       xRen_eq_self_of_fix fun p hp =>
         hfixΓ p (xVars_mono (fun it hit => List.mem_append_right _ hit) hp)
-    have hblock : xRen ρ ((d₀.ren hinv₁).block₂ (ι := ι) Ys₁ rcp₁
+    have hblock : xRen ρ ((d₀.ren hinv₁).block₂ Ys₁ rcp₁
           (ctx'₀.subst (holeRen ρ₁).toSubst))
         = (d₀.ren hinv₂).block₂ Ys₂ rcp₂ (ctx'₀.subst (holeRen ρ₂).toSubst) := by
       rw [Decomp.block₂_ren hinv]
@@ -753,7 +748,7 @@ end Context₂
 
 section Context₁
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Finite ι] {R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
   {Z : (q : Sigma (Hole S α)) → α q.1}
 
 /-- **`Context-1` branches finitely up to renaming at the closure.** The argument is `Context-2`'s
@@ -762,20 +757,20 @@ fixed constant `c_τ` at them, which a renaming leaves alone — and the rule th
 right-hand side as a *value*, so the renaming between two successors has to send the first copy's
 `r₀ρ'₁` onto the second's `r₀ρ'₂`; it does, because the branch condition puts `var(r₀)` inside the
 variables of the `lᵢ`, where the renaming is built to agree. -/
-theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
-    (hR : R.Finite) (hsubt : SubtermProperty R) (Γ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
+theorem exists_finite_cover_context₁_renClosureInj
+    (hR : R.Finite) (hsubt : SubtermProperty R) (Γ : XSystem S α) :
+    ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Δ, XContext₁Step (renClosureInj R) Γ Δ → XResvd R Z Δ →
         ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ := by
   classical
-  suffices h : ∃ T : Set (XSystem S α ι), T.Finite ∧
+  suffices h : ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Δ, (XContext₁Step (renClosureInj R) Γ Δ ∧ XResvd R Z Δ) →
         ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ by
     obtain ⟨T, hT, hcov⟩ := h
     exact ⟨T, hT, fun Δ h₁ h₂ => hcov Δ ⟨h₁, h₂⟩⟩
   refine exists_finite_cover_of_data
-    (D := {q : (XSystem S α ι × XSystem S α ι) × Ctx₁Data (S := S) (α := α) ×
-        List (XItem S α ι) × List (Sigma α) |
+    (D := {q : (XSystem S α × XSystem S α) × Ctx₁Data (S := S) (α := α) ×
+        List (XItem S α) × List (Sigma α) |
       (Γ = q.1.1 ++ q.1.2) ∧
       ((⟨q.2.1.1, q.2.1.2.1, q.2.1.2.2.1⟩ : Rule S α) ∈ R) ∧
       (q.2.2.1.length ≤ (q.2.1.2.2.2).ls.length ∧ ∀ it ∈ q.2.2.1, it ∈ Γ) ∧
@@ -784,7 +779,7 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
     ?_
     (P := fun Δ q => ∃ (ρ' σ' : Ren S α) (hinv : RenInv ρ' σ')
       (Ys : (q' : Sigma (Hole S α)) → α q'.1) (rcp rcp' : Subst S (Hole S α) α)
-      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (μ : Subst S α α),
+      (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ) (μ : Subst S α α),
       Γ = q.1.1 ++ q.1.2 ∧
       (∀ q' ∈ (q.2.1.2.2.2).ls, ∀ p ∈ (q'.2).varFinset,
         (⟨p.1, ρ' p.1 p.2⟩ : Sigma α) ∉ xVars Γ ∧
@@ -811,7 +806,7 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
         (⟨q'.1, Ys q'⟩ : Sigma α) = ⟨q''.1, Ys q''⟩ → q' = q'') ∧
       (∀ p ∈ (q.2.1.2.2.1).varFinset, ∃ q' ∈ (q.2.1.2.2.2).ls, p ∈ (q'.2).varFinset) ∧
       Mgu μ (((q.2.1.2.2.2).ren hinv).ls.map fun q' =>
-        (⟨q'.1, tv q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) ∧
+        (⟨q'.1, tv q'.1 q'.2, q'.2⟩ : Rule S α)) ∧
       (∀ p : Sigma α, p ∉ q.2.2.2.map (fun p : Sigma α => (⟨p.1, ρ' p.1 p.2⟩ : Sigma α)) →
         μ p.1 p.2 = Term.var p.2) ∧
       (∀ p ∈ q.2.2.2.map (fun p : Sigma α => (⟨p.1, ρ' p.1 p.2⟩ : Sigma α)),
@@ -868,7 +863,7 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
           p ∈ xVars (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' (r₀.subst θ) ++ Γ₂) ++
             xRecordsFo xs μ) := by
         intro q hq p hp
-        refine mem_xVars_target_of_unif (M := rcp q.1 q.2) i₀ ?_ (hunif q hq) hsupp hp
+        refine mem_xVars_target_of_unif (M := rcp q.1 q.2) ?_ (hunif q hq) hsupp hp
         rcases List.mem_append.mp (hrules q hq) with h | h
         · exact List.mem_append_left _ (List.mem_append_left _ h)
         · exact List.mem_append_right _ h
@@ -877,7 +872,7 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
           ++ xRecordsFo xs μ) := by
         intro p hp
         refine mem_xVars_of_mem_xIntro
-          (Set.mem_biUnion (x := XItem.solFo (ι := ι) p.2 (fun _ => μ p.1 p.2)) ?_ rfl)
+          (Set.mem_biUnion (x := XItem.solFo p.2 (μ p.1 p.2)) ?_ rfl)
         exact List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)
       -- the invented variables are the target's own, so the reservations miss them
       have hYsΔ : ∀ q' ∈ d.ys ++ d.zs, (⟨q'.1, Ys q'⟩ : Sigma α) ∉ xResvdSet R Z := by
@@ -885,14 +880,14 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
         refine hresΔ _ (mem_xVars_of_mem_xIntro ?_)
         rcases List.mem_append.mp hq' with hq'' | hq''
         · refine Set.mem_biUnion
-            (x := XItem.substFo μ (XItem.ded (ι := ι) (Ys q') (fun _ => q'.2))) ?_ rfl
+            (x := XItem.substFo μ (XItem.ded (Ys q') q'.2)) ?_ rfl
           refine List.mem_append_left _ (List.mem_map.mpr
-            ⟨XItem.ded (Ys q') (fun _ => q'.2), ?_, rfl⟩)
+            ⟨XItem.ded (Ys q') q'.2, ?_, rfl⟩)
           refine List.mem_append_left _ (List.mem_append_right _
             (List.mem_append_left _ (List.mem_append_left _ ?_)))
           exact List.mem_map.mpr ⟨q', hq'', rfl⟩
         · refine Set.mem_biUnion
-            (x := XItem.substFo μ (XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp)
+            (x := XItem.substFo μ (XItem.eqn (d.binders Ys) (d.ctx.subst rcp)
               (d.ctx.subst rcp'))) ?_ ?_
           · refine List.mem_append_left _ (List.mem_map.mpr
               ⟨XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp'), ?_, rfl⟩)
@@ -919,7 +914,7 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
         intro p hp
         obtain ⟨p₁, hp₁, rfl⟩ := List.mem_map.mp hp
         obtain ⟨q, hq, hq'⟩ := hxs p₁ hp₁
-        rcases hq' with h | h
+        rcases Finset.mem_union.mp hq' with h | h
         · -- a variable of the system: a rule variable would be recorded, hence not reserved
           have hp₁Γ : p₁ ∈ xVars (Γ₁ ++ Γ₂) :=
             mem_xVars_of_mem_xValVars (Set.mem_biUnion (hrules q hq) h)
@@ -964,7 +959,7 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
         obtain rfl := Ren.sigma_injective hinv.injective hpw
         exact ⟨q₀, hq₀, hw⟩
       -- the step's data, read at the rule's decomposition
-      have hblock : d.block₁ (ι := ι) Ys rcp rcp' (r₀.subst θ)
+      have hblock : d.block₁ Ys rcp rcp' (r₀.subst θ)
           = (d₀.ren hinv).block₁ Ys rcp rcp' (r₀.subst ρ'.toSubst) :=
         Decomp.block₁_eq_of_agree d (d₀.ren hinv) hls hys (fun _ _ => rfl)
           (by
@@ -1021,7 +1016,7 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
       · rw [← hys, ← hzs]
         exact hYinj
       · rw [← hls]
-        exact hmgu i₀
+        exact hmgu
       · rw [hxs']
         exact hsupp
       · rw [hxs']
@@ -1251,22 +1246,22 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
           show rcpb₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2) = cstTerm S α q₀.1 from
             hzcst₂ _ (hmemZ hinv₂ q₀ hq), cstTerm_subst]
     -- the two unifiers are conjugate: both solve the second step's problem
-    have htvΓ₂ : ∀ q₀ ∈ d₀.ls, ∀ p ∈ (tv₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2) i₀).varFinset,
+    have htvΓ₂ : ∀ q₀ ∈ d₀.ls, ∀ p ∈ (tv₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2)).varFinset,
         p ∈ xVars (Γ₁ ++ Γ₂) :=
       fun q₀ hq₀ p hp => mem_xVars_of_mem_xValVars
-        (Set.mem_biUnion (hknow₂ _ (hmemL hinv₂ q₀ hq₀)) (Set.mem_iUnion.mpr ⟨i₀, hp⟩))
+        (Set.mem_biUnion (hknow₂ _ (hmemL hinv₂ q₀ hq₀)) hp)
     have heqs : ((d₀.ren hinv₁).ls.map fun q' =>
-          (⟨q'.1, tv₁ q'.1 q'.2 i₀, q'.2⟩ : Rule S α)).map (substEqn ρ.toSubst)
-        = (d₀.ren hinv₂).ls.map fun q' => (⟨q'.1, tv₂ q'.1 q'.2 i₀, q'.2⟩ : Rule S α) := by
+          (⟨q'.1, tv₁ q'.1 q'.2, q'.2⟩ : Rule S α)).map (substEqn ρ.toSubst)
+        = (d₀.ren hinv₂).ls.map fun q' => (⟨q'.1, tv₂ q'.1 q'.2, q'.2⟩ : Rule S α) := by
       simp only [Decomp.ren_ls, List.map_map]
       refine List.map_congr_left fun q₀ hq₀ => ?_
-      change (⟨q₀.1, (tv₁ q₀.1 (holeRen ρ₁ q₀.1 q₀.2) i₀).subst ρ.toSubst,
+      change (⟨q₀.1, (tv₁ q₀.1 (holeRen ρ₁ q₀.1 q₀.2)).subst ρ.toSubst,
           ((q₀.2).subst ρ₁.toSubst).subst ρ.toSubst⟩ : Rule S α)
-        = ⟨q₀.1, tv₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2) i₀, (q₀.2).subst ρ₂.toSubst⟩
+        = ⟨q₀.1, tv₂ q₀.1 (holeRen ρ₂ q₀.1 q₀.2), (q₀.2).subst ρ₂.toSubst⟩
       rw [(hrcpls q₀ hq₀).2, hholeT q₀ (hVls_ls q₀ hq₀),
         Term.subst_ren_eq_self fun p hp => hfixΓ p (htvΓ₂ q₀ hq₀ p hp)]
     have hμ₁ρ : Mgu (rcRen ρ σ μ₁)
-        ((d₀.ren hinv₂).ls.map fun q' => (⟨q'.1, tv₂ q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) := by
+        ((d₀.ren hinv₂).ls.map fun q' => (⟨q'.1, tv₂ q'.1 q'.2, q'.2⟩ : Rule S α)) := by
       have h := Mgu.ren hinv hmgu₁
       rwa [heqs] at h
     -- the first step's list `xs`, renamed, is the second's
@@ -1311,7 +1306,7 @@ theorem exists_finite_cover_context₁_renClosureInj (i₀ : ι)
     have h2 : xRen ρ Γ₂ = Γ₂ :=
       xRen_eq_self_of_fix fun p hp =>
         hfixΓ p (xVars_mono (fun it hit => List.mem_append_right _ hit) hp)
-    have hblock : xRen ρ ((d₀.ren hinv₁).block₁ (ι := ι) Ys₁ rcp₁ rcpb₁ (r₀.subst ρ₁.toSubst))
+    have hblock : xRen ρ ((d₀.ren hinv₁).block₁ Ys₁ rcp₁ rcpb₁ (r₀.subst ρ₁.toSubst))
         = (d₀.ren hinv₂).block₁ Ys₂ rcp₂ rcpb₂ (r₀.subst ρ₂.toSubst) := by
       rw [Decomp.block₁_ren hinv]
       refine Decomp.block₁_eq_of_agree _ _ ?_ ?_ ?_ ?_ ?_ ?_ hr
@@ -1350,7 +1345,7 @@ end Context₁
 
 section Narrowing
 
-variable [DecidableEq (Sigma α)] [Finite ι] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+variable [DecidableEq (Sigma α)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
 
 /-- **`Narrowing` branches finitely up to renaming at the closure.** At a finite rule set it
 branches finitely on the nose (`finite_narrowing`); at the closure a step has a successor per fresh
@@ -1361,14 +1356,14 @@ the rule's variables: it fixes the system because the copy is fresh for it, and 
 because the copy's variables survive into the target (`mem_xVars_narrowing_target`); the narrowed
 system follows by `xRen_narrows` and `forall₂_narrows_unique`, the replacement's target `r₀ρ'₁`
 going to `r₀ρ'₂` since the subterm property puts `var(r₀)` inside `var(l₀)`. -/
-theorem exists_finite_cover_narrowing_renClosureInj (i₀ : ι)
-    (hR : R.Finite) (hsubt : SubtermProperty R) (Γ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Δ, (∃ (Γ₁ : XSystem S α ι) (e : ElemRepl S α) (l : Term S α (S.resSort e.head))
+theorem exists_finite_cover_narrowing_renClosureInj
+    (hR : R.Finite) (hsubt : SubtermProperty R) (Γ : XSystem S α) :
+    ∃ T : Set (XSystem S α), T.Finite ∧
+      ∀ Δ, (∃ (Γ₁ : XSystem S α) (e : ElemRepl S α) (l : Term S α (S.resSort e.head))
           (μ : Subst S α α) (xs : List (Sigma α)),
         (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ renClosureInj R ∧
         (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
-        (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i₀ ∧
+        (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ ∧
         List.Forall₂ (XItem.Narrows e) Γ Γ₁ ∧
         Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)] ∧
         (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
@@ -1383,12 +1378,12 @@ theorem exists_finite_cover_narrowing_renClosureInj (i₀ : ι)
       (Rule.lhs rule).varFinset.finite_toSet.union (Rule.rhs rule).varFinset.finite_toSet)
   refine exists_finite_cover_of_data
     (D := {q : (STerm S α × Rule S α) × List (Sigma α) |
-      q.1.1 ∈ xSt Γ i₀ ∧ q.1.2 ∈ R ∧ q.2.Nodup ∧ ∀ p ∈ q.2, p ∈ xVars Γ ∪
+      q.1.1 ∈ xSt Γ ∧ q.1.2 ∈ R ∧ q.2.Nodup ∧ ∀ p ∈ q.2, p ∈ xVars Γ ∪
         ⋃ rule ∈ R, (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset :
           Set (Sigma α))})
-    ((((xSt_finite Γ i₀).prod hR).prod (finite_nodup_lists hvarsfin)).subset
+    ((((xSt_finite Γ).prod hR).prod (finite_nodup_lists hvarsfin)).subset
       fun q hq => ⟨⟨hq.1, hq.2.1⟩, hq.2.2.1, hq.2.2.2⟩)
-    (P := fun Δ q => ∃ (Γ₁ : XSystem S α ι) (e : ElemRepl S α)
+    (P := fun Δ q => ∃ (Γ₁ : XSystem S α) (e : ElemRepl S α)
       (l₀ r₀ : Term S α (S.resSort e.head)) (ρ' σ' : Ren S α) (_ : RenInv ρ' σ')
       (μ : Subst S α α),
       q.1.1 = (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∧
@@ -1432,7 +1427,7 @@ theorem exists_finite_cover_narrowing_renClosureInj (i₀ : ι)
     have hxsΔ : ∀ p ∈ xs, p ∈ xVars (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) := by
       intro p hp
       refine mem_xVars_of_mem_xIntro
-        (Set.mem_biUnion (x := XItem.solFo (ι := ι) p.2 (fun _ => μ p.1 p.2)) ?_ rfl)
+        (Set.mem_biUnion (x := XItem.solFo p.2 (μ p.1 p.2)) ?_ rfl)
       exact List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)
     -- the redex is a term of the system
     have ht₀Γ : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xVars Γ := fun p hp =>
@@ -1445,7 +1440,7 @@ theorem exists_finite_cover_narrowing_renClosureInj (i₀ : ι)
       have hmem : (⟨p.1, ρ' p.1 p.2⟩ : Sigma α) ∈ (l₀.subst θ).varFinset := by
         rw [hl]
         exact mem_varFinset_subst_ren ρ' hp
-      exact ⟨hlfresh _ hmem, hresΔ _ (mem_xVars_narrowing_target i₀ hunif hsupp hmem)⟩
+      exact ⟨hlfresh _ hmem, hresΔ _ (mem_xVars_narrowing_target hunif hsupp hmem)⟩
     -- the list `xs`, pulled back: the system's variables, untouched, and the rule's
     have hxs₀ : ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, σ' p.1 p.2⟩ : Sigma α)),
         (p ∉ l₀.varFinset ∧ p ∈ xVars Γ ∧ ρ' p.1 p.2 = p.2) ∨ p ∈ l₀.varFinset := by
@@ -1590,7 +1585,7 @@ theorem exists_finite_cover_narrowing_renClosureInj (i₀ : ι)
     have hnarρ := xRen_narrows hinv.left hnar₁
     rw [he, hΓ] at hnarρ
     obtain rfl := forall₂_narrows_unique hnar₂ hnarρ
-    have hnorms : xRen ρ (xNorms (ι := ι) (⟨eh, ea, et⟩ : ElemRepl S α))
+    have hnorms : xRen ρ (xNorms (⟨eh, ea, et⟩ : ElemRepl S α))
         = xNorms ⟨eh, ea, et'⟩ := by
       rw [xNorms_ren, he]
     -- and the unifiers are conjugate: both solve the second step's problem
@@ -1644,47 +1639,45 @@ end Narrowing
 
 section MainCover
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
   {Z : (q : Sigma (Hole S α)) → α q.1}
 
 /-- **A main rule of the procedure branches finitely up to renaming at the closure.** Three of the
 six rules do not read the rule set — `Constrain`, `Relate` and `Discard` are covered as at `ℛ` — and
 the other three, whose datum names the rule, are the three covers above. -/
-theorem exists_finite_cover_xMainStep_renClosureInj (i₀ : ι)
-    (hR : R.Finite) (hsubt : SubtermProperty R) (Γ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
+theorem exists_finite_cover_xMainStep_renClosureInj
+    (hR : R.Finite) (hsubt : SubtermProperty R) (Γ : XSystem S α) :
+    ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Δ, XMainStep (renClosureInj R) Γ Δ → XResvd R Z Δ →
         ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ := by
   classical
   obtain ⟨T, hT, hcov⟩ := exists_finite_cover_union
     (exists_finite_cover_union
       (exists_finite_cover_union
-        (exists_finite_cover_narrowing_renClosureInj (Z := Z) i₀ hR hsubt Γ)
-        (exists_finite_cover_of_finite (XRenEq.refl (xResvdSet R Z)) (finite_constrain i₀ Γ)))
+        (exists_finite_cover_narrowing_renClosureInj (Z := Z) hR hsubt Γ)
+        (exists_finite_cover_of_finite (XRenEq.refl (xResvdSet R Z)) (finite_constrain Γ)))
       (exists_finite_cover_union
         (exists_finite_cover_relate (V := xResvdSet R Z) Γ)
-        (exists_finite_cover_xDiscardStep (V := xResvdSet R Z) i₀ Γ)))
+        (exists_finite_cover_xDiscardStep (V := xResvdSet R Z) Γ)))
     (exists_finite_cover_union
       (by
         obtain ⟨T₁, hT₁, hc₁⟩ :=
-          exists_finite_cover_context₁_renClosureInj (Z := Z) i₀ hR hsubt Γ
+          exists_finite_cover_context₁_renClosureInj (Z := Z) hR hsubt Γ
         exact ⟨T₁, hT₁, fun Δ (h : XContext₁Step (renClosureInj R) Γ Δ ∧ XResvd R Z Δ) =>
           hc₁ Δ h.1 h.2⟩)
       (by
         obtain ⟨T₂, hT₂, hc₂⟩ :=
-          exists_finite_cover_context₂_renClosureInj (Z := Z) i₀ hR hsubt Γ
+          exists_finite_cover_context₂_renClosureInj (Z := Z) hR hsubt Γ
         exact ⟨T₂, hT₂, fun Δ (h : XContext₂Step (renClosureInj R) Γ Δ ∧ XResvd R Z Δ) =>
           hc₂ Δ h.1 h.2⟩))
   refine ⟨T, hT, fun Δ hstep hres => hcov Δ ?_⟩
   cases hstep with
   | @narrowing Γ' Γ₁ e l μ xs hR' hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg
       hvfo hlfresh ht₀vars hμvars hmgu ht₀st =>
-    obtain ⟨j, hj⟩ := ht₀st
-    refine Or.inl (Or.inl (Or.inl ⟨⟨Γ₁, e, l, μ, xs, hR', hlfresh, ?_, hnar, hmgu, hsupp, hxs,
+    exact Or.inl (Or.inl (Or.inl ⟨⟨Γ₁, e, l, μ, xs, hR', hlfresh, ht₀st, hnar, hmgu, hsupp, hxs,
       hxsnd, fun p hp q hq => (hμimg p hp q hq).1, rfl⟩, hres⟩))
-    rwa [Subsingleton.elim i₀ j]
   | @constrain Γ₁ Γ₂ τ u v μ xs hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
-    exact Or.inl (Or.inl (Or.inr ⟨Γ₁, Γ₂, τ, u, v, μ, xs, rfl, hmgu i₀, hsupp, hxs, hxsnd,
+    exact Or.inl (Or.inl (Or.inr ⟨Γ₁, Γ₂, τ, u, v, μ, xs, rfl, hmgu, hsupp, hxs, hxsnd,
       fun p hp q hq => (hμimg p hp q hq).1, rfl⟩))
   | @context₁ Γ₁ Γ₂ τ₀ l r hR' d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc
       hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
@@ -1708,25 +1701,25 @@ theorem exists_finite_cover_xMainStep_renClosureInj (i₀ : ι)
 
 /-- **A phase of a standard derivation branches finitely up to renaming at the closure**: the main
 rule's cover composed with the priority tail's, exactly as at `ℛ`. -/
-theorem exists_finite_cover_stdTermPhase_renClosureInj [Nonempty ι] (i₀ : ι) (hR : R.Finite)
-    (hsubt : SubtermProperty R) (Γ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, XStdTermPhase (renClosureInj R) R Z i₀ Γ Λ →
+theorem exists_finite_cover_stdTermPhase_renClosureInj (hR : R.Finite)
+    (hsubt : SubtermProperty R) (Γ : XSystem S α) :
+    ∃ T : Set (XSystem S α), T.Finite ∧
+      ∀ Λ, XStdTermPhase (renClosureInj R) R Z Γ Λ →
         ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
   obtain ⟨T, hT, hcov⟩ :=
-    exists_finite_cover_comp (r₁ := fun Γ' Θ : XSystem S α ι =>
+    exists_finite_cover_comp (r₁ := fun Γ' Θ : XSystem S α =>
         XMainStep (renClosureInj R) Γ' Θ ∧ XResvd R Z Θ)
-      (r₂ := fun Θ Λ : XSystem S α ι => ∃ Δ : XSystem S α ι,
+      (r₂ := fun Θ Λ : XSystem S α => ∃ Δ : XSystem S α,
         Relation.ReflTransGen
-          (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ ∧
+          (fun Γ' Δ' : XSystem S α => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ ∧
         Relation.ReflTransGen
-          (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Λ)
+          (fun Γ' Δ' : XSystem S α => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Λ)
       (fun _ _ _ h h' => h.trans h')
       (fun _ _ _ hxx' hxy => exists_prioTail_of_renEq hxx' hxy)
       (fun Γ' => by
-        obtain ⟨T', hT', hcov'⟩ := exists_finite_cover_xMainStep_renClosureInj i₀ hR hsubt Γ'
+        obtain ⟨T', hT', hcov'⟩ := exists_finite_cover_xMainStep_renClosureInj hR hsubt Γ'
         exact ⟨T', hT', fun Δ h => hcov' Δ h.1 h.2⟩)
-      (fun Θ => exists_finite_cover_prioTail_resvd i₀ Θ) Γ
+      (fun Θ => exists_finite_cover_prioTail_resvd Θ) Γ
   refine ⟨T, hT, fun Λ hph => hcov Λ ?_⟩
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩ := hph
   exact ⟨Θ, ⟨hstep, hconv.start⟩, Λ₁,
@@ -1743,11 +1736,11 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Z : (q : Sigma (Ho
 closed under renaming** — the one place `xTermSide_ren` spends the reservation of the rewrite rules'
 variables is to keep the step's rule in the rule set, and over `renClosureInj ℛ` that is
 `mem_renClosureInj_ren`. -/
-theorem xTermSide_ren_of_closed {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
+theorem xTermSide_ren_of_closed {ρ σ : Ren S α} (hinv : RenInv ρ σ)
     (hRren : ∀ (υ : S.Srt) (a b : Term S α υ), (⟨υ, a, b⟩ : Rule S α) ∈ R →
       (⟨υ, a.subst ρ.toSubst, b.subst ρ.toSubst⟩ : Rule S α) ∈ R)
-    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermSide R i Γ Θ Δ Δ') :
-    XTermSide R i (xRen ρ Γ) (xRen ρ Θ) (xRen ρ Δ) (xRen ρ Δ') := by
+    {Γ Θ Δ Δ' : XSystem S α} (h : XTermSide R Γ Θ Δ Δ') :
+    XTermSide R (xRen ρ Γ) (xRen ρ Θ) (xRen ρ Δ) (xRen ρ Δ') := by
   cases h with
   | @narrowing Γ₀ Γ₁ Δ₁ Δ₂ e l μ xs hRmem hmgu hnar ht₀ hsupp hrm =>
     exact xTermSide_narrowing_ren hinv (hRren _ _ _ hRmem) hmgu hnar ht₀ hsupp hrm
@@ -1767,10 +1760,10 @@ theorem xTermSide_ren_of_closed {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ
 /-- **A phase of the procedure's own derivations replays at the closure** under a renaming fixing
 the reservations: the step and §4.5's readings of it because the closure is closed under renaming,
 the conventions because they are read at `ℛ`, where the renaming is the identity. -/
-theorem xStdTermPhase_ren_renClosureInj {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
-    (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2) {Δ Λ : XSystem S α ι}
-    (h : XStdTermPhase (renClosureInj R) R Z i Δ Λ) :
-    XStdTermPhase (renClosureInj R) R Z i (xRen ρ Δ) (xRen ρ Λ) := by
+theorem xStdTermPhase_ren_renClosureInj {ρ σ : Ren S α} (hinv : RenInv ρ σ)
+    (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2) {Δ Λ : XSystem S α}
+    (h : XStdTermPhase (renClosureInj R) R Z Δ Λ) :
+    XStdTermPhase (renClosureInj R) R Z (xRen ρ Δ) (xRen ρ Λ) := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩ := h
   exact ⟨xRen ρ Θ, xRen ρ Λ₁, xPreResolved_ren hinv.injective hpre,
     xMainStep_ren hinv (fun _ _ _ h => mem_renClosureInj_ren hinv.injective h) hstep,
@@ -1779,9 +1772,9 @@ theorem xStdTermPhase_ren_renClosureInj {ρ σ : Ren S α} {i : ι} (hinv : RenI
     xPhaseResvd_ren hinv hfix hconv, xStopTested_ren hinv hstop⟩
 
 /-- **And it is a phase `lem:term_princ` reads**, as soon as the invariants hold where it starts. -/
-theorem xTermPhase_of_stdTermPhase_renClosureInj {i : ι} {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
-    (hph : XStdTermPhase (renClosureInj R) R Z i Δ Λ) :
-    XTermPhase (renClosureInj R) R Z i Δ Λ := by
+theorem xTermPhase_of_stdTermPhase_renClosureInj {Δ Λ : XSystem S α} (hok : XSysOk Δ)
+    (hph : XStdTermPhase (renClosureInj R) R Z Δ Λ) :
+    XTermPhase (renClosureInj R) R Z Δ Λ := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩ := hph
   exact ⟨Θ, Λ₁, hside, hok, hpre, hok.mainStep hstep, hconv, hrun, hres, hdisc, hstop⟩
 
@@ -1789,46 +1782,46 @@ end PhaseRen
 
 section StdPlank
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
   {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
 
 /-- **A standard derivation over the closure is an opening run of `Discard` followed by phases of
 `XStdTermPhase (renClosureInj ℛ) ℛ`**, given what the derivation owes: the conventions read at `ℛ`,
 the stopping condition, what the `Context` rules owe, and that no phase takes `Discard` as its main
 rule. -/
-theorem exists_stdTermPhases_of_stdStar_renClosureInj (i : ι) (hsubt : SubtermProperty R)
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
-    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
+theorem exists_stdTermPhases_of_stdStar_renClosureInj (hsubt : SubtermProperty R)
+    {Γ Λ : XSystem S α} (hok : XSysOk Γ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
       XPhaseResvd R Z Θ Λ₁ Λ' ∧ XStopTested Δ Λ₁ ∧
-        XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+        XCtxSideOwed (renClosureInj R) Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
     (h : XStdStar (renClosureInj R) Γ Λ) :
-    ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
+    ∃ Δ₀ : XSystem S α, XDiscardStar Γ Δ₀ ∧
       Relation.ReflTransGen
-        (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z i Δ Λ')
+        (fun Δ Λ' : XSystem S α => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z Δ Λ')
         Δ₀ Λ := by
   induction h with
   | @start Λ₀ hdisc => exact ⟨Λ₀, hdisc, .refl⟩
   | @phase Δ Θ Λ₁ Λ' hstd hpre hstep hrun hres hdisc ih =>
     obtain ⟨Δ₀, hd₀, hchain⟩ := ih
     obtain ⟨hconv, hstop, hctx, hnd⟩ := hph Δ Θ Λ₁ Λ' hstd hpre hstep hrun hres hdisc
-    rcases xTermSide_or_discardStep_of_mainStep i (subtermProperty_renClosureInj hsubt) hstep
+    rcases xTermSide_or_discardStep_of_mainStep (subtermProperty_renClosureInj hsubt) hstep
         hctx with hside | hdstep
     · exact ⟨Δ₀, hd₀, hchain.tail ⟨hok.stdStar hstd,
         Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩⟩
     · exact absurd hdstep hnd
 
 /-- **The same, with the `Discard` condition carried by the derivation.** -/
-theorem exists_stdTermPhases_of_stdNoDisc_renClosureInj (i : ι) (hsubt : SubtermProperty R)
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
-    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
+theorem exists_stdTermPhases_of_stdNoDisc_renClosureInj (hsubt : SubtermProperty R)
+    {Γ Λ : XSystem S α} (hok : XSysOk Γ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
       XPhaseResvd R Z Θ Λ₁ Λ' ∧ XStopTested Δ Λ₁ ∧
-        XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ')
+        XCtxSideOwed (renClosureInj R) Δ Θ Λ₁ Λ')
     (h : XStdNoDisc (renClosureInj R) Γ Λ) :
-    ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
+    ∃ Δ₀ : XSystem S α, XDiscardStar Γ Δ₀ ∧
       Relation.ReflTransGen
-        (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z i Δ Λ')
+        (fun Δ Λ' : XSystem S α => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z Δ Λ')
         Δ₀ Λ := by
   induction h with
   | @start Λ₀ hdisc => exact ⟨Λ₀, hdisc, .refl⟩
@@ -1836,7 +1829,7 @@ theorem exists_stdTermPhases_of_stdNoDisc_renClosureInj (i : ι) (hsubt : Subter
     obtain ⟨Δ₀, hd₀, hchain⟩ := ih
     obtain ⟨hconv, hstop, hctx⟩ :=
       hph Δ Θ Λ₁ Λ' hstd.toStdStar hpre hstep hrun hres hdisc
-    rcases xTermSide_or_discardStep_of_mainStep i (subtermProperty_renClosureInj hsubt) hstep
+    rcases xTermSide_or_discardStep_of_mainStep (subtermProperty_renClosureInj hsubt) hstep
         hctx with hside | hdstep
     · exact ⟨Δ₀, hd₀, hchain.tail ⟨hok.stdStar hstd.toStdStar,
         Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩⟩
@@ -1846,7 +1839,7 @@ end StdPlank
 
 section StdBranching
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] [Nonempty ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
   {Cst : (τ : S.Srt) → Term S α τ}
 
@@ -1854,24 +1847,23 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] [Nonem
 system are finitely many up to renaming as soon as each system's phase-successors are. The measure
 is read at `ℛ`, and drops along a phase whose step is over the closure
 (`measT_lt_of_phase_renClosureInj`). -/
-theorem exists_finite_cover_of_stdTermPhase_of_branching_renClosureInj (i : ι) (hR : R.Finite)
+theorem exists_finite_cover_of_stdTermPhase_of_branching_renClosureInj (hR : R.Finite)
     (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
     {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
-    (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, XSysOk Θ ∧ XStdTermPhase (renClosureInj R) R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
-    (Γ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
+    (hfin : ∀ Θ : XSystem S α, ∃ T : Set (XSystem S α), T.Finite ∧
+      ∀ Λ, XSysOk Θ ∧ XStdTermPhase (renClosureInj R) R Z Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+    (Γ : XSystem S α) :
+    ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Λ, Relation.ReflTransGen
-          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z i Δ Λ')
+          (fun Δ Λ' : XSystem S α => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z Δ Λ')
           Γ Λ →
         ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
-  have : Fintype ι := Fintype.ofFinite ι
-  refine exists_finite_cover_of_measure wellFounded_measT (fun Δ => measT R Z Cst Δ i)
+  refine exists_finite_cover_of_measure wellFounded_measT (fun Δ => measT R Z Cst Δ)
     (fun _ _ h => measT_renEq hV hC h) (fun _ _ h => ?_) (XRenEq.refl V)
     (fun _ _ _ h h' => h.trans h') (fun Θ Θ' Λ hren hr => ?_) hfin Γ
   · obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ :=
       xTermPhase_of_stdTermPhase_renClosureInj h.1 h.2
-    exact measT_lt_of_phase_tested_renClosureInj i hR hsubt hC hside hok hresΓ hoktgt hconv
+    exact measT_lt_of_phase_tested_renClosureInj hR hsubt hC hside hok hresΓ hoktgt hconv
       hphase hresΔ hdis (fun hs => hstop.1 (xSubsumes_of_subN hs))
       fun Δ'' hd hs => hstop.2 Δ'' hd (xSubsumes_of_subN hs)
   · obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := hren
@@ -1883,38 +1875,38 @@ theorem exists_finite_cover_of_stdTermPhase_of_branching_renClosureInj (i : ι) 
 /-- **`prop:terminaison` at the derivations the criterion is about**: the phases of a standard
 derivation over `renClosureInj ℛ`, with the measure and the reservations read at the finite `ℛ`,
 reach finitely many systems up to a renaming reserving §4.1's names. -/
-theorem exists_finite_cover_stdReach_renClosureInj (i : ι) (hR : R.Finite)
-    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) (Γ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
+theorem exists_finite_cover_stdReach_renClosureInj (hR : R.Finite)
+    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) (Γ : XSystem S α) :
+    ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Λ, Relation.ReflTransGen
-          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z i Δ Λ')
+          (fun Δ Λ' : XSystem S α => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z Δ Λ')
           Γ Λ →
         ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
-  exists_finite_cover_of_stdTermPhase_of_branching_renClosureInj (Cst := Cst) i hR hsubt hC
+  exists_finite_cover_of_stdTermPhase_of_branching_renClosureInj (Cst := Cst) hR hsubt hC
     subset_rfl
     (fun Θ => by
-      obtain ⟨T, hT, hcov⟩ := exists_finite_cover_stdTermPhase_renClosureInj i hR hsubt Θ
+      obtain ⟨T, hT, hcov⟩ := exists_finite_cover_stdTermPhase_renClosureInj hR hsubt Θ
       exact ⟨T, hT, fun Λ h => hcov Λ h.2⟩)
     Γ
 
 /-- **And the derivations themselves**: an opening run of `Discard` followed by phases, the two
 covers composing because the chain of phases is a bisimulation under the equivalence. -/
-theorem exists_finite_cover_of_stdPhases_renClosureInj (i : ι) (hR : R.Finite)
-    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι}
-    (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
-    {P : XSystem S α ι → Prop}
-    (hshape : ∀ Λ : XSystem S α ι, P Λ → ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
+theorem exists_finite_cover_of_stdPhases_renClosureInj (hR : R.Finite)
+    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α}
+    (hres₀ : ∀ Δ : XSystem S α, XDiscardStar Γ Δ → XResvd R Z Δ)
+    {P : XSystem S α → Prop}
+    (hshape : ∀ Λ : XSystem S α, P Λ → ∃ Δ₀ : XSystem S α, XDiscardStar Γ Δ₀ ∧
       Relation.ReflTransGen
-        (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z i Δ Λ')
+        (fun Δ Λ' : XSystem S α => XSysOk Δ ∧ XStdTermPhase (renClosureInj R) R Z Δ Λ')
         Δ₀ Λ) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
+    ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Λ, P Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
-  have hbi : ∀ x x' y : XSystem S α ι, XRenEq (xResvdSet R Z) x x' →
+  have hbi : ∀ x x' y : XSystem S α, XRenEq (xResvdSet R Z) x x' →
       Relation.ReflTransGen
-        (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase (renClosureInj R) R Z i Δ' Λ')
+        (fun Δ' Λ' : XSystem S α => XSysOk Δ' ∧ XStdTermPhase (renClosureInj R) R Z Δ' Λ')
         x y →
       ∃ y', Relation.ReflTransGen
-        (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase (renClosureInj R) R Z i Δ' Λ')
+        (fun Δ' Λ' : XSystem S α => XSysOk Δ' ∧ XStdTermPhase (renClosureInj R) R Z Δ' Λ')
         x' y' ∧ XRenEq (xResvdSet R Z) y y' := by
     intro x x' y hxx' hxy
     refine exists_reflTransGen_of_bisim (fun z z' w hzz' hzw => ?_) hxx' hxy
@@ -1922,14 +1914,14 @@ theorem exists_finite_cover_of_stdPhases_renClosureInj (i : ι) (hR : R.Finite)
     exact ⟨xRen ρ w, ⟨xSysOk_ren hinv hzw.1, xStdTermPhase_ren_renClosureInj hinv hV hzw.2⟩,
       ⟨ρ, σ, hinv, hV, rfl⟩⟩
   obtain ⟨T, hT, hcov⟩ := exists_finite_cover_comp
-    (r₁ := fun Γ' Δ : XSystem S α ι => Relation.ReflTransGen
-      (fun Γ'' Δ' : XSystem S α ι => XDiscardStep Γ'' Δ' ∧ XResvd R Z Δ') Γ' Δ)
-    (r₂ := fun Δ Λ : XSystem S α ι => Relation.ReflTransGen
-      (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase (renClosureInj R) R Z i Δ' Λ')
+    (r₁ := fun Γ' Δ : XSystem S α => Relation.ReflTransGen
+      (fun Γ'' Δ' : XSystem S α => XDiscardStep Γ'' Δ' ∧ XResvd R Z Δ') Γ' Δ)
+    (r₂ := fun Δ Λ : XSystem S α => Relation.ReflTransGen
+      (fun Δ' Λ' : XSystem S α => XSysOk Δ' ∧ XStdTermPhase (renClosureInj R) R Z Δ' Λ')
       Δ Λ)
     (fun _ _ _ h h' => h.trans h') hbi
-    (fun Θ => exists_finite_cover_discardStar_resvd i Θ)
-    (fun Θ => exists_finite_cover_stdReach_renClosureInj (Cst := Cst) i hR hsubt hC Θ) Γ
+    (fun Θ => exists_finite_cover_discardStar_resvd Θ)
+    (fun Θ => exists_finite_cover_stdReach_renClosureInj (Cst := Cst) hR hsubt hC Θ) Γ
   refine ⟨T, hT, fun Λ hP => hcov Λ ?_⟩
   obtain ⟨Δ₀, hd₀, hchain⟩ := hshape Λ hP
   exact ⟨Δ₀, reflTransGen_resvd_of_discardStar_start hres₀ hd₀, hchain⟩
@@ -1938,31 +1930,31 @@ theorem exists_finite_cover_of_stdPhases_renClosureInj (i : ι) (hR : R.Finite)
 assumed of it: a standard derivation over `renClosureInj ℛ` — the rule set the procedure's steps are
 read in — reaches finitely many systems up to a renaming reserving the witnesses and the variables
 of the finite `ℛ`, the measure and both conventions read at `ℛ`. -/
-theorem exists_finite_cover_stdStar_renClosureInj (i : ι) (hR : R.Finite)
-    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι}
-    (hok : XSysOk Γ) (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
-    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
+theorem exists_finite_cover_stdStar_renClosureInj (hR : R.Finite)
+    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α}
+    (hok : XSysOk Γ) (hres₀ : ∀ Δ : XSystem S α, XDiscardStar Γ Δ → XResvd R Z Δ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
       XPhaseResvd R Z Θ Λ₁ Λ' ∧ XStopTested Δ Λ₁ ∧
-        XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
+        XCtxSideOwed (renClosureInj R) Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ) :
+    ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Λ, XStdStar (renClosureInj R) Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
-  exists_finite_cover_of_stdPhases_renClosureInj (Cst := Cst) i hR hsubt hC hres₀
-    (fun _ hstd => exists_stdTermPhases_of_stdStar_renClosureInj i hsubt hok hph hstd)
+  exists_finite_cover_of_stdPhases_renClosureInj (Cst := Cst) hR hsubt hC hres₀
+    (fun _ hstd => exists_stdTermPhases_of_stdStar_renClosureInj hsubt hok hph hstd)
 
 /-- **The same at a derivation that carries the `Discard` condition**, which is the form the
 completeness construction's derivations have. -/
-theorem exists_finite_cover_stdNoDisc_renClosureInj (i : ι) (hR : R.Finite)
-    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι}
-    (hok : XSysOk Γ) (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
-    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
+theorem exists_finite_cover_stdNoDisc_renClosureInj (hR : R.Finite)
+    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α}
+    (hok : XSysOk Γ) (hres₀ : ∀ Δ : XSystem S α, XDiscardStar Γ Δ → XResvd R Z Δ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α, XStdStar (renClosureInj R) Γ Δ → XPreResolved Δ →
       XMainStep (renClosureInj R) Δ Θ → XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
       XPhaseResvd R Z Θ Λ₁ Λ' ∧ XStopTested Δ Λ₁ ∧
-        XCtxSideOwed (renClosureInj R) i Δ Θ Λ₁ Λ') :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
+        XCtxSideOwed (renClosureInj R) Δ Θ Λ₁ Λ') :
+    ∃ T : Set (XSystem S α), T.Finite ∧
       ∀ Λ, XStdNoDisc (renClosureInj R) Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
-  exists_finite_cover_of_stdPhases_renClosureInj (Cst := Cst) i hR hsubt hC hres₀
-    (fun _ hstd => exists_stdTermPhases_of_stdNoDisc_renClosureInj i hsubt hok hph hstd)
+  exists_finite_cover_of_stdPhases_renClosureInj (Cst := Cst) hR hsubt hC hres₀
+    (fun _ hstd => exists_stdTermPhases_of_stdNoDisc_renClosureInj hsubt hok hph hstd)
 
 end StdBranching
 

@@ -21,13 +21,13 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- **A system splits before its first parameter**: the prefix publishes nothing and what is left
 either is empty or opens with a `pub` item. -/
-theorem exists_par_split (Γ : XSystem S α ι) :
-    ∃ C D : XSystem S α ι, Γ = C ++ D ∧ (∀ it ∈ C, XItem.par it = none) ∧
-      ∀ it : XItem S α ι, ∀ rest : XSystem S α ι, D = it :: rest → XItem.par it ≠ none := by
+theorem exists_par_split (Γ : XSystem S α) :
+    ∃ C D : XSystem S α, Γ = C ++ D ∧ (∀ it ∈ C, XItem.par it = none) ∧
+      ∀ it : XItem S α, ∀ rest : XSystem S α, D = it :: rest → XItem.par it ≠ none := by
   induction Γ with
   | nil => exact ⟨[], [], rfl, by simp, by simp⟩
   | cons it rest ih =>
@@ -50,7 +50,7 @@ variable [DecidableEq (Sigma α)]
 
 /-- `Γ` covers `x` at `p`: some deduction constraint of `Γ`, with variable `p`, asks for a value
 mentioning `x`. -/
-def XCovers (Γ : XSystem S α ι) (p x : Sigma α) : Prop :=
+def XCovers (Γ : XSystem S α) (p x : Sigma α) : Prop :=
   ∃ it ∈ Γ, XItem.dedVar it = some p ∧ x ∈ XItem.covered it
 
 /-- **`prop:inv_strat`'s condition on one environment rule `M ▷ t`, in its sharp form**: `M` is not
@@ -58,9 +58,9 @@ a second-order variable, and every first-order variable of `t` is covered by a c
 variable `X` satisfies `X ⪯ M` — spelled out, as the thesis spells it out, as `X ∈ var(M)` or `ar(X)
 < maxpar(M)`. For a second-order variable the third clause of `⪯` is free, and `xPrec_of_xRuleOk`
 reads the condition back as `X ⪯ M`. -/
-def XRuleOk (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
+def XRuleOk (Γ : XSystem S α) {τ : S.Srt} (M : Term S α τ) (t : Term S α τ) : Prop :=
   (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
-    ∀ x ∈ Val.vars t, ∃ p, XCovers Γ p x ∧
+    ∀ x ∈ t.varFinset, ∃ p, XCovers Γ p x ∧
       (p ∈ M.varFinset ∨ dedLevel Γ p < maxpar Γ M)
 
 /-- **The same condition, read only at the variables the system already covers.** This is all
@@ -68,41 +68,41 @@ def XRuleOk (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α
 of the system asks for — and it is what the rule a `Context` step *adds* satisfies **before** the
 unifier has run: that rule's value is the rewrite rule's own right-hand side, whose variables are
 fresh for the system, so the condition on them is vacuous. -/
-def XRuleOkOn (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
+def XRuleOkOn (Γ : XSystem S α) {τ : S.Srt} (M : Term S α τ) (t : Term S α τ) : Prop :=
   (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
-    ∀ x ∈ Val.vars t, x ∈ xCovered Γ → ∃ p, XCovers Γ p x ∧
+    ∀ x ∈ t.varFinset, x ∈ xCovered Γ → ∃ p, XCovers Γ p x ∧
       (p ∈ M.varFinset ∨ dedLevel Γ p < maxpar Γ M)
 
-theorem XRuleOk.on {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+theorem XRuleOk.on {Γ : XSystem S α} {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
     (h : XRuleOk Γ M t) : XRuleOkOn Γ M t := ⟨h.1, fun x hx _ => h.2 x hx⟩
 
 /-- The condition read on an item: the environment rules are the `pub` and `know` items, the recipe
 of a `pub` item being the parameter it publishes. -/
-def XItem.StratOk (Γ : XSystem S α ι) : XItem S α ι → Prop
+def XItem.StratOk (Γ : XSystem S α) : XItem S α → Prop
   | .know M t => XRuleOk Γ M t
   | _ => True
 
 /-- **`prop:inv_strat`'s invariant, sharp**: every environment rule of the system satisfies
 `prop:inv_strat`'s condition. -/
-def XStrat (Γ : XSystem S α ι) : Prop := ∀ it ∈ Γ, XItem.StratOk Γ it
+def XStrat (Γ : XSystem S α) : Prop := ∀ it ∈ Γ, XItem.StratOk Γ it
 
-theorem xCovers_of_mem {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) {p x : Sigma α}
+theorem xCovers_of_mem {Γ : XSystem S α} {it : XItem S α} (hit : it ∈ Γ) {p x : Sigma α}
     (hd : XItem.dedVar it = some p) (hx : x ∈ XItem.covered it) : XCovers Γ p x :=
   ⟨it, hit, hd, hx⟩
 
 /-- A constraint of the system covers the variables it asks for. -/
-theorem xCovers_of_mem_ded {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
-    (hit : XItem.ded X t ∈ Γ) {x : Sigma α} (hx : x ∈ Val.vars t) :
+theorem xCovers_of_mem_ded {Γ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
+    (hit : XItem.ded X t ∈ Γ) {x : Sigma α} (hx : x ∈ t.varFinset) :
     XCovers Γ (⟨τ, X⟩ : Sigma α) x :=
   xCovers_of_mem hit rfl hx
 
-theorem XCovers.mono {Γ Δ : XSystem S α ι} (h : Γ ⊆ Δ) {p x : Sigma α} (hc : XCovers Γ p x) :
+theorem XCovers.mono {Γ Δ : XSystem S α} (h : Γ ⊆ Δ) {p x : Sigma α} (hc : XCovers Γ p x) :
     XCovers Δ p x := by
   obtain ⟨it, hit, hd, hx⟩ := hc
   exact ⟨it, h hit, hd, hx⟩
 
 /-- A covering variable is one the system introduces. -/
-theorem mem_xDed_of_xCovers {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers Γ p x) :
+theorem mem_xDed_of_xCovers {Γ : XSystem S α} {p x : Sigma α} (h : XCovers Γ p x) :
     p ∈ xDed Γ := by
   obtain ⟨it, hit, hd, -⟩ := h
   exact List.mem_map.mpr ⟨it, hit, hd⟩
@@ -117,16 +117,15 @@ value no constraint already asks for — is therefore nothing but the thesis' st
 (procedure.tex:1282), so it costs no completeness; and it also bounds nothing, because the
 pre-resolution phase that follows a `Relate` substitutes that constraint's value away before the
 next main rule fires. -/
-theorem exists_ded_iff_varRhs [Nonempty ι] {Γ : XSystem S α ι}
-    (hpre : XPreResolved Γ) (hstrat : XStrat Γ) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+theorem exists_ded_iff_varRhs {Γ : XSystem S α}
+    (hpre : XPreResolved Γ) (hstrat : XStrat Γ) {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
     (hit : XItem.know M t ∈ Γ) :
-    (∃ X : α τ, XItem.ded X t ∈ Γ) ↔ ∃ x : α τ, t = fun _ => Term.var x := by
+    (∃ X : α τ, XItem.ded X t ∈ Γ) ↔ ∃ x : α τ, t = Term.var x := by
   constructor
   · rintro ⟨X, hX⟩
     exact hpre.varRhs _ hX
   · rintro ⟨x, rfl⟩
-    have hx : (⟨τ, x⟩ : Sigma α) ∈ Val.vars (fun _ : ι => (Term.var x : Term S α τ)) := by
-      refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
+    have hx : (⟨τ, x⟩ : Sigma α) ∈ (Term.var x : Term S α τ).varFinset := by
       simp
     obtain ⟨p, ⟨it, hit', hd, hcx⟩, -⟩ := (hstrat _ hit).2 _ hx
     cases it with
@@ -134,8 +133,7 @@ theorem exists_ded_iff_varRhs [Nonempty ι] {Γ : XSystem S α ι}
       obtain ⟨y, rfl⟩ := hpre.varRhs _ hit'
       simp only [XItem.covered] at hcx
       have heq : (⟨τ, x⟩ : Sigma α) = ⟨_, y⟩ := by
-        obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hcx
-        simpa using hi
+        simpa using hcx
       injection heq with h₁ h₂
       subst h₁
       cases eq_of_heq h₂
@@ -144,9 +142,9 @@ theorem exists_ded_iff_varRhs [Nonempty ι] {Γ : XSystem S α ι}
 
 /-- **The condition read as the pre-order.** A covering variable is not a parameter of a well-formed
 system, so the clause `maxpar(X) ≤ maxpar(M)` of `def:ordering` is free. -/
-theorem xPrec_of_xRuleOk [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt}
-    {M : Term S α τ} {t : Val S α ι τ} (h : XRuleOk Γ M t) {x : Sigma α}
-    (hx : x ∈ Val.vars t) :
+theorem xPrec_of_xRuleOk [Kinds S] {Γ : XSystem S α} (hwf : XSysWF Γ) {τ : S.Srt}
+    {M : Term S α τ} {t : Term S α τ} (h : XRuleOk Γ M t) {x : Sigma α}
+    (hx : x ∈ t.varFinset) :
     ∃ p, XCovers Γ p x ∧ XPrec Γ (Term.var p.2) M := by
   obtain ⟨p, hcov, hp⟩ := h.2 x hx
   refine ⟨p, hcov, ?_⟩
@@ -162,8 +160,8 @@ theorem xPrec_of_xRuleOk [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ 
     exact hp
 
 /-- The condition on an environment rule of the system, whichever kind of item carries it. -/
-theorem xRuleOk_of_xRule {Γ : XSystem S α ι} (h : XStrat Γ) {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (hr : XRule Γ M t) : XRuleOk Γ M t := by
+theorem xRuleOk_of_xRule {Γ : XSystem S α} (h : XStrat Γ) {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} (hr : XRule Γ M t) : XRuleOk Γ M t := by
   exact h _ hr
 
 /-- **What inverting a derivation asks of the rules it may use**: each one's recipe is legal in the
@@ -173,16 +171,16 @@ which is what matters for a system a `Context` step has built and the unifier ha
 There the rule the step adds has the rewrite rule's own right-hand side as its value, whose
 variables the system covers only through the unifier, so that system is not yet well formed and not
 yet stratified; its rules' *recipes*, on the other hand, are legal where they stand. -/
-def XRulesLegal [Kinds S] (Γ : XSystem S α ι) : Prop :=
-  ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+def XRulesLegal [Kinds S] (Γ : XSystem S α) : Prop :=
+  ∀ (τ : S.Srt) (M : Term S α τ) (t : Term S α τ), XRule Γ M t →
     (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧ XRecipeOpen Γ M
 
-theorem xRulesLegal_of_wf [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ) :
+theorem xRulesLegal_of_wf [Kinds S] {Γ : XSystem S α} (hwf : XSysWF Γ) (hstrat : XStrat Γ) :
     XRulesLegal Γ :=
   fun _ _ _ hrule => ⟨(xRuleOk_of_xRule hstrat hrule).1, hwf.xRecipeOpen_of_xRule hrule⟩
 
 /-- **The condition travels to a system that covers as much and whose levels have not moved.** -/
-theorem xRuleOk_mono {Γ Γ' : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+theorem xRuleOk_mono {Γ Γ' : XSystem S α} {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
     (h : XRuleOk Γ M t) (hpars : xPars Γ ⊆ xPars Γ')
     (hcov : ∀ p x : Sigma α, XCovers Γ p x → XCovers Γ' p x)
     (hded : ∀ p ∈ xDed Γ, dedLevel Γ' p ≤ dedLevel Γ p)
@@ -199,9 +197,9 @@ theorem xRuleOk_mono {Γ Γ' : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} 
 invariant read where `lem:term_princ`'s endgame uses it: "sachant que `(M ▷ t) ∈ Φ`, par
 stratification de `Σ`, on a `var(t) ⊆ var¹(𝒞)`" (procedure.tex:7036–7038), the step that puts the
 variables a `Context` step's own constraints ask for back inside the old system's. -/
-theorem valVars_subset_xCovered_of_xStrat {Γ : XSystem S α ι} (hstrat : XStrat Γ)
-    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (hit : XItem.know M t ∈ Γ) :
-    Val.vars t ⊆ xCovered Γ := by
+theorem valVars_subset_xCovered_of_xStrat {Γ : XSystem S α} (hstrat : XStrat Γ)
+    {τ : S.Srt} {M : Term S α τ} {t : Term S α τ} (hit : XItem.know M t ∈ Γ) :
+    ↑t.varFinset ⊆ xCovered Γ := by
   intro x hx
   obtain ⟨p, ⟨it, hit', -, hxc⟩, -⟩ := (hstrat _ hit).2 x hx
   exact Set.mem_biUnion hit' hxc
@@ -218,16 +216,16 @@ substituting the values, the recipes, or narrowing them — leaves every level, 
 section Transfer
 
 /-- A map that keeps what each item publishes and introduces. -/
-theorem forall₂_map_of_selectors {f : XItem S α ι → XItem S α ι}
-    (hpar : ∀ it : XItem S α ι, XItem.par (f it) = XItem.par it)
-    (hded : ∀ it : XItem S α ι, XItem.dedVar (f it) = XItem.dedVar it) (Γ : XSystem S α ι) :
+theorem forall₂_map_of_selectors {f : XItem S α → XItem S α}
+    (hpar : ∀ it : XItem S α, XItem.par (f it) = XItem.par it)
+    (hded : ∀ it : XItem S α, XItem.dedVar (f it) = XItem.dedVar it) (Γ : XSystem S α) :
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) (Γ.map f) Γ :=
   List.forall₂_map_left_iff.mpr (List.forall₂_same.mpr fun it _ => ⟨hpar it, hded it⟩)
 
 variable [DecidableEq (Sigma α)]
 
-theorem parLevel?_forall₂ : ∀ {Γ Δ : XSystem S α ι},
+theorem parLevel?_forall₂ : ∀ {Γ Δ : XSystem S α},
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt) Γ Δ →
     ∀ p : Sigma α, parLevel? Γ p = parLevel? Δ p
   | [], [], _, _ => rfl
@@ -238,7 +236,7 @@ theorem parLevel?_forall₂ : ∀ {Γ Δ : XSystem S α ι},
     | none => exact parLevel?_forall₂ hrest p
     | some q => by_cases hq : q = p <;> simp [hq, parLevel?_forall₂ hrest p]
 
-theorem dedLevel?_forall₂ : ∀ {Γ Δ : XSystem S α ι},
+theorem dedLevel?_forall₂ : ∀ {Γ Δ : XSystem S α},
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) Γ Δ →
     ∀ p : Sigma α, dedLevel? Γ p = dedLevel? Δ p
@@ -252,30 +250,30 @@ theorem dedLevel?_forall₂ : ∀ {Γ Δ : XSystem S α ι},
       | none => simp [hq, dedLevel?_forall₂ hrest p]
       | some q => simp [hq, dedLevel?_forall₂ hrest p]
 
-theorem parLevel_forall₂ {Γ Δ : XSystem S α ι}
+theorem parLevel_forall₂ {Γ Δ : XSystem S α}
     (h : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt) Γ Δ) (p : Sigma α) :
     parLevel Γ p = parLevel Δ p := by
   rw [parLevel, parLevel, parLevel?_forall₂ h p]
 
-theorem dedLevel_forall₂ {Γ Δ : XSystem S α ι}
+theorem dedLevel_forall₂ {Γ Δ : XSystem S α}
     (h : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) Γ Δ) (p : Sigma α) :
     dedLevel Γ p = dedLevel Δ p := by
   rw [dedLevel, dedLevel, dedLevel?_forall₂ h p]
 
-theorem maxpar_forall₂ {Γ Δ : XSystem S α ι}
+theorem maxpar_forall₂ {Γ Δ : XSystem S α}
     (h : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt) Γ Δ) {τ : S.Srt}
     (M : Term S α τ) : maxpar Γ M = maxpar Δ M :=
   Finset.sup_congr rfl fun p _ => parLevel_forall₂ h p
 
-theorem maxar_forall₂ {Γ Δ : XSystem S α ι}
+theorem maxar_forall₂ {Γ Δ : XSystem S α}
     (h : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) Γ Δ) {τ : S.Srt}
     (M : Term S α τ) : maxar Γ M = maxar Δ M :=
   Finset.sup_congr rfl fun p _ => dedLevel_forall₂ h p
 
 /-- So the pre-order is the same relation on both systems. -/
-theorem xPrec_forall₂ {Γ Δ : XSystem S α ι}
+theorem xPrec_forall₂ {Γ Δ : XSystem S α}
     (h : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) Γ Δ) {τ τ' : S.Srt} {M : Term S α τ}
     {N : Term S α τ'} : XPrec Γ M N ↔ XPrec Δ M N := by
@@ -295,7 +293,7 @@ reads the condition through `μ`. -/
 section SubstFo
 
 /-- The levels of a system whose values have been substituted are the old ones. -/
-theorem forall₂_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+theorem forall₂_substFo (μ : Subst S α α) (Γ : XSystem S α) :
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) (xSubstFo μ Γ) Γ :=
   forall₂_map_of_selectors (XItem.par_substFo μ) (XItem.dedVar_substFo μ) Γ
@@ -304,24 +302,24 @@ section SubstFoLevels
 
 variable [DecidableEq (Sigma α)]
 
-theorem parLevel_substFo (μ : Subst S α α) (Γ : XSystem S α ι) (p : Sigma α) :
+theorem parLevel_substFo (μ : Subst S α α) (Γ : XSystem S α) (p : Sigma α) :
     parLevel (xSubstFo μ Γ) p = parLevel Γ p :=
   parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) (forall₂_substFo μ Γ)) p
 
-theorem dedLevel_substFo (μ : Subst S α α) (Γ : XSystem S α ι) (p : Sigma α) :
+theorem dedLevel_substFo (μ : Subst S α α) (Γ : XSystem S α) (p : Sigma α) :
     dedLevel (xSubstFo μ Γ) p = dedLevel Γ p :=
   dedLevel_forall₂ (forall₂_substFo μ Γ) p
 
-theorem maxpar_substFo (μ : Subst S α α) (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+theorem maxpar_substFo (μ : Subst S α α) (Γ : XSystem S α) {τ : S.Srt} (M : Term S α τ) :
     maxpar (xSubstFo μ Γ) M = maxpar Γ M :=
   maxpar_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) (forall₂_substFo μ Γ)) M
 
-theorem maxar_substFo (μ : Subst S α α) (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+theorem maxar_substFo (μ : Subst S α α) (Γ : XSystem S α) {τ : S.Srt} (M : Term S α τ) :
     maxar (xSubstFo μ Γ) M = maxar Γ M :=
   maxar_forall₂ (forall₂_substFo μ Γ) M
 
 /-- **So the pre-order does not move when the values are substituted.** -/
-theorem xPrec_substFo (μ : Subst S α α) (Γ : XSystem S α ι) {τ τ' : S.Srt} {M : Term S α τ}
+theorem xPrec_substFo (μ : Subst S α α) (Γ : XSystem S α) {τ τ' : S.Srt} {M : Term S α τ}
     {N : Term S α τ'} : XPrec (xSubstFo μ Γ) M N ↔ XPrec Γ M N :=
   xPrec_forall₂ (forall₂_substFo μ Γ)
 
@@ -329,14 +327,14 @@ end SubstFoLevels
 
 variable [DecidableEq (Sigma α)] {μ : Subst S α α}
 
-theorem XItem.covered_substFo (μ : Subst S α α) (it : XItem S α ι) :
+theorem XItem.covered_substFo (μ : Subst S α α) (it : XItem S α) :
     XItem.covered (XItem.substFo μ it) = imgVars μ (XItem.covered it) := by
   cases it with
-  | ded X t => exact Val.vars_isubst_diag μ t
+  | ded X t => exact coe_varFinset_subst μ t
   | _ => simp only [XItem.substFo, XItem.covered, imgVars, Set.biUnion_empty]
 
 /-- Covering survives: a variable of an image comes from a variable the constraint covered. -/
-theorem xCovers_substFo {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers Γ p x) {z : Sigma α}
+theorem xCovers_substFo {Γ : XSystem S α} {p x : Sigma α} (h : XCovers Γ p x) {z : Sigma α}
     (hz : z ∈ (μ x.1 x.2).varFinset) : XCovers (xSubstFo μ Γ) p z := by
   obtain ⟨it, hit, hd, hx⟩ := h
   refine ⟨XItem.substFo μ it, List.mem_map.mpr ⟨it, hit, rfl⟩, ?_, ?_⟩
@@ -346,14 +344,14 @@ theorem xCovers_substFo {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers Γ 
     exact Set.mem_iUnion₂.mpr ⟨x, hx, hz⟩
 
 /-- **`prop:inv_strat`'s condition survives a substitution of the values.** -/
-theorem xRuleOk_substFo {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+theorem xRuleOk_substFo {Γ : XSystem S α} {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
     (h : XRuleOk Γ M t) (μ : Subst S α α) :
-    XRuleOk (xSubstFo μ Γ) M (Val.isubst (diag μ) t) := by
+    XRuleOk (xSubstFo μ Γ) M (t.subst μ) := by
   refine ⟨fun y hy => ?_, fun x hx => ?_⟩
   · rw [xPars_substFo]
     exact h.1 y hy
-  · rw [Val.vars_isubst_diag] at hx
-    obtain ⟨y, hy, hx⟩ := Set.mem_iUnion₂.mp hx
+  · rw [Term.varFinset_subst, Finset.mem_biUnion] at hx
+    obtain ⟨y, hy, hx⟩ := hx
     obtain ⟨p, hcov, hprec⟩ := h.2 y hy
     refine ⟨p, xCovers_substFo hcov hx, ?_⟩
     rw [dedLevel_forall₂ (forall₂_substFo μ Γ) p,
@@ -361,7 +359,7 @@ theorem xRuleOk_substFo {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {
     exact hprec
 
 /-- **Substituting the values keeps a system stratified.** -/
-theorem XStrat.substFo {Γ : XSystem S α ι} (h : XStrat Γ) (μ : Subst S α α) :
+theorem XStrat.substFo {Γ : XSystem S α} (h : XStrat Γ) (μ : Subst S α α) :
     XStrat (xSubstFo μ Γ) := by
   intro jt hjt
   obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
@@ -385,12 +383,12 @@ section Records
 
 variable {μ : Subst S α α} {xs : List (Sigma α)}
 
-theorem par_eq_none_of_mem_records : ∀ jt ∈ xRecordsFo (ι := ι) xs μ, XItem.par jt = none := by
+theorem par_eq_none_of_mem_records : ∀ jt ∈ xRecordsFo xs μ, XItem.par jt = none := by
   intro jt hjt
   obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
   rfl
 
-theorem dedVar_ne_of_mem_records : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo (ι := ι) xs μ,
+theorem dedVar_ne_of_mem_records : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo xs μ,
     XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
   intro p jt hjt
   obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
@@ -404,8 +402,8 @@ section Insert
 
 variable [DecidableEq (Sigma α)]
 
-theorem parLevel?_insert {it : XItem S α ι} (hpar : XItem.par it = none) :
-    ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α),
+theorem parLevel?_insert {it : XItem S α} (hpar : XItem.par it = none) :
+    ∀ (Γ₁ Γ₂ : XSystem S α) (p : Sigma α),
       parLevel? (Γ₁ ++ it :: Γ₂) p = parLevel? (Γ₁ ++ Γ₂) p
   | [], Γ₂, p => by rw [List.nil_append, List.nil_append, parLevel?_cons_of_par_none hpar]
   | jt :: rest, Γ₂, p => by
@@ -414,9 +412,9 @@ theorem parLevel?_insert {it : XItem S α ι} (hpar : XItem.par it = none) :
     | none => exact parLevel?_insert hpar rest Γ₂ p
     | some q => by_cases hq : q = p <;> simp [hq, parLevel?_insert hpar rest Γ₂ p]
 
-theorem dedLevel?_insert {it : XItem S α ι} (hpar : XItem.par it = none) {p : Sigma α}
+theorem dedLevel?_insert {it : XItem S α} (hpar : XItem.par it = none) {p : Sigma α}
     (hded : XItem.dedVar it ≠ some p) :
-    ∀ Γ₁ Γ₂ : XSystem S α ι, dedLevel? (Γ₁ ++ it :: Γ₂) p = dedLevel? (Γ₁ ++ Γ₂) p
+    ∀ Γ₁ Γ₂ : XSystem S α, dedLevel? (Γ₁ ++ it :: Γ₂) p = dedLevel? (Γ₁ ++ Γ₂) p
   | [], Γ₂ => by rw [List.nil_append, List.nil_append, dedLevel?_cons_of_none hded hpar]
   | jt :: rest, Γ₂ => by
     rw [List.cons_append, List.cons_append, dedLevel?, dedLevel?]
@@ -426,8 +424,8 @@ theorem dedLevel?_insert {it : XItem S α ι} (hpar : XItem.par it = none) {p : 
       | none => simp [hq, dedLevel?_insert hpar hded rest Γ₂]
       | some q => simp [hq, dedLevel?_insert hpar hded rest Γ₂]
 
-theorem parLevel?_insert_block : ∀ {Δ : XSystem S α ι}, (∀ jt ∈ Δ, XItem.par jt = none) →
-    ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α),
+theorem parLevel?_insert_block : ∀ {Δ : XSystem S α}, (∀ jt ∈ Δ, XItem.par jt = none) →
+    ∀ (Γ₁ Γ₂ : XSystem S α) (p : Sigma α),
       parLevel? (Γ₁ ++ Δ ++ Γ₂) p = parLevel? (Γ₁ ++ Γ₂) p
   | [], _, Γ₁, Γ₂, p => by rw [List.append_nil]
   | jt :: rest, h, Γ₁, Γ₂, p => by
@@ -436,9 +434,9 @@ theorem parLevel?_insert_block : ∀ {Δ : XSystem S α ι}, (∀ jt ∈ Δ, XIt
       show Γ₁ ++ (rest ++ Γ₂) = Γ₁ ++ rest ++ Γ₂ by simp]
     exact parLevel?_insert_block (fun kt hkt => h kt (List.mem_cons_of_mem _ hkt)) Γ₁ Γ₂ p
 
-theorem dedLevel?_insert_block {p : Sigma α} : ∀ {Δ : XSystem S α ι},
+theorem dedLevel?_insert_block {p : Sigma α} : ∀ {Δ : XSystem S α},
     (∀ jt ∈ Δ, XItem.par jt = none ∧ XItem.dedVar jt ≠ some p) →
-    ∀ Γ₁ Γ₂ : XSystem S α ι, dedLevel? (Γ₁ ++ Δ ++ Γ₂) p = dedLevel? (Γ₁ ++ Γ₂) p
+    ∀ Γ₁ Γ₂ : XSystem S α, dedLevel? (Γ₁ ++ Δ ++ Γ₂) p = dedLevel? (Γ₁ ++ Γ₂) p
   | [], _, Γ₁, Γ₂ => by rw [List.append_nil]
   | jt :: rest, h, Γ₁, Γ₂ => by
     obtain ⟨hpar, hded⟩ := h jt (List.mem_cons_self ..)
@@ -447,34 +445,34 @@ theorem dedLevel?_insert_block {p : Sigma α} : ∀ {Δ : XSystem S α ι},
       show Γ₁ ++ (rest ++ Γ₂) = Γ₁ ++ rest ++ Γ₂ by simp]
     exact dedLevel?_insert_block (fun kt hkt => h kt (List.mem_cons_of_mem _ hkt)) Γ₁ Γ₂
 
-theorem parLevel_insert_block {Δ : XSystem S α ι} (h : ∀ jt ∈ Δ, XItem.par jt = none)
-    (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) :
+theorem parLevel_insert_block {Δ : XSystem S α} (h : ∀ jt ∈ Δ, XItem.par jt = none)
+    (Γ₁ Γ₂ : XSystem S α) (p : Sigma α) :
     parLevel (Γ₁ ++ Δ ++ Γ₂) p = parLevel (Γ₁ ++ Γ₂) p := by
   rw [parLevel, parLevel, parLevel?_insert_block h Γ₁ Γ₂ p]
 
-theorem dedLevel_insert_block {p : Sigma α} {Δ : XSystem S α ι}
-    (h : ∀ jt ∈ Δ, XItem.par jt = none ∧ XItem.dedVar jt ≠ some p) (Γ₁ Γ₂ : XSystem S α ι) :
+theorem dedLevel_insert_block {p : Sigma α} {Δ : XSystem S α}
+    (h : ∀ jt ∈ Δ, XItem.par jt = none ∧ XItem.dedVar jt ≠ some p) (Γ₁ Γ₂ : XSystem S α) :
     dedLevel (Γ₁ ++ Δ ++ Γ₂) p = dedLevel (Γ₁ ++ Γ₂) p := by
   rw [dedLevel, dedLevel, dedLevel?_insert_block h Γ₁ Γ₂]
 
-theorem maxpar_insert_block {Δ : XSystem S α ι} (h : ∀ jt ∈ Δ, XItem.par jt = none)
-    (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+theorem maxpar_insert_block {Δ : XSystem S α} (h : ∀ jt ∈ Δ, XItem.par jt = none)
+    (Γ₁ Γ₂ : XSystem S α) {τ : S.Srt} (M : Term S α τ) :
     maxpar (Γ₁ ++ Δ ++ Γ₂) M = maxpar (Γ₁ ++ Γ₂) M :=
   Finset.sup_congr rfl fun p _ => parLevel_insert_block h Γ₁ Γ₂ p
 
 /-- Replacing an item by a block of items that publish nothing moves no parameter's level. -/
-theorem parLevel_replace_block {Γ₁ Γ₂ Δ : XSystem S α ι} {it : XItem S α ι}
+theorem parLevel_replace_block {Γ₁ Γ₂ Δ : XSystem S α} {it : XItem S α}
     (hit : XItem.par it = none) (hΔ : ∀ jt ∈ Δ, XItem.par jt = none) (p : Sigma α) :
     parLevel (Γ₁ ++ Δ ++ Γ₂) p = parLevel (Γ₁ ++ it :: Γ₂) p := by
   rw [parLevel_insert_block hΔ Γ₁ Γ₂ p, parLevel, parLevel, parLevel?_insert hit Γ₁ Γ₂ p]
 
-theorem maxpar_replace_block {Γ₁ Γ₂ Δ : XSystem S α ι} {it : XItem S α ι}
+theorem maxpar_replace_block {Γ₁ Γ₂ Δ : XSystem S α} {it : XItem S α}
     (hit : XItem.par it = none) (hΔ : ∀ jt ∈ Δ, XItem.par jt = none) {τ : S.Srt}
     (M : Term S α τ) : maxpar (Γ₁ ++ Δ ++ Γ₂) M = maxpar (Γ₁ ++ it :: Γ₂) M :=
   Finset.sup_congr rfl fun p _ => parLevel_replace_block hit hΔ p
 
 /-- And it leaves the arity of every constraint but the one it removes. -/
-theorem dedLevel_replace_block {Γ₁ Γ₂ Δ : XSystem S α ι} {it : XItem S α ι} {p : Sigma α}
+theorem dedLevel_replace_block {Γ₁ Γ₂ Δ : XSystem S α} {it : XItem S α} {p : Sigma α}
     (hit : XItem.par it = none) (hd : XItem.dedVar it ≠ some p)
     (hΔ : ∀ jt ∈ Δ, XItem.par jt = none ∧ XItem.dedVar jt ≠ some p) :
     dedLevel (Γ₁ ++ Δ ++ Γ₂) p = dedLevel (Γ₁ ++ it :: Γ₂) p := by
@@ -494,7 +492,7 @@ section Frame
 variable [DecidableEq (Sigma α)]
 
 /-- No constraint has a greater arity than the number of parameters the frame publishes. -/
-theorem dedLevel_le_nPars : ∀ (Γ : XSystem S α ι) (p : Sigma α), dedLevel Γ p ≤ nPars Γ
+theorem dedLevel_le_nPars : ∀ (Γ : XSystem S α) (p : Sigma α), dedLevel Γ p ≤ nPars Γ
   | [], p => by simp [dedLevel]
   | it :: rest, p => by
     by_cases hd : XItem.dedVar it = some p
@@ -518,7 +516,7 @@ theorem dedLevel_le_nPars : ∀ (Γ : XSystem S α ι) (p : Sigma α), dedLevel 
         | _ => exact absurd hpar (by simp [XItem.par])
 
 /-- What comes after a prefix does not change the arity of a constraint the prefix introduces. -/
-theorem dedLevel?_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α), p ∈ xDed Γ₁ →
+theorem dedLevel?_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α) (p : Sigma α), p ∈ xDed Γ₁ →
     dedLevel? (Γ₁ ++ Γ₂) p = dedLevel? Γ₁ p
   | [], _, p, h => absurd h (by simp)
   | it :: rest, Γ₂, p, h => by
@@ -540,13 +538,13 @@ theorem dedLevel?_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma
             dedLevel?_append_of_mem rest Γ₂ p hrest]
         | _ => exact absurd hpar (by simp [XItem.par])
 
-theorem dedLevel_append_of_mem (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) (h : p ∈ xDed Γ₁) :
+theorem dedLevel_append_of_mem (Γ₁ Γ₂ : XSystem S α) (p : Sigma α) (h : p ∈ xDed Γ₁) :
     dedLevel (Γ₁ ++ Γ₂) p = dedLevel Γ₁ p := by
   rw [dedLevel, dedLevel, dedLevel?_append_of_mem Γ₁ Γ₂ p h]
 
 /-- The level of a parameter is the position of the item that publishes it. -/
 theorem parLevel?_append_pub {τ : S.Srt} {w : α τ} :
-    ∀ (Γ₁ Γ₂ : XSystem S α ι), (⟨τ, w⟩ : Sigma α) ∉ xPars Γ₁ →
+    ∀ (Γ₁ Γ₂ : XSystem S α), (⟨τ, w⟩ : Sigma α) ∉ xPars Γ₁ →
       parLevel? (Γ₁ ++ XItem.pub w :: Γ₂) (⟨τ, w⟩ : Sigma α) = some (nPars Γ₁ + 1)
   | [], Γ₂, _ => by rw [List.nil_append, parLevel?_cons_pub_self, nPars_nil]
   | it :: rest, Γ₂, hw => by
@@ -569,7 +567,7 @@ theorem parLevel?_append_pub {τ : S.Srt} {w : α τ} :
 /-- **A constraint introduced before a `pub` item has smaller arity than what it publishes.** This
 is `X ⪯ wₖ` for the frame's own rules, and the one place the positional reading and the sharp one
 are the same statement. -/
-theorem dedLevel_lt_parLevel_of_mem {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {w : α τ}
+theorem dedLevel_lt_parLevel_of_mem {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {w : α τ}
     (hw : (⟨τ, w⟩ : Sigma α) ∉ xPars Γ₁) {p : Sigma α} (hp : p ∈ xDed Γ₁) :
     dedLevel (Γ₁ ++ XItem.pub w :: Γ₂) p
       < parLevel (Γ₁ ++ XItem.pub w :: Γ₂) (⟨τ, w⟩ : Sigma α) := by
@@ -587,7 +585,7 @@ section Append
 variable [DecidableEq (Sigma α)]
 
 /-- Appending items never lowers the level of a parameter. -/
-theorem parLevel_le_append (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) :
+theorem parLevel_le_append (Γ₁ Γ₂ : XSystem S α) (p : Sigma α) :
     parLevel Γ₁ p ≤ parLevel (Γ₁ ++ Γ₂) p := by
   by_cases hp : p ∈ xPars Γ₁
   · rw [parLevel_append_of_mem Γ₁ Γ₂ p hp]
@@ -596,13 +594,13 @@ theorem parLevel_le_append (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) :
       exact hp ((parLevel_pos_iff Γ₁ p).mp (by omega))
     omega
 
-theorem maxpar_le_append (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+theorem maxpar_le_append (Γ₁ Γ₂ : XSystem S α) {τ : S.Srt} (M : Term S α τ) :
     maxpar Γ₁ M ≤ maxpar (Γ₁ ++ Γ₂) M :=
   Finset.sup_mono_fun fun p _ => parLevel_le_append Γ₁ Γ₂ p
 
 /-- `prop:inv_strat`'s condition survives the appending of items: the covering constraint stays, its
 arity with it, and the recipe's parameters keep their levels. -/
-theorem xRuleOk_append {Γ Δ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+theorem xRuleOk_append {Γ Δ : XSystem S α} {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
     (h : XRuleOk Γ M t) : XRuleOk (Γ ++ Δ) M t :=
   xRuleOk_mono h (by rw [xPars_append]; exact Set.subset_union_left)
     (fun _ _ hc => hc.mono (List.subset_append_left ..))
@@ -610,7 +608,7 @@ theorem xRuleOk_append {Γ Δ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
 
 /-- **A stratified system stays stratified when items are appended**, as soon as the new items'
 own environment rules satisfy the condition. -/
-theorem XStrat.append {Γ Δ : XSystem S α ι} (h : XStrat Γ)
+theorem XStrat.append {Γ Δ : XSystem S α} (h : XStrat Γ)
     (hnew : ∀ it ∈ Δ, XItem.StratOk (Γ ++ Δ) it) : XStrat (Γ ++ Δ) := by
   intro it hit
   rcases List.mem_append.mp hit with hit | hit
@@ -630,23 +628,23 @@ comes before the parameter the item publishes. -/
 
 section Initial
 
-variable [DecidableEq (Sigma α)] [Nonempty ι]
+variable [DecidableEq (Sigma α)]
 
 /-- A chapter 3 constraint covers the variable that names it. -/
-theorem xCovers_ofCSystem {Δ : CSystem S α ι} {p : Sigma α} (hp : p ∈ csDed Δ) :
+theorem xCovers_ofCSystem {Δ : CSystem S α Unit} {p : Sigma α} (hp : p ∈ csDed Δ) :
     XCovers (ofCSystem Δ) p p := by
   obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
   cases it with
   | ded x =>
     rw [Item.dedVar, Option.some.injEq] at hdv
     subst hdv
-    exact ⟨XItem.ded x (fun _ => Term.var x),
+    exact ⟨XItem.ded x (Term.var x),
       List.mem_flatMap.mpr ⟨Item.ded x, hit, by simp [ofItem]⟩, rfl, by
-        simp [XItem.covered, Val.vars]⟩
+        simp [XItem.covered]⟩
   | _ => exact absurd hdv (by simp [Item.dedVar])
 
 /-- **Chapter 3's regularity is chapter 4's stratification, sharp.** -/
-theorem xStrat_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XStrat (ofCSystem Γ) := by
+theorem xStrat_ofCSystem {Γ : CSystem S α Unit} (h : SysWF Γ) : XStrat (ofCSystem Γ) := by
   induction Γ using List.reverseRecOn with
   | nil =>
     intro it hit
@@ -671,16 +669,16 @@ theorem xStrat_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XStrat (ofCSyst
           exact hy.symm
         rw [xPars_append]
         exact Or.inr (by simp [xPars, ofItem, XItem.par])
-      · have hxd : x ∈ csDed Δ := hv hx
+      · have hxd : x ∈ csDed Δ := hv (by simpa [Item.varSet] using hx)
         refine ⟨x, (xCovers_ofCSystem hxd).mono (List.subset_append_left ..), Or.inr ?_⟩
         rw [maxpar_var, show ofItem (Item.pub w t) =
-          (XItem.pub w : XItem S α ι) :: [XItem.know (Term.var w) t] from rfl]
-        exact dedLevel_lt_parLevel_of_mem (Γ₂ := [XItem.know (Term.var w) t]) hnotw
+          (XItem.pub w : XItem S α) :: [XItem.know (Term.var w) (t ())] from rfl]
+        exact dedLevel_lt_parLevel_of_mem (Γ₂ := [XItem.know (Term.var w) (t ())]) hnotw
           (by rw [xDed_ofCSystem]; exact hxd)
     | _ =>
       simp only [ofItem, List.mem_singleton] at hjt
       subst hjt
-      trivial
+      simp [XItem.StratOk]
 
 end Initial
 
@@ -688,7 +686,7 @@ end Initial
 
 section Replace
 
-theorem forall₂_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+theorem forall₂_replace {Γ₁ Γ₂ : XSystem S α} {it it' : XItem S α}
     (hpar : XItem.par it' = XItem.par it) (hded : XItem.dedVar it' = XItem.dedVar it) :
     List.Forall₂ (fun jt kt => XItem.par jt = XItem.par kt ∧ XItem.dedVar jt = XItem.dedVar kt)
       (Γ₁ ++ it' :: Γ₂) (Γ₁ ++ it :: Γ₂) :=
@@ -697,7 +695,7 @@ theorem forall₂_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α �
 
 variable [DecidableEq (Sigma α)]
 
-theorem xCovers_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+theorem xCovers_replace {Γ₁ Γ₂ : XSystem S α} {it it' : XItem S α}
     (hded : XItem.dedVar it' = XItem.dedVar it) (hcov : XItem.covered it ⊆ XItem.covered it')
     {p x : Sigma α} (h : XCovers (Γ₁ ++ it :: Γ₂) p x) : XCovers (Γ₁ ++ it' :: Γ₂) p x := by
   obtain ⟨jt, hjt, hd, hx⟩ := h
@@ -710,13 +708,13 @@ theorem xCovers_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
 /-- **Replacing an item by one that publishes and introduces the same thing, and covers as much,
 keeps a system stratified** — as soon as the new item's own environment rule, if it is one,
 satisfies `prop:inv_strat`'s condition. -/
-theorem xStrat_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+theorem xStrat_replace {Γ₁ Γ₂ : XSystem S α} {it it' : XItem S α}
     (h : XStrat (Γ₁ ++ it :: Γ₂)) (hpar : XItem.par it' = XItem.par it)
     (hded : XItem.dedVar it' = XItem.dedVar it) (hcov : XItem.covered it ⊆ XItem.covered it')
     (hnew : XItem.StratOk (Γ₁ ++ it' :: Γ₂) it') : XStrat (Γ₁ ++ it' :: Γ₂) := by
   have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) hpar hded
   have hfp := List.Forall₂.imp (fun _ _ hit => hit.1) hf
-  have hmono : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ},
+  have hmono : ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ},
       XRuleOk (Γ₁ ++ it :: Γ₂) M t → XRuleOk (Γ₁ ++ it' :: Γ₂) M t := by
     intro τ M t hr
     refine xRuleOk_mono hr (by rw [xPars_replace hpar.symm])
@@ -751,8 +749,8 @@ section RelateDiscard
 variable [DecidableEq (Sigma α)]
 
 /-- **Relate keeps a system stratified.** -/
-theorem XStrat.relate {Γ : XSystem S α ι} (h : XStrat Γ) {τ : S.Srt} (X₀ : α τ)
-    (M₀ : Term S α τ) (t₀ : Val S α ι τ) :
+theorem XStrat.relate {Γ : XSystem S α} (h : XStrat Γ) {τ : S.Srt} (X₀ : α τ)
+    (M₀ : Term S α τ) (t₀ : Term S α τ) :
     XStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
   refine h.append fun jt hjt => ?_
   rcases List.mem_cons.mp hjt with rfl | hjt
@@ -764,8 +762,8 @@ theorem XStrat.relate {Γ : XSystem S α ι} (h : XStrat Γ) {τ : S.Srt} (X₀ 
       · exact absurd hjt (by simp)
 
 /-- **Discard keeps a system stratified.** -/
-theorem XStrat.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} (h : XStrat (Γ₁ ++ XItem.know M t :: Γ₂)) :
+theorem XStrat.discard {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {M N : Term S α τ}
+    {t : Term S α τ} (h : XStrat (Γ₁ ++ XItem.know M t :: Γ₂)) :
     XStrat (Γ₁ ++ XItem.eqn [] N M :: Γ₂) :=
   xStrat_replace h rfl rfl (by simp [XItem.covered]) trivial
 
@@ -779,14 +777,14 @@ publishes. -/
 
 section Arities
 
-theorem bound_of_dedVar {it : XItem S α ι} {p : Sigma α} (h : XItem.dedVar it = some p) :
+theorem bound_of_dedVar {it : XItem S α} {p : Sigma α} (h : XItem.dedVar it = some p) :
     XItem.bound it = some p := by
   cases it <;> simp_all [XItem.dedVar, XItem.bound]
 
 variable [DecidableEq (Sigma α)]
 
 
-theorem dedLevel?_append_of_not_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α), p ∉ xDed Γ₁ →
+theorem dedLevel?_append_of_not_mem : ∀ (Γ₁ Γ₂ : XSystem S α) (p : Sigma α), p ∉ xDed Γ₁ →
     dedLevel? (Γ₁ ++ Γ₂) p = (dedLevel? Γ₂ p).map (· + nPars Γ₁)
   | [], Γ₂, p, _ => by
     rw [List.nil_append, nPars_nil]
@@ -815,7 +813,7 @@ Read contrapositively — which is how the rules read it — a constraint variab
 `nPars Γ₁` is introduced *in* `Γ₁`. This is the converse of the step
 `maxar_le_dedLevel_of_recipeOpen` takes on a variable, and what an **open** recipe needs to have its
 positional legality read off its arities. -/
-theorem nPars_le_dedLevel_of_not_mem (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) (hnot : p ∉ xDed Γ₁)
+theorem nPars_le_dedLevel_of_not_mem (Γ₁ Γ₂ : XSystem S α) (p : Sigma α) (hnot : p ∉ xDed Γ₁)
     (h : p ∈ xDed (Γ₁ ++ Γ₂)) : nPars Γ₁ ≤ dedLevel (Γ₁ ++ Γ₂) p := by
   obtain ⟨k, hk⟩ := dedLevel?_isSome_of_mem Γ₂ p (by
     rw [xDed_append] at h
@@ -825,7 +823,7 @@ theorem nPars_le_dedLevel_of_not_mem (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma 
   omega
 
 /-- Inside a block that publishes nothing, every constraint has the block's own arity. -/
-theorem dedLevel?_eq_zero_of_par_none : ∀ {Δ : XSystem S α ι}, (∀ jt ∈ Δ, XItem.par jt = none) →
+theorem dedLevel?_eq_zero_of_par_none : ∀ {Δ : XSystem S α}, (∀ jt ∈ Δ, XItem.par jt = none) →
     ∀ {p : Sigma α}, p ∈ xDed Δ → dedLevel? Δ p = some 0
   | [], _, p, h => absurd h (by simp)
   | jt :: rest, hpar, p, h => by
@@ -841,14 +839,14 @@ theorem dedLevel?_eq_zero_of_par_none : ∀ {Δ : XSystem S α ι}, (∀ jt ∈ 
         (fun kt hkt => hpar kt (List.mem_cons_of_mem _ hkt)) hrest
 
 /-- **`ar(X)` is the number of parameters published before `X`'s constraint.** -/
-theorem dedLevel_append_ded {A Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem dedLevel_append_ded {A Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
     (h : (⟨τ, X⟩ : Sigma α) ∉ xDed A) :
     dedLevel (A ++ XItem.ded X t :: Γ₂) (⟨τ, X⟩ : Sigma α) = nPars A := by
   rw [dedLevel, dedLevel?_append_of_not_mem A _ _ h, dedLevel?_cons_of_dedVar rfl]
   simp
 
 /-- The same, for a constraint inside a block that publishes nothing. -/
-theorem dedLevel_append_block {Γ₁ Δ Γ₂ : XSystem S α ι} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
+theorem dedLevel_append_block {Γ₁ Δ Γ₂ : XSystem S α} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
     {p : Sigma α} (hp₁ : p ∉ xDed Γ₁) (hp : p ∈ xDed Δ) :
     dedLevel (Γ₁ ++ Δ ++ Γ₂) p = nPars Γ₁ := by
   rw [List.append_assoc, dedLevel, dedLevel?_append_of_not_mem Γ₁ _ _ hp₁,
@@ -856,7 +854,7 @@ theorem dedLevel_append_block {Γ₁ Δ Γ₂ : XSystem S α ι} (hpar : ∀ jt 
   simp
 
 /-- A variable no constraint introduces has arity zero. -/
-theorem dedLevel?_eq_none_of_not_mem : ∀ (Γ : XSystem S α ι) (p : Sigma α), p ∉ xDed Γ →
+theorem dedLevel?_eq_none_of_not_mem : ∀ (Γ : XSystem S α) (p : Sigma α), p ∉ xDed Γ →
     dedLevel? Γ p = none
   | [], _, _ => rfl
   | it :: rest, p, h => by
@@ -877,7 +875,7 @@ theorem dedLevel?_eq_none_of_not_mem : ∀ (Γ : XSystem S α ι) (p : Sigma α)
         rfl
       | _ => exact absurd hpar (by simp [XItem.par])
 
-theorem dedLevel_eq_zero_of_not_mem {Γ : XSystem S α ι} {p : Sigma α} (h : p ∉ xDed Γ) :
+theorem dedLevel_eq_zero_of_not_mem {Γ : XSystem S α} {p : Sigma α} (h : p ∉ xDed Γ) :
     dedLevel Γ p = 0 := by
   rw [dedLevel, dedLevel?_eq_none_of_not_mem Γ p h]
   rfl
@@ -885,7 +883,7 @@ theorem dedLevel_eq_zero_of_not_mem {Γ : XSystem S α ι} {p : Sigma α} (h : p
 /-- **Moving a block inside its own arity zone moves no parameter's level**: neither the block nor
 the stretch it steps over publishes anything, so the number of parameters standing before any item
 is what it was. -/
-theorem parLevel_move_block {A C B Δ : XSystem S α ι}
+theorem parLevel_move_block {A C B Δ : XSystem S α}
     (hΔ : ∀ it ∈ Δ, XItem.par it = none) (hC : ∀ it ∈ C, XItem.par it = none) (p : Sigma α) :
     parLevel (A ++ C ++ Δ ++ B) p = parLevel (A ++ Δ ++ C ++ B) p := by
   have hL : parLevel (A ++ C ++ Δ ++ B) p = parLevel (A ++ B) p := by
@@ -899,7 +897,7 @@ theorem parLevel_move_block {A C B Δ : XSystem S α ι}
 /-- **And no constraint's arity.** Three cases, and each reads the same on both sides: a constraint
 of the prefix is found before either block, one of the blocks has the prefix's own parameter count
 whichever block it sits in, and one of the suffix counts the same parameters either way. -/
-theorem dedLevel_move_block {A C B Δ : XSystem S α ι}
+theorem dedLevel_move_block {A C B Δ : XSystem S α}
     (hΔ : ∀ it ∈ Δ, XItem.par it = none) (hC : ∀ it ∈ C, XItem.par it = none) (p : Sigma α) :
     dedLevel (A ++ C ++ Δ ++ B) p = dedLevel (A ++ Δ ++ C ++ B) p := by
   classical
@@ -950,7 +948,7 @@ theorem dedLevel_move_block {A C B Δ : XSystem S α ι}
 variable [Kinds S]
 
 /-- The variable a constraint introduces is introduced nowhere else. -/
-theorem not_mem_xDed_of_dedVar {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι} {p : Sigma α}
+theorem not_mem_xDed_of_dedVar {Γ₁ Γ₂ : XSystem S α} {it : XItem S α} {p : Sigma α}
     (hwf : XSysWF (Γ₁ ++ it :: Γ₂)) (hd : XItem.dedVar it = some p) :
     p ∉ xDed Γ₁ ∧ p ∉ xDed Γ₂ := by
   obtain ⟨h1, h2⟩ := not_mem_xIntro_of_intro hwf (XItem.mem_intro_of_bound (bound_of_dedVar hd))
@@ -958,7 +956,7 @@ theorem not_mem_xDed_of_dedVar {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α 
     fun hc => h2 (xBound_subset_xIntro Γ₂ (xDed_subset_xBound Γ₂ hc))⟩
 
 /-- **In a well-formed system, only one item covers at a given variable.** -/
-theorem covered_of_xCovers {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
+theorem covered_of_xCovers {Γ₁ Γ₂ : XSystem S α} {it : XItem S α}
     (hwf : XSysWF (Γ₁ ++ it :: Γ₂)) {p x : Sigma α} (hd : XItem.dedVar it = some p)
     (h : XCovers (Γ₁ ++ it :: Γ₂) p x) : x ∈ XItem.covered it := by
   obtain ⟨jt, hjt, hd', hx⟩ := h
@@ -971,8 +969,8 @@ theorem covered_of_xCovers {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
 
 /-- **The positional side condition of `Project` is the thesis' `maxpar(M) ≤ ar(X)`.** A recipe the
 prefix covers needs no parameter published after the constraint the prefix ends at. -/
-theorem maxpar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
-    {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t :: Γ₂)) {υ : S.Srt} {M : Term S α υ}
+theorem maxpar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ}
+    {t : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t :: Γ₂)) {υ : S.Srt} {M : Term S α υ}
     (hM : XRecipeOpen Γ₁ M) :
     maxpar (Γ₁ ++ XItem.ded X t :: Γ₂) M
       ≤ dedLevel (Γ₁ ++ XItem.ded X t :: Γ₂) (⟨τ, X⟩ : Sigma α) := by
@@ -992,7 +990,7 @@ theorem maxpar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι} {τ : S
 /-- **The same with the disjointness given directly** rather than read off well-formedness. This is
 what a system built by *inserting a block* needs: its well-formedness is known only once the step's
 record has been applied, and the arities are read before that. -/
-theorem maxar_le_nPars_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι}
+theorem maxar_le_nPars_of_recipeOpen {Γ₁ Γ₂ : XSystem S α}
     (hdisj : ∀ z ∈ xPars Γ₁, z ∉ xDed (Γ₁ ++ Γ₂)) {υ : S.Srt} {M : Term S α υ}
     (hM : XRecipeOpen Γ₁ M) : maxar (Γ₁ ++ Γ₂) M ≤ nPars Γ₁ := by
   rw [maxar]
@@ -1004,8 +1002,8 @@ theorem maxar_le_nPars_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι}
     exact dedLevel_le_nPars Γ₁ q
 
 /-- And the thesis' `maxar(M) ≤ ar(X)`. -/
-theorem maxar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
-    {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t :: Γ₂)) {υ : S.Srt} {M : Term S α υ}
+theorem maxar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ}
+    {t : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t :: Γ₂)) {υ : S.Srt} {M : Term S α υ}
     (hM : XRecipeOpen Γ₁ M) :
     maxar (Γ₁ ++ XItem.ded X t :: Γ₂) M
       ≤ dedLevel (Γ₁ ++ XItem.ded X t :: Γ₂) (⟨τ, X⟩ : Sigma α) := by
@@ -1021,7 +1019,7 @@ theorem maxar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
     exact dedLevel_le_nPars Γ₁ q
 
 /-- **A well-formed system introduces a constraint variable on one side of a split only.** -/
-theorem not_mem_xDed_of_mem_xDed {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) {p : Sigma α}
+theorem not_mem_xDed_of_mem_xDed {Γ₁ Γ₂ : XSystem S α} (hwf : XSysWF (Γ₁ ++ Γ₂)) {p : Sigma α}
     (h₁ : p ∈ xDed Γ₁) (h₂ : p ∈ xDed Γ₂) : False := by
   obtain ⟨jt, hjt, hdj⟩ := List.mem_map.mp h₁
   obtain ⟨it, hit, hdi⟩ := List.mem_map.mp h₂
@@ -1038,10 +1036,10 @@ being legal there — or has its arity below what the prefix publishes, and
 `nPars_le_dedLevel_of_not_mem` puts it in the prefix again. Either way the constraint that covers
 the variable stands before the position, which is `Project`'s and `Fail`'s side condition `var(t) ⊆
 var(𝒞₁)`. -/
-theorem subset_xCovered_of_xRuleOk {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) {τ : S.Srt}
-    {M : Term S α τ} {t : Val S α ι τ} (hok : XRuleOk (Γ₁ ++ Γ₂) M t)
+theorem subset_xCovered_of_xRuleOk {Γ₁ Γ₂ : XSystem S α} (hwf : XSysWF (Γ₁ ++ Γ₂)) {τ : S.Srt}
+    {M : Term S α τ} {t : Term S α τ} (hok : XRuleOk (Γ₁ ++ Γ₂) M t)
     (hM : ↑M.varFinset ⊆ xPars Γ₁ ∪ xDed Γ₁) (hle : maxpar (Γ₁ ++ Γ₂) M ≤ nPars Γ₁) :
-    Val.vars t ⊆ xCovered Γ₁ := by
+    ↑t.varFinset ⊆ xCovered Γ₁ := by
   intro x hx
   obtain ⟨p, hcov, hcase⟩ := hok.2 x hx
   have hded : p ∈ xDed (Γ₁ ++ Γ₂) := mem_xDed_of_xCovers hcov
@@ -1073,8 +1071,8 @@ block of constraints inserted there keeps the arity it would have had. This is t
 `Context` rules insert their block at: every constraint of the block's own arity then stands
 **before** it, and `Coalesce` — which keeps the constraint that comes first — prefers the system's
 own. -/
-theorem exists_zone_end {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) :
-    ∃ C B : XSystem S α ι, Γ₂ = C ++ B ∧ (∀ it ∈ C, XItem.par it = none) ∧
+theorem exists_zone_end {Γ₁ Γ₂ : XSystem S α} (hwf : XSysWF (Γ₁ ++ Γ₂)) :
+    ∃ C B : XSystem S α, Γ₂ = C ++ B ∧ (∀ it ∈ C, XItem.par it = none) ∧
       nPars (Γ₁ ++ C) = nPars Γ₁ ∧
       ∀ p ∈ xDed B, nPars (Γ₁ ++ C) < dedLevel (Γ₁ ++ C ++ B) p := by
   obtain ⟨C, D, hCD, hC, hD⟩ := exists_par_split Γ₂
@@ -1134,13 +1132,13 @@ substitution, and that is where each rule's own arity side condition comes in. -
 
 section SubstSo
 
-theorem forall₂_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+theorem forall₂_substSo (ρ : Subst S α α) (Γ : XSystem S α) :
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) (xSubstSo ρ Γ) Γ :=
   forall₂_map_of_selectors (XItem.par_substSo ρ) (XItem.dedVar_substSo ρ) Γ
 
 /-- A recipe that is not a second-order variable does not become one. -/
-theorem notSoVar_subst {ρ : Subst S α α} {Γ Γ' : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+theorem notSoVar_subst {ρ : Subst S α α} {Γ Γ' : XSystem S α} {τ : S.Srt} {M : Term S α τ}
     (h : ∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) (hsub : xPars Γ ⊆ xPars Γ')
     (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2) :
     ∀ y : α τ, M.subst ρ = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ' := by
@@ -1156,7 +1154,7 @@ theorem notSoVar_subst {ρ : Subst S α α} {Γ Γ' : XSystem S α ι} {τ : S.S
 
 variable [DecidableEq (Sigma α)] {ρ : Subst S α α}
 
-theorem xCovers_substSo {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers Γ p x) :
+theorem xCovers_substSo {Γ : XSystem S α} {p x : Sigma α} (h : XCovers Γ p x) :
     XCovers (xSubstSo ρ Γ) p x := by
   obtain ⟨it, hit, hd, hx⟩ := h
   refine ⟨XItem.substSo ρ it, List.mem_map.mpr ⟨it, hit, rfl⟩, ?_, ?_⟩
@@ -1185,15 +1183,15 @@ section Coalesce
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **Coalesce keeps a system stratified.** -/
-theorem xStrat_coalesce {A Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+theorem xStrat_coalesce {A Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ} {t : Term S α τ}
     (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩) (hX₁ : XItem.ded X₁ t ∈ A)
     (hwf : XSysWF (A ++ XItem.ded X₂ t :: Γ₃)) (h : XStrat (A ++ XItem.ded X₂ t :: Γ₃)) :
     XStrat (xSubstSo (oneSubst X₂ (Term.var X₁))
       (A ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)) := by
   classical
   set ρ : Subst S α α := oneSubst X₂ (Term.var X₁) with hρ
-  set Γ : XSystem S α ι := A ++ XItem.ded X₂ t :: Γ₃ with hΓ
-  set Γ'' : XSystem S α ι := A ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ with hΓ''
+  set Γ : XSystem S α := A ++ XItem.ded X₂ t :: Γ₃ with hΓ
+  set Γ'' : XSystem S α := A ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ with hΓ''
   -- the levels of the two systems agree, the vanishing variable's apart
   have hparseq : xPars Γ'' = xPars Γ := by
     rw [hΓ, hΓ'']
@@ -1230,7 +1228,7 @@ theorem xStrat_coalesce {A Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α
       (by simpa [XItem.dedVar] using fun hc => hp hc.symm) (by simp [XItem.par, XItem.dedVar])
     simpa using h1
   -- the condition, rule by rule
-  have hmain : ∀ {υ : S.Srt} (M : Term S α υ) (v : Val S α ι υ),
+  have hmain : ∀ {υ : S.Srt} (M : Term S α υ) (v : Term S α υ),
       XRuleOk Γ M v → XRuleOk (xSubstSo ρ Γ'') (M.subst ρ) v := by
     intro υ M v hr
     refine ⟨notSoVar_subst hr.1 (by rw [xPars_substSo, hparseq]) hρpars, fun x hx => ?_⟩
@@ -1241,7 +1239,7 @@ theorem xStrat_coalesce {A Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α
       exact maxpar_le_maxpar_subst hρpars M
     by_cases hp2 : p = (⟨τ, X₂⟩ : Sigma α)
     · -- the vanishing constraint: what it covered, the staying one covers
-      have hxt : x ∈ Val.vars t := by
+      have hxt : x ∈ t.varFinset := by
         have h1 : XCovers Γ (⟨τ, X₂⟩ : Sigma α) x := hp2 ▸ hcov
         exact covered_of_xCovers (it := XItem.ded X₂ t) hwf rfl (hΓ ▸ h1)
       refine ⟨⟨τ, X₁⟩, xCovers_substSo ⟨XItem.ded X₁ t, List.mem_append_left _ hX₁, rfl, hxt⟩, ?_⟩
@@ -1307,23 +1305,23 @@ section Imitate
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **Imitate keeps a system stratified.** -/
-theorem xStrat_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem xStrat_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
-      xIntro (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂))
-    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂))
-    (h : XStrat (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) :
+      xIntro (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂))
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂))
+    (h : XStrat (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂)) :
     XStrat (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)) := by
   classical
-  set t₀ : Val S α ι τ := fun j => .app f hf fun i => ts i j with ht₀
+  set t₀ : Term S α τ := .app f hf ts with ht₀
   set N : Term S α τ := .app f hf fun i => .var (Xs i) with hN
   set ρ : Subst S α α := oneSubst X N with hρ
-  set B : XSystem S α ι :=
+  set B : XSystem S α :=
     (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++ [XItem.solSo X N] with hB
-  set Γ : XSystem S α ι := Γ₁ ++ XItem.ded X t₀ :: Γ₂ with hΓ
+  set Γ : XSystem S α := Γ₁ ++ XItem.ded X t₀ :: Γ₂ with hΓ
   have hlist : Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++ XItem.solSo X N :: Γ₂
       = Γ₁ ++ B ++ Γ₂ := by rw [hB]; simp
   rw [hlist]
@@ -1380,7 +1378,7 @@ theorem xStrat_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     rw [hΓ]
     exact dedLevel_append_ded hXA
   -- the condition, rule by rule
-  have hmain : ∀ {υ : S.Srt} (M : Term S α υ) (v : Val S α ι υ),
+  have hmain : ∀ {υ : S.Srt} (M : Term S α υ) (v : Term S α υ),
       XRuleOk Γ M v → XRuleOk (xSubstSo ρ (Γ₁ ++ B ++ Γ₂)) (M.subst ρ) v := by
     intro υ M v hr
     refine ⟨notSoVar_subst hr.1 (by rw [xPars_substSo, hparseq]) hρpars, fun x hx => ?_⟩
@@ -1393,10 +1391,10 @@ theorem xStrat_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
       xBound_subset_xIntro _ (xDed_subset_xBound _ (mem_xDed_of_xCovers hcov))
     by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
     · -- what the resolved constraint covered, the fresh ones cover
-      have hxt : x ∈ Val.vars t₀ :=
+      have hxt : x ∈ t₀.varFinset :=
         covered_of_xCovers (it := XItem.ded X t₀) hwf rfl (hΓ ▸ (hpX ▸ hcov))
-      rw [ht₀, Val.vars_app] at hxt
-      obtain ⟨i, hxi⟩ := Set.mem_iUnion.mp hxt
+      rw [ht₀, Term.varFinset_app, Finset.mem_biUnion] at hxt
+      obtain ⟨i, -, hxi⟩ := hxt
       refine ⟨⟨S.argSort f i, Xs i⟩, xCovers_substSo ⟨XItem.ded (Xs i) (ts i), ?_, rfl, hxi⟩, ?_⟩
       · refine List.mem_append_left _ (List.mem_append_right _ ?_)
         rw [hB]
@@ -1474,14 +1472,14 @@ variable [DecidableEq (Sigma α)]
 /-- The levels of the system `Project` builds are those of the old one: it replaces the constraint
 by a record, substitutes the recipes and the values, and appends the records of `σ` — none of which
 publishes a parameter. -/
-theorem parLevel_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+theorem parLevel_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t₀ : Term S α τ}
     {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} (q : Sigma α) :
     parLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
       ++ xRecordsFo xs μ) q = parLevel (Γ₁ ++ XItem.ded X t₀ :: Γ₂) q := by
   have h1 : parLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
-      ++ xRecordsFo (ι := ι) xs μ) q
+      ++ xRecordsFo xs μ) q
       = parLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) q := by
-    have h2 := parLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) par_eq_none_of_mem_records
+    have h2 := parLevel_insert_block (Δ := xRecordsFo xs μ) par_eq_none_of_mem_records
       (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) [] q
     simpa using h2
   have h3 : parLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) q
@@ -1498,22 +1496,22 @@ theorem parLevel_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
     parLevel?_insert (it := XItem.ded X t₀) (by simp [XItem.par]) Γ₁ Γ₂ q
   rw [h1, h3, h4, parLevel, parLevel, h5, h6]
 
-theorem maxpar_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+theorem maxpar_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t₀ : Term S α τ}
     {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} {υ : S.Srt} (N : Term S α υ) :
     maxpar (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
       ++ xRecordsFo xs μ) N = maxpar (Γ₁ ++ XItem.ded X t₀ :: Γ₂) N :=
   Finset.sup_congr rfl fun q _ => parLevel_project (t₀ := t₀) (xs := xs) q
 
 /-- And so is the arity of every constraint but the one it resolves. -/
-theorem dedLevel_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+theorem dedLevel_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t₀ : Term S α τ}
     {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} {p : Sigma α}
     (hp : p ≠ (⟨τ, X⟩ : Sigma α)) :
     dedLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
       ++ xRecordsFo xs μ) p = dedLevel (Γ₁ ++ XItem.ded X t₀ :: Γ₂) p := by
   have h1 : dedLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
-      ++ xRecordsFo (ι := ι) xs μ) p
+      ++ xRecordsFo xs μ) p
       = dedLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) p := by
-    have h2 := dedLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) (dedVar_ne_of_mem_records p)
+    have h2 := dedLevel_insert_block (Δ := xRecordsFo xs μ) (dedVar_ne_of_mem_records p)
       (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) []
     simpa using h2
   have h3 : dedLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) p
@@ -1530,7 +1528,7 @@ theorem dedLevel_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
     simpa using h6
   rw [h1, h3, h4, h5]
 
-theorem xPars_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+theorem xPars_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t₀ : Term S α τ}
     {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} :
     xPars (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
       ++ xRecordsFo xs μ) = xPars (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by
@@ -1540,25 +1538,25 @@ theorem xPars_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {
 variable [Kinds S]
 
 /-- **Project keeps a system stratified.** -/
-theorem xStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
+theorem xStrat_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t₀ t : Term S α τ}
     {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)}
     (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) (h : XStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hrule : XRule (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M t) (hleg : XRecipeOpen Γ₁ M)
     (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
-    (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) t₀) :
+    (hunif : t.subst μ = t₀.subst μ) :
     XStrat (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
       ++ xRecordsFo xs μ) := by
   classical
   set ρ : Subst S α α := oneSubst X M with hρ
-  set Γ : XSystem S α ι := Γ₁ ++ XItem.ded X t₀ :: Γ₂ with hΓ
-  set Γr : XSystem S α ι := Γ₁ ++ XItem.solSo X M :: Γ₂ with hΓr
-  set Γs : XSystem S α ι := xSubstFo μ (xSubstSo ρ Γr) ++ xRecordsFo xs μ with hΓs
+  set Γ : XSystem S α := Γ₁ ++ XItem.ded X t₀ :: Γ₂ with hΓ
+  set Γr : XSystem S α := Γ₁ ++ XItem.solSo X M :: Γ₂ with hΓr
+  set Γs : XSystem S α := xSubstFo μ (xSubstSo ρ Γr) ++ xRecordsFo xs μ with hΓs
   -- the records publish nothing and introduce nothing
-  have hRecpar : ∀ jt ∈ xRecordsFo (ι := ι) xs μ, XItem.par jt = none := by
+  have hRecpar : ∀ jt ∈ xRecordsFo xs μ, XItem.par jt = none := by
     intro jt hjt
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
     rfl
-  have hRecded : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo (ι := ι) xs μ,
+  have hRecded : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo xs μ,
       XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
     intro p jt hjt
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
@@ -1618,25 +1616,25 @@ theorem xStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     · rw [XItem.covered_substFo, XItem.covered_substSo]
       exact Set.mem_iUnion₂.mpr ⟨y, hy, hz⟩
   -- the condition, rule by rule
-  have hmain : ∀ {υ : S.Srt} (M₀ : Term S α υ) (s₀ : Val S α ι υ),
-      XRuleOk Γ M₀ s₀ → XRuleOk Γs (M₀.subst ρ) (Val.isubst (diag μ) s₀) := by
+  have hmain : ∀ {υ : S.Srt} (M₀ : Term S α υ) (s₀ : Term S α υ),
+      XRuleOk Γ M₀ s₀ → XRuleOk Γs (M₀.subst ρ) (s₀.subst μ) := by
     intro υ M₀ s₀ hr
     refine ⟨notSoVar_subst hr.1 (by rw [hparseq]) hρpars, fun z hz => ?_⟩
-    rw [Val.vars_isubst_diag] at hz
-    obtain ⟨y, hy, hz⟩ := Set.mem_iUnion₂.mp hz
+    rw [Term.varFinset_subst, Finset.mem_biUnion] at hz
+    obtain ⟨y, hy, hz⟩ := hz
     obtain ⟨p, hcov, hdisj⟩ := hr.2 y hy
     have hmaxle : maxpar Γ M₀ ≤ maxpar Γs (M₀.subst ρ) := by
       rw [hmaxeq (M₀.subst ρ)]
       exact maxpar_le_maxpar_subst hρpars M₀
     by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
     · -- the resolved constraint: its value is the rule's, up to the unifier
-      have hyt₀ : y ∈ Val.vars t₀ :=
+      have hyt₀ : y ∈ t₀.varFinset :=
         covered_of_xCovers (it := XItem.ded X t₀) hwf rfl (hΓ ▸ (hpX ▸ hcov))
-      have hzt₀ : z ∈ Val.vars (Val.isubst (diag μ) t₀) := by
-        rw [Val.vars_isubst_diag]
-        exact Set.mem_iUnion₂.mpr ⟨y, hyt₀, hz⟩
-      rw [← hunif, Val.vars_isubst_diag] at hzt₀
-      obtain ⟨y', hy', hz'⟩ := Set.mem_iUnion₂.mp hzt₀
+      have hzt₀ : z ∈ (t₀.subst μ).varFinset := by
+        rw [Term.varFinset_subst, Finset.mem_biUnion]
+        exact ⟨y, hyt₀, hz⟩
+      rw [← hunif, Term.varFinset_subst, Finset.mem_biUnion] at hzt₀
+      obtain ⟨y', hy', hz'⟩ := hzt₀
       obtain ⟨p', hcov', hdisj'⟩ := (xRuleOk_of_xRule h hrule).2 y' hy'
       -- the rule's own covering constraints are not the resolved one
       have hp'X : p' ≠ (⟨τ, X⟩ : Sigma α) := by
@@ -1717,12 +1715,12 @@ variable [DecidableEq (Sigma α)]
 
 /-- Dropping an item that publishes nothing and introduces nothing keeps a system stratified: it is
 not an item any constraint covers at, and it moves no level. -/
-theorem xStrat_remove {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι} (h : XStrat (Γ₁ ++ it :: Γ₂))
+theorem xStrat_remove {Γ₁ Γ₂ : XSystem S α} {it : XItem S α} (h : XStrat (Γ₁ ++ it :: Γ₂))
     (hpar : XItem.par it = none) (hded : XItem.dedVar it = none) : XStrat (Γ₁ ++ Γ₂) := by
   have hparlev : ∀ q : Sigma α, parLevel (Γ₁ ++ Γ₂) q = parLevel (Γ₁ ++ it :: Γ₂) q := by
     intro q
     rw [parLevel, parLevel, parLevel?_insert hpar Γ₁ Γ₂ q]
-  have hmono : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ},
+  have hmono : ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ},
       XRuleOk (Γ₁ ++ it :: Γ₂) M t → XRuleOk (Γ₁ ++ Γ₂) M t := by
     intro τ M t hr
     refine xRuleOk_mono hr ?_ ?_ ?_ (le_of_eq (Finset.sup_congr rfl fun q _ => (hparlev q).symm))
@@ -1749,7 +1747,7 @@ theorem xStrat_remove {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι} (h : 
   | _ => trivial
 
 /-- **Constrain keeps a system stratified.** -/
-theorem xStrat_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem xStrat_constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     {μ : Subst S α α} {xs : List (Sigma α)} (h : XStrat (Γ₁ ++ XItem.eq u v :: Γ₂)) :
     XStrat (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   have h1 : XStrat (Γ₁ ++ Γ₂) := xStrat_remove h rfl rfl
@@ -1784,42 +1782,40 @@ variable [DecidableEq (Sigma α)] {ρ : ElemRepl S α} {μ : Subst S α α}
   {xs : List (Sigma α)} {l : Term S α (S.resSort ρ.head)}
 
 /-- **Narrowing keeps a system stratified.** -/
-theorem xStrat_narrowing {Γ Γ' : XSystem S α ι}
+theorem xStrat_narrowing {Γ Γ' : XSystem S α}
     (hrvars : ρ.target.varFinset ⊆ l.varFinset)
     (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
     (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
-    (hnorm₀ : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+    (hnorm₀ : ∀ (υ : S.Srt) (t : Term S α υ), XItem.norm t ∈ Γ →
       (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
-        ∉ (t i).subterms)
+        ∉ t.subterms)
     (hok : XNpsOk Γ) (h : XStrat Γ) :
     XStrat (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
   classical
   -- the replacement changes no constraint's term: `prop:inv_calN`
-  have hcovitem : ∀ it ∈ Γ, ∀ jt : XItem S α ι, XItem.Narrows ρ it jt →
+  have hcovitem : ∀ it ∈ Γ, ∀ jt : XItem S α, XItem.Narrows ρ it jt →
       XItem.covered jt = XItem.covered it := by
     intro it hit jt hnarrow
     cases hnarrow with
     | ded X hrep =>
-      have ht : _ = _ := funext fun i =>
-        eq_of_synReplaces (hrep i) (not_mem_subterms_of_ded hok hnorm₀ hit i)
-      change Val.vars _ = Val.vars _
-      rw [ht]
+      have ht := eq_of_synReplaces hrep (not_mem_subterms_of_ded hok hnorm₀ hit)
+      rw [XItem.covered, XItem.covered, ht]
     | _ => rfl
   -- the blocks the rule adds publish nothing and introduce nothing
-  have hNpar : ∀ jt ∈ xNorms (ι := ι) ρ, XItem.par jt = none := by
+  have hNpar : ∀ jt ∈ xNorms ρ, XItem.par jt = none := by
     intro jt hjt
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
     rfl
-  have hNded : ∀ (p : Sigma α), ∀ jt ∈ xNorms (ι := ι) ρ,
+  have hNded : ∀ (p : Sigma α), ∀ jt ∈ xNorms ρ,
       XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
     intro p jt hjt
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
     exact ⟨rfl, by simp [XItem.dedVar]⟩
-  have hRecpar : ∀ jt ∈ xRecordsFo (ι := ι) xs μ, XItem.par jt = none := by
+  have hRecpar : ∀ jt ∈ xRecordsFo xs μ, XItem.par jt = none := by
     intro jt hjt
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
     rfl
-  have hRecded : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo (ι := ι) xs μ,
+  have hRecded : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo xs μ,
       XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
     intro p jt hjt
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
@@ -1831,16 +1827,16 @@ theorem xStrat_narrowing {Γ Γ' : XSystem S α ι}
   have hparlev : ∀ q : Sigma α,
       parLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) q = parLevel Γ q := by
     intro q
-    have h1 : parLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo (ι := ι) xs μ) q
+    have h1 : parLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) q
         = parLevel (xSubstFo μ (Γ' ++ xNorms ρ)) q := by
-      have h2 := parLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) hRecpar
+      have h2 := parLevel_insert_block (Δ := xRecordsFo xs μ) hRecpar
         (xSubstFo μ (Γ' ++ xNorms ρ)) [] q
       simpa using h2
     have h3 : parLevel (xSubstFo μ (Γ' ++ xNorms ρ)) q = parLevel (Γ' ++ xNorms ρ) q :=
       parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1)
         (forall₂_substFo μ (Γ' ++ xNorms ρ))) q
-    have h4 : parLevel (Γ' ++ xNorms (ι := ι) ρ) q = parLevel Γ' q := by
-      have h5 := parLevel_insert_block (Δ := xNorms (ι := ι) ρ) hNpar Γ' [] q
+    have h4 : parLevel (Γ' ++ xNorms ρ) q = parLevel Γ' q := by
+      have h5 := parLevel_insert_block (Δ := xNorms ρ) hNpar Γ' [] q
       simpa using h5
     rw [h1, h3, h4, parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hsel) q]
   have hmaxeq : ∀ {υ : S.Srt} (N : Term S α υ),
@@ -1849,28 +1845,30 @@ theorem xStrat_narrowing {Γ Γ' : XSystem S α ι}
   have hdedlev : ∀ p : Sigma α,
       dedLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) p = dedLevel Γ p := by
     intro p
-    have h1 : dedLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo (ι := ι) xs μ) p
+    have h1 : dedLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) p
         = dedLevel (xSubstFo μ (Γ' ++ xNorms ρ)) p := by
-      have h2 := dedLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) (hRecded p)
+      have h2 := dedLevel_insert_block (Δ := xRecordsFo xs μ) (hRecded p)
         (xSubstFo μ (Γ' ++ xNorms ρ)) []
       simpa using h2
     have h3 : dedLevel (xSubstFo μ (Γ' ++ xNorms ρ)) p = dedLevel (Γ' ++ xNorms ρ) p :=
       dedLevel_forall₂ (forall₂_substFo μ (Γ' ++ xNorms ρ)) p
-    have h4 : dedLevel (Γ' ++ xNorms (ι := ι) ρ) p = dedLevel Γ' p := by
-      have h5 := dedLevel_insert_block (Δ := xNorms (ι := ι) ρ) (hNded p) Γ' []
+    have h4 : dedLevel (Γ' ++ xNorms ρ) p = dedLevel Γ' p := by
+      have h5 := dedLevel_insert_block (Δ := xNorms ρ) (hNded p) Γ' []
       simpa using h5
     rw [h1, h3, h4, dedLevel_forall₂ hsel p]
   have hparseq : xPars (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) = xPars Γ := by
     rw [xPars_append_none hRecpar, xPars_substFo, xPars_append_none hNpar, xPars_forall₂ hnar]
   -- the condition, rule by rule
-  have hmain : ∀ {υ : S.Srt} (M₀ : Term S α υ) (s₀ s₀' : Val S α ι υ),
-      (∀ i, SynReplaces ρ (s₀ i) (s₀' i)) → XRuleOk Γ M₀ s₀ →
-      XRuleOk (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) M₀ (Val.isubst (diag μ) s₀') := by
+  have hmain : ∀ {υ : S.Srt} (M₀ : Term S α υ) (s₀ s₀' : Term S α υ),
+      SynReplaces ρ s₀ s₀' → XRuleOk Γ M₀ s₀ →
+      XRuleOk (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) M₀ (s₀'.subst μ) := by
     intro υ M₀ s₀ s₀' hrep hr
     refine ⟨fun y hy => hparseq ▸ hr.1 y hy, fun z hz => ?_⟩
-    rw [Val.vars_isubst_diag] at hz
-    have hz' : z ∈ imgVars μ (Val.vars s₀) :=
-      imgVars_vars_synReplaces (l := l) hrep hrvars hunif hz
+    have hz'' : z ∈ imgVars μ (↑s₀'.varFinset) := by
+      rw [← coe_varFinset_subst]
+      exact hz
+    have hz' : z ∈ imgVars μ (↑s₀.varFinset) :=
+      imgVars_vars_synReplaces (l := l) hrep hrvars hunif hz''
     obtain ⟨y, hy, hzy⟩ := Set.mem_iUnion₂.mp hz'
     obtain ⟨p, hcov, hdisj⟩ := hr.2 y hy
     refine ⟨p, ?_, ?_⟩
@@ -1917,19 +1915,19 @@ section Insertion
 
 variable {μ : Subst S α α} {xs : List (Sigma α)}
 
-theorem xPars_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt ∈ Δ, XItem.par jt = none) :
+theorem xPars_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α} (hpar : ∀ jt ∈ Δ, XItem.par jt = none) :
     xPars (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) = xPars (Γ₁ ++ Γ₂) := by
   rw [xPars_append_none par_eq_none_of_mem_records, xPars_substFo, xPars_insert hpar]
 
 variable [DecidableEq (Sigma α)]
 
 /-- The levels of the system such a step builds are those of the old one. -/
-theorem parLevel_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
+theorem parLevel_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
     (q : Sigma α) :
     parLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) q = parLevel (Γ₁ ++ Γ₂) q := by
-  have h1 : parLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) q
+  have h1 : parLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) q
       = parLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) q := by
-    have h2 := parLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) par_eq_none_of_mem_records
+    have h2 := parLevel_insert_block (Δ := xRecordsFo xs μ) par_eq_none_of_mem_records
       (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) [] q
     simpa using h2
   have h3 : parLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) q = parLevel (Γ₁ ++ Δ ++ Γ₂) q :=
@@ -1937,7 +1935,7 @@ theorem parLevel_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ j
       (forall₂_substFo μ (Γ₁ ++ Δ ++ Γ₂))) q
   rw [h1, h3, parLevel_insert_block hpar Γ₁ Γ₂ q]
 
-theorem maxpar_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
+theorem maxpar_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
     {υ : S.Srt} (N : Term S α υ) :
     maxpar (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) N = maxpar (Γ₁ ++ Γ₂) N :=
   Finset.sup_congr rfl fun q _ => parLevel_insert_substFo hpar q
@@ -1946,27 +1944,27 @@ theorem maxpar_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt 
 only at one the old system constrains. The substitution of values changes no constraint, and the
 records introduce none; so the system to read the arities of a step's own fresh constraints in is
 the block-inserted one. -/
-theorem dedLevel_substFo_records {Θ : XSystem S α ι} {p : Sigma α} :
+theorem dedLevel_substFo_records {Θ : XSystem S α} {p : Sigma α} :
     dedLevel (xSubstFo μ Θ ++ xRecordsFo xs μ) p = dedLevel Θ p := by
-  have h1 : dedLevel (xSubstFo μ Θ ++ xRecordsFo (ι := ι) xs μ) p = dedLevel (xSubstFo μ Θ) p := by
-    have h2 := dedLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ)
+  have h1 : dedLevel (xSubstFo μ Θ ++ xRecordsFo xs μ) p = dedLevel (xSubstFo μ Θ) p := by
+    have h2 := dedLevel_insert_block (Δ := xRecordsFo xs μ)
       (dedVar_ne_of_mem_records p) (xSubstFo μ Θ) []
     simpa using h2
   rw [h1]
   exact dedLevel_forall₂ (forall₂_substFo μ Θ) p
 
 /-- And so the arities a recipe mentions are the same read either way. -/
-theorem maxar_substFo_records {Θ : XSystem S α ι} {υ : S.Srt} (N : Term S α υ) :
+theorem maxar_substFo_records {Θ : XSystem S α} {υ : S.Srt} (N : Term S α υ) :
     maxar (xSubstFo μ Θ ++ xRecordsFo xs μ) N = maxar Θ N :=
   Finset.sup_congr rfl fun _ _ => dedLevel_substFo_records
 
-theorem dedLevel_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
+theorem dedLevel_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
     (hfresh : ∀ jt ∈ Δ, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
     {p : Sigma α} (hp : p ∈ xDed (Γ₁ ++ Γ₂)) :
     dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) p = dedLevel (Γ₁ ++ Γ₂) p := by
-  have h1 : dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) p
+  have h1 : dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) p
       = dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) p := by
-    have h2 := dedLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ)
+    have h2 := dedLevel_insert_block (Δ := xRecordsFo xs μ)
       (dedVar_ne_of_mem_records p) (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) []
     simpa using h2
   have h3 : dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) p = dedLevel (Γ₁ ++ Δ ++ Γ₂) p :=
@@ -1979,7 +1977,7 @@ hypothesis at all: the records and the unifier move nothing (`dedLevel_substFo_r
 inserted block publishes no parameter, so the only variable whose arity it can move is one of its
 own constraints. This is the form the seventh component reads, where the variable is one `var*(Σ)`
 carries and the block's constraints are the step's fresh ones. -/
-theorem dedLevel_insert_substFo_of_ne {Γ₁ Γ₂ Δ : XSystem S α ι}
+theorem dedLevel_insert_substFo_of_ne {Γ₁ Γ₂ Δ : XSystem S α}
     (hpar : ∀ jt ∈ Δ, XItem.par jt = none) {p : Sigma α}
     (hd : ∀ jt ∈ Δ, XItem.dedVar jt ≠ some p) :
     dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) p = dedLevel (Γ₁ ++ Γ₂) p := by
@@ -1987,7 +1985,7 @@ theorem dedLevel_insert_substFo_of_ne {Γ₁ Γ₂ Δ : XSystem S α ι}
     dedLevel_insert_block (fun jt hjt => ⟨hpar jt hjt, hd jt hjt⟩) Γ₁ Γ₂]
 
 /-- **The general step of the two `Context` rules.** -/
-theorem xStrat_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (h : XStrat (Γ₁ ++ Γ₂))
+theorem xStrat_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α} (h : XStrat (Γ₁ ++ Γ₂))
     (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
     (hfresh : ∀ jt ∈ Δ, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
     (hnew : ∀ jt ∈ Δ, XItem.StratOk (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ)
@@ -1996,12 +1994,12 @@ theorem xStrat_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (h : XStrat (Γ
   classical
   have hparseq := xPars_insert_substFo (Γ₁ := Γ₁) (Γ₂ := Γ₂) (μ := μ) (xs := xs) hpar
   -- the old rules keep their condition
-  have hmain : ∀ {υ : S.Srt} (M₀ : Term S α υ) (s₀ : Val S α ι υ), XRuleOk (Γ₁ ++ Γ₂) M₀ s₀ →
-      XRuleOk (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) M₀ (Val.isubst (diag μ) s₀) := by
+  have hmain : ∀ {υ : S.Srt} (M₀ : Term S α υ) (s₀ : Term S α υ), XRuleOk (Γ₁ ++ Γ₂) M₀ s₀ →
+      XRuleOk (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) M₀ (s₀.subst μ) := by
     intro υ M₀ s₀ hr
     refine ⟨fun y hy => hparseq ▸ hr.1 y hy, fun z hz => ?_⟩
-    rw [Val.vars_isubst_diag] at hz
-    obtain ⟨y, hy, hzy⟩ := Set.mem_iUnion₂.mp hz
+    rw [Term.varFinset_subst, Finset.mem_biUnion] at hz
+    obtain ⟨y, hy, hzy⟩ := hz
     obtain ⟨p, hcov, hdisj⟩ := hr.2 y hy
     refine ⟨p, ?_, ?_⟩
     · obtain ⟨kt, hkt, hd, hyk⟩ := hcov
@@ -2055,7 +2053,7 @@ blocks share, the constraints, the normality conditions and the equation. -/
 theorem par_eq_none_of_mem_blockFree {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {Zs : List (Sigma α)} {υ : S.Srt}
     {A B : Term S α υ} :
-    ∀ jt ∈ d.constraints (ι := ι) Ys ++ d.norms ++ [XItem.eqn Zs A B],
+    ∀ jt ∈ d.constraints Ys ++ d.norms ++ [XItem.eqn Zs A B],
       XItem.par jt = none := by
   intro jt hjt
   rcases List.mem_append.mp hjt with hj | hj
@@ -2071,14 +2069,14 @@ theorem par_eq_none_of_mem_blockFree {τ₀ : S.Srt} {l : Term S α τ₀} (d : 
 theorem par_eq_none_of_mem_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} :
-    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', XItem.par jt = none :=
+    ∀ jt ∈ d.block₂ Ys rcp ctx', XItem.par jt = none :=
   par_eq_none_of_mem_blockFree d
 
 /-- And their constraints are the fresh ones the rule chose. -/
 theorem dedVar_of_mem_blockFree {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {Zs : List (Sigma α)} {υ : S.Srt}
     {A B : Term S α υ} :
-    ∀ jt ∈ d.constraints (ι := ι) Ys ++ d.norms ++ [XItem.eqn Zs A B],
+    ∀ jt ∈ d.constraints Ys ++ d.norms ++ [XItem.eqn Zs A B],
       ∀ p : Sigma α, XItem.dedVar jt = some p → ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩ := by
   intro jt hjt p hp
   rcases List.mem_append.mp hjt with hj | hj
@@ -2094,13 +2092,13 @@ theorem dedVar_of_mem_blockFree {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decom
 theorem dedVar_of_mem_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} :
-    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α, XItem.dedVar jt = some p →
+    ∀ jt ∈ d.block₂ Ys rcp ctx', ∀ p : Sigma α, XItem.dedVar jt = some p →
       ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩ :=
   dedVar_of_mem_blockFree d
 
 /-- **A `Context-2` step moves no arity that the old system's variables carry**: its block's
 constraints are the fresh `Yⱼ`, which are no variables of the old system at all. -/
-theorem dedLevel_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+theorem dedLevel_context₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀}
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
@@ -2112,7 +2110,7 @@ theorem dedLevel_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l :
   exact hYnew q (List.mem_append_left _ hq) hp
 
 /-- **Context-2 keeps a system stratified.** -/
-theorem xStrat_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+theorem xStrat_context₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀}
     (hYnew : ∀ q ∈ d.ys ++ d.zs,
@@ -2137,12 +2135,12 @@ theorem xStrat_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : T
 
 /-- **The environment rules of the system a `Context-2` step builds are the old ones**: its block
 publishes no parameter and derives no rule. -/
-theorem xRule_block₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+theorem xRule_block₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
-    (h : XRule (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) M t) : XRule (Γ₁ ++ Γ₂) M t := by
-  have hsplit : ∀ jt : XItem S α ι, jt ∈ Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂ →
-      jt ∈ Γ₁ ++ Γ₂ ∨ jt ∈ d.block₂ (ι := ι) Ys rcp ctx' := by
+    {ctx' : Term S (Hole S α) τ₀} {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
+    (h : XRule (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) M t) : XRule (Γ₁ ++ Γ₂) M t := by
+  have hsplit : ∀ jt : XItem S α, jt ∈ Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂ →
+      jt ∈ Γ₁ ++ Γ₂ ∨ jt ∈ d.block₂ Ys rcp ctx' := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
     · exact (List.mem_append.mp hj).imp (List.mem_append_left _) id
@@ -2162,15 +2160,15 @@ theorem xRule_block₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term
 derivation needs** exactly where the old system had them — which is the rule's whole point: it
 learns no new rule, so its offered recipe derives the reduct from the facts the system already
 had. -/
-theorem xRulesLegal_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+theorem xRulesLegal_context₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} (hwf : XSysWF (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂)) :
-    XRulesLegal (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) := by
-  have hparsΘ : xPars (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+    XRulesLegal (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) := by
+  have hparsΘ : xPars (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) = xPars (Γ₁ ++ Γ₂) := by
     simp [xPars_append]
   have hmono : xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂)
-      ⊆ xPars (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂)
-        ∪ xDed (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) := by
+      ⊆ xPars (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+        ∪ xDed (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) := by
     simp only [xPars_append, xDed_append]
     intro p hp
     simp only [Set.mem_union] at hp ⊢
@@ -2181,11 +2179,11 @@ theorem xRulesLegal_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
   rw [hparsΘ]
   exact (xRuleOk_of_xRule hstrat hold).1 y hy
 
-theorem xRuleOkOn_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+theorem xRuleOkOn_context₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} (hstrat : XStrat (Γ₁ ++ Γ₂)) :
-    ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν),
-      XRule (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) M t → XRuleOkOn (Γ₁ ++ Γ₂) M t :=
+    ∀ (ν : S.Srt) (M : Term S α ν) (t : Term S α ν),
+      XRule (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) M t → XRuleOkOn (Γ₁ ++ Γ₂) M t :=
   fun _ _ _ hrule => (xRuleOk_of_xRule hstrat (xRule_block₂ d hrule)).on
 
 end Context2
@@ -2216,7 +2214,7 @@ theorem varFinset_subset_of_holeIn {rc : Subst S (Hole S α) α} {q : Sigma (Hol
     rw [Term.varFinset_app, Finset.mem_biUnion]
     exact ⟨i, Finset.mem_univ i, varFinset_subset_of_holeIn hi hp⟩
 
-theorem maxpar_le_of_holeIn {Γ : XSystem S α ι} {τ₀ : S.Srt} {D : Term S (Hole S α) τ₀}
+theorem maxpar_le_of_holeIn {Γ : XSystem S α} {τ₀ : S.Srt} {D : Term S (Hole S α) τ₀}
     {rc : Subst S (Hole S α) α} {q : Sigma (Hole S α)} (hq : HoleIn q D) :
     maxpar Γ (rc q.1 q.2) ≤ maxpar Γ (D.subst rc) :=
   Finset.sup_mono (varFinset_subset_of_holeIn hq)
@@ -2226,7 +2224,7 @@ variable [Kinds S] {μ : Subst S α α} {xs : List (Sigma α)}
 /-- The block `Context-1` inserts publishes nothing. -/
 theorem par_eq_none_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} :
-    ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, XItem.par jt = none := by
+    ∀ jt ∈ d.block₁ Ys rcp rcp' r, XItem.par jt = none := by
   intro jt hjt
   rw [Decomp.block₁] at hjt
   rcases List.mem_append.mp hjt with hj | hj
@@ -2245,9 +2243,9 @@ theorem par_eq_none_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d :
 being a published rule and an equation. -/
 theorem mem_constraints_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
-    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ}
-    (h : XItem.ded Y u ∈ d.block₁ (ι := ι) Ys rcp rcp' r) :
-    XItem.ded Y u ∈ d.constraints (ι := ι) Ys := by
+    {υ : S.Srt} {Y : α υ} {u : Term S α υ}
+    (h : XItem.ded Y u ∈ d.block₁ Ys rcp rcp' r) :
+    XItem.ded Y u ∈ d.constraints Ys := by
   rw [Decomp.block₁] at h
   rcases List.mem_append.mp h with hj | hj
   · rcases List.mem_append.mp hj with hj | hj
@@ -2262,7 +2260,7 @@ theorem mem_constraints_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} 
 /-- And its constraints are the fresh ones the rule chose. -/
 theorem dedVar_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} :
-    ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α, XItem.dedVar jt = some p →
+    ∀ jt ∈ d.block₁ Ys rcp rcp' r, ∀ p : Sigma α, XItem.dedVar jt = some p →
       ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩ := by
   intro jt hjt p hp
   rw [Decomp.block₁] at hjt
@@ -2280,7 +2278,7 @@ theorem dedVar_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Deco
 
 /-- **And nor does a `Context-1` step**, for the same reason: the rule it adds introduces nothing
 and its constraints are the fresh `Yⱼ`. -/
-theorem dedLevel_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+theorem dedLevel_context₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
     {p : Sigma α} (hp : p ∈ xVars (Γ₁ ++ Γ₂)) :
@@ -2291,14 +2289,14 @@ theorem dedLevel_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
   exact hYnew q (List.mem_append_left _ hq) hp
 
 /-- **Context-1 keeps a system stratified.** -/
-theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     (hproper : d.Proper)
     (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms)
-    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = (q.2).subst μ)
     (hYnew : ∀ q ∈ d.ys ++ d.zs,
       (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
     (h : XStrat (Γ₁ ++ Γ₂)) :
@@ -2327,54 +2325,53 @@ theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
             rw [hctx, Term.subst_app] at hy
             exact absurd hy (by simp)
         · -- and its value's variables are those of a matched subterm
-          rw [Val.vars_isubst_diag] at hz
-          obtain ⟨y, hy, hzy⟩ := Set.mem_iUnion₂.mp hz
-          obtain ⟨i, hyi⟩ := Set.mem_iUnion.mp hy
+          rw [Term.varFinset_subst, Finset.mem_biUnion] at hz
+          obtain ⟨y, hy, hzy⟩ := hz
           obtain ⟨q, hq, hsub⟩ := hr
-          · have hyq : y ∈ (q.2).varFinset :=
-              Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hyi)
-            have hz' : z ∈ Val.vars (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1)) := by
-              rw [Val.vars_isubst_diag]
-              exact Set.mem_iUnion₂.mpr ⟨y, Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hyq⟩, hzy⟩
-            rw [← hunif q hq, Val.vars_isubst_diag] at hz'
-            obtain ⟨y', hy', hzy'⟩ := Set.mem_iUnion₂.mp hz'
-            obtain ⟨p, hcov, hdisj⟩ := (xRuleOk_of_xRule h (hrules q hq)).2 y' hy'
-            refine ⟨p, ?_, ?_⟩
-            · obtain ⟨kt, hkt, hd, hyk⟩ := hcov
-              have hkt' : kt ∈ Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂ := by
-                rcases List.mem_append.mp hkt with hk | hk
-                · exact List.mem_append_left _ (List.mem_append_left _ hk)
-                · exact List.mem_append_right _ hk
-              refine ⟨XItem.substFo μ kt,
-                List.mem_append_left _ (List.mem_map.mpr ⟨kt, hkt', rfl⟩), ?_, ?_⟩
-              · rw [XItem.dedVar_substFo]
-                exact hd
-              · rw [XItem.covered_substFo]
-                exact Set.mem_iUnion₂.mpr ⟨y', hyk, hzy'⟩
-            · -- the context's recipe contains the reused one
-              have hqpars : q ∈ d.pars := by
-                rw [Decomp.pars]
-                exact List.mem_append_left _ (List.mem_append_left _ hq)
-              have hhole : HoleIn q d.ctx := d.holeIn_of_mem_pars hqpars
-              have hrcp : rcp' q.1 q.2 = rcp q.1 q.2 := hsame q (List.mem_append_left _ hq)
-              rcases hdisj with hd | hd
-              · refine Or.inl ?_
-                have h1 := varFinset_subset_of_holeIn (rc := rcp') hhole
-                rw [hrcp] at h1
-                exact h1 hd
-              · refine Or.inr ?_
-                have h1 := maxpar_le_of_holeIn (Γ := Γ₁ ++ Γ₂) (rc := rcp') hhole
-                rw [hrcp] at h1
-                have hfr : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α,
-                    XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂) := by
-                  intro jt hjt p hp hc
-                  obtain ⟨q', hq', rfl⟩ := dedVar_of_mem_block₁ d jt hjt p hp
-                  exact hYnew q' (List.mem_append_left _ hq')
-                    (Or.inl (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-                rw [dedLevel_insert_substFo (par_eq_none_of_mem_block₁ d) hfr
-                    (mem_xDed_of_xCovers hcov),
-                  maxpar_insert_substFo (par_eq_none_of_mem_block₁ d)]
-                omega
+          have hyq : y ∈ (q.2).varFinset :=
+            Term.varFinset_subset_of_mem_subterms hsub hy
+          have hz' : z ∈ ((q.2).subst μ).varFinset := by
+            rw [Term.varFinset_subst, Finset.mem_biUnion]
+            exact ⟨y, hyq, hzy⟩
+          rw [← hunif q hq, Term.varFinset_subst, Finset.mem_biUnion] at hz'
+          obtain ⟨y', hy', hzy'⟩ := hz'
+          obtain ⟨p, hcov, hdisj⟩ := (xRuleOk_of_xRule h (hrules q hq)).2 y' hy'
+          refine ⟨p, ?_, ?_⟩
+          · obtain ⟨kt, hkt, hd, hyk⟩ := hcov
+            have hkt' : kt ∈ Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂ := by
+              rcases List.mem_append.mp hkt with hk | hk
+              · exact List.mem_append_left _ (List.mem_append_left _ hk)
+              · exact List.mem_append_right _ hk
+            refine ⟨XItem.substFo μ kt,
+              List.mem_append_left _ (List.mem_map.mpr ⟨kt, hkt', rfl⟩), ?_, ?_⟩
+            · rw [XItem.dedVar_substFo]
+              exact hd
+            · rw [XItem.covered_substFo]
+              exact Set.mem_iUnion₂.mpr ⟨y', hyk, hzy'⟩
+          · -- the context's recipe contains the reused one
+            have hqpars : q ∈ d.pars := by
+              rw [Decomp.pars]
+              exact List.mem_append_left _ (List.mem_append_left _ hq)
+            have hhole : HoleIn q d.ctx := d.holeIn_of_mem_pars hqpars
+            have hrcp : rcp' q.1 q.2 = rcp q.1 q.2 := hsame q (List.mem_append_left _ hq)
+            rcases hdisj with hd | hd
+            · refine Or.inl ?_
+              have h1 := varFinset_subset_of_holeIn (rc := rcp') hhole
+              rw [hrcp] at h1
+              exact h1 hd
+            · refine Or.inr ?_
+              have h1 := maxpar_le_of_holeIn (Γ := Γ₁ ++ Γ₂) (rc := rcp') hhole
+              rw [hrcp] at h1
+              have hfr : ∀ jt ∈ d.block₁ Ys rcp rcp' r, ∀ p : Sigma α,
+                  XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂) := by
+                intro jt hjt p hp hc
+                obtain ⟨q', hq', rfl⟩ := dedVar_of_mem_block₁ d jt hjt p hp
+                exact hYnew q' (List.mem_append_left _ hq')
+                  (Or.inl (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+              rw [dedLevel_insert_substFo (par_eq_none_of_mem_block₁ d) hfr
+                  (mem_xDed_of_xCovers hcov),
+                maxpar_insert_substFo (par_eq_none_of_mem_block₁ d)]
+              omega
       · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
           simpa using hj
         trivial
@@ -2400,14 +2397,14 @@ theorem subst_ctx_ne_var {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} (h
 /-- **The environment rules of the system a `Context-1` step builds** are the old ones and the rule
 the step derives: the block publishes no parameter, and its other items — the fresh constraints, the
 normalisation conditions, the equation between the two readings of the recipe — carry no rule. -/
-theorem xRule_block₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+theorem xRule_block₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} {τ : S.Srt}
-    {M : Term S α τ} {t : Val S α ι τ}
-    (h : XRule (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) M t) :
+    {M : Term S α τ} {t : Term S α τ}
+    (h : XRule (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) M t) :
     XRule (Γ₁ ++ Γ₂) M t ∨
-      (XItem.know M t : XItem S α ι) = XItem.know (d.ctx.subst rcp') (fun _ => r) := by
-  have hsplit : ∀ jt : XItem S α ι, jt ∈ Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂ →
-      jt ∈ Γ₁ ++ Γ₂ ∨ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r := by
+      (XItem.know M t : XItem S α) = XItem.know (d.ctx.subst rcp') r := by
+  have hsplit : ∀ jt : XItem S α, jt ∈ Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂ →
+      jt ∈ Γ₁ ++ Γ₂ ∨ jt ∈ d.block₁ Ys rcp rcp' r := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
     · exact (List.mem_append.mp hj).imp (List.mem_append_left _) id
@@ -2431,7 +2428,7 @@ well-formedness itself it holds of the block before the unifier has run: the rul
 has the decomposition's public context for its recipe, read over the matched rules' own recipes,
 the fresh constraints' variables, and closed public terms at the holes the right-hand side does not
 see. -/
-theorem xRulesLegal_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+theorem xRulesLegal_context₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (d : Decomp l) (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α}
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
@@ -2439,25 +2436,25 @@ theorem xRulesLegal_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
     (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
     (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
     (hwf : XSysWF (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂)) :
-    XRulesLegal (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) := by
-  have hparsΘ : xPars (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+    XRulesLegal (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) := by
+  have hparsΘ : xPars (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) = xPars (Γ₁ ++ Γ₂) := by
     simp [xPars_append]
   have hmono : xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂)
-      ⊆ xPars (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂)
-        ∪ xDed (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) := by
+      ⊆ xPars (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+        ∪ xDed (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) := by
     simp only [xPars_append, xDed_append]
     intro p hp
     simp only [Set.mem_union] at hp ⊢
     tauto
   have hmono₁ : xPars Γ₁ ∪ xDed Γ₁
-      ⊆ xPars (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂)
-        ∪ xDed (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) := by
+      ⊆ xPars (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+        ∪ xDed (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) := by
     simp only [xPars_append, xDed_append]
     intro p hp
     simp only [Set.mem_union] at hp ⊢
     tauto
-  have hmemC : ∀ q ∈ d.ys, XItem.ded (Ys q) (fun _ => q.2 : Val S α ι q.1)
-      ∈ Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂ := by
+  have hmemC : ∀ q ∈ d.ys, XItem.ded (Ys q) q.2
+      ∈ Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂ := by
     intro q hq
     refine List.mem_append_left _ (List.mem_append_right _ ?_)
     rw [Decomp.block₁]
@@ -2469,7 +2466,7 @@ theorem xRulesLegal_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
     rw [hparsΘ]
     exact (xRuleOk_of_xRule hstrat hold).1 y hy
   · -- the rule the step derives
-    obtain ⟨rfl, hM, -⟩ : ν = τ₀ ∧ HEq M (d.ctx.subst rcp') ∧ HEq t (fun _ => r : Val S α ι τ₀) :=
+    obtain ⟨rfl, hM, -⟩ : ν = τ₀ ∧ HEq M (d.ctx.subst rcp') ∧ HEq t r :=
       by simpa using heq
     obtain rfl : M = d.ctx.subst rcp' := eq_of_heq hM
     refine ⟨fun y hy => absurd hy (subst_ctx_ne_var hproper rcp' y), recipeIn_ctx d ?_ ?_ ?_⟩
@@ -2488,22 +2485,21 @@ theorem xRulesLegal_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
 system covers.** The rule the step derives satisfies it vacuously: its value is the rewrite rule's
 own right-hand side, whose variables the renaming convention keeps out of the old system. This, and
 not the new system's stratification, is what `lem:rank`'s ranking reads. -/
-theorem xRuleOkOn_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+theorem xRuleOkOn_context₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (d : Decomp l) (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α}
     (hrfresh : ∀ p ∈ r.varFinset, p ∉ xCovered (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂)) :
-    ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν),
-      XRule (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) M t → XRuleOkOn (Γ₁ ++ Γ₂) M t := by
+    ∀ (ν : S.Srt) (M : Term S α ν) (t : Term S α ν),
+      XRule (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) M t → XRuleOkOn (Γ₁ ++ Γ₂) M t := by
   intro ν M t hrule
   rcases xRule_block₁ d hrule with hold | heq
   · exact (xRuleOk_of_xRule hstrat hold).on
-  · obtain ⟨rfl, hM, ht⟩ : ν = τ₀ ∧ HEq M (d.ctx.subst rcp') ∧ HEq t (fun _ => r : Val S α ι τ₀) :=
+  · obtain ⟨rfl, hM, ht⟩ : ν = τ₀ ∧ HEq M (d.ctx.subst rcp') ∧ HEq t r :=
       by simpa using heq
     obtain rfl : M = d.ctx.subst rcp' := eq_of_heq hM
-    obtain rfl : t = fun _ => r := eq_of_heq ht
+    obtain rfl : t = r := eq_of_heq ht
     refine ⟨fun y hy => absurd hy (subst_ctx_ne_var hproper rcp' y), fun x hx hxcov => ?_⟩
-    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hx
-    exact absurd hxcov (hrfresh x (Finset.mem_coe.mp hi))
+    exact absurd hxcov (hrfresh x hx)
 
 end Context1
 
@@ -2517,11 +2513,11 @@ by a constraint *below that recipe in the pre-order*. The three invariants of §
 
 section Prop419
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **`prop:inv_strat` (the stratification invariant), in the form the thesis states it.** -/
-theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
-    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) : XStrat Γ := by
+theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α Unit} (hwf₀ : SysWF Γ₀)
+    {Γ : XSystem S α} (hder : XTransStar R (ofCSystem Γ₀) Γ) : XStrat Γ := by
   induction hder with
   | refl => exact xStrat_ofCSystem hwf₀
   | @tail Δ Δ' hder' hstep ih =>
@@ -2565,11 +2561,11 @@ theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ 
 /-- **The invariant as the pre-order, for a reachable system.** This is the form §4.3.5 and §4.4
 use: every variable of an environment rule's value is covered by a constraint `X ▷? t'` with
 `X ⪯ M`. -/
-theorem xPrec_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
-    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (hrule : XRule Γ M t) :
+theorem xPrec_of_derivation {R : Rules S α} {Γ₀ : CSystem S α Unit} (hwf₀ : SysWF Γ₀)
+    {Γ : XSystem S α} (hder : XTransStar R (ofCSystem Γ₀) Γ) {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} (hrule : XRule Γ M t) :
     (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
-      ∀ x ∈ Val.vars t, ∃ p, XCovers Γ p x ∧ XPrec Γ (Term.var p.2) M := by
+      ∀ x ∈ t.varFinset, ∃ p, XCovers Γ p x ∧ XPrec Γ (Term.var p.2) M := by
   have hr := xRuleOk_of_xRule (xStrat_of_derivation hwf₀ hder) hrule
   exact ⟨hr.1, fun x hx => xPrec_of_xRuleOk (xSysWF_of_derivation hwf₀ hder) hr hx⟩
 

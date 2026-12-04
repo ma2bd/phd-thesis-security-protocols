@@ -369,24 +369,24 @@ theorem freshRenList_injOn : ∀ (V : Finset (Sigma α)) (ps : List (Sigma α)) 
 /-- **The renaming a rule gets at a system**: one fresh variable per variable of its left side.
 `Narrowing` and the two `Context` rules read a copy of a rule of `R` renamed this way, which is what
 makes the set they read `renClosure R`. -/
-def ruleRen {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ) :
+def ruleRen (Γ : XSystem S α) {τ : S.Srt} (l : Term S α τ) :
     Subst S α α :=
   Assoc.toSubst (freshRenList (xVarsFinset Γ) (Term.varList l))
 
-theorem isRen_ruleRen {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ) :
+theorem isRen_ruleRen (Γ : XSystem S α) {τ : S.Srt} (l : Term S α τ) :
     IsRen (ruleRen Γ l) := by
   rw [ruleRen]
   exact isRen_freshRenList _ _
 
 /-- **So the copy a rule gets is a renaming of it**, in the sense the thesis' "règle fraîche"
 means. -/
-theorem injOnVars_ruleRen {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt}
+theorem injOnVars_ruleRen (Γ : XSystem S α) {τ : S.Srt}
     (l : Term S α τ) : InjOnVars (ruleRen Γ l) l := by
   intro υ x y hx hy h
   exact freshRenList_injOn _ _ (Term.mem_varList.mpr hx) (Term.mem_varList.mpr hy) h
 
 
-theorem ruleRen_fresh {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ)
+theorem ruleRen_fresh (Γ : XSystem S α) {τ : S.Srt} (l : Term S α τ)
     {p : Sigma α} (hp : p ∈ (l.subst (ruleRen Γ l)).varFinset) : p ∉ xVars Γ := by
   rw [ruleRen, Term.varFinset_subst, Finset.mem_biUnion] at hp
   obtain ⟨z, hz, hpz⟩ := hp
@@ -411,7 +411,7 @@ theorem freshRenList_minted_of_mem (V : Finset (Sigma α)) (ps : List (Sigma α)
 /-- **So every variable of the copy a rule gets is minted**, which is the half of §4.1's
 reservation the copies are responsible for: they can meet neither a witness nor a variable of
 the rules themselves once the supply avoids those. -/
-theorem ruleRen_minted {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ)
+theorem ruleRen_minted (Γ : XSystem S α) {τ : S.Srt} (l : Term S α τ)
     {p : Sigma α} (hp : p ∈ (l.subst (ruleRen Γ l)).varFinset) : Minted p := by
   rw [ruleRen, Term.varFinset_subst, Finset.mem_biUnion] at hp
   obtain ⟨z, hz, hpz⟩ := hp

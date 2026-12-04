@@ -25,7 +25,7 @@ namespace Procedure
 
 open Preliminaires
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} {R : Rules S α}
+variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
 
 /-! ## A substitution with one variable overridden -/
 
@@ -139,11 +139,11 @@ theorem rhsVars_of_subtermProperty [DecidableEq (Sigma α)] [∀ τ : S.Srt, Inf
 
 section Convention
 
-variable [DecidableEq (Sigma α)] [Finite ι] [∀ τ : S.Srt, Infinite (α τ)]
+variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **§4.1's renaming convention**, read at the system reached: a rewrite rule of `R` may be taken
 with its variables fresh for the system. -/
-def XRulesFresh (R : Rules S α) (Γ : XSystem S α ι) : Prop :=
+def XRulesFresh (R : Rules S α) (Γ : XSystem S α) : Prop :=
   ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α), (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
     ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
       l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
@@ -167,7 +167,7 @@ The only condition left on `R` is `var(r) ⊆ var(l)`, which §4.1.2 reads off c
 free from the subterm property below. -/
 theorem xRulesFresh_renClosure
     (hrhs : ∀ p ∈ R, (↑p.rhs.varFinset : Set (Sigma α)) ⊆ ↑p.lhs.varFinset)
-    (Γ : XSystem S α ι) : XRulesFresh (renClosure R) Γ := by
+    (Γ : XSystem S α) : XRulesFresh (renClosure R) Γ := by
   intro υ l₀ r₀ σ₀ hmem
   obtain ⟨ρ, σ, hren, hfresh, hinv, -⟩ := exists_fresh_ren (xVars_finite Γ) σ₀ l₀.varFinset
   have hmem' : (⟨υ, l₀.subst ρ, r₀.subst ρ⟩ : Rule S α) ∈ renClosure R :=
@@ -183,7 +183,7 @@ theorem xRulesFresh_renClosure
 
 /-- The same for a subterm-convergent system, where `var(r) ⊆ var(l)` is read off the rules. -/
 theorem xRulesFresh_renClosure_of_subtermProperty (hsub : SubtermProperty R)
-    (Γ : XSystem S α ι) : XRulesFresh (renClosure R) Γ :=
+    (Γ : XSystem S α) : XRulesFresh (renClosure R) Γ :=
   xRulesFresh_renClosure (rhsVars_of_subtermProperty hsub) Γ
 
 
@@ -195,7 +195,7 @@ is what makes an *enumerator*'s completeness statable, a step at a collapsed cop
 of the step at an injective one rather than a renaming of it. -/
 theorem xRulesFresh_renClosureInj
     (hrhs : ∀ p ∈ R, (↑p.rhs.varFinset : Set (Sigma α)) ⊆ ↑p.lhs.varFinset)
-    (Γ : XSystem S α ι) : XRulesFresh (renClosureInj R) Γ := by
+    (Γ : XSystem S α) : XRulesFresh (renClosureInj R) Γ := by
   intro υ l₀ r₀ σ₀ hmem
   obtain ⟨ρ, σ, hren, hfresh, hinv, hinj⟩ := exists_fresh_ren (xVars_finite Γ) σ₀ l₀.varFinset
   have hmem' : (⟨υ, l₀.subst ρ, r₀.subst ρ⟩ : Rule S α) ∈ renClosureInj R :=
@@ -211,7 +211,7 @@ theorem xRulesFresh_renClosureInj
 
 /-- The same for a subterm-convergent system. -/
 theorem xRulesFresh_renClosureInj_of_subtermProperty (hsub : SubtermProperty R)
-    (Γ : XSystem S α ι) : XRulesFresh (renClosureInj R) Γ :=
+    (Γ : XSystem S α) : XRulesFresh (renClosureInj R) Γ :=
   xRulesFresh_renClosureInj (rhsVars_of_subtermProperty hsub) Γ
 
 end Convention
@@ -229,9 +229,9 @@ section Resolved
 variable [DecidableEq (Sigma α)]
 
 /-- **Resolved over the closure is resolved over the rules.** -/
-theorem XResolved.of_renClosureInj {E : Rules S α} {Γ : XSystem S α ι}
+theorem XResolved.of_renClosureInj {E : Rules S α} {Γ : XSystem S α}
     (h : XResolved E (renClosureInj R) Γ) : XResolved E R Γ :=
-  ⟨h.pre, h.noEq, h.neq, fun ht i => normal_renClosureInj_iff.mp (h.norm ht i)⟩
+  ⟨h.pre, h.noEq, h.neq, fun ht => normal_renClosureInj_iff.mp (h.norm ht)⟩
 
 end Resolved
 

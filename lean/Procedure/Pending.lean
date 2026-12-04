@@ -24,7 +24,7 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## The congruence under a renaming -/
 
@@ -33,7 +33,7 @@ section EqvRen
 /-- **`⋈_Ψ` renames**: an identification in `Ψ` is one in `Ψρ`, between the renamed terms. The
 instance of a renamed equation that the step needs is the renamed instance, read back through the
 inverse. -/
-theorem XEqv.ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt}
+theorem XEqv.ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ : XSystem S α} {τ : S.Srt}
     {M N : Term S α τ} (h : XEqv Γ M N) :
     XEqv (xRen ρ Γ) (M.subst ρ.toSubst) (N.subst ρ.toSubst) := by
   classical
@@ -74,10 +74,10 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
 /-- **A solution of the richer system is one of the poorer twin**, read through the renaming: the
 slack dropped first (`xRunsFrom_dropSlack`), the renaming undone second (`xSatBy_ren`). This is
 `XSubsumes.satBy` with the assignment named. -/
-theorem xSatBy_of_subN_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ' Γ : XSystem S α ι}
-    (hsub : XSubN (xRen ρ Γ') Γ) {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+theorem xSatBy_of_subN_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ' Γ : XSystem S α}
+    (hsub : XSubN (xRen ρ Γ') Γ) {rc : Subst S α α} {lv : Subst S α α}
     (hsat : XSatBy E R weak rc lv Γ) :
-    XSatBy E R weak (rcRen σ ρ rc) (lvRen σ ρ lv) Γ' := by
+    XSatBy E R weak (rcRen σ ρ rc) (rcRen σ ρ lv) Γ' := by
   have hfacts : xFacts rc lv (xRen ρ Γ') = xFacts rc lv Γ := by
     rw [← xFacts_xDropSlack rc lv (xRen ρ Γ'), ← xFacts_xDropSlack rc lv Γ, hsub.1]
   have hsat₁ : XSatBy E R weak rc lv (xRen ρ Γ') := by
@@ -92,7 +92,7 @@ end Transport
 
 /-- **And it leaves the parameters alone**, the poorer twin's parameters being the richer system's
 renamed. -/
-theorem rcOk_of_subN_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ' Γ : XSystem S α ι}
+theorem rcOk_of_subN_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ' Γ : XSystem S α}
     (hsub : XSubN (xRen ρ Γ') Γ) {rc : Subst S α α} (hrc : RcOk rc Γ) :
     RcOk (rcRen σ ρ rc) Γ' := by
   rintro ⟨τ, w⟩ hp
@@ -116,7 +116,7 @@ def eqnFree (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) : Set (Sigm
 
 /-- **An item's recipes are legal at its own position in a well-formed system.** -/
 theorem XSysWF.recipesOk_of_eq [Kinds S] :
-    ∀ {Γ : XSystem S α ι}, XSysWF Γ → ∀ {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι},
+    ∀ {Γ : XSystem S α}, XSysWF Γ → ∀ {Γ₁ Γ₂ : XSystem S α} {it : XItem S α},
       Γ = Γ₁ ++ it :: Γ₂ → XItem.RecipesOk Γ₁ it := by
   intro Γ h
   induction h with
@@ -134,7 +134,7 @@ theorem XSysWF.recipesOk_of_eq [Kinds S] :
 
 /-- **The free variables of a well-formed system's equations are among the variables every rule
 keeps**: its parameters and its constrained variables, read at the equation's position. -/
-theorem eqnFree_subset_xKeep [Kinds S] {Γ : XSystem S α ι}
+theorem eqnFree_subset_xKeep [Kinds S] {Γ : XSystem S α}
     (hwf : XSysWF Γ) {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ}
     (hit : XItem.eqn Zs M N ∈ Γ) : eqnFree Zs M N ⊆ xPars Γ ∪ xDed Γ := by
   obtain ⟨Γ₁, Γ₂, rfl⟩ := List.append_of_mem hit
@@ -174,20 +174,20 @@ section Alpha
 variable [DecidableEq (Sigma α)]
 
 /-- **An α-variant of an equation.** -/
-def AlphaEqn (e e' : XItem S α ι) : Prop :=
+def AlphaEqn (e e' : XItem S α) : Prop :=
   ∃ (Zs : List (Sigma α)) (τ : S.Srt) (M N : Term S α τ) (ζ ζ' : Ren S α),
     e = XItem.eqn Zs M N ∧ RenInv ζ ζ' ∧ (∀ p ∈ eqnFree Zs M N, ζ p.1 p.2 = p.2) ∧
     e' = XItem.ren ζ e
 
-theorem AlphaEqn.isEqn {e e' : XItem S α ι} (h : AlphaEqn e e') : XItem.IsEqn e := by
+theorem AlphaEqn.isEqn {e e' : XItem S α} (h : AlphaEqn e e') : XItem.IsEqn e := by
   obtain ⟨Zs, τ, M, N, ζ, ζ', rfl, -, -, -⟩ := h
   trivial
 
-theorem AlphaEqn.isEqn' {e e' : XItem S α ι} (h : AlphaEqn e e') : XItem.IsEqn e' := by
+theorem AlphaEqn.isEqn' {e e' : XItem S α} (h : AlphaEqn e e') : XItem.IsEqn e' := by
   obtain ⟨Zs, τ, M, N, ζ, ζ', rfl, -, -, rfl⟩ := h
   trivial
 
-theorem AlphaEqn.refl {e : XItem S α ι} (h : XItem.IsEqn e) : AlphaEqn e e := by
+theorem AlphaEqn.refl {e : XItem S α} (h : XItem.IsEqn e) : AlphaEqn e e := by
   obtain ⟨Zs, τ, M, N, rfl⟩ := h.exists
   exact ⟨Zs, τ, M, N, fun _ x => x, fun _ x => x, rfl, ⟨fun _ _ => rfl, fun _ _ => rfl⟩,
     fun _ _ => rfl, (XItem.ren_id _).symm⟩
@@ -233,7 +233,7 @@ theorem eqnFree_ren {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ} {ζ
       have hqp : q = p := Ren.sigma_injective hinj (hqe.trans hpe.symm)
       exact hpZ (hqp ▸ hq)
 
-theorem AlphaEqn.symm {e e' : XItem S α ι} (h : AlphaEqn e e') : AlphaEqn e' e := by
+theorem AlphaEqn.symm {e e' : XItem S α} (h : AlphaEqn e e') : AlphaEqn e' e := by
   obtain ⟨Zs, τ, M, N, ζ, ζ', rfl, hinv, hfix, rfl⟩ := h
   refine ⟨_, τ, _, _, ζ', ζ, rfl, hinv.symm, ?_, ?_⟩
   · intro p hp
@@ -244,7 +244,7 @@ theorem AlphaEqn.symm {e e' : XItem S α ι} (h : AlphaEqn e e') : AlphaEqn e' e
   · exact (XItem.ren_ren hinv.left _).symm
 
 /-- **An α-variant renamed by a renaming fixing the free variables is an α-variant.** -/
-theorem AlphaEqn.ren {e e' : XItem S α ι} (h : AlphaEqn e e') {σ σ' : Ren S α}
+theorem AlphaEqn.ren {e e' : XItem S α} (h : AlphaEqn e e') {σ σ' : Ren S α}
     (hinv : RenInv σ σ')
     (hfix : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (M N : Term S α τ), e = XItem.eqn Zs M N →
       ∀ p ∈ eqnFree Zs M N, σ p.1 p.2 = p.2) :
@@ -260,7 +260,7 @@ theorem AlphaEqn.ren {e e' : XItem S α ι} (h : AlphaEqn e e') {σ σ' : Ren S 
 
 /-- **Instances of an α-variant are identified by the original**: the instance of the renamed
 equation is the instance of the equation at the pulled-back substitution. -/
-theorem xEqv_of_alpha_step {Γ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S.Srt}
+theorem xEqv_of_alpha_step {Γ : XSystem S α} {Zs : List (Sigma α)} {τ : S.Srt}
     {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ) {ζ ζ' : Ren S α} (hinv : RenInv ζ ζ')
     (hfix : ∀ p ∈ eqnFree Zs M N, ζ p.1 p.2 = p.2) (μ : Subst S α α)
     (hμ : ∀ (υ : S.Srt) (y : α υ),
@@ -288,7 +288,7 @@ theorem xEqv_of_alpha_step {Γ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S
   exact XEqv.step hit _ fun υ y hy => by simp only [hy, ↓reduceIte]
 
 /-- **The congruence of a system with α-variants of some of its equations is the system's.** -/
-theorem XEqv.of_alpha {Γ Δ : XSystem S α ι}
+theorem XEqv.of_alpha {Γ Δ : XSystem S α}
     (h : ∀ it ∈ Δ, XItem.IsEqn it → it ∈ Γ ∨ ∃ e ∈ Γ, AlphaEqn e it)
     {τ : S.Srt} {M N : Term S α τ} (hM : XEqv Δ M N) : XEqv Γ M N := by
   induction hM with
@@ -331,8 +331,8 @@ theorem substSo_ren_eqn {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ}
     (havoid' : SoAvoidsOn rc (Zs.map fun p : Sigma α => (⟨p.1, ζ p.1 p.2⟩ : Sigma α))
       (eqnFree Zs M N))
     (hrcfix : ∀ p ∈ eqnFree Zs M N, ∀ q ∈ (rc p.1 p.2).varFinset, ζ q.1 q.2 = q.2) :
-    XItem.substSo rc (XItem.ren ζ (XItem.eqn Zs M N : XItem S α ι))
-      = XItem.ren ζ (XItem.substSo rc (XItem.eqn Zs M N : XItem S α ι)) := by
+    XItem.substSo rc (XItem.ren ζ (XItem.eqn Zs M N : XItem S α))
+      = XItem.ren ζ (XItem.substSo rc (XItem.eqn Zs M N : XItem S α)) := by
   have key : ∀ T : Term S α τ, (↑T.varFinset ⊆ (↑M.varFinset ∪ ↑N.varFinset : Set (Sigma α))) →
       (T.subst ζ.toSubst).subst rc = (T.subst rc).subst ζ.toSubst := by
     intro T hT
@@ -458,7 +458,7 @@ theorem not_mem_ren_binders_of_free {Zs : List (Sigma α)} {τ : S.Srt} {M N : T
   exact hp.2 (hqp ▸ hq)
 
 /-- **The renaming of an α-variant can be taken to move only the two binder lists.** -/
-theorem AlphaEqn.tight {e e' : XItem S α ι} (h : AlphaEqn e e') :
+theorem AlphaEqn.tight {e e' : XItem S α} (h : AlphaEqn e e') :
     ∃ (Zs : List (Sigma α)) (τ : S.Srt) (M N : Term S α τ) (ζ ζ' : Ren S α),
       e = XItem.eqn Zs M N ∧ RenInv ζ ζ' ∧ (∀ p ∈ eqnFree Zs M N, ζ p.1 p.2 = p.2) ∧
       e' = XItem.ren ζ e ∧
@@ -493,34 +493,34 @@ theorem AlphaEqn.tight {e e' : XItem S α ι} (h : AlphaEqn e e') :
       = XItem.eqn (Zs.map fun q : Sigma α => (⟨q.1, ζ q.1 q.2⟩ : Sigma α))
         (M.subst ζ.toSubst) (N.subst ζ.toSubst)
     rw [hZs]
-    exact congrArg₂ (fun A B => XItem.eqn (ι := ι)
+    exact congrArg₂ (fun A B => XItem.eqn
       (Zs.map fun q : Sigma α => (⟨q.1, ζ₀ q.1 q.2⟩ : Sigma α)) A B)
       (hagree M fun p hp => Or.inl hp) (hagree N fun p hp => Or.inr hp)
   · rw [hZs] at hp'
     exact hfix p ⟨hp, hp'⟩
 
 /-- **The free variables of an equation item**: those of its two recipes that are not bound. -/
-def XItem.eqnFreeOf : XItem S α ι → Set (Sigma α)
+def XItem.eqnFreeOf : XItem S α → Set (Sigma α)
   | .eqn Zs M N => eqnFree Zs M N
   | _ => ∅
 
 /-- **An assignment avoids an equation**: its binders, at its free variables. -/
-def AvoidsEqn (rc : Subst S α α) (e : XItem S α ι) : Prop :=
+def AvoidsEqn (rc : Subst S α α) (e : XItem S α) : Prop :=
   ∀ Zs : List (Sigma α), e.binderList = some Zs → SoAvoidsOn rc Zs e.eqnFreeOf
 
-theorem avoidsEqn_of_soAvoids {rc : Subst S α α} {e : XItem S α ι}
+theorem avoidsEqn_of_soAvoids {rc : Subst S α α} {e : XItem S α}
     (h : ∀ Zs : List (Sigma α), e.binderList = some Zs → SoAvoids rc Zs) : AvoidsEqn rc e :=
   fun Zs hZs => (h Zs hZs).on _
 
 /-- **The free variables of an α-variant are the equation's.** -/
-theorem AlphaEqn.eqnFreeOf_eq {e e' : XItem S α ι} (h : AlphaEqn e e') :
+theorem AlphaEqn.eqnFreeOf_eq {e e' : XItem S α} (h : AlphaEqn e e') :
     e'.eqnFreeOf = e.eqnFreeOf := by
   obtain ⟨Zs, τ, M, N, ζ, ζ', rfl, hinv, hfix, rfl⟩ := h
   exact eqnFree_ren hfix hinv.injective
 
 /-- **The substituted variant is a variant of the substituted equation**, the assignment avoiding
 both equations. -/
-theorem alphaEqn_substSo {e e' : XItem S α ι} (h : AlphaEqn e e') {rc : Subst S α α}
+theorem alphaEqn_substSo {e e' : XItem S α} (h : AlphaEqn e e') {rc : Subst S α α}
     (havoid : AvoidsEqn rc e) (havoid' : AvoidsEqn rc e') :
     AlphaEqn (XItem.substSo rc e) (XItem.substSo rc e') := by
   have hfree := h.eqnFreeOf_eq
@@ -529,7 +529,7 @@ theorem alphaEqn_substSo {e e' : XItem S α ι} (h : AlphaEqn e e') {rc : Subst 
   have hav' : SoAvoidsOn rc (Zs.map fun q : Sigma α => (⟨q.1, ζ q.1 q.2⟩ : Sigma α))
       (eqnFree Zs M N) := by
     have h' := havoid' _ rfl
-    rwa [show (XItem.ren ζ (XItem.eqn Zs M N : XItem S α ι)).eqnFreeOf = eqnFree Zs M N from
+    rwa [show (XItem.ren ζ (XItem.eqn Zs M N : XItem S α)).eqnFreeOf = eqnFree Zs M N from
       hfree] at h'
   -- the images of the free variables are fixed: they avoid both binder lists
   have himg : ∀ p ∈ eqnFree Zs M N, ∀ q ∈ (rc p.1 p.2).varFinset, ζ q.1 q.2 = q.2 := by
@@ -573,7 +573,7 @@ theorem exists_of_forall₂_mem' {β γ : Type} {R : β → γ → Prop} :
 
 /-- **Two lists of α-variants of the same equations identify the same terms** under an assignment
 avoiding both lists' binders. -/
-theorem xEqv_alpha_lists {rc : Subst S α α} {Λ P P' : XSystem S α ι}
+theorem xEqv_alpha_lists {rc : Subst S α α} {Λ P P' : XSystem S α}
     (hP : List.Forall₂ AlphaEqn P P') (havoid : ∀ e ∈ P, AvoidsEqn rc e)
     (havoid' : ∀ e ∈ P', AvoidsEqn rc e) {τ : S.Srt} {M N : Term S α τ}
     (h : XEqv (xSubstSo rc (Λ ++ P)) M N) : XEqv (xSubstSo rc (Λ ++ P')) M N := by
@@ -607,7 +607,7 @@ theorem rcPatch_of_not_mem {rc : Subst S α α} {B : Finset (Sigma α)} {p : Sig
   simp only [rcPatch, hp, ↓reduceIte]
 
 /-- **The substituted system does not see the patch** where its recipes avoid the set. -/
-theorem xSubstSo_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {Γ : XSystem S α ι}
+theorem xSubstSo_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {Γ : XSystem S α}
     (hB : ∀ it ∈ Γ, ∀ p ∈ XItem.recipeVars it, p ∉ B) :
     xSubstSo (rcPatch rc B) Γ = xSubstSo rc Γ := by
   rw [xSubstSo, xSubstSo]
@@ -629,7 +629,7 @@ theorem xSubstSo_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {Γ : XSys
       rcPatch_of_not_mem (hB _ hit ⟨υ, y⟩ (Finset.mem_coe.mpr hy))]
   | _ => rfl
 
-theorem rcOk_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {Γ : XSystem S α ι}
+theorem rcOk_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {Γ : XSystem S α}
     (hrc : RcOk rc Γ) : RcOk (rcPatch rc B) Γ := by
   intro p hp
   by_cases hc : p ∈ B
@@ -639,7 +639,7 @@ theorem rcOk_rcPatch {rc : Subst S α α} {B : Finset (Sigma α)} {Γ : XSystem 
 
 /-- **The link survives the patch** off the system's recipes and the linked variables. -/
 theorem xLinked_rcPatch {V : Set (Sigma α)} {θ rc : Subst S α α} {B : Finset (Sigma α)}
-    {Γ : XSystem S α ι} (hB : ∀ it ∈ Γ, ∀ p ∈ XItem.recipeVars it, p ∉ B)
+    {Γ : XSystem S α} (hB : ∀ it ∈ Γ, ∀ p ∈ XItem.recipeVars it, p ∉ B)
     (hV : ∀ p ∈ V, p ∉ B) (h : XLinked V θ rc Γ) : XLinked V θ (rcPatch rc B) Γ := by
   intro p hp
   rw [xSubstSo_rcPatch hB, rcPatch_of_not_mem (hV p hp)]
@@ -649,7 +649,7 @@ variable [Kinds S]
 
 /-- **A solution survives the patch** off the system's variables. -/
 theorem xSatBy_rcPatch {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {B : Finset (Sigma α)} {Γ : XSystem S α ι}
+    {lv : Subst S α α} {B : Finset (Sigma α)} {Γ : XSystem S α}
     (hB : ∀ p ∈ B, p ∉ xVars Γ) (hsat : XSatBy E R weak rc lv Γ) :
     XSatBy E R weak (rcPatch rc B) lv Γ :=
   XSatBy.congr_rc_of_dom
@@ -667,8 +667,8 @@ section FreshList
 variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **An α-variant of an equation whose binders are outside a finite set.** -/
-theorem exists_alpha_fresh {e : XItem S α ι} (he : XItem.IsEqn e) (F : Finset (Sigma α)) :
-    ∃ e' : XItem S α ι, AlphaEqn e e' ∧
+theorem exists_alpha_fresh {e : XItem S α} (he : XItem.IsEqn e) (F : Finset (Sigma α)) :
+    ∃ e' : XItem S α, AlphaEqn e e' ∧
       ∀ Zs : List (Sigma α), e'.binderList = some Zs → ∀ z ∈ Zs, z ∉ F := by
   obtain ⟨Zs, τ, M, N, rfl⟩ := he.exists
   obtain ⟨ζ, ζ', hinv, hfix, hfresh⟩ := exists_ren_fresh Zs (M.varFinset ∪ N.varFinset) F
@@ -684,9 +684,9 @@ theorem exists_alpha_fresh {e : XItem S α ι} (he : XItem.IsEqn e) (F : Finset 
     exact (hfresh q hq).1
 
 /-- **And of a list of equations.** -/
-theorem exists_alpha_list (P : XSystem S α ι) (hP : ∀ e ∈ P, XItem.IsEqn e)
+theorem exists_alpha_list (P : XSystem S α) (hP : ∀ e ∈ P, XItem.IsEqn e)
     (F : Finset (Sigma α)) :
-    ∃ P' : XSystem S α ι, List.Forall₂ AlphaEqn P P' ∧
+    ∃ P' : XSystem S α, List.Forall₂ AlphaEqn P P' ∧
       ∀ e' ∈ P', ∀ Zs : List (Sigma α), e'.binderList = some Zs → ∀ z ∈ Zs, z ∉ F := by
   induction P with
   | nil => exact ⟨[], .nil, fun _ h => absurd h List.not_mem_nil⟩

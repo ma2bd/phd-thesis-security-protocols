@@ -79,96 +79,64 @@ theorem recipeIn_subst_holes [Kinds S] [DecidableEq (Sigma α)] {σ : Subst S β
 
 end Instantiate
 
-/-! ## Reading a context as a value
+/-! ## Substituting values at the holes of a context
 
-The equations a `Context` rule records are read in a frame, so the context has to be read with a
-*value* at each hole. That is `dsubstH`, and it composes with substitution at the holes exactly as
-`dsubst` does with substitution at the variables.
+The equations a `Context` rule records are read in a frame, so the context is instantiated with a
+term at each hole (`D.subst vs`, where `vs : Subst S (Hole S α) α`).
 -/
 
-section DsubstH
+section SubstHoles
 
-variable {ι : Type}
-
-/-- The context read with a value at each hole. -/
-def dsubstH (vs : (q : Sigma (Hole S α)) → Val S α ι q.1) {τ : S.Srt}
-    (D : Term S (Hole S α) τ) : Val S α ι τ := fun i => D.subst fun υ m => vs ⟨υ, m⟩ i
-
-@[simp] theorem dsubstH_var (vs : (q : Sigma (Hole S α)) → Val S α ι q.1) {τ : S.Srt}
-    (m : Term S α τ) : dsubstH vs (Term.var m : Term S (Hole S α) τ) = vs ⟨τ, m⟩ := rfl
-
-@[simp] theorem dsubstH_app (vs : (q : Sigma (Hole S α)) → Val S α ι q.1) {τ : S.Srt} (f : S.Op)
-    (hf : S.resSort f = τ) (Ds : (i : Fin (S.arity f)) → Term S (Hole S α) (S.argSort f i)) :
-    dsubstH vs (Term.app f hf Ds) = fun j => .app f hf fun i => dsubstH vs (Ds i) j := rfl
-
-/-- Reading the holes as terms and then as values is reading them as values. -/
-theorem dsubstH_subst (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (σ : Subst S (Hole S α) α)
-    {τ : S.Srt} (D : Term S (Hole S α) τ) :
-    dsubstH (fun q => dsubst lv (σ q.1 q.2)) D = dsubst lv (D.subst σ) := by
-  funext i
-  simp only [dsubstH, dsubst, Term.subst_subst]
-
-/-- Reading the holes as recipes, then as values, is reading them as values — with a substitution
-on the recipes in between, which is how a solution reads what a rule builds. -/
-theorem dsubstH_subst_comp (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (σH : Subst S (Hole S α) α)
+/-- Reading the holes as recipes, then applying a second-order substitution and a first-order
+evaluation, is substituting each hole's evaluated recipe directly into the context. -/
+theorem subst_holes_comp (lv : Subst S α α) (σH : Subst S (Hole S α) α)
     (rc : Subst S α α) {τ : S.Srt} (D : Term S (Hole S α) τ) :
-    dsubst lv ((D.subst σH).subst rc)
-      = dsubstH (fun q => dsubst lv ((σH q.1 q.2).subst rc)) D := by
-  have h := dsubstH_subst lv (Subst.comp σH rc) D
-  rw [Term.subst_comp] at h
-  exact h.symm
+    ((D.subst σH).subst rc).subst lv
+      = D.subst (fun υ m => ((σH υ m).subst rc).subst lv) := by
+  simp only [Term.subst_subst]
 
-/-- And it depends on the values only up to `=ᴱ`. -/
-theorem eqv_dsubstH {E : Rules S α}
-    {vs vs' : (q : Sigma (Hole S α)) → Val S α ι q.1} :
-    ∀ {τ : S.Srt} {D : Term S (Hole S α) τ}, AllHoles (fun q => Val.Eqv E (vs q) (vs' q)) D →
-      Val.Eqv E (dsubstH vs D) (dsubstH vs' D)
+/-- Instantiating a context at its holes depends on the values only up to `=ᴱ`. -/
+theorem conv_subst_holes {E : Rules S α}
+    {vs vs' : Subst S (Hole S α) α} :
+    ∀ {τ : S.Srt} {D : Term S (Hole S α) τ},
+      AllHoles (fun q => Conv E (vs q.1 q.2) (vs' q.1 q.2)) D →
+      Conv E (D.subst vs) (D.subst vs')
   | _, .var _, h => h
-  | _, .app f hf Ds, h => fun j => by
-    rw [dsubstH_app, dsubstH_app]
-    exact conv_congr fun i => eqv_dsubstH (h i) j
-
-/-- Instantiating the values at the holes commutes with reading the context. -/
-theorem isubst_dsubstH (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (vs : (q : Sigma (Hole S α)) → Val S α ι q.1) {τ : S.Srt} (D : Term S (Hole S α) τ) :
-    Val.isubst lv (dsubstH vs D) = dsubstH (fun q => Val.isubst lv (vs q)) D := by
-  funext i
-  rw [Val.isubst, dsubstH, dsubstH, Term.subst_subst]
-  rfl
+  | _, .app f hf Ds, h => by
+    rw [Term.subst_app, Term.subst_app]
+    exact conv_congr fun i => conv_subst_holes (h i)
 
 /-- **A public context over deducible values is deducible**, up to `=ᴱ`: the `xDed_inst` of
 `Extended.lean`, read at the holes. -/
-theorem xDed_inst_holes [Kinds S] {E : Rules S α} {F : Set (XFact S α ι)}
-    {σ : Subst S (Hole S α) α} {vs : (q : Sigma (Hole S α)) → Val S α ι q.1} :
+theorem xDed_inst_holes [Kinds S] {E : Rules S α} {F : Set (XFact S α)}
+    {σ vs : Subst S (Hole S α) α} :
     ∀ {τ : S.Srt} {D : Term S (Hole S α) τ}, PubTerm D →
-      AllHoles (fun q => ∃ u, XDed F (σ q.1 q.2) u ∧ Val.Eqv E u (vs q)) D →
-      ∃ u, XDed F (D.subst σ) u ∧ Val.Eqv E u (dsubstH vs D)
+      AllHoles (fun q => ∃ u, XDed F (σ q.1 q.2) u ∧ Conv E u (vs q.1 q.2)) D →
+      ∃ u, XDed F (D.subst σ) u ∧ Conv E u (D.subst vs)
   | _, .var _, _, h => h
   | _, .app f hf Ds, hD, h => by
-    have key : ∀ i, ∃ u, XDed F ((Ds i).subst σ) u ∧ Val.Eqv E u (dsubstH vs (Ds i)) := fun i =>
+    have key : ∀ i, ∃ u, XDed F ((Ds i).subst σ) u ∧ Conv E u ((Ds i).subst vs) := fun i =>
       xDed_inst_holes (fun g hg => hD g (Occurs.arg Ds i hg)) (h i)
-    refine ⟨fun j => .app f hf fun i => (key i).choose j, ?_,
-      fun j => conv_congr fun i => (key i).choose_spec.2 j⟩
-    rw [Term.subst_app]
-    exact .app hf (hD f (Occurs.head hf Ds)) _ _ fun i => (key i).choose_spec.1
+    refine ⟨.app f hf fun i => (key i).choose, ?_, ?_⟩
+    · rw [Term.subst_app]
+      exact .app hf (hD f (Occurs.head hf Ds)) _ _ fun i => (key i).choose_spec.1
+    · rw [Term.subst_app]
+      exact conv_congr fun i => (key i).choose_spec.2
 
 /-- **And exactly, when each hole's recipe derives that hole's own value**: `xDed_subst_of_pub`
 read at the holes rather than at the variables, which is the form a step's offered recipe takes
 when the reduct is a public context over the decomposition's holes. -/
-theorem xDed_subst_holes_of_pub [Kinds S] {F : Set (XFact S α ι)} {σ : Subst S (Hole S α) α}
-    {vs : (q : Sigma (Hole S α)) → Val S α ι q.1} :
+theorem xDed_subst_holes_of_pub [Kinds S] {F : Set (XFact S α)} {σ vs : Subst S (Hole S α) α} :
     ∀ {τ : S.Srt} {D : Term S (Hole S α) τ}, PubTerm D →
-      AllHoles (fun q => XDed F (σ q.1 q.2) (vs q)) D →
-      XDed F (D.subst σ) (dsubstH vs D)
+      AllHoles (fun q => XDed F (σ q.1 q.2) (vs q.1 q.2)) D →
+      XDed F (D.subst σ) (D.subst vs)
   | _, .var _, _, h => h
   | _, .app f hf Ds, hD, h => by
-    have hval : dsubstH vs (Term.app f hf Ds)
-        = fun j => Term.app f hf fun i => dsubstH vs (Ds i) j := rfl
-    rw [Term.subst_app, hval]
+    rw [Term.subst_app, Term.subst_app]
     exact .app hf (hD f (Occurs.head hf Ds)) _ _ fun i =>
       xDed_subst_holes_of_pub (fun g hg => hD g (Occurs.arg Ds i hg)) (h i)
 
-end DsubstH
+end SubstHoles
 
 /-! ## Extending the assignment at the variables some holes hold
 
@@ -181,24 +149,22 @@ holes holding the same variable are the same hole.
 
 section UpdHoles
 
-variable {ι : Type}
-
 /-- The assignment, changed at the variables the listed holes hold. -/
-noncomputable def updHoles (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (qs : List (Sigma (Hole S α))) (vs : (q : Sigma (Hole S α)) → Val S α ι q.1) :
-    ∀ τ : S.Srt, α τ → Val S α ι τ := fun τ y =>
+noncomputable def updHoles (lv : Subst S α α)
+    (qs : List (Sigma (Hole S α))) (vs : Subst S (Hole S α) α) :
+    Subst S α α := fun τ y =>
   haveI : Decidable ((⟨τ, Term.var y⟩ : Sigma (Hole S α)) ∈ qs) := Classical.propDecidable _
-  if (⟨τ, Term.var y⟩ : Sigma (Hole S α)) ∈ qs then vs ⟨τ, Term.var y⟩ else lv τ y
+  if (⟨τ, Term.var y⟩ : Sigma (Hole S α)) ∈ qs then vs τ (Term.var y) else lv τ y
 
-theorem updHoles_of_mem {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {qs : List (Sigma (Hole S α))}
-    {vs : (q : Sigma (Hole S α)) → Val S α ι q.1} {τ : S.Srt} {y : α τ}
+theorem updHoles_of_mem {lv : Subst S α α} {qs : List (Sigma (Hole S α))}
+    {vs : Subst S (Hole S α) α} {τ : S.Srt} {y : α τ}
     (h : (⟨τ, Term.var y⟩ : Sigma (Hole S α)) ∈ qs) :
-    updHoles lv qs vs τ y = vs ⟨τ, Term.var y⟩ := by
+    updHoles lv qs vs τ y = vs τ (Term.var y) := by
   classical
   simp [updHoles, h]
 
-theorem updHoles_of_not_mem {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {qs : List (Sigma (Hole S α))}
-    {vs : (q : Sigma (Hole S α)) → Val S α ι q.1} {τ : S.Srt} {y : α τ}
+theorem updHoles_of_not_mem {lv : Subst S α α} {qs : List (Sigma (Hole S α))}
+    {vs : Subst S (Hole S α) α} {τ : S.Srt} {y : α τ}
     (h : (⟨τ, Term.var y⟩ : Sigma (Hole S α)) ∉ qs) : updHoles lv qs vs τ y = lv τ y := by
   classical
   simp [updHoles, h]
@@ -213,8 +179,6 @@ holes are listed without repetition, so what the rules ask for is one variable p
 distinct and all outside a finite set. -/
 
 section FreshHoles
-
-variable {ι : Type}
 
 /-- **One fresh variable per hole**, pairwise distinct and outside a finite set. -/
 theorem exists_fresh_holes [∀ τ : S.Srt, Infinite (α τ)] :
@@ -404,78 +368,78 @@ each `lᵢ`, and one equation between the two recipes they build. `Context-1` ad
 
 section Block
 
-variable {ι : Type} (Ys : (q : Sigma (Hole S α)) → α q.1)
+variable (Ys : (q : Sigma (Hole S α)) → α q.1)
 
 /-- The constraints `Y₁ ▷? y₁, …, Y_p ▷? y_p`. -/
-def constraints : XSystem S α ι := d.ys.map fun q => XItem.ded (Ys q) (fun _ => q.2)
+def constraints : XSystem S α := d.ys.map fun q => XItem.ded (Ys q) q.2
 
 /-- The normalisation conditions `l₁, …, lₙ`. -/
-def norms : XSystem S α ι := d.ls.map fun q => XItem.norm (fun _ => q.2)
+def norms : XSystem S α := d.ls.map fun q => XItem.norm q.2
 
 /-- The variables `Z₁,…,Z_q` the equation binds. -/
 def binders : List (Sigma α) := d.zs.map fun q => ⟨q.1, Ys q⟩
 
 /-- The block `Context-2` inserts: the constraints, the normalisation conditions, and the equation
 between the recipe for `l` and the recipe for `r`. -/
-def block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) : XSystem S α ι :=
-  d.constraints (ι := ι) Ys ++ d.norms ++
+def block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) : XSystem S α :=
+  d.constraints Ys ++ d.norms ++
     [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)]
 
 /-- The block `Context-1` inserts: the same, plus the rule it derives. -/
-def block₁ (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) : XSystem S α ι :=
-  d.constraints (ι := ι) Ys ++ d.norms ++
-    [XItem.know (d.ctx.subst rcp') (fun _ => r),
+def block₁ (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) : XSystem S α :=
+  d.constraints Ys ++ d.norms ++
+    [XItem.know (d.ctx.subst rcp') r,
       XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]
 
-@[simp] theorem xPars_constraints : xPars (d.constraints (ι := ι) Ys) = ∅ :=
+@[simp] theorem xPars_constraints : xPars (d.constraints Ys) = ∅ :=
   xPars_eq_empty fun it hit => by
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
     rfl
 
-@[simp] theorem xPars_norms : xPars (d.norms (ι := ι)) = ∅ :=
+@[simp] theorem xPars_norms : xPars (d.norms) = ∅ :=
   xPars_eq_empty fun it hit => by
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
     rfl
 
-@[simp] theorem xFacts_constraints (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+@[simp] theorem xFacts_constraints (rc : Subst S α α) (lv : Subst S α α) :
     xFacts rc lv (d.constraints Ys) = ∅ :=
   xFacts_eq_empty rc lv fun it hit => by
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
     rfl
 
-@[simp] theorem xFacts_norms (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
-    xFacts rc lv (d.norms (ι := ι)) = ∅ :=
+@[simp] theorem xFacts_norms (rc : Subst S α α) (lv : Subst S α α) :
+    xFacts rc lv (d.norms) = ∅ :=
   xFacts_eq_empty rc lv fun it hit => by
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
     rfl
 
 @[simp] theorem xPars_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) :
-    xPars (d.block₂ (ι := ι) Ys rcp ctx') = ∅ := by
+    xPars (d.block₂ Ys rcp ctx') = ∅ := by
   rw [block₂, xPars_append, xPars_append, xPars_constraints, xPars_norms,
-    xPars_eq_empty (Γ := [XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)])
+    xPars_eq_empty (Γ := [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)])
       (by simp [XItem.par])]
   simp
 
 @[simp] theorem xFacts_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀)
-    (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    (rc : Subst S α α) (lv : Subst S α α) :
     xFacts rc lv (d.block₂ Ys rcp ctx') = ∅ := by
   rw [block₂, xFacts_append, xFacts_append, xFacts_constraints, xFacts_norms,
-    xFacts_eq_empty rc lv (Γ := [XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp)
+    xFacts_eq_empty rc lv (Γ := [XItem.eqn (d.binders Ys) (d.ctx.subst rcp)
       (ctx'.subst rcp)]) (by simp [XItem.fact])]
   simp
 
 @[simp] theorem xPars_block₁ (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) :
-    xPars (d.block₁ (ι := ι) Ys rcp rcp' r) = ∅ := by
+    xPars (d.block₁ Ys rcp rcp' r) = ∅ := by
   rw [block₁, xPars_append, xPars_append, xPars_constraints, xPars_norms,
-    xPars_eq_empty (Γ := [XItem.know (ι := ι) (d.ctx.subst rcp') (fun _ => r),
+    xPars_eq_empty (Γ := [XItem.know (d.ctx.subst rcp') r,
       XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) (by simp [XItem.par])]
   simp
 
 /-- The one fact the block of `Context-1` offers: the rule the step derives. -/
 theorem xFacts_block₁ (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    (lv : Subst S α α) :
     xFacts rc lv (d.block₁ Ys rcp rcp' r) ⊆
-      {(⟨τ₀, (d.ctx.subst rcp').subst rc, Val.isubst lv (fun _ => r)⟩ : XFact S α ι)} := by
+      {(⟨τ₀, (d.ctx.subst rcp').subst rc, r.subst lv⟩ : XFact S α)} := by
   intro F hF
   rw [block₁, xFacts_append, xFacts_append, xFacts_constraints, xFacts_norms] at hF
   simp only [Set.empty_union] at hF
@@ -490,7 +454,7 @@ theorem xFacts_block₁ (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀
 for them, the normalisation conditions record them, and the rule `Context-1` derives has a value
 whose variables the right-hand side keeps inside the `lᵢ`. -/
 theorem valVars_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) :
-    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx',
+    ∀ jt ∈ d.block₂ Ys rcp ctx',
       XItem.valVars jt ⊆ ⋃ q ∈ d.pars, ↑(q.2).varFinset := by
   intro jt hjt
   rw [block₂] at hjt
@@ -499,13 +463,11 @@ theorem valVars_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S �
     · rw [constraints] at hj
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
       intro p hp
-      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-      exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_right _ hq)) hj'
+      exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_right _ hq)) hp
     · rw [norms] at hj
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
       intro p hp
-      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-      exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_left _ hq)) hj'
+      exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_left _ hq)) hp
   · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
       simpa using hj
     simp [XItem.valVars]
@@ -513,7 +475,7 @@ theorem valVars_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S �
 /-- The same for `Context-1`'s block, whose extra item is the rule it derives. -/
 theorem valVars_block₁ (rcp rcp' : Subst S (Hole S α) α) {r : Term S α τ₀}
     (hrvars : ↑r.varFinset ⊆ d.lsVars) :
-    ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r,
+    ∀ jt ∈ d.block₁ Ys rcp rcp' r,
       XItem.valVars jt ⊆ ⋃ q ∈ d.pars, ↑(q.2).varFinset := by
   intro jt hjt
   rw [block₁] at hjt
@@ -523,8 +485,7 @@ theorem valVars_block₁ (rcp rcp' : Subst S (Hole S α) α) {r : Term S α τ�
     exact List.mem_append_left _ hj
   · rcases List.mem_cons.mp hj with rfl | hj
     · intro p hp
-      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-      obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp (hrvars hj')
+      obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp (hrvars hp)
       exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_left _ hq)) hpq
     · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
         simpa using hj
@@ -533,7 +494,7 @@ theorem valVars_block₁ (rcp rcp' : Subst S (Hole S α) α) {r : Term S α τ�
 /-- **And it introduces only the fresh variables the step invents**: the constraints introduce the
 `Yᵢ` and the equation binds the `Z_j`. -/
 theorem mem_intro_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀)
-    {p : Sigma α} (hp : p ∈ xIntro (d.block₂ (ι := ι) Ys rcp ctx')) :
+    {p : Sigma α} (hp : p ∈ xIntro (d.block₂ Ys rcp ctx')) :
     ∃ q ∈ d.ys ++ d.zs, p = (⟨q.1, Ys q⟩ : Sigma α) := by
   obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hp
   rw [block₂] at hjt
@@ -554,7 +515,7 @@ theorem mem_intro_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S
 
 /-- The same for `Context-1`'s block: the rule it derives introduces nothing. -/
 theorem mem_intro_block₁ (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀)
-    {p : Sigma α} (hp : p ∈ xIntro (d.block₁ (ι := ι) Ys rcp rcp' r)) :
+    {p : Sigma α} (hp : p ∈ xIntro (d.block₁ Ys rcp rcp' r)) :
     ∃ q ∈ d.ys ++ d.zs, p = (⟨q.1, Ys q⟩ : Sigma α) := by
   obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hp
   rw [block₁] at hjt
@@ -596,11 +557,11 @@ theorem varFinset_subset_lsVars {r : Term S α τ₀}
 
 /-- The `z_j` are variables of neither the `lᵢ` nor the `yᵢ`, so extending the assignment at them
 changes nothing the other holes compute. -/
-theorem dsubst_updHoles_of_mem {ι : Type} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {vs : (q : Sigma (Hole S α)) → Val S α ι q.1} {q : Sigma (Hole S α)}
+theorem subst_updHoles_of_mem {lv : Subst S α α}
+    {vs : Subst S (Hole S α) α} {q : Sigma (Hole S α)}
     (hq : q ∈ d.ls ++ d.ys) :
-    dsubst (updHoles lv d.zs vs) q.2 = dsubst lv q.2 := by
-  refine dsubst_congr fun υ y hy => ?_
+    (q.2).subst (updHoles lv d.zs vs) = (q.2).subst lv := by
+  refine subst_congr_of_vars fun υ y hy => ?_
   refine updHoles_of_not_mem fun hmem => ?_
   rcases List.mem_append.mp hq with hq' | hq'
   · exact (d.zsVar _ hmem).2 q hq' ⟨y, rfl, hy⟩
@@ -614,72 +575,69 @@ theorem dsubst_updHoles_of_mem {ι : Type} {lv : ∀ τ : S.Srt, α τ → Val S
 the decomposition's own instance, under the assignment extended at the `z_j`.** This is the thesis'
 `λ''`, and the computation both `Context` rules' equations rest on: `D[M₁,…,Mₙ,Y,Z]` evaluates to
 `D[l₁,…,lₙ,y,z]λ'' = lλ''`, and `D'[…]` likewise to `rλ''`. -/
-theorem eqv_dsubstH_inst {ι : Type} {E : Rules S α} {ctx₂ : Term S (Hole S α) τ₀}
+theorem conv_subst_holes_inst {E : Rules S α} {ctx₂ : Term S (Hole S α) τ₀}
     {t : Term S α τ₀} (hinst : ctx₂.subst (fun _ m => m) = t)
     (hvars : ∀ q : Sigma (Hole S α), HoleIn q ctx₂ → q ∈ d.pars)
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {vs : (q : Sigma (Hole S α)) → Val S α ι q.1}
-    (hagree : ∀ q ∈ d.ls ++ d.ys, Val.Eqv E (vs q) (dsubst lv q.2)) :
-    Val.Eqv E (dsubstH vs ctx₂) (dsubst (updHoles lv d.zs vs) t) := by
+    {lv : Subst S α α} {vs : Subst S (Hole S α) α}
+    (hagree : ∀ q ∈ d.ls ++ d.ys, Conv E (vs q.1 q.2) ((q.2).subst lv)) :
+    Conv E (ctx₂.subst vs) (t.subst (updHoles lv d.zs vs)) := by
   classical
-  have hpar : AllHoles (fun q => Val.Eqv E (vs q)
-      (dsubst (updHoles lv d.zs vs) q.2)) ctx₂ := by
+  have hpar : AllHoles (fun q => Conv E (vs q.1 q.2)
+      ((q.2).subst (updHoles lv d.zs vs))) ctx₂ := by
     refine allHoles_iff.mpr fun q hq => ?_
     rcases List.mem_append.mp (hvars q hq) with hq' | hq'
-    · rw [d.dsubst_updHoles_of_mem hq']
+    · rw [d.subst_updHoles_of_mem hq']
       exact hagree q hq'
     · obtain ⟨υ, m⟩ := q
       obtain ⟨y, hy⟩ := (d.zsVar _ hq').1
       cases m with
       | var y' =>
-        rw [dsubst_var, updHoles_of_mem hq']
-        exact Val.Eqv.refl _
+        rw [Term.subst_var, updHoles_of_mem hq']
+        exact .refl _
       | app f hf ts => exact absurd hy (by simp)
-  have h2 : dsubstH (fun q => dsubst (updHoles lv d.zs vs) q.2) ctx₂
-      = dsubst (updHoles lv d.zs vs) t := by
-    have h3 := dsubstH_subst (updHoles lv d.zs vs) (fun _ m => m) ctx₂
-    rw [hinst] at h3
-    exact h3
+  have h2 : ctx₂.subst (fun _ m => m.subst (updHoles lv d.zs vs))
+      = t.subst (updHoles lv d.zs vs) := by
+    rw [← Term.subst_subst, hinst]
   rw [← h2]
-  exact eqv_dsubstH hpar
+  exact conv_subst_holes hpar
 
 /-- **And if the rule's right-hand side has no variable outside the `lᵢ`, the extension does not
 change what it computes.** So the context over such values computes `rλ` itself — which is why the
 equation `Context-1` records holds for *every* instantiation of its bound variables. -/
-theorem eqv_dsubstH_ctx {E R : Rules S α} {r : Term S α τ₀} {ι : Type}
+theorem conv_subst_holes_ctx {E R : Rules S α} {r : Term S α τ₀}
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {vs : (q : Sigma (Hole S α)) → Val S α ι q.1}
-    (hagree : ∀ q ∈ d.ls ++ d.ys, Val.Eqv E (vs q) (dsubst lv q.2))
+    {lv : Subst S α α} {vs : Subst S (Hole S α) α}
+    (hagree : ∀ q ∈ d.ls ++ d.ys, Conv E (vs q.1 q.2) ((q.2).subst lv))
     (hrvars : ↑r.varFinset ⊆ d.lsVars) :
-    Val.Eqv E (dsubstH vs d.ctx) (dsubst lv r) := by
+    Conv E (d.ctx.subst vs) (r.subst lv) := by
   classical
-  have h1 : Val.Eqv E (dsubstH vs d.ctx) (dsubst (updHoles lv d.zs vs) l) :=
-    d.eqv_dsubstH_inst d.inst (fun q hq => d.mem_pars_of_holeIn hq) hagree
-  have h3 : Val.Eqv E (dsubst (updHoles lv d.zs vs) l) (dsubst (updHoles lv d.zs vs) r) :=
-    fun i => conv_of_step_sound hRE (Step.rule (fun τ y => updHoles lv d.zs vs τ y i) hR)
-  have h4 : dsubst (updHoles lv d.zs vs) r = dsubst lv r := by
-    refine dsubst_congr fun υ y hy => ?_
+  have h1 : Conv E (d.ctx.subst vs) (l.subst (updHoles lv d.zs vs)) :=
+    d.conv_subst_holes_inst d.inst (fun q hq => d.mem_pars_of_holeIn hq) hagree
+  have h3 : Conv E (l.subst (updHoles lv d.zs vs)) (r.subst (updHoles lv d.zs vs)) :=
+    conv_of_step_sound hRE (Step.rule (updHoles lv d.zs vs) hR)
+  have h4 : r.subst (updHoles lv d.zs vs) = r.subst lv := by
+    refine subst_congr_of_vars fun υ y hy => ?_
     refine updHoles_of_not_mem fun hmem => ?_
     obtain ⟨p, hp, hyp⟩ := Set.mem_iUnion₂.mp (hrvars (by simpa using hy))
     exact (d.zsVar _ hmem).2 p hp ⟨y, rfl, by simpa using hyp⟩
   rw [← h4]
-  exact h1.trans h3
+  exact Relation.EqvGen.trans _ _ _ h1 h3
 
 /-- **The rule `Context-1` derives is redundant modulo `E`.** -/
-theorem redundant {E R : Rules S α} {r : Term S α τ₀} {ι : Type}
+theorem redundant {E R : Rules S α} {r : Term S α τ₀}
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
-    {F : Set (XFact S α ι)} {rcp' : Subst S (Hole S α) α} {zc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hded : ∀ q ∈ d.ls ++ d.ys, ∃ u, XDed F (rcp' q.1 q.2) u ∧ Val.Eqv E u (dsubst lv q.2))
+    {F : Set (XFact S α)} {rcp' : Subst S (Hole S α) α} {zc : Subst S α α}
+    {lv : Subst S α α}
+    (hded : ∀ q ∈ d.ls ++ d.ys, ∃ u, XDed F (rcp' q.1 q.2) u ∧ Conv E u ((q.2).subst lv))
     (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
     (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
     (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
     (hrvars : ↑r.varFinset ⊆ d.lsVars) :
-    ∃ u, XDed F (d.ctx.subst rcp') u ∧ Val.Eqv E u (dsubst lv r) := by
+    ∃ u, XDed F (d.ctx.subst rcp') u ∧ Conv E u (r.subst lv) := by
   classical
   -- the value each hole's recipe computes: what the hole holds, `zc` applied
-  set vs : (q : Sigma (Hole S α)) → Val S α ι q.1 :=
-    fun q => dsubst lv ((q.2).subst zc) with hvs
-  have hpar : AllHoles (fun q => ∃ u, XDed F (rcp' q.1 q.2) u ∧ Val.Eqv E u (vs q)) d.ctx := by
+  set vs : Subst S (Hole S α) α := fun _ m => (m.subst zc).subst lv with hvs
+  have hpar : AllHoles (fun q => ∃ u, XDed F (rcp' q.1 q.2) u ∧ Conv E u (vs q.1 q.2)) d.ctx := by
     refine d.allHoles_of_pars fun q hq => ?_
     rcases List.mem_append.mp hq with hq' | hq'
     · obtain ⟨u, hu, heqv⟩ := hded q hq'
@@ -688,22 +646,21 @@ theorem redundant {E R : Rules S α} {r : Term S α τ₀} {ι : Type}
       rw [hzfix q hq']
       exact ⟨u, hu, heqv⟩
     · obtain ⟨hpub, hcl⟩ := hzpub q hq'
-      obtain ⟨u, hu, heqv⟩ := xDed_closed (E := E) (F := F) (vs := lv) hpub hcl
-      have hdcl : dsubst lv (rcp' q.1 q.2) = fun _ => rcp' q.1 q.2 :=
-        funext fun _ => subst_eq_self_of_varFinset_empty hcl _
+      obtain ⟨u, hu, heqv⟩ := xDed_closed (E := E) (F := F) hpub hcl
+      have hdcl : (rcp' q.1 q.2).subst lv = rcp' q.1 q.2 :=
+        subst_eq_self_of_varFinset_empty hcl lv
       rw [hvs]
       simp only []
       rw [hzc q hq', hdcl]
       exact ⟨u, hu, heqv⟩
   -- so the recipe computes the context over those values
   obtain ⟨u, hu, heqv⟩ := xDed_inst_holes (E := E) (σ := rcp') (vs := vs) d.pubCtx hpar
-  refine ⟨u, hu, heqv.trans ?_⟩
+  refine ⟨u, hu, Relation.EqvGen.trans _ _ _ heqv ?_⟩
   -- and the context over those values is `l{z ↦ c}λ`, which the rule makes `E`-equal to `rλ`
-  have hctx : dsubstH vs d.ctx = dsubst lv (l.subst zc) := by
-    rw [hvs]
-    have h1 : (fun q : Sigma (Hole S α) => dsubst lv ((q.2).subst zc))
-        = fun q : Sigma (Hole S α) => dsubst lv ((Subst.comp (fun _ m => m) zc) q.1 q.2) := rfl
-    rw [h1, dsubstH_subst, Term.subst_comp, d.inst]
+  have hctx : d.ctx.subst vs = (l.subst zc).subst lv := by
+    have h1 := subst_holes_comp lv (fun _ m => m) zc d.ctx
+    rw [d.inst] at h1
+    exact h1.symm
   rw [hctx]
   have hrfix : r.subst zc = r := by
     refine Term.subst_eq_self_of_eq_var fun p hp => ?_
@@ -712,7 +669,7 @@ theorem redundant {E R : Rules S α} {r : Term S α τ₀} {ι : Type}
       (by simpa using hqp)
   have hstep : Conv E (l.subst zc) (r.subst zc) := conv_of_step_sound hRE (Step.rule zc hR)
   rw [← hrfix]
-  exact fun i => conv_subst hstep _
+  exact conv_subst hstep lv
 
 /-! ## The trivial decomposition
 
@@ -1143,8 +1100,7 @@ rule the redex uses, `lem:decomp`'s decomposition of it, and, at each hole holdi
 
 section Redex
 
-variable [Kinds S] [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι} {R : Rules S α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {lv : Subst S α α}
 
 /-- **The data the two `Context` rules run on.** At a hole holding one of the `lᵢ` the matching
 public part is a bare variable of the context — a *parameter*, in the thesis' reading — so that
@@ -1152,8 +1108,8 @@ hole's term is matched by the value of the environment rule that variable stands
 holes it is a public context over those same variables, which is what the rules' `rcp'` and their
 closed terms at the `z_j` are built from. -/
 theorem exists_decomp_of_rules_redex {τ₀ : S.Srt} {f : S.Op} {hf : S.resSort f = τ₀}
-    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {vv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {V : Set (Sigma α)} (i₀ : ι) (hC : PubTerm (Term.app f hf Cs))
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {vv : Subst S α α}
+    {V : Set (Sigma α)} (hC : PubTerm (Term.app f hf Cs))
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ .var y)
     (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
@@ -1161,23 +1117,23 @@ theorem exists_decomp_of_rules_redex {τ₀ : S.Srt} {f : S.Op} {hf : S.resSort 
       ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
         l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ V) ∧
         ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
-    (hnorm : ∀ p ∈ (Term.app f hf Cs).varFinset, Normal R (Val.isubst lv (vv p.1 p.2) i₀))
-    (hargs : ∀ i, Normal R ((Cs i).subst fun υ y => Val.isubst lv (vv υ y) i₀))
-    (hred : ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀)) :
+    (hnorm : ∀ p ∈ (Term.app f hf Cs).varFinset, Normal R ((vv p.1 p.2).subst lv))
+    (hargs : ∀ i, Normal R ((Cs i).subst fun υ y => (vv υ y).subst lv))
+    (hred : ¬ Normal R ((Term.app f hf Cs).subst fun υ y => (vv υ y).subst lv)) :
     ∃ (l r : Term S α τ₀) (σ : Subst S α α) (d : Decomp l),
       (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
-      l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+      l.subst σ = (Term.app f hf Cs).subst (fun υ y => (vv υ y).subst lv) ∧
       (∀ p ∈ l.varFinset, p ∉ V) ∧ ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
       (∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
-        Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ) ∧
+        (vv q.1 w).subst lv = (q.2).subst σ) ∧
       ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
         ∃ c : Term S α q.1, PubTerm c ∧
           ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
           (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
-          c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ ∧
+          c.subst (fun υ y => (vv υ y).subst lv) = (q.2).subst σ ∧
           (q ∈ d.ls → ∃ w : α q.1, c = Term.var w) := by
   obtain ⟨l, r, σ, d, hR, heq, hproper, hlfresh, hrvars, hholes⟩ :=
-    exists_decomp_of_redex (R := R) (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hRvar hfresh
+    exists_decomp_of_redex (R := R) (ν := fun υ y => (vv υ y).subst lv) hC hRvar hfresh
       hnorm hargs hred
   refine ⟨l, r, σ, d, hR, hproper, heq, hlfresh, hrvars, fun q hq => ?_,
     fun q hq => by
@@ -1211,20 +1167,20 @@ the recipe there as one of the replaced context's own. -/
 
 section HoleData
 
-variable [Kinds S] [DecidableEq (Sigma α)] {ι : Type} {Γ Γ₁ : XSystem S α ι}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {σ : Subst S α α}
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ Γ₁ : XSystem S α}
+  {lv : Subst S α α} {σ : Subst S α α}
 
 /-- **The four hole functions, assembled**, with every premise the two `Context` rules read off
 them. -/
-theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
+theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     {P : (q : Sigma (Hole S α)) → Term S α q.1 → Prop}
-    (hls : ∀ q ∈ d.ls, ∃ (M : Term S α q.1) (t : Val S α ι q.1), XRule Γ M t ∧
-      XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧ Val.isubst lv t i₀ = (q.2).subst σ ∧
+    (hls : ∀ q ∈ d.ls, ∃ (M : Term S α q.1) (t : Term S α q.1), XRule Γ M t ∧
+      XRecipeOpen Γ₁ M ∧ ↑t.varFinset ⊆ xCovered Γ₁ ∧ t.subst lv = (q.2).subst σ ∧
       P q M)
     {V : Set (Sigma α)} (hV : V.Finite) :
     ∃ (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
-      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1),
+      (tv : Subst S (Hole S α) α) (Ys : (q : Sigma (Hole S α)) → α q.1),
       (∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2)) ∧
       (∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q)) ∧
       (∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2) ∧
@@ -1232,8 +1188,8 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
       (∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2) ∧
       (∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2) ∧
       (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)) ∧
-      (∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁) ∧
-      (∀ q ∈ d.ls, Val.isubst lv (tv q.1 q.2) i₀ = (q.2).subst σ) ∧
+      (∀ q ∈ d.ls, ↑(tv q.1 q.2).varFinset ⊆ xCovered Γ₁) ∧
+      (∀ q ∈ d.ls, (tv q.1 q.2).subst lv = (q.2).subst σ) ∧
       (∀ q ∈ d.ls, P q (rcp q.1 q.2)) ∧
       (∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ V) ∧
       ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
@@ -1252,15 +1208,15 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
   obtain ⟨Ys, hYnew, hYinj⟩ := exists_fresh_holes (d.ys ++ d.zs)
     (List.nodup_append.mpr ⟨hndys, hndzs, fun a ha b hb =>
       hdz a (List.mem_append_right _ ha) b hb⟩) hV
-  have htot : ∀ q : Sigma (Hole S α), ∃ (M : Term S α q.1) (t : Val S α ι q.1), q ∈ d.ls →
-      XRule Γ M t ∧ XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧
-        Val.isubst lv t i₀ = (q.2).subst σ ∧ P q M := by
+  have htot : ∀ q : Sigma (Hole S α), ∃ (M : Term S α q.1) (t : Term S α q.1), q ∈ d.ls →
+      XRule Γ M t ∧ XRecipeOpen Γ₁ M ∧ ↑t.varFinset ⊆ xCovered Γ₁ ∧
+        t.subst lv = (q.2).subst σ ∧ P q M := by
     intro q
     by_cases h : q ∈ d.ls
     · obtain ⟨M, t, hM⟩ := hls q h
       exact ⟨M, t, fun _ => hM⟩
     · exact ⟨Term.var (Classical.arbitrary (α q.1)),
-        fun _ => Term.var (Classical.arbitrary (α q.1)), fun hc => absurd hc h⟩
+        Term.var (Classical.arbitrary (α q.1)), fun hc => absurd hc h⟩
   choose Mf tf hMf using htot
   refine ⟨fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then Mf ⟨υ, m⟩
       else Term.var (Ys ⟨υ, m⟩),
@@ -1268,7 +1224,7 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
       else if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then Mf ⟨υ, m⟩ else Term.var (Ys ⟨υ, m⟩),
     fun υ y => if (⟨υ, Term.var y⟩ : Sigma (Hole S α)) ∈ d.zs then cstTerm S α υ
       else Term.var y,
-    fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then tf ⟨υ, m⟩ else fun _ => m, Ys,
+    fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then tf ⟨υ, m⟩ else m, Ys,
     fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_,
     fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, hYnew, hYinj⟩
   · simp only [Sigma.eta, hq, ite_true]

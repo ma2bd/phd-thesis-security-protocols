@@ -43,8 +43,8 @@ open Preliminaires Specification Specification.Handshake
 /-- info: (true, false, true, false) -/
 #guard_msgs in
 #eval
-  let Γ : Procedure.XSystem sig var Unit :=
-    [.pub (τ := ()) 0, .ded (τ := ()) 1 (fun _ => Term.var 0)]
+  let Γ : Procedure.XSystem sig var :=
+    [.pub (τ := ()) 0, .ded (τ := ()) 1 (Term.var 0)]
   (decide ((⟨(), 0⟩ : Sigma var) ∈ xParsFinset Γ),
    decide ((⟨(), 1⟩ : Sigma var) ∈ xParsFinset Γ),
    decide ((⟨(), 1⟩ : Sigma var) ∈ xDedFinset Γ),
@@ -55,13 +55,13 @@ open Preliminaires Specification Specification.Handshake
 /-- info: (true, true, true) -/
 #guard_msgs in
 #eval
-  let Γ : Procedure.XSystem sig var Unit :=
-    [.pub (τ := ()) 0, .know (Term.var (0 : var ())) (fun _ => Term.var 7),
-     .ded (τ := ()) 1 (fun _ => Term.var 2)]
-  let lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ := fun _ x _ => Term.var x
-  (decide (Procedure.xFrame Γ lv () 0 () = Term.var 7),
-   decide (Procedure.xEval Γ lv (Term.var (0 : var ())) () = Term.var 7),
-   decide (Procedure.xEval Γ lv (Term.var (1 : var ())) () = Term.var 1))
+  let Γ : Procedure.XSystem sig var :=
+    [.pub (τ := ()) 0, .know (Term.var (0 : var ())) (Term.var 7),
+     .ded (τ := ()) 1 (Term.var 2)]
+  let lv : Subst sig var var := fun _ x => Term.var x
+  (decide (Procedure.xFrame Γ lv () 0 = Term.var 7),
+   decide (Procedure.xEval Γ lv (Term.var (0 : var ())) = Term.var 7),
+   decide (Procedure.xEval Γ lv (Term.var (1 : var ())) = Term.var 1))
 
 -- **And one-sided matching computes**, which is what applying a rule asks: the pattern's variables
 -- get the bindings the term dictates, a repeated variable is checked rather than rebound, and a
@@ -133,8 +133,8 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 /-- info: (1, 0, 0, 3) -/
 #guard_msgs in
 #eval
-  let t : Val sig var Unit () := fun _ => nmT 1
-  let t' : Val sig var Unit () := fun _ => nmT 2
+  let t : Term sig var () := nmT 1
+  let t' : Term sig var () := nmT 2
   ((stepCoalesce [Procedure.XItem.ded (0 : var ()) t, Procedure.XItem.ded (1 : var ()) t]).length,
    (stepCoalesce [Procedure.XItem.ded (0 : var ()) t, Procedure.XItem.ded (1 : var ()) t']).length,
    (stepCoalesce [Procedure.XItem.ded (0 : var ()) t, Procedure.XItem.ded (0 : var ()) t]).length,
@@ -149,9 +149,9 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 #eval
   let x : Term sig var () := .var 0
   let y : Term sig var () := .var 1
-  let u : Val sig var Unit () := fun _ => encT x (nmT 1)
-  let v : Val sig var Unit () := fun _ => encT (nmT 2) y
-  let w : Val sig var Unit () := fun _ => decT (nmT 2) y
+  let u : Term sig var () := encT x (nmT 1)
+  let v : Term sig var () := encT (nmT 2) y
+  let w : Term sig var () := decT (nmT 2) y
   ((stepConstrain [Procedure.XItem.eq u v]).length,
    ((stepConstrain [Procedure.XItem.eq u v]).head?.map List.length).getD 0,
    (stepConstrain [Procedure.XItem.eq u w]).length)
@@ -162,8 +162,8 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 /-- info: (1, 3, 0) -/
 #guard_msgs in
 #eval
-  let t : Val sig var Unit () := fun _ => encT (nmT 1) (nmT 2)
-  let n : Val sig var Unit () := fun _ => nmT 1
+  let t : Term sig var () := encT (nmT 1) (nmT 2)
+  let n : Term sig var () := nmT 1
   ((stepImitate [Procedure.XItem.ded (0 : var ()) t]).length,
    ((stepImitate [Procedure.XItem.ded (0 : var ()) t]).head?.map List.length).getD 0,
    (stepImitate [Procedure.XItem.ded (0 : var ()) n]).length)
@@ -176,12 +176,12 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 #guard_msgs in
 #eval
   let w : var () := 2
-  let tG : Val sig var Unit () := fun _ => encT (nmT 2) (nmT 3)
-  let tX : Val sig var Unit () := fun _ => encT (nmT 2) (Term.var 1)
-  let Γ : Procedure.XSystem sig var Unit :=
+  let tG : Term sig var () := encT (nmT 2) (nmT 3)
+  let tX : Term sig var () := encT (nmT 2) (Term.var 1)
+  let Γ : Procedure.XSystem sig var :=
     [.pub w, .know (Term.var w) tG, Procedure.XItem.ded (0 : var ()) tX]
-  let nm : Val sig var Unit () := fun _ => nmT 1
-  let pub : Val sig var Unit () := fun _ => encT (nmT 1) (nmT 2)
+  let nm : Term sig var () := nmT 1
+  let pub : Term sig var () := encT (nmT 1) (nmT 2)
   ((stepProject Γ).length,
    ((stepProject Γ).head?.map List.length).getD 0,
    stepFail [Procedure.XItem.ded (0 : var ()) nm],
@@ -195,9 +195,9 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 #guard_msgs in
 #eval
   let w : var () := 2
-  let Γ : Procedure.XSystem sig var Unit :=
-    [.pub w, .know (Term.var w) (fun _ => nmT 1),
-      .know (fT (Term.var w)) (fun _ => fT (nmT 1))]
+  let Γ : Procedure.XSystem sig var :=
+    [.pub w, .know (Term.var w) (nmT 1),
+      .know (fT (Term.var w)) (fT (nmT 1))]
   ((stepDiscard Γ).length, ((stepDiscard Γ).head?.map List.length).getD 0)
 
 -- **And the seventh rule's**, the simplest: one new constraint, one equation and one normality
@@ -206,7 +206,7 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 #guard_msgs in
 #eval
   let w : var () := 2
-  let Γ : Procedure.XSystem sig var Unit := [.pub w, .know (Term.var w) (fun _ => nmT 1)]
+  let Γ : Procedure.XSystem sig var := [.pub w, .know (Term.var w) (nmT 1)]
   ((stepRelate Γ).length, ((stepRelate Γ).head?.map List.length).getD 0)
 
 -- **And the syntactic replacement computes**: `enc(a,b)` inside `f(enc(a,b))` becomes `c`, and a
@@ -225,8 +225,8 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
 /-- info: (1, 5) -/
 #guard_msgs in
 #eval
-  let t : Val sig var Unit () := fun _ => decT (encT (nmT 1) (nmT 2)) (nmT 2)
-  let Γ : Procedure.XSystem sig var Unit := [.know (Term.var (2 : var ())) t]
+  let t : Term sig var () := decT (encT (nmT 1) (nmT 2)) (nmT 2)
+  let Γ : Procedure.XSystem sig var := [.know (Term.var (2 : var ())) t]
   ((stepNarrow [eqn₁] Γ).length,
    ((stepNarrow [eqn₁] Γ).head?.map List.length).getD 0)
 
@@ -244,11 +244,11 @@ oracle of layer 1.
 #eval
   let x : Term sig var () := .var 0
   let y : Term sig var () := .var 1
-  let u : Val sig var Unit () := fun _ => encT x (nmT 1)
-  let v : Val sig var Unit () := fun _ => encT (nmT 2) y
-  let w : Val sig var Unit () := fun _ => decT (nmT 2) y
+  let u : Term sig var () := encT x (nmT 1)
+  let v : Term sig var () := encT (nmT 2) y
+  let w : Term sig var () := decT (nmT 2) y
   let hE : SubtermProperty (RuleList.toRules ([] : RuleList sig var)) := subtermProperty_of_test rfl
-  (search 3 1 [] [] hE ([] : Procedure.XSystem sig var Unit),
+  (search 3 1 [] [] hE ([] : Procedure.XSystem sig var),
    search 3 1 [] [] hE [Procedure.XItem.eq u v],
    search 3 1 [] [] hE [Procedure.XItem.eq u w])
 
@@ -280,16 +280,16 @@ oracle of layer 1.
 /-- info: (true, true, false, false, true) -/
 #guard_msgs in
 #eval
-  let Γ : Procedure.XSystem sig var Unit :=
-    [.pub (τ := ()) 0, .ded (τ := ()) 1 (fun _ => Term.var 0)]
-  let Γ' : Procedure.XSystem sig var Unit :=
-    [.pub (τ := ()) 5, .ded (τ := ()) 7 (fun _ => Term.var 5),
-     .norm (τ := ()) (fun _ => Term.var 5)]
-  let Δ : Procedure.XSystem sig var Unit :=
-    [.pub (τ := ()) 5, .ded (τ := ()) 7 (fun _ => Term.var 7)]
-  let Γr : Procedure.XSystem sig var Unit := Γ ++ [.solFo (τ := ()) 3 (fun _ => Term.var 0)]
+  let Γ : Procedure.XSystem sig var :=
+    [.pub (τ := ()) 0, .ded (τ := ()) 1 (Term.var 0)]
+  let Γ' : Procedure.XSystem sig var :=
+    [.pub (τ := ()) 5, .ded (τ := ()) 7 (Term.var 5),
+     .norm (τ := ()) (Term.var 5)]
+  let Δ : Procedure.XSystem sig var :=
+    [.pub (τ := ()) 5, .ded (τ := ()) 7 (Term.var 7)]
+  let Γr : Procedure.XSystem sig var := Γ ++ [.solFo (τ := ()) 3 (Term.var 0)]
   (subsumesTest Γ Γ, subsumesTest Γ Γ', subsumesTest Γ Δ, subsumesTest Γr Γ',
-   subsumesTest Γr (Γ' ++ [.solFo (τ := ()) 9 (fun _ => Term.var 5)]))
+   subsumesTest Γr (Γ' ++ [.solFo (τ := ()) 9 (Term.var 5)]))
 
 -- **And the supply above a reserved block computes**: one above the largest of the set it is
 -- asked to avoid and of the block, whichever is larger.

@@ -21,19 +21,19 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## The record substitution of a system -/
 
-theorem XItem.bound_of_par {it : XItem S α ι} {p : Sigma α} (h : XItem.par it = some p) :
+theorem XItem.bound_of_par {it : XItem S α} {p : Sigma α} (h : XItem.par it = some p) :
     XItem.bound it = some p := by
   cases it <;> simp_all [XItem.par, XItem.bound]
 
-theorem XItem.bound_of_dedVar {it : XItem S α ι} {p : Sigma α} (h : XItem.dedVar it = some p) :
+theorem XItem.bound_of_dedVar {it : XItem S α} {p : Sigma α} (h : XItem.dedVar it = some p) :
     XItem.bound it = some p := by
   cases it <;> simp_all [XItem.dedVar, XItem.bound]
 
-theorem XItem.bound_of_solvedSo {it : XItem S α ι} {p : Sigma α}
+theorem XItem.bound_of_solvedSo {it : XItem S α} {p : Sigma α}
     (h : XItem.solvedSo it = some p) : XItem.bound it = some p := by
   cases it <;> simp_all [XItem.solvedSo, XItem.bound]
 
@@ -44,27 +44,27 @@ variable [DecidableEq (Sigma α)]
 /-- **`σ` as a substitution**: the canonical assignment started from the identity, so that a
 variable `σ` resolves is sent to its record (the records of the variables that record mentions
 substituted in turn) and every other variable to itself. -/
-def recSubst (Λ : XSystem S α ι) : Subst S α α :=
-  (canonFrom (fun _ x => Term.var x) (dsubstVars S α ι) Λ).1
+def recSubst (Λ : XSystem S α) : Subst S α α :=
+  (canonFrom (fun _ x => Term.var x) (fun _ x => Term.var x) Λ).1
 
-theorem recSubst_of_not_mem {Λ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+theorem recSubst_of_not_mem {Λ : XSystem S α} {τ : S.Srt} {X : α τ}
     (h : (⟨τ, X⟩ : Sigma α) ∉ xSolvedSo Λ) : recSubst Λ τ X = Term.var X :=
   canonFrom_rc_of_not_mem h
 
 /-- **An assignment absorbing the records reads through `σ`**: `σλ = λ`, `def:solutions_sce`(v). -/
 theorem recSubst_absorb [Kinds S] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Λ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Λ)
+    {lv : Subst S α α} {Λ : XSystem S α} (hsat : XSatBy E R weak rc lv Λ)
     (τ : S.Srt) (X : α τ) : (recSubst Λ τ X).subst rc = rc τ X := by
   have h := subst_replaceConsts_canonFrom (ρ₂ := fun _ => none) (rc₀ := fun _ x => Term.var x)
-    (lv₀ := dsubstVars S α ι) (rc := rc) (V := Set.univ) Λ
+    (lv₀ := fun _ x => Term.var x) (rc := rc) (V := Set.univ) Λ
     (fun υ Z _ => by rw [replaceConsts_none, Term.subst_var])
     (fun υ Z M hmem _ => ⟨eq_subst_of_solSo_mem hsat hmem,
       fun ⟨_, hf, _⟩ => by simp [Replaced] at hf, Set.subset_univ _⟩) τ X (Set.mem_univ _)
   rwa [replaceConsts_none] at h
 
 theorem substSo_recSubst [Kinds S] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Λ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Λ)
-    (e : XItem S α ι) :
+    {lv : Subst S α α} {Λ : XSystem S α} (hsat : XSatBy E R weak rc lv Λ)
+    (e : XItem S α) :
     XItem.substSo rc (XItem.substSo (recSubst Λ) e) = XItem.substSo rc e := by
   have key : ∀ {τ : S.Srt} (M : Term S α τ), (M.subst (recSubst Λ)).subst rc = M.subst rc :=
     fun M => by
@@ -73,15 +73,15 @@ theorem substSo_recSubst [Kinds S] {E R : Rules S α} {weak : Bool} {rc : Subst 
   cases e <;> simp only [XItem.substSo, key]
 
 theorem xSubstSo_recSubst [Kinds S] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Λ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Λ)
-    (Q : XSystem S α ι) : xSubstSo rc (xSubstSo (recSubst Λ) Q) = xSubstSo rc Q := by
+    {lv : Subst S α α} {Λ : XSystem S α} (hsat : XSatBy E R weak rc lv Λ)
+    (Q : XSystem S α) : xSubstSo rc (xSubstSo (recSubst Λ) Q) = xSubstSo rc Q := by
   rw [xSubstSo, xSubstSo, xSubstSo, List.map_map]
   exact List.map_congr_left fun e _ => substSo_recSubst hsat e
 
 /-- **`σ`'s images are public recipes over the parameters and the constrained variables**, at every
 variable the system binds on the second-order side — by well-formedness, each record's recipe being
 legal at its own position. -/
-theorem recSubst_recipeIn [Kinds S] {Λ : XSystem S α ι} (hwf : XSysWF Λ) :
+theorem recSubst_recipeIn [Kinds S] {Λ : XSystem S α} (hwf : XSysWF Λ) :
     ∀ (τ : S.Srt) (X : α τ), (⟨τ, X⟩ : Sigma α) ∈ xPars Λ ∪ xDed Λ ∪ xSolvedSo Λ →
       RecipeIn (xPars Λ ∪ xDed Λ) (recSubst Λ τ X) := by
   induction hwf with
@@ -165,12 +165,12 @@ end RecSubst
 
 section EqnsSel
 
-theorem xPars_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xPars Q = ∅ :=
+theorem xPars_eqns {Q : XSystem S α} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xPars Q = ∅ :=
   xPars_eq_empty fun e he => by
     obtain ⟨Zs, τ, A, B, rfl⟩ := (hQ e he).exists
     rfl
 
-theorem xDed_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xDed Q = ∅ := by
+theorem xDed_eqns {Q : XSystem S α} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xDed Q = ∅ := by
   ext p
   simp only [xDed, Set.mem_ofPred_eq, List.mem_map, Set.mem_empty_iff_false, iff_false, not_exists,
     not_and]
@@ -178,7 +178,7 @@ theorem xDed_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xDed
   obtain ⟨Zs, τ, A, B, rfl⟩ := (hQ e he).exists
   exact fun h => by cases h
 
-theorem xSolvedSo_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xSolvedSo Q = ∅ := by
+theorem xSolvedSo_eqns {Q : XSystem S α} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xSolvedSo Q = ∅ := by
   ext p
   simp only [xSolvedSo, Set.mem_ofPred_eq, List.mem_map, Set.mem_empty_iff_false, iff_false,
     not_exists, not_and]
@@ -188,7 +188,7 @@ theorem xSolvedSo_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) :
 
 variable [DecidableEq (Sigma α)]
 
-theorem xValVars_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xValVars Q = ∅ := by
+theorem xValVars_eqns {Q : XSystem S α} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : xValVars Q = ∅ := by
   ext p
   simp only [xValVars, Set.mem_iUnion, exists_prop, Set.mem_empty_iff_false, iff_false, not_exists,
     not_and]
@@ -197,7 +197,7 @@ theorem xValVars_eqns {Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) : 
   simp [XItem.valVars]
 
 /-- **The variables the assignment is read at are variables of the system.** -/
-theorem xRcDom_subset_xVars (Λ : XSystem S α ι) : XRcDom Λ ⊆ xVars Λ := by
+theorem xRcDom_subset_xVars (Λ : XSystem S α) : XRcDom Λ ⊆ xVars Λ := by
   rintro p (((h | h) | h) | ⟨it, hit, h⟩)
   · exact Or.inr (xBound_subset_xIntro Λ (xPars_subset_xBound Λ h))
   · exact Or.inr (xBound_subset_xIntro Λ (xDed_subset_xBound Λ h))
@@ -206,7 +206,7 @@ theorem xRcDom_subset_xVars (Λ : XSystem S α ι) : XRcDom Λ ⊆ xVars Λ := b
     exact ⟨it, hit, by cases it <;> simp_all [XItem.solvedSo, XItem.bound]⟩
   · exact mem_xVars_of_mem_recipeVars hit h
 
-theorem xPreResolved_append_eqns {Λ Q : XSystem S α ι} (hpre : XPreResolved Λ)
+theorem xPreResolved_append_eqns {Λ Q : XSystem S α} (hpre : XPreResolved Λ)
     (hQ : ∀ e ∈ Q, XItem.IsEqn e) : XPreResolved (Λ ++ Q) := by
   rw [xPreResolved_iff_pairwise] at hpre ⊢
   have hcov : ∀ e ∈ Q, XItem.covered e = ∅ := fun e he => by
@@ -222,7 +222,7 @@ theorem xPreResolved_append_eqns {Λ Q : XSystem S α ι} (hpre : XPreResolved �
   · rw [hcov b hb]; exact Set.disjoint_empty _
 
 /-- **The second-order variables of the leaf are those of the leaf with equations appended.** -/
-theorem xSoVars_subset_append_eqns {Λ Q : XSystem S α ι} (hQ : ∀ e ∈ Q, XItem.IsEqn e) :
+theorem xSoVars_subset_append_eqns {Λ Q : XSystem S α} (hQ : ∀ e ∈ Q, XItem.IsEqn e) :
     xSoVars Λ ⊆ xSoVars (Λ ++ Q) := by
   rintro p ⟨hp, hv⟩
   refine ⟨?_, fun hc => hv ?_⟩
@@ -233,27 +233,27 @@ theorem xSoVars_subset_append_eqns {Λ Q : XSystem S α ι} (hQ : ∀ e ∈ Q, X
   · rw [xValVars_append, xValVars_eqns hQ, Set.union_empty] at hc
     exact hc
 
-theorem xResolved_append_eqns {Λ Q : XSystem S α ι} (hres : XResolved E R Λ)
+theorem xResolved_append_eqns {Λ Q : XSystem S α} (hres : XResolved E R Λ)
     (hQ : ∀ e ∈ Q, XItem.IsEqn e) : XResolved E R (Λ ++ Q) := by
   have hmem : ∀ it ∈ Λ ++ Q, ¬ XItem.IsEqn it → it ∈ Λ := fun it hit hn =>
     (List.mem_append.mp hit).resolve_right fun h => hn (hQ it h)
   refine ⟨xPreResolved_append_eqns hres.pre hQ, fun it hit hiseq => ?_, fun {τ u v} hmem' => ?_,
-    fun {τ t} hmem' i => ?_⟩
+    fun {τ t} hmem' => ?_⟩
   · refine hres.noEq it (hmem it hit fun heqn => ?_) hiseq
     obtain ⟨Zs, τ, A, B, rfl⟩ := heqn.exists
     exact hiseq
   · exact hres.neq (hmem _ hmem' fun h => by cases h)
-  · exact hres.norm (hmem _ hmem' fun h => by cases h) i
+  · exact hres.norm (hmem _ hmem' fun h => by cases h)
 
 end EqnsSel
 
 section Eqns
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {lv : Subst S α α}
 
-theorem xRunsFrom_eqns {Γ pre : XSystem S α ι} :
-    ∀ Q : XSystem S α ι, (∀ e ∈ Q, XItem.IsEqn e) → XRunsFrom E R weak rc lv Γ pre Q
+theorem xRunsFrom_eqns {Γ pre : XSystem S α} :
+    ∀ Q : XSystem S α, (∀ e ∈ Q, XItem.IsEqn e) → XRunsFrom E R weak rc lv Γ pre Q
   | [], _ => by simp
   | e :: Q, h => by
     rw [XRunsFrom_cons]
@@ -262,14 +262,14 @@ theorem xRunsFrom_eqns {Γ pre : XSystem S α ι} :
     trivial
 
 /-- **Equations cost a solution nothing.** -/
-theorem xSatBy_append_eqns {Λ Q : XSystem S α ι} (hsat : XSatBy E R weak rc lv Λ)
+theorem xSatBy_append_eqns {Λ Q : XSystem S α} (hsat : XSatBy E R weak rc lv Λ)
     (hQ : ∀ e ∈ Q, XItem.IsEqn e) : XSatBy E R weak rc lv (Λ ++ Q) :=
   XSatBy.append_tail (xRunsFrom_eqns Q hQ) hsat
 
 /-- **Equations whose binders are new and whose recipes are legal at the end keep a system well
 formed**, each equation's binders disjoint from the ones before it. -/
-theorem xSysWF_append_eqns {Λ : XSystem S α ι} (hwf : XSysWF Λ) :
-    ∀ Q : XSystem S α ι,
+theorem xSysWF_append_eqns {Λ : XSystem S α} (hwf : XSysWF Λ) :
+    ∀ Q : XSystem S α,
       (∀ e ∈ Q, ∃ (Zs : List (Sigma α)) (τ : S.Srt) (M N : Term S α τ), e = XItem.eqn Zs M N ∧
         RecipeIn (xPars Λ ∪ xDed Λ ∪ {p | p ∈ Zs}) M ∧
         RecipeIn (xPars Λ ∪ xDed Λ ∪ {p | p ∈ Zs}) N ∧ ∀ z ∈ Zs, z ∉ xIntro Λ) →
@@ -327,13 +327,13 @@ theorem rcOn_of_not_mem {D : Set (Sigma α)} {rc : Subst S α α} {p : Sigma α}
     rcOn D rc p.1 p.2 = Term.var p.2 := by
   simp only [rcOn, hp, ↓reduceIte]
 
-variable [DecidableEq (Sigma α)] {rc : Subst S α α} {Λ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {rc : Subst S α α} {Λ : XSystem S α}
 
 theorem rcOk_rcOn (hrc : RcOk rc Λ) : RcOk (rcOn (XRcDom Λ) rc) Λ := fun p hp => by
   rw [rcOn_of_mem (mem_xRcDom_of_mem_xPars hp)]
   exact hrc p hp
 
-variable [Kinds S] {E R : Rules S α} {weak : Bool} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [Kinds S] {E R : Rules S α} {weak : Bool} {lv : Subst S α α}
 
 /-- **The recipes a satisfied well-formed system reads mention its parameters, or the variable
 itself when that is a parameter or a binder**: a constraint's by `def:solutions_sce`'s legality, a
@@ -341,7 +341,7 @@ record's by the absorption of the record, a parameter's and a binder's being the
 theorem varFinset_rc_subset_of_satBy (hwf : XSysWF Λ) (hrc : RcOk rc Λ)
     (hsat : XSatBy E R weak rc lv Λ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs) :
+      (XItem.eqn Zs A B : XItem S α) ∈ Λ → SoAvoids rc Zs) :
     ∀ p ∈ XRcDom Λ, ∀ q ∈ (rc p.1 p.2).varFinset, q ∈ xPars Λ ∨ q = p := by
   -- the recipe at a constraint is legal at the constraint's position
   have hded : ∀ p ∈ xDed Λ, ∀ q ∈ (rc p.1 p.2).varFinset, q ∈ xPars Λ := by
@@ -418,7 +418,7 @@ theorem xSatBy_rcOn (hsat : XSatBy E R weak rc lv Λ) : XSatBy E R weak (rcOn (X
 itself** — and so avoids every binder list of variables the system does not mention. -/
 theorem varFinset_rcOn_subset (hwf : XSysWF Λ) (hrc : RcOk rc Λ) (hsat : XSatBy E R weak rc lv Λ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs) (p : Sigma α) :
+      (XItem.eqn Zs A B : XItem S α) ∈ Λ → SoAvoids rc Zs) (p : Sigma α) :
     ∀ q ∈ (rcOn (XRcDom Λ) rc p.1 p.2).varFinset, q ∈ xPars Λ ∨ q = p := by
   intro q hq
   by_cases hp : p ∈ XRcDom Λ
@@ -430,7 +430,7 @@ theorem varFinset_rcOn_subset (hwf : XSysWF Λ) (hrc : RcOk rc Λ) (hsat : XSatB
 theorem soAvoids_rcOn_of_fresh (hwf : XSysWF Λ) (hrc : RcOk rc Λ)
     (hsat : XSatBy E R weak rc lv Λ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Λ → SoAvoids rc Zs)
     {Zs : List (Sigma α)} (hZs : ∀ z ∈ Zs, z ∉ xVars Λ) : SoAvoids (rcOn (XRcDom Λ) rc) Zs := by
   have hdom : ∀ z ∈ Zs, z ∉ XRcDom Λ := fun z hz hc => hZs z hz (by
     rcases hc with ((h | h) | h) | ⟨it, hit, h⟩
@@ -447,9 +447,9 @@ theorem soAvoids_rcOn_of_fresh (hwf : XSysWF Λ) (hrc : RcOk rc Λ)
 
 theorem soAvoids_rcOn (hwf : XSysWF Λ) (hrc : RcOk rc Λ) (hsat : XSatBy E R weak rc lv Λ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Λ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Λ → SoAvoids rc Zs)
     {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
-    (hit : (XItem.eqn Zs A B : XItem S α ι) ∈ Λ) : SoAvoids (rcOn (XRcDom Λ) rc) Zs := by
+    (hit : (XItem.eqn Zs A B : XItem S α) ∈ Λ) : SoAvoids (rcOn (XRcDom Λ) rc) Zs := by
   refine ⟨fun z hz => ?_, fun υ' y hy q hq hqZ => ?_⟩
   · by_cases hz' : z ∈ XRcDom Λ
     · rw [rcOn_of_mem hz']; exact (havoid Zs υ A B hit).1 z hz
@@ -467,7 +467,7 @@ section Transfer
 variable [DecidableEq (Sigma α)]
 
 /-- **α-variance is transitive**, the two renamings composing and each fixing the free variables. -/
-theorem AlphaEqn.trans {e e' e'' : XItem S α ι} (h : AlphaEqn e e') (h' : AlphaEqn e' e'') :
+theorem AlphaEqn.trans {e e' e'' : XItem S α} (h : AlphaEqn e e') (h' : AlphaEqn e' e'') :
     AlphaEqn e e'' := by
   obtain ⟨Zs, τ, M, N, ζ, ζ', rfl, hinv, hfix, rfl⟩ := h
   obtain ⟨Zs₂, τ₂, M₂, N₂, η, η', heq, hinv₂, hfix₂, rfl⟩ := h'
@@ -499,15 +499,15 @@ appended**, the records substituted into them: the assignment trimmed to what th
 avoids the variants' fresh binders outright, the link moves from the carried variants to the tool's
 (`xEqv_alpha_lists`) and does not see the records (`xSubstSo_recSubst`), and the appended
 equations cost the solution nothing. -/
-theorem CarryAt.toLeaf {Λ P : XSystem S α ι} (h : CarryAt E R V θ Λ P) (hwf : XSysWF Λ)
-    (hV : V ⊆ XRcDom Λ) (hP : ∀ e ∈ P, PendOk Λ e) {Q' : XSystem S α ι}
+theorem CarryAt.toLeaf {Λ P : XSystem S α} (h : CarryAt E R V θ Λ P) (hwf : XSysWF Λ)
+    (hV : V ⊆ XRcDom Λ) (hP : ∀ e ∈ P, PendOk Λ e) {Q' : XSystem S α}
     (hQ' : List.Forall₂ AlphaEqn P Q')
     (hbind : ∀ e ∈ Q', ∀ Zs : List (Sigma α), e.binderList = some Zs → ∀ z ∈ Zs, z ∉ xVars Λ) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (rc : Subst S α α) (lv : Subst S α α),
       XSatBy E R false rc lv (Λ ++ xSubstSo (recSubst Λ) Q') ∧
       RcOk rc (Λ ++ xSubstSo (recSubst Λ) Q') ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Λ ++ xSubstSo (recSubst Λ) Q' → SoAvoids rc Zs) ∧
+        (XItem.eqn Zs A B : XItem S α) ∈ Λ ++ xSubstSo (recSubst Λ) Q' → SoAvoids rc Zs) ∧
       XLinked V θ rc (Λ ++ xSubstSo (recSubst Λ) Q') ∧
       ∀ p : Sigma α, ∀ q ∈ (rc p.1 p.2).varFinset, q ∈ xPars Λ ∨ q = p := by
   obtain ⟨rc, lv, P', hsat, hrcOk, havoid, halpha, havoidP, hlink⟩ := h

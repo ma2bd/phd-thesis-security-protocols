@@ -30,36 +30,36 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## A symbol of a value -/
 
 /-- **A symbol occurring in one of an item's values**, the recipes left unread — the symbol
 counterpart of `XItem.valVars`. -/
-def XItem.ValOccursOp (f : S.Op) : XItem S α ι → Prop
+def XItem.ValOccursOp (f : S.Op) : XItem S α → Prop
   | .pub _ => False
-  | .ded _ t => ∃ i, Occurs f (t i)
-  | .eq u v => (∃ i, Occurs f (u i)) ∨ ∃ i, Occurs f (v i)
-  | .neq u v => (∃ i, Occurs f (u i)) ∨ ∃ i, Occurs f (v i)
-  | .know _ t => ∃ i, Occurs f (t i)
+  | .ded _ t => Occurs f t
+  | .eq u v => Occurs f u ∨ Occurs f v
+  | .neq u v => Occurs f u ∨ Occurs f v
+  | .know _ t => Occurs f t
   | .eqn _ _ _ => False
-  | .norm t => ∃ i, Occurs f (t i)
-  | .solFo _ t => ∃ i, Occurs f (t i)
+  | .norm t => Occurs f t
+  | .solFo _ t => Occurs f t
   | .solSo _ _ => False
 
 /-- And in one of a system's. -/
-def xValOccursOp (f : S.Op) (Γ : XSystem S α ι) : Prop := ∃ it ∈ Γ, XItem.ValOccursOp f it
+def xValOccursOp (f : S.Op) (Γ : XSystem S α) : Prop := ∃ it ∈ Γ, XItem.ValOccursOp f it
 
 section Readings
 
 variable {f : S.Op} {μ : Subst S α α}
 
-theorem xValOccursOp.mono {Γ Δ : XSystem S α ι} (h : xValOccursOp f Γ)
+theorem xValOccursOp.mono {Γ Δ : XSystem S α} (h : xValOccursOp f Γ)
     (hsub : ∀ it ∈ Γ, it ∈ Δ) : xValOccursOp f Δ := by
   obtain ⟨it, hit, hf⟩ := h
   exact ⟨it, hsub it hit, hf⟩
 
-theorem xValOccursOp_append {Γ Δ : XSystem S α ι} :
+theorem xValOccursOp_append {Γ Δ : XSystem S α} :
     xValOccursOp f (Γ ++ Δ) ↔ xValOccursOp f Γ ∨ xValOccursOp f Δ := by
   constructor
   · rintro ⟨it, hit, hf⟩
@@ -68,7 +68,7 @@ theorem xValOccursOp_append {Γ Δ : XSystem S α ι} :
     · exact ⟨it, List.mem_append_left _ hit, hf⟩
     · exact ⟨it, List.mem_append_right _ hit, hf⟩
 
-theorem xValOccursOp_cons {it : XItem S α ι} {Γ : XSystem S α ι} :
+theorem xValOccursOp_cons {it : XItem S α} {Γ : XSystem S α} :
     xValOccursOp f (it :: Γ) ↔ XItem.ValOccursOp f it ∨ xValOccursOp f Γ := by
   constructor
   · rintro ⟨jt, hjt, hf⟩
@@ -79,53 +79,39 @@ theorem xValOccursOp_cons {it : XItem S α ι} {Γ : XSystem S α ι} :
     · exact ⟨it, List.mem_cons_self .., hf⟩
     · exact ⟨jt, List.mem_cons_of_mem _ hjt, hf⟩
 
-/-- A symbol of a value's instance is the value's or the substitution's. -/
-theorem occurs_isubst_diag {τ : S.Srt} {t : Val S α ι τ} {i : ι}
-    (h : Occurs f (Val.isubst (diag μ) t i)) :
-    (∃ j, Occurs f (t j)) ∨ ∃ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) :=
-  (occurs_subst h).imp (fun h' => ⟨i, h'⟩) id
-
 /-- A symbol of a substituted item's values is the item's or the substitution's. -/
-theorem valOccursOp_substFo {it : XItem S α ι} (h : XItem.ValOccursOp f (XItem.substFo μ it)) :
+theorem valOccursOp_substFo {it : XItem S α} (h : XItem.ValOccursOp f (XItem.substFo μ it)) :
     XItem.ValOccursOp f it ∨ ∃ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) := by
   cases it with
   | pub w => exact absurd h (by simp [XItem.substFo, XItem.ValOccursOp])
-  | ded X t =>
-    obtain ⟨i, hi⟩ := h
-    exact (occurs_isubst_diag hi).imp id id
+  | ded X t => exact occurs_subst h
   | eq u v =>
-    rcases h with ⟨i, hi⟩ | ⟨i, hi⟩
-    · exact (occurs_isubst_diag hi).imp Or.inl id
-    · exact (occurs_isubst_diag hi).imp Or.inr id
+    rcases h with h | h
+    · exact (occurs_subst h).imp Or.inl id
+    · exact (occurs_subst h).imp Or.inr id
   | neq u v =>
-    rcases h with ⟨i, hi⟩ | ⟨i, hi⟩
-    · exact (occurs_isubst_diag hi).imp Or.inl id
-    · exact (occurs_isubst_diag hi).imp Or.inr id
-  | know M t =>
-    obtain ⟨i, hi⟩ := h
-    exact (occurs_isubst_diag hi).imp id id
+    rcases h with h | h
+    · exact (occurs_subst h).imp Or.inl id
+    · exact (occurs_subst h).imp Or.inr id
+  | know M t => exact occurs_subst h
   | eqn Zs M N => exact absurd h (by simp [XItem.substFo, XItem.ValOccursOp])
-  | norm t =>
-    obtain ⟨i, hi⟩ := h
-    exact (occurs_isubst_diag hi).imp id id
-  | solFo x t =>
-    obtain ⟨i, hi⟩ := h
-    exact (occurs_isubst_diag hi).imp id id
+  | norm t => exact occurs_subst h
+  | solFo x t => exact occurs_subst h
   | solSo X M => exact absurd h (by simp [XItem.substFo, XItem.ValOccursOp])
 
 /-- And so for a whole system. -/
-theorem xValOccursOp_substFo {Γ : XSystem S α ι} (h : xValOccursOp f (xSubstFo μ Γ)) :
+theorem xValOccursOp_substFo {Γ : XSystem S α} (h : xValOccursOp f (xSubstFo μ Γ)) :
     xValOccursOp f Γ ∨ ∃ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) := by
   obtain ⟨it, hit, hf⟩ := h
   obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
   exact (valOccursOp_substFo hf).imp (fun h' => ⟨jt, hjt, h'⟩) id
 
 /-- **Substituting the recipes changes no value**, so it changes no value's symbols either. -/
-theorem valOccursOp_substSo {ρ : Subst S α α} {it : XItem S α ι} :
+theorem valOccursOp_substSo {ρ : Subst S α α} {it : XItem S α} :
     XItem.ValOccursOp f (XItem.substSo ρ it) ↔ XItem.ValOccursOp f it := by
   cases it <;> rfl
 
-theorem xValOccursOp_substSo {ρ : Subst S α α} {Γ : XSystem S α ι}
+theorem xValOccursOp_substSo {ρ : Subst S α α} {Γ : XSystem S α}
     (h : xValOccursOp f (xSubstSo ρ Γ)) : xValOccursOp f Γ := by
   obtain ⟨it, hit, hf⟩ := h
   obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
@@ -133,12 +119,11 @@ theorem xValOccursOp_substSo {ρ : Subst S α α} {Γ : XSystem S α ι}
 
 /-- The records a step writes carry the unifier's symbols and nothing else. -/
 theorem xValOccursOp_xRecordsFo {xs : List (Sigma α)}
-    (h : xValOccursOp f (xRecordsFo (ι := ι) xs μ)) :
+    (h : xValOccursOp f (xRecordsFo xs μ)) :
     ∃ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) := by
   obtain ⟨it, hit, hf⟩ := h
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
-  obtain ⟨i, hi⟩ := hf
-  exact ⟨p.1, p.2, hi⟩
+  exact ⟨p.1, p.2, hf⟩
 
 end Readings
 
@@ -146,7 +131,7 @@ end Readings
 
 section PreRules
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {f : S.Op} {Γ Δ : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {f : S.Op} {Γ Δ : XSystem S α}
 
 /-- **A pre-resolution step writes no new symbol into the values.** `Coalesce` and `Imitate` only
 move values the system has — `Imitate` splitting one into its arguments — and `Project` writes the
@@ -174,8 +159,7 @@ theorem xValOccursOp_of_xStep (hstep : XStep Γ (some Δ)) (hf : xValOccursOp f 
     · -- the arguments the step splits the value into are its own
       obtain ⟨it, hit, hf'⟩ := h
       obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
-      obtain ⟨j, hj⟩ := hf'
-      exact ⟨_, List.mem_append_right _ (List.mem_cons_self ..), ⟨j, Occurs.arg _ i hj⟩⟩
+      exact ⟨_, List.mem_append_right _ (List.mem_cons_self ..), Occurs.arg _ i hf'⟩
     · exact absurd h (by simp [XItem.ValOccursOp])
     · exact h.mono fun it hit => List.mem_append_right _ (List.mem_cons_of_mem _ hit)
   | @project Γ₁ Γ₂ τ X t M g hg ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
@@ -183,16 +167,14 @@ theorem xValOccursOp_of_xStep (hstep : XStep Γ (some Δ)) (hf : xValOccursOp f 
     -- the unifier's symbols are those of the two values it unifies: a rule's and the
     -- constraint's own
     have hμops : ∀ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) →
-        xValOccursOp f (Γ₁ ++ XItem.ded X (fun j => Term.app g hg fun i => ts i j) :: Γ₂) := by
+        xValOccursOp f (Γ₁ ++ XItem.ded X (Term.app g hg ts) :: Γ₂) := by
       intro υ y hy
-      obtain ⟨e, he, hfe⟩ :=
-        (hmgu (Classical.arbitrary ι)).eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
+      obtain ⟨e, he, hfe⟩ := hmgu.eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
       rw [List.mem_singleton] at he
       subst he
       rcases hfe with hfe | hfe
-      · exact ⟨XItem.know M t, hrule, ⟨_, hfe⟩⟩
-      · exact ⟨_, List.mem_append_right _ (List.mem_cons_self ..),
-          ⟨Classical.arbitrary ι, hfe⟩⟩
+      · exact ⟨XItem.know M t, hrule, hfe⟩
+      · exact ⟨_, List.mem_append_right _ (List.mem_cons_self ..), hfe⟩
     rw [xValOccursOp_append] at hf
     rcases hf with h | h
     · rcases xValOccursOp_substFo h with h' | ⟨υ, y, hy⟩
@@ -220,14 +202,14 @@ the value of the rule it adds. All of those are subterms of the rewrite rule
 
 section MainRules
 
-variable {f : S.Op} {R : Rules S α} {Γ Δ : XSystem S α ι}
+variable {f : S.Op} {R : Rules S α} {Γ Δ : XSystem S α}
 
 /-- **The symbols a derivation's values may use**: those of the system it starts from, and those of
 the rewrite rules. -/
-def XOpsFrom (R : Rules S α) (Γ : XSystem S α ι) (f : S.Op) : Prop :=
+def XOpsFrom (R : Rules S α) (Γ : XSystem S α) (f : S.Op) : Prop :=
   xValOccursOp f Γ ∨ ∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs
 
-theorem XOpsFrom.mono {Γ Δ : XSystem S α ι} (h : XOpsFrom R Γ f)
+theorem XOpsFrom.mono {Γ Δ : XSystem S α} (h : XOpsFrom R Γ f)
     (hsub : ∀ it ∈ Γ, it ∈ Δ) : XOpsFrom R Δ f :=
   h.imp (fun h' => h'.mono hsub) id
 
@@ -241,61 +223,57 @@ theorem exists_of_forall₂_right {A B : Type*} {r : A → B → Prop} :
       exact ⟨a, List.mem_cons_of_mem _ ha, hr⟩
 
 /-- **A narrowed item's values carry the item's symbols and the replacement's.** -/
-theorem valOccursOp_of_narrows {e : ElemRepl S α} {it jt : XItem S α ι}
+theorem valOccursOp_of_narrows {e : ElemRepl S α} {it jt : XItem S α}
     (h : XItem.Narrows e it jt) (hf : XItem.ValOccursOp f jt) :
     XItem.ValOccursOp f it ∨ Occurs f e.target := by
   cases h with
   | pub w => exact absurd hf (by simp [XItem.ValOccursOp])
-  | ded X hall =>
-    obtain ⟨i, hi⟩ := hf
-    exact (occurs_of_replaces (hall i) hi).imp (fun h' => ⟨i, h'⟩) id
+  | ded X hr => exact occurs_of_replaces hr hf
   | eq hu hv =>
-    rcases hf with ⟨i, hi⟩ | ⟨i, hi⟩
-    · exact (occurs_of_replaces (hu i) hi).imp (fun h' => Or.inl ⟨i, h'⟩) id
-    · exact (occurs_of_replaces (hv i) hi).imp (fun h' => Or.inr ⟨i, h'⟩) id
+    rcases hf with hf | hf
+    · exact (occurs_of_replaces hu hf).imp Or.inl id
+    · exact (occurs_of_replaces hv hf).imp Or.inr id
   | neq hu hv =>
-    rcases hf with ⟨i, hi⟩ | ⟨i, hi⟩
-    · exact (occurs_of_replaces (hu i) hi).imp (fun h' => Or.inl ⟨i, h'⟩) id
-    · exact (occurs_of_replaces (hv i) hi).imp (fun h' => Or.inr ⟨i, h'⟩) id
-  | know M hall =>
-    obtain ⟨i, hi⟩ := hf
-    exact (occurs_of_replaces (hall i) hi).imp (fun h' => ⟨i, h'⟩) id
+    rcases hf with hf | hf
+    · exact (occurs_of_replaces hu hf).imp Or.inl id
+    · exact (occurs_of_replaces hv hf).imp Or.inr id
+  | know M hr => exact occurs_of_replaces hr hf
   | eqn Zs M N => exact absurd hf (by simp [XItem.ValOccursOp])
   | norm t => exact Or.inl hf
   | solFo x t => exact Or.inl hf
   | solSo X M => exact absurd hf (by simp [XItem.ValOccursOp])
 
 /-- **A symbol of one of the system's terms is a symbol of one of its values.** -/
-theorem valOccursOp_of_mem_xSt {Γ : XSystem S α ι} {i : ι} {w : STerm S α}
-    (hw : w ∈ xSt Γ i) (hf : Occurs f w.2) : xValOccursOp f Γ := by
+theorem valOccursOp_of_mem_xSt {Γ : XSystem S α} {w : STerm S α}
+    (hw : w ∈ xSt Γ) (hf : Occurs f w.2) : xValOccursOp f Γ := by
   obtain ⟨q, hq, hw'⟩ := Set.mem_iUnion₂.mp hw
   obtain ⟨it, hit, hq'⟩ := List.mem_flatMap.mp hq
-  have hocc : Occurs f (q.2 i) := Term.occurs_of_mem_subterms hw' hf
+  have hocc : Occurs f q.2 := Term.occurs_of_mem_subterms hw' hf
   refine ⟨it, hit, ?_⟩
   cases it with
   | pub w' => exact absurd hq' (by simp [XItem.measVals])
   | ded X t =>
     obtain rfl := List.mem_singleton.mp hq'
-    exact ⟨i, hocc⟩
+    exact hocc
   | know M t =>
     obtain rfl := List.mem_singleton.mp hq'
-    exact ⟨i, hocc⟩
+    exact hocc
   | eq u v =>
     rcases List.mem_cons.mp hq' with rfl | hq''
-    · exact Or.inl ⟨i, hocc⟩
+    · exact Or.inl hocc
     · obtain rfl := List.mem_singleton.mp hq''
-      exact Or.inr ⟨i, hocc⟩
+      exact Or.inr hocc
   | neq u v =>
     rcases List.mem_cons.mp hq' with rfl | hq''
-    · exact Or.inl ⟨i, hocc⟩
+    · exact Or.inl hocc
     · obtain rfl := List.mem_singleton.mp hq''
-      exact Or.inr ⟨i, hocc⟩
+      exact Or.inr hocc
   | eqn Zs M N => exact absurd hq' (by simp [XItem.measVals])
   | norm t => exact absurd hq' (by simp [XItem.measVals])
   | solFo x t => exact absurd hq' (by simp [XItem.measVals])
   | solSo X M => exact absurd hq' (by simp [XItem.measVals])
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **A main rule writes no symbol into the values that the system and the rewrite rules do not
 have already.** `Narrowing` writes the rule's right-hand side at the redex, `Relate` and `Discard`
@@ -308,9 +286,8 @@ theorem xOpsFrom_of_xMainStep (hstep : XMainStep R Γ Δ) (hf : xValOccursOp f �
   | @narrowing Γ₀ Γ₁ e l μ xs hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg
       hvfo hlfresh ht₀vars hμvars hmgu ht₀st =>
     -- the redex is one of the system's terms, so its symbols are the system's own
-    obtain ⟨j₀, hj₀⟩ := ht₀st
     have hredex : Occurs f (Term.app e.head rfl e.args) → xValOccursOp f Γ := fun h =>
-      valOccursOp_of_mem_xSt hj₀ h
+      valOccursOp_of_mem_xSt ht₀st h
     have hμops : ∀ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) → XOpsFrom R Γ f := by
       intro υ y hy
       obtain ⟨e₀, he₀, hfe⟩ := hmgu.eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
@@ -333,8 +310,7 @@ theorem xOpsFrom_of_xMainStep (hstep : XMainStep R Γ Δ) (hf : xValOccursOp f �
         · -- the normality conditions it records are the redex's arguments
           obtain ⟨jt, hjt, hfj⟩ := h''
           obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
-          obtain ⟨k, hk⟩ := hfj
-          exact Or.inl (hredex (Occurs.arg _ i hk))
+          exact Or.inl (hredex (Occurs.arg _ i hfj))
       · exact hμops υ y hy
     · obtain ⟨υ, y, hy⟩ := xValOccursOp_xRecordsFo h
       exact hμops υ y hy
@@ -342,12 +318,10 @@ theorem xOpsFrom_of_xMainStep (hstep : XMainStep R Γ Δ) (hf : xValOccursOp f �
     have hμops : ∀ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) →
         xValOccursOp f (Γ₁ ++ XItem.eq u v :: Γ₂) := by
       intro υ y hy
-      obtain ⟨e₀, he₀, hfe⟩ :=
-        (hmgu (Classical.arbitrary ι)).eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
+      obtain ⟨e₀, he₀, hfe⟩ := hmgu.eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
       rw [List.mem_singleton] at he₀
       subst he₀
-      exact ⟨XItem.eq u v, List.mem_append_right _ (List.mem_cons_self ..),
-        hfe.imp (fun h => ⟨_, h⟩) fun h => ⟨_, h⟩⟩
+      exact ⟨XItem.eq u v, List.mem_append_right _ (List.mem_cons_self ..), hfe⟩
     rw [xValOccursOp_append] at hf
     rcases hf with h | h
     · rcases xValOccursOp_substFo h with h' | ⟨υ, y, hy⟩
@@ -391,11 +365,10 @@ theorem xOpsFrom_of_xMainStep (hstep : XMainStep R Γ Δ) (hf : xValOccursOp f �
         (d.mem_subterms_of_mem_pars hq) hq')⟩
     have hμops : ∀ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) → XOpsFrom R (Γ₁ ++ Γ₂) f := by
       intro υ y hy
-      obtain ⟨e₀, he₀, hfe⟩ :=
-        (hmgu (Classical.arbitrary ι)).eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
+      obtain ⟨e₀, he₀, hfe⟩ := hmgu.eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he₀
       rcases hfe with hfe | hfe
-      · exact Or.inl ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq, ⟨_, hfe⟩⟩
+      · exact Or.inl ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq, hfe⟩
       · exact hhole q (List.mem_append_left _ (List.mem_append_left _ hq)) hfe
     rw [xValOccursOp_append] at hf
     rcases hf with h | h
@@ -408,13 +381,11 @@ theorem xOpsFrom_of_xMainStep (hstep : XMainStep R Γ Δ) (hf : xValOccursOp f �
           · obtain ⟨jt, hjt, hfj⟩ := h₃
             rw [Decomp.constraints] at hjt
             obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hjt
-            obtain ⟨i, hi⟩ := hfj
-            exact hhole q (List.mem_append_left _ (List.mem_append_right _ hq)) hi
+            exact hhole q (List.mem_append_left _ (List.mem_append_right _ hq)) hfj
           · obtain ⟨jt, hjt, hfj⟩ := h₃
             rw [Decomp.norms] at hjt
             obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hjt
-            obtain ⟨i, hi⟩ := hfj
-            exact hhole q (List.mem_append_left _ (List.mem_append_left _ hq)) hi
+            exact hhole q (List.mem_append_left _ (List.mem_append_left _ hq)) hfj
           · obtain ⟨jt, hjt, hfj⟩ := h₃
             rw [List.mem_singleton] at hjt
             subst hjt
@@ -431,11 +402,10 @@ theorem xOpsFrom_of_xMainStep (hstep : XMainStep R Γ Δ) (hf : xValOccursOp f �
         (d.mem_subterms_of_mem_pars hq) hq')⟩
     have hμops : ∀ (υ : S.Srt) (y : α υ), Occurs f (μ υ y) → XOpsFrom R (Γ₁ ++ Γ₂) f := by
       intro υ y hy
-      obtain ⟨e₀, he₀, hfe⟩ :=
-        (hmgu (Classical.arbitrary ι)).eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
+      obtain ⟨e₀, he₀, hfe⟩ := hmgu.eqnOccursOp_of_occurs (p := ⟨υ, y⟩) hy
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he₀
       rcases hfe with hfe | hfe
-      · exact Or.inl ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq, ⟨_, hfe⟩⟩
+      · exact Or.inl ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq, hfe⟩
       · exact hhole q (List.mem_append_left _ (List.mem_append_left _ hq)) hfe
     rw [xValOccursOp_append] at hf
     rcases hf with h | h
@@ -448,18 +418,15 @@ theorem xOpsFrom_of_xMainStep (hstep : XMainStep R Γ Δ) (hf : xValOccursOp f �
           · obtain ⟨jt, hjt, hfj⟩ := h₃
             rw [Decomp.constraints] at hjt
             obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hjt
-            obtain ⟨i, hi⟩ := hfj
-            exact hhole q (List.mem_append_left _ (List.mem_append_right _ hq)) hi
+            exact hhole q (List.mem_append_left _ (List.mem_append_right _ hq)) hfj
           · obtain ⟨jt, hjt, hfj⟩ := h₃
             rw [Decomp.norms] at hjt
             obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hjt
-            obtain ⟨i, hi⟩ := hfj
-            exact hhole q (List.mem_append_left _ (List.mem_append_left _ hq)) hi
+            exact hhole q (List.mem_append_left _ (List.mem_append_left _ hq)) hfj
           · -- the rule it adds: its value is the rewrite rule's right-hand side
             obtain ⟨jt, hjt, hfj⟩ := h₃
             rcases List.mem_cons.mp hjt with rfl | hjt'
-            · obtain ⟨i, hi⟩ := hfj
-              exact Or.inr ⟨⟨τ₀, l, r⟩, hR, Or.inr hi⟩
+            · exact Or.inr ⟨⟨τ₀, l, r⟩, hR, Or.inr hfj⟩
             · rw [List.mem_singleton] at hjt'
               subst hjt'
               exact absurd hfj (by simp [XItem.ValOccursOp])
@@ -476,7 +443,7 @@ else.
 The *recipes* are a different matter and the statement says nothing of them: `Discard` writes a
 recipe deducing a value it already has, and the attacker is free to build it with any public
 symbol. §4.6 reads its bound at `λ`, which is the values. -/
-theorem xOpsFrom_of_derivation {Γ Λ : XSystem S α ι} (h : XTransStar R Γ Λ) :
+theorem xOpsFrom_of_derivation {Γ Λ : XSystem S α} (h : XTransStar R Γ Λ) :
     xValOccursOp f Λ → XOpsFrom R Γ f := by
   induction h with
   | refl => exact Or.inl
@@ -490,7 +457,7 @@ theorem xOpsFrom_of_derivation {Γ Λ : XSystem S α ι} (h : XTransStar R Γ Λ
       · exact Or.inr h'
 
 /-- **And along a standard one**, which is the derivation soundness and completeness speak of. -/
-theorem xOpsFrom_of_stdStar {Γ Λ : XSystem S α ι} (h : XStdStar R Γ Λ)
+theorem xOpsFrom_of_stdStar {Γ Λ : XSystem S α} (h : XStdStar R Γ Λ)
     (hf : xValOccursOp f Λ) : XOpsFrom R Γ f :=
   xOpsFrom_of_derivation h.toTransStar hf
 
@@ -510,16 +477,16 @@ section Canon
 variable [DecidableEq (Sigma α)] {f : S.Op}
 
 /-- **The canonical assignment's symbols are the system's values' and the construction's own.** -/
-theorem occurs_canonFrom_lv {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {Δ : XSystem S α ι}
-    (h : ∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f ((canonFrom rc lv Δ).2 τ x i)) :
-    (∃ (υ : S.Srt) (y : α υ) (j : ι), Occurs f (lv υ y j)) ∨ xValOccursOp f Δ := by
+theorem occurs_canonFrom_lv {rc : Subst S α α} {lv : Subst S α α}
+    {Δ : XSystem S α}
+    (h : ∃ (τ : S.Srt) (x : α τ), Occurs f ((canonFrom rc lv Δ).2 τ x)) :
+    (∃ (υ : S.Srt) (y : α υ), Occurs f (lv υ y)) ∨ xValOccursOp f Δ := by
   induction Δ using List.reverseRecOn with
   | nil =>
-    obtain ⟨τ, x, i, hx⟩ := h
-    exact Or.inl ⟨τ, x, i, hx⟩
+    obtain ⟨τ, x, hx⟩ := h
+    exact Or.inl ⟨τ, x, hx⟩
   | append_singleton Δ it ih =>
-    obtain ⟨τ, x, i, hx⟩ := h
+    obtain ⟨τ, x, hx⟩ := h
     rw [canonFrom_append] at hx
     have hmono : xValOccursOp f Δ → xValOccursOp f (Δ ++ [it]) := fun h' =>
       h'.mono fun jt hjt => List.mem_append_left _ hjt
@@ -530,44 +497,22 @@ theorem occurs_canonFrom_lv {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ →
         obtain ⟨rfl, hx'⟩ := Sigma.mk.injEq .. ▸ hxy
         cases eq_of_heq hx'
         dsimp only [canonStep] at hx
-        rw [updSubst_self] at hx
+        rw [updT_self] at hx
         rcases occurs_subst hx with h' | ⟨υ, z, h'⟩
-        · exact Or.inr ⟨XItem.solFo x t, List.mem_append_right _ (List.mem_cons_self ..),
-            ⟨i, h'⟩⟩
-        · exact (ih ⟨υ, z, i, h'⟩).imp id hmono
+        · exact Or.inr ⟨XItem.solFo x t, List.mem_append_right _ (List.mem_cons_self ..), h'⟩
+        · exact (ih ⟨υ, z, h'⟩).imp id hmono
       · dsimp only [canonStep] at hx
-        rw [updSubst_of_ne _ _ _ _ hxy] at hx
-        exact (ih ⟨τ, x, i, hx⟩).imp id hmono
-    | solSo X M =>
+        rw [updT_of_ne _ _ _ _ hxy] at hx
+        exact (ih ⟨τ, x, hx⟩).imp id hmono
+    | _ =>
       dsimp only [canonStep] at hx
-      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
-    | pub w =>
-      dsimp only [canonStep] at hx
-      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
-    | ded X t =>
-      dsimp only [canonStep] at hx
-      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
-    | eq u v =>
-      dsimp only [canonStep] at hx
-      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
-    | neq u v =>
-      dsimp only [canonStep] at hx
-      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
-    | know M t =>
-      dsimp only [canonStep] at hx
-      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
-    | eqn Zs M N =>
-      dsimp only [canonStep] at hx
-      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
-    | norm t =>
-      dsimp only [canonStep] at hx
-      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+      exact (ih ⟨τ, x, hx⟩).imp id hmono
 
 variable [Kinds S] {E : Rules S α}
 
 /-- **The only symbol of a variable's own constant is that constant.** -/
-theorem eq_c_of_occurs_lv₀ {Γ : XSystem S α ι} (hc : FreshConsts E Γ) {τ : S.Srt} {x : α τ}
-    {i : ι} (h : Occurs f (hc.lv₀ τ x i)) : f = hc.c τ x :=
+theorem eq_c_of_occurs_lv₀ {Γ : XSystem S α} (hc : FreshConsts E Γ) {τ : S.Srt} {x : α τ}
+    (h : Occurs f (hc.lv₀ τ x)) : f = hc.c τ x :=
   eq_of_occurs_constTerm _ _ h
 
 

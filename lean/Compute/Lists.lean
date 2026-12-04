@@ -16,7 +16,7 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- Whether a term is an application, which is the guard the pre-resolution rules share. -/
 def isApp {τ : S.Srt} : Term S α τ → Bool
@@ -81,19 +81,19 @@ def Term.subtermsList : ∀ {τ : S.Srt}, Term S α τ → List (STerm S α)
       fun ⟨i, hi⟩ => ⟨i, List.mem_finRange i, Term.mem_subtermsList.mpr hi⟩⟩
 
 /-- **`st¹(Φ, 𝒞)` as a list**, which is where `Narrowing`'s redex is taken from. -/
-def xStList (Γ : XSystem S α ι) (i : ι) : List (STerm S α) :=
-  (Γ.flatMap XItem.measVals).flatMap fun r => Term.subtermsList (r.2 i)
+def xStList (Γ : XSystem S α) : List (STerm S α) :=
+  (Γ.flatMap XItem.measVals).flatMap fun r => Term.subtermsList r.2
 
-theorem mem_xStList {Γ : XSystem S α ι} {i : ι} {q : STerm S α} (h : q ∈ xStList Γ i) :
-    q ∈ xSt Γ i := by
+theorem mem_xStList {Γ : XSystem S α} {q : STerm S α} (h : q ∈ xStList Γ) :
+    q ∈ xSt Γ := by
   rw [xStList, List.mem_flatMap] at h
   obtain ⟨r, hr, hq⟩ := h
   exact Set.mem_biUnion hr (Term.mem_subtermsList.mp hq)
 
 /-- **And it is all of them**, which is what the enumeration of `Narrowing`'s redex needs: the rule
 asks the redex to be a node of the system, and the list is where the enumerator looks. -/
-theorem mem_xStList_of_mem_xSt {Γ : XSystem S α ι} {i : ι} {q : STerm S α} (h : q ∈ xSt Γ i) :
-    q ∈ xStList Γ i := by
+theorem mem_xStList_of_mem_xSt {Γ : XSystem S α} {q : STerm S α} (h : q ∈ xSt Γ) :
+    q ∈ xStList Γ := by
   rw [xSt, Set.mem_iUnion₂] at h
   obtain ⟨r, hr, hq⟩ := h
   exact List.mem_flatMap.mpr ⟨r, hr, Term.mem_subtermsList.mpr hq⟩

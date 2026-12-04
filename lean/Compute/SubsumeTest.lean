@@ -26,7 +26,7 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-- **A renaming as data**: pairs of variables of one sort, read as the partial map taking each
 first component to its second. -/
@@ -461,10 +461,9 @@ end Eqns
 
 /-! ## Items
 
-An item pair poses a list of equations: its variables as variable-to-variable equations, its
-recipes as they are, and its values at `default` — one index standing for all of them under
-`[Subsingleton ι]`, as everywhere in the enumerators. Two items of different constructors, or of
-different sorts, pose none. -/
+An item pair poses a list of equations: its variables as variable-to-variable equations, and its
+recipes and terms as they are. Two items of different constructors, or of different sorts, pose
+none. -/
 
 section Binders
 
@@ -523,48 +522,43 @@ theorem eq_of_var_eqn {ρ : Ren S α} {τ : S.Srt} {x y : α τ}
   rw [Term.subst_var, Ren.toSubst_apply] at h
   exact Term.var.inj h
 
-/-- A value equation at `default` is the equation of the values. -/
-theorem val_of_eqn [Subsingleton ι] [Inhabited ι] {ρ : Ren S α} {τ : S.Srt} {t t' : Val S α ι τ}
-    (h : (t default).subst ρ.toSubst = t' default) : Val.isubst (diag ρ.toSubst) t = t' :=
-  funext fun i => by rw [Subsingleton.elim i default]; exact h
-
 section ItemEqns
 
-variable [DecidableEq S.Srt] [Inhabited ι]
+variable [DecidableEq S.Srt]
 
-/-- **The equations an item pair poses**: the variables, the recipes, the values at `default`. -/
-def itemEqns : XItem S α ι → XItem S α ι → Option (Eqns S α)
+/-- **The equations an item pair poses**: its variables, its recipes, and its terms. -/
+def itemEqns : XItem S α → XItem S α → Option (Eqns S α)
   | .pub (τ := τ) w, .pub (τ := τ') w' =>
     if h : τ' = τ then some [⟨τ, Term.var w, Term.var (h ▸ w')⟩] else none
   | .ded (τ := τ) X t, .ded (τ := τ') X' t' =>
     if h : τ' = τ then
-      some [⟨τ, Term.var X, Term.var (h ▸ X')⟩, ⟨τ, t default, (h ▸ t') default⟩]
+      some [⟨τ, Term.var X, Term.var (h ▸ X')⟩, ⟨τ, t, h ▸ t'⟩]
     else none
   | .eq (τ := τ) u v, .eq (τ := τ') u' v' =>
     if h : τ' = τ then
-      some [⟨τ, u default, (h ▸ u') default⟩, ⟨τ, v default, (h ▸ v') default⟩]
+      some [⟨τ, u, h ▸ u'⟩, ⟨τ, v, h ▸ v'⟩]
     else none
   | .neq (τ := τ) u v, .neq (τ := τ') u' v' =>
     if h : τ' = τ then
-      some [⟨τ, u default, (h ▸ u') default⟩, ⟨τ, v default, (h ▸ v') default⟩]
+      some [⟨τ, u, h ▸ u'⟩, ⟨τ, v, h ▸ v'⟩]
     else none
   | .know (τ := τ) M t, .know (τ := τ') M' t' =>
-    if h : τ' = τ then some [⟨τ, M, h ▸ M'⟩, ⟨τ, t default, (h ▸ t') default⟩] else none
+    if h : τ' = τ then some [⟨τ, M, h ▸ M'⟩, ⟨τ, t, h ▸ t'⟩] else none
   | .eqn (τ := τ) Zs M N, .eqn (τ := τ') Zs' M' N' =>
     if h : τ' = τ then
       (bindersEqns Zs Zs').map fun eqs => ⟨τ, M, h ▸ M'⟩ :: ⟨τ, N, h ▸ N'⟩ :: eqs
     else none
   | .norm (τ := τ) t, .norm (τ := τ') t' =>
-    if h : τ' = τ then some [⟨τ, t default, (h ▸ t') default⟩] else none
+    if h : τ' = τ then some [⟨τ, t, h ▸ t'⟩] else none
   | .solFo (τ := τ) x t, .solFo (τ := τ') x' t' =>
     if h : τ' = τ then
-      some [⟨τ, Term.var x, Term.var (h ▸ x')⟩, ⟨τ, t default, (h ▸ t') default⟩]
+      some [⟨τ, Term.var x, Term.var (h ▸ x')⟩, ⟨τ, t, h ▸ t'⟩]
     else none
   | .solSo (τ := τ) X M, .solSo (τ := τ') X' M' =>
     if h : τ' = τ then some [⟨τ, Term.var X, Term.var (h ▸ X')⟩, ⟨τ, M, h ▸ M'⟩] else none
   | _, _ => none
 
-theorem itemEqns_sound [Subsingleton ι] {ρ : Ren S α} {it it' : XItem S α ι} {eqs : Eqns S α}
+theorem itemEqns_sound {ρ : Ren S α} {it it' : XItem S α} {eqs : Eqns S α}
     (h : itemEqns it it' = some eqs) (hsol : ∀ e ∈ eqs, e.2.1.subst ρ.toSubst = e.2.2) :
     XItem.ren ρ it = it' := by
   cases it <;> cases it' <;> (try (simp only [itemEqns] at h; cases h))
@@ -586,7 +580,7 @@ theorem itemEqns_sound [Subsingleton ι] {ρ : Ren S α} {it it' : XItem S α ι
       rw [Option.some.injEq] at h
       subst h
       rw [XItem.ren, eq_of_var_eqn (hsol _ (List.mem_cons_self ..)),
-        val_of_eqn (hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))]
+        hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))]
   case eq.eq τ u v τ' u' v' =>
     simp only [itemEqns] at h
     split at h
@@ -595,8 +589,8 @@ theorem itemEqns_sound [Subsingleton ι] {ρ : Ren S α} {it it' : XItem S α ι
       subst hτ
       rw [Option.some.injEq] at h
       subst h
-      rw [XItem.ren, val_of_eqn (hsol _ (List.mem_cons_self ..)),
-        val_of_eqn (hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))]
+      rw [XItem.ren, hsol _ (List.mem_cons_self ..),
+        hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))]
   case neq.neq τ u v τ' u' v' =>
     simp only [itemEqns] at h
     split at h
@@ -605,8 +599,8 @@ theorem itemEqns_sound [Subsingleton ι] {ρ : Ren S α} {it it' : XItem S α ι
       subst hτ
       rw [Option.some.injEq] at h
       subst h
-      rw [XItem.ren, val_of_eqn (hsol _ (List.mem_cons_self ..)),
-        val_of_eqn (hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))]
+      rw [XItem.ren, hsol _ (List.mem_cons_self ..),
+        hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))]
   case know.know τ M t τ' M' t' =>
     simp only [itemEqns] at h
     split at h
@@ -616,7 +610,7 @@ theorem itemEqns_sound [Subsingleton ι] {ρ : Ren S α} {it it' : XItem S α ι
       rw [Option.some.injEq] at h
       subst h
       rw [XItem.ren, hsol _ (List.mem_cons_self ..),
-        val_of_eqn (hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))]
+        hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))]
   case eqn.eqn Zs τ M N Zs' τ' M' N' =>
     simp only [itemEqns] at h
     split at h
@@ -640,7 +634,7 @@ theorem itemEqns_sound [Subsingleton ι] {ρ : Ren S α} {it it' : XItem S α ι
       subst hτ
       rw [Option.some.injEq] at h
       subst h
-      rw [XItem.ren, val_of_eqn (hsol _ (List.mem_cons_self ..))]
+      rw [XItem.ren, hsol _ (List.mem_cons_self ..)]
   case solFo.solFo τ x t τ' x' t' =>
     simp only [itemEqns] at h
     split at h
@@ -650,7 +644,7 @@ theorem itemEqns_sound [Subsingleton ι] {ρ : Ren S α} {it it' : XItem S α ι
       rw [Option.some.injEq] at h
       subst h
       rw [XItem.ren, eq_of_var_eqn (hsol _ (List.mem_cons_self ..)),
-        val_of_eqn (hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))]
+        hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))]
   case solSo.solSo τ X M τ' X' M' =>
     simp only [itemEqns] at h
     split at h
@@ -662,7 +656,7 @@ theorem itemEqns_sound [Subsingleton ι] {ρ : Ren S α} {it it' : XItem S α ι
       rw [XItem.ren, eq_of_var_eqn (hsol _ (List.mem_cons_self ..)),
         hsol _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))]
 
-theorem itemEqns_isSome {ρ : Ren S α} (it : XItem S α ι) :
+theorem itemEqns_isSome {ρ : Ren S α} (it : XItem S α) :
     ∃ eqs : Eqns S α, itemEqns it (XItem.ren ρ it) = some eqs ∧
       ∀ e ∈ eqs, e.2.1.subst ρ.toSubst = e.2.2 := by
   have hvar : ∀ {τ : S.Srt} (x : α τ), (Term.var x).subst ρ.toSubst = Term.var (ρ τ x) :=
@@ -675,8 +669,8 @@ theorem itemEqns_isSome {ρ : Ren S α} (it : XItem S α ι) :
     · exact hvar w
     · simp at he
   | @ded τ X t =>
-    refine ⟨[⟨τ, Term.var X, Term.var (ρ τ X)⟩,
-      ⟨τ, t default, Val.isubst (diag ρ.toSubst) t default⟩], by simp [XItem.ren, itemEqns], ?_⟩
+    refine ⟨[⟨τ, Term.var X, Term.var (ρ τ X)⟩, ⟨τ, t, t.subst ρ.toSubst⟩],
+      by simp [XItem.ren, itemEqns], ?_⟩
     intro e he
     rcases List.mem_cons.mp he with rfl | he
     · exact hvar X
@@ -684,8 +678,8 @@ theorem itemEqns_isSome {ρ : Ren S α} (it : XItem S α ι) :
     · rfl
     · simp at he
   | @eq τ u v =>
-    refine ⟨[⟨τ, u default, Val.isubst (diag ρ.toSubst) u default⟩,
-      ⟨τ, v default, Val.isubst (diag ρ.toSubst) v default⟩], by simp [XItem.ren, itemEqns], ?_⟩
+    refine ⟨[⟨τ, u, u.subst ρ.toSubst⟩, ⟨τ, v, v.subst ρ.toSubst⟩],
+      by simp [XItem.ren, itemEqns], ?_⟩
     intro e he
     rcases List.mem_cons.mp he with rfl | he
     · rfl
@@ -693,8 +687,8 @@ theorem itemEqns_isSome {ρ : Ren S α} (it : XItem S α ι) :
     · rfl
     · simp at he
   | @neq τ u v =>
-    refine ⟨[⟨τ, u default, Val.isubst (diag ρ.toSubst) u default⟩,
-      ⟨τ, v default, Val.isubst (diag ρ.toSubst) v default⟩], by simp [XItem.ren, itemEqns], ?_⟩
+    refine ⟨[⟨τ, u, u.subst ρ.toSubst⟩, ⟨τ, v, v.subst ρ.toSubst⟩],
+      by simp [XItem.ren, itemEqns], ?_⟩
     intro e he
     rcases List.mem_cons.mp he with rfl | he
     · rfl
@@ -702,7 +696,7 @@ theorem itemEqns_isSome {ρ : Ren S α} (it : XItem S α ι) :
     · rfl
     · simp at he
   | @know τ M t =>
-    refine ⟨[⟨τ, M, M.subst ρ.toSubst⟩, ⟨τ, t default, Val.isubst (diag ρ.toSubst) t default⟩],
+    refine ⟨[⟨τ, M, M.subst ρ.toSubst⟩, ⟨τ, t, t.subst ρ.toSubst⟩],
       by simp [XItem.ren, itemEqns], ?_⟩
     intro e he
     rcases List.mem_cons.mp he with rfl | he
@@ -721,15 +715,14 @@ theorem itemEqns_isSome {ρ : Ren S α} (it : XItem S α ι) :
     · rfl
     · exact hsol₀ e he
   | @norm τ t =>
-    refine ⟨[⟨τ, t default, Val.isubst (diag ρ.toSubst) t default⟩],
-      by simp [XItem.ren, itemEqns], ?_⟩
+    refine ⟨[⟨τ, t, t.subst ρ.toSubst⟩], by simp [XItem.ren, itemEqns], ?_⟩
     intro e he
     rcases List.mem_cons.mp he with rfl | he
     · rfl
     · simp at he
   | @solFo τ x t =>
-    refine ⟨[⟨τ, Term.var x, Term.var (ρ τ x)⟩,
-      ⟨τ, t default, Val.isubst (diag ρ.toSubst) t default⟩], by simp [XItem.ren, itemEqns], ?_⟩
+    refine ⟨[⟨τ, Term.var x, Term.var (ρ τ x)⟩, ⟨τ, t, t.subst ρ.toSubst⟩],
+      by simp [XItem.ren, itemEqns], ?_⟩
     intro e he
     rcases List.mem_cons.mp he with rfl | he
     · exact hvar x
@@ -750,29 +743,29 @@ end ItemEqns
 
 section Items
 
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- **One item against another, by a renaming.** -/
-def renItem (acc : RenAcc S α) (it it' : XItem S α ι) : Option (RenAcc S α) :=
+def renItem (acc : RenAcc S α) (it it' : XItem S α) : Option (RenAcc S α) :=
   match itemEqns it it' with
   | some eqs => renEqns (Eqns.measure eqs + 1) eqs acc
   | none => none
 
-theorem renItem_sub {acc acc' : RenAcc S α} {it it' : XItem S α ι}
+theorem renItem_sub {acc acc' : RenAcc S α} {it it' : XItem S α}
     (h : renItem acc it it' = some acc') : ∀ p ∈ acc, p ∈ acc' := by
   rw [renItem] at h
   split at h
   · exact renEqns_sub _ _ acc acc' h
   · exact absurd h (by simp)
 
-theorem renItem_ok {acc acc' : RenAcc S α} (hok : RenAcc.Ok acc) {it it' : XItem S α ι}
+theorem renItem_ok {acc acc' : RenAcc S α} (hok : RenAcc.Ok acc) {it it' : XItem S α}
     (h : renItem acc it it' = some acc') : RenAcc.Ok acc' := by
   rw [renItem] at h
   split at h
   · exact renEqns_ok _ _ acc acc' hok h
   · exact absurd h (by simp)
 
-theorem renItem_sound [Subsingleton ι] {acc acc' : RenAcc S α} {it it' : XItem S α ι}
+theorem renItem_sound {acc acc' : RenAcc S α} {it it' : XItem S α}
     (h : renItem acc it it' = some acc') {ρ : Ren S α} (hag : RenAcc.Agrees ρ acc') :
     XItem.ren ρ it = it' := by
   rw [renItem] at h
@@ -781,7 +774,7 @@ theorem renItem_sound [Subsingleton ι] {acc acc' : RenAcc S α} {it it' : XItem
   case h_2 => exact absurd h (by simp)
 
 theorem renItem_isSome {ρ : Ren S α} (hinj : Ren.Injective ρ) {acc : RenAcc S α}
-    (hag : RenAcc.Agrees ρ acc) (it : XItem S α ι) :
+    (hag : RenAcc.Agrees ρ acc) (it : XItem S α) :
     ∃ acc', renItem acc it (XItem.ren ρ it) = some acc' ∧ RenAcc.Agrees ρ acc' := by
   obtain ⟨eqs, heqs, hsol⟩ := itemEqns_isSome (ρ := ρ) it
   rw [renItem, heqs]
@@ -796,10 +789,10 @@ system, the accumulator threaded through and the search backtracking over the ca
 
 section Systems
 
-variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- **Two lists of items, position by position.** -/
-def renItems : RenAcc S α → List (XItem S α ι) → List (XItem S α ι) → Option (RenAcc S α)
+def renItems : RenAcc S α → List (XItem S α) → List (XItem S α) → Option (RenAcc S α)
   | acc, [], [] => some acc
   | acc, it :: l, it' :: l' =>
     match renItem acc it it' with
@@ -807,7 +800,7 @@ def renItems : RenAcc S α → List (XItem S α ι) → List (XItem S α ι) →
     | none => none
   | _, _, _ => none
 
-theorem renItems_sub : ∀ {acc acc' : RenAcc S α} {A B : List (XItem S α ι)},
+theorem renItems_sub : ∀ {acc acc' : RenAcc S α} {A B : List (XItem S α)},
     renItems acc A B = some acc' → ∀ p ∈ acc, p ∈ acc'
   | acc, acc', [], [], h, p, hp => by
     rw [renItems, Option.some.injEq] at h
@@ -820,7 +813,7 @@ theorem renItems_sub : ∀ {acc acc' : RenAcc S α} {A B : List (XItem S α ι)}
     case h_1 acc₁ h₁ => exact renItems_sub h p (renItem_sub h₁ p hp)
     case h_2 => exact absurd h (by simp)
 
-theorem renItems_ok : ∀ {acc acc' : RenAcc S α} {A B : List (XItem S α ι)},
+theorem renItems_ok : ∀ {acc acc' : RenAcc S α} {A B : List (XItem S α)},
     RenAcc.Ok acc → renItems acc A B = some acc' → RenAcc.Ok acc'
   | acc, acc', [], [], hok, h => by
     rw [renItems, Option.some.injEq] at h
@@ -833,7 +826,7 @@ theorem renItems_ok : ∀ {acc acc' : RenAcc S α} {A B : List (XItem S α ι)},
     case h_1 acc₁ h₁ => exact renItems_ok (renItem_ok hok h₁) h
     case h_2 => exact absurd h (by simp)
 
-theorem renItems_sound [Subsingleton ι] : ∀ {acc acc' : RenAcc S α} {A B : List (XItem S α ι)},
+theorem renItems_sound : ∀ {acc acc' : RenAcc S α} {A B : List (XItem S α)},
     renItems acc A B = some acc' → ∀ ρ : Ren S α, RenAcc.Agrees ρ acc' → xRen ρ A = B
   | _, _, [], [], _, _, _ => rfl
   | acc, acc', [], _ :: _, h, _, _ => by simp [renItems] at h
@@ -846,7 +839,7 @@ theorem renItems_sound [Subsingleton ι] : ∀ {acc acc' : RenAcc S α} {A B : L
     case h_2 => exact absurd h (by simp)
 
 theorem renItems_isSome {ρ : Ren S α} (hinj : Ren.Injective ρ) :
-    ∀ {acc : RenAcc S α}, RenAcc.Agrees ρ acc → ∀ A : List (XItem S α ι),
+    ∀ {acc : RenAcc S α}, RenAcc.Agrees ρ acc → ∀ A : List (XItem S α),
       ∃ acc', renItems acc A (xRen ρ A) = some acc' ∧ RenAcc.Agrees ρ acc'
   | acc, hag, [] => ⟨acc, rfl, hag⟩
   | acc, hag, it :: l => by
@@ -855,8 +848,8 @@ theorem renItems_isSome {ρ : Ren S α} (hinj : Ren.Injective ρ) :
     exact ⟨acc', by rw [xRen_cons, renItems, h₁]; exact h, hag'⟩
 
 /-- **Each slack item against any candidate**, backtracking. -/
-def renSlack (cands : List (XItem S α ι)) :
-    RenAcc S α → List (XItem S α ι) → Option (RenAcc S α)
+def renSlack (cands : List (XItem S α)) :
+    RenAcc S α → List (XItem S α) → Option (RenAcc S α)
   | acc, [] => some acc
   | acc, it :: rest =>
     cands.findSome? fun it' =>
@@ -864,8 +857,8 @@ def renSlack (cands : List (XItem S α ι)) :
       | some acc' => renSlack cands acc' rest
       | none => none
 
-theorem renSlack_sub {cands : List (XItem S α ι)} :
-    ∀ {acc acc' : RenAcc S α} {l : List (XItem S α ι)},
+theorem renSlack_sub {cands : List (XItem S α)} :
+    ∀ {acc acc' : RenAcc S α} {l : List (XItem S α)},
       renSlack cands acc l = some acc' → ∀ p ∈ acc, p ∈ acc'
   | acc, acc', [], h, p, hp => by
     rw [renSlack, Option.some.injEq] at h
@@ -877,8 +870,8 @@ theorem renSlack_sub {cands : List (XItem S α ι)} :
     case h_1 acc₁ h₁ => exact renSlack_sub hf p (renItem_sub h₁ p hp)
     case h_2 => exact absurd hf (by simp)
 
-theorem renSlack_ok {cands : List (XItem S α ι)} :
-    ∀ {acc acc' : RenAcc S α} {l : List (XItem S α ι)},
+theorem renSlack_ok {cands : List (XItem S α)} :
+    ∀ {acc acc' : RenAcc S α} {l : List (XItem S α)},
       RenAcc.Ok acc → renSlack cands acc l = some acc' → RenAcc.Ok acc'
   | acc, acc', [], hok, h => by
     rw [renSlack, Option.some.injEq] at h
@@ -890,8 +883,8 @@ theorem renSlack_ok {cands : List (XItem S α ι)} :
     case h_1 acc₁ h₁ => exact renSlack_ok (renItem_ok hok h₁) hf
     case h_2 => exact absurd hf (by simp)
 
-theorem renSlack_sound [Subsingleton ι] {cands : List (XItem S α ι)} :
-    ∀ {acc acc' : RenAcc S α} {l : List (XItem S α ι)}, renSlack cands acc l = some acc' →
+theorem renSlack_sound {cands : List (XItem S α)} :
+    ∀ {acc acc' : RenAcc S α} {l : List (XItem S α)}, renSlack cands acc l = some acc' →
       ∀ ρ : Ren S α, RenAcc.Agrees ρ acc' → ∀ it ∈ l, ∃ it' ∈ cands, XItem.ren ρ it = it'
   | _, _, [], _, _, _, _, h => absurd h (by simp)
   | acc, acc', it₀ :: rest, h, ρ, hag, it, hit => by
@@ -904,8 +897,8 @@ theorem renSlack_sound [Subsingleton ι] {cands : List (XItem S α ι)} :
       · exact renSlack_sound hf ρ hag it hit
     case h_2 => exact absurd hf (by simp)
 
-theorem renSlack_isSome {ρ : Ren S α} (hinj : Ren.Injective ρ) {cands : List (XItem S α ι)} :
-    ∀ {acc : RenAcc S α} {l : List (XItem S α ι)}, RenAcc.Agrees ρ acc →
+theorem renSlack_isSome {ρ : Ren S α} (hinj : Ren.Injective ρ) {cands : List (XItem S α)} :
+    ∀ {acc : RenAcc S α} {l : List (XItem S α)}, RenAcc.Agrees ρ acc →
       (∀ it ∈ l, XItem.ren ρ it ∈ cands) → (renSlack cands acc l).isSome = true
   | _, [], _, _ => rfl
   | acc, it :: rest, hag, hmem => by
@@ -917,13 +910,13 @@ theorem renSlack_isSome {ρ : Ren S α} (hinj : Ren.Injective ρ) {cands : List 
     exact ih
 
 /-- **The decision.** -/
-def subsumesTest (Γ Γ' : XSystem S α ι) : Bool :=
+def subsumesTest (Γ Γ' : XSystem S α) : Bool :=
   match renItems [] (xDropSlack Γ) (xDropSlack Γ') with
   | none => false
   | some acc => (renSlack (Γ'.filter XItem.isSlack) acc (Γ.filter XItem.isSlack)).isSome
 
 /-- **Soundness**: a positive test is the stopping condition's subsumption. -/
-theorem xSubsumes_of_subsumesTest [Subsingleton ι] {Γ Γ' : XSystem S α ι}
+theorem xSubsumes_of_subsumesTest {Γ Γ' : XSystem S α}
     (h : subsumesTest Γ Γ' = true) : XSubsumes Γ Γ' := by
   rw [subsumesTest] at h
   split at h
@@ -942,7 +935,7 @@ theorem xSubsumes_of_subsumesTest [Subsingleton ι] {Γ Γ' : XSystem S α ι}
       exact (List.mem_filter.mp hit').1
 
 /-- **Completeness**: the subsumption passes the test. -/
-theorem subsumesTest_of_xSubsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
+theorem subsumesTest_of_xSubsumes {Γ Γ' : XSystem S α} (h : XSubsumes Γ Γ') :
     subsumesTest Γ Γ' = true := by
   obtain ⟨ρ, σ, hinv, heq, hslack⟩ := h
   rw [xDropSlack_xRen] at heq
@@ -956,7 +949,7 @@ theorem subsumesTest_of_xSubsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ �
     by rwa [XItem.isSlack_ren]⟩
 
 /-- **So the stopping condition is decided.** -/
-theorem subsumesTest_iff [Subsingleton ι] {Γ Γ' : XSystem S α ι} :
+theorem subsumesTest_iff {Γ Γ' : XSystem S α} :
     subsumesTest Γ Γ' = true ↔ XSubsumes Γ Γ' :=
   ⟨xSubsumes_of_subsumesTest, subsumesTest_of_xSubsumes⟩
 
@@ -971,12 +964,12 @@ on what it maps. -/
 
 /-- **Two items are equal** when matching one against the other finds a renaming that is the
 identity on every variable it maps. -/
-def itemEqTest (it it' : XItem S α ι) : Bool :=
+def itemEqTest (it it' : XItem S α) : Bool :=
   match renItem [] it it' with
   | none => false
   | some acc => acc.all fun p => decide ((⟨p.1, p.2.1⟩ : Sigma α) = ⟨p.1, p.2.2⟩)
 
-theorem itemEqTest_iff [Subsingleton ι] {it it' : XItem S α ι} :
+theorem itemEqTest_iff {it it' : XItem S α} :
     itemEqTest it it' = true ↔ it = it' := by
   constructor
   · intro h
@@ -999,13 +992,13 @@ theorem itemEqTest_iff [Subsingleton ι] {it it' : XItem S α ι} :
     exact decide_eq_true (by rw [hag p hp])
 
 /-- Lists of items, item by item. -/
-def listEqTest : List (XItem S α ι) → List (XItem S α ι) → Bool
+def listEqTest : List (XItem S α) → List (XItem S α) → Bool
   | [], [] => true
   | it :: l, it' :: l' => itemEqTest it it' && listEqTest l l'
   | _, _ => false
 
-theorem listEqTest_iff [Subsingleton ι] :
-    ∀ {l l' : List (XItem S α ι)}, listEqTest l l' = true ↔ l = l'
+theorem listEqTest_iff :
+    ∀ {l l' : List (XItem S α)}, listEqTest l l' = true ↔ l = l'
   | [], [] => by simp [listEqTest]
   | [], _ :: _ => by simp [listEqTest]
   | _ :: _, [] => by simp [listEqTest]
@@ -1014,12 +1007,12 @@ theorem listEqTest_iff [Subsingleton ι] :
 
 /-- **The stopping condition at the identity renaming**: the non-slack parts are the same list,
 and every slack item of the first system is an item of the second. -/
-def subNTest (Γ Γ' : XSystem S α ι) : Bool :=
+def subNTest (Γ Γ' : XSystem S α) : Bool :=
   listEqTest (xDropSlack Γ) (xDropSlack Γ') &&
     (Γ.filter XItem.isSlack).all fun it => (Γ'.filter XItem.isSlack).any (itemEqTest it)
 
 /-- **It decides `XSubN`.** -/
-theorem subNTest_iff [Subsingleton ι] {Γ Γ' : XSystem S α ι} :
+theorem subNTest_iff {Γ Γ' : XSystem S α} :
     subNTest Γ Γ' = true ↔ XSubN Γ Γ' := by
   rw [subNTest, Bool.and_eq_true, listEqTest_iff, List.all_eq_true, XSubN]
   refine and_congr Iff.rfl ⟨fun h it hit hs => ?_, fun h it hit => ?_⟩

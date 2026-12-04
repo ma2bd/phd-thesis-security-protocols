@@ -18,11 +18,8 @@ set. `lem:subst_nps` says a substitution creates no non-pre-resolved term outsid
 along any derivation `nps(Σ)` stays inside the subterms of the normalisation constraints `𝒩` — which
 is what tells §4.4 that `Narrowing`'s replacement never touches a deduction constraint.
 
-Two encoding points. A value here is a family of terms indexed by `ι`, so "the subterm at a
-position" only makes sense when the family is headed by the same symbol in every component; that is
-`ValSub`, and it is exactly the shape the rules match on (`Imitate` and `Project` read a constraint
-as `f(t₁,…,tₙ)` read diagonally). And `nps` is a set of *values with their sort*, `XVal`, the
-first-order counterpart of `XFact`.
+`nps` is a set of *terms with their sort*, `XVal`, the first-order counterpart of `XFact`, and
+`ValSub` is the inductive subterm relation on `XVal` matching the shape the rules act on.
 
 This is `lem:nps`.
 -/
@@ -31,89 +28,78 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
-/-- A value with its sort: what the thesis calls a first-order term of a system. -/
-abbrev XVal (S : Signature) (α : S.Srt → Type) (ι : Type) : Type := (τ : S.Srt) × Val S α ι τ
+/-- A term with its sort: what the thesis calls a first-order term of a system. -/
+abbrev XVal (S : Signature) (α : S.Srt → Type) : Type := (τ : S.Srt) × Term S α τ
 
 /-! ## Sub-values -/
 
-/-- `u` is a **sub-value** of `t`: the same position in every component. A value being a family of
-terms, this asks the family to be headed by one symbol at each step down — which is how the rules
-read a constraint, and how `Narrowing` reads the subterm it rewrites. -/
-inductive ValSub : XVal S α ι → XVal S α ι → Prop
-  | /-- A value is a sub-value of itself. -/
-    refl (t : XVal S α ι) : ValSub t t
-  | /-- And so is a sub-value of one of its arguments. -/
+/-- `u` is a **subterm** of `t`, packaged on `XVal`. -/
+inductive ValSub : XVal S α → XVal S α → Prop
+  | /-- A term is a subterm of itself. -/
+    refl (t : XVal S α) : ValSub t t
+  | /-- And so is a subterm of one of its arguments. -/
     arg {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
-      (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) (i : Fin (S.arity f))
-      {u : XVal S α ι} (h : ValSub ⟨S.argSort f i, ts i⟩ u) :
-      ValSub ⟨τ, fun j => .app f hf fun k => ts k j⟩ u
+      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f))
+      {u : XVal S α} (h : ValSub ⟨S.argSort f i, ts i⟩ u) :
+      ValSub ⟨τ, .app f hf ts⟩ u
 
-/-- A **strict** sub-value: one step down at least. -/
-inductive ValSubStrict : XVal S α ι → XVal S α ι → Prop
+/-- A **strict** subterm: one step down at least. -/
+inductive ValSubStrict : XVal S α → XVal S α → Prop
   | arg {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
-      (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) (i : Fin (S.arity f))
-      {u : XVal S α ι} (h : ValSub ⟨S.argSort f i, ts i⟩ u) :
-      ValSubStrict ⟨τ, fun j => .app f hf fun k => ts k j⟩ u
+      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f))
+      {u : XVal S α} (h : ValSub ⟨S.argSort f i, ts i⟩ u) :
+      ValSubStrict ⟨τ, .app f hf ts⟩ u
 
-theorem ValSub.of_strict {t u : XVal S α ι} (h : ValSubStrict t u) : ValSub t u := by
+theorem ValSub.of_strict {t u : XVal S α} (h : ValSubStrict t u) : ValSub t u := by
   cases h with
   | arg hf ts i h => exact .arg hf ts i h
 
-theorem ValSub.trans {t u v : XVal S α ι} (h : ValSub t u) (h' : ValSub u v) : ValSub t v := by
+theorem ValSub.trans {t u v : XVal S α} (h : ValSub t u) (h' : ValSub u v) : ValSub t v := by
   induction h with
   | refl _ => exact h'
   | arg hf ts i _ ih => exact .arg hf ts i (ih h')
 
-/-! ## `st(𝒩)`, read on terms
+/-! ## `st(𝒩)` -/
 
-The thesis' `st(𝒩)` is a set of terms. Here a value is a family of terms indexed by `ι`, and a
-variable may sit at *different positions in different components*, so its image under a substitution
-is not a sub-value of the instance in any positional sense. What survives — and what the invariant
-needs — is the componentwise reading: a term belongs to `st(𝒩)` when it is a subterm of *some*
-component of *some* value of `𝒩`. For `ι = Unit`, which is the thesis' setting, the two readings
-agree.
--/
+/-- The subterms of a set of terms: the thesis' `st(T)`. -/
+def termSubs (T : Set (XVal S α)) : Set (XVal S α) :=
+  {q | ∃ t ∈ T, q ∈ t.2.subterms}
 
-/-- The subterms of the components of a set of values: the thesis' `st(T)`, on terms. -/
-def termSubs (T : Set (XVal S α ι)) : Set ((τ : S.Srt) × Term S α τ) :=
-  {q | ∃ t ∈ T, ∃ i : ι, q ∈ (t.2 i).subterms}
+theorem mem_termSubs_self {T : Set (XVal S α)} {t : XVal S α} (h : t ∈ T) :
+    t ∈ termSubs T :=
+  ⟨t, h, Term.self_mem_subterms _⟩
 
-theorem mem_termSubs_self {T : Set (XVal S α ι)} {t : XVal S α ι} (h : t ∈ T) (i : ι) :
-    (⟨t.1, t.2 i⟩ : (τ : S.Srt) × Term S α τ) ∈ termSubs T :=
-  ⟨t, h, i, Term.self_mem_subterms _⟩
-
-theorem termSubs_mono {T T' : Set (XVal S α ι)} (h : T ⊆ T') : termSubs T ⊆ termSubs T' := by
-  rintro q ⟨t, ht, i, hi⟩
-  exact ⟨t, h ht, i, hi⟩
+theorem termSubs_mono {T T' : Set (XVal S α)} (h : T ⊆ T') : termSubs T ⊆ termSubs T' := by
+  rintro q ⟨t, ht, hi⟩
+  exact ⟨t, h ht, hi⟩
 
 /-- A subterm of something in `st(T)` is in `st(T)`. -/
-theorem mem_termSubs_of_mem_subterms {T : Set (XVal S α ι)}
-    {q r : (τ : S.Srt) × Term S α τ} (hq : q ∈ termSubs T) (hr : r ∈ q.2.subterms) :
+theorem mem_termSubs_of_mem_subterms {T : Set (XVal S α)}
+    {q r : XVal S α} (hq : q ∈ termSubs T) (hr : r ∈ q.2.subterms) :
     r ∈ termSubs T := by
-  obtain ⟨t, ht, i, hi⟩ := hq
-  exact ⟨t, ht, i, Term.subterms_subset hi hr⟩
+  obtain ⟨t, ht, hi⟩ := hq
+  exact ⟨t, ht, Term.subterms_subset hi hr⟩
 
-/-- A sub-value's components are subterms of the value's components. -/
-theorem mem_subterms_of_valSub {t u : XVal S α ι} (h : ValSub t u) (i : ι) :
-    (⟨u.1, u.2 i⟩ : (τ : S.Srt) × Term S α τ) ∈ (t.2 i).subterms := by
+/-- `ValSub` implies membership in `Term.subterms`. -/
+theorem mem_subterms_of_valSub {t u : XVal S α} (h : ValSub t u) :
+    u ∈ t.2.subterms := by
   induction h with
   | refl _ => exact Term.self_mem_subterms _
   | @arg τ f hf ts k u hsub ih =>
-    refine Term.subterms_subset (q := ⟨S.argSort f k, ts k i⟩) ?_ ih
+    refine Term.subterms_subset (q := ⟨S.argSort f k, ts k⟩) ?_ ih
     exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨k, Term.self_mem_subterms _⟩)
 
-/-- So a sub-value of something in `T` has all its components in `st(T)`. -/
-theorem mem_termSubs_of_valSub {T : Set (XVal S α ι)} {t u : XVal S α ι} (ht : t ∈ T)
-    (h : ValSub t u) (i : ι) : (⟨u.1, u.2 i⟩ : (τ : S.Srt) × Term S α τ) ∈ termSubs T :=
-  ⟨t, ht, i, mem_subterms_of_valSub h i⟩
+/-- So a subterm of something in `T` lies in `st(T)`. -/
+theorem mem_termSubs_of_valSub {T : Set (XVal S α)} {t u : XVal S α} (ht : t ∈ T)
+    (h : ValSub t u) : u ∈ termSubs T :=
+  ⟨t, ht, mem_subterms_of_valSub h⟩
 
-/-- **A variable's image is a subterm of the instance.** This is what replaces "`supp(μ)μ ⊆ st(t)`"
-when a variable's occurrences need not be at one position. -/
+/-- **A variable's image is a subterm of the instance**: `supp(μ)μ ⊆ st(tμ)`. -/
 theorem mem_subterms_of_mem_varFinset [DecidableEq (Sigma α)] {σ : Subst S α α} {p : Sigma α} :
     ∀ {τ : S.Srt} {t : Term S α τ}, p ∈ t.varFinset →
-      (⟨p.1, σ p.1 p.2⟩ : (τ : S.Srt) × Term S α τ) ∈ (t.subst σ).subterms
+      (⟨p.1, σ p.1 p.2⟩ : XVal S α) ∈ (t.subst σ).subterms
   | _, .var x, h => by
     rw [Term.varFinset_var, Finset.mem_singleton] at h
     subst h
@@ -125,64 +111,63 @@ theorem mem_subterms_of_mem_varFinset [DecidableEq (Sigma α)] {σ : Subst S α 
     exact Set.mem_insert_of_mem _
       (Set.mem_iUnion.mpr ⟨i, mem_subterms_of_mem_varFinset hi⟩)
 
-/-- `T` lies inside the subterms of `T'`, read componentwise: this is the thesis' `T ⊆ st(T')` for
-values with several components. -/
-def ValsIn (T T' : Set (XVal S α ι)) : Prop :=
-  ∀ p ∈ T, ∀ i : ι, (⟨p.1, p.2 i⟩ : (τ : S.Srt) × Term S α τ) ∈ termSubs T'
+/-- `T` lies inside the subterms of `T'`: the thesis' `T ⊆ st(T')`. -/
+def ValsIn (T T' : Set (XVal S α)) : Prop :=
+  ∀ p ∈ T, p ∈ termSubs T'
 
-theorem ValsIn.rfl' (T : Set (XVal S α ι)) : ValsIn T T := fun _ hp i => mem_termSubs_self hp i
+theorem ValsIn.rfl' (T : Set (XVal S α)) : ValsIn T T := fun _ hp => mem_termSubs_self hp
 
-theorem ValsIn.trans {T T' T'' : Set (XVal S α ι)} (h : ValsIn T T') (h' : ValsIn T' T'') :
+theorem ValsIn.trans {T T' T'' : Set (XVal S α)} (h : ValsIn T T') (h' : ValsIn T' T'') :
     ValsIn T T'' := by
-  intro p hp i
-  obtain ⟨t, ht, i', hi'⟩ := h p hp i
-  exact mem_termSubs_of_mem_subterms (h' t ht i') hi'
+  intro p hp
+  obtain ⟨t, ht, hi⟩ := h p hp
+  exact mem_termSubs_of_mem_subterms (h' t ht) hi
 
-theorem ValsIn.mono_left {T₀ T T' : Set (XVal S α ι)} (h : T₀ ⊆ T) (h' : ValsIn T T') :
+theorem ValsIn.mono_left {T₀ T T' : Set (XVal S α)} (h : T₀ ⊆ T) (h' : ValsIn T T') :
     ValsIn T₀ T' := fun p hp => h' p (h hp)
 
-theorem ValsIn.mono_right {T T' T'' : Set (XVal S α ι)} (h' : ValsIn T T') (h : T' ⊆ T'') :
-    ValsIn T T'' := fun p hp i => termSubs_mono h (h' p hp i)
+theorem ValsIn.mono_right {T T' T'' : Set (XVal S α)} (h' : ValsIn T T') (h : T' ⊆ T'') :
+    ValsIn T T'' := fun p hp => termSubs_mono h (h' p hp)
 
-theorem ValsIn.of_subset {T T' : Set (XVal S α ι)} (h : T ⊆ T') : ValsIn T T' :=
+theorem ValsIn.of_subset {T T' : Set (XVal S α)} (h : T ⊆ T') : ValsIn T T' :=
   (ValsIn.rfl' T').mono_left h
 
 /-! ## The non-pre-resolved terms -/
 
 /-- **The terms of the deduction constraints that are not pre-resolved**: those a constraint asks
 for that are not a variable, and those two distinct constraints share. -/
-def xNps (Γ : XSystem S α ι) : Set (XVal S α ι) :=
-  {p | (∃ X : α p.1, XItem.ded X p.2 ∈ Γ ∧ ∀ x : α p.1, p.2 ≠ fun _ => Term.var x) ∨
+def xNps (Γ : XSystem S α) : Set (XVal S α) :=
+  {p | (∃ X : α p.1, XItem.ded X p.2 ∈ Γ ∧ ∀ x : α p.1, p.2 ≠ Term.var x) ∨
     ∃ X Y : α p.1, XItem.ded X p.2 ∈ Γ ∧ XItem.ded Y p.2 ∈ Γ ∧ X ≠ Y}
 
 /-- **A reordering does not change them**, the reading being a set. -/
-theorem xNps_perm {Γ Δ : XSystem S α ι} (h : Γ.Perm Δ) : xNps Γ = xNps Δ := by
+theorem xNps_perm {Γ Δ : XSystem S α} (h : Γ.Perm Δ) : xNps Γ = xNps Δ := by
   ext p
   simp only [xNps, Set.mem_ofPred_eq, h.mem_iff]
 
-/-- The values the normalisation constraints carry. -/
-def xNormVals (Γ : XSystem S α ι) : Set (XVal S α ι) := {p | XItem.norm p.2 ∈ Γ}
+/-- The terms the normalisation constraints carry. -/
+def xNormVals (Γ : XSystem S α) : Set (XVal S α) := {p | XItem.norm p.2 ∈ Γ}
 
 /-- `nps` is monotone in the system, as the thesis notes. -/
-theorem xNps_mono {Γ Δ : XSystem S α ι} (h : Γ ⊆ Δ) : xNps Γ ⊆ xNps Δ := by
+theorem xNps_mono {Γ Δ : XSystem S α} (h : Γ ⊆ Δ) : xNps Γ ⊆ xNps Δ := by
   rintro p (⟨X, hmem, hvar⟩ | ⟨X, Y, hX, hY, hne⟩)
   · exact Or.inl ⟨X, h hmem, hvar⟩
   · exact Or.inr ⟨X, Y, h hX, h hY, hne⟩
 
-theorem xNormVals_mono {Γ Δ : XSystem S α ι} (h : Γ ⊆ Δ) : xNormVals Γ ⊆ xNormVals Δ :=
+theorem xNormVals_mono {Γ Δ : XSystem S α} (h : Γ ⊆ Δ) : xNormVals Γ ⊆ xNormVals Δ :=
   fun _ hp => h hp
 
 /-- Only the deduction constraints matter: a system whose constraints are among another's has no
 more non-pre-resolved terms. -/
-theorem xNps_mono_ded {Γ Δ : XSystem S α ι}
-    (h : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ → XItem.ded X t ∈ Γ) :
+theorem xNps_mono_ded {Γ Δ : XSystem S α}
+    (h : ∀ (τ : S.Srt) (X : α τ) (t : Term S α τ), XItem.ded X t ∈ Δ → XItem.ded X t ∈ Γ) :
     xNps Δ ⊆ xNps Γ := by
   rintro p (⟨X, hmem, hvar⟩ | ⟨X, Y, hX, hY, hne⟩)
   · exact Or.inl ⟨X, h _ _ _ hmem, hvar⟩
   · exact Or.inr ⟨X, Y, h _ _ _ hX, h _ _ _ hY, hne⟩
 
 /-- Substituting the *recipes* changes no constraint's term. -/
-@[simp] theorem xNps_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem xNps_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α) :
     xNps (xSubstSo ρ Γ) = xNps Γ := by
   refine Set.Subset.antisymm (xNps_mono_ded fun τ X t hmem => ?_)
     (xNps_mono_ded fun τ X t hmem => ?_)
@@ -197,34 +182,30 @@ theorem xNps_mono_ded {Γ Δ : XSystem S α ι}
     | _ => exact absurd heq (by simp [XItem.substSo])
   · exact List.mem_map.mpr ⟨XItem.ded X t, hmem, rfl⟩
 
-/-! ## The image of a set of values -/
+/-! ## The image of a set of terms -/
 
-/-- The instances under `μ` of a set of values: the thesis' `Tσ`. -/
-def valImg (μ : Subst S α α) (T : Set (XVal S α ι)) : Set (XVal S α ι) :=
-  {q | ∃ p ∈ T, q = ⟨p.1, Val.isubst (diag μ) p.2⟩}
+/-- The instances under `μ` of a set of terms: the thesis' `Tσ`. -/
+def valImg (μ : Subst S α α) (T : Set (XVal S α)) : Set (XVal S α) :=
+  {q | ∃ p ∈ T, q = ⟨p.1, p.2.subst μ⟩}
 
-/-- The images of a list of variables, read as values: the thesis' `supp(μ)μ`. -/
-def varImg (μ : Subst S α α) (xs : List (Sigma α)) : Set (XVal S α ι) :=
-  {q | ∃ p ∈ xs, q = ⟨p.1, fun _ => μ p.1 p.2⟩}
+/-- The images of a list of variables: the thesis' `supp(μ)μ`. -/
+def varImg (μ : Subst S α α) (xs : List (Sigma α)) : Set (XVal S α) :=
+  {q | ∃ p ∈ xs, q = ⟨p.1, μ p.1 p.2⟩}
 
-theorem mem_valImg {μ : Subst S α α} {T : Set (XVal S α ι)} {p : XVal S α ι} (h : p ∈ T) :
-    (⟨p.1, Val.isubst (diag μ) p.2⟩ : XVal S α ι) ∈ valImg μ T := ⟨p, h, rfl⟩
+theorem mem_valImg {μ : Subst S α α} {T : Set (XVal S α)} {p : XVal S α} (h : p ∈ T) :
+    (⟨p.1, p.2.subst μ⟩ : XVal S α) ∈ valImg μ T := ⟨p, h, rfl⟩
 
-theorem valImg_mono {μ : Subst S α α} {T T' : Set (XVal S α ι)} (h : T ⊆ T') :
+theorem valImg_mono {μ : Subst S α α} {T T' : Set (XVal S α)} (h : T ⊆ T') :
     valImg μ T ⊆ valImg μ T' := by
   rintro q ⟨p, hp, rfl⟩
   exact ⟨p, h hp, rfl⟩
 
 /-- **Instantiating preserves the reading**: from `T ⊆ st(T')` follows `Tμ ⊆ st(T'μ)`. -/
-theorem ValsIn.subst {T T' : Set (XVal S α ι)} (h : ValsIn T T') (μ : Subst S α α) :
+theorem ValsIn.subst {T T' : Set (XVal S α)} (h : ValsIn T T') (μ : Subst S α α) :
     ValsIn (valImg μ T) (valImg μ T') := by
-  rintro p ⟨q, hq, rfl⟩ i
-  obtain ⟨t, ht, j, hj⟩ := h q hq i
-  exact ⟨⟨t.1, Val.isubst (diag μ) t.2⟩, mem_valImg ht, j, Term.mem_subterms_subst μ hj⟩
-
-/-- A substituted value, component by component. -/
-theorem isubst_diag_apply (μ : Subst S α α) {τ : S.Srt} (v : Val S α ι τ) (i : ι) :
-    Val.isubst (diag μ) v i = (v i).subst μ := rfl
+  rintro p ⟨q, hq, rfl⟩
+  obtain ⟨t, ht, hj⟩ := h q hq
+  exact ⟨⟨t.1, t.2.subst μ⟩, mem_valImg ht, Term.mem_subterms_subst μ hj⟩
 
 /-! ## `lem:subst_nps`: substituting creates nothing new outside the substitution's image -/
 
@@ -233,9 +214,9 @@ section Subst
 variable {μ : Subst S α α}
 
 /-- A constraint of a substituted system comes from a constraint of the system. -/
-theorem mem_xSubstFo_ded {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {v : Val S α ι τ}
+theorem mem_xSubstFo_ded {Γ : XSystem S α} {τ : S.Srt} {X : α τ} {v : Term S α τ}
     (h : XItem.ded X v ∈ xSubstFo μ Γ) :
-    ∃ t : Val S α ι τ, XItem.ded X t ∈ Γ ∧ v = Val.isubst (diag μ) t := by
+    ∃ t : Term S α τ, XItem.ded X t ∈ Γ ∧ v = t.subst μ := by
   obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
   cases it with
   | ded X' t' =>
@@ -252,7 +233,7 @@ theorem mem_xSubstFo_ded {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {v : Va
 instances of what was already one and the images of the variables it moves: if `tμ` is not
 pre-resolved in `Σμ` while `t` was pre-resolved in `Σ`, then `t` is a variable the substitution
 moves. -/
-theorem xNps_xSubstFo {Γ : XSystem S α ι} {xs : List (Sigma α)}
+theorem xNps_xSubstFo {Γ : XSystem S α} {xs : List (Sigma α)}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
     xNps (xSubstFo μ Γ) ⊆ valImg μ (xNps Γ) ∪ varImg μ xs := by
   rintro ⟨τ, v⟩ hq
@@ -261,15 +242,13 @@ theorem xNps_xSubstFo {Γ : XSystem S α ι} {xs : List (Sigma α)}
   rcases hq with ⟨X, hmem, hvar⟩ | ⟨X, Y, hX, hY, hne⟩
   · obtain ⟨t, hmem', hv⟩ := mem_xSubstFo_ded hmem
     subst v
-    by_cases ht : ∃ x : α τ, t = fun _ => Term.var x
+    by_cases ht : ∃ x : α τ, t = Term.var x
     · -- the constraint asked for a variable, so the substitution moved it
       obtain ⟨x, rfl⟩ := ht
       refine Or.inr ⟨⟨τ, x⟩, ?_, rfl⟩
       by_contra hx
       refine hvar x ?_
-      have h1 : μ τ x = Term.var x := hsupp ⟨τ, x⟩ hx
-      change (fun _ => μ τ x : Val S α ι τ) = fun _ => Term.var x
-      rw [h1]
+      exact hsupp ⟨τ, x⟩ hx
     · -- it asked for something else, which was already not pre-resolved
       exact Or.inl ⟨⟨τ, t⟩, Or.inl ⟨X, hmem', fun x hx => ht ⟨x, hx⟩⟩, rfl⟩
   · obtain ⟨t, htmem, hv⟩ := mem_xSubstFo_ded hX
@@ -280,9 +259,9 @@ theorem xNps_xSubstFo {Γ : XSystem S α ι} {xs : List (Sigma α)}
       subst htt
       exact Or.inl ⟨⟨τ, t⟩, Or.inr ⟨X, Y, htmem, htmem', hne⟩, rfl⟩
     · -- two different constraints the substitution identified
-      by_cases hvt : ∃ x : α τ, t = fun _ => Term.var x
+      by_cases hvt : ∃ x : α τ, t = Term.var x
       · obtain ⟨x, rfl⟩ := hvt
-        by_cases hvt' : ∃ x' : α τ, t' = fun _ => Term.var x'
+        by_cases hvt' : ∃ x' : α τ, t' = Term.var x'
         · obtain ⟨x', rfl⟩ := hvt'
           -- two distinct variables with the same image: one of them is moved
           by_cases hx : (⟨τ, x⟩ : Sigma α) ∈ xs
@@ -292,13 +271,10 @@ theorem xNps_xSubstFo {Γ : XSystem S α ι} {xs : List (Sigma α)}
               refine htt ?_
               have h1 : μ τ x = Term.var x := hsupp ⟨τ, x⟩ hx
               have h2 : μ τ x' = Term.var x' := hsupp ⟨τ, x'⟩ hx'
-              have h3 : (fun _ => μ τ x : Val S α ι τ) = fun _ => μ τ x' := ht'
+              have h3 : μ τ x = μ τ x' := ht'
               rw [h1, h2] at h3
               exact h3
-            · have h1 : μ τ x = Term.var x := hsupp ⟨τ, x⟩ hx
-              have h3 : (fun _ => μ τ x : Val S α ι τ) = fun _ => μ τ x' := ht'
-              rw [← h3]
-              rfl
+            · exact congrArg (Sigma.mk τ) ht'
         · exact Or.inl ⟨⟨τ, t'⟩, Or.inl ⟨Y, htmem', fun x' hx' => hvt' ⟨x', hx'⟩⟩,
             congrArg (Sigma.mk τ) ht'⟩
       · exact Or.inl ⟨⟨τ, t⟩, Or.inl ⟨X, htmem, fun x hx => hvt ⟨x, hx⟩⟩, rfl⟩
@@ -307,11 +283,11 @@ end Subst
 
 /-! ## `lem:nps`: a pre-resolution step leaves only subterms of what was there
 
-`Coalesce` removes a constraint and touches no value, `Imitate` replaces a constraint by the ones
+`Coalesce` removes a constraint and touches no term, `Imitate` replaces a constraint by the ones
 asking for its arguments, and `Project` removes one and applies the unifier — whose support, by
 §4.1's convention, stays inside the variables of the two terms it unified, so its images are
 subterms of the instance of the constraint's term. The thesis' three conclusions are
-`nps(Σ') ⊆ st(nps(Σ))σ'`; read on terms, the last one is `ValsIn` against `valImg`.
+`nps(Σ') ⊆ st(nps(Σ))σ'`; read via `ValsIn`, the last one is `ValsIn` against `valImg`.
 -/
 
 section Lemma415
@@ -320,7 +296,7 @@ variable [DecidableEq (Sigma α)] {μ : Subst S α α}
 
 /-- **Coalesce** (`lem:nps`(i)): its constraints are among the old ones, so its non-pre-resolved
 terms are literally the old ones — no `st`, no instance. -/
-theorem xNps_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ} :
+theorem xNps_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ} {t : Term S α τ} :
     xNps (xSubstSo (oneSubst X₂ (Term.var X₁))
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
       ⊆ xNps (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
@@ -338,27 +314,27 @@ theorem xNps_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X
         · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h3))
 
 /-- **Imitate** (`lem:nps`(i)): the constraints it creates ask for the arguments of the one it
-removed, which was not a variable — so they are strict sub-values of a non-pre-resolved term. -/
-theorem xNps_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+removed, which was not a variable — so they are strict subterms of a non-pre-resolved term. -/
+theorem xNps_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} :
     ValsIn (xNps (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)))
-      (xNps (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) := by
+      (xNps (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂)) := by
   rw [xNps_xSubstSo]
-  intro p hp i
+  intro p hp
   -- the constraint the step removed is not pre-resolved: it asks for an application
-  have hold : (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι)
-      ∈ xNps (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) :=
+  have hold : (⟨τ, Term.app f hf ts⟩ : XVal S α)
+      ∈ xNps (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
     Or.inl ⟨X, List.mem_append.mpr (Or.inr (List.mem_cons_self ..)),
-      fun x hx => absurd (congrFun hx i) (by simp)⟩
+      fun _ hx => by simp at hx⟩
   -- and every constraint of the result is an old one or asks for one of its arguments
-  have hnew : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ),
+  have hnew : ∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ),
       XItem.ded Y u ∈ Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂ →
-      XItem.ded Y u ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂ ∨
-        ∃ k, (⟨υ, u⟩ : XVal S α ι) = ⟨S.argSort f k, ts k⟩ := by
+      XItem.ded Y u ∈ Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ ∨
+        ∃ k, (⟨υ, u⟩ : XVal S α) = ⟨S.argSort f k, ts k⟩ := by
     intro υ Y u hu
     rcases List.mem_append.mp hu with h | h
     · rcases List.mem_append.mp h with h1 | h1
@@ -372,8 +348,8 @@ theorem xNps_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
       · exact absurd heq (by simp)
       · exact Or.inl (List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1)))
   -- so `p` was already not pre-resolved, or it is one of the arguments
-  have hkey : p ∈ xNps (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) ∨
-      ∃ k, p = (⟨S.argSort f k, ts k⟩ : XVal S α ι) := by
+  have hkey : p ∈ xNps (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) ∨
+      ∃ k, p = (⟨S.argSort f k, ts k⟩ : XVal S α) := by
     rcases hp with ⟨Y, hu, hvar⟩ | ⟨Y, Z, hY, hZ, hne⟩
     · rcases hnew _ _ _ hu with h | ⟨k, hk⟩
       · exact Or.inl (Or.inl ⟨Y, h, hvar⟩)
@@ -384,42 +360,34 @@ theorem xNps_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
         · exact Or.inr ⟨k, hk⟩
       · exact Or.inr ⟨k, hk⟩
   rcases hkey with h | ⟨k, rfl⟩
-  · exact mem_termSubs_self h i
-  · exact mem_termSubs_of_valSub hold (.arg hf ts k (.refl _)) i
+  · exact mem_termSubs_self h
+  · exact mem_termSubs_of_valSub hold (.arg hf ts k (.refl _))
 
 /-- **The unifier's own images.** When its support stays inside the variables of the two terms it
 unifies — §4.1's convention — every binding it makes is a subterm of the instance of either, so of
 any set containing the second one. This is the thesis' `supp(μ)μ ⊆ st(vμ)`. -/
-theorem valsIn_varImg {τ : S.Srt} {u v : Val S α ι τ} {xs : List (Sigma α)}
-    {T : Set (XVal S α ι)} (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hv : (⟨τ, v⟩ : XVal S α ι) ∈ T) :
+theorem valsIn_varImg {τ : S.Srt} {u v : Term S α τ} {xs : List (Sigma α)}
+    {T : Set (XVal S α)} (hunif : u.subst μ = v.subst μ)
+    (hxs : ∀ p ∈ xs, p ∈ ↑u.varFinset ∪ ↑v.varFinset) (hv : (⟨τ, v⟩ : XVal S α) ∈ T) :
     ValsIn (varImg μ xs) (valImg μ T) := by
-  rintro p ⟨q, hq, rfl⟩ i
-  refine ⟨⟨τ, Val.isubst (diag μ) v⟩, mem_valImg hv, ?_⟩
-  rcases hxs q hq with h | h
-  · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp h
-    refine ⟨j, ?_⟩
-    dsimp only
-    rw [← hunif, isubst_diag_apply]
-    exact mem_subterms_of_mem_varFinset (Finset.mem_coe.mp hj)
-  · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp h
-    refine ⟨j, ?_⟩
-    dsimp only
-    rw [isubst_diag_apply]
-    exact mem_subterms_of_mem_varFinset (Finset.mem_coe.mp hj)
+  rintro p ⟨q, hq, rfl⟩
+  refine ⟨⟨τ, v.subst μ⟩, mem_valImg hv, ?_⟩
+  rcases Finset.mem_union.mp (hxs q hq) with h | h
+  · rw [← hunif]
+    exact mem_subterms_of_mem_varFinset h
+  · exact mem_subterms_of_mem_varFinset h
 
 /-- **Project** (`lem:nps`(i)): what is left is the old constraints instantiated, plus the unifier's
 own images, which are subterms of the constraint's instantiated term. -/
-theorem xNps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem xNps_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
     {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {xs : List (Sigma α)}
-    (hunif : Val.isubst (diag μ) t
-      = Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j))
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {xs : List (Sigma α)}
+    (hunif : t.subst μ = (Term.app f hf ts).subst μ)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => .app f hf fun i => ts i j)) :
+    (hxs : ∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset) :
     ValsIn (xNps (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo xs μ))
-      (valImg μ (xNps (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂))) := by
+      (valImg μ (xNps (Γ₁ ++ XItem.ded X (.app f hf ts) :: Γ₂))) := by
   -- the records the rule appends carry no constraint
   have hrec : xNps (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
       xRecordsFo xs μ)
@@ -431,7 +399,7 @@ theorem xNps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t
       exact absurd hq (by simp)
   -- and the constraints the substitution acts on are the old ones, minus the one it read
   have hxsub : xNps (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
-      ⊆ xNps (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+      ⊆ xNps (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) := by
     rw [xNps_xSubstSo]
     refine xNps_mono_ded fun υ Y u hmem => ?_
     rcases List.mem_append.mp hmem with h | h
@@ -440,17 +408,17 @@ theorem xNps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t
       · exact absurd heq (by simp)
       · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1))
   -- the constraint the rule read is not pre-resolved
-  intro p hp i
-  have hold : (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι)
-      ∈ xNps (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) :=
+  intro p hp
+  have hold : (⟨τ, Term.app f hf ts⟩ : XVal S α)
+      ∈ xNps (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) :=
     Or.inl ⟨X, List.mem_append.mpr (Or.inr (List.mem_cons_self ..)),
-      fun x hx => absurd (congrFun hx i) (by simp)⟩
+      fun _ hx => by simp at hx⟩
   rcases (xNps_xSubstFo hsupp) (hrec hp) with h | h
   · -- an old constraint's term, instantiated
     obtain ⟨q, hq, rfl⟩ := h
-    exact mem_termSubs_self (mem_valImg (hxsub hq)) i
+    exact mem_termSubs_self (mem_valImg (hxsub hq))
   · -- a variable of the unification, whose image is a subterm of the instance
-    exact valsIn_varImg hunif hxs hold _ h i
+    exact valsIn_varImg hunif hxs hold _ h
 
 end Lemma415
 
@@ -478,7 +446,7 @@ theorem exists_split {β : Type*} : ∀ {l : List β} {a b : β}, a ∈ l → b 
         · exact ⟨c :: l₁, l₂, l₃, Or.inl (by rw [h]; simp)⟩
         · exact ⟨c :: l₁, l₂, l₃, Or.inr (by rw [h]; simp)⟩
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α}
 
 /-- **A system is pre-resolved exactly when nothing in it is not pre-resolved**, which is the remark
 §4.3.1 opens with: `nps` measures the distance to `def:syst_particuliers`. Well-formedness is what
@@ -487,7 +455,7 @@ rules out the one system the thesis' sets rule out by themselves — the same co
 theorem xNps_eq_empty_iff (hwf : XSysWF Γ) : xNps Γ = ∅ ↔ XPreResolved Γ := by
   constructor
   · intro hnps
-    have hempty : ∀ q : XVal S α ι, q ∉ xNps Γ := by
+    have hempty : ∀ q : XVal S α, q ∉ xNps Γ := by
       intro q hq
       rw [hnps] at hq
       exact absurd hq (Set.notMem_empty q)
@@ -512,27 +480,27 @@ theorem xNps_eq_empty_iff (hwf : XSysWF Γ) : xNps Γ = ∅ ↔ XPreResolved Γ 
       | ded X t =>
         cases it' with
         | ded X' t' =>
-          have hvar : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ →
-              ∃ y : α υ, u = fun _ => Term.var y := by
+          have hvar : ∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ), XItem.ded Y u ∈ Γ →
+              ∃ y : α υ, u = Term.var y := by
             intro υ Y u hu
             by_contra hc
             exact hempty ⟨υ, u⟩ (Or.inl ⟨Y, hu, fun y hy => hc ⟨y, hy⟩⟩)
           obtain ⟨x, rfl⟩ := hvar _ _ _ hmem
           obtain ⟨x', rfl⟩ := hvar _ _ _ hmem'
           have hx : p = (⟨_, x⟩ : Sigma α) := by
-            simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
-              Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp
+            simp only [XItem.covered, Term.varFinset_var, Finset.coe_singleton,
+              Set.mem_singleton_iff] at hp
             exact hp
           have hx' : p = (⟨_, x'⟩ : Sigma α) := by
-            simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
-              Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp'
+            simp only [XItem.covered, Term.varFinset_var, Finset.coe_singleton,
+              Set.mem_singleton_iff] at hp'
             exact hp'
           obtain ⟨rfl, hxv⟩ := Sigma.mk.injEq .. ▸ hx.symm.trans hx'
           have hx'' : x = x' := by simpa using hxv
           subst hx''
           have hne : X ≠ X' := fun hc =>
             hwf.bound_ne hdec (p := ⟨_, X⟩) rfl (by rw [XItem.bound, ← hc])
-          exact hempty ⟨_, fun _ => Term.var x⟩ (Or.inr ⟨X, X', hmem, hmem', hne⟩)
+          exact hempty ⟨_, Term.var x⟩ (Or.inr ⟨X, X', hmem, hmem', hne⟩)
         | _ => simp [XItem.covered] at hp'
       | _ => simp [XItem.covered] at hp
   · intro hres
@@ -544,7 +512,7 @@ theorem xNps_eq_empty_iff (hwf : XSysWF Γ) : xNps Γ = ∅ ↔ XPreResolved Γ 
     · obtain ⟨x, hx⟩ := hres.varRhs _ hX
       have hxmem : (⟨p.1, x⟩ : Sigma α) ∈ XItem.covered (XItem.ded X p.2) := by
         rw [XItem.covered, hx]
-        exact Val.mem_vars_of_mem_varFinset (i := Classical.arbitrary ι) (by simp)
+        simp
       have hne' : XItem.ded X p.2 ≠ XItem.ded Y p.2 := by
         intro hc
         simp only [XItem.ded.injEq] at hc

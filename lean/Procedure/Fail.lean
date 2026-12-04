@@ -18,8 +18,8 @@ Then
   stratifié";
 * the same bound and `prop:inv_strat`'s invariant put the constraints that cover `t`'s variables
   before the position too (`subset_xCovered_of_xRuleOk`);
-* and `t₀λ = tλ` makes `t₀` and `t` unifiable, which with one index is a unifier of *terms*
-  (`Procedure/Diagonal.lean`'s `exists_unifier_of_isubst_eq`).
+* and `t₀λ = tλ` makes `t₀` and `t` unifiable (`Procedure/Diagonal.lean`'s
+  `exists_unifier_of_subst_eq`).
 
 `Fail`'s premise denies exactly that conjunction, so the rule does not apply.
 
@@ -39,19 +39,19 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## Lemma `lem:comp_fail` -/
 
 section Fail
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
-  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {rc : Subst S α α} {lv : Subst S α α}
 
 /-- **`Project`'s data, at a given unifier of the two values.** Everything `exists_project_data`
 proves once the unifier is chosen — which is left to the caller, the record list being slack the
 rule leaves open and an enumerator fixes. -/
-theorem project_data_of_unifier {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
+theorem project_data_of_unifier {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t₀ t : Term S α τ}
     {M : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hstrat : XStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hrc : RcOk rc (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
@@ -61,10 +61,10 @@ theorem project_data_of_unifier {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X 
     (htotM : XTotStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M) (hXrc : rc τ X = M.subst rc)
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀)
+    (hxs : ∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑t₀.varFinset)
     (himg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
-    (hvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) :
-    XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧ Val.vars t ⊆ xCovered Γ₁ ∧
+    (hvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑t.varFinset ∪ ↑t₀.varFinset) :
+    XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧ ↑t.varFinset ⊆ xCovered Γ₁ ∧
       FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ∧
       (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) ∧
       ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
@@ -83,11 +83,12 @@ theorem project_data_of_unifier {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X 
         (List.mem_map.mpr ⟨_, hit, rfl⟩)
     · exact (not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl).1 hded
   -- the bookkeeping: what the unifier moves is a variable of the values, which `hsep` frees
-  have hval : ∀ p ∈ Val.vars t ∪ Val.vars t₀,
+  have hval : ∀ p ∈ ↑t.varFinset ∪ ↑t₀.varFinset,
       p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by
-    rintro p (hp | hp)
-    · exact Set.mem_biUnion hrule hp
-    · exact Set.mem_biUnion hit hp
+    intro p hp
+    rcases Finset.mem_union.mp hp with hp | hp
+    · exact Set.mem_biUnion hrule (Finset.mem_coe.mpr hp)
+    · exact Set.mem_biUnion hit (Finset.mem_coe.mpr hp)
   have hfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂) :=
     fun p hp => hsep p (hval p (hxs p hp))
   have hfo : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) := by
@@ -102,9 +103,6 @@ theorem project_data_of_unifier {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X 
 
 section Abstract
 
-variable [Nonempty ι] [Subsingleton ι]
-
-
 /-- **`Project`'s data, from an environment rule that meets a constraint.** Everything `Project`
 asks for beyond the step's own shape follows from the rule and the two readings the derivation
 hands over — `Xλ = Mλ` and `tλ = t₀λ`:
@@ -113,12 +111,12 @@ hands over — `Xλ = Mλ` and `tλ = t₀λ`:
   stratification turns that bound into *positional* legality;
 * the same bound and `prop:inv_strat`'s invariant put the constraints that cover `t`'s variables
   before the position too;
-* `t₀λ = tλ` makes the two values unifiable, and with one index that is a unifier of terms, whose
-  support and images `hsep` keeps away from the variables the system introduces.
+* `t₀λ = tλ` makes the two values unifiable, and `hsep` keeps the unifier's support and images away
+  from the variables the system introduces.
 
 `Fail` denies this conjunction and the dispatch of §4.5 supplies it, so both read the lemma: the
 value is left arbitrary, since nothing here looks at the constraint's head. -/
-theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
+theorem exists_project_data {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t₀ t : Term S α τ}
     {M : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hstrat : XStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hrc : RcOk rc (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
@@ -126,21 +124,21 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     (hsep : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂), p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hrule : XRule (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M t)
     (htotM : XTotStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M) (hXrc : rc τ X = M.subst rc)
-    (heq : Val.isubst lv t = Val.isubst lv t₀) :
-    XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧ Val.vars t ⊆ xCovered Γ₁ ∧
+    (heq : t.subst lv = t₀.subst lv) :
+    XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧ ↑t.varFinset ⊆ xCovered Γ₁ ∧
       ∃ (μ : Subst S α α) (xs : List (Sigma α)),
-        Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
+        t.subst μ = t₀.subst μ ∧
         FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ∧
         (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
-        (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
+        (∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑t₀.varFinset) ∧ xs.Nodup ∧
         (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) ∧
         (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
           q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) ∧
-        (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
+        (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑t.varFinset ∪ ↑t₀.varFinset) ∧
         compFo μ lv = lv ∧
-        ∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)] := by
+        Mgu μ [(⟨τ, t, t₀⟩ : Rule S α)] := by
   obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
-    exists_unifier_of_isubst_eq heq
+    exists_unifier_of_subst_eq heq
   obtain ⟨hleg, hXM, hcovt, hfo, hfresh, himgsol⟩ :=
     project_data_of_unifier hwf hstrat hrc hsat hsep hrule htotM hXrc hsupp hxs himg hvars
   exact ⟨hleg, hXM, hcovt, μ, xs, hunif, hfo, hsupp, hxs, hnd, hfresh, himgsol, hvars, hlv, hmgu⟩
@@ -148,14 +146,14 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
 solution is the whole content — the constraint whose head is not public is met by an environment
 rule, and `Fail`'s premise says no rule meets it — and `hsep` is the encoding's price, §4.1's
 separation of the kinds of variable at the variables a unifier may move. -/
-theorem comp_fail {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+theorem comp_fail {Γ : XSystem S α} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (htot : XTotStratSys Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) : ¬ XStep Γ none := by
   intro hstep
   cases hstep with
   | @fail Γ₁ Γ₂ τ X f hf hnpub ts hnorule =>
-    have hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j)
-        ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
+    have hit : XItem.ded X (Term.app f hf ts)
+        ∈ Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ :=
       List.mem_append_right _ (List.mem_cons_self ..)
     -- the derivation reads an environment rule, its head not being public
     obtain ⟨M, t, hrule, hXrc, heq⟩ := exists_xRule_of_not_pub hrc hsat hnpub hit
@@ -170,10 +168,10 @@ system is pre-resolved exactly when no pre-resolution rule applies, so a system 
 pre-resolved admits *some* rule; `comp_fail` rules out the one that fails. This is the form the
 progression lemmas open with: along a derivation from a satisfiable system the pre-resolution phase
 always has a rule to run, and `Fail` is not it. -/
-theorem exists_xStep_of_not_preResolved [∀ τ : S.Srt, Infinite (α τ)] {Γ : XSystem S α ι}
+theorem exists_xStep_of_not_preResolved [∀ τ : S.Srt, Infinite (α τ)] {Γ : XSystem S α}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
-    (hres : ¬ XPreResolved Γ) : ∃ Γ' : XSystem S α ι, XStep Γ (some Γ') := by
+    (hres : ¬ XPreResolved Γ) : ∃ Γ' : XSystem S α, XStep Γ (some Γ') := by
   obtain ⟨r, hstep⟩ : ∃ r, XStep Γ r := by
     by_contra hc
     exact hres ((xPreResolved_iff hwf).mpr fun r hr => hc ⟨r, hr⟩)

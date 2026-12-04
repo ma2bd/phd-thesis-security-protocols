@@ -66,36 +66,36 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## The verdicts -/
 
 section Verdict
 
 /-- **What the search answers.** -/
-inductive Verdict (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
+inductive Verdict (S : Signature) (α : S.Srt → Type) : Type where
   | /-- A resolved system a standard derivation reaches. -/
-    found (Λ : XSystem S α ι) : Verdict S α ι
+    found (Λ : XSystem S α) : Verdict S α
   | /-- Every phase explored or pruned. -/
-    unsat : Verdict S α ι
+    unsat : Verdict S α
 
 /-- **Two verdicts combined**: a resolved system wins, `unsat` is neutral. -/
-def Verdict.join : Verdict S α ι → Verdict S α ι → Verdict S α ι
+def Verdict.join : Verdict S α → Verdict S α → Verdict S α
   | .found Λ, _ => .found Λ
   | .unsat, v => v
 
 /-- A combined verdict exhibits a system only if one of the two did. -/
-theorem Verdict.join_eq_found {a b : Verdict S α ι} {Λ : XSystem S α ι}
+theorem Verdict.join_eq_found {a b : Verdict S α} {Λ : XSystem S α}
     (h : a.join b = .found Λ) : a = .found Λ ∨ b = .found Λ := by
   cases a <;> cases b <;> simp_all [Verdict.join]
 
 /-- **Whether a verdict exhibits a system**, which is where a search stops. -/
-def Verdict.isFound : Verdict S α ι → Bool
+def Verdict.isFound : Verdict S α → Bool
   | .found _ => true
   | _ => false
 
-theorem Verdict.isFound_eq_true {v : Verdict S α ι} (h : v.isFound = true) :
-    ∃ Λ : XSystem S α ι, v = .found Λ := by
+theorem Verdict.isFound_eq_true {v : Verdict S α} (h : v.isFound = true) :
+    ∃ Λ : XSystem S α, v = .found Λ := by
   cases v with
   | found Λ => exact ⟨Λ, rfl⟩
   | _ => exact absurd h (by simp [Verdict.isFound])
@@ -114,7 +114,7 @@ section Cut
 
 /-- **The cut before the `k`-th frame item** (counting from zero), if there is one: the items
 before it, the item, the items after. -/
-def cutAt : Nat → XSystem S α ι → Option (XSystem S α ι × XItem S α ι × XSystem S α ι)
+def cutAt : Nat → XSystem S α → Option (XSystem S α × XItem S α × XSystem S α)
   | _, [] => none
   | 0, it :: Δ =>
     if it.isFrame then some ([], it, Δ) else (cutAt 0 Δ).map (fun c => (it :: c.1, c.2.1, c.2.2))
@@ -122,7 +122,7 @@ def cutAt : Nat → XSystem S α ι → Option (XSystem S α ι × XItem S α ι
     (cutAt (if it.isFrame then k else k + 1) Δ).map fun c => (it :: c.1, c.2.1, c.2.2)
 
 /-- **What the cut is**: the system split at a frame item with `k` frame items before. -/
-theorem cutAt_spec : ∀ {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι},
+theorem cutAt_spec : ∀ {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α} {it : XItem S α},
     cutAt k Δ = some (Λ₁, it, Λ₂) →
       Δ = Λ₁ ++ it :: Λ₂ ∧ it.isFrame = true ∧ (xFrameList Λ₁).length = k
   | _, [], _, _, _, h => by simp [cutAt] at h
@@ -156,8 +156,8 @@ theorem cutAt_spec : ∀ {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι} {it : XIte
 
 /-- **And the cut is the only one**: a system split at a frame item with `k` frame items before is
 what `cutAt k` computes. -/
-theorem cutAt_eq_of {it : XItem S α ι} (hit : it.isFrame = true) :
-    ∀ {Λ₁ : XSystem S α ι} {k : Nat} (Λ₂ : XSystem S α ι), (xFrameList Λ₁).length = k →
+theorem cutAt_eq_of {it : XItem S α} (hit : it.isFrame = true) :
+    ∀ {Λ₁ : XSystem S α} {k : Nat} (Λ₂ : XSystem S α), (xFrameList Λ₁).length = k →
       cutAt k (Λ₁ ++ it :: Λ₂) = some (Λ₁, it, Λ₂)
   | [], k, Λ₂, hlen => by
     rw [xFrameList, List.filter_nil, List.length_nil] at hlen
@@ -192,21 +192,21 @@ theorem cutAt_eq_of {it : XItem S α ι} (hit : it.isFrame = true) :
         case isFalse => rw [cutAt_eq_of hit Λ₂ hlen]; rfl
 
 /-- **The cut, if a rule stands there**: the `Context-1` case has nothing to test otherwise. -/
-def ruleCut (k : Nat) (Δ : XSystem S α ι) :
-    Option (XSystem S α ι × XItem S α ι × XSystem S α ι) :=
+def ruleCut (k : Nat) (Δ : XSystem S α) :
+    Option (XSystem S α × XItem S α × XSystem S α) :=
   match cutAt k Δ with
   | some (Λ₁, .know M t, Λ₂) => some (Λ₁, .know M t, Λ₂)
   | _ => none
 
 /-- A rule at the position is found. -/
-theorem ruleCut_eq_some {Δ Λ₁ Λ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} {k : Nat} (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
+theorem ruleCut_eq_some {Δ Λ₁ Λ₂ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} {k : Nat} (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂)
     (hlen : (xFrameList Λ₁).length = k) :
     ruleCut k Δ = some (Λ₁, XItem.know M t, Λ₂) := by
   rw [ruleCut, hΔ, cutAt_eq_of rfl Λ₂ hlen]
 
 /-- And what is found is a rule at the position. -/
-theorem ruleCut_spec {Δ Λ₁ Λ₂ : XSystem S α ι} {it : XItem S α ι} {k : Nat}
+theorem ruleCut_spec {Δ Λ₁ Λ₂ : XSystem S α} {it : XItem S α} {k : Nat}
     (h : ruleCut k Δ = some (Λ₁, it, Λ₂)) :
     Δ = Λ₁ ++ it :: Λ₂ ∧ (xFrameList Λ₁).length = k := by
   rw [ruleCut] at h
@@ -229,23 +229,21 @@ runs terminate by §4.1.3's measure with `Discard`'s own line in front (`prioMea
 section Sat
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
 
 /-- **The pre-resolved systems the pre-resolution rules reach**, every one of them: the system
 itself if it is pre-resolved, and whatever the systems one step away reach. -/
-def preSat [Nonempty ι] [Subsingleton ι] (Θ : XSystem S α ι) :
-    List (XSystem S α ι) :=
+def preSat (Θ : XSystem S α) :
+    List (XSystem S α) :=
   (if preResolvedTest Θ then [Θ] else []) ++
     (preSteps Θ).attach.flatMap fun x => preSat x.1
 termination_by prioMeas Θ
 decreasing_by exact prioMeas_lt_of_xPrioStep (XPrioStep.pre (preSteps_sound x.2))
 
-variable [Nonempty ι] [Subsingleton ι]
-
-theorem preSat_sound : ∀ {Θ Δ : XSystem S α ι}, Δ ∈ preSat Θ →
+theorem preSat_sound : ∀ {Θ Δ : XSystem S α}, Δ ∈ preSat Θ →
     XPreStar Θ Δ ∧ XPreResolved Δ := by
   intro Θ
-  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat Θ →
+  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α}, Δ ∈ preSat Θ →
     XPreStar Θ Δ ∧ XPreResolved Δ) ?_ Θ
   intro Θ ih Δ h
   rw [preSat, List.mem_append, List.mem_flatMap] at h
@@ -260,9 +258,9 @@ theorem preSat_sound : ∀ {Θ Δ : XSystem S α ι}, Δ ∈ preSat Θ →
     exact ⟨XPreStar.head (preSteps_sound x.2) hrun, hres⟩
 
 theorem preSat_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) :
-    ∀ {Θ Δ : XSystem S α ι}, Δ ∈ preSat Θ → XAvoids F Θ → XAvoids F Δ := by
+    ∀ {Θ Δ : XSystem S α}, Δ ∈ preSat Θ → XAvoids F Θ → XAvoids F Δ := by
   intro Θ
-  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat Θ →
+  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α}, Δ ∈ preSat Θ →
     XAvoids F Θ → XAvoids F Δ) ?_ Θ
   intro Θ ih Δ h hΘ
   rw [preSat, List.mem_append, List.mem_flatMap] at h
@@ -277,13 +275,13 @@ theorem preSat_avoids {F : Set (Sigma α)} (hF : FreshAvoids F) :
 /-- **And the run keeps the reservations**, which is what `XPhaseResvd.pre` asks. -/
 theorem preSat_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
     {F : Set (Sigma α)} (hF : FreshAvoids F) (hsub : xResvdSet R Z ⊆ F) :
-    ∀ {Θ Δ : XSystem S α ι}, Δ ∈ preSat Θ → XAvoids F Θ →
+    ∀ {Θ Δ : XSystem S α}, Δ ∈ preSat Θ → XAvoids F Θ →
       Relation.ReflTransGen
-        (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ := by
+        (fun Γ' Δ' : XSystem S α => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ := by
   intro Θ
-  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α ι}, Δ ∈ preSat Θ →
+  refine preSat.induct (fun Θ => ∀ {Δ : XSystem S α}, Δ ∈ preSat Θ →
     XAvoids F Θ → Relation.ReflTransGen
-      (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ) ?_ Θ
+      (fun Γ' Δ' : XSystem S α => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ) ?_ Θ
   intro Θ ih Δ h hΘ
   rw [preSat, List.mem_append, List.mem_flatMap] at h
   rcases h with h | ⟨x, -, h⟩
@@ -301,21 +299,19 @@ end Sat
 section DiscardAll
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι]
+  [DecidableEq (Sigma α)]
 
 /-- **The systems `Discard` runs reach**, every one of them: the system itself, and whatever the
 systems one `Discard` away reach. A standard derivation's phase ends at any of them, so all are
 searched from; the thesis' phase ends at a saturated one, which is among them. -/
-def discardAll [Nonempty ι] [Subsingleton ι] (Δ : XSystem S α ι) : List (XSystem S α ι) :=
+def discardAll (Δ : XSystem S α) : List (XSystem S α) :=
   Δ :: (stepDiscard Δ).attach.flatMap fun x => discardAll x.1
 termination_by prioMeas Δ
 decreasing_by exact prioMeas_lt_of_xPrioStep (stepDiscard_sound x.2)
 
-variable [Nonempty ι] [Subsingleton ι]
-
-theorem discardAll_sound : ∀ {Δ Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ → XDiscardStar Δ Δ' := by
+theorem discardAll_sound : ∀ {Δ Δ' : XSystem S α}, Δ' ∈ discardAll Δ → XDiscardStar Δ Δ' := by
   intro Δ
-  refine discardAll.induct (fun Δ => ∀ {Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ →
+  refine discardAll.induct (fun Δ => ∀ {Δ' : XSystem S α}, Δ' ∈ discardAll Δ →
     XDiscardStar Δ Δ') ?_ Δ
   intro Δ ih Δ' h
   rw [discardAll, List.mem_cons, List.mem_flatMap] at h
@@ -323,15 +319,15 @@ theorem discardAll_sound : ∀ {Δ Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ
   · exact XDiscardStar.refl _
   · exact XDiscardStar.head (stepDiscard_discardStep x.2) (ih x h)
 
-theorem self_mem_discardAll (Δ : XSystem S α ι) : Δ ∈ discardAll Δ := by
+theorem self_mem_discardAll (Δ : XSystem S α) : Δ ∈ discardAll Δ := by
   rw [discardAll]
   exact List.mem_cons_self ..
 
 /-- **Reaching is closed under one more `Discard`.** -/
-theorem mem_discardAll_of_step : ∀ {Δ Δ' Θ : XSystem S α ι}, Δ' ∈ discardAll Δ →
+theorem mem_discardAll_of_step : ∀ {Δ Δ' Θ : XSystem S α}, Δ' ∈ discardAll Δ →
     Θ ∈ stepDiscard Δ' → Θ ∈ discardAll Δ := by
   intro Δ
-  refine discardAll.induct (fun Δ => ∀ {Δ' Θ : XSystem S α ι}, Δ' ∈ discardAll Δ →
+  refine discardAll.induct (fun Δ => ∀ {Δ' Θ : XSystem S α}, Δ' ∈ discardAll Δ →
     Θ ∈ stepDiscard Δ' → Θ ∈ discardAll Δ) ?_ Δ
   intro Δ ih Δ' Θ h hΘ
   rw [discardAll, List.mem_cons, List.mem_flatMap] at h
@@ -341,16 +337,16 @@ theorem mem_discardAll_of_step : ∀ {Δ Δ' Θ : XSystem S α ι}, Δ' ∈ disc
   · exact Or.inr ⟨x, hx, ih x h hΘ⟩
 
 /-- **And every `Discard` run's end is reached**, which is what completeness spends. -/
-theorem discardAll_complete {Δ Δ' : XSystem S α ι} (h : XDiscardStar Δ Δ') :
+theorem discardAll_complete {Δ Δ' : XSystem S α} (h : XDiscardStar Δ Δ') :
     Δ' ∈ discardAll Δ := by
   induction h with
   | refl => exact self_mem_discardAll _
   | tail _ hstep ih => exact mem_discardAll_of_step ih (stepDiscard_of_discardStep hstep)
 
 theorem discardAll_avoids {F : Set (Sigma α)} :
-    ∀ {Δ Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ → XAvoids F Δ → XAvoids F Δ' := by
+    ∀ {Δ Δ' : XSystem S α}, Δ' ∈ discardAll Δ → XAvoids F Δ → XAvoids F Δ' := by
   intro Δ
-  refine discardAll.induct (fun Δ => ∀ {Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ →
+  refine discardAll.induct (fun Δ => ∀ {Δ' : XSystem S α}, Δ' ∈ discardAll Δ →
     XAvoids F Δ → XAvoids F Δ') ?_ Δ
   intro Δ ih Δ' h hΔ
   rw [discardAll, List.mem_cons, List.mem_flatMap] at h
@@ -361,13 +357,13 @@ theorem discardAll_avoids {F : Set (Sigma α)} :
 /-- **And the run keeps the reservations**, which is what `XPhaseResvd.disc` asks. -/
 theorem discardAll_resvdRun {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
     {F : Set (Sigma α)} (hsub : xResvdSet R Z ⊆ F) :
-    ∀ {Δ Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ → XAvoids F Δ →
+    ∀ {Δ Δ' : XSystem S α}, Δ' ∈ discardAll Δ → XAvoids F Δ →
       Relation.ReflTransGen
-        (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Δ' := by
+        (fun Γ' Δ' : XSystem S α => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Δ' := by
   intro Δ
-  refine discardAll.induct (fun Δ => ∀ {Δ' : XSystem S α ι}, Δ' ∈ discardAll Δ →
+  refine discardAll.induct (fun Δ => ∀ {Δ' : XSystem S α}, Δ' ∈ discardAll Δ →
     XAvoids F Δ → Relation.ReflTransGen
-      (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Δ') ?_ Δ
+      (fun Γ' Δ' : XSystem S α => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Δ') ?_ Δ
   intro Δ ih Δ' h hΔ
   rw [discardAll, List.mem_cons, List.mem_flatMap] at h
   rcases h with rfl | ⟨x, -, h⟩
@@ -404,12 +400,12 @@ theorem termIsVar_eq_false_iff {τ : S.Srt} {M : Term S α τ} :
   | app f hf ts => simp [termIsVar]
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Inhabited ι] [Fintype ι]
+  [DecidableEq (Sigma α)]
 
 /-- **The rule clause (3) discards first**, if any: the rule standing at cut `k` of `Δ`, when its
 recipe is not a variable and `Discard` can remove it (`discardAt` lists a step). -/
-def policyCut (k : Nat) (Δ : XSystem S α ι) :
-    Option (XSystem S α ι × XItem S α ι × XSystem S α ι) :=
+def policyCut (k : Nat) (Δ : XSystem S α) :
+    Option (XSystem S α × XItem S α × XSystem S α) :=
   match ruleCut k Δ with
   | some (Λ₁, .know M t, Λ₂) =>
     if termIsVar M then none
@@ -418,23 +414,23 @@ def policyCut (k : Nat) (Δ : XSystem S α ι) :
 
 /-- **The `Discard` runs respecting clause (3) at cut `k`**: through a first step at the rule the
 clause names when there is one, any run otherwise. -/
-def policyAll [Nonempty ι] [Subsingleton ι] (k : Nat) (Δ : XSystem S α ι) :
-    List (XSystem S α ι) :=
+def policyAll (k : Nat) (Δ : XSystem S α) :
+    List (XSystem S α) :=
   match policyCut k Δ with
   | some (Λ₁, jt, Λ₂) => (discardAt Λ₁ jt Λ₂).flatMap discardAll
   | none => discardAll Δ
 
 /-- **Clause (3)'s pruning at the cut**: the rule standing at the cut is one the clause discards
 first, and the source subsumes the pre-resolved system without it. -/
-def policyPrune (Γ : XSystem S α ι) (k : Nat) (Δ : XSystem S α ι) : Bool :=
+def policyPrune (Γ : XSystem S α) (k : Nat) (Δ : XSystem S α) : Bool :=
   match policyCut k Δ with
   | some (Λ₁, _, Λ₂) => subsumesTest Γ (Λ₁ ++ Λ₂)
   | none => false
 
 /-- **What the position test says** when it names a rule. -/
-theorem policyCut_eq_some {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι} {jt : XItem S α ι}
+theorem policyCut_eq_some {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α} {jt : XItem S α}
     (h : policyCut k Δ = some (Λ₁, jt, Λ₂)) :
-    ∃ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), jt = XItem.know M t ∧
+    ∃ (τ : S.Srt) (M : Term S α τ) (t : Term S α τ), jt = XItem.know M t ∧
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ ∧ (xFrameList Λ₁).length = k ∧
       (∀ y : α τ, M ≠ Term.var y) ∧ discardAt Λ₁ (XItem.know M t) Λ₂ ≠ [] := by
   unfold policyCut at h
@@ -457,9 +453,9 @@ theorem policyCut_eq_some {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι} {jt : XIt
 
 /-- **What the pruning test says**: the clause names a rule at the cut, and the source subsumes
 the system around it. -/
-theorem policyPrune_eq_true {Γ : XSystem S α ι} {k : Nat} {Δ : XSystem S α ι}
+theorem policyPrune_eq_true {Γ : XSystem S α} {k : Nat} {Δ : XSystem S α}
     (h : policyPrune Γ k Δ = true) :
-    ∃ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι), policyCut k Δ = some (Λ₁, jt, Λ₂) ∧
+    ∃ (Λ₁ Λ₂ : XSystem S α) (jt : XItem S α), policyCut k Δ = some (Λ₁, jt, Λ₂) ∧
       subsumesTest Γ (Λ₁ ++ Λ₂) = true := by
   unfold policyPrune at h
   split at h
@@ -468,19 +464,17 @@ theorem policyPrune_eq_true {Γ : XSystem S α ι} {k : Nat} {Δ : XSystem S α 
 
 /-- **And what its failing says**: the clause's rule at the cut, if any, leaves a system the
 source does not subsume. -/
-theorem policyPrune_eq_false_of {Γ : XSystem S α ι} {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α ι}
-    {jt : XItem S α ι} (h : policyPrune Γ k Δ = false) (hpc : policyCut k Δ = some (Λ₁, jt, Λ₂)) :
+theorem policyPrune_eq_false_of {Γ : XSystem S α} {k : Nat} {Δ Λ₁ Λ₂ : XSystem S α}
+    {jt : XItem S α} (h : policyPrune Γ k Δ = false) (hpc : policyCut k Δ = some (Λ₁, jt, Λ₂)) :
     subsumesTest Γ (Λ₁ ++ Λ₂) = false := by
   unfold policyPrune at h
   rw [hpc] at h
   exact h
 
-variable [Subsingleton ι]
-
 /-- **A `Discard` step at a position, as the enumerator lists it**: a recipe with the step's three
 premises there, the item replaced by the equation. -/
-theorem mem_discardAt_know_iff {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} {Δ : XSystem S α ι} :
+theorem mem_discardAt_know_iff {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} {Δ : XSystem S α} :
     Δ ∈ discardAt Γ₁ (XItem.know M t) Γ₂ ↔
       ∃ N : Term S α τ, XDiscardable Γ₁ M t Γ₂ N ∧ Δ = Γ₁ ++ XItem.eqn [] N M :: Γ₂ := by
   rw [discardAt_know, List.mem_filterMap]
@@ -499,8 +493,8 @@ theorem mem_discardAt_know_iff {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M :
     · next hc => exact absurd ⟨hopen, hprec⟩ hc
 
 /-- **And when it names none**, no rule at the cut is one the clause speaks of. -/
-theorem policyCut_eq_none {k : Nat} {Δ : XSystem S α ι} (h : policyCut k Δ = none)
-    {Λ₁ Λ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+theorem policyCut_eq_none {k : Nat} {Δ : XSystem S α} (h : policyCut k Δ = none)
+    {Λ₁ Λ₂ : XSystem S α} {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
     (hΔ : Δ = Λ₁ ++ XItem.know M t :: Λ₂) (hlen : (xFrameList Λ₁).length = k)
     (hnv : ∀ y : α τ, M ≠ Term.var y) {N : Term S α τ} (hN : XDiscardable Λ₁ M t Λ₂ N) :
     False := by
@@ -513,10 +507,8 @@ theorem policyCut_eq_none {k : Nat} {Δ : XSystem S α ι} (h : policyCut k Δ =
     exact List.not_mem_nil (hemp ▸ discardAt_complete hN.1 hN.2.1 hN.2.2)
   case isFalse => exact absurd h (by simp)
 
-variable [Nonempty ι]
-
 /-- **Soundness**: what the list holds is a run respecting the clause. -/
-theorem policyAll_sound {k : Nat} {Δ Δ' : XSystem S α ι} (h : Δ' ∈ policyAll k Δ) :
+theorem policyAll_sound {k : Nat} {Δ Δ' : XSystem S α} (h : Δ' ∈ policyAll k Δ) :
     XPolicyRun k Δ Δ' := by
   unfold policyAll at h
   split at h
@@ -531,7 +523,7 @@ theorem policyAll_sound {k : Nat} {Δ Δ' : XSystem S α ι} (h : Δ' ∈ policy
       (policyCut_eq_none hpc hΔ hlen hnv hN).elim⟩
 
 /-- **Completeness**: every run respecting the clause is listed. -/
-theorem policyAll_complete {k : Nat} {Δ Δ' : XSystem S α ι} (h : XPolicyRun k Δ Δ') :
+theorem policyAll_complete {k : Nat} {Δ Δ' : XSystem S α} (h : XPolicyRun k Δ Δ') :
     Δ' ∈ policyAll k Δ := by
   unfold policyAll
   split
@@ -545,13 +537,13 @@ theorem policyAll_complete {k : Nat} {Δ Δ' : XSystem S α ι} (h : XPolicyRun 
   case h_2 => exact discardAll_complete h.1
 
 /-- A run respecting the clause is a `Discard` run. -/
-theorem mem_discardAll_of_policyAll {k : Nat} {Δ Δ' : XSystem S α ι} (h : Δ' ∈ policyAll k Δ) :
+theorem mem_discardAll_of_policyAll {k : Nat} {Δ Δ' : XSystem S α} (h : Δ' ∈ policyAll k Δ) :
     Δ' ∈ discardAll Δ :=
   discardAll_complete (policyAll_sound h).1
 
 /-- **And the list is closed under further `Discard` steps**, the clause speaking of the first
 only. -/
-theorem mem_policyAll_trans {k : Nat} {Δ Δ' Δ'' : XSystem S α ι} (h : Δ' ∈ policyAll k Δ)
+theorem mem_policyAll_trans {k : Nat} {Δ Δ' Δ'' : XSystem S α} (h : Δ' ∈ policyAll k Δ)
     (h' : Δ'' ∈ discardAll Δ') : Δ'' ∈ policyAll k Δ :=
   policyAll_complete ((policyAll_sound h).trans (discardAll_sound h'))
 
@@ -621,7 +613,7 @@ structure TermData (R₀ : RuleList S α) (F : Set (Sigma α)) : Type where
 the avoided set, and the two invariants the `Context-1` case's discardability reads at the source —
 total stratification (`prop:total_strat_regles`) and the parameter-free invariant, read at the
 input's closure, which is the data's. -/
-structure SearchInv (R₀ : RuleList S α) (F : Set (Sigma α)) (Γ : XSystem S α ι) : Prop where
+structure SearchInv (R₀ : RuleList S α) (F : Set (Sigma α)) (Γ : XSystem S α) : Prop where
   /-- `XSysOk`. -/
   ok : XSysOk Γ
   /-- Pre-resolved, as every system a main rule fires on is. -/
@@ -638,31 +630,31 @@ end Data
 section PhaseSide
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **And each has §4.5's reading.** -/
-theorem mainSteps₄_termSide {R₀ : RuleList S α} (i : ι) (hsubt : SubtermProperty R₀.toRules)
-    {Γ Θ : XSystem S α ι} (h : Θ ∈ mainSteps₄ R₀ Γ) (Λ₁ Λ : XSystem S α ι) :
-    XTermSide (renClosureInj R₀.toRules) i Γ Θ Λ₁ Λ := by
+theorem mainSteps₄_termSide {R₀ : RuleList S α} (hsubt : SubtermProperty R₀.toRules)
+    {Γ Θ : XSystem S α} (h : Θ ∈ mainSteps₄ R₀ Γ) (Λ₁ Λ : XSystem S α) :
+    XTermSide (renClosureInj R₀.toRules) Γ Θ Λ₁ Λ := by
   rw [mainSteps₄, List.mem_append, List.mem_append, List.mem_append] at h
   rcases h with ((h | h) | h) | h
-  · exact stepConstrain_termSide i h Λ₁ Λ
-  · exact stepNarrow_termSide i hsubt h Λ₁ Λ
-  · exact stepRelate_termSide i h Λ₁ Λ
-  · exact stepContext₂_termSide i h Λ₁ Λ
+  · exact stepConstrain_termSide h Λ₁ Λ
+  · exact stepNarrow_termSide hsubt h Λ₁ Λ
+  · exact stepRelate_termSide h Λ₁ Λ
+  · exact stepContext₂_termSide h Λ₁ Λ
 
 end PhaseSide
 
 section PhaseInv
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   {R₀ : RuleList S α} {F : Set (Sigma α)}
 
 /-- **The phase carries §4.1's reservations** (`XPhaseResvd`), the enumerators minting only names
 the supply avoids. -/
-theorem xPhaseResvd_of_sat (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
+theorem xPhaseResvd_of_sat (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α}
     (hΓ : XAvoids F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ preSat Θ)
     (hΔ' : Δ' ∈ discardAll Δ) : XPhaseResvd D.R D.Z Θ Δ Δ' where
   start := xResvd_of_xAvoids D.resvd (xAvoids_of_names D.avoid hΓ (mainSteps_names hΘ))
@@ -673,7 +665,7 @@ theorem xPhaseResvd_of_sat (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι
 /-- **And the invariants travel along it**: total stratification is restored at the pre-resolved
 system by every main rule (`xTotStratSys_phase`), and the parameter-free invariant is kept by every
 rule (`XParFreePub.mainStep`). -/
-theorem SearchInv.phase (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
+theorem SearchInv.phase (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α}
     (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps R₀ Γ) (hΔ : Δ ∈ preSat Θ)
     (hΔ' : Δ' ∈ discardAll Δ) : SearchInv R₀ F Δ' where
   ok := ((hΓ.ok.mainStep (mainSteps_sound hΘ)).preStar (preSat_sound hΔ).1).discardStar
@@ -694,18 +686,18 @@ end PhaseInv
 `narr` at the data's renamed copy, the two closures being one and the component not reading the
 closure. -/
 theorem xNarr_data_eq_card [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op]
-    [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] {R₀ : RuleList S α} {F : Set (Sigma α)}
+    [DecidableEq (Sigma α)] [Fresh S α] {R₀ : RuleList S α} {F : Set (Sigma α)}
     (D : TermData R₀ F)
-    (Γ : XSystem S α ι) :
-    xNarr D.R Γ default = (narrFinset R₀ Γ default).card := by
+    (Γ : XSystem S α) :
+    xNarr D.R Γ = (narrFinset R₀ Γ).card := by
   rw [← xNarr_renClosureInj (R := D.R), D.clos, xNarr_renClosureInj, card_narrFinset]
 
 /-- **And the third**: `levelSumTest` at the input's rules is `ℓ` at the data's copy, for the same
 reason. -/
 theorem xLevelSum_data_eq [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt]
-    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Fintype ι] [Inhabited ι]
-    [Subsingleton ι] {R₀ : RuleList S α} {F : Set (Sigma α)} (D : TermData R₀ F)
-    (Γ : XSystem S α ι) : xLevelSum D.R Γ = levelSumTest R₀ Γ := by
+    [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+    {R₀ : RuleList S α} {F : Set (Sigma α)} (D : TermData R₀ F)
+    (Γ : XSystem S α) : xLevelSum D.R Γ = levelSumTest R₀ Γ := by
   rw [← xLevelSum_renClosureInj (R := D.R), D.clos, xLevelSum_renClosureInj, levelSumTest_eq]
 
 section ContextDisc
@@ -716,24 +708,23 @@ input's (`xNarr_data_eq_card`, `xLevelSum_data_eq`) — the added rule's image s
 cut and
 whatever rule stands there can be discarded (`exists_xDiscardable_of_context₁Prem`, read at the
 data's rules through `TermData.clos`, with the source's invariants from `SearchInv`). -/
-theorem context₁Data_disc [Kinds S] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
-    [Subsingleton ι] {R₀ : RuleList S α} {F : Set (Sigma α)} (D : TermData R₀ F)
-    {c₁ Γ₂ Θ Δ Δ' : XSystem S α ι}
+theorem context₁Data_disc [Kinds S] [DecidableEq (Sigma α)] [Fresh S α]
+    {R₀ : RuleList S α} {F : Set (Sigma α)} (D : TermData R₀ F)
+    {c₁ Γ₂ Θ Δ Δ' : XSystem S α}
     {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l} {rcp rcp' : Subst S (Hole S α) α}
-    {zc : Subst S α α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {zc : Subst S α α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hΓ : SearchInv R₀ F (c₁ ++ Γ₂))
     (hprem : XContext₁Prem (renClosureInj R₀.toRules) c₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs)
     (hΘ : Θ = xSubstFo μ (c₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
     (hmain : XMainStep (renClosureInj R₀.toRules) (c₁ ++ Γ₂) Θ)
     (hphase : XPreStar Θ Δ) (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ')
-    (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
+    (hn : xNarr D.R Δ' = xNarr D.R (c₁ ++ Γ₂))
     (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) :
-    (∃ (Λ₁ Λ₂ : XSystem S α ι) (ρ ν : Subst S α α),
-      Δ = Λ₁ ++ XItem.know ((d.ctx.subst rcp').subst ρ)
-        (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ : ι => r))) :: Λ₂ ∧
+    (∃ (Λ₁ Λ₂ : XSystem S α) (ρ ν : Subst S α α),
+      Δ = Λ₁ ++ XItem.know ((d.ctx.subst rcp').subst ρ) ((r.subst μ).subst ν) :: Λ₂ ∧
       (xFrameList Λ₁).length = (xFrameList c₁).length) ∧
-    ∀ (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+    ∀ (Λ₁ Λ₂ : XSystem S α) (τ : S.Srt) (M : Term S α τ) (t : Term S α τ),
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList c₁).length →
       ∃ N : Term S α τ, XDiscardable Λ₁ M t Λ₂ N := by
   subst hΘ
@@ -744,7 +735,7 @@ theorem context₁Data_disc [Kinds S] [DecidableEq (Sigma α)] [Fresh S α] [Inh
     refine xParFreePub_renClosureInj_iff.mp ?_
     rw [D.clos]
     exact hΓ.pf
-  exact exists_xDiscardable_of_context₁Prem default D.fin hprem' hΓ.ok hΓ.pre hΓ.tot hpf
+  exact exists_xDiscardable_of_context₁Prem D.fin hprem' hΓ.ok hΓ.pre hΓ.tot hpf
     (hΓ.ok.mainStep hmain) hphase hresΔ hdis hn hl
 
 /-- **The clause names a rule at the cut**, when the first three components have not moved: the
@@ -752,15 +743,15 @@ rule standing there has a non-variable recipe (the decomposition's context being
 `Discard` can remove it, so the position test does not answer `none`
 (`policyCut_eq_none`). -/
 theorem policyCut_eq_some_of_context₁Data [Kinds S] [DecidablePred (Kinds.Pub (S := S))]
-    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι]
-    [Fintype ι] [Nonempty ι] [Subsingleton ι] {R₀ : RuleList S α} {F : Set (Sigma α)}
-    (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι} {it : XItem S α ι}
+    [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+    {R₀ : RuleList S α} {F : Set (Sigma α)}
+    (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α} {it : XItem S α}
     (hΓ : SearchInv R₀ F Γ)
     (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ preSat Θ)
     (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
-    (hn : (narrFinset R₀ Δ' default).card = (narrFinset R₀ Γ default).card)
+    (hn : (narrFinset R₀ Δ').card = (narrFinset R₀ Γ).card)
     (hl : levelSumTest R₀ Δ' = levelSumTest R₀ Γ) :
-    ∃ (Λ₁ Λ₂ : XSystem S α ι) (jt : XItem S α ι),
+    ∃ (Λ₁ Λ₂ : XSystem S α) (jt : XItem S α),
       policyCut (xFrameList c₁).length Δ = some (Λ₁, jt, Λ₂) := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, -, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
@@ -781,7 +772,7 @@ end ContextDisc
 section PhaseDrop
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
 
 /-! ## The phases the search itself walks
@@ -795,10 +786,10 @@ reads (`XSizePhase`), and the size bound holds along the search's own exploratio
 -/
 
 /-- **A phase of one of the four rules that add no environment rule is one the count reads.** -/
-theorem xSizePhase_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
+theorem xSizePhase_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α}
     (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hΔ : Δ ∈ preSat Θ)
-    (hΔ' : Δ' ∈ discardAll Δ) : XSizePhase (renClosureInj D.R) default Γ Δ' := by
-  have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
+    (hΔ' : Δ' ∈ discardAll Δ) : XSizePhase (renClosureInj D.R) Γ Δ' := by
+  have hside := mainSteps₄_termSide D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
   exact ⟨Θ, Δ, hΓ.pre, D.clos ▸ mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ), hphase, hresΔ,
@@ -811,20 +802,20 @@ reading is stated at, the clause-(3) run is at that cut (`policyAll_sound`), the
 end (`stepContext₁Data_prem`) and the rule standing at the cut is discardable once the first and
 third components have not moved (`context₁Data_disc`) — which is exactly the conditional premise
 the reading asks for. -/
-theorem xSizePhase_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι}
-    {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ)
+theorem xSizePhase_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α}
+    {it : XItem S α} (hΓ : SearchInv R₀ F Γ)
     (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ) (hΔ : Δ ∈ preSat Θ)
     (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ) :
-    XSizePhase (renClosureInj D.R) default Γ Δ' := by
+    XSizePhase (renClosureInj D.R) Γ Δ' := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
-  have hside : XTermSideW (renClosureInj D.R) default (c₁ ++ Γ₂)
+  have hside : XTermSideW (renClosureInj D.R) (c₁ ++ Γ₂)
       (xSubstFo μ (c₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' := by
     rw [D.clos]
-    refine xTermSideW_context₁_of_rule default d hprem.hproper hprem.hR hprem.hr hprem.hrules
-      hprem.hsame hprem.hunif hprem.hsupp hprem.hxs hprem.hqfresh
+    refine xTermSideW_context₁_of_rule d hprem.hproper hprem.hR hprem.hr hprem.hrules
+      hprem.hsame hprem.hunif hprem.hsupp (fun p hp => by simpa using hprem.hxs p hp) hprem.hqfresh
       (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc))) hprem.hmgu hprem.hμfix
       (policyAll_sound hΔ') (fun hn _ hl => ?_) hzone
     exact (context₁Data_disc D hΓ hprem rfl hmain hphase hresΔ (policyAll_sound hΔ').1
@@ -834,14 +825,14 @@ theorem xSizePhase_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : 
 
 /-- **The measure drops along a phase of one of the four**, the stopping condition tested at the
 pre-resolved system the pre-run reaches. -/
-theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α ι}
+theorem measT_lt_of_mainSteps₄ (D : TermData R₀ F) {Γ Θ Δ Δ' : XSystem S α}
     (hΓ : SearchInv R₀ F Γ) (hΘ : Θ ∈ mainSteps₄ R₀ Γ) (hknow : xKnowSize Θ ≤ xKnowSize Γ)
     (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ discardAll Δ) (hstop : subsumesTest Γ Δ = false) :
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
-  have hside := mainSteps₄_termSide default D.subt₀ hΘ Δ Δ'
+    measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ := by
+  have hside := mainSteps₄_termSide D.subt₀ hΘ Δ Δ'
   rw [← D.clos] at hside
   obtain ⟨hphase, hresΔ⟩ := preSat_sound hΔ
-  refine measT_lt_of_phase_testedΔ_renClosureInj default D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
+  refine measT_lt_of_phase_testedΔ_renClosureInj D.fin D.subt D.cst hside hknow hΓ.ok hΓ.pre
     (hΓ.ok.mainStep (mainSteps_sound (mem_mainSteps_of_mainSteps₄ hΘ)))
     (xPhaseResvd_of_sat D hΓ.avoid (mem_mainSteps_of_mainSteps₄ hΘ) hΔ hΔ') hphase hresΔ
     (discardAll_sound hΔ') fun hsub => ?_
@@ -855,12 +846,12 @@ three components have not moved — which the search computes — the clause nam
 (`policyCut_eq_some_of_context₁Data`), whose cut the source must not subsume (`policyPrune`), the
 rule being discardable (`context₁Data_disc`). When one of the three dropped nothing more is asked,
 the measure dropping with it. -/
-theorem measT_lt_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α ι}
-    {it : XItem S α ι} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ)
+theorem measT_lt_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XSystem S α}
+    {it : XItem S α} (hΓ : SearchInv R₀ F Γ) (hΘ : (c₁, it, Θ) ∈ stepContext₁Data R₀ Γ)
     (hΔ : Δ ∈ preSat Θ) (hΔ' : Δ' ∈ policyAll (xFrameList c₁).length Δ)
     (hstop : subsumesTest Γ Δ = false)
     (hpol : policyPrune Γ (xFrameList c₁).length Δ = false) :
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default := by
+    measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ := by
   obtain ⟨Γ₂, τ₀, l, r, d, rcp, rcp', zc, tv, Ys, μ, xs, rfl, hzone, rfl, rfl, hprem⟩ :=
     stepContext₁Data_prem hΘ
   have hmain := mainSteps_sound (mem_mainSteps_of_context₁ (mem_stepContext₁_of_data hΘ))
@@ -868,13 +859,13 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XS
   have hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
       (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) := hprem.hr
   -- the clause's premise at the cut, under the two equalities
-  have hdisc := fun (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
+  have hdisc := fun (hn : xNarr D.R Δ' = xNarr D.R (c₁ ++ Γ₂))
       (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂)) =>
     context₁Data_disc D hΓ hprem rfl hmain hphase hresΔ (policyAll_sound hΔ').1 hn hl
   -- and the subsumption test at the cut, which `policyPrune` failing says is false
-  have hcut : ∀ (hn : xNarr D.R Δ' default = xNarr D.R (c₁ ++ Γ₂) default)
+  have hcut : ∀ (hn : xNarr D.R Δ' = xNarr D.R (c₁ ++ Γ₂))
       (hl : xLevelSum D.R Δ' = xLevelSum D.R (c₁ ++ Γ₂))
-      (Λ₁ Λ₂ : XSystem S α ι) (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ),
+      (Λ₁ Λ₂ : XSystem S α) (τ : S.Srt) (M : Term S α τ) (t : Term S α τ),
       Δ = Λ₁ ++ XItem.know M t :: Λ₂ → (xFrameList Λ₁).length = (xFrameList c₁).length →
       subsumesTest (c₁ ++ Γ₂) (Λ₁ ++ Λ₂) = false := by
     intro hn hl Λ₁ Λ₂ τ M t hΔeq hlen
@@ -888,11 +879,13 @@ theorem measT_lt_of_context₁Data (D : TermData R₀ F) {Γ c₁ Θ Δ Δ' : XS
       obtain ⟨rfl, -, rfl⟩ :=
         cut_unique_frame rfl rfl (hΔeq.symm.trans hΔeq') (hlen.trans hlen'.symm)
       exact hfalse
-  refine measT_lt_context₁_cut_renClosureInj default D.fin D.subt D.cst d hprem.hproper
-    (by rw [D.clos]; exact hprem.hR) hr hprem.hrules hprem.hsame hprem.hunif hprem.hsupp hprem.hxs
+  have hxs' : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ (↑(tv q.1 q.2).varFinset : Set (Sigma α)) ∪
+      (↑q.2.varFinset : Set (Sigma α)) := fun p hp => by simpa using hprem.hxs p hp
+  refine measT_lt_context₁_cut_renClosureInj D.fin D.subt D.cst d hprem.hproper
+    (by rw [D.clos]; exact hprem.hR) hr hprem.hrules hprem.hsame hprem.hunif hprem.hsupp hxs'
     hprem.hqfresh (fun q hq hc => hprem.hYnew q hq (Or.inl (Or.inl hc)))
-    (fun hinst => suppl_or_xNres_lt_context₁ default d (hprem.hmgu default) hprem.hunif
-      hprem.hsupp hprem.hxs hprem.hrules hprem.hqfresh hprem.hr (hprem.hμfix default) hinst)
+    (fun hinst => suppl_or_xNres_lt_context₁ d hprem.hmgu hprem.hunif
+      hprem.hsupp hxs' hprem.hrules hprem.hqfresh hprem.hr hprem.hμfix hinst)
     (policyAll_sound hΔ')
     (fun hn _ hl Λ₁ Λ₂ τ M t hΔeq hlen => (hdisc hn hl).2 Λ₁ Λ₂ τ M t hΔeq hlen)
     hΓ.ok hΓ.pre (hΓ.ok.mainStep hmain)
@@ -911,13 +904,13 @@ end PhaseDrop
 section Search
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **What a positive verdict at `Γ` claims**: a standard derivation from `Γ` to the system, which
 passes the resolvedness test — and so is resolved, once the theory the test normalises under is
 confluent (`resolved_of_test`), a hypothesis the search has no use for and leaves to its caller. -/
-def Good (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ Λ : XSystem S α ι) : Prop :=
+def Good (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ Λ : XSystem S α) : Prop :=
   XStdStar (renClosureInj R₀.toRules) Γ Λ ∧ resolvedTest E R₀ hsubE Λ = true
 
 /-- **What the satisfiability search claims, which is more**: the derivation read as §4.6's count
@@ -925,32 +918,32 @@ reads it — an opening run of `Discard` and then phases of `XSizePhase` — so 
 applies to the system found. The `Context-1` case is why this is the search's claim and not the
 construction's: the enumerated step's cut is the split §4.5's reading is stated at, and clause (3)'s
 run is at that cut (`xSizePhase_of_context₁Data`). -/
-def GoodT (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ Λ : XSystem S α ι) : Prop :=
-  (∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧ XStdTermStar R₀.toRules default Δ₀ Λ) ∧
+def GoodT (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ Λ : XSystem S α) : Prop :=
+  (∃ Δ₀ : XSystem S α, XDiscardStar Γ Δ₀ ∧ XStdTermStar R₀.toRules Δ₀ Λ) ∧
     resolvedTest E R₀ hsubE Λ = true
 
-omit [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [Nonempty ι] [Subsingleton ι]
+omit [DecidablePred (Kinds.Pub (S := S))] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)] in
 /-- **And it is the claim above**, the run being a standard derivation. -/
 theorem GoodT.toGood {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
-    {Γ Λ : XSystem S α ι} (h : GoodT E R₀ hsubE Γ Λ) : Good E R₀ hsubE Γ Λ := by
+    {Γ Λ : XSystem S α} (h : GoodT E R₀ hsubE Γ Λ) : Good E R₀ hsubE Γ Λ := by
   obtain ⟨⟨Δ₀, hd, hrun⟩, htest⟩ := h
   exact ⟨hrun.toStdStar (.start hd), htest⟩
 
 /-- **A verdict with its claim**, so that soundness is built where the derivation is. -/
-abbrev Ver (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ : XSystem S α ι) :
+abbrev Ver (E R₀ : RuleList S α) (hsubE : SubtermProperty E.toRules) (Γ : XSystem S α) :
     Type :=
-  {v : Verdict S α ι // ∀ Λ : XSystem S α ι, v = .found Λ → GoodT E R₀ hsubE Γ Λ}
+  {v : Verdict S α // ∀ Λ : XSystem S α, v = .found Λ → GoodT E R₀ hsubE Γ Λ}
 
 variable {E R₀ : RuleList S α} {hsubE : SubtermProperty E.toRules}
 
 /-- Two claimed verdicts combined. -/
-def Ver.join {Γ : XSystem S α ι} (a b : Ver E R₀ hsubE Γ) : Ver E R₀ hsubE Γ :=
+def Ver.join {Γ : XSystem S α} (a b : Ver E R₀ hsubE Γ) : Ver E R₀ hsubE Γ :=
   ⟨a.1.join b.1, fun Λ h => (Verdict.join_eq_found h).elim (a.2 Λ) (b.2 Λ)⟩
 
 /-- **Two claimed verdicts combined, the second computed only if the first exhibits no system**:
 a resolved system ends the search, so what follows it is never explored. -/
-def Ver.joinThen {Γ : XSystem S α ι} (a : Ver E R₀ hsubE Γ) (b : Unit → Ver E R₀ hsubE Γ) :
+def Ver.joinThen {Γ : XSystem S α} (a : Ver E R₀ hsubE Γ) (b : Unit → Ver E R₀ hsubE Γ) :
     Ver E R₀ hsubE Γ :=
   if a.1.isFound then a else a.join (b ())
 
@@ -958,7 +951,7 @@ def Ver.joinThen {Γ : XSystem S α ι} (a : Ver E R₀ hsubE Γ) (b : Unit → 
 each is computed from the element and its membership, and only an exhausted list is `unsat`. The
 search folds this over every list it explores, so a satisfiable system costs the derivations up to
 the first found and an unsatisfiable one the whole space. -/
-def Ver.joinOver {Γ : XSystem S α ι} {β : Type} :
+def Ver.joinOver {Γ : XSystem S α} {β : Type} :
     (L : List β) → ({x // x ∈ L} → Ver E R₀ hsubE Γ) → Ver E R₀ hsubE Γ
   | [], _ => ⟨.unsat, fun _ h => nomatch h⟩
   | x :: xs, f =>
@@ -966,35 +959,35 @@ def Ver.joinOver {Γ : XSystem S α ι} {β : Type} :
       fun _ => Ver.joinOver xs fun y => f ⟨y.1, List.mem_cons_of_mem x y.2⟩
 
 /-- A verdict claiming nothing. -/
-def Ver.silent {Γ : XSystem S α ι} (v : Verdict S α ι) (h : ∀ Λ, v ≠ .found Λ) :
+def Ver.silent {Γ : XSystem S α} (v : Verdict S α) (h : ∀ Λ, v ≠ .found Λ) :
     Ver E R₀ hsubE Γ :=
   ⟨v, fun Λ hv => absurd hv (h Λ)⟩
 
 /-- **A verdict at the phase's end, read at the phase's start**: the derivation it claims is
 extended by the phase in front, and whatever `Discard` steps its own opening run takes are absorbed
 into that phase's own run (`XSizePhase.extend`). -/
-def Ver.ofPhase {Γ Δ' : XSystem S α ι} (hok : XSysOk Γ)
-    (hsize : XSizePhase (renClosureInj R₀.toRules) default Γ Δ') (v : Ver E R₀ hsubE Δ') :
+def Ver.ofPhase {Γ Δ' : XSystem S α} (hok : XSysOk Γ)
+    (hsize : XSizePhase (renClosureInj R₀.toRules) Γ Δ') (v : Ver E R₀ hsubE Δ') :
     Ver E R₀ hsubE Γ :=
   ⟨v.1, fun Λ h =>
     let ⟨⟨_, hd, hrun⟩, htest⟩ := v.2 Λ h
     ⟨⟨Γ, .refl Γ,
-      hrun.head (hsize.extend default (List.finite_toSet R₀) hok hd)⟩, htest⟩⟩
+      hrun.head (hsize.extend (List.finite_toSet R₀) hok hd)⟩, htest⟩⟩
 
 variable {F : Set (Sigma α)}
 
 /-- **The recursion a phase continues with**: the search at a system the measure is smaller at,
 with the invariants. -/
 abbrev Rec (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (Γ : XSystem S α ι) : Type :=
-  ∀ Δ' : XSystem S α ι, SearchInv R₀ F Δ' →
-    measT D.R D.Z D.Cst Δ' default < measT D.R D.Z D.Cst Γ default → Ver E R₀ hsubE Δ'
+    (Γ : XSystem S α) : Type :=
+  ∀ Δ' : XSystem S α, SearchInv R₀ F Δ' →
+    measT D.R D.Z D.Cst Δ' < measT D.R D.Z D.Cst Γ → Ver E R₀ hsubE Δ'
 
 /-- **One phase of each of the four main rules that add no environment rule**: the pre-resolution
 rules to saturation, the stopping condition tested at the pre-resolved system, `Discard` to
 a `Discard` run of any length, and the recursion at every system reached. That the four add no rule
 (`xKnowSize_le_of_mem_mainSteps₄`) is what reads the stopping condition there alone. -/
-def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
+def phaseFour (D : TermData R₀ F) (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
   Ver.joinOver (mainSteps₄ R₀ Γ) fun x =>
     Ver.joinOver (preSat x.1) fun y =>
@@ -1002,7 +995,7 @@ def phaseFour (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀
       else Ver.joinOver (discardAll y.1) fun z =>
         have hΘ : x.1 ∈ mainSteps R₀ Γ := mem_mainSteps_of_mainSteps₄ x.2
         have hinv : SearchInv R₀ F z.1 := hΓ.phase D hΘ y.2 z.2
-        have hlt : measT D.R D.Z D.Cst z.1 default < measT D.R D.Z D.Cst Γ default :=
+        have hlt : measT D.R D.Z D.Cst z.1 < measT D.R D.Z D.Cst Γ :=
           measT_lt_of_mainSteps₄ D hΓ x.2 (xKnowSize_le_of_mem_mainSteps₄ x.2) y.2 z.2
             (Bool.eq_false_iff.mpr hsub)
         Ver.ofPhase hΓ.ok (D.clos ▸ xSizePhase_of_mainSteps₄ D hΓ x.2 y.2 z.2)
@@ -1014,7 +1007,7 @@ first three components dropped, or because none did and the clause's rule at the
 discarded first, left a system the source does not subsume, the phase having passed `policyPrune`.
 That the clause then names a rule at the cut is `policyCut_eq_some_of_context₁Data`; the search no
 longer has a case to answer `stuck` at. -/
-def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) (rec : Rec D E hsubE Γ)
+def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ) (rec : Rec D E hsubE Γ)
     (x : {x // x ∈ stepContext₁Data R₀ Γ}) (y : {y // y ∈ preSat x.1.2.2})
     (hsub : subsumesTest Γ y.1 = false) (hpol : policyPrune Γ (xFrameList x.1.1).length y.1 = false)
     (z : {z // z ∈ policyAll (xFrameList x.1.1).length y.1}) : Ver E R₀ hsubE Γ :=
@@ -1026,7 +1019,7 @@ def ctx₁End (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀
 /-- **One `Context-1` phase**: the pre-resolution rules to saturation, the stopping condition
 tested at the pre-resolved system, clause (3)'s pruning at the cut (`policyPrune`), and every end
 of a `Discard` run respecting the clause from there (`policyAll`, `ctx₁End`). -/
-def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ)
+def phaseCtx₁ (D : TermData R₀ F) (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ)
     (rec : Rec D E hsubE Γ) : Ver E R₀ hsubE Γ :=
   Ver.joinOver (stepContext₁Data R₀ Γ) fun x =>
     Ver.joinOver (preSat x.1.2.2) fun y =>
@@ -1041,7 +1034,7 @@ the data `D`: the resolvedness test, and if it fails one phase of each enumerate
 four rules that add no environment rule, then `Context-1` — the recursion continuing at every
 system a phase ends at, where the measure is smaller. -/
 def decideFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (Γ : XSystem S α ι) (hΓ : SearchInv R₀ F Γ) : Ver E R₀ hsubE Γ :=
+    (Γ : XSystem S α) (hΓ : SearchInv R₀ F Γ) : Ver E R₀ hsubE Γ :=
   if hres : resolvedTest E R₀ hsubE Γ = true then
     ⟨.found Γ, fun Λ h => by
       cases h
@@ -1049,7 +1042,7 @@ def decideFrom (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermPropert
   else
     Ver.joinThen (phaseFour D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ')
       fun _ => phaseCtx₁ D Γ hΓ fun Δ' hΔ' _ => decideFrom D E hsubE Δ' hΔ'
-termination_by measT D.R D.Z D.Cst Γ default
+termination_by measT D.R D.Z D.Cst Γ
 decreasing_by all_goals assumption
 
 /-- **The decision**, from a system the opening `Discard` run starts at: every system that run can
@@ -1057,9 +1050,9 @@ end at is searched from. The start is pre-resolved, totally stratified and satis
 parameter-free invariant — as every encoded input is (`xPreResolved_ofCSystemW`,
 `xTotStratSys_ofCSystemW`, `xParFreePub_ofCSystemW`). -/
 def decideSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty E.toRules)
-    (Γ₀ : XSystem S α ι)
+    (Γ₀ : XSystem S α)
     (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
-    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) : Verdict S α ι :=
+    (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀) : Verdict S α :=
   (Ver.joinOver (discardAll Γ₀) fun x =>
     have hinv : SearchInv R₀ F x.1 := ⟨hok.discardStar (discardAll_sound x.2),
       xPreResolved_of_discardStar (discardAll_sound x.2) hpre, discardAll_avoids x.2 hav,
@@ -1075,14 +1068,14 @@ def decideSys (D : TermData R₀ F) (E : RuleList S α) (hsubE : SubtermProperty
 derivation — read as §4.6's count reads it, so that the size bound applies to it — and passes the
 resolvedness test, which is the claim the verdict carries. -/
 theorem decideSys_foundT (D : TermData R₀ F) (E : RuleList S α) {hsubE : SubtermProperty E.toRules}
-    {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    {Γ₀ Λ : XSystem S α} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
     (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .found Λ) : GoodT E R₀ hsubE Γ₀ Λ :=
   (Ver.joinOver _ _).2 Λ h
 
 /-- **And the weaker claim with it**, which is what the tool's soundness reads. -/
 theorem decideSys_found (D : TermData R₀ F) (E : RuleList S α) {hsubE : SubtermProperty E.toRules}
-    {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
+    {Γ₀ Λ : XSystem S α} (hok : XSysOk Γ₀) (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀)
     (htot : XTotStratSys Γ₀) (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
     (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .found Λ) : Good E R₀ hsubE Γ₀ Λ :=
   (decideSys_foundT D E hok hav hpre htot hpf h).toGood

@@ -1,5 +1,4 @@
 import Procedure.Rewriting
-import Procedure.Values
 import Procedure.Extended
 import Procedure.Arity
 import Procedure.Resolved

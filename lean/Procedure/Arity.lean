@@ -19,43 +19,43 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## How many parameters a frame publishes -/
 
 section Pars
 
 /-- The number of parameters a frame publishes: the thesis' maximal arity `k₀`. -/
-def nPars (Γ : XSystem S α ι) : ℕ := (Γ.filter fun it => (XItem.par it).isSome).length
+def nPars (Γ : XSystem S α) : ℕ := (Γ.filter fun it => (XItem.par it).isSome).length
 
-@[simp] theorem nPars_nil : nPars ([] : XSystem S α ι) = 0 := rfl
+@[simp] theorem nPars_nil : nPars ([] : XSystem S α) = 0 := rfl
 
-@[simp] theorem nPars_cons_of_par_none {it : XItem S α ι} (h : XItem.par it = none)
-    (Γ : XSystem S α ι) : nPars (it :: Γ) = nPars Γ := by
+@[simp] theorem nPars_cons_of_par_none {it : XItem S α} (h : XItem.par it = none)
+    (Γ : XSystem S α) : nPars (it :: Γ) = nPars Γ := by
   simp [nPars, h]
 
-@[simp] theorem nPars_cons_pub {τ : S.Srt} (w : α τ) (Γ : XSystem S α ι) :
+@[simp] theorem nPars_cons_pub {τ : S.Srt} (w : α τ) (Γ : XSystem S α) :
     nPars (XItem.pub w :: Γ) = nPars Γ + 1 := by
   simp [nPars, XItem.par]
 
-@[simp] theorem nPars_append (Γ Δ : XSystem S α ι) : nPars (Γ ++ Δ) = nPars Γ + nPars Δ := by
+@[simp] theorem nPars_append (Γ Δ : XSystem S α) : nPars (Γ ++ Δ) = nPars Γ + nPars Δ := by
   simp [nPars, List.filter_append]
 
 /-- A block that publishes nothing counts for nothing. -/
-theorem nPars_eq_zero_of_par_none {Γ : XSystem S α ι} (h : ∀ it ∈ Γ, XItem.par it = none) :
+theorem nPars_eq_zero_of_par_none {Γ : XSystem S α} (h : ∀ it ∈ Γ, XItem.par it = none) :
     nPars Γ = 0 := by
   simp only [nPars, List.length_eq_zero_iff, List.filter_eq_nil_iff]
   intro jt hjt
   simp [h jt hjt]
 
 /-- Substituting the values publishes no parameter and withdraws none. -/
-@[simp] theorem nPars_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem nPars_substFo (μ : Subst S α α) (Γ : XSystem S α) :
     nPars (xSubstFo μ Γ) = nPars Γ := by
   simp only [nPars, xSubstFo, List.filter_map, Function.comp_def, XItem.par_substFo,
     List.length_map]
 
 /-- Nor does substituting the recipes. -/
-@[simp] theorem nPars_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem nPars_substSo (ρ : Subst S α α) (Γ : XSystem S α) :
     nPars (xSubstSo ρ Γ) = nPars Γ := by
   simp only [nPars, xSubstSo, List.filter_map, Function.comp_def, XItem.par_substSo,
     List.length_map]
@@ -70,7 +70,7 @@ variable [DecidableEq (Sigma α)]
 
 /-- The number of parameters published up to and including the `pub` item that binds `p`, when the
 frame publishes it: `p`'s own arity plus one. -/
-def parLevel? : XSystem S α ι → Sigma α → Option ℕ
+def parLevel? : XSystem S α → Sigma α → Option ℕ
   | [], _ => none
   | it :: rest, p =>
     match XItem.par it with
@@ -78,11 +78,11 @@ def parLevel? : XSystem S α ι → Sigma α → Option ℕ
     | none => parLevel? rest p
 
 /-- The same as a number, `0` standing for "the frame does not publish it". -/
-def parLevel (Γ : XSystem S α ι) (p : Sigma α) : ℕ := (parLevel? Γ p).getD 0
+def parLevel (Γ : XSystem S α) (p : Sigma α) : ℕ := (parLevel? Γ p).getD 0
 
 /-- The number of parameters published before the constraint that binds `p`, when there is one:
 the thesis' `ar(X)`. -/
-def dedLevel? : XSystem S α ι → Sigma α → Option ℕ
+def dedLevel? : XSystem S α → Sigma α → Option ℕ
   | [], _ => none
   | it :: rest, p =>
     if XItem.dedVar it = some p then some 0
@@ -91,41 +91,41 @@ def dedLevel? : XSystem S α ι → Sigma α → Option ℕ
       | none => dedLevel? rest p
 
 /-- `ar(X)`, with `0` for a variable no constraint introduces. -/
-def dedLevel (Γ : XSystem S α ι) (p : Sigma α) : ℕ := (dedLevel? Γ p).getD 0
+def dedLevel (Γ : XSystem S α) (p : Sigma α) : ℕ := (dedLevel? Γ p).getD 0
 
 /-! ### Reading the levels off the list -/
 
-@[simp] theorem parLevel_nil (p : Sigma α) : parLevel ([] : XSystem S α ι) p = 0 := rfl
+@[simp] theorem parLevel_nil (p : Sigma α) : parLevel ([] : XSystem S α) p = 0 := rfl
 
-@[simp] theorem dedLevel_nil (p : Sigma α) : dedLevel ([] : XSystem S α ι) p = 0 := rfl
+@[simp] theorem dedLevel_nil (p : Sigma α) : dedLevel ([] : XSystem S α) p = 0 := rfl
 
-theorem parLevel?_cons_of_par_none {it : XItem S α ι} (h : XItem.par it = none)
-    (Γ : XSystem S α ι) (p : Sigma α) : parLevel? (it :: Γ) p = parLevel? Γ p := by
+theorem parLevel?_cons_of_par_none {it : XItem S α} (h : XItem.par it = none)
+    (Γ : XSystem S α) (p : Sigma α) : parLevel? (it :: Γ) p = parLevel? Γ p := by
   rw [parLevel?, h]
 
-theorem parLevel?_cons_pub_self {τ : S.Srt} (w : α τ) (Γ : XSystem S α ι) :
+theorem parLevel?_cons_pub_self {τ : S.Srt} (w : α τ) (Γ : XSystem S α) :
     parLevel? (XItem.pub w :: Γ) (⟨τ, w⟩ : Sigma α) = some 1 := by
   rw [parLevel?, XItem.par]
   simp
 
 theorem parLevel?_cons_pub_of_ne {τ : S.Srt} {w : α τ} {p : Sigma α}
-    (h : (⟨τ, w⟩ : Sigma α) ≠ p) (Γ : XSystem S α ι) :
+    (h : (⟨τ, w⟩ : Sigma α) ≠ p) (Γ : XSystem S α) :
     parLevel? (XItem.pub w :: Γ) p = (parLevel? Γ p).map (· + 1) := by
   rw [parLevel?, XItem.par]
   simp [h]
 
-theorem dedLevel?_cons_of_dedVar {it : XItem S α ι} {p : Sigma α} (h : XItem.dedVar it = some p)
-    (Γ : XSystem S α ι) : dedLevel? (it :: Γ) p = some 0 := by
+theorem dedLevel?_cons_of_dedVar {it : XItem S α} {p : Sigma α} (h : XItem.dedVar it = some p)
+    (Γ : XSystem S α) : dedLevel? (it :: Γ) p = some 0 := by
   rw [dedLevel?]
   simp [h]
 
-theorem dedLevel?_cons_of_none {it : XItem S α ι} {p : Sigma α} (hd : XItem.dedVar it ≠ some p)
-    (hp : XItem.par it = none) (Γ : XSystem S α ι) : dedLevel? (it :: Γ) p = dedLevel? Γ p := by
+theorem dedLevel?_cons_of_none {it : XItem S α} {p : Sigma α} (hd : XItem.dedVar it ≠ some p)
+    (hp : XItem.par it = none) (Γ : XSystem S α) : dedLevel? (it :: Γ) p = dedLevel? Γ p := by
   rw [dedLevel?]
   simp [hd, hp]
 
 theorem dedLevel?_cons_pub {τ : S.Srt} (w : α τ) {p : Sigma α}
-    (Γ : XSystem S α ι) :
+    (Γ : XSystem S α) :
     dedLevel? (XItem.pub w :: Γ) p = (dedLevel? Γ p).map (· + 1) := by
   rw [dedLevel?]
   simp [XItem.dedVar, XItem.par]
@@ -136,14 +136,14 @@ end Levels
 
 section Prec
 
-variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α}
 
 /-- `maxpar(M)`: how many parameters the frame must publish for `M` to be legal. -/
-def maxpar (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) : ℕ :=
+def maxpar (Γ : XSystem S α) {τ : S.Srt} (M : Term S α τ) : ℕ :=
   M.varFinset.sup (parLevel Γ)
 
 /-- `maxar(M)`: the greatest arity of a second-order variable `M` mentions. -/
-def maxar (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) : ℕ :=
+def maxar (Γ : XSystem S α) {τ : S.Srt} (M : Term S α τ) : ℕ :=
   M.varFinset.sup (dedLevel Γ)
 
 @[simp] theorem maxpar_var {τ : S.Srt} (x : α τ) :
@@ -176,7 +176,7 @@ theorem dedLevel_le_maxar {τ : S.Srt} {M : Term S α τ} {p : Sigma α} (hp : p
 /-- **`def:ordering`**: the stratification pre-order on recipes, read on the list. `M ⪯ N` when `M`
 needs no more parameters than `N` and every second-order variable it mentions is one of `N`'s or has
 its constraint before `N`'s last parameter. -/
-def XPrec (Γ : XSystem S α ι) {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ') : Prop :=
+def XPrec (Γ : XSystem S α) {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ') : Prop :=
   maxpar Γ M ≤ maxpar Γ N ∧
     ∀ p ∈ M.varFinset, p ∈ N.varFinset ∨ dedLevel Γ p < maxpar Γ N
 
@@ -201,15 +201,15 @@ end Prec
 
 section PrecDed
 
-variable [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α}
 
 /-- **A derivation stays below the recipe it builds**: a recipe is built from the recipes of the
 facts it reads, so every one of those is bounded by `maxpar` of the result, and a fact whose recipe
 reaches a parameter beyond that bound is out of the derivation's reach. Stated as a restriction of
 the fact set, which is the form `Discard`'s `N ⪯ M` is spent in: the rules the step may use are the
 ones whose recipes `maxpar` does not place above the one it removes. -/
-theorem XDed.restrict_maxpar {F : Set (XFact S α ι)} {k : ℕ} :
-    ∀ {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}, XDed F N t → maxpar Γ N ≤ k →
+theorem XDed.restrict_maxpar {F : Set (XFact S α)} {k : ℕ} :
+    ∀ {τ : S.Srt} {N : Term S α τ} {t : Term S α τ}, XDed F N t → maxpar Γ N ≤ k →
       XDed {G ∈ F | maxpar Γ G.2.1 ≤ k} N t := by
   intro τ N t h
   induction h with
@@ -226,14 +226,14 @@ end PrecDed
 
 section Bridge
 
-variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α} {p : Sigma α}
 
-@[simp] theorem parLevel?_nil (p : Sigma α) : parLevel? ([] : XSystem S α ι) p = none := rfl
+@[simp] theorem parLevel?_nil (p : Sigma α) : parLevel? ([] : XSystem S α) p = none := rfl
 
-@[simp] theorem dedLevel?_nil (p : Sigma α) : dedLevel? ([] : XSystem S α ι) p = none := rfl
+@[simp] theorem dedLevel?_nil (p : Sigma α) : dedLevel? ([] : XSystem S α) p = none := rfl
 
 /-- A level, when there is one, counts at least the item that gives it. -/
-theorem parLevel?_pos : ∀ (Γ : XSystem S α ι) (p : Sigma α) (k : ℕ),
+theorem parLevel?_pos : ∀ (Γ : XSystem S α) (p : Sigma α) (k : ℕ),
     parLevel? Γ p = some k → 0 < k
   | [], _, _, h => by simp at h
   | it :: rest, p, k, h => by
@@ -259,7 +259,7 @@ theorem parLevel?_pos : ∀ (Γ : XSystem S α ι) (p : Sigma α) (k : ℕ),
             omega
       | _ => exact absurd hpar (by simp [XItem.par])
 
-theorem parLevel_eq_zero_iff (Γ : XSystem S α ι) (p : Sigma α) :
+theorem parLevel_eq_zero_iff (Γ : XSystem S α) (p : Sigma α) :
     parLevel Γ p = 0 ↔ parLevel? Γ p = none := by
   rw [parLevel]
   cases h : parLevel? Γ p with
@@ -269,29 +269,29 @@ theorem parLevel_eq_zero_iff (Γ : XSystem S α ι) (p : Sigma α) :
     simp only [Option.getD_some, Option.some_ne_none, iff_false]
     omega
 
-theorem parLevel_cons_of_par_none {it : XItem S α ι} (h : XItem.par it = none)
-    (Γ : XSystem S α ι) (p : Sigma α) : parLevel (it :: Γ) p = parLevel Γ p := by
+theorem parLevel_cons_of_par_none {it : XItem S α} (h : XItem.par it = none)
+    (Γ : XSystem S α) (p : Sigma α) : parLevel (it :: Γ) p = parLevel Γ p := by
   rw [parLevel, parLevel?_cons_of_par_none h, parLevel]
 
 @[simp] theorem parLevel_cons_pub_self {τ : S.Srt} (w : α τ)
-    (Γ : XSystem S α ι) : parLevel (XItem.pub w :: Γ) (⟨τ, w⟩ : Sigma α) = 1 := by
+    (Γ : XSystem S α) : parLevel (XItem.pub w :: Γ) (⟨τ, w⟩ : Sigma α) = 1 := by
   rw [parLevel, parLevel?_cons_pub_self]
   rfl
 
 theorem parLevel_cons_pub_of_ne_none {τ : S.Srt} {w : α τ} {p : Sigma α}
-    (h : (⟨τ, w⟩ : Sigma α) ≠ p) {Γ : XSystem S α ι} (hp : parLevel? Γ p = none) :
+    (h : (⟨τ, w⟩ : Sigma α) ≠ p) {Γ : XSystem S α} (hp : parLevel? Γ p = none) :
     parLevel (XItem.pub w :: Γ) p = 0 := by
   rw [parLevel, parLevel?_cons_pub_of_ne h, hp]
   rfl
 
 theorem parLevel_cons_pub_of_ne_some {τ : S.Srt} {w : α τ} {p : Sigma α}
-    (h : (⟨τ, w⟩ : Sigma α) ≠ p) {Γ : XSystem S α ι} {k : ℕ} (hp : parLevel? Γ p = some k) :
+    (h : (⟨τ, w⟩ : Sigma α) ≠ p) {Γ : XSystem S α} {k : ℕ} (hp : parLevel? Γ p = some k) :
     parLevel (XItem.pub w :: Γ) p = parLevel Γ p + 1 := by
   rw [parLevel, parLevel?_cons_pub_of_ne h, hp, parLevel, hp]
   rfl
 
 /-- **A variable has a level exactly when the frame publishes it.** -/
-theorem parLevel_pos_iff : ∀ (Γ : XSystem S α ι) (p : Sigma α), 0 < parLevel Γ p ↔ p ∈ xPars Γ
+theorem parLevel_pos_iff : ∀ (Γ : XSystem S α) (p : Sigma α), 0 < parLevel Γ p ↔ p ∈ xPars Γ
   | [], p => by simp [parLevel]
   | it :: rest, p => by
     cases hpar : XItem.par it with
@@ -327,7 +327,7 @@ theorem parLevel_pos_iff : ∀ (Γ : XSystem S α ι) (p : Sigma α), 0 < parLev
       | _ => exact absurd hpar (by simp [XItem.par])
 
 /-- A level never exceeds what the frame publishes. -/
-theorem parLevel_le_nPars : ∀ (Γ : XSystem S α ι) (p : Sigma α), parLevel Γ p ≤ nPars Γ
+theorem parLevel_le_nPars : ∀ (Γ : XSystem S α) (p : Sigma α), parLevel Γ p ≤ nPars Γ
   | [], p => by simp [parLevel]
   | it :: rest, p => by
     cases hpar : XItem.par it with
@@ -355,7 +355,7 @@ theorem parLevel_le_nPars : ∀ (Γ : XSystem S α ι) (p : Sigma α), parLevel 
       | _ => exact absurd hpar (by simp [XItem.par])
 
 /-- What comes after a prefix does not change the level of what the prefix publishes. -/
-theorem parLevel_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α), p ∈ xPars Γ₁ →
+theorem parLevel_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α) (p : Sigma α), p ∈ xPars Γ₁ →
     parLevel (Γ₁ ++ Γ₂) p = parLevel Γ₁ p
   | [], _, p, h => absurd h (by simp)
   | it :: rest, Γ₂, p, h => by
@@ -398,7 +398,7 @@ theorem parLevel_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma 
       | _ => exact absurd hpar (by simp [XItem.par])
 
 /-- And a parameter the prefix does not publish has its level beyond what the prefix publishes. -/
-theorem nPars_lt_parLevel_of_not_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α), p ∉ xPars Γ₁ →
+theorem nPars_lt_parLevel_of_not_mem : ∀ (Γ₁ Γ₂ : XSystem S α) (p : Sigma α), p ∉ xPars Γ₁ →
     p ∈ xPars (Γ₁ ++ Γ₂) → nPars Γ₁ < parLevel (Γ₁ ++ Γ₂) p
   | [], Γ₂, p, _, h => by
     rw [List.nil_append, nPars_nil]
@@ -436,7 +436,7 @@ theorem nPars_lt_parLevel_of_not_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : 
 /-- **The two readings of "legal at this position" agree.** For a recipe the whole frame covers,
 being covered by a prefix is `maxpar(M) ≤ k`, where `k` is the number of parameters that prefix
 publishes — the thesis' `maxpar(M) ≤ ar(X)`. -/
-theorem subset_xPars_iff_maxpar_le {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+theorem subset_xPars_iff_maxpar_le {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
     (hM : ↑M.varFinset ⊆ xPars (Γ₁ ++ Γ₂)) :
     ↑M.varFinset ⊆ xPars Γ₁ ↔ maxpar (Γ₁ ++ Γ₂) M ≤ nPars Γ₁ := by
   constructor
@@ -458,23 +458,23 @@ section Ar
 
 variable [DecidableEq (Sigma α)]
 
-theorem dedLevel_cons_of_dedVar {it : XItem S α ι} {p : Sigma α} (h : XItem.dedVar it = some p)
-    (Γ : XSystem S α ι) : dedLevel (it :: Γ) p = 0 := by
+theorem dedLevel_cons_of_dedVar {it : XItem S α} {p : Sigma α} (h : XItem.dedVar it = some p)
+    (Γ : XSystem S α) : dedLevel (it :: Γ) p = 0 := by
   rw [dedLevel, dedLevel?_cons_of_dedVar h]
   rfl
 
-theorem dedLevel_cons_of_none {it : XItem S α ι} {p : Sigma α} (hd : XItem.dedVar it ≠ some p)
-    (hp : XItem.par it = none) (Γ : XSystem S α ι) : dedLevel (it :: Γ) p = dedLevel Γ p := by
+theorem dedLevel_cons_of_none {it : XItem S α} {p : Sigma α} (hd : XItem.dedVar it ≠ some p)
+    (hp : XItem.par it = none) (Γ : XSystem S α) : dedLevel (it :: Γ) p = dedLevel Γ p := by
   rw [dedLevel, dedLevel?_cons_of_none hd hp, dedLevel]
 
 theorem dedLevel_cons_pub_of_some {τ : S.Srt} (w : α τ) {p : Sigma α}
-    {Γ : XSystem S α ι} {k : ℕ} (h : dedLevel? Γ p = some k) :
+    {Γ : XSystem S α} {k : ℕ} (h : dedLevel? Γ p = some k) :
     dedLevel (XItem.pub w :: Γ) p = dedLevel Γ p + 1 := by
   rw [dedLevel, dedLevel?_cons_pub, h, dedLevel, h]
   rfl
 
 /-- A constraint's variable has an arity. -/
-theorem dedLevel?_isSome_of_mem : ∀ (Γ : XSystem S α ι) (p : Sigma α), p ∈ xDed Γ →
+theorem dedLevel?_isSome_of_mem : ∀ (Γ : XSystem S α) (p : Sigma α), p ∈ xDed Γ →
     ∃ k : ℕ, dedLevel? Γ p = some k
   | [], p, h => absurd h (by simp [xDed])
   | it :: rest, p, h => by
@@ -494,14 +494,14 @@ theorem dedLevel?_isSome_of_mem : ∀ (Γ : XSystem S α ι) (p : Sigma α), p �
       | _ => exact absurd hpar (by simp [XItem.par])
 
 /-- **`ar(X)` is the number of parameters published before `X`'s constraint.** -/
-theorem dedLevel_eq_nPars : ∀ (Γ₁ : XSystem S α ι) {Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
-    {t : Val S α ι τ}, (∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ₁ →
+theorem dedLevel_eq_nPars : ∀ (Γ₁ : XSystem S α) {Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ}
+    {t : Term S α τ}, (∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ), XItem.ded Y u ∈ Γ₁ →
       (⟨υ, Y⟩ : Sigma α) ≠ ⟨τ, X⟩) →
     dedLevel (Γ₁ ++ XItem.ded X t :: Γ₂) (⟨τ, X⟩ : Sigma α) = nPars Γ₁
   | [], Γ₂, τ, X, t, _ => by
     rw [List.nil_append, dedLevel_cons_of_dedVar rfl, nPars_nil]
   | it :: rest, Γ₂, τ, X, t, h => by
-    have hrest : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ rest →
+    have hrest : ∀ (υ : S.Srt) (Y : α υ) (u : Term S α υ), XItem.ded Y u ∈ rest →
         (⟨υ, Y⟩ : Sigma α) ≠ ⟨τ, X⟩ :=
       fun υ Y u hmem => h υ Y u (List.mem_cons_of_mem _ hmem)
     have hd : XItem.dedVar it ≠ some (⟨τ, X⟩ : Sigma α) := by
@@ -531,7 +531,7 @@ end Ar
 
 section Ordering
 
-variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {σ : Subst S α α}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α} {σ : Subst S α α}
 
 /-- **A substituted term needs the parameters its variables' images need.** -/
 theorem maxpar_subst : ∀ {τ : S.Srt} (M : Term S α τ),

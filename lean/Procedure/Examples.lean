@@ -49,15 +49,15 @@ def nm2 : Tm := constTerm (f := Op.nm 2) rfl rfl
 def target : Tm := hsh nm1 nm2
 
 /-- The frame publishes `n¹`, then `n²`, and only then is the attacker asked for `#(n¹,n²)`. -/
-def sysLate : XSystem sig vars Unit :=
-  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val nm1), XItem.pub (τ := ()) Var.w1,
-   .know (.var Var.w1 : Tm) (val nm2), .ded (Var.x 0) (val target)]
+def sysLate : XSystem sig vars :=
+  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) nm1, XItem.pub (τ := ()) Var.w1,
+   .know (.var Var.w1 : Tm) nm2, .ded (Var.x 0) target]
 
 /-- The same three items, with the constraint moved one place earlier: the attacker is asked for
 `#(n¹,n²)` while only `n¹` is out. -/
-def sysEarly : XSystem sig vars Unit :=
-  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val nm1), .ded (Var.x 0) (val target),
-   XItem.pub (τ := ()) Var.w1, .know (.var Var.w1 : Tm) (val nm2)]
+def sysEarly : XSystem sig vars :=
+  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) nm1, .ded (Var.x 0) target,
+   XItem.pub (τ := ()) Var.w1, .know (.var Var.w1 : Tm) nm2]
 
 /-! ### Both are well formed values -/
 
@@ -68,15 +68,15 @@ theorem closed_nm2 : nm2.varFinset = ∅ := varFinset_constTerm _ _
 theorem closed_target : target.varFinset = ∅ := by
   rw [target, varFinset_hsh, closed_nm1, closed_nm2, Finset.union_empty]
 
-theorem isubst_val {lv : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ} {t : Tm}
-    (ht : t.varFinset = ∅) : Val.isubst lv (val t) = val t :=
-  Val.isubst_closed fun _ => ht
+theorem subst_closed {lv : Subst sig vars vars} {t : Tm} (ht : t.varFinset = ∅) :
+    t.subst lv = t :=
+  Term.subst_eq_self_of_eq_var fun _ hp => by rw [ht] at hp; simp at hp
 
 /-! ### `#` is public, so the attacker hashes what it has -/
 
-theorem xDed_hsh {F : Set (XFact sig vars Unit)} {A B a b : Tm}
-    (ha : XDed F A (val a)) (hb : XDed F B (val b)) : XDed F (hsh A B) (val (hsh a b)) :=
-  XDed.app (f := Op.hash) rfl rfl (args A B) (fun i => val (args a b i)) fun i => by
+theorem xDed_hsh {F : Set (XFact sig vars)} {A B a b : Tm}
+    (ha : XDed F A a) (hb : XDed F B b) : XDed F (hsh A B) (hsh a b) :=
+  XDed.app (S := sig) (f := Op.hash) rfl rfl (args A B) (args a b) fun i => by
     by_cases h0 : i.val = 0
     · simpa [args, h0] using ha
     · simpa [args, h0] using hb
@@ -86,9 +86,6 @@ theorem xDed_hsh {F : Set (XFact sig vars Unit)} {A B a b : Tm}
 /-- The assignment that plays `#(w₀,w₁)` for the constraint's variable. -/
 def rcLate : Subst sig vars vars :=
   fun _ v => if v = Var.x 0 then hsh (.var Var.w0) (.var Var.w1) else .var v
-
-/-- The identity assignment of values: every value of these systems is closed. -/
-def lvId : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ := fun _ v => val (.var v)
 
 @[simp] theorem rcLate_x0 : rcLate () (Var.x 0) = hsh (.var Var.w0) (.var Var.w1) := by
   simp [rcLate]
@@ -102,7 +99,7 @@ def lvId : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ := fun _ v => val 
 
 theorem satisfiable_sysLate : XSatisfiable (∅ : Rules sig vars) ∅ ∅ sysLate := by
   refine (xSatisfiable_iff _ _ _ _).mpr
-    ⟨rcLate, lvId, ?_, trivial, trivial, trivial, trivial, ⟨?_, ?_⟩, trivial⟩
+    ⟨rcLate, Term.idSubst, ?_, trivial, trivial, trivial, trivial, ⟨?_, ?_⟩, trivial⟩
   · intro p hp
     rw [xPars_sysLate] at hp
     rcases hp with rfl | rfl <;> simp [rcLate]
@@ -113,17 +110,17 @@ theorem satisfiable_sysLate : XSatisfiable (∅ : Rules sig vars) ∅ ∅ sysLat
     rcases hp with rfl | rfl
     · exact List.mem_map.mpr ⟨XItem.pub (τ := ()) Var.w0, by simp, rfl⟩
     · exact List.mem_map.mpr ⟨XItem.pub (τ := ()) Var.w1, by simp, rfl⟩
-  · rw [rcLate_x0, isubst_val closed_target, target]
+  · rw [rcLate_x0, Term.subst_id, target]
     exact xDed_hsh
       (by
-        have h := xDed_know (rc := rcLate) (lv := lvId) (Γ := sysLate)
-          (M := (.var Var.w0 : Tm)) (t := val nm1) (by simp [sysLate])
-        rw [Term.subst_var, rcLate, isubst_val closed_nm1] at h
+        have h := xDed_know (rc := rcLate) (lv := Term.idSubst) (Γ := sysLate)
+          (M := (.var Var.w0 : Tm)) (t := nm1) (by simp [sysLate])
+        rw [Term.subst_var, rcLate, Term.subst_id] at h
         exact h)
       (by
-        have h := xDed_know (rc := rcLate) (lv := lvId) (Γ := sysLate)
-          (M := (.var Var.w1 : Tm)) (t := val nm2) (by simp [sysLate])
-        rw [Term.subst_var, rcLate, isubst_val closed_nm2] at h
+        have h := xDed_know (rc := rcLate) (lv := Term.idSubst) (Γ := sysLate)
+          (M := (.var Var.w1 : Tm)) (t := nm2) (by simp [sysLate])
+        rw [Term.subst_var, rcLate, Term.subst_id] at h
         exact h)
 
 /-! ### Early: unsatisfiable -/
@@ -138,19 +135,19 @@ theorem occurs_nm2_target : Occurs (Op.nm 2) target :=
 produces a value in which it occurs — while `#(n¹,n²)` is such a value. -/
 theorem not_satisfiable_sysEarly : ¬ XSatisfiable (∅ : Rules sig vars) ∅ ∅ sysEarly := by
   rintro ⟨θ, rc, lv, hrc, ⟨-, -, ⟨hrec, hded⟩, -⟩, -⟩
-  rw [isubst_val closed_target] at hded
-  refine not_occurs_of_xDed not_pub_nm2 (V := {(⟨(), Var.w0⟩ : Sigma vars)}) ?_ hded ?_ ()
+  rw [subst_closed closed_target] at hded
+  refine not_occurs_of_xDed not_pub_nm2 (V := {(⟨(), Var.w0⟩ : Sigma vars)}) ?_ hded ?_
     occurs_nm2_target
-  · intro F hF hV j hocc
+  · intro F hF hV hocc
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
     have hit' := hit
     simp only [sysEarly, List.mem_cons, List.not_mem_nil, or_false] at hit'
     rcases hit' with rfl | rfl | rfl | rfl | rfl
     · exact absurd hfact (by simp [XItem.fact])
-    · have hF' : F = ⟨(), (.var Var.w0 : Tm).subst rc, Val.isubst lv (val nm1)⟩ :=
-        (Option.some_inj.mp hfact.symm)
+    · have hF' : F = ⟨(), (.var Var.w0 : Tm).subst rc, nm1.subst lv⟩ :=
+        Option.some_inj.mp hfact.symm
       subst hF'
-      rw [isubst_val closed_nm1] at hocc
+      rw [subst_closed closed_nm1] at hocc
       have heq : (Op.nm 2 : sig.Op) = Op.nm 1 :=
         eq_of_occurs_constTerm (α := vars) (f := Op.nm 1) rfl rfl hocc
       exact absurd heq (by simp)
@@ -158,8 +155,8 @@ theorem not_satisfiable_sysEarly : ¬ XSatisfiable (∅ : Rules sig vars) ∅ �
     · exact absurd hfact (by simp [XItem.fact])
     · have hw1 : rc () Var.w1 = Term.var Var.w1 :=
         hrc ⟨(), Var.w1⟩ (List.mem_map.mpr ⟨XItem.pub (τ := ()) Var.w1, by simp [sysEarly], rfl⟩)
-      have hF' : F = ⟨(), (.var Var.w1 : Tm).subst rc, Val.isubst lv (val nm2)⟩ :=
-        (Option.some_inj.mp hfact.symm)
+      have hF' : F = ⟨(), (.var Var.w1 : Tm).subst rc, nm2.subst lv⟩ :=
+        Option.some_inj.mp hfact.symm
       subst hF'
       have hw : (⟨(), Var.w1⟩ : Sigma vars) ∈ ({⟨(), Var.w0⟩} : Set (Sigma vars)) := by
         refine hV ?_
@@ -187,7 +184,7 @@ arity a rule gives a fresh constraint decides what that constraint asks: there i
 arity that subsumes the others", because a constraint at the end of the trace is strictly weaker
 than the same constraint earlier. -/
 theorem satisfiable_not_perm_invariant :
-    ∃ Γ Δ : XSystem sig vars Unit, Γ.Perm Δ ∧
+    ∃ Γ Δ : XSystem sig vars, Γ.Perm Δ ∧
       XSatisfiable (∅ : Rules sig vars) ∅ ∅ Δ ∧
         ¬ XSatisfiable (∅ : Rules sig vars) ∅ ∅ Γ :=
   ⟨sysEarly, sysLate, sysEarly_perm_sysLate, satisfiable_sysLate, not_satisfiable_sysEarly⟩
@@ -222,42 +219,39 @@ theorem app_eq_hsh (g : (i : Fin (sig.arity Op.hash)) → Tm) :
   congrArg _ (eq_args g)
 
 /-- The two components of the value asked for. -/
-def tsGoal : (i : Fin (sig.arity Op.hash)) → Val sig vars Unit (sig.argSort Op.hash i) :=
-  fun i => val (args pubVal pubVal i)
+def tsGoal : (i : Fin (sig.arity Op.hash)) → Term sig vars (sig.argSort Op.hash i) :=
+  args pubVal pubVal
 
 /-- The two components of the value published. -/
-def tsPub : (i : Fin (sig.arity Op.hash)) → Val sig vars Unit (sig.argSort Op.hash i) :=
-  fun i => val (args nm1 nm1 i)
+def tsPub : (i : Fin (sig.arity Op.hash)) → Term sig vars (sig.argSort Op.hash i) :=
+  args nm1 nm1
 
 /-- The fresh variables `Imitate` introduces, of the same arity as `X`. -/
 def Ys : (i : Fin (sig.arity Op.hash)) → vars (sig.argSort Op.hash i) :=
   fun i => if i.val = 0 then Var.y 0 else Var.y 1
 
-/-- The identity substitution: the `Project` step below unifies a term with itself. -/
-def idSubst : Subst sig vars vars := fun _ v => .var v
-
 /-- The initial system: `w₀ ▷ #(n,n)`, then `X ▷? #(#(n,n),#(n,n))`. -/
-def run0 : XSystem sig vars Unit :=
-  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal),
-    .ded (Var.x 0) (val (hsh pubVal pubVal))]
+def run0 : XSystem sig vars :=
+  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal,
+    .ded (Var.x 0) (hsh pubVal pubVal)]
 
 /-- After `Imitate`: two constraints of the same arity for the two components, and the record
 `X ↦ #(Y₀,Y₁)`. -/
-def run1 : XSystem sig vars Unit :=
-  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal),
-    .ded (Var.y 0) (val pubVal), .ded (Var.y 1) (val pubVal),
+def run1 : XSystem sig vars :=
+  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal,
+    .ded (Var.y 0) pubVal, .ded (Var.y 1) pubVal,
     .solSo (Var.x 0) (hsh (.var (Var.y 0)) (.var (Var.y 1)))]
 
 /-- After `Coalesce`: the two identical constraints become one, and `Y₁ ↦ Y₀` propagates into the
 record of `X`. -/
-def run2 : XSystem sig vars Unit :=
-  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal),
-    .ded (Var.y 0) (val pubVal), .solSo (Var.y 1) (.var (Var.y 0) : Tm),
+def run2 : XSystem sig vars :=
+  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal,
+    .ded (Var.y 0) pubVal, .solSo (Var.y 1) (.var (Var.y 0) : Tm),
     .solSo (Var.x 0) (hsh (.var (Var.y 0)) (.var (Var.y 0)))]
 
 /-- After `Project`: no constraint is left, and `σ` gives the attacker's recipe. -/
-def run3 : XSystem sig vars Unit :=
-  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal),
+def run3 : XSystem sig vars :=
+  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal,
     .solSo (Var.y 0) (.var Var.w0 : Tm),
     .solSo (Var.y 1) (.var Var.w0 : Tm),
     .solSo (Var.x 0) (hsh (.var Var.w0) (.var Var.w0))]
@@ -268,39 +262,38 @@ Each rule matches a system split around the constraint it fires on. The splittin
 definitional; what needs a proof is that the system the rule *produces* is the next one.
 -/
 
-theorem run0_eq : run0 = [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal)] ++
-    XItem.ded (Var.x 0) (fun j => Term.app Op.hash rfl fun i => tsGoal i j) :: [] := rfl
+theorem run0_eq : run0 = [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal] ++
+    XItem.ded (Var.x 0) (Term.app Op.hash rfl tsGoal) :: [] := rfl
 
 theorem run1_res : xSubstSo (oneSubst (Var.x 0) (Term.app Op.hash rfl fun i => Term.var (Ys i)))
-    (([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal)]
+    (([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal]
       ++ List.ofFn fun i => XItem.ded (Ys i) (tsGoal i)) ++
       [XItem.solSo (Var.x 0) (Term.app Op.hash rfl fun i => Term.var (Ys i))]) = run1 := by
   simp [xSubstSo, List.ofFn_succ, Ys, tsGoal, args, run1, XItem.substSo, app_eq_hsh,
     oneSubst_of_ne]
 
-theorem run1_eq : run1 = [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal)] ++
-    XItem.ded (Var.y 0) (val pubVal) :: ([] ++ XItem.ded (Var.y 1) (val pubVal) ::
+theorem run1_eq : run1 = [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal] ++
+    XItem.ded (Var.y 0) pubVal :: ([] ++ XItem.ded (Var.y 1) pubVal ::
       [XItem.solSo (Var.x 0) (hsh (.var (Var.y 0)) (.var (Var.y 1)))]) := rfl
 
 theorem run2_res : xSubstSo (oneSubst (Var.y 1) (Term.var (Var.y 0) : Tm))
-    ([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal)]
-      ++ XItem.ded (Var.y 0) (val pubVal) ::
+    ([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal]
+      ++ XItem.ded (Var.y 0) pubVal ::
       ([] ++ XItem.solSo (Var.y 1) (Term.var (Var.y 0) : Tm) ::
         [XItem.solSo (Var.x 0) (hsh (.var (Var.y 0)) (.var (Var.y 1)))])) = run2 := by
   simp [xSubstSo, XItem.substSo, run2, oneSubst_of_ne]
 
-theorem run2_eq : run2 = [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal)] ++
-    XItem.ded (Var.y 0) (fun j => Term.app Op.hash rfl fun i => tsPub i j) ::
+theorem run2_eq : run2 = [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal] ++
+    XItem.ded (Var.y 0) (Term.app Op.hash rfl tsPub) ::
       [XItem.solSo (Var.y 1) (.var (Var.y 0) : Tm),
         XItem.solSo (Var.x 0) (hsh (.var (Var.y 0)) (.var (Var.y 0)))] := rfl
 
-theorem run3_res : xSubstFo idSubst (xSubstSo (oneSubst (Var.y 0) (Term.var Var.w0 : Tm))
-    ([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal)]
+theorem run3_res : xSubstFo Term.idSubst (xSubstSo (oneSubst (Var.y 0) (Term.var Var.w0 : Tm))
+    ([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal]
       ++ XItem.solSo (Var.y 0) (Term.var Var.w0 : Tm) ::
       [XItem.solSo (Var.y 1) (.var (Var.y 0) : Tm),
         XItem.solSo (Var.x 0) (hsh (.var (Var.y 0)) (.var (Var.y 0)))])) = run3 := by
-  simp [xSubstFo, xSubstSo, XItem.substFo, XItem.substSo, run3, oneSubst_of_ne,
-    Val.isubst_closed (fun _ => closed_pubVal)]
+  simp [xSubstFo, xSubstSo, XItem.substFo, XItem.substSo, run3, oneSubst_of_ne]
 
 /-! ### The three steps -/
 
@@ -311,8 +304,7 @@ theorem step_imitate : XStep run0 (some run1) := by
   refine XStep.imitate rfl rfl Ys tsGoal ?_ ?_
   · -- the fresh variables avoid every variable the system mentions, the values included
     intro i
-    have hclosed : ∀ j : Unit,
-        ((Term.app Op.hash rfl fun k => tsGoal k j : Tm)).varFinset = ∅ := fun j => closed_goalVal
+    have hclosed : (Term.app Op.hash rfl tsGoal : Tm).varFinset = ∅ := closed_goalVal
     simp only [xVars, xValVars, Set.mem_union, Set.mem_iUnion, not_or]
     refine ⟨⟨?_, ?_⟩, ?_⟩
     · simp only [not_exists]
@@ -320,9 +312,9 @@ theorem step_imitate : XStep run0 (some run1) := by
       rcases List.mem_cons.mp hit with rfl | hit
       · simp [XItem.valVars]
       · rcases List.mem_cons.mp hit with rfl | hit
-        · simp [XItem.valVars, Val.vars, val, closed_pubVal]
+        · simp [XItem.valVars, closed_pubVal]
         · rcases List.mem_cons.mp hit with rfl | hit
-          · simp [XItem.valVars, Val.vars, hclosed]
+          · simp [XItem.valVars, hclosed]
           · simp at hit
     · simp only [not_exists]
       intro it hit
@@ -347,29 +339,26 @@ theorem step_coalesce : XStep run1 (some run2) := by
 /-- **Project**: the remaining constraint is met by the frame's own rule, with the identity as
 unifier. -/
 theorem step_project : XStep run2 (some run3) := by
-  have hres : xSubstFo idSubst (xSubstSo (oneSubst (Var.y 0) (Term.var Var.w0 : Tm))
-      ([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal)]
+  have hres : xSubstFo Term.idSubst (xSubstSo (oneSubst (Var.y 0) (Term.var Var.w0 : Tm))
+      ([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal]
         ++ XItem.solSo (Var.y 0) (Term.var Var.w0 : Tm) ::
         [XItem.solSo (Var.y 1) (.var (Var.y 0) : Tm),
           XItem.solSo (Var.x 0) (hsh (.var (Var.y 0)) (.var (Var.y 0)))]))
-      ++ xRecordsFo [] idSubst = run3 := by
+      ++ xRecordsFo [] Term.idSubst = run3 := by
     simpa [xRecordsFo] using run3_res
   rw [run2_eq, ← hres]
-  refine XStep.project (M := (Term.var Var.w0 : Tm)) (t := val pubVal) (μ := idSubst) (xs := [])
+  refine XStep.project (M := (Term.var Var.w0 : Tm)) (t := pubVal) (μ := Term.idSubst) (xs := [])
     rfl tsPub ?_ (xRecipe_open (xRecipe_var_of_pub (by simp)))
-    (by simp) ?_ rfl ?_ (by simp [idSubst]) (by simp) List.nodup_nil (by simp) (by simp) (by simp)
-    (fun _ => mgu_id (by simp [Rule.lhs, Rule.rhs, pubVal, tsPub, hsh, val]))
+    (by simp) ?_ rfl ?_ (by simp) (by simp) List.nodup_nil (by simp) (by simp) (by simp)
+    (mgu_id (by simp [Rule.lhs, Rule.rhs, pubVal, tsPub, hsh]))
   · simp [XRule]
+  · simp [closed_pubVal]
   · intro p hp
-    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
-    rw [Finset.mem_coe, closed_pubVal] at hi
-    exact absurd hi (by simp)
-  · intro p hp
-    simp [idSubst]
+    simp
 
 /-- What the items of `run3` are. -/
-theorem mem_run3 {it : XItem sig vars Unit} (hit : it ∈ run3) :
-    it = XItem.pub (τ := ()) Var.w0 ∨ it = .know (.var Var.w0 : Tm) (val pubVal) ∨
+theorem mem_run3 {it : XItem sig vars} (hit : it ∈ run3) :
+    it = XItem.pub (τ := ()) Var.w0 ∨ it = .know (.var Var.w0 : Tm) pubVal ∨
       it = XItem.solSo (Var.y 0) (.var Var.w0 : Tm) ∨
         it = XItem.solSo (Var.y 1) (.var Var.w0 : Tm) ∨
           it = XItem.solSo (Var.x 0) (hsh (.var Var.w0) (.var Var.w0)) := by
@@ -406,12 +395,11 @@ def rcRun : Subst sig vars vars := fun _ v =>
 /-- The resolved system is satisfied by the assignment its own records dictate — which is
 `prop:syst_resolus`(1) on this example, with the construction's freshness not needed because the
 values are closed. -/
-theorem xSatBy_run3 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId run3 :=
+theorem xSatBy_run3 : XSatBy (∅ : Rules sig vars) ∅ true rcRun Term.idSubst run3 :=
   ⟨trivial, trivial, by simp [XItemOk], by simp [XItemOk], by simp [XItemOk], trivial⟩
 
-theorem compFo_idSubst : compFo idSubst lvId = lvId := by
-  funext τ v
-  simp [compFo, idSubst]
+theorem compFo_idSubst :
+    compFo Term.idSubst Term.idSubst = (Term.idSubst : Subst sig vars vars) := rfl
 
 @[simp] theorem xPars_run2 : xPars run2 = {(⟨(), Var.w0⟩ : Sigma vars)} := by
   ext p
@@ -426,27 +414,27 @@ theorem rcOk_run2 : RcOk rcRun run2 := by
 /-- **The solution climbs back up the derivation.** Each rule's soundness theorem takes the solution
 of the system it produced to a solution of the system it fired on, and the assignment does not
 change: this is the shape of `prop:correction`'s proof, on three steps. -/
-theorem xSatBy_run0 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId run0 := by
-  have h3 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId
-      (xSubstFo idSubst (xSubstSo (oneSubst (Var.y 0) (Term.var Var.w0 : Tm))
-        ([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val pubVal)]
+theorem xSatBy_run0 : XSatBy (∅ : Rules sig vars) ∅ true rcRun Term.idSubst run0 := by
+  have h3 : XSatBy (∅ : Rules sig vars) ∅ true rcRun Term.idSubst
+      (xSubstFo Term.idSubst (xSubstSo (oneSubst (Var.y 0) (Term.var Var.w0 : Tm))
+        ([XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) pubVal]
           ++ XItem.solSo (Var.y 0) (Term.var Var.w0 : Tm) ::
           [XItem.solSo (Var.y 1) (.var (Var.y 0) : Tm),
             XItem.solSo (Var.x 0) (hsh (.var (Var.y 0)) (.var (Var.y 0)))]))) := by
     rw [run3_res]
     exact xSatBy_run3
-  have h2 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId run2 := by
+  have h2 : XSatBy (∅ : Rules sig vars) ∅ true rcRun Term.idSubst run2 := by
     rw [run2_eq]
-    have := project_sound (E := (∅ : Rules sig vars)) (R := ∅) (rc := rcRun) (lv := lvId)
-      (M := (Term.var Var.w0 : Tm)) (t := val pubVal) (v := val pubVal) (μ := idSubst)
+    have := project_sound (E := (∅ : Rules sig vars)) (R := ∅) (rc := rcRun) (lv := Term.idSubst)
+      (M := (Term.var Var.w0 : Tm)) (t := pubVal) (v := pubVal) (μ := Term.idSubst)
       (by simp [XRule])
       (xRecipe_open (xRecipe_var_of_pub (by simp))) (by simp) rfl ?_ ?_ h3
     · rw [compFo_idSubst] at this
       exact this
     · intro p hp
-      simp [idSubst]
+      simp
     · exact rcOk_run2
-  have h1 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId run1 := by
+  have h1 : XSatBy (∅ : Rules sig vars) ∅ true rcRun Term.idSubst run1 := by
     rw [run1_eq]
     exact coalesce_sound (by simp) (by rw [run2_res]; exact h2)
   rw [run0_eq]
@@ -462,7 +450,8 @@ attacker hashing the published message with itself. -/
   simp [xPars, run0, XItem.par]
 
 theorem satisfiable_run0 : XSatisfiable (∅ : Rules sig vars) ∅ ∅ run0 := by
-  refine (xSatisfiable_iff _ _ _ _).mpr ⟨rcRun, lvId, ?_, trivial, trivial, ⟨?_, ?_⟩, trivial⟩
+  refine (xSatisfiable_iff _ _ _ _).mpr
+    ⟨rcRun, Term.idSubst, ?_, trivial, trivial, ⟨?_, ?_⟩, trivial⟩
   · intro p hp
     rw [xPars_run0] at hp
     cases hp
@@ -475,11 +464,11 @@ theorem satisfiable_run0 : XSatisfiable (∅ : Rules sig vars) ∅ ∅ run0 := b
       Set.mem_singleton_iff] at hp
     subst hp
     exact List.mem_map.mpr ⟨XItem.pub (τ := ()) Var.w0, by simp, rfl⟩
-  · rw [rcRun_x0, isubst_val closed_goalVal, pubVal]
+  · rw [rcRun_x0, Term.subst_id, pubVal]
     refine xDed_hsh ?_ ?_ <;>
-      (have h := xDed_know (rc := rcRun) (lv := lvId) (Γ := run0)
-          (M := (.var Var.w0 : Tm)) (t := val pubVal) (by simp [run0])
-       rw [Term.subst_var, rcRun_w0, isubst_val closed_pubVal] at h
+      (have h := xDed_know (rc := rcRun) (lv := Term.idSubst) (Γ := run0)
+          (M := (.var Var.w0 : Tm)) (t := pubVal) (by simp [run0])
+       rw [Term.subst_var, rcRun_w0, Term.subst_id] at h
        exact h)
 
 end Derivation
@@ -500,28 +489,23 @@ open ThreeSat
 
 /-- The (empty) argument tuple of a nullary symbol. -/
 def tsNil (f : Op) (h0 : sig.arity f = 0) :
-    (i : Fin (sig.arity f)) → Val sig vars Unit (sig.argSort f i) :=
+    (i : Fin (sig.arity f)) → Term sig vars (sig.argSort f i) :=
   fun i => (Fin.cast h0 i).elim0
 
 /-- A constant, written as the rules write a value: a head symbol applied to a tuple. -/
-theorem val_const_eq {f : Op} (h0 : sig.arity f = 0) (hτ : sig.resSort f = ()) :
-    (val (constTerm (f := f) h0 hτ) : Val sig vars Unit ()) =
-      fun j => Term.app f hτ fun i => tsNil f h0 i j := by
-  funext j
+theorem const_eq {f : Op} (h0 : sig.arity f = 0) (hτ : sig.resSort f = ()) :
+    (constTerm (f := f) h0 hτ : Tm) = Term.app f hτ (tsNil f h0) := by
   change (Term.app f hτ (fun i : Fin (sig.arity f) => (Fin.cast h0 i).elim0) : Tm) = _
   exact congrArg _ (funext fun i => (Fin.cast h0 i).elim0)
 
 /-- The frame publishes `n¹`; the attacker is asked for `n²`, which it never receives. -/
-def failSys : XSystem sig vars Unit :=
-  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) (val nm1), .ded (Var.x 0) (val nm2)]
+def failSys : XSystem sig vars :=
+  [XItem.pub (τ := ()) Var.w0, .know (.var Var.w0 : Tm) nm1, .ded (Var.x 0) nm2]
 
 /-- Two different constants have different values. -/
-theorem ne_val_nm : (val nm1 : Val sig vars Unit ()) ≠ val nm2 := by
+theorem ne_nm : nm1 ≠ nm2 := by
   intro hc
-  have hocc : Occurs (Op.nm 2) nm1 := by
-    have h : (val nm1 : Val sig vars Unit ()) () = nm1 := rfl
-    rw [← h, hc]
-    exact occurs_constTerm _ _
+  have hocc : Occurs (Op.nm 2) nm1 := hc ▸ occurs_constTerm _ _
   have heq : (Op.nm 2 : sig.Op) = Op.nm 1 :=
     eq_of_occurs_constTerm (α := vars) (f := Op.nm 1) rfl rfl hocc
   exact absurd heq (by simp)
@@ -530,31 +514,31 @@ theorem ne_val_nm : (val nm1 : Val sig vars Unit ()) ≠ val nm2 := by
 one rule publishes a different name, which no first-order substitution can change. -/
 theorem step_fail : XStep failSys none := by
   refine XStep.fail' (Γ₁ := [XItem.pub (τ := ()) Var.w0,
-      XItem.know (.var Var.w0 : Tm) (val nm1)]) (Γ₂ := []) (X := Var.x 0)
-    (t := val nm2) (f := Op.nm 2) rfl not_pub_nm2 (tsNil (Op.nm 2) rfl) (val_const_eq rfl rfl) ?_
+      XItem.know (.var Var.w0 : Tm) nm1]) (Γ₂ := []) (X := Var.x 0)
+    (t := nm2) (f := Op.nm 2) rfl not_pub_nm2 (tsNil (Op.nm 2) rfl) (const_eq rfl rfl) ?_
   rintro M t hmem - - - μ xs - - - - - - - - hunif
-  obtain ⟨-, rfl⟩ : M = (.var Var.w0 : Tm) ∧ t = val nm1 := by
+  obtain ⟨-, rfl⟩ : M = (.var Var.w0 : Tm) ∧ t = nm1 := by
     simpa [XRule, failSys] using hmem
-  rw [isubst_val closed_nm1, isubst_val closed_nm2] at hunif
-  exact ne_val_nm hunif
+  rw [subst_closed closed_nm1, subst_closed closed_nm2] at hunif
+  exact ne_nm hunif
 
 /-- And the system really has no solution: the recipe may only name `w₀`, whose fact carries `n¹`
 alone, while `n²` is not public. -/
 theorem not_satisfiable_failSys : ¬ XSatisfiable (∅ : Rules sig vars) ∅ ∅ failSys := by
   rintro ⟨θ, rc, lv, hrc, ⟨-, -, ⟨hrec, hded⟩, -⟩, -⟩
-  rw [isubst_val closed_nm2] at hded
-  refine not_occurs_of_xDed not_pub_nm2 (V := {(⟨(), Var.w0⟩ : Sigma vars)}) ?_ hded ?_ ()
+  rw [subst_closed closed_nm2] at hded
+  refine not_occurs_of_xDed not_pub_nm2 (V := {(⟨(), Var.w0⟩ : Sigma vars)}) ?_ hded ?_
     (occurs_constTerm _ _)
-  · intro F hF hV j hocc
+  · intro F hF hV hocc
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
     have hit' := hit
     simp only [failSys, List.mem_cons, List.not_mem_nil, or_false] at hit'
     rcases hit' with rfl | rfl | rfl
     · exact absurd hfact (by simp [XItem.fact])
-    · have hF' : F = ⟨(), (.var Var.w0 : Tm).subst rc, Val.isubst lv (val nm1)⟩ :=
+    · have hF' : F = ⟨(), (.var Var.w0 : Tm).subst rc, nm1.subst lv⟩ :=
         Option.some_inj.mp hfact.symm
       subst hF'
-      rw [isubst_val closed_nm1] at hocc
+      rw [subst_closed closed_nm1] at hocc
       have heq : (Op.nm 2 : sig.Op) = Op.nm 1 :=
         eq_of_occurs_constTerm (α := vars) (f := Op.nm 1) rfl rfl hocc
       exact absurd heq (by simp)

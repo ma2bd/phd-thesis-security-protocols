@@ -20,21 +20,21 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section NarrTest
 
 /-- The value a normality condition carries. -/
-def XItem.normVal? : XItem S α ι → Option (XVal S α ι)
+def XItem.normVal? : XItem S α → Option (STerm S α)
   | .norm t => some ⟨_, t⟩
   | _ => none
 
 /-- **The subterms of the normality conditions' values**, as a list: `xStNorm`'s twin. -/
-def normSubList (Γ : XSystem S α ι) (i : ι) : List (STerm S α) :=
-  (Γ.filterMap XItem.normVal?).flatMap fun q => Term.subtermsList (q.2 i)
+def normSubList (Γ : XSystem S α) : List (STerm S α) :=
+  (Γ.filterMap XItem.normVal?).flatMap fun q => Term.subtermsList q.2
 
-theorem mem_normSubList_iff {Γ : XSystem S α ι} {i : ι} {q : STerm S α} :
-    q ∈ normSubList Γ i ↔ q ∈ xStNorm Γ i := by
+theorem mem_normSubList_iff {Γ : XSystem S α} {q : STerm S α} :
+    q ∈ normSubList Γ ↔ q ∈ xStNorm Γ := by
   rw [normSubList, List.mem_flatMap, xStNorm, Set.mem_iUnion₂]
   constructor
   · rintro ⟨p, hp, hq⟩
@@ -64,12 +64,12 @@ theorem closedRedTest_iff {R₀ : RuleList S α} {q : STerm S α} :
   | some u => exact absurd (step?_sound h) (hn u)
 
 /-- **The narrowable terms of a system, as a finite set**: `xNarrSet`'s twin. -/
-def narrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) (i : ι) : Finset (STerm S α) :=
-  ((xStList Γ i).filter fun q =>
-    !decide (q ∈ normSubList Γ i) && !closedRedTest R₀ q).toFinset
+def narrFinset (R₀ : RuleList S α) (Γ : XSystem S α) : Finset (STerm S α) :=
+  ((xStList Γ).filter fun q =>
+    !decide (q ∈ normSubList Γ) && !closedRedTest R₀ q).toFinset
 
-theorem coe_narrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) (i : ι) :
-    (narrFinset R₀ Γ i : Set (STerm S α)) = xNarrSet R₀.toRules Γ i := by
+theorem coe_narrFinset (R₀ : RuleList S α) (Γ : XSystem S α) :
+    (narrFinset R₀ Γ : Set (STerm S α)) = xNarrSet R₀.toRules Γ := by
   ext q
   rw [narrFinset, Finset.mem_coe, List.mem_toFinset, List.mem_filter, Bool.and_eq_true,
     Bool.not_eq_true', Bool.not_eq_true', decide_eq_false_iff_not, mem_normSubList_iff,
@@ -84,8 +84,8 @@ theorem coe_narrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) (i : ι) :
       Bool.eq_false_iff.mpr fun hc => hcl (closedRedTest_iff.mp hc)⟩
 
 /-- **And its cardinality is the first component.** -/
-theorem card_narrFinset (R₀ : RuleList S α) (Γ : XSystem S α ι) (i : ι) :
-    (narrFinset R₀ Γ i).card = xNarr R₀.toRules Γ i := by
+theorem card_narrFinset (R₀ : RuleList S α) (Γ : XSystem S α) :
+    (narrFinset R₀ Γ).card = xNarr R₀.toRules Γ := by
   rw [xNarr, ← coe_narrFinset, Set.ncard_coe_finset]
 
 end NarrTest

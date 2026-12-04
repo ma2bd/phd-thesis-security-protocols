@@ -6,7 +6,7 @@ import Procedure.Strat
 
 `Procedure/Fresh.lean` asks a system for `XKindsOk` before it builds §4.1.1's fresh constants: a
 constraint's second-order variable occurs in no value, *unless it is the variable it deduces*, which
-is how chapter 3 writes a constraint (`ofItem` turns `X ▷? x` into `XItem.ded x (fun _ => .var x)`,
+is how chapter 3 writes a constraint (`ofItem` turns `X ▷? x` into `XItem.ded x (.var x)`,
 one variable on both sides — the same encoding choice the marking's fourth kind is about). Without
 that condition the pairing the construction needs is not well defined, so `prop:syst_resolus`(1) in
 its unconditional form (`xSatisfiable_of_resolved'`) could not be applied to a system reached by a
@@ -29,16 +29,16 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section Reading
 
 /-! ## Reading a constraint through a step -/
 
 /-- A substituted item is a constraint only if it was one, its value substituted. -/
-theorem eq_ded_substFo {μ : Subst S α α} {jt : XItem S α ι} {τ : S.Srt} {X : α τ}
-    {t' : Val S α ι τ} (h : XItem.substFo μ jt = XItem.ded X t') :
-    ∃ t : Val S α ι τ, jt = XItem.ded X t ∧ t' = Val.isubst (diag μ) t := by
+theorem eq_ded_substFo {μ : Subst S α α} {jt : XItem S α} {τ : S.Srt} {X : α τ}
+    {t' : Term S α τ} (h : XItem.substFo μ jt = XItem.ded X t') :
+    ∃ t : Term S α τ, jt = XItem.ded X t ∧ t' = t.subst μ := by
   cases jt with
   | ded Y t =>
     rw [XItem.substFo, XItem.ded.injEq] at h
@@ -48,22 +48,22 @@ theorem eq_ded_substFo {μ : Subst S α α} {jt : XItem S α ι} {τ : S.Srt} {X
   | _ => exact absurd h (by simp [XItem.substFo])
 
 /-- And a second-order substitution leaves the constraints alone. -/
-theorem eq_ded_substSo {ρ : Subst S α α} {jt : XItem S α ι} {τ : S.Srt} {X : α τ}
-    {t' : Val S α ι τ} (h : XItem.substSo ρ jt = XItem.ded X t') : jt = XItem.ded X t' := by
+theorem eq_ded_substSo {ρ : Subst S α α} {jt : XItem S α} {τ : S.Srt} {X : α τ}
+    {t' : Term S α τ} (h : XItem.substSo ρ jt = XItem.ded X t') : jt = XItem.ded X t' := by
   cases jt with
   | ded Y t => exact h
   | _ => exact absurd h (by simp [XItem.substSo])
 
 /-- A narrowed item is a constraint only if it was one, its value replaced. -/
-theorem eq_ded_narrows {ρ : ElemRepl S α} {jt : XItem S α ι} {τ : S.Srt} {X : α τ}
-    {t' : Val S α ι τ} (h : XItem.Narrows ρ jt (XItem.ded X t')) :
-    ∃ t : Val S α ι τ, jt = XItem.ded X t ∧ ∀ i, SynReplaces ρ (t i) (t' i) := by
+theorem eq_ded_narrows {ρ : ElemRepl S α} {jt : XItem S α} {τ : S.Srt} {X : α τ}
+    {t' : Term S α τ} (h : XItem.Narrows ρ jt (XItem.ded X t')) :
+    ∃ t : Term S α τ, jt = XItem.ded X t ∧ SynReplaces ρ t t' := by
   cases h with
   | ded X h => exact ⟨_, rfl, h⟩
 
 /-- A constraint of a system whose recipes are substituted is one of the system. -/
-theorem mem_of_mem_xSubstSo {ρ : Subst S α α} {Δ : XSystem S α ι} {τ : S.Srt} {X : α τ}
-    {t : Val S α ι τ} (h : XItem.ded X t ∈ xSubstSo ρ Δ) : XItem.ded X t ∈ Δ := by
+theorem mem_of_mem_xSubstSo {ρ : Subst S α α} {Δ : XSystem S α} {τ : S.Srt} {X : α τ}
+    {t : Term S α τ} (h : XItem.ded X t ∈ xSubstSo ρ Δ) : XItem.ded X t ∈ Δ := by
   obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp h
   exact eq_ded_substSo hje ▸ hjt
 
@@ -78,7 +78,7 @@ variable [DecidableEq (Sigma α)]
 /-- **Where the value variables of a substituted system come from.** A set that holds the old
 values' variables and the unifier's support, and that the unifier's images stay inside, holds the
 value variables of what the step produces. -/
-theorem mem_of_mem_xValVars_substFo {μ : Subst S α α} {xs : List (Sigma α)} {Δ : XSystem S α ι}
+theorem mem_of_mem_xValVars_substFo {μ : Subst S α α} {xs : List (Sigma α)} {Δ : XSystem S α}
     {V : Set (Sigma α)} (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ V) (hΔ : xValVars Δ ⊆ V)
     (hxs : ∀ p ∈ xs, p ∈ V) {p : Sigma α}
@@ -98,15 +98,14 @@ theorem mem_of_mem_xValVars_substFo {μ : Subst S α α} {xs : List (Sigma α)} 
     obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
     exact himg q (hΔ (Set.mem_biUnion hjt hq)) p (Finset.mem_coe.mp hpq)
   · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hit
-    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-    exact himg q (hxs q hq) p (Finset.mem_coe.mp hj)
+    exact himg q (hxs q hq) p (Finset.mem_coe.mp hp)
 
 /-- **And a variable the unifier moves leaves the values for good**: the images avoid the support,
 so nothing puts it back. -/
-theorem not_mem_xValVars_substFo {μ : Subst S α α} {xs : List (Sigma α)} {Δ : XSystem S α ι}
+theorem not_mem_xValVars_substFo {μ : Subst S α α} {xs : List (Sigma α)} {Δ : XSystem S α}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) {p : Sigma α} (hpxs : p ∈ xs) :
-    p ∉ xValVars (xSubstFo μ (ι := ι) Δ ++ xRecordsFo xs μ) := by
+    p ∉ xValVars (xSubstFo μ Δ ++ xRecordsFo xs μ) := by
   intro hp
   obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
   rcases List.mem_append.mp hit with hit | hit
@@ -119,8 +118,7 @@ theorem not_mem_xValVars_substFo {μ : Subst S α α} {xs : List (Sigma α)} {Δ
       have hpq' : p = q := hpq
       exact hqxs (hpq' ▸ hpxs)
   · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hit
-    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-    exact hμimg q hq p (Finset.mem_coe.mp hj) hpxs
+    exact hμimg q hq p (Finset.mem_coe.mp hp) hpxs
 
 /-! ## The two shapes a rule has
 
@@ -131,8 +129,8 @@ bindings recorded. One lemma each carries them.
 
 /-- **A rule that adds no value keeps the two kinds disjoint**: its constraints are the old ones, or
 new ones whose variable no value mentions. -/
-theorem xKindsOk_of_no_new_values {Γ Γ' : XSystem S α ι} (hval : xValVars Γ' ⊆ xValVars Γ)
-    (hded : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ' →
+theorem xKindsOk_of_no_new_values {Γ Γ' : XSystem S α} (hval : xValVars Γ' ⊆ xValVars Γ)
+    (hded : ∀ (τ : S.Srt) (X : α τ) (t : Term S α τ), XItem.ded X t ∈ Γ' →
       XItem.ded X t ∈ Γ ∨ (⟨τ, X⟩ : Sigma α) ∉ xValVars Γ)
     (h : XKindsOk Γ) : XKindsOk Γ' := by
   intro it hit τ X t heq
@@ -149,20 +147,20 @@ mentioned or one the rule invented — fresh for `var(Σ)`. The constraints of t
 substitutes are the old ones, up to a transformation that leaves a constraint on a variable alone —
 `Narrowing` replaces inside the values, and a variable has no redex — or new ones whose variable is
 outside `V`. -/
-theorem xKindsOk_substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+theorem xKindsOk_substFo {Γ Δ : XSystem S α} {μ : Subst S α α} {xs : List (Sigma α)}
     {V : Set (Sigma α)} (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ V)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hΔ : xValVars Δ ⊆ V) (hxs : ∀ p ∈ xs, p ∈ V)
     (hV : ∀ p ∈ V, p ∈ xValVars Γ ∨ p ∉ xVars Γ)
-    (hded : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →
-      (∃ t₀ : Val S α ι τ, XItem.ded X t₀ ∈ Γ ∧
-        (t₀ = (fun _ => Term.var X) → t = fun _ => Term.var X)) ∨ (⟨τ, X⟩ : Sigma α) ∉ V)
+    (hded : ∀ (τ : S.Srt) (X : α τ) (t : Term S α τ), XItem.ded X t ∈ Δ →
+      (∃ t₀ : Term S α τ, XItem.ded X t₀ ∈ Γ ∧
+        (t₀ = (Term.var X) → t = Term.var X)) ∨ (⟨τ, X⟩ : Sigma α) ∉ V)
     (h : XKindsOk Γ) : XKindsOk (xSubstFo μ Δ ++ xRecordsFo xs μ) := by
   intro it hit τ X t'' heq
   subst heq
   -- the constraint comes from the substituted system, the records being resolutions
-  have hjt : ∃ t : Val S α ι τ, XItem.ded X t ∈ Δ ∧ t'' = Val.isubst (diag μ) t := by
+  have hjt : ∃ t : Term S α τ, XItem.ded X t ∈ Δ ∧ t'' = t.subst μ := by
     rcases List.mem_append.mp hit with hit | hit
     · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hit
       obtain ⟨t, rfl, ht⟩ := eq_ded_substFo hje
@@ -172,10 +170,10 @@ theorem xKindsOk_substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α} {xs : Li
   obtain ⟨t, htΔ, rfl⟩ := hjt
   -- a variable of the set the unifier moves is gone from the values for good
   have hgone : (⟨τ, X⟩ : Sigma α) ∈ xs →
-      (⟨τ, X⟩ : Sigma α) ∉ xValVars (xSubstFo μ (ι := ι) Δ ++ xRecordsFo xs μ) :=
+      (⟨τ, X⟩ : Sigma α) ∉ xValVars (xSubstFo μ Δ ++ xRecordsFo xs μ) :=
     fun hX => not_mem_xValVars_substFo hsupp hμimg hX
   have hout : (⟨τ, X⟩ : Sigma α) ∉ V →
-      (⟨τ, X⟩ : Sigma α) ∉ xValVars (xSubstFo μ (ι := ι) Δ ++ xRecordsFo xs μ) :=
+      (⟨τ, X⟩ : Sigma α) ∉ xValVars (xSubstFo μ Δ ++ xRecordsFo xs μ) :=
     fun hX hc => hX (mem_of_mem_xValVars_substFo hsupp hμvars hΔ hxs hc)
   rcases hded τ X t htΔ with ⟨t₀, ht₀, ht₀t⟩ | hX
   · -- an old constraint: what the old system said about its variable still holds
@@ -191,45 +189,41 @@ theorem xKindsOk_substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α} {xs : Li
       rw [ht₀t ht₀eq]
       by_cases hXxs : (⟨τ, X⟩ : Sigma α) ∈ xs
       · exact Or.inl (hgone hXxs)
-      · refine Or.inr ?_
-        rw [isubst_var]
-        funext i
-        exact hsupp (⟨τ, X⟩ : Sigma α) hXxs
+      · exact Or.inr (hsupp (⟨τ, X⟩ : Sigma α) hXxs)
   · exact Or.inl (hout hX)
 
 /-! ## Bookkeeping about the values -/
 
 /-- The value variables of a system are those of its items. -/
-theorem xValVars_subset_of_items {Δ : XSystem S α ι} {V : Set (Sigma α)}
+theorem xValVars_subset_of_items {Δ : XSystem S α} {V : Set (Sigma α)}
     (h : ∀ jt ∈ Δ, XItem.valVars jt ⊆ V) : xValVars Δ ⊆ V := by
   intro p hp
   obtain ⟨jt, hjt, hp⟩ := Set.mem_iUnion₂.mp hp
   exact h jt hjt hp
 
-theorem valVars_subset_xValVars {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) :
+theorem valVars_subset_xValVars {Γ : XSystem S α} {it : XItem S α} (hit : it ∈ Γ) :
     XItem.valVars it ⊆ xValVars Γ := fun _ hp => Set.mem_biUnion hit hp
 
 /-- **Where the values of a narrowed system live**: the replacement puts the rewrite rule's
 right-hand side in, whose variables are the left-hand side's, and the step records the redex's
 arguments, whose variables the system already had. -/
-theorem xValVars_narrows {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+theorem xValVars_narrows {Γ Γ'' : XSystem S α} {ρ₀ : ElemRepl S α}
     {l : Term S α (S.resSort ρ₀.head)}
     (hrvars : ρ₀.target.varFinset ⊆ l.varFinset)
     (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
     (ht₀vars : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, p ∈ xValVars Γ) :
-    xValVars (Γ'' ++ xNorms (ι := ι) ρ₀) ⊆ xValVars Γ ∪ ↑l.varFinset := by
+    xValVars (Γ'' ++ xNorms ρ₀) ⊆ xValVars Γ ∪ ↑l.varFinset := by
   refine xValVars_subset_of_items fun jt hjt => ?_
   rcases List.mem_append.mp hjt with hj | hj
   · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hj
     intro p hp
-    have hval : ∀ {υ : S.Srt} {u u' : Val S α ι υ}, (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
-        (∀ q ∈ Val.vars u, q ∈ XItem.valVars it) → p ∈ Val.vars u' →
+    have hval : ∀ {υ : S.Srt} {u u' : Term S α υ}, SynReplaces ρ₀ u u' →
+        (∀ q ∈ (↑u.varFinset : Set (Sigma α)), q ∈ XItem.valVars it) →
+        p ∈ (↑u'.varFinset : Set (Sigma α)) →
         p ∈ xValVars Γ ∪ (↑l.varFinset : Set (Sigma α)) := by
       intro υ u u' hrep hsub hpu
-      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hpu
-      rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with hold | ⟨hp', -⟩
-      · exact Or.inl (Set.mem_biUnion hit
-          (hsub p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hold⟩)))
+      rcases varFinset_synReplaces hrep (Finset.mem_coe.mp hpu) with hold | ⟨hp', -⟩
+      · exact Or.inl (Set.mem_biUnion hit (hsub p (Finset.mem_coe.mpr hold)))
       · exact Or.inr (Finset.mem_coe.mpr (hrvars hp'))
     cases hnarrow with
     | pub w => exact absurd hp (by simp [XItem.valVars])
@@ -249,13 +243,12 @@ theorem xValVars_narrows {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
     | solSo X M => exact absurd hp (by simp [XItem.valVars])
   · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
     intro p hp
-    obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
     refine Or.inl (ht₀vars p ?_)
     rw [Term.varFinset_app, Finset.mem_biUnion]
-    exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj'⟩
+    exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hp⟩
 
 /-- **The separation, read item by item.** -/
-theorem sep_of_items {Γ Δ : XSystem S α ι}
+theorem sep_of_items {Γ Δ : XSystem S α}
     (hval : ∀ jt ∈ Δ, XItem.valVars jt ⊆ xValVars Γ)
     (hintro : ∀ jt ∈ Δ, ∀ p ∈ XItem.intro jt, p ∈ xIntro Γ ∨ p ∉ xValVars Δ)
     (h : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) : ∀ p ∈ xValVars Δ, p ∉ xIntro Δ := by
@@ -266,7 +259,7 @@ theorem sep_of_items {Γ Δ : XSystem S α ι}
   · exact h1 hp
 
 /-- A second-order substitution leaves the values alone. -/
-theorem xValVars_xSubstSo (ρ : Subst S α α) (Δ : XSystem S α ι) :
+theorem xValVars_xSubstSo (ρ : Subst S α α) (Δ : XSystem S α) :
     xValVars (xSubstSo ρ Δ) = xValVars Δ := by
   ext p
   constructor
@@ -292,7 +285,7 @@ invents, which no value of the new system mentions.
 
 /-- **Coalesce keeps it**: the constraint it resolves becomes a record, which carries no value and
 introduces the same variable. -/
-theorem sep_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+theorem sep_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ} {t : Term S α τ}
     (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
       p ∉ xIntro (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
     ∀ p ∈ xValVars (xSubstSo (oneSubst X₂ (Term.var X₁))
@@ -334,22 +327,22 @@ theorem sep_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X�
 
 /-- **Imitate keeps it**: the values it inserts are the arguments of the one it resolves, and the
 variables it introduces are fresh for the whole system. -/
-theorem sep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem sep_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
-      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
-    (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
-      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+      xVars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
+    (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂),
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) :
     ∀ p ∈ xValVars (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)),
       p ∉ xIntro (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
-  set Γ : XSystem S α ι := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+  set Γ : XSystem S α := Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂
     with hΓ
-  have hitX : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Γ := by
+  have hitX : XItem.ded X (Term.app f hf ts) ∈ Γ := by
     rw [hΓ]
     exact List.mem_append_right _ (List.mem_cons_self ..)
   -- the items of the new system: the old ones, the arguments' constraints, and the record
@@ -367,13 +360,11 @@ theorem sep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f 
       · exact Or.inr (Or.inr rfl)
       · exact Or.inl (by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hj))
   -- an argument's variables are the resolved value's
-  have hargs : ∀ i, XItem.valVars (XItem.ded (Xs i) (ts i) : XItem S α ι) ⊆ xValVars Γ := by
+  have hargs : ∀ i, XItem.valVars (XItem.ded (Xs i) (ts i) : XItem S α) ⊆ xValVars Γ := by
     intro i p hp
     refine valVars_subset_xValVars hitX ?_
-    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-    refine Set.mem_iUnion.mpr ⟨j, ?_⟩
-    rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
-    exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj⟩
+    rw [XItem.valVars, Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hp⟩
   have hvalΔ : ∀ jt ∈ xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂),
@@ -400,35 +391,33 @@ theorem sep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f 
 /-- **Project keeps it**: the values it substitutes keep their variables inside the two it unifies,
 which are the system's own, and what it records is a variable the unifier has removed from the
 values for good. -/
-theorem sep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem sep_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
     {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {μ : Subst S α α}
     {xs : List (Sigma α)}
-    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hrule : XRule (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) M t)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hxs : ∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
-    (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
-      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+      q ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset)
+    (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂),
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) :
     ∀ p ∈ xValVars (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo xs μ),
       p ∉ xIntro (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
         xRecordsFo xs μ) := by
-  set Γ : XSystem S α ι := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+  set Γ : XSystem S α := Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂
     with hΓ
-  have hXded : XItem.ded X (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) ∈ Γ := by
+  have hXded : XItem.ded X (Term.app f hf ts) ∈ Γ := by
     rw [hΓ]
     exact List.mem_append_right _ (List.mem_cons_self ..)
   -- the two values the unifier works on are the system's own
-  have htwo : ∀ p ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ), p ∈ xValVars Γ := by
+  have htwo : ∀ p ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset, p ∈ xValVars Γ := by
     intro p hp
-    rcases Set.mem_union _ _ _ |>.mp hp with hp | hp
-    · exact Set.mem_biUnion hrule hp
-    · exact Set.mem_biUnion hXded hp
+    rcases Finset.mem_union.mp hp with hp | hp
+    · exact Set.mem_biUnion hrule (Finset.mem_coe.mpr hp)
+    · exact Set.mem_biUnion hXded (Finset.mem_coe.mpr hp)
   have hmem : ∀ jt ∈ Γ₁ ++ XItem.solSo X M :: Γ₂, jt ∈ Γ ∨ jt = XItem.solSo X M := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
@@ -465,22 +454,22 @@ theorem sep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
 /-- **`Constrain` keeps the two kinds separated.** It removes an equality constraint and
 substitutes the unifier it found; the variables that unifier moves are the two values' own and are
 gone from the values after it, so the records it leaves introduce nothing a value still mentions. -/
-theorem sep_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem sep_constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v)
+    (hxs : ∀ p ∈ xs, p ∈ ↑u.varFinset ∪ ↑v.varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑u.varFinset ∪ ↑v.varFinset)
     (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.eq u v :: Γ₂),
       p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) :
     ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ),
       p ∉ xIntro (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
-  set Γ : XSystem S α ι := Γ₁ ++ XItem.eq u v :: Γ₂ with hΓ
+  set Γ : XSystem S α := Γ₁ ++ XItem.eq u v :: Γ₂ with hΓ
   have heq : XItem.eq u v ∈ Γ := by
     rw [hΓ]
     exact List.mem_append_right _ (List.mem_cons_self ..)
-  have htwo : ∀ p ∈ Val.vars u ∪ Val.vars v, p ∈ xValVars Γ := fun p hp =>
-    Set.mem_biUnion heq hp
+  have htwo : ∀ p ∈ ↑u.varFinset ∪ ↑v.varFinset, p ∈ xValVars Γ := fun p hp =>
+    Set.mem_biUnion heq (by simpa [XItem.valVars] using hp)
   have hmem : ∀ jt ∈ Γ₁ ++ Γ₂ ++ [XItem.norm u], jt ∈ Γ ∨ jt = XItem.norm u := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
@@ -492,7 +481,7 @@ theorem sep_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S 
     refine xValVars_subset_of_items fun jt hjt => ?_
     rcases hmem jt hjt with hj | rfl
     · exact valVars_subset_xValVars hj
-    · exact fun q hq => htwo q (Set.mem_union_left _ hq)
+    · exact fun q hq => htwo q (Finset.mem_union_left _ (Finset.mem_coe.mp hq))
   intro p hp hc
   have hpΓ : p ∈ xValVars Γ :=
     mem_of_mem_xValVars_substFo hsupp (fun q hq r hr => htwo r (hμvars q hq r hr)) hsub
@@ -512,7 +501,7 @@ theorem sep_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S 
 rewrite rule's right-hand side put in — whose variables are the rule's own, fresh for the system —
 and then the unifier applied; the variables that unifier moves are gone from the values, so the
 records it leaves introduce nothing a value still mentions. -/
-theorem sep_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+theorem sep_narrowing {Γ Γ'' : XSystem S α} {ρ₀ : ElemRepl S α}
     {l : Term S α (S.resSort ρ₀.head)} {μ : Subst S α α} {xs : List (Sigma α)}
     (hrvars : ρ₀.target.varFinset ⊆ l.varFinset)
     (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
@@ -554,7 +543,7 @@ theorem sep_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
 
 /-- **Coalesce keeps the two kinds disjoint.** It adds no value — the constraint it resolves loses
 the one it had — and its constraints are the old ones. -/
-theorem xKindsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+theorem xKindsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ} {t : Term S α τ}
     (h : XKindsOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
     XKindsOk (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
@@ -587,25 +576,24 @@ theorem xKindsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
 /-- **Imitate keeps them disjoint.** The values it inserts are the arguments of the value it
 resolves, and the variables its constraints ask for are fresh for every variable the system
 mentions. -/
-theorem xKindsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem xKindsOk_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
-      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
-    (h : XKindsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+      xVars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
+    (h : XKindsOk (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) :
     XKindsOk (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
-  set Γ := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ with hΓ
-  have hXded : XItem.ded X (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) ∈ Γ :=
+  set Γ := Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ with hΓ
+  have hXded : XItem.ded X (Term.app f hf ts) ∈ Γ :=
     List.mem_append_right _ (List.mem_cons_self ..)
   -- an argument's variables are variables of the value it comes from
-  have hts : ∀ i, Val.vars (ts i) ⊆ xValVars Γ := by
+  have hts : ∀ i, (↑(ts i).varFinset : Set (Sigma α)) ⊆ xValVars Γ := by
     intro i p hp
-    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-    refine Set.mem_biUnion hXded (Set.mem_iUnion.mpr ⟨j, ?_⟩)
-    rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
-    exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj⟩
+    refine Set.mem_biUnion hXded ?_
+    rw [XItem.valVars, Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hp⟩
   have hmem : ∀ jt ∈ Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
       XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂,
       jt ∈ Γ ∨ (∃ i, jt = XItem.ded (Xs i) (ts i)) ∨
@@ -636,30 +624,28 @@ theorem xKindsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
 
 /-- **Project keeps them disjoint.** Its unifier works inside the two values it unifies, both of
 which the system already had, and the constraint it resolves is the only one it touches. -/
-theorem xKindsOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem xKindsOk_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
     {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {μ : Subst S α α}
     {xs : List (Sigma α)}
-    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hrule : XRule (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) M t)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hxs : ∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
-    (h : XKindsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+      q ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset)
+    (h : XKindsOk (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) :
     XKindsOk (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
       xRecordsFo xs μ) := by
-  set Γ := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ with hΓ
-  have hXded : XItem.ded X (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) ∈ Γ :=
+  set Γ := Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ with hΓ
+  have hXded : XItem.ded X (Term.app f hf ts) ∈ Γ :=
     List.mem_append_right _ (List.mem_cons_self ..)
   -- the two values the unifier works on are the system's own
-  have htwo : ∀ p ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ), p ∈ xValVars Γ := by
+  have htwo : ∀ p ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset, p ∈ xValVars Γ := by
     intro p hp
-    rcases Set.mem_union _ _ _ |>.mp hp with hp | hp
-    · exact Set.mem_biUnion hrule hp
-    · exact Set.mem_biUnion hXded hp
+    rcases Finset.mem_union.mp hp with hp | hp
+    · exact Set.mem_biUnion hrule (Finset.mem_coe.mpr hp)
+    · exact Set.mem_biUnion hXded (Finset.mem_coe.mpr hp)
   have hmem : ∀ jt ∈ Γ₁ ++ XItem.solSo X M :: Γ₂, jt ∈ Γ ∨ jt = XItem.solSo X M := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
@@ -683,17 +669,18 @@ theorem xKindsOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
 
 /-- **Constrain keeps the two kinds disjoint.** Its unifier works inside the equation it solves, and
 the normalisation condition it records is one of the two values. -/
-theorem xKindsOk_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem xKindsOk_constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v)
+    (hxs : ∀ p ∈ xs, p ∈ ↑u.varFinset ∪ ↑v.varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑u.varFinset ∪ ↑v.varFinset)
     (h : XKindsOk (Γ₁ ++ XItem.eq u v :: Γ₂)) :
     XKindsOk (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   set Γ := Γ₁ ++ XItem.eq u v :: Γ₂ with hΓ
   have heq : XItem.eq u v ∈ Γ := List.mem_append_right _ (List.mem_cons_self ..)
-  have htwo : ∀ p ∈ Val.vars u ∪ Val.vars v, p ∈ xValVars Γ := fun p hp => Set.mem_biUnion heq hp
+  have htwo : ∀ p ∈ ↑u.varFinset ∪ ↑v.varFinset, p ∈ xValVars Γ := fun p hp =>
+    Set.mem_biUnion heq (by simpa [XItem.valVars] using hp)
   have hmem : ∀ jt ∈ Γ₁ ++ Γ₂ ++ [XItem.norm u], jt ∈ Γ ∨ jt = XItem.norm u := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
@@ -706,18 +693,18 @@ theorem xKindsOk_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : V
   · refine xValVars_subset_of_items fun jt hjt => ?_
     rcases hmem jt hjt with hj | rfl
     · exact valVars_subset_xValVars hj
-    · exact fun p hp => htwo p (Or.inl hp)
+    · exact fun p hp => htwo p (Finset.mem_union_left _ (Finset.mem_coe.mp hp))
   · intro υ Y t' hit
     rcases hmem _ hit with hj | hj
     · exact Or.inl ⟨t', hj, fun h => h⟩
     · exact absurd hj (by simp)
 
 /-- **Discard keeps them disjoint.** The equation it records has no value at all. -/
-theorem xKindsOk_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} (h : XKindsOk (Γ₁ ++ XItem.know M t :: Γ₂)) :
+theorem xKindsOk_discard {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {M N : Term S α τ}
+    {t : Term S α τ} (h : XKindsOk (Γ₁ ++ XItem.know M t :: Γ₂)) :
     XKindsOk (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
   set Γ := Γ₁ ++ XItem.know M t :: Γ₂ with hΓ
-  have hmem : ∀ jt ∈ Γ₁ ++ (XItem.eqn [] N M : XItem S α ι) :: Γ₂,
+  have hmem : ∀ jt ∈ Γ₁ ++ (XItem.eqn [] N M : XItem S α) :: Γ₂,
       jt ∈ Γ ∨ jt = XItem.eqn [] N M := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
@@ -737,11 +724,11 @@ theorem xKindsOk_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
 
 /-- **Relate keeps them disjoint.** The value of the constraint it opens is the matched rule's own,
 and the variable it asks for is fresh for every variable the system mentions. -/
-theorem xKindsOk_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
-    {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
+theorem xKindsOk_relate {Γ : XSystem S α} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Term S α τ} (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
     (h : XKindsOk Γ) :
     XKindsOk (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
-  have ht₀ : Val.vars t₀ ⊆ xValVars Γ := by
+  have ht₀ : ↑t₀.varFinset ⊆ xValVars Γ := by
     exact valVars_subset_xValVars hrule
   have hmem : ∀ jt ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
       jt ∈ Γ ∨ jt = XItem.ded X₀ t₀ ∨ jt = XItem.eqn [] (Term.var X₀) M₀ ∨
@@ -776,7 +763,7 @@ theorem xKindsOk_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀
 /-- **Narrowing keeps them disjoint.** What the replacement puts inside the values are the rewrite
 rule's own variables, fresh for the system, and a constraint on a variable is left alone: there is
 no redex in a variable. -/
-theorem xKindsOk_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+theorem xKindsOk_narrowing {Γ Γ'' : XSystem S α} {ρ₀ : ElemRepl S α}
     {l : Term S α (S.resSort ρ₀.head)} {μ : Subst S α α} {xs : List (Sigma α)}
     (hrvars : ρ₀.target.varFinset ⊆ l.varFinset)
     (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
@@ -808,10 +795,8 @@ theorem xKindsOk_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
     · obtain ⟨it, hit', hnarrow⟩ := exists_mem_of_forall₂_right hnar hj
       obtain ⟨t₀, rfl, hrep⟩ := eq_ded_narrows hnarrow
       refine Or.inl ⟨t₀, hit', fun ht₀ => ?_⟩
-      funext i
-      have := hrep i
-      rw [ht₀] at this
-      exact Replaces.var_inv this
+      rw [ht₀] at hrep
+      exact Replaces.var_inv hrep
     · obtain ⟨i, hj'⟩ := List.mem_ofFn.mp hj
       exact absurd hj' (by simp)
 
@@ -819,12 +804,12 @@ theorem xKindsOk_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
 
 /-- **An initial system has the two kinds disjoint** — trivially, since `ofItem` writes every
 constraint with the value its variable deduces. -/
-theorem xKindsOk_ofCSystem {Γ₀ : CSystem S α ι} : XKindsOk (ofCSystem Γ₀) := by
+theorem xKindsOk_ofCSystem {Γ₀ : CSystem S α Unit} : XKindsOk (ofCSystem Γ₀) := by
   intro it hit τ X t heq
   obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
   cases jt with
   | ded x =>
-    obtain rfl : it = XItem.ded x (fun _ => (Term.var x : Term S α _)) := by
+    obtain rfl : it = XItem.ded x (Term.var x) := by
       simpa [ofItem] using hmem
     rw [XItem.ded.injEq] at heq
     obtain ⟨rfl, hX, ht⟩ := heq
@@ -834,10 +819,10 @@ theorem xKindsOk_ofCSystem {Γ₀ : CSystem S α ι} : XKindsOk (ofCSystem Γ₀
     simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
     rcases hmem with rfl | rfl <;> exact absurd heq (by simp)
   | eq u v =>
-    obtain rfl : it = XItem.eq u v := by simpa [ofItem] using hmem
+    obtain rfl : it = XItem.eq (u ()) (v ()) := by simpa [ofItem] using hmem
     exact absurd heq (by simp)
   | neq u v =>
-    obtain rfl : it = XItem.neq u v := by simpa [ofItem] using hmem
+    obtain rfl : it = XItem.neq (u ()) (v ()) := by simpa [ofItem] using hmem
     exact absurd heq (by simp)
 
 variable [Kinds S]
@@ -847,17 +832,17 @@ The values it carries are built from the holes' matched terms, whose variables `
 outside the system, and what it introduces are the fresh variables the step invents, which `hYnew`
 puts outside the system *and* outside the unifier's support — so no value of the new system
 mentions them. -/
-theorem sep_context_block {Γ₁ Γ₂ B : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
-    (d : Decomp l) {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+theorem sep_context_block {Γ₁ Γ₂ B : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hBval : ∀ jt ∈ B, XItem.valVars jt ⊆ ⋃ q ∈ d.pars, ↑(q.2).varFinset)
     (hBintro : ∀ p ∈ xIntro B, ∃ q ∈ d.ys ++ d.zs, p = (⟨q.1, Ys q⟩ : Sigma α))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ p' ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, p' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      ∃ q ∈ d.ls, p' ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
       xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
@@ -867,15 +852,16 @@ theorem sep_context_block {Γ₁ Γ₂ B : XSystem S α ι} {τ₀ : S.Srt} {l :
   have hLmem : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset,
       p ∈ xValVars (Γ₁ ++ Γ₂) ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α)) :=
     fun q hq p hp => Or.inr (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
-  have htv : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xValVars (Γ₁ ++ Γ₂) := by
+  have htv : ∀ q ∈ d.ls, (↑(tv q.1 q.2).varFinset : Set (Sigma α)) ⊆ xValVars (Γ₁ ++ Γ₂) := by
     intro q hq
     exact valVars_subset_xValVars (hrules q hq)
-  have hset : ∀ p : Sigma α, (∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) →
+  have hset : ∀ p : Sigma α,
+      (∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset) →
       p ∈ xValVars (Γ₁ ++ Γ₂) ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α)) := by
     rintro p ⟨q, hq, hp⟩
-    rcases hp with hp | hp
-    · exact Or.inl (htv q hq hp)
-    · exact hLmem q (List.mem_append_left _ (List.mem_append_left _ hq)) p (Finset.mem_coe.mp hp)
+    rcases Finset.mem_union.mp hp with hp | hp
+    · exact Or.inl (htv q hq (Finset.mem_coe.mpr hp))
+    · exact hLmem q (List.mem_append_left _ (List.mem_append_left _ hq)) p hp
   have hmem : ∀ jt ∈ Γ₁ ++ B ++ Γ₂, jt ∈ Γ₁ ++ Γ₂ ∨ jt ∈ B := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
@@ -913,16 +899,16 @@ theorem sep_context_block {Γ₁ Γ₂ B : XSystem S α ι} {τ₀ : S.Srt} {l :
     exact not_mem_xValVars_substFo hsupp hμimg (hpjt ▸ hq) hp
 
 /-- **`Context-1` keeps them separated**, its block being one of the two. -/
-theorem sep_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
-    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+theorem sep_context₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (hrvars : ↑r.varFinset ⊆ d.lsVars)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ p' ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, p' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      ∃ q ∈ d.ls, p' ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
       xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
@@ -934,16 +920,16 @@ theorem sep_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Te
     hqfresh h
 
 /-- **And `Context-2` the same**, its block being the other. -/
-theorem sep_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+theorem sep_context₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ p' ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, p' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      ∃ q ∈ d.ls, p' ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
       xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
@@ -957,16 +943,16 @@ theorem sep_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term
 /-- **Context-1 keeps the two kinds disjoint.** The values it inserts are the terms its
 decomposition's holes hold and the rewrite rule's right-hand side, whose variables are the rule's
 own and fresh for the system; the variables its constraints ask for are fresh for those too. -/
-theorem xKindsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
-    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+theorem xKindsOk_context₁ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
     (hrvars : ↑r.varFinset ⊆ d.lsVars)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ p' ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, p' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      ∃ q ∈ d.ls, p' ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
       xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
@@ -980,23 +966,23 @@ theorem xKindsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
     fun q hq => List.mem_append_left _ (List.mem_append_right _ hq)
   have hLmem : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∈ V := fun q hq p hp =>
     Or.inr (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
-  have htv : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xValVars Γ := by
+  have htv : ∀ q ∈ d.ls, (↑(tv q.1 q.2).varFinset : Set (Sigma α)) ⊆ xValVars Γ := by
     intro q hq
     exact valVars_subset_xValVars (hrules q hq)
   have hset : ∀ p : Sigma α,
-      (∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) → p ∈ V := by
+      (∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset) → p ∈ V := by
     rintro p ⟨q, hq, hp⟩
-    rcases Set.mem_union _ _ _ |>.mp hp with hp | hp
-    · exact Or.inl (htv q hq hp)
-    · exact hLmem q (hlsPars q hq) p (Finset.mem_coe.mp hp)
+    rcases Finset.mem_union.mp hp with hp | hp
+    · exact Or.inl (htv q hq (Finset.mem_coe.mpr hp))
+    · exact hLmem q (hlsPars q hq) p hp
   have hYout : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ V := by
     intro q hq hc
     rcases hc with hc | hc
     · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xValVars hc)))
     · exact hYnew q hq (Or.inr hc)
   -- the block the step inserts
-  have hblock : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, XItem.valVars jt ⊆ V ∧
-      ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), jt = XItem.ded Y t → (⟨υ, Y⟩ : Sigma α) ∉ V := by
+  have hblock : ∀ jt ∈ d.block₁ Ys rcp rcp' r, XItem.valVars jt ⊆ V ∧
+      ∀ (υ : S.Srt) (Y : α υ) (t : Term S α υ), jt = XItem.ded Y t → (⟨υ, Y⟩ : Sigma α) ∉ V := by
     intro jt hjt
     rw [Decomp.block₁] at hjt
     rcases List.mem_append.mp hjt with hj | hj
@@ -1004,8 +990,7 @@ theorem xKindsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
       · rw [Decomp.constraints] at hj
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
         refine ⟨fun p hp => ?_, fun υ Y t hde => ?_⟩
-        · obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-          exact hLmem q (hysPars q hq) p (Finset.mem_coe.mp hj')
+        · exact hLmem q (hysPars q hq) p (Finset.mem_coe.mp hp)
         · rw [XItem.ded.injEq] at hde
           obtain ⟨rfl, hY, -⟩ := hde
           obtain rfl : Y = Ys q := (eq_of_heq hY).symm
@@ -1013,18 +998,16 @@ theorem xKindsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
       · rw [Decomp.norms] at hj
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
         refine ⟨fun p hp => ?_, fun υ Y t hde => absurd hde (by simp)⟩
-        obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-        exact hLmem q (hlsPars q hq) p (Finset.mem_coe.mp hj')
+        exact hLmem q (hlsPars q hq) p (Finset.mem_coe.mp hp)
     rcases List.mem_cons.mp hj with rfl | hj
     · refine ⟨fun p hp => ?_, fun υ Y t hde => absurd hde (by simp)⟩
-      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-      obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp (hrvars hj')
+      obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp (hrvars hp)
       exact hLmem q (hlsPars q hq) p (Finset.mem_coe.mp hpq)
     · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
         simpa using hj
       exact ⟨by simp [XItem.valVars], fun υ Y t hde => absurd hde (by simp)⟩
-  have hmem : ∀ jt ∈ Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂,
-      jt ∈ Γ ∨ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r := by
+  have hmem : ∀ jt ∈ Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂,
+      jt ∈ Γ ∨ jt ∈ d.block₁ Ys rcp rcp' r := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
     · rcases List.mem_append.mp hj with hj | hj
@@ -1050,16 +1033,16 @@ theorem xKindsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
 /-- **Context-2 keeps them disjoint**, the same way: it inserts the same constraints and
 normalisation conditions and derives no rule, so the rewrite rule's right-hand side never enters the
 values. -/
-theorem xKindsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+theorem xKindsOk_context₂ {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ p' ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, p' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      ∃ q ∈ d.ls, p' ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
       xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
@@ -1073,22 +1056,22 @@ theorem xKindsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l :
     fun q hq => List.mem_append_left _ (List.mem_append_right _ hq)
   have hLmem : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∈ V := fun q hq p hp =>
     Or.inr (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
-  have htv : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xValVars Γ := by
+  have htv : ∀ q ∈ d.ls, (↑(tv q.1 q.2).varFinset : Set (Sigma α)) ⊆ xValVars Γ := by
     intro q hq
     exact valVars_subset_xValVars (hrules q hq)
   have hset : ∀ p : Sigma α,
-      (∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) → p ∈ V := by
+      (∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset) → p ∈ V := by
     rintro p ⟨q, hq, hp⟩
-    rcases Set.mem_union _ _ _ |>.mp hp with hp | hp
-    · exact Or.inl (htv q hq hp)
-    · exact hLmem q (hlsPars q hq) p (Finset.mem_coe.mp hp)
+    rcases Finset.mem_union.mp hp with hp | hp
+    · exact Or.inl (htv q hq (Finset.mem_coe.mpr hp))
+    · exact hLmem q (hlsPars q hq) p hp
   have hYout : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ V := by
     intro q hq hc
     rcases hc with hc | hc
     · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xValVars hc)))
     · exact hYnew q hq (Or.inr hc)
-  have hblock : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', XItem.valVars jt ⊆ V ∧
-      ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), jt = XItem.ded Y t → (⟨υ, Y⟩ : Sigma α) ∉ V := by
+  have hblock : ∀ jt ∈ d.block₂ Ys rcp ctx', XItem.valVars jt ⊆ V ∧
+      ∀ (υ : S.Srt) (Y : α υ) (t : Term S α υ), jt = XItem.ded Y t → (⟨υ, Y⟩ : Sigma α) ∉ V := by
     intro jt hjt
     rw [Decomp.block₂] at hjt
     rcases List.mem_append.mp hjt with hj | hj
@@ -1096,8 +1079,7 @@ theorem xKindsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l :
       · rw [Decomp.constraints] at hj
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
         refine ⟨fun p hp => ?_, fun υ Y t hde => ?_⟩
-        · obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-          exact hLmem q (hysPars q hq) p (Finset.mem_coe.mp hj')
+        · exact hLmem q (hysPars q hq) p (Finset.mem_coe.mp hp)
         · rw [XItem.ded.injEq] at hde
           obtain ⟨rfl, hY, -⟩ := hde
           obtain rfl : Y = Ys q := (eq_of_heq hY).symm
@@ -1105,13 +1087,12 @@ theorem xKindsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l :
       · rw [Decomp.norms] at hj
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
         refine ⟨fun p hp => ?_, fun υ Y t hde => absurd hde (by simp)⟩
-        obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-        exact hLmem q (hlsPars q hq) p (Finset.mem_coe.mp hj')
+        exact hLmem q (hlsPars q hq) p (Finset.mem_coe.mp hp)
     · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
         simpa using hj
       exact ⟨by simp [XItem.valVars], fun υ Y t hde => absurd hde (by simp)⟩
-  have hmem : ∀ jt ∈ Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂,
-      jt ∈ Γ ∨ jt ∈ d.block₂ (ι := ι) Ys rcp ctx' := by
+  have hmem : ∀ jt ∈ Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂,
+      jt ∈ Γ ∨ jt ∈ d.block₂ Ys rcp ctx' := by
     intro jt hjt
     rcases List.mem_append.mp hjt with hj | hj
     · rcases List.mem_append.mp hj with hj | hj
@@ -1139,7 +1120,7 @@ theorem xKindsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l :
 
 /-- **A pre-resolution rule keeps §4.1's separation of the kinds**, so the condition the three
 completeness lemmas carry is an invariant of the phase and not a hypothesis of each step. -/
-theorem sep_of_step {Γ Γ' : XSystem S α ι} (hstep : XStep Γ (some Γ'))
+theorem sep_of_step {Γ Γ' : XSystem S α} (hstep : XStep Γ (some Γ'))
     (h : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) : ∀ p ∈ xValVars Γ', p ∉ xIntro Γ' := by
   cases hstep with
   | coalesce hne => exact sep_coalesce h
@@ -1148,7 +1129,7 @@ theorem sep_of_step {Γ Γ' : XSystem S α ι} (hstep : XStep Γ (some Γ'))
     exact sep_project hrule hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars h
 
 /-- **A pre-resolution rule keeps the two kinds disjoint.** -/
-theorem xKindsOk_of_step {Γ Γ' : XSystem S α ι} (hstep : XStep Γ (some Γ')) (h : XKindsOk Γ) :
+theorem xKindsOk_of_step {Γ Γ' : XSystem S α} (hstep : XStep Γ (some Γ')) (h : XKindsOk Γ) :
     XKindsOk Γ' := by
   cases hstep with
   | coalesce hne => exact xKindsOk_coalesce h
@@ -1157,7 +1138,7 @@ theorem xKindsOk_of_step {Γ Γ' : XSystem S α ι} (hstep : XStep Γ (some Γ')
     exact xKindsOk_project hrule hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars h
 
 /-- **And so does a main rule.** -/
-theorem xKindsOk_of_mainStep {R : Rules S α} {Γ Γ' : XSystem S α ι} (hstep : XMainStep R Γ Γ')
+theorem xKindsOk_of_mainStep {R : Rules S α} {Γ Γ' : XSystem S α} (hstep : XMainStep R Γ Γ')
     (h : XKindsOk Γ) : XKindsOk Γ' := by
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
@@ -1182,20 +1163,20 @@ theorem xKindsOk_of_mainStep {R : Rules S α} {Γ Γ' : XSystem S α ι} (hstep 
   | discard hded hN hprec => exact xKindsOk_discard h
 
 /-- **One rule of the procedure, and then a whole derivation.** -/
-theorem xKindsOk_of_trans {R : Rules S α} {Γ Γ' : XSystem S α ι} (hstep : XTrans R Γ Γ')
+theorem xKindsOk_of_trans {R : Rules S α} {Γ Γ' : XSystem S α} (hstep : XTrans R Γ Γ')
     (h : XKindsOk Γ) : XKindsOk Γ' := by
   cases hstep with
   | pre hstep => exact xKindsOk_of_step hstep h
   | main hstep => exact xKindsOk_of_mainStep hstep h
 
-theorem xKindsOk_of_transStar {R : Rules S α} {Γ Γ' : XSystem S α ι}
+theorem xKindsOk_of_transStar {R : Rules S α} {Γ Γ' : XSystem S α}
     (hder : XTransStar R Γ Γ') (h : XKindsOk Γ) : XKindsOk Γ' := by
   induction hder with
   | refl => exact h
   | tail _ hstep ih => exact xKindsOk_of_trans hstep ih
 
 /-- **So every system a derivation reaches has them disjoint.** -/
-theorem xKindsOk_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι}
+theorem xKindsOk_of_derivation {R : Rules S α} {Γ₀ : CSystem S α Unit} {Γ : XSystem S α}
     (hder : XTransStar R (ofCSystem Γ₀) Γ) : XKindsOk Γ :=
   xKindsOk_of_transStar hder xKindsOk_ofCSystem
 
@@ -1206,8 +1187,8 @@ needs exist, so the correctness statement assumes nothing of that system beyond 
 -/
 
 /-- **The data of §4.1.1's construction exists for a system a derivation reaches.** -/
-theorem exists_freshConsts_of_derivation [Nonempty ι] [Finite ι] [Nonempty S.Srt] {E R : Rules S α}
-    {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι} (hinf : FreeConstsInfinite E) (hwf₀ : SysWF Γ₀)
+theorem exists_freshConsts_of_derivation [Nonempty S.Srt] {E R : Rules S α}
+    {Γ₀ : CSystem S α Unit} {Γ : XSystem S α} (hinf : FreeConstsInfinite E) (hwf₀ : SysWF Γ₀)
     (hder : XTransStar R (ofCSystem Γ₀) Γ) (hpre : XPreResolved Γ) :
     Nonempty (FreshConsts E Γ) :=
   exists_freshConsts hinf (xSysWF_of_derivation hwf₀ hder) hpre (xKindsOk_of_derivation hder)
@@ -1216,8 +1197,8 @@ theorem exists_freshConsts_of_derivation [Nonempty ι] [Finite ι] [Nonempty S.S
 is resolved: a derivation from an intruder constraint system that reaches a resolved system says the
 initial system had a solution. This is `sol_of_resolved_derivation` with §4.1.1's constants built
 rather than given. -/
-theorem sol_of_resolved_derivation' [Nonempty ι] [Finite ι] [Nonempty S.Srt]
-    [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι}
+theorem sol_of_resolved_derivation' [Nonempty S.Srt]
+    [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {Γ₀ : CSystem S α Unit} {Γ : XSystem S α}
     (hinf : FreeConstsInfinite E) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f) (hwf₀ : SysWF Γ₀)
     (hder : XTransStar R (ofCSystem Γ₀) Γ) (hres : XResolved E R Γ) : ∃ θ, Sol E Γ₀ θ := by

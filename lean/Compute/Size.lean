@@ -23,12 +23,12 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section SideOfCovered
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **A covered step of one of the four has §4.5's readings.** The covering is read at the system
@@ -38,16 +38,16 @@ holds of the enumerated step at *any* pair of systems the phase goes on to
 (`mainSteps₄_termSide`), so it holds at `Λ₁ρ` and `Λρ`, and travels back along `ρ⁻¹`
 (`xTermSide_ren_of_closed`, the closure being closed under renaming): there the source and the two
 are themselves again, the source because `ρ` fixes its variables. -/
-theorem xTermSide_of_mainCovered₄ {R₀ : RuleList S α} (i : ι)
-    (hsubt : SubtermProperty R₀.toRules) {Δ Θ : XSystem S α ι} (hcov : MainCovered₄ R₀ Δ Θ)
-    (Λ₁ Λ : XSystem S α ι) : XTermSide (renClosureInj R₀.toRules) i Δ Θ Λ₁ Λ := by
+theorem xTermSide_of_mainCovered₄ {R₀ : RuleList S α}
+    (hsubt : SubtermProperty R₀.toRules) {Δ Θ : XSystem S α} (hcov : MainCovered₄ R₀ Δ Θ)
+    (Λ₁ Λ : XSystem S α) : XTermSide (renClosureInj R₀.toRules) Δ Θ Λ₁ Λ := by
   obtain ⟨Θ', hΘ', ρ, σ, hinv, hfix, hΘeq⟩ := hcov (xVars Δ) subset_rfl Δ (XRenEq.refl _ Δ)
   have hfixσ : ∀ p ∈ xVars Δ, σ p.1 p.2 = p.2 := by
     intro p hp
     have := hinv.left p.1 p.2
     rwa [hfix p hp] at this
-  have hside := mainSteps₄_termSide i hsubt hΘ' (xRen ρ Λ₁) (xRen ρ Λ)
-  have h := xTermSide_ren_of_closed (R := renClosureInj R₀.toRules) (i := i) hinv.symm
+  have hside := mainSteps₄_termSide hsubt hΘ' (xRen ρ Λ₁) (xRen ρ Λ)
+  have h := xTermSide_ren_of_closed (R := renClosureInj R₀.toRules) hinv.symm
     (fun _ _ _ h => mem_renClosureInj_ren hinv.symm.injective h) hside
   rw [hΘeq, xRen_xRen hinv.left, xRen_xRen hinv.left, xRen_xRen hinv.left,
     xRen_eq_self_of_fix hfixσ] at h
@@ -60,10 +60,10 @@ enumerator cut at — so the condition holds whether or not the step is a `Conte
 left open is `Context-1`, where the enumerated step's reading is at the enumerator's own target and
 has to travel along the covering's renaming, or else the step's own cut has to be identified with
 the enumerator's (`PLAN-CH4.md`'s finding 167). -/
-theorem xCtxSideOwedW_of_mainCovered₄ {R₀ : RuleList S α} (i : ι)
-    (hsubt : SubtermProperty R₀.toRules) {Δ Θ : XSystem S α ι} (hcov : MainCovered₄ R₀ Δ Θ)
-    (Λ₁ Λ : XSystem S α ι) : XCtxSideOwedW (renClosureInj R₀.toRules) i Δ Θ Λ₁ Λ :=
-  fun _ => (xTermSide_of_mainCovered₄ i hsubt hcov Λ₁ Λ).toW
+theorem xCtxSideOwedW_of_mainCovered₄ {R₀ : RuleList S α}
+    (hsubt : SubtermProperty R₀.toRules) {Δ Θ : XSystem S α} (hcov : MainCovered₄ R₀ Δ Θ)
+    (Λ₁ Λ : XSystem S α) : XCtxSideOwedW (renClosureInj R₀.toRules) Δ Θ Λ₁ Λ :=
+  fun _ => (xTermSide_of_mainCovered₄ hsubt hcov Λ₁ Λ).toW
 
 end SideOfCovered
 
@@ -80,14 +80,14 @@ its block at — finding 167's first route).
 section StdEnum
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α} {R₀ : RuleList S α}
 
-omit [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] in
+omit [∀ τ : S.Srt, Infinite (α τ)] in
 /-- **The invariants travel along an enumerated derivation**: the bundle, total stratification
 (`prop:total_strat_regles`, restored at the pre-resolved system by every main rule) and the
 parameter-free invariant, which every rule keeps. -/
-theorem XStdEnum.inv {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
+theorem XStdEnum.inv {Γ Λ : XSystem S α} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ) (h : XStdEnum E R₀ Γ Λ) :
     XSysOk Λ ∧ XTotStratSys Λ ∧ XParFreePub (renClosureInj R₀.toRules) Λ := by
   induction h with
@@ -111,41 +111,41 @@ theorem XStdEnum.inv {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStr
 
 /-- **And every phase of one is a phase §4.6's count reads**, so the derivation is an opening run
 of `Discard` and then a run of the count's own phases. -/
-theorem exists_sizePhases_of_stdEnum (i : ι) (hsubt : SubtermProperty R₀.toRules)
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
+theorem exists_sizePhases_of_stdEnum (hsubt : SubtermProperty R₀.toRules)
+    {Γ Λ : XSystem S α} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ) (h : XStdEnum E R₀ Γ Λ) :
-    ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧ XStdTermStar R₀.toRules i Δ₀ Λ := by
+    ∃ Δ₀ : XSystem S α, XDiscardStar Γ Δ₀ ∧ XStdTermStar R₀.toRules Δ₀ Λ := by
   induction h with
   | start hdisc => exact ⟨_, hdisc, .refl _⟩
   | @phase Δ Θ Λ₁ Λ hstd hopen hstep hcov hrun hres hdisc ih =>
     obtain ⟨Δ₀, hd, hrunT⟩ := ih
     refine ⟨Δ₀, hd, hrunT.tail ⟨Θ, Λ₁, hopen.pre, hstep, hrun.toPreStar, hres, hdisc, ?_⟩⟩
-    exact (xTermSide_of_mainCovered₄ i hsubt hcov Λ₁ Λ).toW
+    exact (xTermSide_of_mainCovered₄ hsubt hcov Λ₁ Λ).toW
   | @phaseCtx₁ Δ Θ Λ₁ Λ k hstd hopen hstep _ howed hrun hres hdisc ih =>
     obtain ⟨Δ₀, hd, hrunT⟩ := ih
     obtain ⟨hokΔ, htotΔ, hpfΔ⟩ := XStdEnum.inv hok htot hpf hstd
     refine ⟨Δ₀, hd, hrunT.tail ?_⟩
-    exact xSizePhase_of_ctxOwed₁ i (List.finite_toSet R₀) howed hokΔ hopen.pre htotΔ
+    exact xSizePhase_of_ctxOwed₁ (List.finite_toSet R₀) howed hokΔ hopen.pre htotΔ
       (xParFreePub_renClosureInj_iff.mp hpfΔ) hstep hrun.toPreStar hres hdisc
 
 /-- **The size bound along a derivation the construction builds**, every quantity read at the
 input and at the input's rules. -/
-theorem ncard_xStSys_le_of_stdEnum (i : ι) (hsubt : SubtermProperty R₀.toRules) {B σ P Q : ℕ}
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
+theorem ncard_xStSys_le_of_stdEnum (hsubt : SubtermProperty R₀.toRules) {B σ P Q : ℕ}
+    {Γ Λ : XSystem S α} (hok : XSysOk Γ) (htot : XTotStratSys Γ)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ) (h : XStdEnum E R₀ Γ Λ)
-    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ i) * (nPars Γ + 1) ≤ B)
-    (hσ : xNarr R₀.toRules Γ i + cCount Γ + xLevelSum R₀.toRules Γ
-      + xNarr R₀.toRules Γ i * B ≤ σ)
+    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ) * (nPars Γ + 1) ≤ B)
+    (hσ : xNarr R₀.toRules Γ + cCount Γ + xLevelSum R₀.toRules Γ
+      + xNarr R₀.toRules Γ * B ≤ σ)
     (hPb : (xKnowSize Γ + σ + 1) * (xStRules R₀.toRules).ncard ≤ P)
     (hQb : xNres Γ + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
       + (xStRules R₀.toRules).ncard ≤ Q) :
-    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard
-      + (xNarr R₀.toRules Γ i + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
+    (xStSys Λ).ncard ≤ (xStSys Γ).ncard
+      + (xNarr R₀.toRules Γ + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
         * (xStRules R₀.toRules).ncard := by
-  obtain ⟨Δ₀, hd, hrun⟩ := exists_sizePhases_of_stdEnum i hsubt hok htot hpf h
-  exact ncard_xStSys_le_closed_of_run i (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
+  obtain ⟨Δ₀, hd, hrun⟩ := exists_sizePhases_of_stdEnum hsubt hok htot hpf h
+  exact ncard_xStSys_le_closed_of_run (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
 
-omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] [Fintype ι] in
+omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] in
 /-- **`prop:resume`'s first clause, at any signature.** An initial system that has a solution has
 one whose assignment uses only symbols the system or the rules have together with public constants,
 and whose dag is bounded by an explicit polynomial in the encoding's own — with
@@ -153,8 +153,8 @@ and whose dag is bounded by an explicit polynomial in the encoding's own — wit
 (`exists_resolved_enum`), its phases are the phases §4.6's count reads
 (`exists_sizePhases_of_stdEnum`), so the size bound applies to the system it reaches, and §4.1.1's
 construction there is the witness (`exists_xSatBy_small_of_derivation`). -/
-theorem exists_small_sol_of_sol_enum [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : S.Srt, α τ → α τ}
-    {Γ₀ : CSystem S α ι} {θ : Subst S α α} {B σ P Q : ℕ}
+theorem exists_small_sol_of_sol_enum [Nonempty S.Srt] {W : ∀ τ : S.Srt, α τ → α τ}
+    {Γ₀ : CSystem S α Unit} {θ : Subst S α α} {B σ P Q : ℕ}
     (hinf : FreeConstsInfinite E) (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hsubt : SubtermProperty R₀.toRules)
     (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
@@ -165,38 +165,37 @@ theorem exists_small_sol_of_sol_enum [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : 
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
     (hsol : Sol E Γ₀ θ)
     (hB : ((xStRules R₀.toRules).ncard
-        + 2 * xNarr R₀.toRules (ofCSystemW W Γ₀) i₀) * (nPars (ofCSystemW W Γ₀) + 1) ≤ B)
-    (hσ : xNarr R₀.toRules (ofCSystemW W Γ₀) i₀ + cCount (ofCSystemW W Γ₀)
+        + 2 * xNarr R₀.toRules (ofCSystemW W Γ₀)) * (nPars (ofCSystemW W Γ₀) + 1) ≤ B)
+    (hσ : xNarr R₀.toRules (ofCSystemW W Γ₀) + cCount (ofCSystemW W Γ₀)
       + xLevelSum R₀.toRules (ofCSystemW W Γ₀)
-      + xNarr R₀.toRules (ofCSystemW W Γ₀) i₀ * B ≤ σ)
+      + xNarr R₀.toRules (ofCSystemW W Γ₀) * B ≤ σ)
     (hPb : (xKnowSize (ofCSystemW W Γ₀) + σ + 1) * (xStRules R₀.toRules).ncard ≤ P)
     (hQb : xNres (ofCSystemW W Γ₀) + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
       + (xStRules R₀.toRules).ncard ≤ Q) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (rc : Subst S α α) (lv : Subst S α α),
       RcOk rc (ofCSystem Γ₀) ∧
       XSatBy E (renClosureInj R₀.toRules) true rc lv (ofCSystem Γ₀) ∧
-      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ), Occurs f (lv τ x)) →
         xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R₀.toRules, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0)) ∧
       ∀ V : Set (Sigma α), V.Finite →
-        (xLvSt lv V i₀).ncard ≤ (xStSys (ofCSystemW W Γ₀) i₀).ncard
-          + (xNarr R₀.toRules (ofCSystemW W Γ₀) i₀
+        (xLvSt lv V).ncard ≤ (xStSys (ofCSystemW W Γ₀)).ncard
+          + (xNarr R₀.toRules (ofCSystemW W Γ₀)
               + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
             * (xStRules R₀.toRules).ncard + V.ncard := by
   classical
-  have : Fintype ι := Fintype.ofFinite ι
   obtain ⟨Λ, -, -, hstd, hres, -, -, -⟩ :=
-    exists_resolved_enum i₀ hvarsR hsubt hRE hER hconf hRvar hcst hW hwf hsol
+    exists_resolved_enum hvarsR hsubt hRE hER hconf hRvar hcst hW hwf hsol
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
     exists_xSatBy_small_of_derivation (E := E) (R := R₀.toRules) hinf
       renClosureInj_subset_renClosure hRE hRfree hW hwf hstd.toStdStar hres
-  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV i₀) ?_⟩
-  refine Nat.add_le_add_right (ncard_xStSys_le_of_stdEnum i₀ hsubt
+  refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => le_trans (hsize V hV) ?_⟩
+  refine Nat.add_le_add_right (ncard_xStSys_le_of_stdEnum hsubt
     (xSysOk_ofCSystemW hW hwf) ?_ (xParFreePub_ofCSystemW Γ₀) hstd hB hσ hPb hQb) _
   exact xTotStratSys_ofCSystemW (xSysOk_ofCSystemW hW hwf).wf
 
-omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] [Fintype ι] in
+omit [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op] in
 /-- **`prop:resume`'s first clause at any signature, with the polynomial given.** The four
 arithmetic hypotheses of the statement above are discharged by the size bounds of
 `Procedure/Resume.lean`, so what is left is the clause as the thesis states it: a satisfiable
@@ -204,8 +203,8 @@ initial system has a solution whose assignment uses only the alphabet the clause
 dag is at most `resumeBound (2|Σ₀|) |ℛ|_st` plus one vertex per variable read — **a polynomial in
 the input's own size whose coefficients depend on `ℛ` only through `|ℛ|_st`**, and nothing assumed
 of any derivation. -/
-theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : S.Srt, α τ → α τ}
-    {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] {W : ∀ τ : S.Srt, α τ → α τ}
+    {Γ₀ : CSystem S α Unit} {θ : Subst S α α}
     (hinf : FreeConstsInfinite E) (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hsubt : SubtermProperty R₀.toRules)
     (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
@@ -215,29 +214,29 @@ theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : 
     (hRfree : ∀ p ∈ R₀.toRules, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
     (hsol : Sol E Γ₀ θ) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (rc : Subst S α α) (lv : Subst S α α),
       RcOk rc (ofCSystem Γ₀) ∧
       XSatBy E (renClosureInj R₀.toRules) true rc lv (ofCSystem Γ₀) ∧
-      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ), Occurs f (lv τ x)) →
         xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R₀.toRules, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
         (Kinds.Pub f ∧ S.arity f = 0)) ∧
       ∀ V : Set (Sigma α), V.Finite →
-        (xLvSt lv V i₀).ncard ≤ resumeBound (2 * cSize Γ₀) (xStRules R₀.toRules).ncard
+        (xLvSt lv V).ncard ≤ resumeBound (2 * cSize Γ₀) (xStRules R₀.toRules).ncard
           + V.ncard := by
   set Γ := ofCSystemW W Γ₀ with hΓ
-  set n := xSize Γ i₀ with hn
+  set n := xSize Γ with hn
   set r := (xStRules R₀.toRules).ncard with hr
-  have hnarr : xNarr R₀.toRules Γ i₀ ≤ n := xNarr_le_xSize Γ i₀
-  have hpars : nPars Γ ≤ n := nPars_le_xSize Γ i₀
-  have hc : cCount Γ ≤ n := cCount_le_xSize Γ i₀
-  have hknow : xKnowSize Γ ≤ n := xKnowSize_le_xSize Γ i₀
-  have hnres : xNres Γ ≤ n := xNres_le_xSize Γ i₀
-  have hlev : xLevelSum R₀.toRules Γ ≤ (n + 1) * n := xLevelSum_le_xSize Γ i₀
-  have hB : (r + 2 * xNarr R₀.toRules Γ i₀) * (nPars Γ + 1) ≤ resumeB n r :=
+  have hnarr : xNarr R₀.toRules Γ ≤ n := xNarr_le_xSize Γ
+  have hpars : nPars Γ ≤ n := nPars_le_xSize Γ
+  have hc : cCount Γ ≤ n := cCount_le_xSize Γ
+  have hknow : xKnowSize Γ ≤ n := xKnowSize_le_xSize Γ
+  have hnres : xNres Γ ≤ n := xNres_le_xSize Γ
+  have hlev : xLevelSum R₀.toRules Γ ≤ (n + 1) * n := xLevelSum_le_xSize Γ
+  have hB : (r + 2 * xNarr R₀.toRules Γ) * (nPars Γ + 1) ≤ resumeB n r :=
     Nat.mul_le_mul (by omega) (by omega)
-  have hσ : xNarr R₀.toRules Γ i₀ + cCount Γ + xLevelSum R₀.toRules Γ
-      + xNarr R₀.toRules Γ i₀ * resumeB n r ≤ resumeSigma n r := by
+  have hσ : xNarr R₀.toRules Γ + cCount Γ + xLevelSum R₀.toRules Γ
+      + xNarr R₀.toRules Γ * resumeB n r ≤ resumeSigma n r := by
     rw [resumeSigma]
     exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hnarr hc) hlev)
       (Nat.mul_le_mul_right _ hnarr)
@@ -248,14 +247,14 @@ theorem exists_small_sol_of_sol_poly [Nonempty S.Srt] (i₀ : ι) {W : ∀ τ : 
     rw [resumeQ]
     omega
   obtain ⟨rc, lv, hrc, hsat, hsym, hsize⟩ :=
-    exists_small_sol_of_sol_enum i₀ hinf hvarsR hsubt hRE hER hconf hRvar hRfree hcst hW hwf hsol
+    exists_small_sol_of_sol_enum hinf hvarsR hsubt hRE hER hconf hRvar hRfree hcst hW hwf hsol
       hB hσ hPb hQb
   refine ⟨rc, lv, hrc, hsat, hsym, fun V hV => ?_⟩
   refine le_trans (le_trans (hsize V hV) ?_)
-    (Nat.add_le_add_right (resumeBound_mono (xSize_ofCSystemW_le W Γ₀ i₀)) V.ncard)
+    (Nat.add_le_add_right (resumeBound_mono (xSize_ofCSystemW_le W Γ₀)) V.ncard)
   rw [resumeBound]
   exact Nat.add_le_add_right
-    (Nat.add_le_add (ncard_xStSys_le_xSize Γ i₀) (Nat.mul_le_mul_right _
+    (Nat.add_le_add (ncard_xStSys_le_xSize Γ) (Nat.mul_le_mul_right _
       (Nat.add_le_add_right hnarr _))) _
 
 end StdEnum
@@ -270,7 +269,7 @@ is the count's own. -/
 section Found
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
 
 omit [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [∀ τ : S.Srt, Infinite (α τ)] in
@@ -280,36 +279,36 @@ exactly what the count consumes, so the bound applies to the system of *any* suc
 the satisfiability decision exhibits and, since the leaves carry the same claim, every leaf of the
 equivalence search (`LeafGood`). -/
 theorem ncard_xStSys_le_of_goodT {E : RuleList S α} {hsubE : SubtermProperty E.toRules}
-    {B σ P Q : ℕ} {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀) (h : GoodT E R₀ hsubE Γ₀ Λ)
-    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ₀ default) * (nPars Γ₀ + 1) ≤ B)
-    (hσ : xNarr R₀.toRules Γ₀ default + cCount Γ₀ + xLevelSum R₀.toRules Γ₀
-      + xNarr R₀.toRules Γ₀ default * B ≤ σ)
+    {B σ P Q : ℕ} {Γ₀ Λ : XSystem S α} (hok : XSysOk Γ₀) (h : GoodT E R₀ hsubE Γ₀ Λ)
+    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ₀) * (nPars Γ₀ + 1) ≤ B)
+    (hσ : xNarr R₀.toRules Γ₀ + cCount Γ₀ + xLevelSum R₀.toRules Γ₀
+      + xNarr R₀.toRules Γ₀ * B ≤ σ)
     (hPb : (xKnowSize Γ₀ + σ + 1) * (xStRules R₀.toRules).ncard ≤ P)
     (hQb : xNres Γ₀ + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
       + (xStRules R₀.toRules).ncard ≤ Q) :
-    (xStSys Λ default).ncard ≤ (xStSys Γ₀ default).ncard
-      + (xNarr R₀.toRules Γ₀ default
+    (xStSys Λ).ncard ≤ (xStSys Γ₀).ncard
+      + (xNarr R₀.toRules Γ₀
           + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
         * (xStRules R₀.toRules).ncard := by
   obtain ⟨⟨Δ₀, hd, hrun⟩, -⟩ := h
-  exact ncard_xStSys_le_closed_of_run default (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
+  exact ncard_xStSys_le_closed_of_run (List.finite_toSet R₀) hok hd hrun hB hσ hPb hQb
 
 /-- **The size bound at the system the decision exhibits.** The four hypotheses are the arithmetic
 namings of `ncard_xStSys_le_closed_of_stdTermStar`, read at the input system and at the input's
 rules. -/
 theorem ncard_xStSys_le_of_decideSys_found (D : TermData R₀ F) (E : RuleList S α)
-    {hsubE : SubtermProperty E.toRules} {B σ P Q : ℕ} {Γ₀ Λ : XSystem S α ι} (hok : XSysOk Γ₀)
+    {hsubE : SubtermProperty E.toRules} {B σ P Q : ℕ} {Γ₀ Λ : XSystem S α} (hok : XSysOk Γ₀)
     (hav : XAvoids F Γ₀) (hpre : XPreResolved Γ₀) (htot : XTotStratSys Γ₀)
     (hpf : XParFreePub (renClosureInj R₀.toRules) Γ₀)
     (h : decideSys D E hsubE Γ₀ hok hav hpre htot hpf = .found Λ)
-    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ₀ default) * (nPars Γ₀ + 1) ≤ B)
-    (hσ : xNarr R₀.toRules Γ₀ default + cCount Γ₀ + xLevelSum R₀.toRules Γ₀
-      + xNarr R₀.toRules Γ₀ default * B ≤ σ)
+    (hB : ((xStRules R₀.toRules).ncard + 2 * xNarr R₀.toRules Γ₀) * (nPars Γ₀ + 1) ≤ B)
+    (hσ : xNarr R₀.toRules Γ₀ + cCount Γ₀ + xLevelSum R₀.toRules Γ₀
+      + xNarr R₀.toRules Γ₀ * B ≤ σ)
     (hPb : (xKnowSize Γ₀ + σ + 1) * (xStRules R₀.toRules).ncard ≤ P)
     (hQb : xNres Γ₀ + ((σ + 1) * P + σ) * (xStRules R₀.toRules).ncard
       + (xStRules R₀.toRules).ncard ≤ Q) :
-    (xStSys Λ default).ncard ≤ (xStSys Γ₀ default).ncard
-      + (xNarr R₀.toRules Γ₀ default
+    (xStSys Λ).ncard ≤ (xStSys Γ₀).ncard
+      + (xNarr R₀.toRules Γ₀
           + ((σ + 1) * (P + Q + P * (xStRules R₀.toRules).ncard) + σ))
         * (xStRules R₀.toRules).ncard := by
   exact ncard_xStSys_le_of_goodT hok (decideSys_foundT D E hok hav hpre htot hpf h) hB hσ hPb hQb
@@ -319,13 +318,12 @@ end Found
 section ClauseTwo
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [DecidableEq (Sigma α)] [Fresh S α]
   [∀ τ : S.Srt, Infinite (α τ)] {R₀ : RuleList S α} {F : Set (Sigma α)}
 
--- The decidability of being public and of the two equalities, and the finiteness of the index,
--- are not read by the statement but are what `exists_resolved_enum` runs on, so they stay.
+-- The decidability of being public and of the two equalities are not read by the statement
+-- but are what `exists_resolved_enum` runs on, so they stay.
 set_option linter.unusedDecidableInType false in
-set_option linter.unusedFintypeInType false in
 /-- **The derivation side of §4.6's second clause, discharged.** What
 `Procedure.small_sol_alternative_of_derivation` asks of the leaf, this produces: a standard
 derivation from the encoding to a resolved system, that system well formed with §4.1's kinds
@@ -339,8 +337,8 @@ encoding rather than at the tool's `xKeep`, and there `XLinkStep.linked` gives i
 side condition: the tool's extra branch is about the *parameters*, which `xKeep` includes and
 `xSoDom` does not, and that branch is exactly where the tool spends its block arithmetic. And the
 kinds' separation travels as part of `XSysOk`, from `xSysOk_ofCSystemW` along `XSysOk.stdStar`. -/
-theorem exists_leaf_linked_of_sol [Nonempty S.Srt] (i₀ : ι) {R₀ : RuleList S α}
-    {W : ∀ υ : S.Srt, α υ → α υ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+theorem exists_leaf_linked_of_sol [Nonempty S.Srt] {R₀ : RuleList S α}
+    {W : ∀ υ : S.Srt, α υ → α υ} {Γ₀ : CSystem S α Unit} {θ : Subst S α α}
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hsub : SubtermProperty R₀.toRules)
     (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
@@ -349,7 +347,7 @@ theorem exists_leaf_linked_of_sol [Nonempty S.Srt] (i₀ : ι) {R₀ : RuleList 
       ∀ y : α υ, l' ≠ Term.var y)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
-    ∃ (Λ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ υ : S.Srt, α υ → Val S α ι υ),
+    ∃ (Λ : XSystem S α) (rc : Subst S α α) (lv : Subst S α α),
       XStdStar (renClosureInj R₀.toRules) (ofCSystemW W Γ₀) Λ ∧
       XResolved E (renClosureInj R₀.toRules) Λ ∧
       XSysWF Λ ∧ (∀ p ∈ xValVars Λ, p ∉ xIntro Λ) ∧
@@ -357,7 +355,7 @@ theorem exists_leaf_linked_of_sol [Nonempty S.Srt] (i₀ : ι) {R₀ : RuleList 
       XLinked (xSoDom (ofCSystemW W Γ₀)) (rcW W (rcOfSol Γ₀ θ)) rc Λ ∧
       xPars Λ = csPars Γ₀ := by
   obtain ⟨Λ, rc, lv, hstd, hres, hrc, hsat, hlink, -⟩ :=
-    exists_resolved_enum i₀ hvarsR hsub hRE hER hconf hRvar hcst hW hwf hsol
+    exists_resolved_enum hvarsR hsub hRE hER hconf hRvar hcst hW hwf hsol
   have hder := hstd.toStdStar
   have hok : XSysOk Λ := (xSysOk_ofCSystemW hW hwf).stdStar hder
   refine ⟨Λ, rc, lv, hder, hres, hok.wf, hok.sep, hrc, hsat,

@@ -36,16 +36,13 @@ counts the elements of a set `𝒞_=`, so two syntactically equal equality const
 here and once there. That is the reading §4.4 already took for `>_c`, where it is the conservative
 one — a count that can only be larger is harder to lower — and the rules that touch `𝒞_=` remove a
 named item, so nothing in either measure reads the difference.
-
-Everything here is at **one index** `i`, as everything in this development is: the values a system
-carries are indexed, and a term of the system is a subterm of one of their components.
 -/
 
 namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## The terms of a system are finitely many -/
 
@@ -54,24 +51,24 @@ section Finite
 /-- **`st¹(Φ; 𝒞)` is finite**: a finite list of items, each carrying finitely many values, each
 with finitely many subterms. Without this `ncard` says nothing, every infinite set having `ncard`
 zero. -/
-theorem xSt_finite (Γ : XSystem S α ι) (i : ι) : (xSt Γ i).Finite := by
+theorem xSt_finite (Γ : XSystem S α) : (xSt Γ).Finite := by
   rw [xSt]
   exact Set.Finite.biUnion (List.finite_toSet _)
-    fun (q : (τ : S.Srt) × Val S α ι τ) _ => Term.subterms_finite (q.2 i)
+    fun (q : STerm S α) _ => Term.subterms_finite q.2
 
-/-- **`st(𝒩)`, at the same index**: the subterms of the terms the system asks to be `R`-normal. The
+/-- **`st(𝒩)`**: the subterms of the terms the system asks to be `R`-normal. The
 frame and the constraints are read by `xSt`; this is the component `Narr(Σ)` takes away. -/
-def xStNorm (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
-  ⋃ q ∈ xNormVals Γ, Term.subterms (q.2 i)
+def xStNorm (Γ : XSystem S α) : Set (STerm S α) :=
+  ⋃ q ∈ xNormVals Γ, Term.subterms q.2
 
 /-- A normality condition's own term is one of them. -/
-theorem mem_xStNorm_of_mem_xNormVals {Γ : XSystem S α ι} {q : XVal S α ι}
-    (hq : q ∈ xNormVals Γ) (i : ι) : (⟨q.1, q.2 i⟩ : STerm S α) ∈ xStNorm Γ i :=
+theorem mem_xStNorm_of_mem_xNormVals {Γ : XSystem S α} {q : XVal S α}
+    (hq : q ∈ xNormVals Γ) : q ∈ xStNorm Γ :=
   Set.mem_biUnion hq (Term.self_mem_subterms _)
 
 /-- And so is each of their subterms. -/
-theorem mem_xStNorm_of_mem_subterms {Γ : XSystem S α ι} {i : ι} {q w : STerm S α}
-    (hq : q ∈ xStNorm Γ i) (hw : w ∈ q.2.subterms) : w ∈ xStNorm Γ i := by
+theorem mem_xStNorm_of_mem_subterms {Γ : XSystem S α} {q w : STerm S α}
+    (hq : q ∈ xStNorm Γ) (hw : w ∈ q.2.subterms) : w ∈ xStNorm Γ := by
   obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
   exact Set.mem_biUnion hp (Term.subterms_subset hqp hw)
 
@@ -90,8 +87,8 @@ def ClosedRed (q : STerm S α) : Prop := q.2.varFinset = ∅ ∧ Normal R q.2
 /-- **The narrowable terms of a system** (procedure.tex:6065–6071): a first-order subterm of a rule
 of the frame or of a constraint, which is not a subterm of a normality condition and is not a
 closed `R`-reduced term. -/
-def xNarrSet (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
-  {q ∈ xSt Γ i | q ∉ xStNorm Γ i ∧ ¬ ClosedRed R q}
+def xNarrSet (Γ : XSystem S α) : Set (STerm S α) :=
+  {q ∈ xSt Γ | q ∉ xStNorm Γ ∧ ¬ ClosedRed R q}
 
 /-- **A closed reduced term cannot unify with a rewrite rule's left-hand side.** So the thesis'
 exclusion of the closed reduced terms from the narrowable ones is *not* a premise `Narrowing` has
@@ -112,58 +109,54 @@ reading of the rule, read off the rule itself. The three conditions come from th
 places: that the redex is a term of `Φ;𝒞` is the rule's own premise (procedure.tex:1230), that it
 is not a subterm of a normality condition is the side condition the rule carries for `𝒩`, and that
 it is not closed and reduced is the lemma above. -/
-theorem mem_xNarrSet_of_narrowing [Subsingleton ι] {Γ : XSystem S α ι} {e : ElemRepl S α}
-    {l : Term S α (S.resSort e.head)} {μ : Subst S α α} (i : ι)
+theorem mem_xNarrSet_of_narrowing {Γ : XSystem S α} {e : ElemRepl S α}
+    {l : Term S α (S.resSort e.head)} {μ : Subst S α α}
     (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
     (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ)
-    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
-      (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ (t i).subterms)
-    (ht₀st : ∃ i : ι, (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i) :
-    (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i := by
-  obtain ⟨i', hi'⟩ := ht₀st
-  have hi : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i := by
-    rw [Subsingleton.elim i i']
-    exact hi'
-  refine ⟨hi, fun hc => ?_, not_closedRed_of_unif R hR hunif⟩
+    (hnorm : ∀ (υ : S.Srt) (t : Term S α υ), XItem.norm t ∈ Γ →
+      (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ t.subterms)
+    (ht₀st : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ) :
+    (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ := by
+  refine ⟨ht₀st, fun hc => ?_, not_closedRed_of_unif R hR hunif⟩
   obtain ⟨q, hq, hqw⟩ := Set.mem_iUnion₂.mp hc
-  exact hnorm q.1 q.2 hq i hqw
+  exact hnorm q.1 q.2 hq hqw
 
 /-- **And their number**, the measure's first component. -/
-noncomputable def xNarr (Γ : XSystem S α ι) (i : ι) : ℕ := (xNarrSet R Γ i).ncard
+noncomputable def xNarr (Γ : XSystem S α) : ℕ := (xNarrSet R Γ).ncard
 
 variable {R}
 
-theorem xNarrSet_subset_xSt (Γ : XSystem S α ι) (i : ι) : xNarrSet R Γ i ⊆ xSt Γ i :=
+theorem xNarrSet_subset_xSt (Γ : XSystem S α) : xNarrSet R Γ ⊆ xSt Γ :=
   fun _ hq => hq.1
 
-theorem xNarrSet_finite (Γ : XSystem S α ι) (i : ι) : (xNarrSet R Γ i).Finite :=
-  (xSt_finite Γ i).subset (xNarrSet_subset_xSt Γ i)
+theorem xNarrSet_finite (Γ : XSystem S α) : (xNarrSet R Γ).Finite :=
+  (xSt_finite Γ).subset (xNarrSet_subset_xSt Γ)
 
 /-- **The thesis' own remark**, `narr(Σ) ≤ |Σ|¹_st`, read at the set the narrowable terms are
 actually cut out of. -/
-theorem xNarr_le_ncard_xSt (Γ : XSystem S α ι) (i : ι) : xNarr R Γ i ≤ (xSt Γ i).ncard :=
-  Set.ncard_le_ncard (xNarrSet_subset_xSt Γ i) (xSt_finite Γ i)
+theorem xNarr_le_ncard_xSt (Γ : XSystem S α) : xNarr R Γ ≤ (xSt Γ).ncard :=
+  Set.ncard_le_ncard (xNarrSet_subset_xSt Γ) (xSt_finite Γ)
 
 /-- **What it takes to be narrowable**, in the shape the per-rule lemmas read. -/
-theorem mem_xNarrSet_iff {Γ : XSystem S α ι} {i : ι} {q : STerm S α} :
-    q ∈ xNarrSet R Γ i ↔ q ∈ xSt Γ i ∧ q ∉ xStNorm Γ i ∧ ¬ ClosedRed R q := Iff.rfl
+theorem mem_xNarrSet_iff {Γ : XSystem S α} {q : STerm S α} :
+    q ∈ xNarrSet R Γ ↔ q ∈ xSt Γ ∧ q ∉ xStNorm Γ ∧ ¬ ClosedRed R q := Iff.rfl
 
 /-- **A term asked to be normal is not narrowable**, which is the point of taking `st(𝒩)` away:
 `Narrowing` fires at a redex, and a normality condition says there is none below its term. -/
-theorem not_mem_xNarrSet_of_mem_xStNorm {Γ : XSystem S α ι} {i : ι} {q : STerm S α}
-    (hq : q ∈ xStNorm Γ i) : q ∉ xNarrSet R Γ i := fun h => h.2.1 hq
+theorem not_mem_xNarrSet_of_mem_xStNorm {Γ : XSystem S α} {q : STerm S α}
+    (hq : q ∈ xStNorm Γ) : q ∉ xNarrSet R Γ := fun h => h.2.1 hq
 
 /-- **And neither is a closed reduced one.** -/
-theorem not_mem_xNarrSet_of_closedRed {Γ : XSystem S α ι} {i : ι} {q : STerm S α}
-    (hq : ClosedRed R q) : q ∉ xNarrSet R Γ i := fun h => h.2.2 hq
+theorem not_mem_xNarrSet_of_closedRed {Γ : XSystem S α} {q : STerm S α}
+    (hq : ClosedRed R q) : q ∉ xNarrSet R Γ := fun h => h.2.2 hq
 
 /-- **The measure's first component drops with the terms it is read over**, which is the form every
 per-rule lemma of §4.5 wants: a step that can only lose first-order subterms, keeps the normality
 conditions and keeps `R`, cannot raise `narr`. -/
-theorem xNarr_le_of_subset {Γ Δ : XSystem S α ι} {i : ι} (hst : xSt Δ i ⊆ xSt Γ i)
-    (hnorm : xStNorm Γ i ⊆ xStNorm Δ i) : xNarr R Δ i ≤ xNarr R Γ i :=
+theorem xNarr_le_of_subset {Γ Δ : XSystem S α} (hst : xSt Δ ⊆ xSt Γ)
+    (hnorm : xStNorm Γ ⊆ xStNorm Δ) : xNarr R Δ ≤ xNarr R Γ :=
   Set.ncard_le_ncard (fun _ hq => ⟨hst hq.1, fun hc => hq.2.1 (hnorm hc), hq.2.2⟩)
-    (xNarrSet_finite Γ i)
+    (xNarrSet_finite Γ)
 
 end Narr
 
@@ -173,13 +166,11 @@ section Strict
 
 /-- **The strict subterms of a finite set of values are finitely many**, which is what makes the
 secrets a finite set and so `ℓ(Σ)` a finite sum. -/
-theorem termSubsStrict_finite [Finite ι] {T : Set (XVal S α ι)} (hT : T.Finite) :
+theorem termSubsStrict_finite {T : Set (XVal S α)} (hT : T.Finite) :
     (termSubsStrict T).Finite := by
-  refine Set.Finite.subset
-    (hT.biUnion fun t _ => Set.finite_iUnion fun i => Term.subterms_finite (t.2 i)) ?_
-  rintro q ⟨t, ht, i, hsub⟩
-  exact Set.mem_biUnion ht
-    (Set.mem_iUnion.mpr ⟨i, mem_subterms_of_subOrSelf (SubOrSelf.proper hsub)⟩)
+  refine Set.Finite.subset (hT.biUnion fun t _ => Term.subterms_finite t.2) ?_
+  rintro q ⟨t, ht, hsub⟩
+  exact Set.mem_biUnion ht (mem_subterms_of_subOrSelf (SubOrSelf.proper hsub))
 
 end Strict
 
@@ -199,30 +190,30 @@ theorem ClosedRed.subterm {q w : STerm S α} (hq : ClosedRed R q) (hw : w ∈ q.
 
 /-- The values of `Φ^𝒩` — the right-hand sides of the environment rules the invariant of §4.3
 controls. -/
-def xPhiNormVals (R : Rules S α) (Γ : XSystem S α ι) : Set (XVal S α ι) :=
+def xPhiNormVals (R : Rules S α) (Γ : XSystem S α) : Set (XVal S α) :=
   {p | ∃ M : Term S α p.1, XRule Γ M p.2 ∧ XNormBased R Γ p.2}
 
-theorem xPhiNormVals_subset (Γ : XSystem S α ι) :
-    xPhiNormVals R Γ ⊆ {p : XVal S α ι | p ∈ Γ.flatMap XItem.measVals} := by
+theorem xPhiNormVals_subset (Γ : XSystem S α) :
+    xPhiNormVals R Γ ⊆ {p : XVal S α | p ∈ Γ.flatMap XItem.measVals} := by
   rintro ⟨τ, t⟩ ⟨M, hrule, -⟩
   exact List.mem_flatMap.mpr ⟨XItem.know M t, hrule, by simp [XItem.measVals]⟩
 
-theorem xPhiNormVals_finite (Γ : XSystem S α ι) : (xPhiNormVals R Γ).Finite :=
+theorem xPhiNormVals_finite (Γ : XSystem S α) : (xPhiNormVals R Γ).Finite :=
   (List.finite_toSet _).subset (xPhiNormVals_subset Γ)
 
 /-- **And the values of all of them**, the filter dropped: this is the set the secrets are strict
 subterms of (`xSecrSet_subset`), and it is finite for the same reason. -/
-def xPhiVals (Γ : XSystem S α ι) : Set (XVal S α ι) :=
+def xPhiVals (Γ : XSystem S α) : Set (XVal S α) :=
   {p | ∃ M : Term S α p.1, XRule Γ M p.2}
 
 omit [DecidableEq (Sigma α)] in
-theorem xPhiVals_subset (Γ : XSystem S α ι) :
-    xPhiVals Γ ⊆ {p : XVal S α ι | p ∈ Γ.flatMap XItem.measVals} := by
+theorem xPhiVals_subset (Γ : XSystem S α) :
+    xPhiVals Γ ⊆ {p : XVal S α | p ∈ Γ.flatMap XItem.measVals} := by
   rintro ⟨τ, t⟩ ⟨M, hrule⟩
   exact List.mem_flatMap.mpr ⟨XItem.know M t, hrule, by simp [XItem.measVals]⟩
 
 omit [DecidableEq (Sigma α)] in
-theorem xPhiVals_finite (Γ : XSystem S α ι) : (xPhiVals (ι := ι) Γ).Finite :=
+theorem xPhiVals_finite (Γ : XSystem S α) : (xPhiVals Γ).Finite :=
   (List.finite_toSet _).subset (xPhiVals_subset Γ)
 
 end Secrets
@@ -234,40 +225,36 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 /-- **`t` is visible at level `k`** (procedure.tex:6109–6115): some recipe `N` derives it from
 `Φ^𝒩, 𝒞` with `maxar(N) < k` and `maxpar(N) ≤ k`. The thesis is explicit that the notion is read
 in the **empty** equational theory and over the narrowed environment rules only, which is what
-`XDed` over `xFactsNorm` is.
-
-The term is read as the value that is *constant* at it. With `ι` a subsingleton — which is what
-§4.4 and §4.5 both work under — a value is a term and this is the thesis' statement verbatim; read
-at several indices it asks for the derivation at every one of them. -/
-def XVisibleAt (R : Rules S α) (Γ : XSystem S α ι) (q : STerm S α) (k : ℕ) : Prop :=
-  ∃ N : Term S α q.1, XDed (xFactsNorm R Γ) N (fun _ => q.2) ∧
+`XDed` over `xFactsNorm` is. -/
+def XVisibleAt (R : Rules S α) (Γ : XSystem S α) (q : STerm S α) (k : ℕ) : Prop :=
+  ∃ N : Term S α q.1, XDed (xFactsNorm R Γ) N q.2 ∧
     maxar Γ N < k ∧ maxpar Γ N ≤ k
 
 /-- **The level of a term**, `ℓ(Σ,t)`: the least `k` it is visible at, and `k₀ + 1` when it is
 visible at none — `k₀` being the number of parameters the frame publishes (`nPars`). The union with
 `{k₀+1}` is what makes the set non-empty, so `sInf` is a genuine minimum. -/
-noncomputable def xLevel (R : Rules S α) (Γ : XSystem S α ι) (q : STerm S α) : ℕ :=
+noncomputable def xLevel (R : Rules S α) (Γ : XSystem S α) (q : STerm S α) : ℕ :=
   sInf ({k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1})
 
 /-- **The level is at most `k₀ + 1`**, which is the thesis' remark that `ℓ(Σ,t) = k₀ + 1` exactly
 when `t` is visible at no level. -/
-theorem xLevel_le (Γ : XSystem S α ι) (q : STerm S α) : xLevel R Γ q ≤ nPars Γ + 1 :=
+theorem xLevel_le (Γ : XSystem S α) (q : STerm S α) : xLevel R Γ q ≤ nPars Γ + 1 :=
   Nat.sInf_le (Or.inr rfl)
 
 /-- **A level it is visible at bounds the level**, which is how the per-rule lemmas lower this
 component: exhibit the recipe the step has just made available. -/
-theorem xLevel_le_of_visibleAt {Γ : XSystem S α ι} {q : STerm S α} {k : ℕ}
+theorem xLevel_le_of_visibleAt {Γ : XSystem S α} {q : STerm S α} {k : ℕ}
     (h : XVisibleAt R Γ q k) : xLevel R Γ q ≤ k :=
   Nat.sInf_le (Or.inl h)
 
 /-- **Nothing is visible at level `0`**: `maxar N < 0` has no solution. -/
-theorem not_xVisibleAt_zero (Γ : XSystem S α ι) (q : STerm S α) : ¬ XVisibleAt R Γ q 0 :=
+theorem not_xVisibleAt_zero (Γ : XSystem S α) (q : STerm S α) : ¬ XVisibleAt R Γ q 0 :=
   fun ⟨_, _, hlt, _⟩ => Nat.not_lt_zero _ hlt
 
 /-- **So every level is positive**, which is what makes the third component *count* its secrets: a
 secret lost between two systems is a positive term lost from the sum (`xLevel_eq_of_xLevelSum_eq`,
 `Procedure/TermStep.lean`). -/
-theorem xLevel_pos (Γ : XSystem S α ι) (q : STerm S α) : 0 < xLevel R Γ q := by
+theorem xLevel_pos (Γ : XSystem S α) (q : STerm S α) : 0 < xLevel R Γ q := by
   have hne : ({k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1}).Nonempty := ⟨_, Or.inr rfl⟩
   have hmem : xLevel R Γ q ∈ {k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1} := Nat.sInf_mem hne
   rcases hmem with h | h
@@ -291,27 +278,27 @@ composante qui absorbe ce cas". That growth is harmless for §4.5's lexicographi
 §4.6's count, which needs the secrets a **single phase** can add to be bounded by `ℛ` alone — so the
 filter goes, and a rule whose value is narrowable counts its strict subterms as candidates from the
 start. Nothing else moves: the attacker's deductions in clause (iii) are still read over `Φ^𝒩`. -/
-def xSecrSet (R : Rules S α) (Γ : XSystem S α ι) : Set (STerm S α) :=
-  {q | ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀),
+def xSecrSet (R : Rules S α) (Γ : XSystem S α) : Set (STerm S α) :=
+  {q | ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Term S α τ₀),
       XRule Γ M₀ t₀ ∧
-      (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
-      (∀ (υ : S.Srt) (X : α υ) (s : Val S α ι υ), XItem.ded X s ∈ Γ →
-        XPrec Γ (Term.var X : Term S α υ) M₀ → ∀ i : ι, ¬ IsProperSubterm q.2 (s i)) ∧
-      ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R Γ) N (fun _ => q.2)}
+      IsProperSubterm q.2 t₀ ∧
+      (∀ (υ : S.Srt) (X : α υ) (s : Term S α υ), XItem.ded X s ∈ Γ →
+        XPrec Γ (Term.var X : Term S α υ) M₀ → ¬ IsProperSubterm q.2 s) ∧
+      ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R Γ) N q.2}
 
 /-- **A secret is a strict subterm of a rule's value**, which is where its finiteness comes from. -/
-theorem xSecrSet_subset (Γ : XSystem S α ι) :
+theorem xSecrSet_subset (Γ : XSystem S α) :
     xSecrSet R Γ ⊆ termSubsStrict (xPhiVals Γ) := by
-  rintro q ⟨τ₀, M₀, t₀, hrule, ⟨i, hsub⟩, -, -⟩
-  exact ⟨⟨τ₀, t₀⟩, ⟨M₀, hrule⟩, i, hsub⟩
+  rintro q ⟨τ₀, M₀, t₀, hrule, hsub, -, -⟩
+  exact ⟨⟨τ₀, t₀⟩, ⟨M₀, hrule⟩, hsub⟩
 
-theorem xSecrSet_finite [Finite ι] (Γ : XSystem S α ι) : (xSecrSet R Γ).Finite :=
+theorem xSecrSet_finite (Γ : XSystem S α) : (xSecrSet R Γ).Finite :=
   (termSubsStrict_finite (xPhiVals_finite Γ)).subset (xSecrSet_subset Γ)
 
 /-- **The global level** `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, the measure's third component. It is the
 one component that measures *progress in learning*: each rule the procedure derives makes some
 secret visible at a lower level, and a secret visible nowhere contributes `k₀ + 1`. -/
-noncomputable def xLevelSum (R : Rules S α) (Γ : XSystem S α ι) : ℕ :=
+noncomputable def xLevelSum (R : Rules S α) (Γ : XSystem S α) : ℕ :=
   ∑ᶠ q ∈ xSecrSet R Γ, xLevel R Γ q
 
 end Level
@@ -387,35 +374,31 @@ has not yet ruled out, and `nmatch(Σ)` counts them.
 The non-instance condition is read at `STerm` equality rather than at the sort of `l'`, so a pair
 whose two sorts differ satisfies it for nothing — which is right, no substitution turning a term of
 one sort into a term of another. -/
-def xNmatchSet (R : Rules S α) (Γ : XSystem S α ι) (i : ι) : Set (STerm S α × STerm S α) :=
-  {q | (∃ (M : Term S α q.1.1) (t : Val S α ι q.1.1),
-          XRule Γ M t ∧ XNormBased R Γ t ∧ t i = q.1.2) ∧
+def xNmatchSet (R : Rules S α) (Γ : XSystem S α) : Set (STerm S α × STerm S α) :=
+  {q | (∃ M : Term S α q.1.1, XRule Γ M q.1.2 ∧ XNormBased R Γ q.1.2) ∧
        (∃ p ∈ R, IsProperSubterm q.2.2 p.lhs) ∧
        ∀ μ : Subst S α α, (⟨q.2.1, q.2.2.subst μ⟩ : STerm S α) ≠ q.1}
 
 /-- **And their number**, the measure's fourth component. -/
-noncomputable def xNmatch (R : Rules S α) (Γ : XSystem S α ι) (i : ι) : ℕ :=
-  (xNmatchSet R Γ i).ncard
+noncomputable def xNmatch (R : Rules S α) (Γ : XSystem S α) : ℕ :=
+  (xNmatchSet R Γ).ncard
 
 /-- **A pair of `Nmatch(Σ)` is a term of `Φ; 𝒞` and a subterm of a rule**, which is where the
 thesis' bound `nmatch(Σ) ≤ |Σ|¹_st |R|_st` comes from. -/
-theorem xNmatchSet_subset (Γ : XSystem S α ι) (i : ι) :
-    xNmatchSet R Γ i ⊆ xSt Γ i ×ˢ xStRules R := by
-  rintro q ⟨⟨M, t, hrule, -, ht⟩, ⟨p, hp, hsub⟩, -⟩
-  refine ⟨?_, mem_xStRules_of_isProperSubterm_lhs hp hsub⟩
-  have h : (⟨q.1.1, t i⟩ : STerm S α) ∈ xSt Γ i :=
-    mem_xSt_of_mem_measVals (it := XItem.know M t) hrule (q := ⟨q.1.1, t⟩)
-      (by simp [XItem.measVals]) i
-  rwa [ht] at h
+theorem xNmatchSet_subset (Γ : XSystem S α) :
+    xNmatchSet R Γ ⊆ xSt Γ ×ˢ xStRules R := by
+  rintro q ⟨⟨M, hrule, -⟩, ⟨p, hp, hsub⟩, -⟩
+  exact ⟨mem_xSt_of_mem_measVals (it := XItem.know M q.1.2) hrule (q := q.1)
+    (by simp [XItem.measVals]), mem_xStRules_of_isProperSubterm_lhs hp hsub⟩
 
-theorem xNmatchSet_finite (hR : R.Finite) (Γ : XSystem S α ι) (i : ι) :
-    (xNmatchSet R Γ i).Finite :=
-  ((xSt_finite Γ i).prod (xStRules_finite hR)).subset (xNmatchSet_subset Γ i)
+theorem xNmatchSet_finite (hR : R.Finite) (Γ : XSystem S α) :
+    (xNmatchSet R Γ).Finite :=
+  ((xSt_finite Γ).prod (xStRules_finite hR)).subset (xNmatchSet_subset Γ)
 
 /-- **The fourth component can only drop with the pairs it is read over.** -/
-theorem xNmatch_le_of_subset (hR : R.Finite) {Γ Δ : XSystem S α ι} {i : ι}
-    (h : xNmatchSet R Δ i ⊆ xNmatchSet R Γ i) : xNmatch R Δ i ≤ xNmatch R Γ i :=
-  Set.ncard_le_ncard h (xNmatchSet_finite hR Γ i)
+theorem xNmatch_le_of_subset (hR : R.Finite) {Γ Δ : XSystem S α}
+    (h : xNmatchSet R Δ ⊆ xNmatchSet R Γ) : xNmatch R Δ ≤ xNmatch R Γ :=
+  Set.ncard_le_ncard h (xNmatchSet_finite hR Γ)
 
 end Nmatch
 
@@ -433,28 +416,27 @@ its subterms from.
 The thesis adds that for a **stratified** system `Nres(Σ) = var¹(𝒞)`, every variable of a rule of
 the frame being some constraint's; that is `XSysWF`'s own content here, and the reading is kept at
 `Φ; 𝒞` because it is the one the definition makes. -/
-def xNresSet (Γ : XSystem S α ι) : Set (Sigma α) :=
-  ⋃ q ∈ Γ.flatMap XItem.measVals, Val.vars q.2
+def xNresSet (Γ : XSystem S α) : Set (Sigma α) :=
+  ⋃ q ∈ Γ.flatMap XItem.measVals, ↑q.2.varFinset
 
 /-- **And their number**, the measure's fifth component. -/
-noncomputable def xNres (Γ : XSystem S α ι) : ℕ := (xNresSet Γ).ncard
+noncomputable def xNres (Γ : XSystem S α) : ℕ := (xNresSet Γ).ncard
 
 /-- **A variable of `Φ` or `𝒞` is a variable of the system's values**, which is the bridge to
 everything §4.3 proves about them. -/
-theorem xNresSet_subset_xValVars (Γ : XSystem S α ι) : xNresSet Γ ⊆ xValVars Γ := by
+theorem xNresSet_subset_xValVars (Γ : XSystem S α) : xNresSet Γ ⊆ xValVars Γ := by
   intro p hp
   obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
   obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
   exact Set.mem_biUnion hit (vars_subset_valVars_of_mem_measVals hqit hpq)
 
 /-- **And `Nres(Σ)` is finite**, so its cardinal says something. -/
-theorem xNresSet_finite [Finite ι] (Γ : XSystem S α ι) : (xNresSet Γ).Finite := by
-  refine Set.Finite.biUnion (List.finite_toSet _) fun q _ => ?_
-  exact Set.finite_iUnion fun i => (q.2 i).varFinset.finite_toSet
+theorem xNresSet_finite (Γ : XSystem S α) : (xNresSet Γ).Finite :=
+  Set.Finite.biUnion (List.finite_toSet _) fun q _ => q.2.varFinset.finite_toSet
 
 /-- **The first-order variables of the frame and the constraints can only shrink along a step that
 loses values**, which is the shape §4.5's per-rule lemmas read the fifth component in. -/
-theorem xNres_le_of_subset [Finite ι] {Γ Δ : XSystem S α ι} (h : xNresSet Δ ⊆ xNresSet Γ) :
+theorem xNres_le_of_subset {Γ Δ : XSystem S α} (h : xNresSet Δ ⊆ xNresSet Γ) :
     xNres Δ ≤ xNres Γ :=
   Set.ncard_le_ncard h (xNresSet_finite Γ)
 
@@ -500,8 +482,8 @@ section FactsFinite
 
 /-- **The facts of `Φ, 𝒞` are finitely many**, read off the list as every other reading of it is.
 `Procedure/Measure.lean` has this for `Φ` and for `Φ^S`; `Qadd`'s clauses read `Φ, 𝒞`. -/
-theorem xFactsC_finite (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (Γ : XSystem S α ι) : (xFactsC rc lv Γ).Finite :=
+theorem xFactsC_finite (rc : Subst S α α) (lv : Subst S α α)
+    (Γ : XSystem S α) : (xFactsC rc lv Γ).Finite :=
   finite_some_mem (Γ.map (XItem.factC rc lv))
 
 end FactsFinite
@@ -514,52 +496,52 @@ variable [Kinds S]
 is `(card(Φ) + card(𝒞) + 1)^{|t|}` for one value `t` (procedure.tex:6210–6215); read over a finite
 set of values it is what bounds the recipes `Qadd`'s clauses put at the holes of a decomposition —
 the value at a hole being a subterm of the value of a rule of `Φ`. -/
-theorem finite_recipes_of_vals [Subsingleton ι] (i₀ : ι) {F : Set (XFact S α ι)} (hF : F.Finite)
-    {V : Set ((υ : S.Srt) × Term S α υ)} (hV : V.Finite) :
-    {p : (υ : S.Srt) × Term S α υ | ∃ v : Val S α ι p.1,
-        XDed F p.2 v ∧ (⟨p.1, v i₀⟩ : (υ : S.Srt) × Term S α υ) ∈ V}.Finite := by
+theorem finite_recipes_of_vals {F : Set (XFact S α)} (hF : F.Finite)
+    {V : Set (STerm S α)} (hV : V.Finite) :
+    {p : STerm S α | ∃ v : Term S α p.1,
+        XDed F p.2 v ∧ (⟨p.1, v⟩ : STerm S α) ∈ V}.Finite := by
   refine Set.Finite.subset (Set.Finite.biUnion hV fun q _ =>
-    Set.Finite.image (fun p : Term S α q.1 × Val S α ι q.1 =>
-      (⟨q.1, p.1⟩ : (υ : S.Srt) × Term S α υ))
-      (finite_xDed_eq (lv := dsubstVars S α ι) hF i₀ q.2)) ?_
+    Set.Finite.image (fun p : Term S α q.1 × Term S α q.1 =>
+      (⟨q.1, p.1⟩ : STerm S α))
+      (finite_xDed_eq (lv := Term.idSubst) hF q.2)) ?_
   rintro p ⟨v, hded, hmem⟩
-  exact Set.mem_biUnion hmem ⟨(p.2, v), ⟨hded, by rw [Val.isubst_dsubstVars]⟩, rfl⟩
+  exact Set.mem_biUnion hmem ⟨(p.2, v), ⟨hded, Term.subst_id _⟩, rfl⟩
 
 /-- **Clause (a) of `Qadd(Σ)`** (procedure.tex:6163–6165), the equation a `Discard` step records:
 `M ⋈ N` where some rule `M ▷ t` of `Φ` has a value that `N` already derives from `Φ, 𝒞`. The clause
 binds no variable, which is why it is the one of the three that this encoding states as it stands —
 see the note at the head of this section on the other two. -/
-def xQaddDiscardSet (Γ : XSystem S α ι) : Set (XItem S α ι) :=
-  {e | ∃ (τ : S.Srt) (M N : Term S α τ) (t : Val S α ι τ),
+def xQaddDiscardSet (Γ : XSystem S α) : Set (XItem S α) :=
+  {e | ∃ (τ : S.Srt) (M N : Term S α τ) (t : Term S α τ),
     e = XItem.eqn [] M N ∧ XRule Γ M t ∧ XDed (xFactsSyn Γ) N t}
 
 /-- **And they are finitely many.** The rule `M ▷ t` is one of the system's own facts, and for a
 given value the recipes deriving it are finitely many — the thesis' own two counting arguments,
 which `Procedure/Measure.lean` already has as `facts_pairs_finite` and `finite_xDed_eq`. -/
-theorem xQaddDiscardSet_finite [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α ι) :
+theorem xQaddDiscardSet_finite (Γ : XSystem S α) :
     (xQaddDiscardSet Γ).Finite := by
   classical
   refine Set.Finite.subset (Set.Finite.biUnion
-    (xFacts_finite Term.idSubst (dsubstVars S α ι) Γ) fun F _ =>
-      Set.Finite.image (fun p : Term S α F.1 × Val S α ι F.1 => XItem.eqn [] F.2.1 p.1)
-        (finite_xDed_eq (lv := dsubstVars S α ι) (xFactsC_finite Term.idSubst
-          (dsubstVars S α ι) Γ) i₀ (Val.isubst (dsubstVars S α ι) F.2.2 i₀))) ?_
+    (xFacts_finite Term.idSubst Term.idSubst Γ) fun F _ =>
+      Set.Finite.image (fun p : Term S α F.1 × Term S α F.1 => XItem.eqn [] F.2.1 p.1)
+        (finite_xDed_eq (lv := Term.idSubst) (xFactsC_finite Term.idSubst
+          Term.idSubst Γ) F.2.2)) ?_
   rintro e ⟨τ, M, N, t, rfl, hrule, hded⟩
-  refine Set.mem_biUnion (x := (⟨τ, M, t⟩ : XFact S α ι)) ?_ ⟨(N, t), ⟨hded, rfl⟩, rfl⟩
+  refine Set.mem_biUnion (x := (⟨τ, M, t⟩ : XFact S α)) ?_ ⟨(N, t), ⟨hded, Term.subst_id _⟩, rfl⟩
   refine List.mem_map.mpr ⟨XItem.know M t, hrule, ?_⟩
-  simp [XItem.fact, Term.subst_id, Val.isubst_dsubstVars]
+  simp [XItem.fact, Term.subst_id]
 
 end Qadd
 
 section QaddCtx
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **The constraints the binders contribute**, `{Zₖ ▷? zₖ}`: clause (b) looks for a recipe of
 `rμ` over `Φ, 𝒞` *and* these. -/
 def xZFacts {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
-    (Z : (q : Sigma (Hole S α)) → α q.1) : Set (XFact S α ι) :=
-  {F | ∃ q ∈ d.zs, F = ⟨q.1, Term.var (Z q), fun _ => q.2⟩}
+    (Z : (q : Sigma (Hole S α)) → α q.1) : Set (XFact S α) :=
+  {F | ∃ q ∈ d.zs, F = ⟨q.1, Term.var (Z q), q.2⟩}
 
 /-- **What clauses (b) and (c) share** (procedure.tex:6167–6181 and 6183–6198): a proper
 decomposition `l = D[l̄, ȳ, z̄]` of a rule's left-hand side, a substitution `μ` moving only
@@ -576,7 +558,7 @@ infinite here and `qadd(Σ)` is not a number at all. And the thesis' "`Z̄` d'ar
 arity being positional here and the `Z̄` sitting in no system — it is a condition that only
 *shrinks* the set, so it is one to re-check when `lem:term_princ` is proved rather than a difference
 that could make the component too small. -/
-def XQaddCtxOk (Γ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+def XQaddCtxOk (Γ : XSystem S α) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (μ : Subst S α α) (Z : (q : Sigma (Hole S α)) → α q.1)
     (rcp : Subst S (Hole S α) α) : Prop :=
   d.Proper ∧
@@ -585,16 +567,16 @@ def XQaddCtxOk (Γ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d :
     μ p.1 p.2 = Term.var p.2) ∧
   (∀ q ∈ d.ls ++ d.ys, ∀ p ∈ (q.2.subst μ).varFinset, p ∈ xValVarsFinset Γ) ∧
   (∀ q ∈ d.zs, ∀ q' ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) = ⟨q'.1, Z q'⟩ → q = q') ∧
-  (∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (fun _ => q.2.subst μ)) ∧
-  (∀ q ∈ d.ys, XDed (xFactsSyn Γ) (rcp q.1 q.2) (fun _ => q.2.subst μ)) ∧
+  (∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (q.2.subst μ)) ∧
+  (∀ q ∈ d.ys, XDed (xFactsSyn Γ) (rcp q.1 q.2) (q.2.subst μ)) ∧
   (∀ q ∈ d.zs, rcp q.1 q.2 = Term.var (Z q))
 
 /-- **The premise of the two `Context` clauses is monotone in the system**: it reads the system
 only through the variables it mentions, the rules it has and the facts it offers. -/
-theorem XQaddCtxOk.mono {Γ Δ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+theorem XQaddCtxOk.mono {Γ Δ : XSystem S α} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
     {μ : Subst S α α} {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     (hvar : xValVarsFinset Δ ⊆ xValVarsFinset Γ)
-    (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t → XRule Γ M t)
+    (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Term S α τ), XRule Δ M t → XRule Γ M t)
     (hfacts : xFactsSyn Δ ⊆ xFactsSyn Γ) (h : XQaddCtxOk Δ d μ Z rcp) :
     XQaddCtxOk Γ d μ Z rcp :=
   ⟨h.1, h.2.1, fun q hq p hp => hvar (h.2.2.1 q hq p hp), h.2.2.2.1,
@@ -604,12 +586,12 @@ theorem XQaddCtxOk.mono {Γ Δ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α
 
 /-- **Clause (b)**, `Context-2`'s equation: `∀Z̄. M ⋈ N` where `N` derives `rμ` from `Φ, 𝒞` together
 with the constraints the binders carry. -/
-def XQaddContext₂ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι)
-    (e : XItem S α ι) : Prop :=
+def XQaddContext₂ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α)
+    (e : XItem S α) : Prop :=
   ∃ (τ₀ : S.Srt) (l r : Term S α τ₀), (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧
     ∃ (d : Decomp l) (μ : Subst S α α) (rcp : Subst S (Hole S α) α) (N : Term S α τ₀),
       XQaddCtxOk Γ d μ Z rcp ∧
-      XDed (xFactsSyn Γ ∪ xZFacts d Z) N (fun _ => r.subst μ) ∧
+      XDed (xFactsSyn Γ ∪ xZFacts d Z) N (r.subst μ) ∧
       e = XItem.eqn (d.binders Z) (d.ctx.subst rcp) N
 
 /-- **The substitution clause (c) closes the binders with**: the fixed constant of its sort at each
@@ -626,7 +608,7 @@ noncomputable def cstOf {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
 /-- **Clause (c)**, `Context-1`'s equation: the same data, with `r` a strict subterm of the `lᵢ`,
 and the other side of the equation `M` with its binders closed off by the fixed constants. -/
 def XQaddContext₁ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) (e : XItem S α ι) : Prop :=
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α) (e : XItem S α) : Prop :=
   ∃ (τ₀ : S.Srt) (l r : Term S α τ₀), (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧
     ∃ (d : Decomp l) (μ : Subst S α α) (rcp : Subst S (Hole S α) α),
       XQaddCtxOk Γ d μ Z rcp ∧
@@ -641,17 +623,17 @@ end QaddCtx
 section Cands
 
 /-- The recipes the rules of `Φ` carry, which is what a clause puts at an `lᵢ`. -/
-def xRuleRecipes (Γ : XSystem S α ι) : Set ((υ : S.Srt) × Term S α υ) :=
-  {q | ∃ t : Val S α ι q.1, XRule Γ q.2 t}
+def xRuleRecipes (Γ : XSystem S α) : Set ((υ : S.Srt) × Term S α υ) :=
+  {q | ∃ t : Term S α q.1, XRule Γ q.2 t}
 
-theorem xRuleRecipes_finite (Γ : XSystem S α ι) : (xRuleRecipes Γ).Finite := by
-  refine Set.Finite.subset (Set.Finite.image (fun F : XFact S α ι =>
-    (⟨F.1, F.2.1⟩ : (υ : S.Srt) × Term S α υ))
-    (xFacts_finite Term.idSubst (dsubstVars S α ι) Γ)) ?_
+theorem xRuleRecipes_finite (Γ : XSystem S α) : (xRuleRecipes Γ).Finite := by
+  refine Set.Finite.subset (Set.Finite.image (fun F : XFact S α =>
+    (⟨F.1, F.2.1⟩ : STerm S α))
+    (xFacts_finite Term.idSubst Term.idSubst Γ)) ?_
   rintro q ⟨t, hrule⟩
   refine ⟨⟨q.1, q.2, t⟩, ?_, rfl⟩
   refine List.mem_map.mpr ⟨XItem.know q.2 t, hrule, ?_⟩
-  simp [XItem.fact, Term.subst_id, Val.isubst_dsubstVars]
+  simp [XItem.fact, Term.subst_id]
 
 end Cands
 
@@ -660,9 +642,9 @@ section CandsCtx
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 theorem xZFacts_finite {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
-    (Z : (q : Sigma (Hole S α)) → α q.1) : (xZFacts (ι := ι) d Z).Finite := by
+    (Z : (q : Sigma (Hole S α)) → α q.1) : (xZFacts d Z).Finite := by
   refine Set.Finite.subset (Set.Finite.image
-    (fun q : Sigma (Hole S α) => (⟨q.1, Term.var (Z q), fun _ => q.2⟩ : XFact S α ι))
+    (fun q : Sigma (Hole S α) => (⟨q.1, Term.var (Z q), q.2⟩ : XFact S α))
     d.zs.finite_toSet) ?_
   rintro F ⟨q, hq, rfl⟩
   exact ⟨q, hq, rfl⟩
@@ -670,49 +652,49 @@ theorem xZFacts_finite {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
 /-- **The terms `μ` can take at the variables of a rule**: a subterm of the value of a rule of `Φ`,
 at a variable of one of the `lᵢ`, or the variable itself, at one of the `z_k` — `μ` being the
 identity there. -/
-def xValCands (Γ : XSystem S α ι) (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
-    Set ((υ : S.Srt) × Term S α υ) :=
-  xSt Γ i₀ ∪ {q | ∃ z ∈ d.zs, q = ⟨z.1, z.2⟩}
+def xValCands (Γ : XSystem S α) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
+    Set (STerm S α) :=
+  xSt Γ ∪ {q | ∃ z ∈ d.zs, q = ⟨z.1, z.2⟩}
 
-theorem xValCands_finite (Γ : XSystem S α ι) (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
-    (d : Decomp l) : (xValCands Γ i₀ d).Finite :=
-  (xSt_finite Γ i₀).union (Set.Finite.subset
-    (Set.Finite.image (fun z : Sigma (Hole S α) => (⟨z.1, z.2⟩ : (υ : S.Srt) × Term S α υ))
+theorem xValCands_finite (Γ : XSystem S α) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) : (xValCands Γ d).Finite :=
+  (xSt_finite Γ).union (Set.Finite.subset
+    (Set.Finite.image (fun z : Sigma (Hole S α) => (⟨z.1, z.2⟩ : STerm S α))
       d.zs.finite_toSet) (by rintro q ⟨z, hz, rfl⟩; exact ⟨z, hz, rfl⟩))
 
 /-- **And the recipes it can put at the holes**: the recipe of a rule of `Φ` at an `lᵢ`, a recipe
 deriving a subterm of the value of one at a `yⱼ`, and the binder itself at a `z_k`. -/
-def xHoleCands (Γ : XSystem S α ι) (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
-    (Z : (q : Sigma (Hole S α)) → α q.1) : Set ((υ : S.Srt) × Term S α υ) :=
+def xHoleCands (Γ : XSystem S α) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Z : (q : Sigma (Hole S α)) → α q.1) : Set (STerm S α) :=
   xRuleRecipes Γ ∪
-    {q | ∃ v : Val S α ι q.1, XDed (xFactsSyn Γ) q.2 v ∧
-      (⟨q.1, v i₀⟩ : (υ : S.Srt) × Term S α υ) ∈ xSt Γ i₀} ∪
+    {q | ∃ v : Term S α q.1, XDed (xFactsSyn Γ) q.2 v ∧
+      (⟨q.1, v⟩ : STerm S α) ∈ xSt Γ} ∪
     {q | ∃ z ∈ d.zs, q = ⟨z.1, Term.var (Z z)⟩}
 
-theorem xHoleCands_finite [Subsingleton ι] (Γ : XSystem S α ι) (i₀ : ι) {τ₀ : S.Srt}
+theorem xHoleCands_finite (Γ : XSystem S α) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) (Z : (q : Sigma (Hole S α)) → α q.1) :
-    (xHoleCands Γ i₀ d Z).Finite :=
+    (xHoleCands Γ d Z).Finite :=
   ((xRuleRecipes_finite Γ).union
-    (finite_recipes_of_vals i₀ (xFactsC_finite Term.idSubst (dsubstVars S α ι) Γ)
-      (xSt_finite Γ i₀))).union
+    (finite_recipes_of_vals (xFactsC_finite Term.idSubst Term.idSubst Γ)
+      (xSt_finite Γ))).union
     (Set.Finite.subset (Set.Finite.image
-      (fun z : Sigma (Hole S α) => (⟨z.1, Term.var (Z z)⟩ : (υ : S.Srt) × Term S α υ))
+      (fun z : Sigma (Hole S α) => (⟨z.1, Term.var (Z z)⟩ : STerm S α))
       d.zs.finite_toSet) (by rintro q ⟨z, hz, rfl⟩; exact ⟨z, hz, rfl⟩))
 
 end CandsCtx
 
 section CandsOk
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **The recipe for `l` is the context filled from `xHoleCands`**, which `XQaddCtxOk` pins hole by
 hole: a rule's recipe at an `lᵢ`, a recipe of `μ y` at a `yⱼ` — and `μ y` is a subterm of the value
 the rule at the `lᵢ` it sits in carries — and the binder at a `z_k`. -/
-theorem mem_substsFrom_ctx_of_qaddCtxOk [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
+theorem mem_substsFrom_ctx_of_qaddCtxOk {Γ : XSystem S α}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {μ : Subst S α α}
     {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     (hok : XQaddCtxOk Γ d μ Z rcp) :
-    d.ctx.subst rcp ∈ substsFrom d.ctx (xHoleCands Γ i₀ d Z) := by
+    d.ctx.subst rcp ∈ substsFrom d.ctx (xHoleCands Γ d Z) := by
   obtain ⟨-, -, -, -, hls, hys, hzs⟩ := hok
   refine ⟨rcp, fun q hq => ?_, rfl⟩
   have hmem : q ∈ d.pars := d.mem_pars_of_holeIn hq
@@ -720,10 +702,10 @@ theorem mem_substsFrom_ctx_of_qaddCtxOk [Subsingleton ι] {Γ : XSystem S α ι}
   rcases hmem with (hq' | hq') | hq'
   · exact Or.inl (Or.inl ⟨_, hls q hq'⟩)
   · obtain ⟨p, hp, y, hy, hyp⟩ := d.ysVar q hq'
-    refine Or.inl (Or.inr ⟨fun _ => q.2.subst μ, hys q hq', ?_⟩)
-    have hval : (⟨p.1, p.2.subst μ⟩ : (υ : S.Srt) × Term S α υ) ∈ xSt Γ i₀ :=
-      mem_xSt_of_mem_measVals (it := XItem.know (rcp p.1 p.2) (fun _ => p.2.subst μ))
-        (hls p hp) (q := ⟨p.1, fun _ => p.2.subst μ⟩) (by simp [XItem.measVals]) i₀
+    refine Or.inl (Or.inr ⟨q.2.subst μ, hys q hq', ?_⟩)
+    have hval : (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xSt Γ :=
+      mem_xSt_of_mem_measVals (it := XItem.know (rcp p.1 p.2) (p.2.subst μ))
+        (hls p hp) (q := ⟨p.1, p.2.subst μ⟩) (by simp [XItem.measVals])
     refine mem_xSt_of_mem_subterms hval ?_
     rw [hy]
     exact mem_subterms_subst_of_mem_varFinset μ hyp
@@ -733,27 +715,27 @@ theorem mem_substsFrom_ctx_of_qaddCtxOk [Subsingleton ι] {Γ : XSystem S α ι}
 variable of `l` is a variable of one of the `lᵢ` or one of the `z_k`
 (`Decomp.varFinset_subset_lsVars_union_zsVars`), `μ` carries the first kind into a subterm of a
 value of `Φ`, and it is the identity on the second. -/
-theorem mem_substsFrom_rhs_of_qaddCtxOk {Γ : XSystem S α ι} (i₀ : ι)
+theorem mem_substsFrom_rhs_of_qaddCtxOk {Γ : XSystem S α}
     {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l} {μ : Subst S α α}
     {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     (hok : XQaddCtxOk Γ d μ Z rcp)
     (hrv : (↑r.varFinset : Set (Sigma α)) ⊆ (↑l.varFinset : Set (Sigma α))) :
-    r.subst μ ∈ substsFrom r (xValCands Γ i₀ d) := by
+    r.subst μ ∈ substsFrom r (xValCands Γ d) := by
   obtain ⟨-, hsupp, -, -, hls, -, -⟩ := hok
   refine ⟨μ, fun q hq => ?_, rfl⟩
   have hql : q ∈ d.lsVars ∪ d.zsVars :=
     d.varFinset_subset_lsVars_union_zsVars (hrv (mem_varFinset_of_holeIn hq))
   rcases hql with hql | hql
   · obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hql
-    have hval : (⟨p.1, p.2.subst μ⟩ : (υ : S.Srt) × Term S α υ) ∈ xSt Γ i₀ :=
-      mem_xSt_of_mem_measVals (it := XItem.know (rcp p.1 p.2) (fun _ => p.2.subst μ))
-        (hls p hp) (q := ⟨p.1, fun _ => p.2.subst μ⟩) (by simp [XItem.measVals]) i₀
+    have hval : (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xSt Γ :=
+      mem_xSt_of_mem_measVals (it := XItem.know (rcp p.1 p.2) (p.2.subst μ))
+        (hls p hp) (q := ⟨p.1, p.2.subst μ⟩) (by simp [XItem.measVals])
     exact Or.inl (mem_xSt_of_mem_subterms hval
       (mem_subterms_subst_of_mem_varFinset μ (Finset.mem_coe.mp hqp)))
   · obtain ⟨z, hz, hqz⟩ := Set.mem_iUnion₂.mp hql
     obtain ⟨y, hy⟩ := (d.zsVar z hz).1
     rw [hy, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff] at hqz
-    have hz2 : (⟨z.1, z.2⟩ : (υ : S.Srt) × Term S α υ) = ⟨q.1, Term.var q.2⟩ := by
+    have hz2 : (⟨z.1, z.2⟩ : STerm S α) = ⟨q.1, Term.var q.2⟩ := by
       rw [hqz, hy]
     refine Or.inr ⟨z, hz, ?_⟩
     rw [hsupp q (Or.inr ⟨z, hz, hz2⟩)]
@@ -763,94 +745,94 @@ end CandsOk
 
 section RecipeCount
 
-variable [Kinds S] [Subsingleton ι]
+variable [Kinds S]
 
 /-- **The recipe count at a fixed sort**, which is the form the `Context` clauses read it in. -/
-theorem finite_recipes_of_vals' (i₀ : ι) {F : Set (XFact S α ι)} (hF : F.Finite)
+theorem finite_recipes_of_vals' {F : Set (XFact S α)} (hF : F.Finite)
     {τ : S.Srt} {V : Set (Term S α τ)} (hV : V.Finite) :
-    {N : Term S α τ | ∃ v : Val S α ι τ, XDed F N v ∧ v i₀ ∈ V}.Finite := by
+    {N : Term S α τ | ∃ v : Term S α τ, XDed F N v ∧ v ∈ V}.Finite := by
   refine Set.Finite.subset (Set.Finite.biUnion hV fun u _ =>
-    Set.Finite.image (fun p : Term S α τ × Val S α ι τ => p.1)
-      (finite_xDed_eq (lv := dsubstVars S α ι) hF i₀ u)) ?_
+    Set.Finite.image (fun p : Term S α τ × Term S α τ => p.1)
+      (finite_xDed_eq (lv := Term.idSubst) hF u)) ?_
   rintro N ⟨v, hded, hmem⟩
-  exact Set.mem_biUnion hmem ⟨(N, v), ⟨hded, by rw [Val.isubst_dsubstVars]⟩, rfl⟩
+  exact Set.mem_biUnion hmem ⟨(N, v), ⟨hded, Term.subst_id _⟩, rfl⟩
 
 end RecipeCount
 
 section QaddFinite
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
   [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α}
 
 /-- **Clause (b) is finite.** Everything is now in place: finitely many rules, finitely many
 decompositions of each (`Decomp.finite`), the recipe for `l` filled from a finite set
 (`mem_substsFrom_ctx_of_qaddCtxOk`, `substsFrom_finite`), and finitely many recipes for `rμ` —
 itself one of finitely many terms, `var(r) ⊆ var(l)` coming from the subterm property. -/
-theorem xQaddContext₂_finite (i₀ : ι) (hR : R.Finite) (hsub : SubtermProperty R)
-    (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι) :
+theorem xQaddContext₂_finite (hR : R.Finite) (hsub : SubtermProperty R)
+    (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α) :
     {e | XQaddContext₂ R Z Γ e}.Finite := by
   refine Set.Finite.subset (Set.Finite.biUnion hR fun p _ =>
     Set.Finite.biUnion (Set.finite_univ (α := Decomp p.lhs)) fun d _ =>
       Set.Finite.image (fun MN : Term S α p.sort × Term S α p.sort =>
-        XItem.eqn (ι := ι) (d.binders Z) MN.1 MN.2)
-        (Set.Finite.prod (substsFrom_finite (xHoleCands_finite Γ i₀ d Z) d.ctx)
-          (finite_recipes_of_vals' i₀
-            ((xFactsC_finite Term.idSubst (dsubstVars S α ι) Γ).union (xZFacts_finite d Z))
-            (substsFrom_finite (xValCands_finite Γ i₀ d) p.rhs)))) ?_
+        XItem.eqn (d.binders Z) MN.1 MN.2)
+        (Set.Finite.prod (substsFrom_finite (xHoleCands_finite Γ d Z) d.ctx)
+          (finite_recipes_of_vals'
+            ((xFactsC_finite Term.idSubst Term.idSubst Γ).union (xZFacts_finite d Z))
+            (substsFrom_finite (xValCands_finite Γ d) p.rhs)))) ?_
   rintro e ⟨τ₀, l, r, hmem, d, μ, rcp, N, hok, hded, rfl⟩
   exact Set.mem_biUnion (x := (⟨τ₀, l, r⟩ : Rule S α)) hmem
     (Set.mem_biUnion (x := d) (Set.mem_univ d)
-      ⟨(d.ctx.subst rcp, N), ⟨mem_substsFrom_ctx_of_qaddCtxOk i₀ hok,
-        ⟨fun _ => r.subst μ, hded,
-          mem_substsFrom_rhs_of_qaddCtxOk i₀ hok (rhsVars_of_subtermProperty hsub _ hmem)⟩⟩, rfl⟩)
+      ⟨(d.ctx.subst rcp, N), ⟨mem_substsFrom_ctx_of_qaddCtxOk hok,
+        ⟨r.subst μ, hded,
+          mem_substsFrom_rhs_of_qaddCtxOk hok (rhsVars_of_subtermProperty hsub _ hmem)⟩⟩, rfl⟩)
 
 end QaddFinite
 
 section QaddFinite₁
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Subsingleton ι] {R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
 /-- **And clause (c) is too**, more easily: its other side is a *function* of the first, the
 binders being closed off by the fixed constants. -/
-theorem xQaddContext₁_finite (i₀ : ι) (hR : R.Finite)
-    (Z : (q : Sigma (Hole S α)) → α q.1) (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) :
+theorem xQaddContext₁_finite (hR : R.Finite)
+    (Z : (q : Sigma (Hole S α)) → α q.1) (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α) :
     {e | XQaddContext₁ R Z C Γ e}.Finite := by
   refine Set.Finite.subset (Set.Finite.biUnion hR fun p _ =>
     Set.Finite.biUnion (Set.finite_univ (α := Decomp p.lhs)) fun d _ =>
       Set.Finite.image (fun M : Term S α p.sort =>
-        XItem.eqn (ι := ι) (d.binders Z) M (M.subst (cstOf d Z C)))
-        (substsFrom_finite (xHoleCands_finite Γ i₀ d Z) d.ctx)) ?_
+        XItem.eqn (d.binders Z) M (M.subst (cstOf d Z C)))
+        (substsFrom_finite (xHoleCands_finite Γ d Z) d.ctx)) ?_
   rintro e ⟨τ₀, l, r, hmem, d, μ, rcp, hok, -, rfl⟩
   exact Set.mem_biUnion (x := (⟨τ₀, l, r⟩ : Rule S α)) hmem
     (Set.mem_biUnion (x := d) (Set.mem_univ d)
-      ⟨d.ctx.subst rcp, mem_substsFrom_ctx_of_qaddCtxOk i₀ hok, rfl⟩)
+      ⟨d.ctx.subst rcp, mem_substsFrom_ctx_of_qaddCtxOk hok, rfl⟩)
 
 end QaddFinite₁
 
 section QaddSet
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **`Qadd(Σ)`**, the equations directly addable to `Σ`: the three clauses, with the ones the
 system already carries taken away — the thesis' "elle n'appartient pas à `Ψ`". -/
 def xQaddSet (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) : Set (XItem S α ι) :=
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α) : Set (XItem S α) :=
   {e | e ∉ Γ ∧ (e ∈ xQaddDiscardSet Γ ∨ XQaddContext₂ R Z Γ e ∨ XQaddContext₁ R Z C Γ e)}
 
 /-- **And their number**, the measure's sixth component. -/
 noncomputable def xQadd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) : ℕ := (xQaddSet R Z C Γ).ncard
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α) : ℕ := (xQaddSet R Z C Γ).ncard
 
 /-- **`Qadd(Σ)` is monotone in the system**, up to the one thing that is not monotone: an equation
 *of* the system is not addable to it. A step that keeps the variables, the rules and the facts
 therefore cannot grow `Qadd` — and the equation it **adds** is the one that leaves the set, which
 is where the thesis' strict drop comes from. -/
-theorem xQaddSet_mono {Γ Δ : XSystem S α ι} {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+theorem xQaddSet_mono {Γ Δ : XSystem S α} {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
     {C : (τ : S.Srt) → Term S α τ} (hvar : xValVarsFinset Δ ⊆ xValVarsFinset Γ)
-    (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t → XRule Γ M t)
+    (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Term S α τ), XRule Δ M t → XRule Γ M t)
     (hfacts : xFactsSyn Δ ⊆ xFactsSyn Γ)
     (hmem : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),
-      XItem.eqn Zs A B ∉ Δ → XItem.eqn (ι := ι) Zs A B ∉ Γ) :
+      XItem.eqn Zs A B ∉ Δ → XItem.eqn Zs A B ∉ Γ) :
     xQaddSet R Z C Δ ⊆ xQaddSet R Z C Γ := by
   rintro e ⟨hne, h | h | h⟩
   · obtain ⟨τ, M, N, t, rfl, hr, hd⟩ := h
@@ -868,7 +850,7 @@ them is that a rule of `R` have finitely many **decompositions** — which the t
 passing, "le nombre de décompositions de règles dans `𝓡` est fini" (procedure.tex:1700–1704), and
 which is not yet proved here. -/
 theorem xQaddSet_subset (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) :
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α) :
     xQaddSet R Z C Γ ⊆ xQaddDiscardSet Γ ∪ {e | XQaddContext₂ R Z Γ e} ∪
       {e | XQaddContext₁ R Z C Γ e} := by
   rintro e ⟨-, h | h | h⟩
@@ -881,12 +863,12 @@ theorem xQaddSet_subset (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1
 arguments §4.4 already had, and the two `Context` ones by those together with the finiteness of the
 decompositions of a rule — asserted in passing by the thesis, and proved here
 (`Procedure/DecompFinite.lean`). -/
-theorem xQaddSet_finite [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {R : Rules S α}
+theorem xQaddSet_finite [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α}
     (hR : R.Finite) (hsub : SubtermProperty R) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) : (xQaddSet R Z C Γ).Finite :=
-  (((xQaddDiscardSet_finite i₀ Γ).union
-    (xQaddContext₂_finite i₀ hR hsub Z Γ)).union
-      (xQaddContext₁_finite i₀ hR Z C Γ)).subset (xQaddSet_subset R Z C Γ)
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α) : (xQaddSet R Z C Γ).Finite :=
+  (((xQaddDiscardSet_finite Γ).union
+    (xQaddContext₂_finite hR hsub Z Γ)).union
+      (xQaddContext₁_finite hR Z C Γ)).subset (xQaddSet_subset R Z C Γ)
 
 end QaddSet
 
@@ -894,21 +876,21 @@ end QaddSet
 
 section Sar
 
-variable [DecidableEq (Sigma α)] [Fintype ι]
+variable [DecidableEq (Sigma α)]
 
 /-- **What one item contributes to `var*(Σ)`**: all of its variables, except that a
 **first-order** record contributes none. The thesis' `var*(Σ) = var(Φ; Ψ; 𝒞; 𝒩; 𝒴σ)`
 (procedure.tex:6246) reads `σ` at the second-order variables only, and those are the `solSo`
 records. -/
-def XItem.varsStarFinset : XItem S α ι → Finset (Sigma α)
+def XItem.varsStarFinset : XItem S α → Finset (Sigma α)
   | .solFo _ _ => ∅
   | it => it.varsFinset
 
 /-- **`var*(Σ)`**, the variables the measure's last component sums over. -/
-def xVarStarFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
+def xVarStarFinset (Γ : XSystem S α) : Finset (Sigma α) :=
   Γ.foldr (fun it acc => XItem.varsStarFinset it ∪ acc) ∅
 
-theorem mem_xVarStarFinset {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) {p : Sigma α}
+theorem mem_xVarStarFinset {Γ : XSystem S α} {it : XItem S α} (hit : it ∈ Γ) {p : Sigma α}
     (hp : p ∈ XItem.varsStarFinset it) : p ∈ xVarStarFinset Γ := by
   induction Γ with
   | nil => exact absurd hit (by simp)
@@ -920,7 +902,7 @@ theorem mem_xVarStarFinset {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it
 
 /-- **And it is no more than the variables the system mentions**, an item's star-contribution being
 its own variables or nothing. -/
-theorem xVarStarFinset_subset (Γ : XSystem S α ι) : xVarStarFinset Γ ⊆ xVarFinset Γ := by
+theorem xVarStarFinset_subset (Γ : XSystem S α) : xVarStarFinset Γ ⊆ xVarFinset Γ := by
   intro p hp
   induction Γ with
   | nil => exact absurd hp (by simp [xVarStarFinset])
@@ -938,10 +920,10 @@ theorem xVarStarFinset_subset (Γ : XSystem S α ι) : xVarStarFinset Γ ⊆ xVa
 component. The thesis sums over the *second-order* variables of `var*(Σ)`, and summing over all of
 them comes to the same thing here: `ar(X)` is `dedLevel`, which is `0` at a variable no constraint
 introduces (`Procedure/Arity.lean`), so the first-order ones contribute nothing on their own. -/
-def xSar (Γ : XSystem S α ι) : ℕ := ∑ p ∈ xVarStarFinset Γ, dedLevel Γ p
+def xSar (Γ : XSystem S α) : ℕ := ∑ p ∈ xVarStarFinset Γ, dedLevel Γ p
 
 /-- **A constraint's variable is one of `var*(Σ)`.** -/
-theorem mem_xVarStarFinset_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xDed Γ) :
+theorem mem_xVarStarFinset_of_mem_xDed {Γ : XSystem S α} {p : Sigma α} (hp : p ∈ xDed Γ) :
     p ∈ xVarStarFinset Γ := by
   obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
   cases it with
@@ -955,10 +937,10 @@ theorem mem_xVarStarFinset_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp
 arity `0`, so it contributes nothing to the sum, whatever `var*(Σ)` does with it. Hence a step that
 moves no arity leaves `sar` where it was — which is the thesis' `sar(Σ) = sar(Σ')` for the rules
 that neither publish nor resolve. -/
-theorem xSar_congr_of_dedLevel {Γ Δ : XSystem S α ι}
+theorem xSar_congr_of_dedLevel {Γ Δ : XSystem S α}
     (hdedl : ∀ p : Sigma α, dedLevel Δ p = dedLevel Γ p) : xSar Δ = xSar Γ := by
   classical
-  have hz : ∀ (Θ : XSystem S α ι) (p : Sigma α), dedLevel Θ p ≠ 0 → p ∈ xVarStarFinset Θ :=
+  have hz : ∀ (Θ : XSystem S α) (p : Sigma α), dedLevel Θ p ≠ 0 → p ∈ xVarStarFinset Θ :=
     fun Θ p h => mem_xVarStarFinset_of_mem_xDed (by
       by_contra hc
       exact h (dedLevel_eq_zero_of_not_mem hc))
@@ -978,7 +960,7 @@ theorem xSar_congr_of_dedLevel {Γ Δ : XSystem S α ι}
 /-- **The last component drops with the variables it is read over**, at a step that leaves the
 arities alone — which is what a record of the solution does, every rule that creates one being a
 rule that resolves a variable. -/
-theorem xSar_le_of_subset {Γ Δ : XSystem S α ι} (hvars : xVarStarFinset Δ ⊆ xVarStarFinset Γ)
+theorem xSar_le_of_subset {Γ Δ : XSystem S α} (hvars : xVarStarFinset Δ ⊆ xVarStarFinset Γ)
     (hlev : ∀ p ∈ xVarStarFinset Δ, dedLevel Δ p ≤ dedLevel Γ p) : xSar Δ ≤ xSar Γ :=
   le_trans (Finset.sum_le_sum hlev) (Finset.sum_le_sum_of_subset hvars)
 
@@ -986,7 +968,7 @@ theorem xSar_le_of_subset {Γ Δ : XSystem S α ι} (hvars : xVarStarFinset Δ �
 `var*(Σ)` *onto* `var*(Σ')`, and lowers no arity, then `sar` does not rise — and if it lowers one,
 `sar` strictly drops. This is the shape `lem:term_princ`'s endgame reads the renaming dichotomy in:
 `ρ|var*(Σ)` either keeps every arity, and is an invertible well-formed renaming, or lowers one. -/
-theorem xSar_le_of_ren {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+theorem xSar_le_of_ren {Γ Δ : XSystem S α} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
     (himg : xVarStarFinset Δ = (xVarStarFinset Γ).image f)
     (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) ≤ dedLevel Γ p) :
@@ -994,7 +976,7 @@ theorem xSar_le_of_ren {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
   rw [xSar, xSar, himg, Finset.sum_image hinj]
   exact Finset.sum_le_sum hle
 
-theorem xSar_lt_of_ren {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+theorem xSar_lt_of_ren {Γ Δ : XSystem S α} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
     (himg : xVarStarFinset Δ = (xVarStarFinset Γ).image f)
     (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) ≤ dedLevel Γ p)
@@ -1010,7 +992,7 @@ contradicted — **or lowers one, and then `sar` strictly drops**. The thesis st
 renommage `ρ|var*(Σ)` est bien formé inversible … ; sinon, il existe `Y ∈ var*(Σ)` tel que `ar(Yρ) <
 ar(Y)`" (procedure.tex:7290–7297); here it is a consequence of `ar(Yρ) ≤ ar(Y)`, which
 `lem:preres_nounif` now carries. -/
-theorem arity_eq_or_xSar_lt {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+theorem arity_eq_or_xSar_lt {Γ Δ : XSystem S α} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
     (himg : xVarStarFinset Δ = (xVarStarFinset Γ).image f)
     (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) = dedLevel Γ p ∨
@@ -1037,7 +1019,7 @@ a run that resolves a second-order variable the thesis would not read leaves tha
 is no longer a constraint has `ar = 0`, and a sum does not see its zero terms. Note what is *not*
 asked for either: the image need not be contained in `var*(Σ')`, because a variable the renaming
 carries nowhere only makes the target's sum smaller. -/
-theorem xSar_le_of_ren_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+theorem xSar_le_of_ren_of_zero {Γ Δ : XSystem S α} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
     (hzero : ∀ q ∈ xVarStarFinset Δ, q ∉ (xVarStarFinset Γ).image f → dedLevel Δ q = 0)
     (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) ≤ dedLevel Γ p) :
@@ -1052,7 +1034,7 @@ theorem xSar_le_of_ren_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma
 
 /-- **And it drops strictly as soon as one arity does**, the variables outside the image again
 contributing nothing. -/
-theorem xSar_lt_of_ren_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+theorem xSar_lt_of_ren_of_zero {Γ Δ : XSystem S α} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
     (hzero : ∀ q ∈ xVarStarFinset Δ, q ∉ (xVarStarFinset Γ).image f → dedLevel Δ q = 0)
     (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) ≤ dedLevel Γ p)
@@ -1070,7 +1052,7 @@ theorem xSar_lt_of_ren_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma
 actually supply: either the renaming keeps every arity of `var*(Σ)` — and is then invertible and
 well formed, so the derivation's stopping condition is contradicted — or one arity drops and `sar`
 drops with it, whatever `var*(Σ')` holds beyond the image. -/
-theorem arity_eq_or_xSar_lt_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+theorem arity_eq_or_xSar_lt_of_zero {Γ Δ : XSystem S α} {f : Sigma α → Sigma α}
     (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
     (hzero : ∀ q ∈ xVarStarFinset Δ, q ∉ (xVarStarFinset Γ).image f → dedLevel Δ q = 0)
     (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) = dedLevel Γ p ∨
@@ -1107,72 +1089,69 @@ abbrev MeasT : Type := ℕ ×ₗ ℕ ×ₗ ℕ ×ₗ ℕ ×ₗ ℕ ×ₗ ℕ ×�
 theorem wellFounded_measT : WellFounded (fun m m' : MeasT => m < m') :=
   inferInstance
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **§4.5's termination measure** (procedure.tex:6252–6267):
 `𝔪_t(Σ) = (narr(Σ), c(Σ), ℓ(Σ), nmatch(Σ), nres(Σ), qadd(Σ), sar(Σ))`.
 
-Two of the seven are read at an index, as everything in this development is: the narrowable terms
-and the matches a `Context` rule has still to try. The binders of `Qadd`'s equations are named by
-the family `Z`, fixed once — this encoding's stand-in for the thesis' finite set `𝒴` of second-order
-variables — and `C` is the family of closed public constants its `Context-1` clause closes them off
-with, fixed the same way. -/
+The binders of `Qadd`'s equations are named by the family `Z`, fixed once — this encoding's
+stand-in for the thesis' finite set `𝒴` of second-order variables — and `C` is the family of closed
+public constants its `Context-1` clause closes them off with, fixed the same way. -/
 noncomputable def measT (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) (i : ι) : MeasT :=
-  (xNarr R Γ i, cCount Γ, xLevelSum R Γ, xNmatch R Γ i, xNres Γ, xQadd R Z C Γ, xSar Γ)
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α) : MeasT :=
+  (xNarr R Γ, cCount Γ, xLevelSum R Γ, xNmatch R Γ, xNres Γ, xQadd R Z C Γ, xSar Γ)
 
 /-- **A drop in the first component is a drop in the measure** — the case most of §4.5's per-rule
 lemmas are in, `Narrowing` and the `Context` rules consuming a narrowable term. The deeper
 components are reached through `Prod.Lex.right`, as the thesis reaches them: equality on the
 earlier ones and a strict drop on the next. -/
 theorem measT_lt_of_narr {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (h : xNarr R Δ i < xNarr R Γ i) : measT R Z C Δ i < measT R Z C Γ i :=
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (h : xNarr R Δ < xNarr R Γ) : measT R Z C Δ < measT R Z C Γ :=
   Prod.Lex.left _ _ h
-
 
 /-- **A drop at the second component**, the first unmoved. -/
 theorem measT_lt_of_c {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i) (h : cCount Δ < cCount Γ) :
-    measT R Z C Δ i < measT R Z C Γ i := by
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ) (h : cCount Δ < cCount Γ) :
+    measT R Z C Δ < measT R Z C Γ := by
   rw [measT, measT, hn]
   exact Prod.Lex.right _ (Prod.Lex.left _ _ h)
 
 /-- **A drop at the third**, the first two unmoved. -/
 theorem measT_lt_of_level {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
-    (h : xLevelSum R Δ < xLevelSum R Γ) : measT R Z C Δ i < measT R Z C Γ i := by
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ) (hc : cCount Δ = cCount Γ)
+    (h : xLevelSum R Δ < xLevelSum R Γ) : measT R Z C Δ < measT R Z C Γ := by
   rw [measT, measT, hn, hc]
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ h))
 
 /-- **A drop at the fourth.** -/
 theorem measT_lt_of_nmatch {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
-    (hl : xLevelSum R Δ = xLevelSum R Γ) (h : xNmatch R Δ i < xNmatch R Γ i) :
-    measT R Z C Δ i < measT R Z C Γ i := by
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ) (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ) (h : xNmatch R Δ < xNmatch R Γ) :
+    measT R Z C Δ < measT R Z C Γ := by
   rw [measT, measT, hn, hc, hl]
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ h)))
 
 /-- **A drop at the fifth.** -/
 theorem measT_lt_of_nres {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
-    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ i = xNmatch R Γ i)
-    (h : xNres Δ < xNres Γ) : measT R Z C Δ i < measT R Z C Γ i := by
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ) (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ = xNmatch R Γ)
+    (h : xNres Δ < xNres Γ) : measT R Z C Δ < measT R Z C Γ := by
   rw [measT, measT, hn, hc, hl, hm]
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
     (Prod.Lex.right _ (Prod.Lex.left _ _ h))))
 
 /-- **A drop at the sixth.** -/
 theorem measT_lt_of_qadd {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
-    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ i = xNmatch R Γ i)
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ) (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ = xNmatch R Γ)
     (hr : xNres Δ = xNres Γ) (h : xQadd R Z C Δ < xQadd R Z C Γ) :
-    measT R Z C Δ i < measT R Z C Γ i := by
+    measT R Z C Δ < measT R Z C Γ := by
   rw [measT, measT, hn, hc, hl, hm, hr]
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
     (Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ h)))))
@@ -1180,11 +1159,11 @@ theorem measT_lt_of_qadd {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.
 /-- **And a drop at the last**, which is where `lem:term_princ`'s endgame lands: the five earlier
 components all equal, and the arities are what has moved. -/
 theorem measT_lt_of_sar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
-    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ i = xNmatch R Γ i)
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ) (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ = xNmatch R Γ)
     (hr : xNres Δ = xNres Γ) (hq : xQadd R Z C Δ = xQadd R Z C Γ) (h : xSar Δ < xSar Γ) :
-    measT R Z C Δ i < measT R Z C Γ i := by
+    measT R Z C Δ < measT R Z C Γ := by
   rw [measT, measT, hn, hc, hl, hm, hr, hq]
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
     (Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ h)))))
@@ -1199,35 +1178,35 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 auxiliary count of terms: the `Context` rules **raise** that count — the thesis' own `|Σ₁|¹_st ≤
 |Σ|¹_st + |𝒳|_st` (procedure.tex:7076–7077) — and it is not one of the seven. So this is the bundle
 every case of `lem:term_princ` composes: the step's five and the priority tail's. -/
-structure XTermMain (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
+structure XTermMain (R : Rules S α) (Γ Δ : XSystem S α) : Prop where
   /-- `narr(Σ') ≤ narr(Σ)`. -/
-  narr : xNarr R Δ i ≤ xNarr R Γ i
+  narr : xNarr R Δ ≤ xNarr R Γ
   /-- `c(Σ') = c(Σ)`. -/
   c : cCount Δ = cCount Γ
   /-- `ℓ(Σ') ≤ ℓ(Σ)`, once the first component has not moved. -/
-  level : xNarr R Δ i = xNarr R Γ i → xLevelSum R Δ ≤ xLevelSum R Γ
+  level : xNarr R Δ = xNarr R Γ → xLevelSum R Δ ≤ xLevelSum R Γ
   /-- `nmatch(Σ') ≤ nmatch(Σ)`, under the same condition. -/
-  nmatch : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i ≤ xNmatch R Γ i
+  nmatch : xNarr R Δ = xNarr R Γ → xNmatch R Δ ≤ xNmatch R Γ
   /-- `nres(Σ') ≤ nres(Σ)`, once the **fourth** has not moved either — which is where the thesis
   states it (procedure.tex:7262–7266): the two `Context` rules' bound on the fifth component rests
   on a convention on their unifier that the thesis takes in the branch where the fourth component is
   equal, and the cascade reads the fourth one component earlier, so the conditioning costs it
   nothing. -/
-  nres : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i = xNmatch R Γ i → xNres Δ ≤ xNres Γ
+  nres : xNarr R Δ = xNarr R Γ → xNmatch R Δ = xNmatch R Γ → xNres Δ ≤ xNres Γ
 
 /-- **And they compose**, the conditional ones for the same reason as before: the first component
 never rises, so if it has not moved from one end to the other it has not moved at either step — and
 then neither does the fourth, which is monotone under that condition. -/
-theorem XTermMain.trans {i : ι} {Γ Δ Θ : XSystem S α ι} (h₁ : XTermMain R i Γ Δ)
-    (h₂ : XTermMain R i Δ Θ) : XTermMain R i Γ Θ := by
-  have hmid : xNarr R Θ i = xNarr R Γ i →
-      xNarr R Δ i = xNarr R Γ i ∧ xNarr R Θ i = xNarr R Δ i := by
+theorem XTermMain.trans {Γ Δ Θ : XSystem S α} (h₁ : XTermMain R Γ Δ)
+    (h₂ : XTermMain R Δ Θ) : XTermMain R Γ Θ := by
+  have hmid : xNarr R Θ = xNarr R Γ →
+      xNarr R Δ = xNarr R Γ ∧ xNarr R Θ = xNarr R Δ := by
     intro heq
     have h1 := h₁.narr
     have h2 := h₂.narr
     omega
-  have hmid' : ∀ heq : xNarr R Θ i = xNarr R Γ i, xNmatch R Θ i = xNmatch R Γ i →
-      xNmatch R Δ i = xNmatch R Γ i ∧ xNmatch R Θ i = xNmatch R Δ i := by
+  have hmid' : ∀ heq : xNarr R Θ = xNarr R Γ, xNmatch R Θ = xNmatch R Γ →
+      xNmatch R Δ = xNmatch R Γ ∧ xNmatch R Θ = xNmatch R Δ := by
     intro heq hnm
     have h1 := h₁.nmatch (hmid heq).1
     have h2 := h₂.nmatch (hmid heq).2
@@ -1242,7 +1221,7 @@ end Main
 
 section Meas2
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-! ### The cascade the per-rule proofs run
 
@@ -1254,84 +1233,84 @@ a per-rule proof is the seven of them chained and the endgame at the end.
 
 /-- **The cascade at the first component**, the narrowable terms. -/
 theorem measT_lt_or_eq_of_narr {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (h : xNarr R Δ i ≤ xNarr R Γ i) :
-    measT R Z C Δ i < measT R Z C Γ i ∨ xNarr R Δ i = xNarr R Γ i := by
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (h : xNarr R Δ ≤ xNarr R Γ) :
+    measT R Z C Δ < measT R Z C Γ ∨ xNarr R Δ = xNarr R Γ := by
   rcases lt_or_eq_of_le h with hlt | heq
   · exact Or.inl (measT_lt_of_narr hlt)
   · exact Or.inr heq
 
 /-- **At the second**, the number of constraints. -/
 theorem measT_lt_or_eq_of_c {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i)
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ)
     (h : cCount Δ ≤ cCount Γ) :
-    measT R Z C Δ i < measT R Z C Γ i ∨ cCount Δ = cCount Γ := by
+    measT R Z C Δ < measT R Z C Γ ∨ cCount Δ = cCount Γ := by
   rcases lt_or_eq_of_le h with hlt | heq
   · exact Or.inl (measT_lt_of_c hn hlt)
   · exact Or.inr heq
 
 /-- **At the third**, the sum of the arities' levels. -/
 theorem measT_lt_or_eq_of_level {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i)
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ)
     (hc : cCount Δ = cCount Γ)
     (h : xLevelSum R Δ ≤ xLevelSum R Γ) :
-    measT R Z C Δ i < measT R Z C Γ i ∨ xLevelSum R Δ = xLevelSum R Γ := by
+    measT R Z C Δ < measT R Z C Γ ∨ xLevelSum R Δ = xLevelSum R Γ := by
   rcases lt_or_eq_of_le h with hlt | heq
   · exact Or.inl (measT_lt_of_level hn hc hlt)
   · exact Or.inr heq
 
 /-- **At the fourth**, the matches still to try. -/
 theorem measT_lt_or_eq_of_nmatch {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i)
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ)
     (hc : cCount Δ = cCount Γ)
     (hl : xLevelSum R Δ = xLevelSum R Γ)
-    (h : xNmatch R Δ i ≤ xNmatch R Γ i) :
-    measT R Z C Δ i < measT R Z C Γ i ∨ xNmatch R Δ i = xNmatch R Γ i := by
+    (h : xNmatch R Δ ≤ xNmatch R Γ) :
+    measT R Z C Δ < measT R Z C Γ ∨ xNmatch R Δ = xNmatch R Γ := by
   rcases lt_or_eq_of_le h with hlt | heq
   · exact Or.inl (measT_lt_of_nmatch hn hc hl hlt)
   · exact Or.inr heq
 
 /-- **At the fifth**, the unresolved first-order variables. -/
 theorem measT_lt_or_eq_of_nres {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i)
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ)
     (hc : cCount Δ = cCount Γ)
     (hl : xLevelSum R Δ = xLevelSum R Γ)
-    (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (hm : xNmatch R Δ = xNmatch R Γ)
     (h : xNres Δ ≤ xNres Γ) :
-    measT R Z C Δ i < measT R Z C Γ i ∨ xNres Δ = xNres Γ := by
+    measT R Z C Δ < measT R Z C Γ ∨ xNres Δ = xNres Γ := by
   rcases lt_or_eq_of_le h with hlt | heq
   · exact Or.inl (measT_lt_of_nres hn hc hl hm hlt)
   · exact Or.inr heq
 
 /-- **At the sixth**, the equations a `Discard` may still add. -/
 theorem measT_lt_or_eq_of_qadd {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i)
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ)
     (hc : cCount Δ = cCount Γ)
     (hl : xLevelSum R Δ = xLevelSum R Γ)
-    (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (hm : xNmatch R Δ = xNmatch R Γ)
     (hr : xNres Δ = xNres Γ)
     (h : xQadd R Z C Δ ≤ xQadd R Z C Γ) :
-    measT R Z C Δ i < measT R Z C Γ i ∨ xQadd R Z C Δ = xQadd R Z C Γ := by
+    measT R Z C Δ < measT R Z C Γ ∨ xQadd R Z C Δ = xQadd R Z C Γ := by
   rcases lt_or_eq_of_le h with hlt | heq
   · exact Or.inl (measT_lt_of_qadd hn hc hl hm hr hlt)
   · exact Or.inr heq
 
 /-- **At the seventh**, the sum of the constraints' arities — where the endgame lands. -/
 theorem measT_lt_or_eq_of_sar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
-    (hn : xNarr R Δ i = xNarr R Γ i)
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α}
+    (hn : xNarr R Δ = xNarr R Γ)
     (hc : cCount Δ = cCount Γ)
     (hl : xLevelSum R Δ = xLevelSum R Γ)
-    (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (hm : xNmatch R Δ = xNmatch R Γ)
     (hr : xNres Δ = xNres Γ)
     (hq : xQadd R Z C Δ = xQadd R Z C Γ)
     (h : xSar Δ ≤ xSar Γ) :
-    measT R Z C Δ i < measT R Z C Γ i ∨ xSar Δ = xSar Γ := by
+    measT R Z C Δ < measT R Z C Γ ∨ xSar Δ = xSar Γ := by
   rcases lt_or_eq_of_le h with hlt | heq
   · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hlt)
   · exact Or.inr heq
@@ -1367,21 +1346,21 @@ theorem closedRed_renClosureInj_iff {q : STerm S α} :
   and_congr_right' normal_renClosureInj_iff
 
 /-- **So the narrowable terms are the same**, which is the first component. -/
-theorem xNarrSet_renClosureInj (Γ : XSystem S α ι) (i : ι) :
-    xNarrSet (renClosureInj R) Γ i = xNarrSet R Γ i := by
+theorem xNarrSet_renClosureInj (Γ : XSystem S α) :
+    xNarrSet (renClosureInj R) Γ = xNarrSet R Γ := by
   refine Set.ext fun q => ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, h2, fun hc => ?_⟩,
     fun ⟨h1, h2, h3⟩ => ⟨h1, h2, fun hc => ?_⟩⟩
   · exact h3 (closedRed_renClosureInj_iff.mpr hc)
   · exact h3 (closedRed_renClosureInj_iff.mp hc)
 
-@[simp] theorem xNarr_renClosureInj (Γ : XSystem S α ι) (i : ι) :
-    xNarr (renClosureInj R) Γ i = xNarr R Γ i := by
+@[simp] theorem xNarr_renClosureInj (Γ : XSystem S α) :
+    xNarr (renClosureInj R) Γ = xNarr R Γ := by
   rw [xNarr, xNarr, xNarrSet_renClosureInj]
 
 /-- **A value `Φ^𝒩` keeps is one at either rule set.** -/
-theorem xNormBased_renClosureInj_iff {Γ : XSystem S α ι} {τ : S.Srt} {t : Val S α ι τ} :
+theorem xNormBased_renClosureInj_iff {Γ : XSystem S α} {τ : S.Srt} {t : Term S α τ} :
     XNormBased (renClosureInj R) Γ t ↔ XNormBased R Γ t :=
-  or_congr_right (and_congr_right' (forall_congr' fun _ => normal_renClosureInj_iff))
+  or_congr_right (and_congr_right' normal_renClosureInj_iff)
 
 /-- **A pair `Nmatch` counts at the closure is one it counts at `ℛ` itself**, with the rule's own
 subterm in place of the fresh copy's. This is the fourth component's half of the decoupling, and the
@@ -1393,14 +1372,14 @@ subterm of a variable. The non-instance side survives it: an instance of a renam
 instance of the term, by composition, and conversely the renaming has a left inverse on the term's
 variables (`exists_subst_subst_eq_self`), so the pair at a fresh copy and the pair at the rule stand
 or fall together. -/
-theorem exists_mem_xNmatchSet_of_renClosureInj {Γ : XSystem S α ι} {i : ι}
-    {q : STerm S α × STerm S α} (hq : q ∈ xNmatchSet (renClosureInj R) Γ i) :
-    ∃ s₀ : STerm S α, (q.1, s₀) ∈ xNmatchSet R Γ i := by
-  obtain ⟨⟨M, t, hrule, hnb, hti⟩, ⟨p, hp, hsub⟩, hni⟩ := hq
+theorem exists_mem_xNmatchSet_of_renClosureInj {Γ : XSystem S α}
+    {q : STerm S α × STerm S α} (hq : q ∈ xNmatchSet (renClosureInj R) Γ) :
+    ∃ s₀ : STerm S α, (q.1, s₀) ∈ xNmatchSet R Γ := by
+  obtain ⟨⟨M, hrule, hnb⟩, ⟨p, hp, hsub⟩, hni⟩ := hq
   obtain ⟨l, r, ρ, hR, hren, hinj, hl, -⟩ := hp
   rw [hl] at hsub
   obtain ⟨s₀, hs₀, hqs⟩ := exists_isProperSubterm_of_ren hren hsub
-  refine ⟨⟨q.2.1, s₀⟩, ⟨M, t, hrule, xNormBased_renClosureInj_iff.mp hnb, hti⟩,
+  refine ⟨⟨q.2.1, s₀⟩, ⟨M, hrule, xNormBased_renClosureInj_iff.mp hnb⟩,
     ⟨_, hR, hs₀⟩, fun μ hc => ?_⟩
   -- an instance of the rule's own subterm is an instance of the fresh copy's, through the inverse
   obtain ⟨ν, hν⟩ := exists_subst_subst_eq_self hren
@@ -1411,7 +1390,7 @@ theorem exists_mem_xNmatchSet_of_renClosureInj {Γ : XSystem S α ι} {i : ι}
   exact hc
 
 /-- **So `Φ^𝒩, 𝒞` is the same set of facts**, and with it the level of a term. -/
-theorem xFactsNorm_renClosureInj (Γ : XSystem S α ι) :
+theorem xFactsNorm_renClosureInj (Γ : XSystem S α) :
     xFactsNorm (renClosureInj R) Γ = xFactsNorm R Γ := by
   have h : xFactsPhiNorm (renClosureInj R) Γ = xFactsPhiNorm R Γ :=
     Set.ext fun _ => and_congr_right' xNormBased_renClosureInj_iff
@@ -1423,22 +1402,22 @@ section ClosureKinds
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
-theorem xVisibleAt_renClosureInj_iff {Γ : XSystem S α ι} {q : STerm S α} {k : ℕ} :
+theorem xVisibleAt_renClosureInj_iff {Γ : XSystem S α} {q : STerm S α} {k : ℕ} :
     XVisibleAt (renClosureInj R) Γ q k ↔ XVisibleAt R Γ q k := by
   rw [XVisibleAt, XVisibleAt, xFactsNorm_renClosureInj]
 
-@[simp] theorem xLevel_renClosureInj (Γ : XSystem S α ι) (q : STerm S α) :
+@[simp] theorem xLevel_renClosureInj (Γ : XSystem S α) (q : STerm S α) :
     xLevel (renClosureInj R) Γ q = xLevel R Γ q := by
   change sInf ({k | XVisibleAt (renClosureInj R) Γ q k} ∪ {nPars Γ + 1})
       = sInf ({k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1})
   exact congrArg sInf (Set.ext fun _ => or_congr xVisibleAt_renClosureInj_iff Iff.rfl)
 
 /-- **So the secrets are the same**, and the third component with them. -/
-theorem xSecrSet_renClosureInj (Γ : XSystem S α ι) :
+theorem xSecrSet_renClosureInj (Γ : XSystem S α) :
     xSecrSet (renClosureInj R) Γ = xSecrSet R Γ := by
   simp only [xSecrSet, xFactsNorm_renClosureInj]
 
-@[simp] theorem xLevelSum_renClosureInj (Γ : XSystem S α ι) :
+@[simp] theorem xLevelSum_renClosureInj (Γ : XSystem S α) :
     xLevelSum (renClosureInj R) Γ = xLevelSum R Γ := by
   rw [xLevelSum, xLevelSum, xSecrSet_renClosureInj]
   exact finsum_mem_congr rfl fun q _ => xLevel_renClosureInj Γ q

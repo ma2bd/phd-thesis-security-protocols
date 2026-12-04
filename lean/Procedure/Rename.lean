@@ -44,7 +44,7 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## The action -/
 
@@ -59,34 +59,34 @@ def Ren.toSubst (ρ : Ren S α) : Subst S α α := fun τ x => Term.var (ρ τ x
 
 /-- **A renaming applied to an item**, binders included — which is what separates this from
 `XItem.substFo` and `XItem.substSo`, the two actions the rules of the procedure use. -/
-def XItem.ren (ρ : Ren S α) : XItem S α ι → XItem S α ι
+def XItem.ren (ρ : Ren S α) : XItem S α → XItem S α
   | .pub (τ := τ) w => .pub (ρ τ w)
-  | .ded (τ := τ) X t => .ded (ρ τ X) (Val.isubst (diag ρ.toSubst) t)
-  | .know M t => .know (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t)
-  | .eq u v => .eq (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v)
-  | .neq u v => .neq (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v)
-  | .norm t => .norm (Val.isubst (diag ρ.toSubst) t)
+  | .ded (τ := τ) X t => .ded (ρ τ X) (t.subst ρ.toSubst)
+  | .know M t => .know (M.subst ρ.toSubst) (t.subst ρ.toSubst)
+  | .eq u v => .eq (u.subst ρ.toSubst) (v.subst ρ.toSubst)
+  | .neq u v => .neq (u.subst ρ.toSubst) (v.subst ρ.toSubst)
+  | .norm t => .norm (t.subst ρ.toSubst)
   | .eqn Zs M N =>
       .eqn (Zs.map fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) (M.subst ρ.toSubst) (N.subst ρ.toSubst)
-  | .solFo (τ := τ) x t => .solFo (ρ τ x) (Val.isubst (diag ρ.toSubst) t)
+  | .solFo (τ := τ) x t => .solFo (ρ τ x) (t.subst ρ.toSubst)
   | .solSo (τ := τ) X M => .solSo (ρ τ X) (M.subst ρ.toSubst)
 
 /-- **And to a system**, item by item: the order is untouched, which is what makes every positional
 reading survive. -/
-def xRen (ρ : Ren S α) (Γ : XSystem S α ι) : XSystem S α ι := Γ.map (XItem.ren ρ)
+def xRen (ρ : Ren S α) (Γ : XSystem S α) : XSystem S α := Γ.map (XItem.ren ρ)
 
-@[simp] theorem xRen_nil (ρ : Ren S α) : xRen ρ ([] : XSystem S α ι) = [] := rfl
+@[simp] theorem xRen_nil (ρ : Ren S α) : xRen ρ ([] : XSystem S α) = [] := rfl
 
-@[simp] theorem xRen_cons (ρ : Ren S α) (it : XItem S α ι) (Γ : XSystem S α ι) :
+@[simp] theorem xRen_cons (ρ : Ren S α) (it : XItem S α) (Γ : XSystem S α) :
     xRen ρ (it :: Γ) = XItem.ren ρ it :: xRen ρ Γ := rfl
 
-@[simp] theorem xRen_append (ρ : Ren S α) (Γ Δ : XSystem S α ι) :
+@[simp] theorem xRen_append (ρ : Ren S α) (Γ Δ : XSystem S α) :
     xRen ρ (Γ ++ Δ) = xRen ρ Γ ++ xRen ρ Δ := List.map_append ..
 
-@[simp] theorem length_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+@[simp] theorem length_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     (xRen ρ Γ).length = Γ.length := List.length_map ..
 
-theorem mem_xRen_of_mem {ρ : Ren S α} {it : XItem S α ι} {Γ : XSystem S α ι} (h : it ∈ Γ) :
+theorem mem_xRen_of_mem {ρ : Ren S α} {it : XItem S α} {Γ : XSystem S α} (h : it ∈ Γ) :
     XItem.ren ρ it ∈ xRen ρ Γ := List.mem_map_of_mem h
 
 @[simp] theorem Ren.toSubst_apply (ρ : Ren S α) (τ : S.Srt) (x : α τ) :
@@ -96,22 +96,15 @@ theorem mem_xRen_of_mem {ρ : Ren S α} {it : XItem S α ι} {Γ : XSystem S α 
 @[simp] theorem Ren.toSubst_id :
     (Ren.toSubst (fun _ x => x) : Subst S α α) = Term.idSubst := rfl
 
-/-- A value is unchanged by the identity renaming. -/
-theorem Val.isubst_renId {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst (diag (Term.idSubst : Subst S α α)) t = t := by
-  funext i
-  rw [Val.isubst]
-  exact Term.subst_id _
-
 /-- **And so is an item**, and a system. -/
-@[simp] theorem XItem.ren_id (it : XItem S α ι) :
+@[simp] theorem XItem.ren_id (it : XItem S α) :
     XItem.ren (fun _ x => x) it = it := by
   cases it <;> simp [XItem.ren, List.map_id'']
 
-@[simp] theorem xRen_id (Γ : XSystem S α ι) : xRen (fun _ x => x) Γ = Γ := by
+@[simp] theorem xRen_id (Γ : XSystem S α) : xRen (fun _ x => x) Γ = Γ := by
   rw [xRen, List.map_id'' XItem.ren_id]
 
-/-- **Renamings compose**, at a term and at a value. -/
+/-- **Renamings compose**, at a term. -/
 @[simp] theorem Ren.toSubst_comp (ρ ρ' : Ren S α) :
     (ρ.toSubst.comp ρ'.toSubst : Subst S α α)
       = (Ren.toSubst fun τ x => ρ' τ (ρ τ x)) := rfl
@@ -121,20 +114,14 @@ theorem Term.subst_ren_comp (ρ ρ' : Ren S α) {τ : S.Srt} (t : Term S α τ) 
       = t.subst (Ren.toSubst fun ν x => ρ' ν (ρ ν x)) := by
   rw [← Term.subst_comp, Ren.toSubst_comp]
 
-theorem Val.isubst_ren_comp (ρ ρ' : Ren S α) {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst (diag ρ'.toSubst) (Val.isubst (diag ρ.toSubst) t)
-      = Val.isubst (diag (Ren.toSubst fun ν x => ρ' ν (ρ ν x))) t := by
-  funext i
-  exact Term.subst_ren_comp ρ ρ' (t i)
-
 /-- **And so do renamings of an item and of a system**, which is what makes being a renaming of one
 another an *equivalence* and not merely a relation. -/
-theorem XItem.ren_comp (ρ ρ' : Ren S α) (it : XItem S α ι) :
+theorem XItem.ren_comp (ρ ρ' : Ren S α) (it : XItem S α) :
     XItem.ren ρ' (XItem.ren ρ it) = XItem.ren (fun τ x => ρ' τ (ρ τ x)) it := by
   cases it <;>
-    simp [XItem.ren, Term.subst_ren_comp, Val.isubst_ren_comp, List.map_map, Function.comp_def]
+    simp [XItem.ren, Term.subst_ren_comp, List.map_map, Function.comp_def]
 
-theorem xRen_comp (ρ ρ' : Ren S α) (Γ : XSystem S α ι) :
+theorem xRen_comp (ρ ρ' : Ren S α) (Γ : XSystem S α) :
     xRen ρ' (xRen ρ Γ) = xRen (fun τ x => ρ' τ (ρ τ x)) Γ := by
   rw [xRen, xRen, xRen, List.map_map]
   exact List.map_congr_left fun it _ => XItem.ren_comp ρ ρ' it
@@ -389,48 +376,31 @@ theorem Term.subst_ne_var_of_ne_var {β : S.Srt → Type} {θ : Subst S α β} {
   | var x => exact absurd rfl (h x)
   | app f hf ts => rw [Term.subst_app]; exact fun hc => absurd hc (by simp)
 
-/-- **And on a value.** -/
-theorem Val.isubst_ren_ren {ρ σ : Ren S α}
-    (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst (diag σ.toSubst) (Val.isubst (diag ρ.toSubst) t) = t := by
-  funext i
-  rw [Val.isubst, Val.isubst]
-  exact Term.subst_ren_ren h (t i)
-
 /-- **So a renaming undone is the identity**, item by item. -/
 theorem XItem.ren_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
-    (it : XItem S α ι) : XItem.ren σ (XItem.ren ρ it) = it := by
+    (it : XItem S α) : XItem.ren σ (XItem.ren ρ it) = it := by
   cases it <;>
-    simp [XItem.ren, h, Term.subst_ren_ren h, Val.isubst_ren_ren h, List.map_map,
+    simp [XItem.ren, h, Term.subst_ren_ren h, List.map_map,
       Function.comp_def, List.map_id'']
 
 /-- **And so is a renamed system undone.** -/
 theorem xRen_xRen {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
-    (Γ : XSystem S α ι) : xRen σ (xRen ρ Γ) = Γ := by
+    (Γ : XSystem S α) : xRen σ (xRen ρ Γ) = Γ := by
   rw [xRen, xRen, List.map_map]
   exact List.map_id'' (fun it => XItem.ren_ren h it) Γ
 
 /-- **An environment rule stays one**, which is the premise `Project` and `Discard` read. -/
-theorem xRule_ren (ρ : Ren S α) {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (h : XRule Γ M t) :
-    XRule (xRen ρ Γ) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) :=
+theorem xRule_ren (ρ : Ren S α) {Γ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} (h : XRule Γ M t) :
+    XRule (xRen ρ Γ) (M.subst ρ.toSubst) (t.subst ρ.toSubst) :=
   mem_xRen_of_mem h
-
-/-- A renamed value whose components are an application distributes over the arguments. -/
-theorem isubst_diag_app (θ : Subst S α α) {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
-    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) :
-    Val.isubst (diag θ) (fun j => Term.app f hf fun i => ts i j)
-      = fun j => Term.app f hf fun i => Val.isubst (diag θ) (ts i) j := by
-  funext j
-  rw [Val.isubst, Term.subst_app]
-  rfl
 
 /-- **A renamed system built by mapping a list**, which is how both `Context` rules build the
 block they insert. -/
-theorem xRen_map {β : Type} (ρ : Ren S α) (f : β → XItem S α ι) (bs : List β) :
+theorem xRen_map {β : Type} (ρ : Ren S α) (f : β → XItem S α) (bs : List β) :
     xRen ρ (bs.map f) = bs.map fun b => XItem.ren ρ (f b) := List.map_map ..
 
-@[simp] theorem xRen_ofFn {n : ℕ} (ρ : Ren S α) (g : Fin n → XItem S α ι) :
+@[simp] theorem xRen_ofFn {n : ℕ} (ρ : Ren S α) (g : Fin n → XItem S α) :
     xRen ρ (List.ofFn g) = List.ofFn fun i => XItem.ren ρ (g i) := List.map_ofFn ..
 
 end Act
@@ -440,18 +410,18 @@ end Act
 section Levels
 
 /-- **A renaming carries a parameter to a parameter**, and nothing else to one. -/
-@[simp] theorem XItem.par_ren (ρ : Ren S α) (it : XItem S α ι) :
+@[simp] theorem XItem.par_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.par (XItem.ren ρ it) = (XItem.par it).map fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
   cases it <;> rfl
 
 /-- **And a constraint's variable to a constraint's variable.** -/
-@[simp] theorem XItem.dedVar_ren (ρ : Ren S α) (it : XItem S α ι) :
+@[simp] theorem XItem.dedVar_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.dedVar (XItem.ren ρ it)
       = (XItem.dedVar it).map fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
   cases it <;> rfl
 
 /-- **So the number of parameters is unchanged**: `k₀` is the same on both sides of a renaming. -/
-@[simp] theorem nPars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) : nPars (xRen ρ Γ) = nPars Γ := by
+@[simp] theorem nPars_xRen (ρ : Ren S α) (Γ : XSystem S α) : nPars (xRen ρ Γ) = nPars Γ := by
   induction Γ with
   | nil => rfl
   | cons it rest ih =>
@@ -482,7 +452,7 @@ This is the thesis' "renommage **bien formé**" — the clause it leaves to that
 data it carries beside the system where here it is read off the list. So it is not an extra
 assumption on `ρ` at all: invertibility already gives it. -/
 theorem parLevel?_xRen {ρ : Ren S α} (hρ : ρ.Injective) :
-    ∀ (Γ : XSystem S α ι) (p : Sigma α),
+    ∀ (Γ : XSystem S α) (p : Sigma α),
       parLevel? (xRen ρ Γ) ⟨p.1, ρ p.1 p.2⟩ = parLevel? Γ p := by
   intro Γ
   induction Γ with
@@ -499,13 +469,13 @@ theorem parLevel?_xRen {ρ : Ren S α} (hρ : ρ.Injective) :
         simp
       · simp [Ren.sigma_ne hρ hq, hq, ih p]
 
-theorem parLevel_xRen {ρ : Ren S α} (hρ : ρ.Injective) (Γ : XSystem S α ι) (p : Sigma α) :
+theorem parLevel_xRen {ρ : Ren S α} (hρ : ρ.Injective) (Γ : XSystem S α) (p : Sigma α) :
     parLevel (xRen ρ Γ) ⟨p.1, ρ p.1 p.2⟩ = parLevel Γ p := by
   rw [parLevel, parLevel, parLevel?_xRen hρ]
 
 /-- **And so does a constraint variable's arity**, by the same argument at the other reading. -/
 theorem dedLevel?_xRen {ρ : Ren S α} (hρ : ρ.Injective) :
-    ∀ (Γ : XSystem S α ι) (p : Sigma α),
+    ∀ (Γ : XSystem S α) (p : Sigma α),
       dedLevel? (xRen ρ Γ) ⟨p.1, ρ p.1 p.2⟩ = dedLevel? Γ p := by
   intro Γ
   induction Γ with
@@ -528,7 +498,7 @@ theorem dedLevel?_xRen {ρ : Ren S α} (hρ : ρ.Injective) :
       | none => simp [hne, hd, XItem.par_ren, hpar, ih p]
       | some q => simp [hne, hd, XItem.par_ren, hpar, ih p]
 
-theorem dedLevel_xRen {ρ : Ren S α} (hρ : ρ.Injective) (Γ : XSystem S α ι) (p : Sigma α) :
+theorem dedLevel_xRen {ρ : Ren S α} (hρ : ρ.Injective) (Γ : XSystem S α) (p : Sigma α) :
     dedLevel (xRen ρ Γ) ⟨p.1, ρ p.1 p.2⟩ = dedLevel Γ p := by
   rw [dedLevel, dedLevel, dedLevel?_xRen hρ]
 
@@ -540,7 +510,7 @@ section Drop
 
 /-- **The slack items carry no term of the system**, so dropping them leaves `st(Σ)` alone: a
 normality condition and a record are neither an environment rule nor a constraint. -/
-theorem flatMap_measVals_xDropSlack (Γ : XSystem S α ι) :
+theorem flatMap_measVals_xDropSlack (Γ : XSystem S α) :
     (xDropSlack Γ).flatMap XItem.measVals = Γ.flatMap XItem.measVals := by
   induction Γ with
   | nil => rfl
@@ -553,7 +523,7 @@ theorem flatMap_measVals_xDropSlack (Γ : XSystem S α ι) :
     · rw [xDropSlack_cons_not_slack (by simpa using hit), List.flatMap_cons, List.flatMap_cons,
         ih]
 
-theorem xSt_xDropSlack (Γ : XSystem S α ι) (i : ι) : xSt (xDropSlack Γ) i = xSt Γ i := by
+theorem xSt_xDropSlack (Γ : XSystem S α) : xSt (xDropSlack Γ) = xSt Γ := by
   rw [xSt, xSt, flatMap_measVals_xDropSlack]
 
 section Kept
@@ -561,12 +531,12 @@ section Kept
 variable [DecidableEq (Sigma α)]
 
 /-- **A constraint of `K`** — or anything that is no constraint at all. -/
-def XItem.dedIn (K : List (Sigma α)) : XItem S α ι → Bool
+def XItem.dedIn (K : List (Sigma α)) : XItem S α → Bool
   | .ded (τ := τ) X _ => decide ((⟨τ, X⟩ : Sigma α) ∈ K)
   | _ => true
 
 @[simp] theorem XItem.dedIn_substSo (K : List (Sigma α)) (μ : Subst S α α)
-    (it : XItem S α ι) : XItem.dedIn K (XItem.substSo μ it) = XItem.dedIn K it := by
+    (it : XItem S α) : XItem.dedIn K (XItem.substSo μ it) = XItem.dedIn K it := by
   cases it <;> rfl
 
 /-- **What `≥` compares, with the constraints outside `K` dropped.** Splitting `xDropSlack` into
@@ -575,45 +545,45 @@ def XItem.dedIn (K : List (Sigma α)) : XItem S α ι → Bool
 in order while interleaving the two differently. So the endgame's list equality is read here, on one
 list; the two parts then serve as the **length** count (`length_xKeptList`) that turns the run's
 sublist into an equality. -/
-def xKeptList (K : List (Sigma α)) (Γ : XSystem S α ι) : XSystem S α ι :=
+def xKeptList (K : List (Sigma α)) (Γ : XSystem S α) : XSystem S α :=
   Γ.filter fun it => !XItem.isSlack it && XItem.dedIn K it
 
-@[simp] theorem xKeptList_append (K : List (Sigma α)) (A B : XSystem S α ι) :
+@[simp] theorem xKeptList_append (K : List (Sigma α)) (A B : XSystem S α) :
     xKeptList K (A ++ B) = xKeptList K A ++ xKeptList K B := List.filter_append ..
 
-theorem xKeptList_subset {K : List (Sigma α)} {Γ : XSystem S α ι} : xKeptList K Γ ⊆ Γ :=
+theorem xKeptList_subset {K : List (Sigma α)} {Γ : XSystem S α} : xKeptList K Γ ⊆ Γ :=
   fun _ h => List.mem_of_mem_filter h
 
-theorem xKeptList_cons_slack {it : XItem S α ι} (K : List (Sigma α))
-    (h : XItem.isSlack it = true) (Γ : XSystem S α ι) :
+theorem xKeptList_cons_slack {it : XItem S α} (K : List (Sigma α))
+    (h : XItem.isSlack it = true) (Γ : XSystem S α) :
     xKeptList K (it :: Γ) = xKeptList K Γ := by
   rw [xKeptList, List.filter_cons, xKeptList]
   simp [h]
 
-theorem xKeptList_cons_ded_of_mem {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {K : List (Sigma α)}
-    (h : (⟨τ, X⟩ : Sigma α) ∈ K) (Γ : XSystem S α ι) :
+theorem xKeptList_cons_ded_of_mem {τ : S.Srt} {X : α τ} {t : Term S α τ} {K : List (Sigma α)}
+    (h : (⟨τ, X⟩ : Sigma α) ∈ K) (Γ : XSystem S α) :
     xKeptList K (XItem.ded X t :: Γ) = XItem.ded X t :: xKeptList K Γ := by
   rw [xKeptList, List.filter_cons, xKeptList]
   simp [XItem.isSlack, XItem.dedIn, h]
 
-theorem xKeptList_cons_ded_of_not_mem {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
-    {K : List (Sigma α)} (h : (⟨τ, X⟩ : Sigma α) ∉ K) (Γ : XSystem S α ι) :
+theorem xKeptList_cons_ded_of_not_mem {τ : S.Srt} {X : α τ} {t : Term S α τ}
+    {K : List (Sigma α)} (h : (⟨τ, X⟩ : Sigma α) ∉ K) (Γ : XSystem S α) :
     xKeptList K (XItem.ded X t :: Γ) = xKeptList K Γ := by
   rw [xKeptList, List.filter_cons, xKeptList]
   simp [XItem.isSlack, XItem.dedIn, h]
 
 @[simp] theorem XItem.dedIn_substFo (K : List (Sigma α)) (μ : Subst S α α)
-    (it : XItem S α ι) : XItem.dedIn K (XItem.substFo μ it) = XItem.dedIn K it := by
+    (it : XItem S α) : XItem.dedIn K (XItem.substFo μ it) = XItem.dedIn K it := by
   cases it <;> rfl
 
-theorem xKeptList_xSubstFo (K : List (Sigma α)) (μ : Subst S α α) (Γ : XSystem S α ι) :
+theorem xKeptList_xSubstFo (K : List (Sigma α)) (μ : Subst S α α) (Γ : XSystem S α) :
     xKeptList K (xSubstFo μ Γ) = xSubstFo μ (xKeptList K Γ) := by
   rw [xKeptList, xKeptList, xSubstFo, xSubstFo, List.filter_map]
   congr 1
   refine List.filter_congr fun it _ => ?_
   rw [Function.comp_apply, XItem.isSlack_substFo, XItem.dedIn_substFo]
 
-theorem xKeptList_xSubstSo (K : List (Sigma α)) (ρ : Subst S α α) (Γ : XSystem S α ι) :
+theorem xKeptList_xSubstSo (K : List (Sigma α)) (ρ : Subst S α α) (Γ : XSystem S α) :
     xKeptList K (xSubstSo ρ Γ) = xSubstSo ρ (xKeptList K Γ) := by
   rw [xKeptList, xKeptList, xSubstSo, xSubstSo, List.filter_map]
   congr 1
@@ -621,7 +591,7 @@ theorem xKeptList_xSubstSo (K : List (Sigma α)) (ρ : Subst S α α) (Γ : XSys
   rw [Function.comp_apply, XItem.isSlack_substSo, XItem.dedIn_substSo]
 
 /-- **A block of records and conditions contributes nothing to it.** -/
-theorem xKeptList_eq_nil {A : XSystem S α ι} {K : List (Sigma α)}
+theorem xKeptList_eq_nil {A : XSystem S α} {K : List (Sigma α)}
     (h : ∀ it ∈ A, XItem.isSlack it = true ∨ XItem.dedIn K it = false) :
     xKeptList K A = [] := by
   rw [xKeptList, List.filter_eq_nil_iff]
@@ -631,13 +601,13 @@ theorem xKeptList_eq_nil {A : XSystem S α ι} {K : List (Sigma α)}
   · simp [hc]
 
 theorem xKeptList_xRecordsFo (K : List (Sigma α)) (xs : List (Sigma α)) (μ : Subst S α α) :
-    xKeptList K (xRecordsFo (ι := ι) xs μ) = [] := by
+    xKeptList K (xRecordsFo xs μ) = [] := by
   refine xKeptList_eq_nil fun it hit => ?_
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
   exact Or.inl rfl
 
 /-- **With every constraint tracked it is all of `xDropSlack`**, which is the shape `≥` reads. -/
-theorem xKeptList_eq_xDropSlack {K : List (Sigma α)} {Γ : XSystem S α ι}
+theorem xKeptList_eq_xDropSlack {K : List (Sigma α)} {Γ : XSystem S α}
     (h : ∀ p ∈ xDedList Γ, p ∈ K) : xKeptList K Γ = xDropSlack Γ := by
   induction Γ with
   | nil => rfl
@@ -655,8 +625,8 @@ theorem xKeptList_eq_xDropSlack {K : List (Sigma α)} {Γ : XSystem S α ι}
             ih fun p hp => h p (by rwa [xDedList_cons_of_none rfl])]
           simp [XItem.isSlack, XItem.dedIn]
 
-theorem xKeptList_cons_keep {it : XItem S α ι} (K : List (Sigma α))
-    (hs : XItem.isSlack it = false) (hd : XItem.dedIn K it = true) (Γ : XSystem S α ι) :
+theorem xKeptList_cons_keep {it : XItem S α} (K : List (Sigma α))
+    (hs : XItem.isSlack it = false) (hd : XItem.dedIn K it = true) (Γ : XSystem S α) :
     xKeptList K (it :: Γ) = it :: xKeptList K Γ := by
   rw [xKeptList, List.filter_cons, xKeptList]
   simp [hs, hd]
@@ -664,7 +634,7 @@ theorem xKeptList_cons_keep {it : XItem S α ι} (K : List (Sigma α))
 /-- **Its length is what the two parts count**: every item it keeps is a rule `≥` compares or a
 constraint of `K`. This is what makes the endgame's two list equalities add up to the one `≥`
 asks for. -/
-theorem length_xKeptList (K : List (Sigma α)) (Γ : XSystem S α ι) :
+theorem length_xKeptList (K : List (Sigma α)) (Γ : XSystem S α) :
     (xKeptList K Γ).length
       = (xFrameList Γ).length + ((xDedList Γ).filter (· ∈ K)).length := by
   induction Γ with
@@ -705,12 +675,12 @@ variable [Kinds S] [DecidableEq (Sigma α)] {K : List (Sigma α)} {τ₀ : S.Srt
   {rcp rcp' : Subst S (Hole S α) α}
 
 theorem xKeptList_constraints (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K) :
-    xKeptList K (d.constraints (ι := ι) Ys) = [] := by
+    xKeptList K (d.constraints Ys) = [] := by
   refine xKeptList_eq_nil fun it hit => ?_
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hit
   exact Or.inr (by simp [XItem.dedIn, hYs q hq])
 
-theorem xKeptList_norms : xKeptList K (d.norms (ι := ι)) = [] := by
+theorem xKeptList_norms : xKeptList K (d.norms) = [] := by
   refine xKeptList_eq_nil fun it hit => ?_
   obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
   exact Or.inl rfl
@@ -718,51 +688,51 @@ theorem xKeptList_norms : xKeptList K (d.norms (ι := ι)) = [] := by
 /-- **`Context-2`'s block contributes nothing.** -/
 theorem xKeptList_block₂ {ctx' : Term S (Hole S α) τ₀}
     (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K) :
-    xKeptList K (d.block₂ (ι := ι) Ys rcp ctx') = [] := by
-  have hb : d.block₂ (ι := ι) Ys rcp ctx' = d.constraints Ys ++ d.norms ++
+    xKeptList K (d.block₂ Ys rcp ctx') = [] := by
+  have hb : d.block₂ Ys rcp ctx' = d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)] := rfl
   rw [hb, xKeptList_append, xKeptList_append, xKeptList_constraints hYs, xKeptList_norms,
     xKeptList_cons_slack K (rfl : XItem.isSlack
-      (XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)) = true)]
+      (XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)) = true)]
   rfl
 
 /-- **And `Context-1`'s block contributes exactly the rule it derives.** -/
 theorem xKeptList_block₁ (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K) :
-    xKeptList K (d.block₁ (ι := ι) Ys rcp rcp' r)
-      = [XItem.know (d.ctx.subst rcp') (fun _ : ι => r)] := by
-  have hb : d.block₁ (ι := ι) Ys rcp rcp' r = d.constraints Ys ++ d.norms ++
-      [XItem.know (d.ctx.subst rcp') (fun _ : ι => r),
+    xKeptList K (d.block₁ Ys rcp rcp' r)
+      = [XItem.know (d.ctx.subst rcp') r] := by
+  have hb : d.block₁ Ys rcp rcp' r = d.constraints Ys ++ d.norms ++
+      [XItem.know (d.ctx.subst rcp') r,
         XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] := rfl
   rw [hb, xKeptList_append, xKeptList_append, xKeptList_constraints hYs, xKeptList_norms,
     xKeptList_cons_keep K rfl rfl, xKeptList_cons_slack K (rfl : XItem.isSlack
-      (XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')) = true)]
+      (XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')) = true)]
   rfl
 
 end KeptBlock
 
 variable [DecidableEq (Sigma α)]
 
-theorem parLevel?_cons_none {it : XItem S α ι} (h : XItem.par it = none) (Γ : XSystem S α ι)
+theorem parLevel?_cons_none {it : XItem S α} (h : XItem.par it = none) (Γ : XSystem S α)
     (p : Sigma α) : parLevel? (it :: Γ) p = parLevel? Γ p := by
   rw [parLevel?, h]
 
-theorem parLevel?_cons_congr (it : XItem S α ι) {Γ Δ : XSystem S α ι} {p : Sigma α}
+theorem parLevel?_cons_congr (it : XItem S α) {Γ Δ : XSystem S α} {p : Sigma α}
     (h : parLevel? Γ p = parLevel? Δ p) : parLevel? (it :: Γ) p = parLevel? (it :: Δ) p := by
   rw [parLevel?, parLevel?, h]
 
-theorem dedLevel?_cons_none {it : XItem S α ι} (hp : XItem.par it = none)
-    (hd : XItem.dedVar it = none) (Γ : XSystem S α ι) (p : Sigma α) :
+theorem dedLevel?_cons_none {it : XItem S α} (hp : XItem.par it = none)
+    (hd : XItem.dedVar it = none) (Γ : XSystem S α) (p : Sigma α) :
     dedLevel? (it :: Γ) p = dedLevel? Γ p := by
   rw [dedLevel?, hd, hp]
   simp
 
-theorem dedLevel?_cons_congr (it : XItem S α ι) {Γ Δ : XSystem S α ι} {p : Sigma α}
+theorem dedLevel?_cons_congr (it : XItem S α) {Γ Δ : XSystem S α} {p : Sigma α}
     (h : dedLevel? Γ p = dedLevel? Δ p) : dedLevel? (it :: Γ) p = dedLevel? (it :: Δ) p := by
   rw [dedLevel?, dedLevel?, h]
 
 /-- **Removing items that declare no parameter leaves the parameter levels alone.** -/
-theorem parLevel?_filter (f : XItem S α ι → Bool) :
-    ∀ (Γ : XSystem S α ι), (∀ it ∈ Γ, f it = false → XItem.par it = none) →
+theorem parLevel?_filter (f : XItem S α → Bool) :
+    ∀ (Γ : XSystem S α), (∀ it ∈ Γ, f it = false → XItem.par it = none) →
       ∀ p : Sigma α, parLevel? (Γ.filter f) p = parLevel? Γ p := by
   intro Γ
   induction Γ with
@@ -780,8 +750,8 @@ theorem parLevel?_filter (f : XItem S α ι → Bool) :
       exact ih hrest p
 
 /-- **And the arities too**, a normality condition introducing no variable either. -/
-theorem dedLevel?_filter (f : XItem S α ι → Bool) :
-    ∀ (Γ : XSystem S α ι),
+theorem dedLevel?_filter (f : XItem S α → Bool) :
+    ∀ (Γ : XSystem S α),
       (∀ it ∈ Γ, f it = false → XItem.par it = none ∧ XItem.dedVar it = none) →
       ∀ p : Sigma α, dedLevel? (Γ.filter f) p = dedLevel? Γ p := by
   intro Γ
@@ -802,13 +772,13 @@ theorem dedLevel?_filter (f : XItem S α ι → Bool) :
       exact ih hrest p
 
 /-- **So a parameter's level is read off the system without those items.** -/
-theorem parLevel_xDropSlack (Γ : XSystem S α ι) (p : Sigma α) :
+theorem parLevel_xDropSlack (Γ : XSystem S α) (p : Sigma α) :
     parLevel (xDropSlack Γ) p = parLevel Γ p := by
   rw [parLevel, parLevel, xDropSlack,
     parLevel?_filter _ Γ (fun it _ h => by cases it <;> simp_all [XItem.isSlack, XItem.par])]
 
 /-- **And so is an arity.** -/
-theorem dedLevel_xDropSlack (Γ : XSystem S α ι) (p : Sigma α) :
+theorem dedLevel_xDropSlack (Γ : XSystem S α) (p : Sigma α) :
     dedLevel (xDropSlack Γ) p = dedLevel Γ p := by
   rw [dedLevel, dedLevel, xDropSlack,
     dedLevel?_filter _ Γ
@@ -822,63 +792,46 @@ section Readings
 
 variable [DecidableEq (Sigma α)]
 
-/-- **The variables of a renamed value are the renamed variables.** -/
-theorem Val.vars_ren (ρ : Ren S α) {τ : S.Srt} (t : Val S α ι τ) :
-    Val.vars (Val.isubst (diag ρ.toSubst) t)
-      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' Val.vars t := by
-  rw [Val.vars_isubst_diag]
+/-- **The variables of a renamed term are the renamed variables.** -/
+theorem Term.varFinset_ren (ρ : Ren S α) {τ : S.Srt} (M : Term S α τ) :
+    (↑(M.subst ρ.toSubst).varFinset : Set (Sigma α))
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' ↑M.varFinset := by
   ext q
-  simp only [imgVars, Set.mem_iUnion, Finset.mem_coe, exists_prop, Set.mem_image,
-    Ren.toSubst, Term.varFinset_var, Finset.mem_singleton]
+  simp only [Term.varFinset_subst, Finset.coe_biUnion, Finset.mem_coe, Set.mem_iUnion,
+    Ren.toSubst_apply, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff,
+    Set.mem_image, exists_prop]
   exact ⟨fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩, fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩⟩
 
 /-- **And the variables a renamed constraint covers are the renamed ones.** -/
-theorem XItem.covered_ren (ρ : Ren S α) (it : XItem S α ι) :
+theorem XItem.covered_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.covered (XItem.ren ρ it)
       = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.covered it := by
   cases it with
-  | ded X t => exact Val.vars_ren ρ t
+  | ded X t => exact Term.varFinset_ren ρ t
   | _ => simp [XItem.ren, XItem.covered]
 
 end Readings
 
 section ReadingsNoDec
 
-/-- **A constraint asks for a variable exactly when its renaming does.** The forward direction is
-free; the converse is where injectivity enters, a renamed value being a variable only if the value
-was one and the several components agreeing only because `ρ` does not conflate. -/
-theorem XItem.varRhs_ren {ρ : Ren S α} (hρ : ρ.Injective) (it : XItem S α ι) :
+/-- **A constraint asks for a variable exactly when its renaming does.** -/
+theorem XItem.varRhs_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.VarRhs (XItem.ren ρ it) ↔ XItem.VarRhs it := by
   cases it with
   | @ded τ X t =>
     constructor
     · rintro ⟨x, hx⟩
-      -- every component of `t` is a variable, and they all go to `x`
-      have hcomp : ∀ i : ι, ∃ y : α τ, t i = Term.var y ∧ ρ τ y = x := by
-        intro i
-        have h := congrFun hx i
-        rw [Val.isubst] at h
-        cases hti : t i with
-        | var y =>
-          refine ⟨y, rfl, ?_⟩
-          rw [hti] at h
-          simpa [diag] using h
-        | app f hf ts =>
-          rw [hti, Term.subst_app] at h
-          exact absurd h (by simp)
-      by_cases hne : Nonempty ι
-      · obtain ⟨i₀⟩ := hne
-        obtain ⟨y₀, hy₀, hρy₀⟩ := hcomp i₀
-        refine ⟨y₀, funext fun i => ?_⟩
-        obtain ⟨y, hy, hρy⟩ := hcomp i
-        rw [hy, hρ τ y y₀ (by rw [hρy, hρy₀])]
-      · exact ⟨x, funext fun i => absurd ⟨i⟩ hne⟩
+      cases t with
+      | var y => exact ⟨y, rfl⟩
+      | app f hf ts =>
+        rw [Term.subst_app] at hx
+        exact absurd hx (by simp)
     · rintro ⟨x, rfl⟩
-      exact ⟨ρ τ x, by funext i; rw [Val.isubst]; rfl⟩
+      exact ⟨ρ τ x, rfl⟩
   | _ => exact ⟨fun _ => trivial, fun _ => trivial⟩
 
 /-- **And an equality constraint stays one.** -/
-@[simp] theorem XItem.isEq_ren (ρ : Ren S α) (it : XItem S α ι) :
+@[simp] theorem XItem.isEq_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.IsEq (XItem.ren ρ it) ↔ XItem.IsEq it := by
   cases it <;> exact Iff.rfl
 
@@ -892,10 +845,10 @@ section Pars
 the field does. `xPars`, `xDed` and `xSolved` are all of this shape, and so are the readings each
 of the ten rules looks at — which is why (6), the per-rule replay, is a layer of lemmas like this
 one and then ten mechanical arguments. -/
-theorem image_of_mem_map_ren (ρ : Ren S α) (f : XItem S α ι → Option (Sigma α))
-    (hf : ∀ it : XItem S α ι,
+theorem image_of_mem_map_ren (ρ : Ren S α) (f : XItem S α → Option (Sigma α))
+    (hf : ∀ it : XItem S α,
       f (XItem.ren ρ it) = (f it).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
-    (Γ : XSystem S α ι) :
+    (Γ : XSystem S α) :
     {q : Sigma α | some q ∈ (xRen ρ Γ).map f}
       = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' {q | some q ∈ Γ.map f} := by
   ext q
@@ -919,20 +872,20 @@ theorem image_of_mem_map_ren (ρ : Ren S α) (f : XItem S α ι → Option (Sigm
     rfl
 
 /-- **The parameters of a renamed system are the renamed parameters.** -/
-theorem xPars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xPars_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xPars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xPars Γ :=
   image_of_mem_map_ren ρ XItem.par (XItem.par_ren ρ) Γ
 
 /-- **And so are the variables its constraints introduce.** -/
-theorem xDed_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xDed_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xDed (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xDed Γ :=
   image_of_mem_map_ren ρ XItem.dedVar (XItem.dedVar_ren ρ) Γ
 
 /-- **And so does every reading given as a union over the items.** -/
-theorem biUnion_of_ren (ρ : Ren S α) (f : XItem S α ι → Set (Sigma α))
-    (hf : ∀ it : XItem S α ι,
+theorem biUnion_of_ren (ρ : Ren S α) (f : XItem S α → Set (Sigma α))
+    (hf : ∀ it : XItem S α,
       f (XItem.ren ρ it) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' f it)
-    (Γ : XSystem S α ι) :
+    (Γ : XSystem S α) :
     (⋃ it ∈ xRen ρ Γ, f it)
       = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' ⋃ it ∈ Γ, f it := by
   rw [Set.image_iUnion₂]
@@ -945,35 +898,35 @@ theorem biUnion_of_ren (ρ : Ren S α) (f : XItem S α ι → Set (Sigma α))
     exact ⟨XItem.ren ρ jt, ⟨jt, hjt, rfl⟩, by rwa [hf]⟩
 
 /-- **The variable a renamed item binds is the renamed variable.** -/
-@[simp] theorem XItem.bound_ren (ρ : Ren S α) (it : XItem S α ι) :
+@[simp] theorem XItem.bound_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.bound (XItem.ren ρ it)
       = (XItem.bound it).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
   cases it <;> rfl
 
 /-- **And the one it records as resolved.** -/
-@[simp] theorem XItem.solvedVar_ren (ρ : Ren S α) (it : XItem S α ι) :
+@[simp] theorem XItem.solvedVar_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.solvedVar (XItem.ren ρ it)
       = (XItem.solvedVar it).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
   cases it <;> rfl
 
-theorem xSolved_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xSolved_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xSolved (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xSolved Γ :=
   image_of_mem_map_ren ρ XItem.solvedVar (XItem.solvedVar_ren ρ) Γ
 
 /-- **And the variables it introduces** — where the equations' binders need the list to rename
 with them, which `XItem.ren` does. -/
-theorem XItem.intro_ren (ρ : Ren S α) (it : XItem S α ι) :
+theorem XItem.intro_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.intro (XItem.ren ρ it)
       = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.intro it := by
   cases it <;> ext q <;>
     simp [XItem.ren, XItem.intro, XItem.bound, Set.mem_image, eq_comm]
 
-theorem xIntro_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xIntro_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xIntro (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xIntro Γ :=
   biUnion_of_ren ρ XItem.intro (XItem.intro_ren ρ) Γ
 
 /-- **And a variable the system does not introduce has a renaming the renamed one does not.** -/
-theorem not_mem_xIntro_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {p : Sigma α}
+theorem not_mem_xIntro_ren (hinv : RenInv ρ σ) {Γ : XSystem S α} {p : Sigma α}
     (hp : p ∉ xIntro Γ) : (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∉ xIntro (xRen ρ Γ) := by
   rw [xIntro_xRen]
   rintro ⟨q, hq, hqe⟩
@@ -981,7 +934,7 @@ theorem not_mem_xIntro_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {p : Sig
   exact hp hq
 
 /-- **And one it has not resolved.** -/
-theorem not_mem_xSolved_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {p : Sigma α}
+theorem not_mem_xSolved_ren (hinv : RenInv ρ σ) {Γ : XSystem S α} {p : Sigma α}
     (hp : p ∉ xSolved Γ) : (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∉ xSolved (xRen ρ Γ) := by
   rw [xSolved_xRen]
   rintro ⟨q, hq, hqe⟩
@@ -994,44 +947,34 @@ section Vars
 
 variable [DecidableEq (Sigma α)]
 
-/-- **The variables of a renamed term are the renamed variables.** -/
-theorem Term.varFinset_ren (ρ : Ren S α) {τ : S.Srt} (M : Term S α τ) :
-    (↑(M.subst ρ.toSubst).varFinset : Set (Sigma α))
-      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' ↑M.varFinset := by
-  ext q
-  simp only [Term.varFinset_subst, Finset.coe_biUnion, Finset.mem_coe, Set.mem_iUnion,
-    Ren.toSubst_apply, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff,
-    Set.mem_image, exists_prop]
-  exact ⟨fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩, fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩⟩
-
 /-- **The variables of a renamed item's values are the renamed variables.** -/
-theorem XItem.valVars_ren (ρ : Ren S α) (it : XItem S α ι) :
+theorem XItem.valVars_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.valVars (XItem.ren ρ it)
       = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.valVars it := by
   cases it <;>
-    simp [XItem.ren, XItem.valVars, Val.vars_ren, Set.image_union]
+    simp [XItem.ren, XItem.valVars, Term.varFinset_ren, Set.image_union]
 
-theorem xValVars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xValVars_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xValVars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xValVars Γ :=
   biUnion_of_ren ρ XItem.valVars (XItem.valVars_ren ρ) Γ
 
 /-- **And of the values of `Φ` and `𝒞`**, which is what `Narrowing`'s redex premise reads. -/
-theorem XItem.phiVars_ren (ρ : Ren S α) (it : XItem S α ι) :
+theorem XItem.phiVars_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.phiVars (XItem.ren ρ it)
       = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.phiVars it := by
   cases it <;>
-    simp [XItem.ren, XItem.phiVars, Val.vars_ren, Set.image_union]
+    simp [XItem.ren, XItem.phiVars, Term.varFinset_ren, Set.image_union]
 
-theorem xPhiVars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xPhiVars_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xPhiVars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xPhiVars Γ :=
   biUnion_of_ren ρ XItem.phiVars (XItem.phiVars_ren ρ) Γ
 
-theorem xCovered_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xCovered_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xCovered (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xCovered Γ :=
   biUnion_of_ren ρ XItem.covered (XItem.covered_ren ρ) Γ
 
 /-- **And of its recipes.** -/
-theorem XItem.recipeVars_ren (ρ : Ren S α) (it : XItem S α ι) :
+theorem XItem.recipeVars_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.recipeVars (XItem.ren ρ it)
       = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.recipeVars it := by
   cases it <;>
@@ -1039,14 +982,14 @@ theorem XItem.recipeVars_ren (ρ : Ren S α) (it : XItem S α ι) :
 
 /-- **So `var(Σ)` renames**, which is what every freshness side condition of the ten rules reads
 (`procedure.tex`'s "une variable n'apparaissant pas dans `var(Σ)`"). -/
-theorem xVars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xVars_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xVars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xVars Γ := by
   rw [xVars, xVars, xValVars_xRen, biUnion_of_ren ρ XItem.recipeVars (XItem.recipeVars_ren ρ),
     xIntro_xRen, Set.image_union, Set.image_union]
 
 /-- **A variable fresh for a system has a renaming fresh for the renamed one** — which is what
 every rule that invents a variable needs of its freshness premise. -/
-theorem not_mem_xVars_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {p : Sigma α}
+theorem not_mem_xVars_ren (hinv : RenInv ρ σ) {Γ : XSystem S α} {p : Sigma α}
     (hp : p ∉ xVars Γ) : (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∉ xVars (xRen ρ Γ) := by
   rw [xVars_xRen]
   rintro ⟨q, hq, hqe⟩
@@ -1065,21 +1008,21 @@ theorem Term.varFinset_ren' (ρ : Ren S α) {τ : S.Srt} (M : Term S α τ) :
   exact ⟨fun ⟨a, ha, h⟩ => ⟨a, ha, h.symm⟩, fun ⟨a, ha, h⟩ => ⟨a, ha, h.symm⟩⟩
 
 /-- **So `maxpar` is unchanged by a renaming.** -/
-theorem maxpar_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) (Γ : XSystem S α ι) {τ : S.Srt}
+theorem maxpar_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) (Γ : XSystem S α) {τ : S.Srt}
     (M : Term S α τ) : maxpar (xRen ρ Γ) (M.subst ρ.toSubst) = maxpar Γ M := by
   rw [maxpar, maxpar, Term.varFinset_ren', Finset.sup_image]
   exact Finset.sup_congr rfl fun p _ => parLevel_xRen hρ Γ p
 
 /-- **And so is `maxar`**, for the same reason: it is a sup of `dedLevel` over the same variables,
 and the renaming moves neither. -/
-theorem maxar_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) (Γ : XSystem S α ι) {τ : S.Srt}
+theorem maxar_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) (Γ : XSystem S α) {τ : S.Srt}
     (M : Term S α τ) : maxar (xRen ρ Γ) (M.subst ρ.toSubst) = maxar Γ M := by
   rw [maxar, maxar, Term.varFinset_ren', Finset.sup_image]
   exact Finset.sup_congr rfl fun p _ => dedLevel_xRen hρ Γ p
 
 /-- **And `def:ordering`'s order survives it**, which is the thesis' `N ⪯ M` on both sides of a
 renaming — the premise `Discard` carries for `prop:total_strat_equations`. -/
-theorem xPrec_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) {Γ : XSystem S α ι} {τ τ' : S.Srt}
+theorem xPrec_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) {Γ : XSystem S α} {τ τ' : S.Srt}
     {M : Term S α τ} {N : Term S α τ'} (h : XPrec Γ M N) :
     XPrec (xRen ρ Γ) (M.subst ρ.toSubst) (N.subst ρ.toSubst) := by
   refine ⟨by rw [maxpar_ren hρ, maxpar_ren hρ]; exact h.1, fun p hp => ?_⟩
@@ -1093,7 +1036,7 @@ theorem xPrec_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) {Γ : XSystem S α ι
 
 /-- **And both ways**, which is what reading a *reverse* clause under the renaming needs: undo it
 by `ρ⁻¹`. -/
-theorem xPrec_ren_iff {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ τ' : S.Srt}
+theorem xPrec_ren_iff {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ : XSystem S α} {τ τ' : S.Srt}
     {M : Term S α τ} {N : Term S α τ'} :
     XPrec (xRen ρ Γ) (M.subst ρ.toSubst) (N.subst ρ.toSubst) ↔ XPrec Γ M N := by
   refine ⟨fun h => ?_, xPrec_ren hinv.injective⟩
@@ -1119,14 +1062,14 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **So a recipe stays a recipe** at the renamed system — the clause `XItemOk` reads of a
 constraint before it reads the derivation. -/
-theorem xRecipe_ren {ρ : Ren S α} {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+theorem xRecipe_ren {ρ : Ren S α} {Γ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
     (h : XRecipe Γ M) : XRecipe (xRen ρ Γ) (M.subst ρ.toSubst) := by
   refine ⟨pubTerm_ren ρ h.1, ?_⟩
   rw [Term.varFinset_ren, xPars_xRen]
   exact Set.image_mono h.2
 
 /-- **And an open recipe stays one**, over the renamed parameters and constraint variables. -/
-theorem xRecipeOpen_ren {ρ : Ren S α} {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+theorem xRecipeOpen_ren {ρ : Ren S α} {Γ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
     (h : XRecipeOpen Γ M) : XRecipeOpen (xRen ρ Γ) (M.subst ρ.toSubst) := by
   refine ⟨pubTerm_ren ρ h.1, ?_⟩
   rw [Term.varFinset_ren, xPars_xRen, xDed_xRen, ← Set.image_union]
@@ -1138,27 +1081,18 @@ end Recipes
 
 section Assign
 
-/-- **The recipe assignment of the renamed system**: at a renamed variable it gives the renamed
-recipe. Defining it needs the *inverse* `σ`, which is why §4.1.3 asks the renaming to be
+/-- **The assignment of the renamed system**: at a renamed variable it gives the renamed
+term. Defining it needs the *inverse* `σ`, which is why §4.1.3 asks the renaming to be
 invertible: the assignment is read at an item's **binder**, so saying what it does at `ρ X` means
 recovering `X`. -/
 def rcRen (ρ σ : Ren S α) (rc : Subst S α α) : Subst S α α :=
   fun τ y => (rc τ (σ τ y)).subst ρ.toSubst
-
-/-- **And the assignment of values.** -/
-def lvRen (ρ σ : Ren S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
-    ∀ τ : S.Srt, α τ → Val S α ι τ :=
-  fun τ y => Val.isubst (diag ρ.toSubst) (lv τ (σ τ y))
 
 variable {ρ σ : Ren S α}
 
 @[simp] theorem rcRen_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
     (rc : Subst S α α) (τ : S.Srt) (x : α τ) :
     rcRen ρ σ rc τ (ρ τ x) = (rc τ x).subst ρ.toSubst := by rw [rcRen, h]
-
-@[simp] theorem lvRen_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (τ : S.Srt) (x : α τ) :
-    lvRen (ι := ι) ρ σ lv τ (ρ τ x) = Val.isubst (diag ρ.toSubst) (lv τ x) := by rw [lvRen, h]
 
 /-- **Reading an assignment of the renamed system back at the system**: an assignment `θ` applied
 after the renaming is the assignment `y ↦ (θ (ρ y))σ` applied before it. This is what inverts the
@@ -1169,14 +1103,6 @@ theorem subst_comp_ren_inv (θ : Subst S α α) {τ : S.Srt} (t : Term S α τ) 
       = ((t.subst ρ.toSubst).subst θ).subst σ.toSubst := by
   rw [Term.subst_subst, Term.subst_subst]
   rfl
-
-/-- **And at a value.** -/
-theorem isubst_comp_ren_inv (θ : Subst S α α) {τ : S.Srt} (v : Val S α ι τ) :
-    Val.isubst (diag fun υ y => (θ υ (ρ υ y)).subst σ.toSubst) v
-      = Val.isubst (diag σ.toSubst) (Val.isubst (diag θ) (Val.isubst (diag ρ.toSubst) v)) := by
-  funext j
-  rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, isubst_diag_apply]
-  exact subst_comp_ren_inv θ (v j)
 
 /-- **Where the conjugated assignment moves, the assignment moves** — the inversion every clause
 about a unifier's support has to make, the renamed step's assignment being read at `ρ x` and the
@@ -1234,35 +1160,11 @@ theorem Mgu.ren (hinv : RenInv ρ σ) {μ : Subst S α α}
     rw [hcomp θ (μ τ (σ τ y))]
     exact h2
 
-/-- **The renaming commutes with substituting the values** by a plain substitution, which is the
-`diag` form the rules use. -/
-theorem isubst_lvRen_fo (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
-    {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst (diag (rcRen ρ σ μ)) (Val.isubst (diag ρ.toSubst) t)
-      = Val.isubst (diag ρ.toSubst) (Val.isubst (diag μ) t) := by
-  funext i
-  have h₁ : Val.isubst (diag (rcRen ρ σ μ)) (Val.isubst (diag ρ.toSubst) t) i
-      = ((t i).subst ρ.toSubst).subst (rcRen ρ σ μ) := rfl
-  have h₂ : Val.isubst (diag ρ.toSubst) (Val.isubst (diag μ) t) i
-      = ((t i).subst μ).subst ρ.toSubst := rfl
-  rw [h₁, h₂, subst_rcRen h]
-
-/-- **And with the assignment of values.** -/
-theorem isubst_lvRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) t)
-      = Val.isubst (diag ρ.toSubst) (Val.isubst lv t) := by
-  funext i
-  simp only [Val.isubst, Term.subst_subst]
-  refine congrArg (fun θ : Subst S α α => (t i).subst θ) ?_
-  funext υ x
-  simp only [diag, Ren.toSubst_apply, Term.subst_var, lvRen_ren h, Val.isubst]
-
 /-- **And a first-order substitution well formed for a system stays well formed** for the renamed
 one, read through the renaming — which is the condition every rule that records a unifier carries
 (`FoOk`). -/
 theorem foOk_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
-    {μ : Subst S α α} {Γ : XSystem S α ι} (hμ : FoOk μ Γ) :
+    {μ : Subst S α α} {Γ : XSystem S α} (hμ : FoOk μ Γ) :
     FoOk (rcRen ρ σ μ) (xRen ρ Γ) := by
   intro p hp
   rw [xSolved_xRen] at hp
@@ -1272,26 +1174,26 @@ theorem foOk_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ
 /-- **A renaming commutes with substituting the values**, which is how the rules that record a
 unifier build their output. -/
 theorem XItem.substFo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
-    (it : XItem S α ι) :
+    (it : XItem S α) :
     XItem.substFo (rcRen ρ σ μ) (XItem.ren ρ it) = XItem.ren ρ (XItem.substFo μ it) := by
   cases it <;>
-    simp [XItem.substFo, XItem.ren, isubst_lvRen_fo h]
+    simp [XItem.substFo, XItem.ren, subst_rcRen h]
 
 /-- **And with substituting the recipes.** -/
 theorem XItem.substSo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
-    (it : XItem S α ι) :
+    (it : XItem S α) :
     XItem.substSo (rcRen ρ σ μ) (XItem.ren ρ it) = XItem.ren ρ (XItem.substSo μ it) := by
   cases it <;>
     simp [XItem.substSo, XItem.ren, subst_rcRen h]
 
 theorem xSubstFo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
-    (Γ : XSystem S α ι) :
+    (Γ : XSystem S α) :
     xSubstFo (rcRen ρ σ μ) (xRen ρ Γ) = xRen ρ (xSubstFo μ Γ) := by
   rw [xSubstFo, xRen, xRen, xSubstFo, List.map_map, List.map_map]
   exact List.map_congr_left fun it _ => XItem.substFo_ren h μ it
 
 theorem xSubstSo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
-    (Γ : XSystem S α ι) :
+    (Γ : XSystem S α) :
     xSubstSo (rcRen ρ σ μ) (xRen ρ Γ) = xRen ρ (xSubstSo μ Γ) := by
   rw [xSubstSo, xRen, xRen, xSubstSo, List.map_map, List.map_map]
   exact List.map_congr_left fun it _ => XItem.substSo_ren h μ it
@@ -1357,52 +1259,43 @@ theorem rcRen_oneSubst [DecidableEq (Sigma α)] (hinv : RenInv ρ σ) {τ₀ : S
 
 /-- **The records a unifier leaves rename with it.** -/
 theorem xRecordsFo_ren (hinv : RenInv ρ σ) (xs : List (Sigma α)) (μ : Subst S α α) :
-    xRen ρ (xRecordsFo (ι := ι) xs μ)
+    xRen ρ (xRecordsFo xs μ)
       = xRecordsFo (xs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) (rcRen ρ σ μ) := by
   rw [xRecordsFo, xRecordsFo, xRen, List.map_map, List.map_map]
   refine List.map_congr_left fun p _ => ?_
   rw [Function.comp_apply, Function.comp_apply, XItem.ren, rcRen_ren hinv.left]
-  rfl
 
-/-- **The identity assignments are their own renamings**, which is what lets the *syntactic*
-facts `▷_{Φ,𝒞}` rename: they are read at `idSubst` and `dsubstVars`. -/
+/-- **The identity assignment is its own renaming**, which is what lets the *syntactic*
+facts `▷_{Φ,𝒞}` rename: they are read at `idSubst`. -/
 theorem rcRen_idSubst (hinv : RenInv ρ σ) :
     rcRen ρ σ (Term.idSubst : Subst S α α) = Term.idSubst := by
   funext τ y
   change Term.subst ρ.toSubst (Term.var (σ τ y)) = Term.var y
   rw [Term.subst_var, Ren.toSubst_apply, hinv.right]
 
-theorem lvRen_dsubstVars (hinv : RenInv ρ σ) :
-    lvRen ρ σ (dsubstVars S α ι) = dsubstVars S α ι := by
-  funext τ y i
-  change Term.subst (fun ν z => diag ρ.toSubst ν z i) (Term.var (σ τ y)) = Term.var y
-  rw [Term.subst_var]
-  change ρ.toSubst τ (σ τ y) = Term.var y
-  rw [Ren.toSubst_apply, hinv.right]
-
 /-- **The fact a renamed item offers as a constraint or a rule is the renamed fact**, which is
 `XItem.fact_ren` with the constraints included — the reading `▷_{Φ,𝒞}` uses. -/
 theorem XItem.factC_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι) {F : XFact S α ι}
+    (lv : Subst S α α) (it : XItem S α) {F : XFact S α}
     (hf : XItem.factC rc lv it = some F) :
-    XItem.factC (rcRen ρ σ rc) (lvRen ρ σ lv) (XItem.ren ρ it)
-      = some ⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ := by
+    XItem.factC (rcRen ρ σ rc) (rcRen ρ σ lv) (XItem.ren ρ it)
+      = some ⟨F.1, F.2.1.subst ρ.toSubst, F.2.2.subst ρ.toSubst⟩ := by
   cases it with
   | ded X t =>
     simp only [XItem.factC, Option.some.injEq] at hf
     subst hf
-    simp [XItem.ren, XItem.factC, rcRen_ren h, isubst_lvRen h]
+    simp [XItem.ren, XItem.factC, rcRen_ren h, subst_rcRen h]
   | know M t =>
     simp only [XItem.factC, XItem.fact, Option.some.injEq] at hf
     subst hf
-    simp [XItem.ren, XItem.factC, XItem.fact, subst_rcRen h rc M, isubst_lvRen h lv t]
+    simp [XItem.ren, XItem.factC, XItem.fact, subst_rcRen h rc M, subst_rcRen h lv t]
   | _ => exact absurd hf (by simp [XItem.factC, XItem.fact])
 
 theorem mem_xFactsC_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} {F : XFact S α ι}
+    {lv : Subst S α α} {Γ : XSystem S α} {F : XFact S α}
     (hmem : F ∈ xFactsC rc lv Γ) :
-    (⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ : XFact S α ι)
-      ∈ xFactsC (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) := by
+    (⟨F.1, F.2.1.subst ρ.toSubst, F.2.2.subst ρ.toSubst⟩ : XFact S α)
+      ∈ xFactsC (rcRen ρ σ rc) (rcRen ρ σ lv) (xRen ρ Γ) := by
   obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hmem
   exact List.mem_map.mpr ⟨XItem.ren ρ it, mem_xRen_of_mem hit,
     XItem.factC_ren h rc lv it hfact⟩
@@ -1415,30 +1308,25 @@ variable [Kinds S] {ρ σ : Ren S α}
 
 /-- **A derivation renames**, recipe and value together. This is `XDed.substFo_of_facts` and
 `XDed.substSo_of_facts` at once, which is what a renaming needs — both sides of a fact move. -/
-theorem XDed.substBoth {F F' : Set (XFact S α ι)} {θ : Subst S α α}
-    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F →
-      XDed F' (M.subst θ) (Val.isubst (diag θ) t)) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
-      XDed F' (M.subst θ) (Val.isubst (diag θ) t) := by
+theorem XDed.substBoth {F F' : Set (XFact S α)} {θ : Subst S α α}
+    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Term S α τ), (⟨τ, M, t⟩ : XFact S α) ∈ F →
+      XDed F' (M.subst θ) (t.subst θ)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed F M t →
+      XDed F' (M.subst θ) (t.subst θ) := by
   intro τ M t h
   induction h with
   | fact hk => exact hmap _ _ _ hk
   | @app υ g hg hpub Ms ts _ ih =>
-    have heq : Val.isubst (diag θ) (fun j => Term.app g hg fun i => ts i j)
-        = fun j => Term.app g hg fun i => Val.isubst (diag θ) (ts i) j := by
-      funext j
-      rw [Val.isubst, Term.subst_app]
-      rfl
-    rw [heq, Term.subst_app]
+    rw [Term.subst_app, Term.subst_app]
     exact .app hg hpub _ _ ih
 
 /-- **And a syntactic derivation renames**, which is the premise `Discard` reads. -/
-theorem xDedSyn_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt}
-    {M : Term S α τ} {t : Val S α ι τ} (hd : XDed (xFactsSyn Γ) M t) :
-    XDed (xFactsSyn (xRen ρ Γ)) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) := by
+theorem xDedSyn_ren (hinv : RenInv ρ σ) {Γ : XSystem S α} {τ : S.Srt}
+    {M : Term S α τ} {t : Term S α τ} (hd : XDed (xFactsSyn Γ) M t) :
+    XDed (xFactsSyn (xRen ρ Γ)) (M.subst ρ.toSubst) (t.subst ρ.toSubst) := by
   refine XDed.substBoth (fun _ M₀ t₀ hm => .fact ?_) hd
   have hc := mem_xFactsC_ren hinv.left hm
-  rwa [rcRen_idSubst hinv, lvRen_dsubstVars hinv] at hc
+  rwa [rcRen_idSubst hinv] at hc
 
 end DedSyn
 
@@ -1459,55 +1347,48 @@ theorem normal_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R : 
 
 /-- **And so does a disequality.** -/
 theorem neqv_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {E : Rules S α} {τ : S.Srt}
-    {u v : Val S α ι τ} (hne : Val.Neqv E u v) :
-    Val.Neqv E (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v) := by
-  intro i hc
-  refine hne i ?_
-  have hu : Val.isubst (diag ρ.toSubst) u i = (u i).subst ρ.toSubst := rfl
-  have hv : Val.isubst (diag ρ.toSubst) v i = (v i).subst ρ.toSubst := rfl
-  rw [hu, hv] at hc
+    {u v : Term S α τ} (hne : ¬ Conv E u v) :
+    ¬ Conv E (u.subst ρ.toSubst) (v.subst ρ.toSubst) := by
+  intro hc
+  refine hne ?_
   have hs := conv_subst hc σ.toSubst
   rwa [Term.subst_ren_ren h, Term.subst_ren_ren h] at hs
 
 /-- **And an equality**, `=ᴱ` being a congruence — this one needs no inverse. -/
-theorem eqv_ren (ρ : Ren S α) {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ}
-    (he : Val.Eqv E u v) :
-    Val.Eqv E (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v) := by
-  intro i
-  have hu : Val.isubst (diag ρ.toSubst) u i = (u i).subst ρ.toSubst := rfl
-  have hv : Val.isubst (diag ρ.toSubst) v i = (v i).subst ρ.toSubst := rfl
-  rw [hu, hv]
-  exact conv_subst (he i) _
+theorem eqv_ren (ρ : Ren S α) {E : Rules S α} {τ : S.Srt} {u v : Term S α τ}
+    (he : Conv E u v) :
+    Conv E (u.subst ρ.toSubst) (v.subst ρ.toSubst) :=
+  conv_subst he _
 
 /-- **The fact a renamed item offers is the renamed fact.** -/
 theorem XItem.fact_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc : Subst S α α)
-    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι) {F : XFact S α ι}
+    (lv : Subst S α α) (it : XItem S α) {F : XFact S α}
     (hf : XItem.fact rc lv it = some F) :
-    XItem.fact (rcRen ρ σ rc) (lvRen ρ σ lv) (XItem.ren ρ it)
-      = some ⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ := by
+    XItem.fact (rcRen ρ σ rc) (rcRen ρ σ lv) (XItem.ren ρ it)
+      = some ⟨F.1, F.2.1.subst ρ.toSubst, F.2.2.subst ρ.toSubst⟩ := by
   cases it with
   | know M₀ t₀ =>
     rw [XItem.fact, Option.some.injEq] at hf
     subst hf
-    rw [XItem.ren, XItem.fact, subst_rcRen h rc M₀, isubst_lvRen h lv t₀]
+    rw [XItem.ren, XItem.fact, subst_rcRen h rc M₀, subst_rcRen h lv t₀]
   | _ => exact absurd hf (by simp [XItem.fact])
 
 /-- **So the facts of the renamed system are the renamed facts.** -/
 theorem mem_xFacts_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} {F : XFact S α ι}
+    {lv : Subst S α α} {Γ : XSystem S α} {F : XFact S α}
     (hmem : F ∈ xFacts rc lv Γ) :
-    (⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ : XFact S α ι)
-      ∈ xFacts (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) := by
+    (⟨F.1, F.2.1.subst ρ.toSubst, F.2.2.subst ρ.toSubst⟩ : XFact S α)
+      ∈ xFacts (rcRen ρ σ rc) (rcRen ρ σ lv) (xRen ρ Γ) := by
   obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hmem
   exact List.mem_map.mpr ⟨XItem.ren ρ it, mem_xRen_of_mem hit,
     XItem.fact_ren h rc lv it hfact⟩
 
 /-- **And a derivation over them renames.** -/
 theorem xDed_ren [Kinds S] (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (hd : XDed (xFacts rc lv Γ) M t) :
-    XDed (xFacts (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ)) (M.subst ρ.toSubst)
-      (Val.isubst (diag ρ.toSubst) t) :=
+    {lv : Subst S α α} {Γ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} (hd : XDed (xFacts rc lv Γ) M t) :
+    XDed (xFacts (rcRen ρ σ rc) (rcRen ρ σ lv) (xRen ρ Γ)) (M.subst ρ.toSubst)
+      (t.subst ρ.toSubst) :=
   XDed.substBoth (fun _ _ _ hm => .fact (mem_xFacts_ren h hm)) hd
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
@@ -1517,9 +1398,9 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
 normality conditions travel by the three semantic facts above, and the records travel by the two
 commutations — the renamed assignment at a renamed binder being the renamed value. -/
 theorem xItemOk_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ pre : XSystem S α ι} {it : XItem S α ι}
+    {lv : Subst S α α} {Γ pre : XSystem S α} {it : XItem S α}
     (hok : XItemOk E R weak rc lv Γ pre it) :
-    XItemOk E R weak (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) (xRen ρ pre)
+    XItemOk E R weak (rcRen ρ σ rc) (rcRen ρ σ lv) (xRen ρ Γ) (xRen ρ pre)
       (XItem.ren ρ it) := by
   cases it with
   | pub w => trivial
@@ -1529,20 +1410,20 @@ theorem xItemOk_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc 
     cases weak with
     | true =>
       obtain ⟨t', hd', heq'⟩ := hded
-      exact ⟨Val.isubst (diag ρ.toSubst) t', by rw [rcRen_ren h]; exact xDed_ren h hd',
-        by rw [isubst_lvRen h]; exact eqv_ren ρ heq'⟩
+      exact ⟨t'.subst ρ.toSubst, by rw [rcRen_ren h]; exact xDed_ren h hd',
+        by rw [subst_rcRen h]; exact eqv_ren ρ heq'⟩
     | false =>
-      rw [rcRen_ren h, isubst_lvRen h]
+      rw [rcRen_ren h, subst_rcRen h]
       exact xDed_ren h hded
   | eq u v =>
-    change Val.Eqv E (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) u))
-      (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) v))
-    rw [isubst_lvRen h, isubst_lvRen h]
+    change Conv E ((u.subst ρ.toSubst).subst (rcRen ρ σ lv))
+      ((v.subst ρ.toSubst).subst (rcRen ρ σ lv))
+    rw [subst_rcRen h, subst_rcRen h]
     exact eqv_ren ρ hok
   | neq u v =>
-    change Val.Neqv E (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) u))
-      (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) v))
-    rw [isubst_lvRen h, isubst_lvRen h]
+    change ¬ Conv E ((u.subst ρ.toSubst).subst (rcRen ρ σ lv))
+      ((v.subst ρ.toSubst).subst (rcRen ρ σ lv))
+    rw [subst_rcRen h, subst_rcRen h]
     exact neqv_ren h hok
   | know M t => trivial
   | eqn Zs M N => trivial
@@ -1550,29 +1431,29 @@ theorem xItemOk_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc 
     cases weak with
     | true => trivial
     | false =>
-      change ∀ i, Normal R (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) t) i)
-      rw [isubst_lvRen h]
-      exact fun i => normal_ren h (hok i)
+      change Normal R ((t.subst ρ.toSubst).subst (rcRen ρ σ lv))
+      rw [subst_rcRen h]
+      exact normal_ren h hok
   | solFo x t =>
     cases weak with
     | true =>
-      change Val.Eqv E (lvRen ρ σ lv _ (ρ _ x))
-        (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) t))
-      rw [lvRen_ren h, isubst_lvRen h]
+      change Conv E (rcRen ρ σ lv _ (ρ _ x))
+        ((t.subst ρ.toSubst).subst (rcRen ρ σ lv))
+      rw [rcRen_ren h, subst_rcRen h]
       exact eqv_ren ρ hok
     | false =>
-      change lvRen ρ σ lv _ (ρ _ x)
-        = Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) t)
-      rw [lvRen_ren h, isubst_lvRen h, hok]
+      change rcRen ρ σ lv _ (ρ _ x)
+        = (t.subst ρ.toSubst).subst (rcRen ρ σ lv)
+      rw [rcRen_ren h, subst_rcRen h, hok]
   | solSo X M =>
     change rcRen ρ σ rc _ (ρ _ X) = (M.subst ρ.toSubst).subst (rcRen ρ σ rc)
     rw [rcRen_ren h, subst_rcRen h, hok]
 
 /-- **And so does the whole run**, the prefix renaming along with the system. -/
 theorem xRunsFrom_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
-    ∀ (Δ pre : XSystem S α ι), XRunsFrom E R weak rc lv Γ pre Δ →
-      XRunsFrom E R weak (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) (xRen ρ pre) (xRen ρ Δ) := by
+    {lv : Subst S α α} {Γ : XSystem S α} :
+    ∀ (Δ pre : XSystem S α), XRunsFrom E R weak rc lv Γ pre Δ →
+      XRunsFrom E R weak (rcRen ρ σ rc) (rcRen ρ σ lv) (xRen ρ Γ) (xRen ρ pre) (xRen ρ Δ) := by
   intro Δ
   induction Δ with
   | nil => exact fun _ _ => trivial
@@ -1587,9 +1468,9 @@ theorem xRunsFrom_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {r
 solution of `Σρ`, with the assignments read through the inverse. The clause the thesis states is the
 other direction, and it is this one applied at `σ`, since `Σρσ = Σ`. -/
 theorem xSatBy_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+    {lv : Subst S α α} {Γ : XSystem S α}
     (hsat : XSatBy E R weak rc lv Γ) :
-    XSatBy E R weak (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) := by
+    XSatBy E R weak (rcRen ρ σ rc) (rcRen ρ σ lv) (xRen ρ Γ) := by
   have hr := xRunsFrom_ren h Γ [] hsat
   rwa [xRen_nil] at hr
 
@@ -1602,9 +1483,9 @@ section Drop2
 /-- **Filtering a list cannot change what its readings offer**, when every item filtered out
 offers nothing. Both readings a solution looks at — the facts of `Φ, 𝒞` and the parameters — are of
 this shape, and a normality condition offers neither. -/
-theorem mem_map_filter_iff {β : Type} (f : XItem S α ι → Option β)
-    (g : XItem S α ι → Bool) (hg : ∀ it : XItem S α ι, g it = false → f it = none) :
-    ∀ (Γ : XSystem S α ι) (b : β), some b ∈ (Γ.filter g).map f ↔ some b ∈ Γ.map f := by
+theorem mem_map_filter_iff {β : Type} (f : XItem S α → Option β)
+    (g : XItem S α → Bool) (hg : ∀ it : XItem S α, g it = false → f it = none) :
+    ∀ (Γ : XSystem S α) (b : β), some b ∈ (Γ.filter g).map f ↔ some b ∈ Γ.map f := by
   intro Γ
   induction Γ with
   | nil => exact fun b => Iff.rfl
@@ -1617,21 +1498,21 @@ theorem mem_map_filter_iff {β : Type} (f : XItem S α ι → Option β)
         hg it (by simpa using hit), ih b]
       simp
 
-theorem xFacts_xDropSlack (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (Γ : XSystem S α ι) : xFacts rc lv (xDropSlack Γ) = xFacts rc lv Γ := by
+theorem xFacts_xDropSlack (rc : Subst S α α) (lv : Subst S α α)
+    (Γ : XSystem S α) : xFacts rc lv (xDropSlack Γ) = xFacts rc lv Γ := by
   ext F
   exact mem_map_filter_iff (XItem.fact rc lv) _
     (fun it h => by cases it <;> simp_all [XItem.isSlack, XItem.fact]) Γ F
 
-theorem xPars_xDropSlack (Γ : XSystem S α ι) : xPars (xDropSlack Γ) = xPars Γ := by
+theorem xPars_xDropSlack (Γ : XSystem S α) : xPars (xDropSlack Γ) = xPars Γ := by
   ext p
   exact mem_map_filter_iff XItem.par _
     (fun it h => by cases it <;> simp_all [XItem.isSlack, XItem.par]) Γ p
 
 /-- **A block of such items declares no parameter**, so appending one leaves the arity
 reading of a prefix alone — which is all the condition on a constraint's recipe looks at. -/
-theorem xPars_append_slack {A : XSystem S α ι} (hA : ∀ it ∈ A, XItem.isSlack it = true) :
-    ∀ pre : XSystem S α ι, xPars (pre ++ A) = xPars pre := by
+theorem xPars_append_slack {A : XSystem S α} (hA : ∀ it ∈ A, XItem.isSlack it = true) :
+    ∀ pre : XSystem S α, xPars (pre ++ A) = xPars pre := by
   intro pre
   ext p
   simp only [xPars, List.map_append, List.mem_append, Set.mem_ofPred_eq, or_iff_left_iff_imp]
@@ -1643,8 +1524,8 @@ theorem xPars_append_slack {A : XSystem S α ι} (hA : ∀ it ∈ A, XItem.isSla
 /-- **And a solution reads the prefix only through that**, so two prefixes with the same parameters
 make the same conditions. -/
 theorem xItemOk_congr_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ pre pre' : XSystem S α ι}
-    (hpars : xPars pre = xPars pre') {it : XItem S α ι}
+    {rc : Subst S α α} {lv : Subst S α α} {Γ pre pre' : XSystem S α}
+    (hpars : xPars pre = xPars pre') {it : XItem S α}
     (h : XItemOk E R weak rc lv Γ pre it) : XItemOk E R weak rc lv Γ pre' it := by
   cases it with
   | ded X t => exact ⟨⟨h.1.1, hpars ▸ h.1.2⟩, h.2⟩
@@ -1652,8 +1533,8 @@ theorem xItemOk_congr_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 
 /-- **Peeling a block off the front of a run.** -/
 theorem xRunsFrom_append_left [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
-    ∀ (A B pre : XSystem S α ι), XRunsFrom E R weak rc lv Γ pre (A ++ B) →
+    {rc : Subst S α α} {lv : Subst S α α} {Γ : XSystem S α} :
+    ∀ (A B pre : XSystem S α), XRunsFrom E R weak rc lv Γ pre (A ++ B) →
       XRunsFrom E R weak rc lv Γ (pre ++ A) B := by
   intro A
   induction A with
@@ -1666,8 +1547,8 @@ theorem xRunsFrom_append_left [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S 
 
 /-- **And it only ever asks for *more* parameters**, so a longer prefix is no obstacle. -/
 theorem xItemOk_mono_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ pre pre' : XSystem S α ι}
-    (hpars : xPars pre ⊆ xPars pre') {it : XItem S α ι}
+    {rc : Subst S α α} {lv : Subst S α α} {Γ pre pre' : XSystem S α}
+    (hpars : xPars pre ⊆ xPars pre') {it : XItem S α}
     (h : XItemOk E R weak rc lv Γ pre it) : XItemOk E R weak rc lv Γ pre' it := by
   cases it with
   | ded X t => exact ⟨RecipeIn.mono hpars h.1, h.2⟩
@@ -1675,8 +1556,8 @@ theorem xItemOk_mono_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} 
 
 /-- **A whole run reads its prefix only through the parameters too.** -/
 theorem xRunsFrom_congr_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
-    ∀ (Δ pre pre' : XSystem S α ι), xPars pre = xPars pre' →
+    {rc : Subst S α α} {lv : Subst S α α} {Γ : XSystem S α} :
+    ∀ (Δ pre pre' : XSystem S α), xPars pre = xPars pre' →
       XRunsFrom E R weak rc lv Γ pre Δ → XRunsFrom E R weak rc lv Γ pre' Δ := by
   intro Δ
   induction Δ with
@@ -1691,8 +1572,8 @@ theorem xRunsFrom_congr_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S �
 is read only through its parameters, so the items the move steps over see the same ones, and the
 item itself ends up with a longer prefix than it had. -/
 theorem xRunsFrom_move_one [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
-    ∀ (B pre : XSystem S α ι) (it : XItem S α ι), XItem.par it = none →
+    {rc : Subst S α α} {lv : Subst S α α} {Γ : XSystem S α} :
+    ∀ (B pre : XSystem S α) (it : XItem S α), XItem.par it = none →
       XRunsFrom E R weak rc lv Γ pre (it :: B) →
       XRunsFrom E R weak rc lv Γ pre (B ++ [it]) := by
   intro B
@@ -1719,8 +1600,8 @@ theorem xRunsFrom_move_one [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 
 /-- **And so does moving a whole par-free block.** -/
 theorem xRunsFrom_move_block [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
-    ∀ (Δ B pre : XSystem S α ι), (∀ it ∈ Δ, XItem.par it = none) →
+    {rc : Subst S α α} {lv : Subst S α α} {Γ : XSystem S α} :
+    ∀ (Δ B pre : XSystem S α), (∀ it ∈ Δ, XItem.par it = none) →
       XRunsFrom E R weak rc lv Γ pre (Δ ++ B) → XRunsFrom E R weak rc lv Γ pre (B ++ Δ) := by
   intro Δ
   induction Δ with
@@ -1736,8 +1617,8 @@ theorem xRunsFrom_move_block [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S �
 
 /-- **The front of a run is a run.** -/
 theorem xRunsFrom_of_append [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
-    ∀ (A B pre : XSystem S α ι),
+    {rc : Subst S α α} {lv : Subst S α α} {Γ : XSystem S α} :
+    ∀ (A B pre : XSystem S α),
       XRunsFrom E R weak rc lv Γ pre (A ++ B) → XRunsFrom E R weak rc lv Γ pre A := by
   intro A
   induction A with
@@ -1749,8 +1630,8 @@ theorem xRunsFrom_of_append [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α
 
 /-- **And two runs compose.** -/
 theorem xRunsFrom_append [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
-    ∀ (A B pre : XSystem S α ι), XRunsFrom E R weak rc lv Γ pre A →
+    {rc : Subst S α α} {lv : Subst S α α} {Γ : XSystem S α} :
+    ∀ (A B pre : XSystem S α), XRunsFrom E R weak rc lv Γ pre A →
       XRunsFrom E R weak rc lv Γ (pre ++ A) B → XRunsFrom E R weak rc lv Γ pre (A ++ B) := by
   intro A
   induction A with
@@ -1764,15 +1645,15 @@ theorem xRunsFrom_append [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {
     rwa [he]
 
 /-- **The facts do not move**, being a set. -/
-theorem xFacts_perm {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    {Γ Δ : XSystem S α ι} (h : Γ.Perm Δ) : xFacts rc lv Γ = xFacts rc lv Δ := by
+theorem xFacts_perm {rc : Subst S α α} {lv : Subst S α α}
+    {Γ Δ : XSystem S α} (h : Γ.Perm Δ) : xFacts rc lv Γ = xFacts rc lv Δ := by
   ext F
   exact ⟨fun hF => (h.map _).mem_iff.mp hF, fun hF => (h.map _).mem_iff.mpr hF⟩
 
 /-- **What a list whose non-normality part begins with `it` looks like**: a block of normality
 conditions, then `it`, then the rest. -/
-theorem exists_dropSlack_cons : ∀ (Δ : XSystem S α ι) (it : XItem S α ι) (L : XSystem S α ι),
-    xDropSlack Δ = it :: L → ∃ A rest : XSystem S α ι, Δ = A ++ it :: rest ∧
+theorem exists_dropSlack_cons : ∀ (Δ : XSystem S α) (it : XItem S α) (L : XSystem S α),
+    xDropSlack Δ = it :: L → ∃ A rest : XSystem S α, Δ = A ++ it :: rest ∧
       (∀ jt ∈ A, XItem.isSlack jt = true) ∧ xDropSlack rest = L := by
   intro Δ
   induction Δ with
@@ -1791,8 +1672,8 @@ theorem exists_dropSlack_cons : ∀ (Δ : XSystem S α ι) (it : XItem S α ι) 
 
 /-- **And a solution reads the system only through its facts.** -/
 theorem xItemOk_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G G' pre : XSystem S α ι}
-    (hfacts : xFacts rc lv G = xFacts rc lv G') {it : XItem S α ι}
+    {rc : Subst S α α} {lv : Subst S α α} {G G' pre : XSystem S α}
+    (hfacts : xFacts rc lv G = xFacts rc lv G') {it : XItem S α}
     (h : XItemOk E R weak rc lv G pre it) : XItemOk E R weak rc lv G' pre it := by
   cases it with
   | ded X t =>
@@ -1807,9 +1688,9 @@ theorem xItemOk_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α
 
 /-- **A run reads its system only through the facts.** -/
 theorem xRunsFrom_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G G' : XSystem S α ι}
+    {rc : Subst S α α} {lv : Subst S α α} {G G' : XSystem S α}
     (hfacts : xFacts rc lv G = xFacts rc lv G') :
-    ∀ (Δ pre : XSystem S α ι), XRunsFrom E R weak rc lv G pre Δ →
+    ∀ (Δ pre : XSystem S α), XRunsFrom E R weak rc lv G pre Δ →
       XRunsFrom E R weak rc lv G' pre Δ := by
   intro Δ
   induction Δ with
@@ -1825,7 +1706,7 @@ it to the end of its arity zone (`exists_zone_end`) keeps every item's condition
 set and do not move at all, the items the block steps over see the same parameters, and the block's
 own items end up with a longer prefix than they had. -/
 theorem xSatBy_move_block [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {A C B Δ : XSystem S α ι}
+    {rc : Subst S α α} {lv : Subst S α α} {A C B Δ : XSystem S α}
     (hpar : ∀ it ∈ Δ, XItem.par it = none)
     (h : XSatBy E R weak rc lv (A ++ Δ ++ C ++ B)) :
     XSatBy E R weak rc lv (A ++ C ++ Δ ++ B) := by
@@ -1856,8 +1737,8 @@ theorem xSatBy_move_block [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} 
 /-- **Neither a normality condition's own clause nor a record's reads the prefix at all** — the
 prefix is read only by a constraint, through the recipe that answers it. -/
 theorem xItemOk_slack_congr_pre [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G pre pre' : XSystem S α ι}
-    {jt : XItem S α ι} (hjn : XItem.isSlack jt = true)
+    {rc : Subst S α α} {lv : Subst S α α} {G pre pre' : XSystem S α}
+    {jt : XItem S α} (hjn : XItem.isSlack jt = true)
     (h : XItemOk E R weak rc lv G pre jt) : XItemOk E R weak rc lv G pre' jt := by
   cases jt with
   | norm t => exact h
@@ -1871,9 +1752,9 @@ first-order records. The two systems agree once those are dropped, so their fact
 remaining items appear in both in the same order; their prefixes differ, but only by items that
 declare no parameter, and the prefix is read only through its parameters. -/
 theorem xRunsFrom_dropSlack [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G G' : XSystem S α ι}
+    {rc : Subst S α α} {lv : Subst S α α} {G G' : XSystem S α}
     (hfacts : xFacts rc lv G = xFacts rc lv G') :
-    ∀ (Δ Δ' pre pre' : XSystem S α ι), xDropSlack Δ = xDropSlack Δ' → xPars pre = xPars pre' →
+    ∀ (Δ Δ' pre pre' : XSystem S α), xDropSlack Δ = xDropSlack Δ' → xPars pre = xPars pre' →
       (∀ it ∈ Δ, XItem.isSlack it = true → XItemOk E R weak rc lv G pre it) →
       XRunsFrom E R weak rc lv G' pre' Δ' → XRunsFrom E R weak rc lv G pre Δ := by
   intro Δ
@@ -1881,7 +1762,7 @@ theorem xRunsFrom_dropSlack [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α
   | nil => exact fun _ _ _ _ _ _ _ => trivial
   | cons it rest ih =>
     intro Δ' pre pre' hdrop hpars hnorm hrun
-    have hnormpars : ∀ (X : XSystem S α ι) (jt : XItem S α ι), XItem.isSlack jt = true →
+    have hnormpars : ∀ (X : XSystem S α) (jt : XItem S α), XItem.isSlack jt = true →
         xPars (X ++ [jt]) = xPars X := fun X jt hjt => by
       rw [xPars_append_slack (fun kt hkt => by
         rw [List.mem_singleton.mp hkt]; exact hjt)]
@@ -1985,27 +1866,27 @@ theorem synReplaces_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) 
 
 /-- **`Narrowing`'s normalisation conditions rename with the replacement.** -/
 theorem xNorms_ren (ρ : Ren S α) (e : ElemRepl S α) :
-    xRen ρ (xNorms (ι := ι) e) = xNorms (e.ren ρ) := by
+    xRen ρ (xNorms e) = xNorms (e.ren ρ) := by
   rw [xNorms, xRen_ofFn]
   rfl
 
 /-- **And so does the narrowed system, item by item.** -/
 theorem XItem.Narrows.ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {e : ElemRepl S α}
-    {it it' : XItem S α ι} (hn : XItem.Narrows e it it') :
+    {it it' : XItem S α} (hn : XItem.Narrows e it it') :
     XItem.Narrows (e.ren ρ) (XItem.ren ρ it) (XItem.ren ρ it') := by
   cases hn with
   | pub w => exact .pub _
-  | ded X hr => exact .ded _ fun i => synReplaces_ren h (hr i)
-  | eq hu hv => exact .eq (fun i => synReplaces_ren h (hu i)) fun i => synReplaces_ren h (hv i)
-  | neq hu hv => exact .neq (fun i => synReplaces_ren h (hu i)) fun i => synReplaces_ren h (hv i)
-  | know M hr => exact .know _ fun i => synReplaces_ren h (hr i)
+  | ded X hr => exact .ded _ (synReplaces_ren h hr)
+  | eq hu hv => exact .eq (synReplaces_ren h hu) (synReplaces_ren h hv)
+  | neq hu hv => exact .neq (synReplaces_ren h hu) (synReplaces_ren h hv)
+  | know M hr => exact .know _ (synReplaces_ren h hr)
   | eqn Zs M N => exact .eqn _ _ _
   | norm t => exact .norm _
   | solFo x t => exact .solFo _ _
   | solSo X M => exact .solSo _ _
 
 theorem xRen_narrows (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {e : ElemRepl S α}
-    {Γ Γ' : XSystem S α ι} (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ') :
+    {Γ Γ' : XSystem S α} (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ') :
     List.Forall₂ (XItem.Narrows (e.ren ρ)) (xRen ρ Γ) (xRen ρ Γ') := by
   induction hnar with
   | nil => exact List.Forall₂.nil
@@ -2013,9 +1894,9 @@ theorem xRen_narrows (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {e 
 
 /-- **A normalisation condition of a renamed system is a renamed normalisation condition** — the
 inversion `Narrowing`'s side condition on `𝒩` needs. -/
-theorem exists_norm_of_mem_xRen {ρ : Ren S α} {Γ : XSystem S α ι} {υ : S.Srt}
-    {t : Val S α ι υ} (hmem : XItem.norm t ∈ xRen ρ Γ) :
-    ∃ t₀ : Val S α ι υ, XItem.norm t₀ ∈ Γ ∧ t = Val.isubst (diag ρ.toSubst) t₀ := by
+theorem exists_norm_of_mem_xRen {ρ : Ren S α} {Γ : XSystem S α} {υ : S.Srt}
+    {t : Term S α υ} (hmem : XItem.norm t ∈ xRen ρ Γ) :
+    ∃ t₀ : Term S α υ, XItem.norm t₀ ∈ Γ ∧ t = t₀.subst ρ.toSubst := by
   obtain ⟨it, hit, hite⟩ := List.mem_map.mp hmem
   cases it <;> simp only [XItem.ren, XItem.norm.injEq, reduceCtorEq] at hite
   obtain ⟨rfl, hh⟩ := hite
@@ -2023,10 +1904,10 @@ theorem exists_norm_of_mem_xRen {ρ : Ren S α} {Γ : XSystem S α ι} {υ : S.S
 
 /-- **A rule of a renamed frame is a renamed rule**, the inversion the sixth component's bound
 reads. -/
-theorem exists_know_of_mem_xRen {ρ : Ren S α} {Γ : XSystem S α ι} {υ : S.Srt}
-    {M : Term S α υ} {t : Val S α ι υ} (hmem : XItem.know M t ∈ xRen ρ Γ) :
-    ∃ (M₀ : Term S α υ) (t₀ : Val S α ι υ), XItem.know M₀ t₀ ∈ Γ ∧
-      M = M₀.subst ρ.toSubst ∧ t = Val.isubst (diag ρ.toSubst) t₀ := by
+theorem exists_know_of_mem_xRen {ρ : Ren S α} {Γ : XSystem S α} {υ : S.Srt}
+    {M : Term S α υ} {t : Term S α υ} (hmem : XItem.know M t ∈ xRen ρ Γ) :
+    ∃ (M₀ : Term S α υ) (t₀ : Term S α υ), XItem.know M₀ t₀ ∈ Γ ∧
+      M = M₀.subst ρ.toSubst ∧ t = t₀.subst ρ.toSubst := by
   obtain ⟨it, hit, hite⟩ := List.mem_map.mp hmem
   cases it <;> simp only [XItem.ren, XItem.know.injEq, reduceCtorEq] at hite
   obtain ⟨rfl, hM, ht⟩ := hite
@@ -2163,18 +2044,9 @@ theorem Term.subst_ren_eq_self {τ : S.Srt} {t : Term S α τ}
     (h : ∀ p ∈ t.varFinset, ρ p.1 p.2 = p.2) : t.subst ρ.toSubst = t :=
   Term.subst_eq_self_of_eq_var fun p hp => by rw [Ren.toSubst_apply, h p hp]
 
-/-- **A renaming that fixes a value's variables fixes the value.** -/
-theorem Val.isubst_ren_eq_self {τ : S.Srt} {t : Val S α ι τ}
-    (hfo : ∀ p ∈ Val.vars t, ρ p.1 p.2 = p.2) :
-    Val.isubst (diag ρ.toSubst) t = t := by
-  funext i
-  rw [isubst_diag_apply]
-  refine Term.subst_eq_self_of_eq_var fun p hp => ?_
-  rw [Ren.toSubst, hfo p (Set.mem_iUnion.mpr ⟨i, hp⟩)]
-
 /-- **A renaming that fixes an item's variables fixes the item** — the three readings being the
 values, the recipes and what the item introduces, which is where an equation's binders sit. -/
-theorem XItem.ren_eq_self_of_fix {it : XItem S α ι}
+theorem XItem.ren_eq_self_of_fix {it : XItem S α}
     (hv : ∀ p ∈ XItem.valVars it, ρ p.1 p.2 = p.2)
     (hr : ∀ p ∈ XItem.recipeVars it, ρ p.1 p.2 = p.2)
     (hi : ∀ p ∈ XItem.intro it, ρ p.1 p.2 = p.2) : XItem.ren ρ it = it := by
@@ -2182,15 +2054,15 @@ theorem XItem.ren_eq_self_of_fix {it : XItem S α ι}
   | @pub τ w =>
     rw [XItem.ren, hi ⟨τ, w⟩ rfl]
   | @ded τ X t =>
-    rw [XItem.ren, hi ⟨τ, X⟩ rfl, Val.isubst_ren_eq_self hv]
+    rw [XItem.ren, hi ⟨τ, X⟩ rfl, Term.subst_ren_eq_self hv]
   | eq u v =>
-    rw [XItem.ren, Val.isubst_ren_eq_self fun p hp => hv p (Or.inl hp),
-      Val.isubst_ren_eq_self fun p hp => hv p (Or.inr hp)]
+    rw [XItem.ren, Term.subst_ren_eq_self fun p hp => hv p (Or.inl hp),
+      Term.subst_ren_eq_self fun p hp => hv p (Or.inr hp)]
   | neq u v =>
-    rw [XItem.ren, Val.isubst_ren_eq_self fun p hp => hv p (Or.inl hp),
-      Val.isubst_ren_eq_self fun p hp => hv p (Or.inr hp)]
+    rw [XItem.ren, Term.subst_ren_eq_self fun p hp => hv p (Or.inl hp),
+      Term.subst_ren_eq_self fun p hp => hv p (Or.inr hp)]
   | know M t =>
-    rw [XItem.ren, Val.isubst_ren_eq_self hv, Term.subst_ren_eq_self hr]
+    rw [XItem.ren, Term.subst_ren_eq_self hv, Term.subst_ren_eq_self hr]
   | eqn Zs M N =>
     have hz : (Zs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) = Zs := by
       refine (List.map_congr_left fun p hp => ?_).trans (List.map_id _)
@@ -2199,15 +2071,15 @@ theorem XItem.ren_eq_self_of_fix {it : XItem S α ι}
     rw [XItem.ren, hz, Term.subst_ren_eq_self fun p hp => hr p (Or.inl hp),
       Term.subst_ren_eq_self fun p hp => hr p (Or.inr hp)]
   | norm t =>
-    rw [XItem.ren, Val.isubst_ren_eq_self hv]
+    rw [XItem.ren, Term.subst_ren_eq_self hv]
   | @solFo τ x t =>
-    rw [XItem.ren, hi ⟨τ, x⟩ rfl, Val.isubst_ren_eq_self hv]
+    rw [XItem.ren, hi ⟨τ, x⟩ rfl, Term.subst_ren_eq_self hv]
   | @solSo τ X M =>
     rw [XItem.ren, hi ⟨τ, X⟩ rfl, Term.subst_ren_eq_self hr]
 
 /-- **And a renaming that fixes a system's variables fixes the system.** This is what lets a cover
 move a rule's *fresh* names and leave the system they are fresh for alone. -/
-theorem xRen_eq_self_of_fix {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, ρ p.1 p.2 = p.2) :
+theorem xRen_eq_self_of_fix {Γ : XSystem S α} (h : ∀ p ∈ xVars Γ, ρ p.1 p.2 = p.2) :
     xRen ρ Γ = Γ := by
   rw [xRen]
   refine (List.map_congr_left fun it hit => ?_).trans (List.map_id _)
@@ -2226,26 +2098,26 @@ names.
 -/
 
 /-- **A rule's image under the record is a rule of the renamed system.** -/
-theorem mem_xRen_know_of_agree {Γ : XSystem S α ι} {τ : S.Srt} {M₀ : Term S α τ}
-    {t : Val S α ι τ} (hit : XItem.know M₀ t ∈ Γ)
+theorem mem_xRen_know_of_agree {Γ : XSystem S α} {τ : S.Srt} {M₀ : Term S α τ}
+    {t : Term S α τ} (hit : XItem.know M₀ t ∈ Γ)
     (hagree : ∀ p ∈ M₀.varFinset, ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
-    (hfo : ∀ p ∈ Val.vars t, ρ p.1 p.2 = p.2) :
+    (hfo : ∀ p ∈ ↑t.varFinset, ρ p.1 p.2 = p.2) :
     XItem.know (M₀.subst ρ₀) t ∈ xRen ρ Γ := by
   refine List.mem_map.mpr ⟨XItem.know M₀ t, hit, ?_⟩
-  rw [XItem.ren, Val.isubst_ren_eq_self (ι := ι) hfo]
+  rw [XItem.ren, Term.subst_ren_eq_self hfo]
   exact congrArg (fun M => XItem.know M t)
     (Term.subst_congr fun p hp => by rw [hagree p hp, Ren.toSubst]).symm
 
 /-- **And a constraint's.** -/
-theorem mem_xRen_ded_of_agree {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
-    (hit : XItem.ded X t ∈ Γ) (hfo : ∀ p ∈ Val.vars t, ρ p.1 p.2 = p.2) :
+theorem mem_xRen_ded_of_agree {Γ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
+    (hit : XItem.ded X t ∈ Γ) (hfo : ∀ p ∈ ↑t.varFinset, ρ p.1 p.2 = p.2) :
     XItem.ded (ρ τ X) t ∈ xRen ρ Γ := by
   refine List.mem_map.mpr ⟨XItem.ded X t, hit, ?_⟩
-  rw [XItem.ren, Val.isubst_ren_eq_self (ι := ι) hfo]
+  rw [XItem.ren, Term.subst_ren_eq_self hfo]
 
 /-- **And an equation's**, where the binders must be names the renaming fixes — the reservation of
 `𝒴`, read at the equation rather than at the clause of `Qadd`. -/
-theorem mem_xRen_eqn_of_agree {Γ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S.Srt}
+theorem mem_xRen_eqn_of_agree {Γ : XSystem S α} {Zs : List (Sigma α)} {τ : S.Srt}
     {A B : Term S α τ} (hit : XItem.eqn Zs A B ∈ Γ)
     (hZs : ∀ p ∈ Zs, ρ p.1 p.2 = p.2)
     (hagreeA : ∀ p ∈ A.varFinset, ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
@@ -2267,7 +2139,7 @@ end Agree
 
 /-! ### The terms of a renamed system
 
-§4.5's first component is read at `xSt Γ i`, the dag of the system's values at one index, and the
+§4.5's first component is read at `xSt Γ`, the dag of the system's values, and the
 renamed system's dag is the renamed dag. That needs one fact about terms: a **renaming** adds no
 node, because what it puts at a variable is a variable, so the dag of `tρ` is the image of the dag
 of `t`. (A general substitution does add nodes, which is what `ncard_subterms_subst` has to pay
@@ -2305,37 +2177,37 @@ theorem isProperSubterm_ren_iff {ρ σ : Ren S α} (hinv : RenInv ρ σ) {τ τ'
   rwa [Term.subst_ren_ren hinv.left, Term.subst_ren_ren hinv.left] at h'
 
 /-- **The values the measure reads off a renamed item are the renamed values.** -/
-theorem XItem.measVals_ren (ρ : Ren S α) (it : XItem S α ι) :
+theorem XItem.measVals_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.measVals (XItem.ren ρ it)
       = (XItem.measVals it).map fun q =>
-          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
+          (⟨q.1, q.2.subst ρ.toSubst⟩ : (τ : S.Srt) × Term S α τ) := by
   cases it <;> simp [XItem.ren, XItem.measVals]
 
 /-- **And so are the values the measure reads off the whole system.** -/
-theorem flatMap_measVals_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem flatMap_measVals_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     (xRen ρ Γ).flatMap XItem.measVals
       = (Γ.flatMap XItem.measVals).map fun q =>
-          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
+          (⟨q.1, q.2.subst ρ.toSubst⟩ : (τ : S.Srt) × Term S α τ) := by
   rw [xRen, List.flatMap_map, List.map_flatMap]
   exact List.flatMap_congr fun it _ => XItem.measVals_ren ρ it
 
-/-- **So the dag of a renamed system is the renamed dag**, index by index. -/
-theorem xSt_xRen (ρ : Ren S α) (Γ : XSystem S α ι) (i : ι) :
-    xSt (xRen ρ Γ) i
-      = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSt Γ i := by
-  have hfl := flatMap_measVals_xRen (ι := ι) ρ Γ
+/-- **So the dag of a renamed system is the renamed dag.** -/
+theorem xSt_xRen (ρ : Ren S α) (Γ : XSystem S α) :
+    xSt (xRen ρ Γ)
+      = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSt Γ := by
+  have hfl := flatMap_measVals_xRen ρ Γ
   ext w
   simp only [xSt, hfl, Set.mem_iUnion, List.mem_map, Set.mem_image, exists_prop]
   constructor
   · rintro ⟨q, ⟨r, hr, rfl⟩, hw⟩
     dsimp only at hw
-    rw [isubst_diag_apply, Term.subterms_subst_ren, Set.mem_image] at hw
+    rw [Term.subterms_subst_ren, Set.mem_image] at hw
     obtain ⟨v, hv, rfl⟩ := hw
     exact ⟨v, ⟨r, hr, hv⟩, rfl⟩
   · rintro ⟨v, ⟨r, hr, hv⟩, rfl⟩
     refine ⟨_, ⟨r, hr, rfl⟩, ?_⟩
     dsimp only
-    rw [isubst_diag_apply, Term.subterms_subst_ren]
+    rw [Term.subterms_subst_ren]
     exact ⟨v, hv, rfl⟩
 
 /-- **A renaming conjugated twice is the identity**, which is what reads an assignment of the
@@ -2620,14 +2492,14 @@ theorem ysRen_ren (hinv : RenInv ρ σ) (Ys : (q : Sigma (Hole S α)) → α q.1
   rw [Term.subst_ren_ren hinv.left]
 
 /-- The values the holes stand for, re-indexed through the renamed holes. -/
-def tvRen (ρ σ : Ren S α) (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) :
-    ∀ τ : S.Srt, Term S α τ → Val S α ι τ :=
-  fun τ m => Val.isubst (diag ρ.toSubst) (tv τ (m.subst σ.toSubst))
+def tvRen (ρ σ : Ren S α) (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ) :
+    ∀ τ : S.Srt, Term S α τ → Term S α τ :=
+  fun τ m => (tv τ (m.subst σ.toSubst)).subst ρ.toSubst
 
-theorem tvRen_ren (hinv : RenInv ρ σ) (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ)
+theorem tvRen_ren (hinv : RenInv ρ σ) (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ)
     {τ : S.Srt} (m : Hole S α τ) :
-    tvRen ρ σ tv τ (holeRen ρ τ m) = Val.isubst (diag ρ.toSubst) (tv τ m) := by
-  change Val.isubst (diag ρ.toSubst) (tv τ ((m.subst ρ.toSubst).subst σ.toSubst)) = _
+    tvRen ρ σ tv τ (holeRen ρ τ m) = (tv τ m).subst ρ.toSubst := by
+  change (tv τ ((m.subst ρ.toSubst).subst σ.toSubst)).subst ρ.toSubst = _
   rw [Term.subst_ren_ren hinv.left]
 
 /-- **The unification problem a renamed `Context` step poses is the renamed problem** — the list
@@ -2635,32 +2507,28 @@ bookkeeping `Mgu.ren` has to be read through: the renamed decomposition's `lᵢ`
 (`Decomp.ren_ls`) and the re-indexed `tv` gives the renamed value there (`tvRen_ren`). -/
 theorem eqs_ren_of_decomp [Kinds S] [DecidableEq (Sigma α)] (hinv : RenInv ρ σ) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l)
-    (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (i : ι) :
-    ((d.ren hinv).ls.map fun q => (⟨q.1, tvRen ρ σ tv q.1 q.2 i, q.2⟩ : Rule S α))
-      = (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)).map (substEqn ρ.toSubst) := by
+    (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ) :
+    ((d.ren hinv).ls.map fun q => (⟨q.1, tvRen ρ σ tv q.1 q.2, q.2⟩ : Rule S α))
+      = (d.ls.map fun q => (⟨q.1, tv q.1 q.2, q.2⟩ : Rule S α)).map (substEqn ρ.toSubst) := by
   rw [Decomp.ren_ls, List.map_map, List.map_map]
   refine List.map_congr_left fun q _ => ?_
-  have h1 : tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2) i = (tv q.1 q.2 i).subst ρ.toSubst := by
-    rw [tvRen_ren hinv, isubst_diag_apply]
-  change (⟨q.1, tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2) i, holeRen ρ q.1 q.2⟩ : Rule S α)
-    = ⟨q.1, (tv q.1 q.2 i).subst ρ.toSubst, (q.2).subst ρ.toSubst⟩
-  rw [h1]
+  change (⟨q.1, tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2), holeRen ρ q.1 q.2⟩ : Rule S α)
+    = ⟨q.1, (tv q.1 q.2).subst ρ.toSubst, (q.2).subst ρ.toSubst⟩
+  rw [tvRen_ren hinv]
   rfl
 
 /-- **The same with the hole's term on the left**, which is the orientation §2.2's algorithm has to
 read the problem at for its answer to be the oriented unifier. -/
 theorem eqs_ren_of_decomp' [Kinds S] [DecidableEq (Sigma α)] (hinv : RenInv ρ σ) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l)
-    (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (i : ι) :
-    ((d.ren hinv).ls.map fun q => (⟨q.1, q.2, tvRen ρ σ tv q.1 q.2 i⟩ : Rule S α))
-      = (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 i⟩ : Rule S α)).map (substEqn ρ.toSubst) := by
+    (tv : ∀ τ : S.Srt, Term S α τ → Term S α τ) :
+    ((d.ren hinv).ls.map fun q => (⟨q.1, q.2, tvRen ρ σ tv q.1 q.2⟩ : Rule S α))
+      = (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2⟩ : Rule S α)).map (substEqn ρ.toSubst) := by
   rw [Decomp.ren_ls, List.map_map, List.map_map]
   refine List.map_congr_left fun q _ => ?_
-  have h1 : tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2) i = (tv q.1 q.2 i).subst ρ.toSubst := by
-    rw [tvRen_ren hinv, isubst_diag_apply]
-  change (⟨q.1, holeRen ρ q.1 q.2, tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2) i⟩ : Rule S α)
-    = ⟨q.1, (q.2).subst ρ.toSubst, (tv q.1 q.2 i).subst ρ.toSubst⟩
-  rw [h1]
+  change (⟨q.1, holeRen ρ q.1 q.2, tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2)⟩ : Rule S α)
+    = ⟨q.1, (q.2).subst ρ.toSubst, (tv q.1 q.2).subst ρ.toSubst⟩
+  rw [tvRen_ren hinv]
   rfl
 
 /-- **Reading a renamed context under the re-indexed recipes is reading it and then renaming** —
@@ -2683,22 +2551,22 @@ variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α}
 /-- **The constraints the rule invents rename.** -/
 theorem Decomp.constraints_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1) :
-    xRen ρ (d.constraints (ι := ι) Ys) = (d.ren hinv).constraints (ysRen ρ σ Ys) := by
-  have hl : xRen ρ (d.constraints (ι := ι) Ys)
-      = d.ys.map fun q => XItem.ren ρ (XItem.ded (Ys q) (fun _ : ι => q.2)) := xRen_map ρ _ _
-  have hr : (d.ren hinv).constraints (ι := ι) (ysRen ρ σ Ys)
+    xRen ρ (d.constraints Ys) = (d.ren hinv).constraints (ysRen ρ σ Ys) := by
+  have hl : xRen ρ (d.constraints Ys)
+      = d.ys.map fun q => XItem.ren ρ (XItem.ded (Ys q) q.2) := xRen_map ρ _ _
+  have hr : (d.ren hinv).constraints (ysRen ρ σ Ys)
       = d.ys.map fun q => XItem.ded (ysRen ρ σ Ys ⟨q.1, holeRen ρ q.1 q.2⟩)
-          (fun _ : ι => holeRen ρ q.1 q.2) := List.map_map ..
+          (holeRen ρ q.1 q.2) := List.map_map ..
   rw [hl, hr]
   exact List.map_congr_left fun q _ => by rw [ysRen_ren hinv]; rfl
 
 /-- **And so do its normalisation conditions.** -/
 theorem Decomp.norms_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
-    xRen ρ (d.norms (ι := ι)) = (d.ren hinv).norms := by
-  have hl : xRen ρ (d.norms (ι := ι))
-      = d.ls.map fun q => XItem.ren ρ (XItem.norm (fun _ : ι => q.2)) := xRen_map ρ _ _
-  have hr : (d.ren hinv).norms (ι := ι)
-      = d.ls.map fun q => XItem.norm (fun _ : ι => holeRen ρ q.1 q.2) := List.map_map ..
+    xRen ρ (d.norms) = (d.ren hinv).norms := by
+  have hl : xRen ρ (d.norms)
+      = d.ls.map fun q => XItem.ren ρ (XItem.norm q.2) := xRen_map ρ _ _
+  have hr : (d.ren hinv).norms
+      = d.ls.map fun q => XItem.norm (holeRen ρ q.1 q.2) := List.map_map ..
   rw [hl, hr]
   rfl
 
@@ -2719,25 +2587,24 @@ theorem Decomp.binders_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α 
 theorem Decomp.block₁_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
     (r : Term S α τ₀) :
-    xRen ρ (d.block₁ (ι := ι) Ys rcp rcp' r)
+    xRen ρ (d.block₁ Ys rcp rcp' r)
       = (d.ren hinv).block₁ (ysRen ρ σ Ys) (rcpRen ρ σ rcp) (rcpRen ρ σ rcp')
           (r.subst ρ.toSubst) := by
-  have hl : d.block₁ (ι := ι) Ys rcp rcp' r
+  have hl : d.block₁ Ys rcp rcp' r
       = d.constraints Ys ++ d.norms ++
-        [XItem.know (d.ctx.subst rcp') (fun _ : ι => r),
+        [XItem.know (d.ctx.subst rcp') r,
           XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] := rfl
-  have hr : (d.ren hinv).block₁ (ι := ι) (ysRen ρ σ Ys) (rcpRen ρ σ rcp) (rcpRen ρ σ rcp')
+  have hr : (d.ren hinv).block₁ (ysRen ρ σ Ys) (rcpRen ρ σ rcp) (rcpRen ρ σ rcp')
         (r.subst ρ.toSubst)
       = (d.ren hinv).constraints (ysRen ρ σ Ys) ++ (d.ren hinv).norms ++
         [XItem.know ((d.ren hinv).ctx.subst (rcpRen ρ σ rcp'))
-            (fun _ : ι => r.subst ρ.toSubst),
+            (r.subst ρ.toSubst),
           XItem.eqn ((d.ren hinv).binders (ysRen ρ σ Ys))
             ((d.ren hinv).ctx.subst (rcpRen ρ σ rcp))
             ((d.ren hinv).ctx.subst (rcpRen ρ σ rcp'))] := rfl
   rw [hl, hr, xRen_append, xRen_append, xRen_cons, xRen_cons, xRen_nil,
     d.constraints_ren hinv Ys, d.norms_ren hinv, ← d.binders_ren hinv Ys]
   simp only [XItem.ren, Decomp.ren_ctx, subst_rcpRen hinv]
-  rfl
 
 /-- **A `Context-2` block replays under a renaming that fixes the rule's own variables**: only the
 family of fresh variables the block binds moves, and the recipes follow it. This is the computation
@@ -2748,13 +2615,9 @@ theorem block₂_ren_of_fix {ρ : Ren S α} {τ₀ : S.Srt} {l : Term S α τ₀
     (hYs : ∀ q ∈ d.ys ++ d.zs, ρ q.1 (Ys q) = Ys' q)
     (hholes : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, ρ p.1 p.2 = p.2)
     (hrcp : ∀ q ∈ d.pars, (rcp q.1 q.2).subst ρ.toSubst = rcp' q.1 q.2) :
-    xRen ρ (d.block₂ (ι := ι) Ys rcp ctx') = d.block₂ Ys' rcp' ctx' := by
-  have hhole : ∀ q ∈ d.pars, Val.isubst (diag ρ.toSubst) (fun _ : ι => q.2) =
-      (fun _ : ι => q.2) := by
-    intro q hq
-    exact Val.isubst_ren_eq_self fun p hp => by
-      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-      exact hholes q hq p (Finset.mem_coe.mp hj)
+    xRen ρ (d.block₂ Ys rcp ctx') = d.block₂ Ys' rcp' ctx' := by
+  have hhole : ∀ q ∈ d.pars, (q.2).subst ρ.toSubst = q.2 :=
+    fun q hq => Term.subst_ren_eq_self (hholes q hq)
   have hctxsub : ∀ c : Term S (Hole S α) τ₀, (∀ q : Sigma (Hole S α), HoleIn q c → q ∈ d.pars) →
       (c.subst rcp).subst ρ.toSubst = c.subst rcp' := by
     intro c hc
@@ -2766,15 +2629,15 @@ theorem block₂_ren_of_fix {ρ : Ren S α} {τ₀ : S.Srt} {l : Term S α τ₀
     refine List.map_congr_left fun q hq => ?_
     rw [Function.comp_apply, XItem.ren, hYs q (List.mem_append_left _ hq),
       hhole q (List.mem_append_left _ (List.mem_append_right _ hq))]
-  · change xRen ρ (d.ls.map fun q => XItem.norm (ι := ι) fun _ => q.2)
-      = d.ls.map fun q => XItem.norm (ι := ι) fun _ => q.2
+  · change xRen ρ (d.ls.map fun q => XItem.norm q.2)
+      = d.ls.map fun q => XItem.norm q.2
     rw [xRen, List.map_map]
     refine List.map_congr_left fun q hq => ?_
     rw [Function.comp_apply, XItem.ren,
       hhole q (List.mem_append_left _ (List.mem_append_left _ hq))]
   · rw [xRen, List.map_cons, List.map_nil, XItem.ren, Decomp.binders, Decomp.binders,
       List.map_map, hctxsub d.ctx fun q hq => d.mem_pars_of_holeIn hq, hctxsub ctx' hvars']
-    refine congrArg (fun Zs => [XItem.eqn (ι := ι) Zs (d.ctx.subst rcp') (ctx'.subst rcp')]) ?_
+    refine congrArg (fun Zs => [XItem.eqn Zs (d.ctx.subst rcp') (ctx'.subst rcp')]) ?_
     refine List.map_congr_left fun q hq => ?_
     rw [Function.comp_apply, hYs q (List.mem_append_right _ hq)]
 
@@ -2789,31 +2652,24 @@ theorem block₁_ren_of_fix {ρ : Ren S α} {τ₀ : S.Srt} {l : Term S α τ₀
     (hrvars : ∀ p ∈ r.varFinset, ρ p.1 p.2 = p.2)
     (hrcp₁ : ∀ q ∈ d.pars, (rcp₁ q.1 q.2).subst ρ.toSubst = rcp₁' q.1 q.2)
     (hrcp₂ : ∀ q ∈ d.pars, (rcp₂ q.1 q.2).subst ρ.toSubst = rcp₂' q.1 q.2) :
-    xRen ρ (d.block₁ (ι := ι) Ys rcp₁ rcp₂ r) = d.block₁ Ys' rcp₁' rcp₂' r := by
-  have hhole : ∀ q ∈ d.pars, Val.isubst (diag ρ.toSubst) (fun _ : ι => q.2) =
-      (fun _ : ι => q.2) := by
-    intro q hq
-    exact Val.isubst_ren_eq_self fun p hp => by
-      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-      exact hholes q hq p (Finset.mem_coe.mp hj)
+    xRen ρ (d.block₁ Ys rcp₁ rcp₂ r) = d.block₁ Ys' rcp₁' rcp₂' r := by
+  have hhole : ∀ q ∈ d.pars, (q.2).subst ρ.toSubst = q.2 :=
+    fun q hq => Term.subst_ren_eq_self (hholes q hq)
   have hctx : ∀ rcpa rcpb : Subst S (Hole S α) α,
       (∀ q ∈ d.pars, (rcpa q.1 q.2).subst ρ.toSubst = rcpb q.1 q.2) →
       (d.ctx.subst rcpa).subst ρ.toSubst = d.ctx.subst rcpb := by
     intro rcpa rcpb h
     rw [Term.subst_subst]
     exact Term.subst_congr_holes (allHoles_iff.mpr fun q hq => h q (d.mem_pars_of_holeIn hq))
-  have hrval : Val.isubst (diag ρ.toSubst) (fun _ : ι => r) = (fun _ : ι => r) :=
-    Val.isubst_ren_eq_self fun p hp => by
-      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-      exact hrvars p (Finset.mem_coe.mp hj)
+  have hrval : r.subst ρ.toSubst = r := Term.subst_ren_eq_self hrvars
   rw [Decomp.block₁, Decomp.block₁, xRen_append, xRen_append]
   refine congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) ?_ ?_) ?_
   · rw [Decomp.constraints, Decomp.constraints, xRen, List.map_map]
     refine List.map_congr_left fun q hq => ?_
     rw [Function.comp_apply, XItem.ren, hYs q (List.mem_append_left _ hq),
       hhole q (List.mem_append_left _ (List.mem_append_right _ hq))]
-  · change xRen ρ (d.ls.map fun q => XItem.norm (ι := ι) fun _ => q.2)
-      = d.ls.map fun q => XItem.norm (ι := ι) fun _ => q.2
+  · change xRen ρ (d.ls.map fun q => XItem.norm q.2)
+      = d.ls.map fun q => XItem.norm q.2
     rw [xRen, List.map_map]
     refine List.map_congr_left fun q hq => ?_
     rw [Function.comp_apply, XItem.ren,
@@ -2821,7 +2677,7 @@ theorem block₁_ren_of_fix {ρ : Ren S α} {τ₀ : S.Srt} {l : Term S α τ₀
   · rw [xRen, List.map_cons, List.map_cons, List.map_nil, XItem.ren, XItem.ren,
       Decomp.binders, Decomp.binders, List.map_map, hctx rcp₁ rcp₁' hrcp₁,
       hctx rcp₂ rcp₂' hrcp₂, hrval]
-    refine congrArg (fun Zs => [XItem.know (ι := ι) (d.ctx.subst rcp₂') (fun _ => r),
+    refine congrArg (fun Zs => [XItem.know (d.ctx.subst rcp₂') r,
       XItem.eqn Zs (d.ctx.subst rcp₁') (d.ctx.subst rcp₂')]) ?_
     refine List.map_congr_left fun q hq => ?_
     rw [Function.comp_apply, hYs q (List.mem_append_right _ hq)]
@@ -2830,13 +2686,13 @@ theorem block₁_ren_of_fix {ρ : Ren S α} {τ₀ : S.Srt} {l : Term S α τ₀
 theorem Decomp.block₂_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
     (ctx' : Term S (Hole S α) τ₀) :
-    xRen ρ (d.block₂ (ι := ι) Ys rcp ctx')
+    xRen ρ (d.block₂ Ys rcp ctx')
       = (d.ren hinv).block₂ (ysRen ρ σ Ys) (rcpRen ρ σ rcp)
           (ctx'.subst (holeRen ρ).toSubst) := by
-  have hl : d.block₂ (ι := ι) Ys rcp ctx'
+  have hl : d.block₂ Ys rcp ctx'
       = d.constraints Ys ++ d.norms ++
         [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)] := rfl
-  have hr : (d.ren hinv).block₂ (ι := ι) (ysRen ρ σ Ys) (rcpRen ρ σ rcp)
+  have hr : (d.ren hinv).block₂ (ysRen ρ σ Ys) (rcpRen ρ σ rcp)
         (ctx'.subst (holeRen ρ).toSubst)
       = (d.ren hinv).constraints (ysRen ρ σ Ys) ++ (d.ren hinv).norms ++
         [XItem.eqn ((d.ren hinv).binders (ysRen ρ σ Ys))
@@ -2884,16 +2740,16 @@ end CtxPremPlain
 
 section CtxPremDec
 
-variable [DecidableEq (Sigma α)] {ρ σ : Ren S α} {Γ₁ Γ₂ : XSystem S α ι}
-  {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+variable [DecidableEq (Sigma α)] {ρ σ : Ren S α} {Γ₁ Γ₂ : XSystem S α}
+  {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)}
 
 /-- **The variables a hole contributes rename** — what `hxs` and `hμvars` read. -/
 theorem mem_vars_tvRen (hinv : RenInv ρ σ) (q : Sigma (Hole S α)) {p : Sigma α}
-    (hp : p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
-    (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∈ Val.vars (tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2))
+    (hp : p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset) :
+    (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∈ ↑(tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2)).varFinset
       ∪ ↑((holeRen ρ q.1 q.2).varFinset) := by
-  rw [tvRen_ren hinv, Val.vars_ren, holeRen, Term.varFinset_ren, ← Set.image_union]
-  exact Set.mem_image_of_mem _ hp
+  rw [tvRen_ren hinv, Term.varFinset_ren', holeRen, Term.varFinset_ren', ← Finset.image_union]
+  exact Finset.mem_image_of_mem _ hp
 
 /-- A variable of the re-indexed unifier's image at a renamed variable is a renamed variable of
 the unifier's image. -/
@@ -2928,9 +2784,9 @@ end CtxPremDec
 
 section CtxPremDecomp
 
-variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α} {Γ₁ Γ₂ : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α} {Γ₁ Γ₂ : XSystem S α}
   {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {rcp : Subst S (Hole S α) α}
-  {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
+  {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
   {μ : Subst S α α} {xs : List (Sigma α)}
 
 /-- **The environment rules the decomposition reuses rename.** -/
@@ -2956,22 +2812,21 @@ theorem xCtxFresh_ren (hinv : RenInv ρ σ)
 
 /-- **The unifier's equations rename.** -/
 theorem xCtxUnif_ren (hinv : RenInv ρ σ)
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
-      = Val.isubst (diag μ) (fun _ => q.2)) :
-    ∀ q ∈ (d.ren hinv).ls, Val.isubst (diag (rcRen ρ σ μ)) (tvRen ρ σ tv q.1 q.2)
-      = Val.isubst (diag (rcRen ρ σ μ)) (fun _ => q.2) := by
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = (q.2).subst μ) :
+    ∀ q ∈ (d.ren hinv).ls, (tvRen ρ σ tv q.1 q.2).subst (rcRen ρ σ μ)
+      = (q.2).subst (rcRen ρ σ μ) := by
   intro q hq
   rw [Decomp.ren_ls] at hq
   obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
-  rw [tvRen_ren hinv, isubst_lvRen_fo hinv.left, hunif q₀ hq₀]
-  change _ = Val.isubst (diag (rcRen ρ σ μ)) (Val.isubst (diag ρ.toSubst) (fun _ => q₀.2))
-  rw [isubst_lvRen_fo hinv.left]
+  rw [tvRen_ren hinv, subst_rcRen hinv.left, hunif q₀ hq₀]
+  change _ = ((q₀.2).subst ρ.toSubst).subst (rcRen ρ σ μ)
+  rw [subst_rcRen hinv.left]
 
 /-- **Where the unifier's support lives renames.** -/
 theorem xCtxXs_ren (hinv : RenInv ρ σ)
-    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset) :
     ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
-      ∃ q ∈ (d.ren hinv).ls, p ∈ Val.vars (tvRen ρ σ tv q.1 q.2) ∪ ↑(q.2).varFinset := by
+      ∃ q ∈ (d.ren hinv).ls, p ∈ ↑(tvRen ρ σ tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset := by
   intro p hp
   obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
   obtain ⟨q₀, hq₀, hmem⟩ := hxs p₀ hp₀
@@ -2989,12 +2844,12 @@ theorem xCtxLeg_ren (hinv : RenInv ρ σ) (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ
 
 /-- **And the coverage of their values.** -/
 theorem xCtxCovls_ren (hinv : RenInv ρ σ)
-    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁) :
-    ∀ q ∈ (d.ren hinv).ls, Val.vars (tvRen ρ σ tv q.1 q.2) ⊆ xCovered (xRen ρ Γ₁) := by
+    (hcovls : ∀ q ∈ d.ls, ↑(tv q.1 q.2).varFinset ⊆ xCovered Γ₁) :
+    ∀ q ∈ (d.ren hinv).ls, ↑(tvRen ρ σ tv q.1 q.2).varFinset ⊆ xCovered (xRen ρ Γ₁) := by
   intro q hq
   rw [Decomp.ren_ls] at hq
   obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
-  rw [tvRen_ren hinv, Val.vars_ren, xCovered_xRen]
+  rw [tvRen_ren hinv, Term.varFinset_ren, xCovered_xRen]
   exact Set.image_mono (hcovls q₀ hq₀)
 
 /-- **The fresh variables stay fresh**, for the system, for the unifier's support and for the
@@ -3079,10 +2934,10 @@ theorem xCtxQfresh_ren (hinv : RenInv ρ σ)
 /-- **And the unifier creates no variables outside them.** -/
 theorem xCtxMuvars_ren (hinv : RenInv ρ σ)
     (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+      ∃ q ∈ d.ls, w ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset) :
     ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
       ∀ w ∈ (rcRen ρ σ μ p.1 p.2).varFinset,
-      ∃ q ∈ (d.ren hinv).ls, w ∈ Val.vars (tvRen ρ σ tv q.1 q.2) ∪ ↑(q.2).varFinset := by
+      ∃ q ∈ (d.ren hinv).ls, w ∈ ↑(tvRen ρ σ tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset := by
   intro p hp w hw
   obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
   obtain ⟨w₀, hw₀, rfl⟩ := exists_mem_varFinset_rcRen hinv μ p₀ w hw
@@ -3093,26 +2948,26 @@ theorem xCtxMuvars_ren (hinv : RenInv ρ σ)
 /-- **And the convention the step records of its unifier replays**: a common matcher for the renamed
 problem is the old one conjugated, and the renamed unifier fixes a variable of the renamed system
 exactly when the old one fixes the variable it renames. -/
-theorem xCtxMufix_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι}
-    (hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
+theorem xCtxMufix_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α}
+    (hμfix : (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2) →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
-    ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ (d.ren hinv).ls,
-        (q.2).subst ν = tvRen ρ σ tv q.1 q.2 i) →
+    (∃ ν : Subst S α α, ∀ q ∈ (d.ren hinv).ls,
+        (q.2).subst ν = tvRen ρ σ tv q.1 q.2) →
       ∀ p ∈ xVars (xRen ρ Γ₁ ++ xRen ρ Γ₂), rcRen ρ σ μ p.1 p.2 = Term.var p.2 := by
-  intro i hcm p hp
-  have hcm₀ : ∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i := by
+  intro hcm p hp
+  have hcm₀ : ∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 := by
     obtain ⟨ν, hν⟩ := hcm
     refine ⟨fun υ y => (ν υ (ρ υ y)).subst σ.toSubst, fun q hq => ?_⟩
     have h := hν ⟨q.1, holeRen ρ q.1 q.2⟩ (by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq)
     dsimp only at h
-    rw [tvRen_ren hinv, isubst_diag_apply, holeRen] at h
+    rw [tvRen_ren hinv, holeRen] at h
     rw [subst_comp_ren_inv ν (q.2), h, Term.subst_ren_ren hinv.left]
   by_contra hc
   rw [← xRen_append, xVars_xRen] at hp
   obtain ⟨p₀, hp₀, rfl⟩ := hp
   have h1 := rcRen_ne_var hinv hc
   rw [hinv.left] at h1
-  exact h1 (hμfix i hcm₀ p₀ hp₀)
+  exact h1 (hμfix hcm₀ p₀ hp₀)
 
 end CtxPremDecomp
 
@@ -3132,8 +2987,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α}
 /-- **`Coalesce` replays.** Two constraints on the same value stay two constraints on the same
 value, the recipe it resolves to renames with it, and the one-point substitution it records goes to
 the one-point substitution at the renamed variable (`rcRen_oneSubst`). -/
-theorem xStep_coalesce_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt}
-    {X₁ X₂ : α τ} {t : Val S α ι τ} (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩) :
+theorem xStep_coalesce_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt}
+    {X₁ X₂ : α τ} {t : Term S α τ} (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩) :
     XStep (xRen ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
       (some (xRen ρ (xSubstSo (oneSubst X₂ (Term.var X₁))
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))) := by
@@ -3144,54 +2999,53 @@ theorem xStep_coalesce_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Γ₃ : XSystem S 
 /-- **`Imitate` replays.** The fresh variables it invents go to their renamings, which are fresh
 for the renamed system because `var(Σ)` renames (`xVars_xRen`) and pairwise distinct because the
 renaming is injective. -/
-theorem xStep_imitate_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+theorem xStep_imitate_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ}
     {f : S.Op} (hf : S.resSort f = τ) (hpub : Kinds.Pub f)
     (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
-    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
     (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
-      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      xVars (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
-    XStep (xRen ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    XStep (xRen ρ (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
       (some (xRen ρ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))) := by
   rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
   simp only [xRen_append, xRen_cons, xRen_ofFn, XItem.ren, Term.subst_app, Term.subst_var,
-    Ren.toSubst_apply, isubst_diag_app]
+    Ren.toSubst_apply]
   refine XStep.imitate hf hpub (fun i => ρ _ (Xs i))
-    (fun i => Val.isubst (diag ρ.toSubst) (ts i)) (fun i hc => ?_) (fun i j hc => ?_)
+    (fun i => (ts i).subst ρ.toSubst) (fun i hc => ?_) (fun i j hc => ?_)
   · have hfresh := not_mem_xVars_ren hinv (hXs i)
-    simp only [xRen_append, xRen_cons, XItem.ren, isubst_diag_app] at hfresh
+    simp only [xRen_append, xRen_cons, XItem.ren, Term.subst_app] at hfresh
     exact hfresh hc
   · exact hXsnd i j (Ren.sigma_injective hinv.injective (by simpa using hc))
 
 /-- **`Project` replays.** Twelve premises, and each one is a lemma of the layer: the rule of the
 frame by `xRule_ren`, its legality by `xRecipeOpen_ren`, the occurs-check and the support
 conditions by the injectivity of the renaming, the coverage and freshness conditions by
-`xCovered_xRen`, `xIntro_xRen` and `xSolved_xRen`, the unifier's equation by `isubst_lvRen_fo`, and
+`xCovered_xRen`, `xIntro_xRen` and `xSolved_xRen`, the unifier's equation by `subst_rcRen`, and
 its well-formedness by `foOk_ren`. The output is the three substitution commutations and
 `xRecordsFo_ren`. -/
-theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
-    {t : Val S α ι τ} {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
-    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) {μ : Subst S α α}
+theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ}
+    {t : Term S α τ} {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) {μ : Subst S α α}
     {xs : List (Sigma α)}
-    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hrule : XRule (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) M t)
     (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
-    (hcovt : Val.vars t ⊆ xCovered Γ₁)
-    (hunif : Val.isubst (diag μ) t
-      = Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j))
+    (hcovt : ↑t.varFinset ⊆ xCovered Γ₁)
+    (hunif : t.subst μ = (Term.app f hf ts).subst μ)
     (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j))
+    (hxs : ∀ p ∈ xs, p ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset)
     (hxsnd : xs.Nodup)
     (hxsfresh : ∀ p ∈ xs,
-      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
-      q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      q ∉ xSolved (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
-    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, t i, Term.app f hf fun k => ts k i⟩ : Rule S α)]) :
-    XStep (xRen ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      q ∈ ↑t.varFinset ∪ ↑(Term.app f hf ts).varFinset)
+    (hmgu : Mgu μ [(⟨τ, t, Term.app f hf ts⟩ : Rule S α)]) :
+    XStep (xRen ρ (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
       (some (xRen ρ (xSubstFo μ (xSubstSo (oneSubst X M)
         (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ))) := by
   -- the renamed data
@@ -3200,8 +3054,8 @@ theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} 
   -- the renamed premises, each from its lemma of the layer
   have hrule' := xRule_ren ρ hrule
   have hμ' := foOk_ren hinv.left hμ
-  have hcovt' : Val.vars (Val.isubst (diag ρ.toSubst) t) ⊆ xCovered (xRen ρ Γ₁) := by
-    rw [Val.vars_ren, xCovered_xRen]
+  have hcovt' : ↑(t.subst ρ.toSubst).varFinset ⊆ xCovered (xRen ρ Γ₁) := by
+    rw [Term.varFinset_ren, xCovered_xRen]
     exact Set.image_mono hcovt
   have hX' : (⟨τ, ρ τ X⟩ : Sigma α) ∉ (M.subst ρ.toSubst).varFinset := by
     intro hc
@@ -3210,10 +3064,9 @@ theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} 
     exact hX (by
       obtain rfl : q = ⟨τ, X⟩ := hinj hqe
       exact Finset.mem_coe.mp hq)
-  have hunif' : Val.isubst (diag (rcRen ρ σ μ)) (Val.isubst (diag ρ.toSubst) t)
-      = Val.isubst (diag (rcRen ρ σ μ))
-        (Val.isubst (diag ρ.toSubst) (fun j => Term.app f hf fun i => ts i j)) := by
-    rw [isubst_lvRen_fo hinv.left, isubst_lvRen_fo hinv.left, hunif]
+  have hunif' : (t.subst ρ.toSubst).subst (rcRen ρ σ μ)
+      = ((Term.app f hf ts).subst ρ.toSubst).subst (rcRen ρ σ μ) := by
+    rw [subst_rcRen hinv.left, subst_rcRen hinv.left, hunif]
   have hsupp' : ∀ p : Sigma α, p ∉ xs.map img → rcRen ρ σ μ p.1 p.2 = Term.var p.2 := by
     intro p hp
     have hq : (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ xs := fun hc =>
@@ -3238,24 +3091,19 @@ theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} 
   rw [hout]
   rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv] at hμ'
   simp only [xRen_append, xRen_cons, XItem.ren] at hμ'
-  simp only [xRen_append, xRen_cons, XItem.ren, isubst_diag_app] at hrule' hμ' ⊢
-  refine XStep.project hf (fun i => Val.isubst (diag ρ.toSubst) (ts i)) hrule'
-    (xRecipeOpen_ren hleg) hX' hcovt' ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_ (fun i => ?_)
-  case refine_6 =>
-    have h := Mgu.ren (ρ := ρ) (σ := σ) hinv (hmgu i)
-    simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs,
-      Term.subst_app] at h
-    simpa [isubst_diag_apply] using h
-  · rw [← isubst_diag_app]
+  simp only [xRen_append, xRen_cons, XItem.ren, Term.subst_app] at hrule' hμ' ⊢
+  refine XStep.project hf (fun i => (ts i).subst ρ.toSubst) hrule'
+    (xRecipeOpen_ren hleg) hX' hcovt' ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_ ?_
+  · rw [← Term.subst_app]
     exact hunif'
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    rw [← isubst_diag_app, Val.vars_ren, Val.vars_ren, ← Set.image_union]
-    exact Set.mem_image_of_mem _ (hxs q hq)
+    rw [← Term.subst_app, Term.varFinset_ren', Term.varFinset_ren', ← Finset.image_union]
+    exact Finset.mem_image_of_mem _ (hxs q hq)
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     have hfr := not_mem_xIntro_ren hinv (hxsfresh q hq)
-    simp only [xRen_append, xRen_cons, XItem.ren, isubst_diag_app] at hfr
+    simp only [xRen_append, xRen_cons, XItem.ren, Term.subst_app] at hfr
     exact hfr
   · intro p hp q hq
     obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
@@ -3266,18 +3114,22 @@ theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} 
       obtain rfl : r' = r := hinj hre'
       exact hr'
     · have hso := not_mem_xSolved_ren hinv hrsolved
-      simp only [xRen_append, xRen_cons, XItem.ren, isubst_diag_app] at hso
+      simp only [xRen_append, xRen_cons, XItem.ren, Term.subst_app] at hso
       exact hso
   · intro p hp q hq
     obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
     obtain ⟨r, hr, rfl⟩ := himgvars p₀ q hq
-    rw [← isubst_diag_app, Val.vars_ren, Val.vars_ren, ← Set.image_union]
-    exact Set.mem_image_of_mem _ (hμvars p₀ hp₀ r hr)
+    rw [← Term.subst_app, Term.varFinset_ren', Term.varFinset_ren', ← Finset.image_union]
+    exact Finset.mem_image_of_mem _ (hμvars p₀ hp₀ r hr)
+  · have h := Mgu.ren (ρ := ρ) (σ := σ) hinv hmgu
+    simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs,
+      Term.subst_app] at h
+    exact h
 
 /-- **So a pre-resolution step replays**, which is `prop:syst_equiv_sub` (6) for `tab:proc_rules1`.
 `Fail` is not a case: it concludes at `none`, so it cannot be a step of a derivation and `cases`
 discards it. -/
-theorem xStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ)) :
+theorem xStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α} (hstep : XStep Γ (some Δ)) :
     XStep (xRen ρ Γ) (some (xRen ρ Δ)) := by
   cases hstep with
   | coalesce hne => exact xStep_coalesce_ren hinv hne
@@ -3301,7 +3153,7 @@ Every premise below is stated at the *renamed* replaced term `t₀ρ = f(t₁ρ,
 `(f(t₁,…,tₙ))ρ`, which is the same term as `(ρ⬝e)`'s own — the equality is `rfl`, and leaving the
 substitution on the outside is what lets the commutation lemmas fire. -/
 theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
-    {Γ Γ' : XSystem S α ι} {e : ElemRepl S α} {l : Term S α (S.resSort e.head)}
+    {Γ Γ' : XSystem S α} {e : ElemRepl S α} {l : Term S α (S.resSort e.head)}
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hR' : (⟨S.resSort e.head, l.subst ρ.toSubst, e.target.subst ρ.toSubst⟩ : Rule S α) ∈ R)
     (hl : ∀ y : α (S.resSort e.head), l ≠ .var y)
@@ -3310,9 +3162,9 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms e))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hxs : ∀ p ∈ xs, p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
-    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+    (hnorm : ∀ (υ : S.Srt) (t : Term S α υ), XItem.norm t ∈ Γ →
       (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : (τ' : S.Srt) × Term S α τ')
-        ∉ (t i).subterms)
+        ∉ t.subterms)
     (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ)
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ)
     (hvfo : ∀ p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
@@ -3321,7 +3173,7 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
     (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)])
-    (ht₀st : ∃ i : ι, (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i) :
+    (ht₀st : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ) :
     XMainStep R (xRen ρ Γ) (xRen ρ (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ)) := by
   have hinj : Function.Injective (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) :=
     Ren.sigma_injective hinv.injective
@@ -3359,13 +3211,12 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     rw [hunion]
     exact Finset.mem_image_of_mem _ (hxs q hq)
-  have hnorm' : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ xRen ρ Γ → ∀ i : ι,
+  have hnorm' : ∀ (υ : S.Srt) (t : Term S α υ), XItem.norm t ∈ xRen ρ Γ →
       (⟨S.resSort e.head, (Term.app e.head rfl e.args).subst ρ.toSubst⟩ :
-        (τ' : S.Srt) × Term S α τ') ∉ (t i).subterms := by
-    intro υ t ht i hc
+        (τ' : S.Srt) × Term S α τ') ∉ t.subterms := by
+    intro υ t ht hc
     obtain ⟨t₀, htmem, rfl⟩ := exists_norm_of_mem_xRen ht
-    rw [isubst_diag_apply] at hc
-    exact hnorm υ t₀ htmem i (mem_subterms_ren hinv.left hc)
+    exact hnorm υ t₀ htmem (mem_subterms_ren hinv.left hc)
   have hxsfresh' : ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
       p ∉ xIntro (xRen ρ Γ) := by
     intro p hp
@@ -3422,10 +3273,8 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
         Term.subst_app] at h
       exact h)
     (by
-      obtain ⟨i, hi⟩ := ht₀st
-      refine ⟨i, ?_⟩
       rw [xSt_xRen]
-      exact ⟨_, hi, rfl⟩)
+      exact ⟨_, ht₀st, rfl⟩)
 
 /-- **`Context-1` replays.** Twenty-eight premises: eleven are the shared ones above, four are the
 unifier's, and the four remaining are about the second recipe `M'` — that it agrees with `M` away
@@ -3433,13 +3282,13 @@ from the `z_j`, that it puts public closed terms at those, and that `zc` is the 
 realising it. The block it inserts renames by `Decomp.block₁_ren`, and the rule it uses comes from
 `R`, so, as on `Narrowing`, `R` must be closed under renaming. -/
 theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
-    {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
     (d : Decomp l) (hproper : d.Proper)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
         (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩))
     (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (Ys : (q : Sigma (Hole S α)) → α q.1)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
@@ -3448,13 +3297,12 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
     (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
     {μ : Subst S α α} {xs : List (Sigma α)}
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
-      = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = (q.2).subst μ)
     (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
-    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+    (hcovls : ∀ q ∈ d.ls, ↑(tv q.1 q.2).varFinset ⊆ xCovered Γ₁)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
       xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
@@ -3464,9 +3312,9 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
-    (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
-    (hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
+      ∃ q ∈ d.ls, w ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2, q.2⟩ : Rule S α)))
+    (hμfix : (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2) →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
     XMainStep R (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)) := by
@@ -3529,7 +3377,7 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hxsnd.map (Ren.sigma_injective hinv.injective)) (xCtxXsfresh_ren hinv hxsfresh)
     (xCtxMuimg_ren hinv hμimg) (xCtxQfo_ren hinv hqfo) (xCtxQfresh_ren hinv hqfresh)
     (xCtxMuvars_ren hinv hμvars)
-    (fun i => by rw [eqs_ren_of_decomp hinv d tv i]; exact Mgu.ren hinv (hmgu i))
+    (by rw [eqs_ren_of_decomp hinv d tv]; exact Mgu.ren hinv hmgu)
     (xCtxMufix_ren hinv hμfix)
 
 /-- **`Context-2` replays.** The same eleven shared premises, and in place of `Context-1`'s second
@@ -3537,24 +3385,23 @@ recipe the second context `D'`: public, instantiating to `r`, and over holes the
 decomposition already has. All three rename — the last by `Decomp.ren_pars`, since a hole of `D'ρ`
 is a renamed hole of `D'`. -/
 theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α}
-    {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
     (d : Decomp l) (hproper : d.Proper)
     (ctx' : Term S (Hole S α) τ₀) (hpub' : PubTerm ctx')
     (hinst' : ctx'.subst (fun _ m => m) = r)
     (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
-    (rcp : Subst S (Hole S α) α) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (rcp : Subst S (Hole S α) α) {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (Ys : (q : Sigma (Hole S α)) → α q.1)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
     {μ : Subst S α α} {xs : List (Sigma α)}
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
-      = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = (q.2).subst μ)
     (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
     (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
-    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+    (hcovls : ∀ q ∈ d.ls, ↑(tv q.1 q.2).varFinset ⊆ xCovered Γ₁)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
       xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
@@ -3564,9 +3411,9 @@ theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
-    (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
-    (hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
+      ∃ q ∈ d.ls, w ∈ ↑(tv q.1 q.2).varFinset ∪ ↑(q.2).varFinset)
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2, q.2⟩ : Rule S α)))
+    (hμfix : (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2) →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
     XMainStep R (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)) := by
@@ -3594,22 +3441,22 @@ theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hxsnd.map (Ren.sigma_injective hinv.injective)) (xCtxXsfresh_ren hinv hxsfresh)
     (xCtxMuimg_ren hinv hμimg) (xCtxQfo_ren hinv hqfo) (xCtxQfresh_ren hinv hqfresh)
     (xCtxMuvars_ren hinv hμvars)
-    (fun i => by rw [eqs_ren_of_decomp hinv d tv i]; exact Mgu.ren hinv (hmgu i))
+    (by rw [eqs_ren_of_decomp hinv d tv]; exact Mgu.ren hinv hmgu)
     (xCtxMufix_ren hinv hμfix)
 
 /-- **`Constrain` replays**, by the same blocks as `Project` — its premises are the unifier's, over
 the two values it unifies rather than a rule and a constraint. -/
-theorem xMainStep_constrain_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
-    {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
-    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+theorem xMainStep_constrain_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt}
+    {u v : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : u.subst μ = v.subst μ)
     (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hxsnd : xs.Nodup)
+    (hxs : ∀ p ∈ xs, p ∈ ↑u.varFinset ∪ ↑v.varFinset) (hxsnd : xs.Nodup)
     (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
       q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
-    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ ↑u.varFinset ∪ ↑v.varFinset)
+    (hmgu : Mgu μ [(⟨τ, u, v⟩ : Rule S α)]) :
     XMainStep R (xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)) := by
   set img : Sigma α → Sigma α := fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) with himg
@@ -3630,17 +3477,12 @@ theorem xMainStep_constrain_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S �
   simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren] at hμ' ⊢
   rw [xRecordsFo_ren hinv, ← xSubstFo_ren hinv.left]
   simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren]
-  refine XMainStep.constrain ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_ (fun i => ?_)
-  case refine_6 =>
-    have h := Mgu.ren (ρ := ρ) (σ := σ) hinv (hmgu i)
-    simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs] at h
-    rw [isubst_diag_apply, isubst_diag_apply]
-    exact h
-  · rw [isubst_lvRen_fo hinv.left, isubst_lvRen_fo hinv.left, hunif]
+  refine XMainStep.constrain ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_ ?_
+  · rw [subst_rcRen hinv.left, subst_rcRen hinv.left, hunif]
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    rw [Val.vars_ren, Val.vars_ren, ← Set.image_union]
-    exact Set.mem_image_of_mem _ (hxs q hq)
+    rw [Term.varFinset_ren', Term.varFinset_ren', ← Finset.image_union]
+    exact Finset.mem_image_of_mem _ (hxs q hq)
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     have hfr := not_mem_xIntro_ren hinv (hxsfresh q hq)
@@ -3660,12 +3502,15 @@ theorem xMainStep_constrain_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S �
   · intro p hp q hq
     obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
     obtain ⟨r, hr, rfl⟩ := himgvars p₀ q hq
-    rw [Val.vars_ren, Val.vars_ren, ← Set.image_union]
-    exact Set.mem_image_of_mem _ (hμvars p₀ hp₀ r hr)
+    rw [Term.varFinset_ren', Term.varFinset_ren', ← Finset.image_union]
+    exact Finset.mem_image_of_mem _ (hμvars p₀ hp₀ r hr)
+  · have h := Mgu.ren (ρ := ρ) (σ := σ) hinv hmgu
+    simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs] at h
+    exact h
 
 /-- **`Relate` replays.** Its only premises are a rule of the frame and one fresh variable. -/
-theorem xMainStep_relate_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ)
-    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀)
+theorem xMainStep_relate_ren (hinv : RenInv ρ σ) {Γ : XSystem S α} {τ : S.Srt} (X₀ : α τ)
+    {M₀ : Term S α τ} {t₀ : Term S α τ} (hrule : XRule Γ M₀ t₀)
     (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
     XMainStep R (xRen ρ Γ)
       (xRen ρ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])) := by
@@ -3676,8 +3521,8 @@ theorem xMainStep_relate_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : 
 
 /-- **`Discard` replays.** The derivation that replaces the rule renames by `xDedSyn_ren`, its
 legality by `xRecipeOpen_ren`, and the thesis' `N ⪯ M` by the two arity readings. -/
-theorem xMainStep_discard_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
-    {M N : Term S α τ} {t : Val S α ι τ}
+theorem xMainStep_discard_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt}
+    {M N : Term S α τ} {t : Term S α τ}
     (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
     (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
     XMainStep R (xRen ρ (Γ₁ ++ XItem.know M t :: Γ₂))
@@ -3689,7 +3534,7 @@ theorem xMainStep_discard_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α 
 
 /-- **And `Discard` replays as a phase step**, which is the same statement read at `XDiscardStep` —
 the relation the phase shape of a standard derivation uses. -/
-theorem xDiscardStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+theorem xDiscardStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α} (h : XDiscardStep Γ Δ) :
     XDiscardStep (xRen ρ Γ) (xRen ρ Δ) := by
   obtain ⟨hded, hN, hprec⟩ := h
   have hded' := xDedSyn_ren hinv hded
@@ -3701,8 +3546,8 @@ theorem xDiscardStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XD
 the renaming of one available at the system, read back through the inverse. This is the step the
 `Discard` phase that follows a `Context` step needs — the rules of `Φρ` that the phase could remove
 are the rules of `Φ` that `Σ`'s own saturation has already ruled out. -/
-theorem exists_xDiscardStep_of_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι}
-    (h : XDiscardStep (xRen ρ Γ) Δ) : ∃ Δ₀ : XSystem S α ι, XDiscardStep Γ Δ₀ := by
+theorem exists_xDiscardStep_of_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α}
+    (h : XDiscardStep (xRen ρ Γ) Δ) : ∃ Δ₀ : XSystem S α, XDiscardStep Γ Δ₀ := by
   refine ⟨xRen σ Δ, ?_⟩
   have h1 := xDiscardStep_ren hinv.symm h
   rwa [xRen_xRen hinv.left] at h1
@@ -3714,7 +3559,7 @@ renaming its rules. -/
 theorem xMainStep_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hRren : ∀ (υ : S.Srt) (a b : Term S α υ), (⟨υ, a, b⟩ : Rule S α) ∈ R →
       (⟨υ, a.subst ρ.toSubst, b.subst ρ.toSubst⟩ : Rule S α) ∈ R)
-    {Γ Δ : XSystem S α ι} (hstep : XMainStep R Γ Δ) :
+    {Γ Δ : XSystem S α} (hstep : XMainStep R Γ Δ) :
     XMainStep R (xRen ρ Γ) (xRen ρ Δ) := by
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
@@ -3744,7 +3589,7 @@ the form `prop:terminaison`'s first clause needs: there `R` is finite and the re
 §4.1's reservations. -/
 theorem xMainStep_ren_resvd (hinv : RenInv ρ σ) {R : Rules S α}
     (hfix : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
-    {Γ Δ : XSystem S α ι} (hstep : XMainStep R Γ Δ) :
+    {Γ Δ : XSystem S α} (hstep : XMainStep R Γ Δ) :
     XMainStep R (xRen ρ Γ) (xRen ρ Δ) := by
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
@@ -3772,7 +3617,7 @@ theorem xMainStep_ren_resvd (hinv : RenInv ρ σ) {R : Rules S α}
 /-- **So a step of the procedure replays**, pre-resolution rules and main rules together: the
 renaming half of `prop:syst_equiv_sub` (6). -/
 theorem xTrans_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
-    {Γ Δ : XSystem S α ι} (hstep : XTrans R Γ Δ) :
+    {Γ Δ : XSystem S α} (hstep : XTrans R Γ Δ) :
     XTrans R (xRen ρ Γ) (xRen ρ Δ) := by
   cases hstep with
   | pre h => exact XTrans.pre (xStep_ren hinv h)
@@ -3803,13 +3648,13 @@ carries the unifier's first-order records at the rule's own fresh variables, and
 records the pre-resolution phase writes for the step's fresh `Yⱼ` — which in the thesis are part of
 the **record `ρ`** itself, exactly where `ρ` is not a renaming, and so are nothing a renaming of `Σ`
 could produce. -/
-def XSubsumes (Γ Γ' : XSystem S α ι) : Prop :=
+def XSubsumes (Γ Γ' : XSystem S α) : Prop :=
   ∃ ρ σ : Ren S α, RenInv ρ σ ∧ xDropSlack (xRen ρ Γ) = xDropSlack Γ' ∧
     ∀ it ∈ xRen ρ Γ, XItem.isSlack it → it ∈ Γ'
 
 /-- **It is reflexive**, the identity renaming doing nothing — so a derivation satisfying the
 stopping condition has no two equal systems either. -/
-theorem XSubsumes.refl (Γ : XSystem S α ι) : XSubsumes Γ Γ :=
+theorem XSubsumes.refl (Γ : XSystem S α) : XSubsumes Γ Γ :=
   ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, by rw [xRen_id],
     fun it hit _ => by rwa [xRen_id] at hit⟩
 
@@ -3817,7 +3662,7 @@ theorem XSubsumes.refl (Γ : XSystem S α ι) : XSubsumes Γ Γ :=
 follows the step fixes every variable the step's own system has, the comparison `Σ ≥ Σ₂'` is the
 plain equality of the two non-slack lists, plus the slack items of `Σ` reappearing in `Σ₂'`. The
 thesis' invertible renaming is then the identity, whose `RenInv` is `rfl`. -/
-theorem xSubsumes_of_dropSlack [DecidableEq (Sigma α)] {Γ₀ Δ : XSystem S α ι}
+theorem xSubsumes_of_dropSlack [DecidableEq (Sigma α)] {Γ₀ Δ : XSystem S α}
     {ρ : Subst S α α} (heq : xDropSlack Δ = xSubstSo ρ (xDropSlack Γ₀))
     (hfix : ∀ p ∈ xVars Γ₀, ρ p.1 p.2 = Term.var p.2)
     (hslack : ∀ it ∈ Γ₀, XItem.isSlack it = true → it ∈ Δ) : XSubsumes Γ₀ Δ := by
@@ -3830,33 +3675,33 @@ theorem xSubsumes_of_dropSlack [DecidableEq (Sigma α)] {Γ₀ Δ : XSystem S α
 
 /-- **A renaming does not turn a normality condition into anything else**, so it commutes with
 dropping them. -/
-@[simp] theorem XItem.isSlack_ren (ρ : Ren S α) (it : XItem S α ι) :
+@[simp] theorem XItem.isSlack_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.isSlack (XItem.ren ρ it) = XItem.isSlack it := by
   cases it <;> rfl
 
-theorem xDropSlack_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xDropSlack_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xDropSlack (xRen ρ Γ) = xRen ρ (xDropSlack Γ) := by
   rw [xDropSlack, xDropSlack, xRen, xRen, List.filter_map]
   congr 1
   exact List.filter_congr fun it _ => by rw [Function.comp_apply, XItem.isSlack_ren]
 
 /-- **And neither does it turn a frame item into anything else.** -/
-theorem xFrameList_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xFrameList_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xFrameList (xRen ρ Γ) = xRen ρ (xFrameList Γ) := by
   rw [xFrameList, xFrameList, xRen, xRen, List.filter_map]
   congr 1
   exact List.filter_congr fun it _ => by cases it <;> rfl
 
 /-- A normality condition asks for nothing. -/
-theorem XItem.varRhs_of_isSlack {it : XItem S α ι} (h : XItem.isSlack it = true) :
+theorem XItem.varRhs_of_isSlack {it : XItem S α} (h : XItem.isSlack it = true) :
     XItem.VarRhs it := by
   cases it <;> simp_all [XItem.isSlack, XItem.VarRhs]
 
 /-- **Adding the slack items back cannot break a pairwise condition** that holds of them
 anyway — and neither a normality condition nor a record covers anything, so disjointness holds. -/
-theorem pairwise_of_pairwise_xDropSlack {P : XItem S α ι → XItem S α ι → Prop}
-    (hn : ∀ it jt : XItem S α ι, XItem.isSlack it = true ∨ XItem.isSlack jt = true → P it jt) :
-    ∀ Γ : XSystem S α ι, (xDropSlack Γ).Pairwise P → Γ.Pairwise P := by
+theorem pairwise_of_pairwise_xDropSlack {P : XItem S α → XItem S α → Prop}
+    (hn : ∀ it jt : XItem S α, XItem.isSlack it = true ∨ XItem.isSlack jt = true → P it jt) :
+    ∀ Γ : XSystem S α, (xDropSlack Γ).Pairwise P → Γ.Pairwise P := by
   intro Γ
   induction Γ with
   | nil => exact fun _ => List.Pairwise.nil
@@ -3873,8 +3718,8 @@ theorem pairwise_of_pairwise_xDropSlack {P : XItem S α ι → XItem S α ι →
 
 /-- **A non-normality item of `Σ` has its renaming in `Σ'`** — the four components the order asks
 to agree exactly. -/
-theorem mem_of_not_isSlack {Γ Γ' : XSystem S α ι} {ρ : Ren S α}
-    (heq : xDropSlack (xRen ρ Γ) = xDropSlack Γ') {it : XItem S α ι} (hit : it ∈ Γ)
+theorem mem_of_not_isSlack {Γ Γ' : XSystem S α} {ρ : Ren S α}
+    (heq : xDropSlack (xRen ρ Γ) = xDropSlack Γ') {it : XItem S α} (hit : it ∈ Γ)
     (hn : XItem.isSlack it = false) : XItem.ren ρ it ∈ Γ' := by
   have hmem : XItem.ren ρ it ∈ xDropSlack (xRen ρ Γ) :=
     List.mem_filter.mpr ⟨mem_xRen_of_mem hit, by simp [hn]⟩
@@ -3883,8 +3728,8 @@ theorem mem_of_not_isSlack {Γ Γ' : XSystem S α ι} {ρ : Ren S α}
 
 /-- **A non-slack item of the richer system is the renaming of one of the poorer**: the two agree
 on their non-slack items. -/
-theorem mem_xRen_of_not_isSlack {Γ Γ' : XSystem S α ι} {ρ : Ren S α}
-    (heq : xDropSlack (xRen ρ Γ) = xDropSlack Γ') {it : XItem S α ι} (hit : it ∈ Γ')
+theorem mem_xRen_of_not_isSlack {Γ Γ' : XSystem S α} {ρ : Ren S α}
+    (heq : xDropSlack (xRen ρ Γ) = xDropSlack Γ') {it : XItem S α} (hit : it ∈ Γ')
     (hn : XItem.isSlack it = false) : ∃ it' ∈ Γ, XItem.ren ρ it' = it := by
   have hmem : it ∈ xDropSlack Γ' := List.mem_filter.mpr ⟨hit, by simp [hn]⟩
   rw [← heq] at hmem
@@ -3895,16 +3740,14 @@ theorem normal_of_normal_subst {R : Rules S α} {τ : S.Srt} {t : Term S α τ} 
     (h : Normal R (t.subst σ)) : Normal R t := fun _u hu => h _ (hu.subst σ)
 
 /-- **And so does a disequality**, `=ᴱ` being a congruence. -/
-theorem neqv_of_neqv_ren {E : Rules S α} {ρ : Ren S α} {τ : S.Srt} {u v : Val S α ι τ}
-    (h : Val.Neqv E (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v)) :
-    Val.Neqv E u v := fun i hc => h i (by
-  rw [Val.isubst, Val.isubst]
-  exact conv_subst hc _)
+theorem neqv_of_neqv_ren {E : Rules S α} {ρ : Ren S α} {τ : S.Srt} {u v : Term S α τ}
+    (h : ¬ Conv E (u.subst ρ.toSubst) (v.subst ρ.toSubst)) :
+    ¬ Conv E u v := fun hc => h (conv_subst hc _)
 
 variable [DecidableEq (Sigma α)]
 
 /-- And it covers nothing. -/
-theorem XItem.covered_eq_empty_of_isSlack {it : XItem S α ι} (h : XItem.isSlack it = true) :
+theorem XItem.covered_eq_empty_of_isSlack {it : XItem S α} (h : XItem.isSlack it = true) :
     XItem.covered it = (∅ : Set (Sigma α)) := by
   cases it <;> first | rfl | simp_all [XItem.isSlack]
 
@@ -3912,7 +3755,7 @@ theorem XItem.covered_eq_empty_of_isSlack {it : XItem S α ι} (h : XItem.isSlac
 pre-resolved. Read through `xPreResolved_iff_pairwise`, the two halves are the two readings a
 renaming transports — whether a constraint asks for a variable, and which variables it covers — and
 the items the order carries slack at are harmless, covering nothing. -/
-theorem XSubsumes.preResolved {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+theorem XSubsumes.preResolved {Γ Γ' : XSystem S α} (h : XSubsumes Γ Γ')
     (hpre : XPreResolved Γ') : XPreResolved Γ := by
   obtain ⟨ρ, σ, hinv, heq, -⟩ := h
   have hρ := hinv.injective
@@ -3920,7 +3763,7 @@ theorem XSubsumes.preResolved {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
   refine xPreResolved_iff_pairwise.mpr ⟨fun it hit => ?_, ?_⟩
   · by_cases hn : XItem.isSlack it = true
     · exact XItem.varRhs_of_isSlack hn
-    · refine (XItem.varRhs_ren hρ it).mp (hvar' _ ?_)
+    · refine (XItem.varRhs_ren ρ it).mp (hvar' _ ?_)
       have hmem : XItem.ren ρ it ∈ xDropSlack (xRen ρ Γ) :=
         List.mem_filter.mpr ⟨mem_xRen_of_mem hit, by simpa using hn⟩
       rw [heq] at hmem
@@ -3944,25 +3787,25 @@ theorem XSubsumes.preResolved {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
 components agree, so the equality constraints and the disequalities transport; the normality
 conditions are the one place the order carries slack, and it carries it the right way — `Σ`'s are
 among `Σ'`'s, so `Σ` has fewer conditions to meet. -/
-theorem XSubsumes.resolved {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+theorem XSubsumes.resolved {E R : Rules S α} {Γ Γ' : XSystem S α} (h : XSubsumes Γ Γ')
     (hres : XResolved E R Γ') : XResolved E R Γ := by
   obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
   refine ⟨XSubsumes.preResolved ⟨ρ, σ, hinv, heq, hnorm⟩ hres.pre, fun it hit hiseq => ?_,
-    fun {τ u v} hmem => ?_, fun {τ t} hmem i => ?_⟩
+    fun {τ u v} hmem => ?_, fun {τ t} hmem => ?_⟩
   · refine hres.noEq _ (mem_of_not_isSlack heq hit ?_) ((XItem.isEq_ren ρ it).mpr hiseq)
     cases it <;> simp_all [XItem.isSlack, XItem.IsEq]
   · exact neqv_of_neqv_ren (hres.neq (mem_of_not_isSlack heq hmem rfl))
-  · exact normal_of_normal_subst (hres.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i)
+  · exact normal_of_normal_subst (hres.norm (hnorm _ (mem_xRen_of_mem hmem) rfl))
 
 /-- **And a resolved poorer system makes the richer one resolved**, when the richer is pre-resolved
 and its normality conditions hold: the two agree on their equality and disequality constraints up to
 the renaming, which is all that is left of `def:syst_particuliers`. -/
-theorem XSubsumes.resolved_rev {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+theorem XSubsumes.resolved_rev {E R : Rules S α} {Γ Γ' : XSystem S α} (h : XSubsumes Γ Γ')
     (hpre : XPreResolved Γ')
-    (hnorm : ∀ {τ : S.Srt} {t : Val S α ι τ}, XItem.norm t ∈ Γ' → ∀ i, Normal R (t i))
+    (hnorm : ∀ {τ : S.Srt} {t : Term S α τ}, XItem.norm t ∈ Γ' → Normal R t)
     (hres : XResolved E R Γ) : XResolved E R Γ' := by
   obtain ⟨ρ, σ, hinv, heq, -⟩ := h
-  refine ⟨hpre, fun it hit hiseq => ?_, fun {τ u v} hmem => ?_, fun {τ t} hmem i => hnorm hmem i⟩
+  refine ⟨hpre, fun it hit hiseq => ?_, fun {τ u v} hmem => ?_, fun {τ t} hmem => hnorm hmem⟩
   · obtain ⟨it', hit', rfl⟩ := mem_xRen_of_not_isSlack heq hit
       (by cases it <;> simp_all [XItem.isSlack, XItem.IsEq])
     exact hres.noEq it' hit' ((XItem.isEq_ren ρ it').mp hiseq)
@@ -3972,16 +3815,16 @@ theorem XSubsumes.resolved_rev {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h 
     obtain rfl := eq_of_heq hu
     obtain rfl := eq_of_heq hv
     refine neqv_of_neqv_ren (ρ := σ) ?_
-    rw [Val.isubst_ren_ren hinv.left, Val.isubst_ren_ren hinv.left]
+    rw [Term.subst_ren_ren hinv.left, Term.subst_ren_ren hinv.left]
     exact hres.neq hit'
 
 /-- **A phase due at the richer system is due at the poorer**: the poorer is pre-resolved and its
 normality conditions are among the richer's, and were it resolved the richer would be too. -/
-theorem XOpen.of_subsumes {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+theorem XOpen.of_subsumes {E R : Rules S α} {Γ Γ' : XSystem S α} (h : XSubsumes Γ Γ')
     (ho : XOpen E R Γ') : XOpen E R Γ :=
-  ⟨h.preResolved ho.pre, fun hmem i => by
+  ⟨h.preResolved ho.pre, fun hmem => by
       obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
-      exact normal_of_normal_subst (ho.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i),
+      exact normal_of_normal_subst (ho.norm (hnorm _ (mem_xRen_of_mem hmem) rfl)),
     fun hres => ho.notRes (h.resolved_rev ho.pre ho.norm hres)⟩
 
 /-- **`prop:syst_equiv_sub` (5)**: "toute solution de `Σ'` est solution de `Σ`"
@@ -3989,10 +3832,10 @@ theorem XOpen.of_subsumes {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSu
 dropped first — a solution does not read them, beyond having to meet them, and `Σ` has fewer to meet
 (`xRunsFrom_dropSlack`). What is left is a solution of `Σρ`, and renaming it by `ρ⁻¹` is a solution
 of `Σ`, since `Σρρ⁻¹ = Σ`. -/
-theorem XSubsumes.satBy [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSystem S α ι}
-    (h : XSubsumes Γ Γ') {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+theorem XSubsumes.satBy [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSystem S α}
+    (h : XSubsumes Γ Γ') {rc : Subst S α α} {lv : Subst S α α}
     (hsat : XSatBy E R weak rc lv Γ') :
-    ∃ (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (rc' : Subst S α α) (lv' : Subst S α α),
       XSatBy E R weak rc' lv' Γ := by
   obtain ⟨ρ, σ, hinv, hdrop, hnorm⟩ := h
   have hfacts : xFacts rc lv (xRen ρ Γ) = xFacts rc lv Γ' := by
@@ -4002,31 +3845,31 @@ theorem XSubsumes.satBy [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSy
     intro it hit hin
     obtain ⟨pre', -, hok⟩ := XRunsFrom.exists_ok_of_mem hsat it (hnorm it hit hin)
     exact xItemOk_slack_congr_pre hin (xItemOk_congr_facts hfacts.symm hok)
-  refine ⟨rcRen σ ρ rc, lvRen σ ρ lv, ?_⟩
+  refine ⟨rcRen σ ρ rc, rcRen σ ρ lv, ?_⟩
   have hsat₂ := xSatBy_ren hinv.right hsat₁
   rwa [xRen_xRen hinv.left] at hsat₂
 
 /-- **What `lem:comp_std` asks of the order, discharged**: (4) and (5) together are its `hsub` —
 that whatever the conclusion claims of the end of a derivation travels backwards along `≥`. With
 this, the stopping condition at the concrete order needs only (6), the per-rule replays. -/
-theorem XSubsumes.good [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSystem S α ι}
+theorem XSubsumes.good [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSystem S α}
     (h : XSubsumes Γ Γ')
-    (hgood : XResolved E R Γ' ∧ ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    (hgood : XResolved E R Γ' ∧ ∃ (rc : Subst S α α) (lv : Subst S α α),
       XSatBy E R weak rc lv Γ') :
-    XResolved E R Γ ∧ ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    XResolved E R Γ ∧ ∃ (rc : Subst S α α) (lv : Subst S α α),
       XSatBy E R weak rc lv Γ := by
   obtain ⟨hres, rc, lv, hsat⟩ := hgood
   exact ⟨h.resolved hres, h.satBy hsat⟩
 
 /-- **And the arity readings agree across it**, which is what `lem:term_princ` reads of it. -/
-theorem parLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
+theorem parLevel_subsumes {Γ Γ' : XSystem S α} (h : XSubsumes Γ Γ') :
     ∃ ρ : Ren S α, ρ.Injective ∧
       ∀ p : Sigma α, parLevel Γ' ⟨p.1, ρ p.1 p.2⟩ = parLevel Γ p := by
   obtain ⟨ρ, σ, hinv, heq, -⟩ := h
   refine ⟨ρ, hinv.injective, fun p => ?_⟩
   rw [← parLevel_xDropSlack Γ', ← heq, parLevel_xDropSlack, parLevel_xRen hinv.injective]
 
-theorem dedLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
+theorem dedLevel_subsumes {Γ Γ' : XSystem S α} (h : XSubsumes Γ Γ') :
     ∃ ρ : Ren S α, ρ.Injective ∧
       ∀ p : Sigma α, dedLevel Γ' ⟨p.1, ρ p.1 p.2⟩ = dedLevel Γ p := by
   obtain ⟨ρ, σ, hinv, heq, -⟩ := h
@@ -4057,14 +3900,14 @@ section RenEq
 
 /-- **Two systems are renamings of one another, reserving `V`**: an *invertible* renaming of the
 whole system, binders included, fixing every variable of `V`, carries one to the other. -/
-def XRenEq (V : Set (Sigma α)) (Γ Δ : XSystem S α ι) : Prop :=
+def XRenEq (V : Set (Sigma α)) (Γ Δ : XSystem S α) : Prop :=
   ∃ ρ σ : Ren S α, RenInv ρ σ ∧ (∀ p ∈ V, ρ p.1 p.2 = p.2) ∧ Δ = xRen ρ Γ
 
-theorem XRenEq.refl (V : Set (Sigma α)) (Γ : XSystem S α ι) : XRenEq V Γ Γ :=
+theorem XRenEq.refl (V : Set (Sigma α)) (Γ : XSystem S α) : XRenEq V Γ Γ :=
   ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, fun _ _ => rfl,
     (xRen_id Γ).symm⟩
 
-theorem XRenEq.symm {V : Set (Sigma α)} {Γ Δ : XSystem S α ι} (h : XRenEq V Γ Δ) :
+theorem XRenEq.symm {V : Set (Sigma α)} {Γ Δ : XSystem S α} (h : XRenEq V Γ Δ) :
     XRenEq V Δ Γ := by
   obtain ⟨ρ, σ, hinv, hV, rfl⟩ := h
   refine ⟨σ, ρ, hinv.symm, fun p hp => ?_, (xRen_xRen hinv.left Γ).symm⟩
@@ -4073,12 +3916,12 @@ theorem XRenEq.symm {V : Set (Sigma α)} {Γ Δ : XSystem S α ι} (h : XRenEq V
 
 /-- **A renaming that fixes more fixes less**: the reservation is a condition on the renaming, so
 asking it of fewer variables is weaker. -/
-theorem XRenEq.mono {V V' : Set (Sigma α)} (hV : V' ⊆ V) {Γ Δ : XSystem S α ι}
+theorem XRenEq.mono {V V' : Set (Sigma α)} (hV : V' ⊆ V) {Γ Δ : XSystem S α}
     (h : XRenEq V Γ Δ) : XRenEq V' Γ Δ := by
   obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := h
   exact ⟨ρ, σ, hinv, fun p hp => hfix p (hV hp), rfl⟩
 
-theorem XRenEq.trans {V : Set (Sigma α)} {Γ Δ Θ : XSystem S α ι} (h : XRenEq V Γ Δ)
+theorem XRenEq.trans {V : Set (Sigma α)} {Γ Δ Θ : XSystem S α} (h : XRenEq V Γ Δ)
     (h' : XRenEq V Δ Θ) : XRenEq V Γ Θ := by
   obtain ⟨ρ, σ, hinv, hV, rfl⟩ := h
   obtain ⟨ρ', σ', hinv', hV', rfl⟩ := h'
@@ -4103,14 +3946,14 @@ section RunsRen
 variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α}
 
 /-- **A pre-resolution run replays.** -/
-theorem xPreStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
+theorem xPreStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α} (h : XPreStar Γ Δ) :
     XPreStar (xRen ρ Γ) (xRen ρ Δ) := by
   induction h with
   | refl => exact .refl _
   | tail _ hstep ih => exact ih.tail (xStep_ren hinv hstep)
 
 /-- **A priority step replays**, whichever of the two kinds it is. -/
-theorem xPrioStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XPrioStep Γ Δ) :
+theorem xPrioStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α} (h : XPrioStep Γ Δ) :
     XPrioStep (xRen ρ Γ) (xRen ρ Δ) := by
   cases h with
   | pre hstep => exact .pre (xStep_ren hinv hstep)
@@ -4118,22 +3961,22 @@ theorem xPrioStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XPrio
     exact (xDiscardStep_ren hinv (XDiscardStep.mk hded hN hprec)).toPrioStep
 
 /-- **And so does a priority run, and a `Discard` phase.** -/
-theorem xPrioStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XPrioStar Γ Δ) :
+theorem xPrioStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α} (h : XPrioStar Γ Δ) :
     XPrioStar (xRen ρ Γ) (xRen ρ Δ) := by
   induction h with
   | refl => exact .refl _
   | tail _ hstep ih => exact ih.tail (xPrioStep_ren hinv hstep)
 
-theorem xDiscardStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+theorem xDiscardStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α} (h : XDiscardStar Γ Δ) :
     XDiscardStar (xRen ρ Γ) (xRen ρ Δ) := by
   induction h with
   | refl => exact .refl _
   | tail _ hstep ih => exact ih.tail (xDiscardStep_ren hinv hstep)
 
 /-- **`Discard`'s premises at a position replay**, position and recipe renamed along. -/
-theorem xDiscardable_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
-    {M N : Term S α τ} {t : Val S α ι τ} (h : XDiscardable Γ₁ M t Γ₂ N) :
-    XDiscardable (xRen ρ Γ₁) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) (xRen ρ Γ₂)
+theorem xDiscardable_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt}
+    {M N : Term S α τ} {t : Term S α τ} (h : XDiscardable Γ₁ M t Γ₂ N) :
+    XDiscardable (xRen ρ Γ₁) (M.subst ρ.toSubst) (t.subst ρ.toSubst) (xRen ρ Γ₂)
       (N.subst ρ.toSubst) := by
   have hded := xDedSyn_ren hinv h.1
   have hprec := xPrec_ren hinv.injective h.2.2
@@ -4142,12 +3985,12 @@ theorem xDiscardable_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {
 
 /-- **And so does a `Discard` run respecting clause (3) at a cut**: the cut is read back through
 the inverse renaming, where the clause gives the first step, and both are renamed forward. -/
-theorem xPolicyRun_ren (hinv : RenInv ρ σ) {k : ℕ} {Δ Δ' : XSystem S α ι}
+theorem xPolicyRun_ren (hinv : RenInv ρ σ) {k : ℕ} {Δ Δ' : XSystem S α}
     (h : XPolicyRun k Δ Δ') : XPolicyRun k (xRen ρ Δ) (xRen ρ Δ') := by
   refine ⟨xDiscardStar_ren hinv h.1, fun Λ₁ Λ₂ τ M t hΔ hlen hnv hdis => ?_⟩
   -- the cut, read back at the system itself
   have hΔ₀ : Δ = xRen σ Λ₁ ++
-      XItem.know (M.subst σ.toSubst) (Val.isubst (diag σ.toSubst) t) :: xRen σ Λ₂ := by
+      XItem.know (M.subst σ.toSubst) (t.subst σ.toSubst) :: xRen σ Λ₂ := by
     have h₀ := congrArg (xRen σ) hΔ
     rw [xRen_xRen hinv.left] at h₀
     simpa only [xRen_append, xRen_cons, XItem.ren] using h₀
@@ -4159,14 +4002,14 @@ theorem xPolicyRun_ren (hinv : RenInv ρ σ) {k : ℕ} {Δ Δ' : XSystem S α ι
     refine hnv (ρ τ y) ?_
     rw [← Term.subst_ren_ren hinv.right M, hy, Term.subst_var, Ren.toSubst_apply]
   have hdis₀ : ∃ N : Term S α τ, XDiscardable (xRen σ Λ₁) (M.subst σ.toSubst)
-      (Val.isubst (diag σ.toSubst) t) (xRen σ Λ₂) N := by
+      (t.subst σ.toSubst) (xRen σ Λ₂) N := by
     obtain ⟨N, hN⟩ := hdis
     exact ⟨_, xDiscardable_ren hinv.symm hN⟩
   obtain ⟨N₀, hN₀, hrun₀⟩ := h.2 _ _ τ _ _ hΔ₀ hlen₀ hnv₀ hdis₀
   -- and renamed forward again
   have hN := xDiscardable_ren hinv hN₀
   rw [xRen_xRen hinv.right, xRen_xRen hinv.right, Term.subst_ren_ren hinv.right,
-    Val.isubst_ren_ren hinv.right] at hN
+    Term.subst_ren_ren hinv.right] at hN
   have hrun := xDiscardStar_ren hinv hrun₀
   simp only [xRen_append, xRen_cons, XItem.ren, List.map_nil, xRen_xRen hinv.right,
     Term.subst_ren_ren hinv.right] at hrun
@@ -4190,10 +4033,10 @@ variable {ν ν' : Ren S α}
 it. The witness is `ν` conjugating the old one — `ν ∘ ρ ∘ ν⁻¹` — so that `(Σν)ρᵛ = (Σρ)ν`, and then
 both clauses are the old ones read through `ν`, dropping the slack items commuting with a renaming
 and a renaming not turning a normality condition into anything else. -/
-theorem xSubsumes_ren (hinv : RenInv ν ν') {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
+theorem xSubsumes_ren (hinv : RenInv ν ν') {Γ Γ' : XSystem S α} (h : XSubsumes Γ Γ') :
     XSubsumes (xRen ν Γ) (xRen ν Γ') := by
   obtain ⟨ρ, σ, hinvρ, heq, hnorm⟩ := h
-  have hkey : ∀ Δ : XSystem S α ι,
+  have hkey : ∀ Δ : XSystem S α,
       xRen (fun τ x => ν τ (ρ τ (ν' τ x))) (xRen ν Δ) = xRen ν (xRen ρ Δ) := by
     have hcomp : (fun τ (x : α τ) => ν τ (ρ τ (ν' τ (ν τ x))))
         = (fun τ (x : α τ) => ν τ (ρ τ x)) := by
@@ -4217,12 +4060,12 @@ variable [DecidableEq (Sigma α)]
 `XSubsumes.preResolved` already transports, taken forwards: a renamed constraint asks for a
 variable because the original did, and the covered sets are the images of disjoint sets under an
 injection. -/
-theorem xPreResolved_ren {ρ : Ren S α} (hρ : ρ.Injective) {Γ : XSystem S α ι}
+theorem xPreResolved_ren {ρ : Ren S α} (hρ : ρ.Injective) {Γ : XSystem S α}
     (h : XPreResolved Γ) : XPreResolved (xRen ρ Γ) := by
   obtain ⟨hvar, hpw⟩ := xPreResolved_iff_pairwise.mp h
   refine xPreResolved_iff_pairwise.mpr ⟨fun it hit => ?_, ?_⟩
   · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-    exact (XItem.varRhs_ren hρ jt).mpr (hvar _ hjt)
+    exact (XItem.varRhs_ren ρ jt).mpr (hvar _ hjt)
   · rw [xRen, List.pairwise_map]
     refine hpw.imp fun {it jt} hd => ?_
     rw [XItem.covered_ren, XItem.covered_ren, Set.disjoint_image_iff (Ren.sigma_injective hρ)]
@@ -4232,9 +4075,9 @@ theorem xPreResolved_ren {ρ : Ren S α} (hρ : ρ.Injective) {Γ : XSystem S α
 *all* the systems a priority run reaches, so it needs the order equivariant in both directions at
 once: a run out of `Θν` is a renaming of a run out of `Θ`, and a system subsuming `Γν` renames back
 to one subsuming `Γ`. -/
-theorem xStop_ren [Kinds S] (hinv : RenInv ν ν') {Γ Θ : XSystem S α ι}
-    (h : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
-    ∀ Λ : XSystem S α ι, XPrioStar (xRen ν Θ) Λ → ¬ XSubsumes (xRen ν Γ) Λ := by
+theorem xStop_ren [Kinds S] (hinv : RenInv ν ν') {Γ Θ : XSystem S α}
+    (h : ∀ Λ : XSystem S α, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
+    ∀ Λ : XSystem S α, XPrioStar (xRen ν Θ) Λ → ¬ XSubsumes (xRen ν Γ) Λ := by
   intro Λ hrun hsub
   refine h (xRen ν' Λ) (by rw [← xRen_xRen hinv.left Θ]; exact xPrioStar_ren hinv.symm hrun) ?_
   have hback := xSubsumes_ren hinv.symm hsub
@@ -4255,53 +4098,49 @@ section NpsRen
 variable {ρ σ : Ren S α}
 
 /-- **A constraint of a renamed system is a renamed constraint.** -/
-theorem exists_ded_of_mem_xRen {Γ : XSystem S α ι} {υ : S.Srt} {X : α υ} {t : Val S α ι υ}
+theorem exists_ded_of_mem_xRen {Γ : XSystem S α} {υ : S.Srt} {X : α υ} {t : Term S α υ}
     (hmem : XItem.ded X t ∈ xRen ρ Γ) :
-    ∃ (X₀ : α υ) (t₀ : Val S α ι υ), XItem.ded X₀ t₀ ∈ Γ ∧ X = ρ υ X₀ ∧
-      t = Val.isubst (diag ρ.toSubst) t₀ := by
+    ∃ (X₀ : α υ) (t₀ : Term S α υ), XItem.ded X₀ t₀ ∈ Γ ∧ X = ρ υ X₀ ∧
+      t = t₀.subst ρ.toSubst := by
   obtain ⟨it, hit, hite⟩ := List.mem_map.mp hmem
   cases it <;> simp only [XItem.ren, XItem.ded.injEq, reduceCtorEq] at hite
   obtain ⟨rfl, hX, ht⟩ := hite
   exact ⟨_, _, hit, (eq_of_heq hX).symm, (eq_of_heq ht).symm⟩
 
 /-- **And a record of a renamed system a renamed record.** -/
-theorem exists_solFo_of_mem_xRen {Γ : XSystem S α ι} {υ : S.Srt} {x : α υ} {t : Val S α ι υ}
+theorem exists_solFo_of_mem_xRen {Γ : XSystem S α} {υ : S.Srt} {x : α υ} {t : Term S α υ}
     (hmem : XItem.solFo x t ∈ xRen ρ Γ) :
-    ∃ (x₀ : α υ) (t₀ : Val S α ι υ), XItem.solFo x₀ t₀ ∈ Γ ∧ x = ρ υ x₀ ∧
-      t = Val.isubst (diag ρ.toSubst) t₀ := by
+    ∃ (x₀ : α υ) (t₀ : Term S α υ), XItem.solFo x₀ t₀ ∈ Γ ∧ x = ρ υ x₀ ∧
+      t = t₀.subst ρ.toSubst := by
   obtain ⟨it, hit, hite⟩ := List.mem_map.mp hmem
   cases it <;> simp only [XItem.ren, XItem.solFo.injEq, reduceCtorEq] at hite
   obtain ⟨rfl, hx, ht⟩ := hite
   exact ⟨_, _, hit, (eq_of_heq hx).symm, (eq_of_heq ht).symm⟩
 
-/-- **A renaming carries a variable-valued constraint to a variable-valued one**, which is why the
-renamed system has no more non-pre-resolved values than the renamed ones. -/
-theorem Val.isubst_ren_var {υ : S.Srt} (x : α υ) :
-    Val.isubst (diag ρ.toSubst) (fun _ : ι => Term.var x) = fun _ => Term.var (ρ υ x) := rfl
-
 /-- **The values a renamed system does not have pre-resolved are the renamings of the old ones.**
 Both readings of `nps` invert: a value asked for by two distinct variables is asked for by two
 distinct variables before the renaming, which is where invertibility enters — the renaming of a
 value determines the value. -/
-theorem xNps_xRen_subset (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+theorem xNps_xRen_subset (hinv : RenInv ρ σ) (Γ : XSystem S α) :
     xNps (xRen ρ Γ) ⊆ valImg ρ.toSubst (xNps Γ) := by
   rintro p (⟨X, hmem, hvar⟩ | ⟨X, Y, hX, hY, hne⟩)
   · obtain ⟨X₀, t₀, hit, -, ht⟩ := exists_ded_of_mem_xRen hmem
     refine ⟨⟨p.1, t₀⟩, Or.inl ⟨X₀, hit, fun x hc => hvar (ρ p.1 x) ?_⟩, by rw [← ht]⟩
     dsimp only at hc
-    rw [ht, hc, Val.isubst_ren_var]
+    rw [ht, hc]
+    rfl
   · obtain ⟨X₀, t₀, hitX, hXe, htX⟩ := exists_ded_of_mem_xRen hX
     obtain ⟨Y₀, t₁, hitY, hYe, htY⟩ := exists_ded_of_mem_xRen hY
     have hteq : t₁ = t₀ := by
       have h := htY.symm.trans htX
-      rw [← Val.isubst_ren_ren (ρ := ρ) (σ := σ) hinv.left t₁, h,
-        Val.isubst_ren_ren hinv.left]
+      rw [← Term.subst_ren_ren (ρ := ρ) (σ := σ) hinv.left t₁, h,
+        Term.subst_ren_ren hinv.left]
     rw [hteq] at hitY
     exact ⟨⟨p.1, t₀⟩, Or.inr ⟨X₀, Y₀, hitX, hitY, fun hc => hne (by rw [hXe, hYe, hc])⟩,
       by rw [← htX]⟩
 
 /-- **And the values it normalises are exactly the renamings of the old ones.** -/
-theorem xNormVals_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xNormVals_xRen (ρ : Ren S α) (Γ : XSystem S α) :
     xNormVals (xRen ρ Γ) = valImg ρ.toSubst (xNormVals Γ) := by
   ext p
   constructor
@@ -4312,7 +4151,7 @@ theorem xNormVals_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
     exact mem_xNormVals.mpr (mem_xRen_of_mem (ρ := ρ) hq)
 
 /-- **And the values its records bind are among the renamings of the old ones.** -/
-theorem xSolVals_xRen_subset (ρ : Ren S α) (Γ : XSystem S α ι) :
+theorem xSolVals_xRen_subset (ρ : Ren S α) (Γ : XSystem S α) :
     xSolVals (xRen ρ Γ) ⊆ valImg ρ.toSubst (xSolVals Γ) := by
   rintro p ⟨x, hx⟩
   obtain ⟨x₀, t₀, hit, -, ht⟩ := exists_solFo_of_mem_xRen hx
@@ -4320,7 +4159,7 @@ theorem xSolVals_xRen_subset (ρ : Ren S α) (Γ : XSystem S α ι) :
 
 /-- **So §4.3.1's invariant replays**: the subterm readings it asserts are the old ones with the
 renaming applied to both sides. -/
-theorem xNpsOk_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} (h : XNpsOk Γ) :
+theorem xNpsOk_ren (hinv : RenInv ρ σ) {Γ : XSystem S α} (h : XNpsOk Γ) :
     XNpsOk (xRen ρ Γ) := by
   refine ⟨?_, ?_⟩
   · rw [xNormVals_xRen]
@@ -4343,13 +4182,13 @@ section WFRen
 variable [DecidableEq (Sigma α)] {ρ σ : Ren S α}
 
 /-- **A renamed item's rule variables are the renamed ones.** -/
-theorem XItem.ruleVars_ren (ρ : Ren S α) (it : XItem S α ι) :
+theorem XItem.ruleVars_ren (ρ : Ren S α) (it : XItem S α) :
     XItem.ruleVars (XItem.ren ρ it)
       = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.ruleVars it := by
-  cases it <;> simp [XItem.ren, XItem.ruleVars, Val.vars_ren]
+  cases it <;> simp [XItem.ren, XItem.ruleVars, Term.varFinset_ren]
 
 /-- **A covering survives the renaming**, both the covered variable and the constraint's own. -/
-theorem xCovers_ren (ρ : Ren S α) {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers Γ p x) :
+theorem xCovers_ren (ρ : Ren S α) {Γ : XSystem S α} {p x : Sigma α} (h : XCovers Γ p x) :
     XCovers (xRen ρ Γ) ⟨p.1, ρ p.1 p.2⟩ ⟨x.1, ρ x.1 x.2⟩ := by
   obtain ⟨it, hit, hd, hx⟩ := h
   refine ⟨XItem.ren ρ it, mem_xRen_of_mem hit, ?_, ?_⟩
@@ -4361,9 +4200,9 @@ theorem xCovers_ren (ρ : Ren S α) {Γ : XSystem S α ι} {p x : Sigma α} (h :
 /-- **And so does `prop:inv_strat`'s condition on an environment rule.** Its first clause needs that
 a renaming does not turn a non-variable into a variable; its second is the covering above, plus
 `dedLevel` and `maxpar` being unchanged. -/
-theorem xRuleOk_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (h : XRuleOk Γ M t) :
-    XRuleOk (xRen ρ Γ) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) := by
+theorem xRuleOk_ren (hρ : ρ.Injective) {Γ : XSystem S α} {τ : S.Srt} {M : Term S α τ}
+    {t : Term S α τ} (h : XRuleOk Γ M t) :
+    XRuleOk (xRen ρ Γ) (M.subst ρ.toSubst) (t.subst ρ.toSubst) := by
   refine ⟨fun y hy => ?_, fun x hx => ?_⟩
   · obtain ⟨y₀, rfl⟩ : ∃ y₀ : α τ, M = Term.var y₀ := by
       cases M with
@@ -4374,7 +4213,7 @@ theorem xRuleOk_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} {τ : S.Srt} {M 
       exact hy.symm
     rw [xPars_xRen]
     exact ⟨⟨τ, y₀⟩, h.1 y₀ rfl, rfl⟩
-  · rw [Val.vars_ren] at hx
+  · rw [Term.varFinset_ren', Finset.mem_image] at hx
     obtain ⟨x₀, hx₀, rfl⟩ := hx
     obtain ⟨p, hcov, hdisj⟩ := h.2 x₀ hx₀
     refine ⟨⟨p.1, ρ p.1 p.2⟩, xCovers_ren ρ hcov, ?_⟩
@@ -4383,14 +4222,14 @@ theorem xRuleOk_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} {τ : S.Srt} {M 
     · exact Or.inr (by rw [dedLevel_xRen hρ, maxpar_ren hρ]; exact hc)
 
 /-- **Read at an item**, the environment rules being the `know` items. -/
-theorem XItem.stratOk_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} {it : XItem S α ι}
+theorem XItem.stratOk_ren (hρ : ρ.Injective) {Γ : XSystem S α} {it : XItem S α}
     (h : XItem.StratOk Γ it) : XItem.StratOk (xRen ρ Γ) (XItem.ren ρ it) := by
   cases it
   case know M t => exact xRuleOk_ren hρ h
   all_goals exact trivial
 
 /-- **And at the whole system**, which is `prop:inv_strat`'s invariant renamed. -/
-theorem xStrat_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} (h : XStrat Γ) :
+theorem xStrat_ren (hρ : ρ.Injective) {Γ : XSystem S α} (h : XStrat Γ) :
     XStrat (xRen ρ Γ) := by
   intro it hit
   obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
@@ -4398,7 +4237,7 @@ theorem xStrat_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} (h : XStrat Γ) :
 
 /-- **§4.1's kinds stay separated**: a first-order variable of a value is the renaming of one, and
 the variables the renamed system introduces are the renamings of the ones it introduced. -/
-theorem xSep_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι}
+theorem xSep_ren (hinv : RenInv ρ σ) {Γ : XSystem S α}
     (h : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) :
     ∀ p ∈ xValVars (xRen ρ Γ), p ∉ xIntro (xRen ρ Γ) := by
   intro p hp
@@ -4410,7 +4249,7 @@ variable [Kinds S]
 
 /-- **And its recipes stay legal at the renamed system.** For an equation this is where the
 binders matter: they are renamed too, so the set a recipe is read in is the renamed one. -/
-theorem XItem.recipesOk_ren (ρ : Ren S α) {Γ : XSystem S α ι} {it : XItem S α ι}
+theorem XItem.recipesOk_ren (ρ : Ren S α) {Γ : XSystem S α} {it : XItem S α}
     (h : XItem.RecipesOk Γ it) : XItem.RecipesOk (xRen ρ Γ) (XItem.ren ρ it) := by
   cases it
   case know M t => exact xRecipeOpen_ren h
@@ -4435,7 +4274,7 @@ theorem XItem.recipesOk_ren (ρ : Ren S α) {Γ : XSystem S α ι} {it : XItem S
 
 /-- **So a well-formed system has a well-formed renaming.** The induction is the one
 well-formedness is built by, each `snoc` clause read through the image. -/
-theorem xSysWF_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} (h : XSysWF Γ) :
+theorem xSysWF_ren (hinv : RenInv ρ σ) {Γ : XSystem S α} (h : XSysWF Γ) :
     XSysWF (xRen ρ Γ) := by
   induction h with
   | nil => exact .nil
@@ -4523,7 +4362,7 @@ variable [DecidableEq (Sigma α)]
 
 /-- **Two injective copies of a rule's left side, both fresh for the system, differ by an invertible
 renaming that fixes the system** — `exists_renInv_match` read at the copies' own variables. -/
-theorem exists_renInv_copies {Γ : XSystem S α ι} {τ₀ : S.Srt} {l₀ : Term S α τ₀}
+theorem exists_renInv_copies {Γ : XSystem S α} {τ₀ : S.Srt} {l₀ : Term S α τ₀}
     {κ ν : Subst S α α} (hκ : IsRen κ) (hκinj : InjOnVars κ l₀)
     (hκfresh : ∀ p ∈ (l₀.subst κ).varFinset, p ∉ xVars Γ)
     (hν : IsRen ν) (hνinj : InjOnVars ν l₀)

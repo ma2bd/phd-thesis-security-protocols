@@ -25,36 +25,36 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 section Structural
 
 /-- **A substitution of the values acts on all of them**, the records and the normality conditions
 included. -/
-theorem XItem.sysVals_substFo (μ : Subst S α α) (it : XItem S α ι) :
+theorem XItem.sysVals_substFo (μ : Subst S α α) (it : XItem S α) :
     XItem.sysVals (XItem.substFo μ it)
-      = (XItem.sysVals it).map fun q => (⟨q.1, Val.isubst (diag μ) q.2⟩ : XVal S α ι) := by
+      = (XItem.sysVals it).map fun q => (⟨q.1, q.2.subst μ⟩ : XVal S α) := by
   cases it <;> rfl
 
 /-- **And a substitution of the recipes acts on none.** -/
-theorem XItem.sysVals_substSo (θ : Subst S α α) (it : XItem S α ι) :
+theorem XItem.sysVals_substSo (θ : Subst S α α) (it : XItem S α) :
     XItem.sysVals (XItem.substSo θ it) = XItem.sysVals it := by
   cases it <;> rfl
 
-theorem flatMap_sysVals_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+theorem flatMap_sysVals_xSubstFo (μ : Subst S α α) (Γ : XSystem S α) :
     (xSubstFo μ Γ).flatMap XItem.sysVals
       = (Γ.flatMap XItem.sysVals).map
-          fun q => (⟨q.1, Val.isubst (diag μ) q.2⟩ : XVal S α ι) := by
+          fun q => (⟨q.1, q.2.subst μ⟩ : XVal S α) := by
   rw [xSubstFo, List.flatMap_map, List.map_flatMap]
   exact List.flatMap_congr fun it _ => XItem.sysVals_substFo μ it
 
-theorem flatMap_sysVals_xSubstSo (θ : Subst S α α) (Γ : XSystem S α ι) :
+theorem flatMap_sysVals_xSubstSo (θ : Subst S α α) (Γ : XSystem S α) :
     (xSubstSo θ Γ).flatMap XItem.sysVals = Γ.flatMap XItem.sysVals := by
   rw [xSubstSo, List.flatMap_map]
   exact List.flatMap_congr fun it _ => XItem.sysVals_substSo θ it
 
-theorem xStSys_append (Γ Δ : XSystem S α ι) (i : ι) :
-    xStSys (Γ ++ Δ) i = xStSys Γ i ∪ xStSys Δ i := by
+theorem xStSys_append (Γ Δ : XSystem S α) :
+    xStSys (Γ ++ Δ) = xStSys Γ ∪ xStSys Δ := by
   rw [xStSys, xStSys, xStSys, List.flatMap_append]
   ext q
   simp only [Set.mem_iUnion₂, Set.mem_union]
@@ -65,55 +65,55 @@ theorem xStSys_append (Γ Δ : XSystem S α ι) (i : ι) :
     · exact ⟨w, List.mem_append_left _ hw, hqw⟩
     · exact ⟨w, List.mem_append_right _ hw, hqw⟩
 
-@[simp] theorem xStSys_xSubstSo (θ : Subst S α α) (Γ : XSystem S α ι) (i : ι) :
-    xStSys (xSubstSo θ Γ) i = xStSys Γ i := by
+@[simp] theorem xStSys_xSubstSo (θ : Subst S α α) (Γ : XSystem S α) :
+    xStSys (xSubstSo θ Γ) = xStSys Γ := by
   rw [xStSys, xStSys, flatMap_sysVals_xSubstSo]
 
-theorem xStSys_finite (Γ : XSystem S α ι) (i : ι) : (xStSys Γ i).Finite := by
+theorem xStSys_finite (Γ : XSystem S α) : (xStSys Γ).Finite := by
   rw [xStSys]
   exact Set.Finite.biUnion (List.finite_toSet _)
-    fun (q : (τ : S.Srt) × Val S α ι τ) _ => Term.subterms_finite (q.2 i)
+    fun (q : (τ : S.Srt) × Term S α τ) _ => Term.subterms_finite q.2
 
-theorem mem_xStSys_of_mem_flatMap {Γ : XSystem S α ι} {q : XVal S α ι}
-    (hq : q ∈ Γ.flatMap XItem.sysVals) (i : ι) : (⟨q.1, q.2 i⟩ : STerm S α) ∈ xStSys Γ i :=
+theorem mem_xStSys_of_mem_flatMap {Γ : XSystem S α} {q : XVal S α}
+    (hq : q ∈ Γ.flatMap XItem.sysVals) : (⟨q.1, q.2⟩ : STerm S α) ∈ xStSys Γ :=
   Set.mem_biUnion hq (Term.self_mem_subterms _)
 
-theorem mem_xStSys_of_mem_subterms {Γ : XSystem S α ι} {i : ι} {q w : STerm S α}
-    (hq : q ∈ xStSys Γ i) (hw : w ∈ q.2.subterms) : w ∈ xStSys Γ i := by
+theorem mem_xStSys_of_mem_subterms {Γ : XSystem S α} {q w : STerm S α}
+    (hq : q ∈ xStSys Γ) (hw : w ∈ q.2.subterms) : w ∈ xStSys Γ := by
   obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
   exact Set.mem_biUnion hp (Term.subterms_subset hqp hw)
 
 /-- **The narrow reading is inside the wide one.** -/
-theorem xSt_subset_xStSys (Γ : XSystem S α ι) (i : ι) : xSt Γ i ⊆ xStSys Γ i := by
+theorem xSt_subset_xStSys (Γ : XSystem S α) : xSt Γ ⊆ xStSys Γ := by
   intro q hq
   obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
   obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
   exact Set.mem_biUnion (List.mem_flatMap.mpr ⟨it, hit, measVals_subset_sysVals it w hwit⟩) hqw
 
-theorem xStSys_mono_of_mem {L Γ : XSystem S α ι} {i : ι}
-    (h : ∀ q ∈ L.flatMap XItem.sysVals, (⟨q.1, q.2 i⟩ : STerm S α) ∈ xStSys Γ i) :
-    xStSys L i ⊆ xStSys Γ i := by
+theorem xStSys_mono_of_mem {L Γ : XSystem S α}
+    (h : ∀ q ∈ L.flatMap XItem.sysVals, (⟨q.1, q.2⟩ : STerm S α) ∈ xStSys Γ) :
+    xStSys L ⊆ xStSys Γ := by
   intro w hw
   obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
   exact mem_xStSys_of_mem_subterms (h q hq) hwq
 
-theorem xStSys_mono_of_items {L Γ : XSystem S α ι} {i : ι}
-    (h : ∀ it ∈ L, it ∈ Γ ∨ XItem.sysVals it = ([] : List (XVal S α ι))) :
-    xStSys L i ⊆ xStSys Γ i := by
+theorem xStSys_mono_of_items {L Γ : XSystem S α}
+    (h : ∀ it ∈ L, it ∈ Γ ∨ XItem.sysVals it = ([] : List (XVal S α))) :
+    xStSys L ⊆ xStSys Γ := by
   refine xStSys_mono_of_mem fun q hq => ?_
   obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
   rcases h it hit with hc | hc
-  · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩) i
+  · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩)
   · rw [hc] at hqit
     exact absurd hqit (by simp)
 
 /-- **The nodes of a substituted system are substituted old nodes, or nodes of what the
 substitution puts at an old variable** — the one computation the bound rests on, read at the wide
 set. -/
-theorem mem_xStSys_substFo {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
-    {q : STerm S α} (hq : q ∈ xStSys (xSubstFo μ Γ) i) :
-    (∃ p ∈ xStSys Γ i, q = ⟨p.1, p.2.subst μ⟩) ∨
-      ∃ x : Sigma α, (⟨x.1, Term.var x.2⟩ : STerm S α) ∈ xStSys Γ i ∧
+theorem mem_xStSys_substFo {μ : Subst S α α} {Γ : XSystem S α}
+    {q : STerm S α} (hq : q ∈ xStSys (xSubstFo μ Γ)) :
+    (∃ p ∈ xStSys Γ, q = ⟨p.1, p.2.subst μ⟩) ∨
+      ∃ x : Sigma α, (⟨x.1, Term.var x.2⟩ : STerm S α) ∈ xStSys Γ ∧
         q ∈ (μ x.1 x.2).subterms := by
   classical
   obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
@@ -121,21 +121,21 @@ theorem mem_xStSys_substFo {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
   obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
   rw [XItem.sysVals_substFo] at hwit
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hwit
-  have hjtv : (v : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+  have hjtv : (v : XVal S α) ∈ Γ.flatMap XItem.sysVals :=
     List.mem_flatMap.mpr ⟨jt, hjt, hv⟩
-  have hqw' : q ∈ ((v.2 i).subst μ).subterms := hqw
-  rcases Term.subterms_subst (v.2 i) μ hqw' with hc | hc
+  have hqw' : q ∈ (v.2.subst μ).subterms := hqw
+  rcases Term.subterms_subst v.2 μ hqw' with hc | hc
   · obtain ⟨p, hp, rfl⟩ := hc
     exact Or.inl ⟨p, Set.mem_biUnion hjtv hp, rfl⟩
   · rw [Set.mem_iUnion₂] at hc
     obtain ⟨x, hx, hc⟩ := hc
     exact Or.inr ⟨x, Set.mem_biUnion hjtv (Term.var_mem_subterms (Finset.mem_coe.mp hx)), hc⟩
 
-theorem xStSys_substFo_subset_image_of_mem {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
-    {W : Set (STerm S α)} (hst : xStSys Γ i ⊆ W)
+theorem xStSys_substFo_subset_image_of_mem {μ : Subst S α α} {Γ : XSystem S α}
+    {W : Set (STerm S α)} (hst : xStSys Γ ⊆ W)
     (hcl : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
       q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' W) :
-    xStSys (xSubstFo μ Γ) i ⊆
+    xStSys (xSubstFo μ Γ) ⊆
       (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' W := by
   intro q hq
   rcases mem_xStSys_substFo hq with ⟨p, hp, rfl⟩ | ⟨x, hx, hc⟩
@@ -150,18 +150,18 @@ theorem xStSys_substFo_subset_image_of_mem {μ : Subst S α α} {Γ : XSystem S 
 
 /-- **The records a step appends carry the unifier's images** — which at this reading is the whole
 difference from `xSt`, where they carry nothing (`xSt_xRecordsFo`). -/
-theorem xStSys_xRecordsFo_subset {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
+theorem xStSys_xRecordsFo_subset {μ : Subst S α α} {xs : List (Sigma α)}
     {W : Set (STerm S α)}
     (hcl : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
       q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' W)
     (hvar : ∀ p ∈ xs, μ p.1 p.2 = Term.var p.2 → (⟨p.1, Term.var p.2⟩ : STerm S α) ∈ W) :
-    xStSys (xRecordsFo (ι := ι) xs μ) i ⊆
+    xStSys (xRecordsFo xs μ) ⊆
       (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' W := by
   intro q hq
   obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
   obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hit
-  obtain rfl : w = ⟨p.1, fun _ => μ p.1 p.2⟩ := by
+  obtain rfl : w = ⟨p.1, μ p.1 p.2⟩ := by
     simpa [XItem.sysVals] using hwit
   by_cases hfix : μ p.1 p.2 = Term.var p.2
   · have hqw' : q ∈ (μ p.1 p.2).subterms := hqw
@@ -197,48 +197,47 @@ the invariant it is missing is the one he proved two sections earlier.
 
 section Split
 
-/-- **`st(σ)`, at the index the values are read at**: the nodes of the terms the records bind. The
-thesis' representation gives each of them a vertex of `Σ¹` (procedure.tex:5963), and §4.6 reads its
-witness off them. -/
-def xStSol (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
-  ⋃ q ∈ xSolVals Γ, Term.subterms (q.2 i)
+/-- **`st(σ)`**: the nodes of the terms the records bind. The thesis' representation gives each of
+them a vertex of `Σ¹` (procedure.tex:5963), and §4.6 reads its witness off them. -/
+def xStSol (Γ : XSystem S α) : Set (STerm S α) :=
+  ⋃ q ∈ xSolVals Γ, Term.subterms q.2
 
-theorem mem_xStSol_of_mem_xSolVals {Γ : XSystem S α ι} {q : XVal S α ι}
-    (hq : q ∈ xSolVals Γ) (i : ι) : (⟨q.1, q.2 i⟩ : STerm S α) ∈ xStSol Γ i :=
+theorem mem_xStSol_of_mem_xSolVals {Γ : XSystem S α} {q : XVal S α}
+    (hq : q ∈ xSolVals Γ) : (⟨q.1, q.2⟩ : STerm S α) ∈ xStSol Γ :=
   Set.mem_biUnion hq (Term.self_mem_subterms _)
 
-theorem mem_xStSol_of_mem_subterms {Γ : XSystem S α ι} {i : ι} {q w : STerm S α}
-    (hq : q ∈ xStSol Γ i) (hw : w ∈ q.2.subterms) : w ∈ xStSol Γ i := by
+theorem mem_xStSol_of_mem_subterms {Γ : XSystem S α} {q w : STerm S α}
+    (hq : q ∈ xStSol Γ) (hw : w ∈ q.2.subterms) : w ∈ xStSol Γ := by
   obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
   exact Set.mem_biUnion hp (Term.subterms_subset hqp hw)
 
 /-- **`st(Σ) = st¹(Φ;𝒞) ∪ st(𝒩) ∪ st(σ)`**, the three bullets of the representation. -/
-theorem xStSys_eq_union (Γ : XSystem S α ι) (i : ι) :
-    xStSys Γ i = xSt Γ i ∪ xStNorm Γ i ∪ xStSol Γ i := by
+theorem xStSys_eq_union (Γ : XSystem S α) :
+    xStSys Γ = xSt Γ ∪ xStNorm Γ ∪ xStSol Γ := by
   ext w
   simp only [Set.mem_union]
   constructor
   · intro hw
     obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
     obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
-    have hmeas : q ∈ XItem.measVals it → (⟨q.1, q.2 i⟩ : STerm S α) ∈ xSt Γ i := fun hc =>
-      mem_xSt_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hit, hc⟩) i
+    have hmeas : q ∈ XItem.measVals it → (⟨q.1, q.2⟩ : STerm S α) ∈ xSt Γ := fun hc =>
+      mem_xSt_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hit, hc⟩)
     cases it with
     | ded X t => exact Or.inl (Or.inl (mem_xSt_of_mem_subterms (hmeas hqit) hwq))
     | know M t => exact Or.inl (Or.inl (mem_xSt_of_mem_subterms (hmeas hqit) hwq))
     | eq u v => exact Or.inl (Or.inl (mem_xSt_of_mem_subterms (hmeas hqit) hwq))
     | neq u v => exact Or.inl (Or.inl (mem_xSt_of_mem_subterms (hmeas hqit) hwq))
     | @norm τ t =>
-      obtain rfl : q = (⟨τ, t⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+      obtain rfl : q = (⟨τ, t⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
       exact Or.inl (Or.inr (mem_xStNorm_of_mem_subterms
-        (mem_xStNorm_of_mem_xNormVals (Γ := Γ) (q := (⟨τ, t⟩ : XVal S α ι)) hit i) hwq))
+        (mem_xStNorm_of_mem_xNormVals (Γ := Γ) (q := (⟨τ, t⟩ : XVal S α)) hit) hwq))
     | @solFo τ x t =>
-      obtain rfl : q = (⟨τ, t⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+      obtain rfl : q = (⟨τ, t⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
       exact Or.inr (mem_xStSol_of_mem_subterms
-        (mem_xStSol_of_mem_xSolVals (Γ := Γ) (q := (⟨τ, t⟩ : XVal S α ι)) ⟨x, hit⟩ i) hwq)
+        (mem_xStSol_of_mem_xSolVals (Γ := Γ) (q := (⟨τ, t⟩ : XVal S α)) ⟨x, hit⟩) hwq)
     | _ => exact absurd hqit (by simp [XItem.sysVals])
   · rintro ((hw | hw) | hw)
-    · exact xSt_subset_xStSys Γ i hw
+    · exact xSt_subset_xStSys Γ hw
     · obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
       exact Set.mem_biUnion (List.mem_flatMap.mpr
         ⟨XItem.norm q.2, mem_xNormVals.mp hq, by simp [XItem.sysVals]⟩) hwq
@@ -247,36 +246,35 @@ theorem xStSys_eq_union (Γ : XSystem S α ι) (i : ι) :
       exact Set.mem_biUnion (List.mem_flatMap.mpr
         ⟨XItem.solFo x q.2, hx, by simp [XItem.sysVals]⟩) hwq
 
-theorem xStSol_subset_xStSys (Γ : XSystem S α ι) (i : ι) : xStSol Γ i ⊆ xStSys Γ i := by
+theorem xStSol_subset_xStSys (Γ : XSystem S α) : xStSol Γ ⊆ xStSys Γ := by
   rw [xStSys_eq_union]
   exact fun w hw => Or.inr hw
 
-theorem xStSol_finite (Γ : XSystem S α ι) (i : ι) : (xStSol Γ i).Finite :=
-  (xStSys_finite Γ i).subset (xStSol_subset_xStSys Γ i)
+theorem xStSol_finite (Γ : XSystem S α) : (xStSol Γ).Finite :=
+  (xStSys_finite Γ).subset (xStSol_subset_xStSys Γ)
 
 /-- **`prop:inv_calN`'s second half, read at the nodes**: the records bind nothing the normality
 conditions do not already carry. -/
-theorem xStSol_subset_xStNorm [Subsingleton ι] {Γ : XSystem S α ι} {i : ι} (hok : XNpsOk Γ) :
-    xStSol Γ i ⊆ xStNorm Γ i := by
+theorem xStSol_subset_xStNorm {Γ : XSystem S α} (hok : XNpsOk Γ) :
+    xStSol Γ ⊆ xStNorm Γ := by
   intro w hw
   obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
-  obtain ⟨p, hp, i', hi'⟩ := hok.sol q hq i
-  rw [Subsingleton.elim i' i] at hi'
+  obtain ⟨p, hp, hi⟩ := hok.sol q hq
   exact mem_xStNorm_of_mem_subterms (mem_xStNorm_of_mem_subterms
-    (mem_xStNorm_of_mem_xNormVals hp i) hi') hwq
+    (mem_xStNorm_of_mem_xNormVals hp) hi) hwq
 
 /-- **So the thesis' dag is the frame, the constraints and the normality conditions**, along every
 derivation. -/
-theorem xStSys_eq_of_npsOk [Subsingleton ι] {Γ : XSystem S α ι} {i : ι} (hok : XNpsOk Γ) :
-    xStSys Γ i = xSt Γ i ∪ xStNorm Γ i := by
+theorem xStSys_eq_of_npsOk {Γ : XSystem S α} (hok : XNpsOk Γ) :
+    xStSys Γ = xSt Γ ∪ xStNorm Γ := by
   rw [xStSys_eq_union]
   exact Set.union_eq_self_of_subset_right fun w hw => Or.inr (xStSol_subset_xStNorm hok hw)
 
 /-- **And a term outside `st(𝒩)` is outside `st(σ)`** — which is what `Narrowing` needs of the
 invariant: its redex is not in `st(𝒩)` by the rule's own side condition, so it is in neither of the
 two halves the replacement leaves alone. -/
-theorem not_mem_xStSol_of_not_mem_xStNorm [Subsingleton ι] {Γ : XSystem S α ι} {i : ι}
-    {w : STerm S α} (hok : XNpsOk Γ) (hw : w ∉ xStNorm Γ i) : w ∉ xStSol Γ i :=
+theorem not_mem_xStSol_of_not_mem_xStNorm {Γ : XSystem S α}
+    {w : STerm S α} (hok : XNpsOk Γ) (hw : w ∉ xStNorm Γ) : w ∉ xStSol Γ :=
   fun hc => hw (xStSol_subset_xStNorm hok hc)
 
 end Split
@@ -307,31 +305,31 @@ theorem image_mono_of_subset {W W' : Set (STerm S α)} {μ : Subst S α α} (h :
 old items' values are the old ones substituted, the block's own are the block's, and the records the
 step appends are the unifier's images — which the narrow reading has already placed inside the
 instances of the system's and the rewrite rule's nodes. -/
-theorem ncard_xStSys_le_of_block [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {i : ι}
+theorem ncard_xStSys_le_of_block {Γ₁ Γ₂ B : XSystem S α}
     {T : Set (STerm S α)}
     (hcl : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
       q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) ''
-        (xStSys (Γ₁ ++ Γ₂) i ∪ T))
+        (xStSys (Γ₁ ++ Γ₂) ∪ T))
     (hvar : ∀ p ∈ xs, μ p.1 p.2 = Term.var p.2 →
-      (⟨p.1, Term.var p.2⟩ : STerm S α) ∈ xStSys (Γ₁ ++ Γ₂) i ∪ T)
-    (hT : T.Finite) (hB : xStSys B i ⊆ T) :
-    (xStSys (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i).ncard
-      ≤ (xStSys (Γ₁ ++ Γ₂) i).ncard + T.ncard := by
-  have hsplit : xStSys (Γ₁ ++ B ++ Γ₂) i ⊆ xStSys (Γ₁ ++ Γ₂) i ∪ T := by
+      (⟨p.1, Term.var p.2⟩ : STerm S α) ∈ xStSys (Γ₁ ++ Γ₂) ∪ T)
+    (hT : T.Finite) (hB : xStSys B ⊆ T) :
+    (xStSys (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ)).ncard
+      ≤ (xStSys (Γ₁ ++ Γ₂)).ncard + T.ncard := by
+  have hsplit : xStSys (Γ₁ ++ B ++ Γ₂) ⊆ xStSys (Γ₁ ++ Γ₂) ∪ T := by
     rw [xStSys_append, xStSys_append]
     rintro q (hq | hq)
     · rcases hq with hq | hq
       · exact Or.inl (by rw [xStSys_append]; exact Or.inl hq)
       · exact Or.inr (hB hq)
     · exact Or.inl (by rw [xStSys_append]; exact Or.inr hq)
-  have h1 : xStSys (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i
+  have h1 : xStSys (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ)
       ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) ''
-        (xStSys (Γ₁ ++ Γ₂) i ∪ T) := by
+        (xStSys (Γ₁ ++ Γ₂) ∪ T) := by
     rw [xStSys_append]
     exact Set.union_subset (xStSys_substFo_subset_image_of_mem hsplit hcl)
       (xStSys_xRecordsFo_subset hcl hvar)
-  refine le_trans (Set.ncard_le_ncard h1 (((xStSys_finite (Γ₁ ++ Γ₂) i).union hT).image _)) ?_
-  exact le_trans (Set.ncard_image_le ((xStSys_finite (Γ₁ ++ Γ₂) i).union hT))
+  refine le_trans (Set.ncard_le_ncard h1 (((xStSys_finite (Γ₁ ++ Γ₂)).union hT).image _)) ?_
+  exact le_trans (Set.ncard_image_le ((xStSys_finite (Γ₁ ++ Γ₂)).union hT))
     (Set.ncard_union_le _ _)
 
 /-! ### And at the two rules that only substitute
@@ -341,47 +339,47 @@ becomes a record, which carries its own value, and `Constrain`'s normality condi
 of the equation it solved. So the whole dag is the old dag substituted, and nothing is added. -/
 
 /-- **A step that substitutes a list of the system's own values adds nothing.** -/
-theorem ncard_xStSys_le_of_subset [Finite ι] {Γ L : XSystem S α ι} {i : ι}
+theorem ncard_xStSys_le_of_subset {Γ L : XSystem S α}
     (hcl : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
-      q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStSys Γ i)
+      q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStSys Γ)
     (hvar : ∀ p ∈ xs, μ p.1 p.2 = Term.var p.2 →
-      (⟨p.1, Term.var p.2⟩ : STerm S α) ∈ xStSys Γ i)
-    (hsub : xStSys L i ⊆ xStSys Γ i) :
-    (xStSys (xSubstFo μ L ++ xRecordsFo (ι := ι) xs μ) i).ncard ≤ (xStSys Γ i).ncard := by
-  have h1 : xStSys (xSubstFo μ L ++ xRecordsFo (ι := ι) xs μ) i
-      ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xStSys Γ i := by
+      (⟨p.1, Term.var p.2⟩ : STerm S α) ∈ xStSys Γ)
+    (hsub : xStSys L ⊆ xStSys Γ) :
+    (xStSys (xSubstFo μ L ++ xRecordsFo xs μ)).ncard ≤ (xStSys Γ).ncard := by
+  have h1 : xStSys (xSubstFo μ L ++ xRecordsFo xs μ)
+      ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xStSys Γ := by
     rw [xStSys_append]
     exact Set.union_subset (xStSys_substFo_subset_image_of_mem hsub hcl)
       (xStSys_xRecordsFo_subset hcl hvar)
-  exact le_trans (Set.ncard_le_ncard h1 ((xStSys_finite Γ i).image _))
-    (Set.ncard_image_le (xStSys_finite Γ i))
+  exact le_trans (Set.ncard_le_ncard h1 ((xStSys_finite Γ).image _))
+    (Set.ncard_image_le (xStSys_finite Γ))
 
 /-- **`Constrain` does not raise the thesis' size either**: the list it substitutes has lost the
 equality it solved and gained a normality condition carrying that equality's own value. This is
 clause (1) of `lem:term_raffine`, which reads `Relate` and `Constrain` together. -/
-theorem ncard_xStSys_le_constrain [Finite ι] {Γ₁ Γ₂ : XSystem S α ι}
-    {τ : S.Srt} {u v : Val S α ι τ} {i : ι}
-    (hcl : XMguClosed (Γ₁ ++ XItem.eq u v :: Γ₂) i μ)
+theorem ncard_xStSys_le_constrain {Γ₁ Γ₂ : XSystem S α}
+    {τ : S.Srt} {u v : Term S α τ}
+    (hcl : XMguClosed (Γ₁ ++ XItem.eq u v :: Γ₂) μ)
     (hxsupp : ∀ p ∈ xs, μ p.1 p.2 ≠ Term.var p.2) :
-    (xStSys (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i).ncard
-      ≤ (xStSys (Γ₁ ++ XItem.eq u v :: Γ₂) i).ncard := by
-  set Γ : XSystem S α ι := Γ₁ ++ XItem.eq u v :: Γ₂ with hΓ
+    (xStSys (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)).ncard
+      ≤ (xStSys (Γ₁ ++ XItem.eq u v :: Γ₂)).ncard := by
+  set Γ : XSystem S α := Γ₁ ++ XItem.eq u v :: Γ₂ with hΓ
   have heq : XItem.eq u v ∈ Γ := List.mem_append_right _ (List.mem_cons_self ..)
-  have hmemu : (⟨τ, u⟩ : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+  have hmemu : (⟨τ, u⟩ : XVal S α) ∈ Γ.flatMap XItem.sysVals :=
     List.mem_flatMap.mpr ⟨XItem.eq u v, heq, by simp [XItem.sysVals]⟩
   refine ncard_xStSys_le_of_subset
-    (image_mono_of_subset (xSt_subset_xStSys Γ i) hcl)
+    (image_mono_of_subset (xSt_subset_xStSys Γ) hcl)
     (fun p hp hfix => absurd hfix (hxsupp p hp)) ?_
   · refine xStSys_mono_of_mem fun q hq => ?_
     obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hit
     rcases hit with (hc | hc) | rfl
     · exact mem_xStSys_of_mem_flatMap
-        (List.mem_flatMap.mpr ⟨it, by rw [hΓ]; exact List.mem_append_left _ hc, hqit⟩) i
+        (List.mem_flatMap.mpr ⟨it, by rw [hΓ]; exact List.mem_append_left _ hc, hqit⟩)
     · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr
-        ⟨it, by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hc), hqit⟩) i
-    · obtain rfl : q = (⟨τ, u⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
-      exact mem_xStSys_of_mem_flatMap hmemu i
+        ⟨it, by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hc), hqit⟩)
+    · obtain rfl : q = (⟨τ, u⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
+      exact mem_xStSys_of_mem_flatMap hmemu
 
 end StSysBound
 
@@ -404,8 +402,8 @@ holes' terms, its normality conditions are the `lᵢ`, and its equation carries 
 theorem mem_flatMap_sysVals_block₂ (d : Decomp l)
     (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
     (ctx' : Term S (Hole S α) τ₀) :
-    ∀ q ∈ (d.block₂ (ι := ι) Ys rcp ctx').flatMap XItem.sysVals,
-      ∃ p ∈ d.ys ++ d.ls, q = (⟨p.1, fun _ => p.2⟩ : XVal S α ι) := by
+    ∀ q ∈ (d.block₂ Ys rcp ctx').flatMap XItem.sysVals,
+      ∃ p ∈ d.ys ++ d.ls, q = (⟨p.1, p.2⟩ : XVal S α) := by
   intro q hq
   rw [Decomp.block₂, List.flatMap_append, List.flatMap_append] at hq
   rcases List.mem_append.mp hq with hc | hc
@@ -425,9 +423,9 @@ theorem mem_flatMap_sysVals_block₂ (d : Decomp l)
 theorem mem_flatMap_sysVals_block₁ (d : Decomp l)
     (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
     (r : Term S α τ₀) :
-    ∀ q ∈ (d.block₁ (ι := ι) Ys rcp rcp' r).flatMap XItem.sysVals,
-      (∃ p ∈ d.ys ++ d.ls, q = (⟨p.1, fun _ => p.2⟩ : XVal S α ι)) ∨
-        q = (⟨τ₀, fun _ => r⟩ : XVal S α ι) := by
+    ∀ q ∈ (d.block₁ Ys rcp rcp' r).flatMap XItem.sysVals,
+      (∃ p ∈ d.ys ++ d.ls, q = (⟨p.1, p.2⟩ : XVal S α)) ∨
+        q = (⟨τ₀, r⟩ : XVal S α) := by
   intro q hq
   rw [Decomp.block₁, List.flatMap_append, List.flatMap_append] at hq
   rcases List.mem_append.mp hq with hc | hc
@@ -448,8 +446,8 @@ theorem mem_flatMap_sysVals_block₁ (d : Decomp l)
 /-- **So a `Context-2` block's nodes are the rewrite rule's**, the normality conditions included. -/
 theorem xStSys_block₂_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
     (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) {r : Term S α τ₀}
-    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (i : ι) :
-    xStSys (d.block₂ (ι := ι) Ys rcp ctx') i ⊆ xStRules R := by
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) :
+    xStSys (d.block₂ Ys rcp ctx') ⊆ xStRules R := by
   intro w hw
   obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
   obtain ⟨p, hp, rfl⟩ := mem_flatMap_sysVals_block₂ d Ys rcp ctx' q hq
@@ -461,8 +459,8 @@ theorem xStSys_block₂_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → 
 /-- **And a `Context-1` block's are those and the right-hand side's.** -/
 theorem xStSys_block₁_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
     (rcp rcp' : Subst S (Hole S α) α) {r : Term S α τ₀}
-    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (i : ι) :
-    xStSys (d.block₁ (ι := ι) Ys rcp rcp' r) i ⊆ xStRules R := by
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) :
+    xStSys (d.block₁ Ys rcp rcp' r) ⊆ xStRules R := by
   intro w hw
   obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
   rcases mem_flatMap_sysVals_block₁ d Ys rcp rcp' r q hq with ⟨p, hp, rfl⟩ | rfl
@@ -473,40 +471,40 @@ theorem xStSys_block₁_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → 
   · exact Set.mem_biUnion hRmem (Or.inr hwq)
 
 /-- **So a `Context-2` step adds at most `st(ℛ)`-many nodes to the thesis' dag.** -/
-theorem ncard_xStSys_le_context₂ [Finite ι] (d : Decomp l)
-    {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+theorem ncard_xStSys_le_context₂ (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     {r : Term S α τ₀} (hR : R.Finite) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hxsupp : ∀ p ∈ xs, μ p.1 p.2 ≠ Term.var p.2)
-    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
-    (xStSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
-      ≤ (xStSys (Γ₁ ++ Γ₂) i).ncard + (xStRules R).ncard :=
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2, q.2⟩ : Rule S α))) :
+    (xStSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)).ncard
+      ≤ (xStSys (Γ₁ ++ Γ₂)).ncard + (xStRules R).ncard :=
   ncard_xStSys_le_of_block
     (image_mono_of_subset
-      (Set.union_subset_union_left _ (xSt_subset_xStSys (Γ₁ ++ Γ₂) i))
+      (Set.union_subset_union_left _ (xSt_subset_xStSys (Γ₁ ++ Γ₂)))
       (mem_image_of_mgu_context d hRmem hrules hmgu))
     (fun p hp hfix => absurd hfix (hxsupp p hp))
-    (xStRules_finite hR) (xStSys_block₂_subset d Ys rcp ctx' hRmem i)
+    (xStRules_finite hR) (xStSys_block₂_subset d Ys rcp ctx' hRmem)
 
 /-- **And so does a `Context-1` step.** -/
-theorem ncard_xStSys_le_context₁ [Finite ι] (d : Decomp l)
-    {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+theorem ncard_xStSys_le_context₁ (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     {r : Term S α τ₀} (hR : R.Finite) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hxsupp : ∀ p ∈ xs, μ p.1 p.2 ≠ Term.var p.2)
-    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
-    (xStSys (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
-      ≤ (xStSys (Γ₁ ++ Γ₂) i).ncard + (xStRules R).ncard :=
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2, q.2⟩ : Rule S α))) :
+    (xStSys (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)).ncard
+      ≤ (xStSys (Γ₁ ++ Γ₂)).ncard + (xStRules R).ncard :=
   ncard_xStSys_le_of_block
     (image_mono_of_subset
-      (Set.union_subset_union_left _ (xSt_subset_xStSys (Γ₁ ++ Γ₂) i))
+      (Set.union_subset_union_left _ (xSt_subset_xStSys (Γ₁ ++ Γ₂)))
       (mem_image_of_mgu_context d hRmem hrules hmgu))
     (fun p hp hfix => absurd hfix (hxsupp p hp))
-    (xStRules_finite hR) (xStSys_block₁_subset d Ys rcp rcp' hRmem i)
+    (xStRules_finite hR) (xStSys_block₁_subset d Ys rcp rcp' hRmem)
 
 
 end Rules
@@ -527,10 +525,10 @@ variable {R : Rules S α} {μ : Subst S α α} {xs : List (Sigma α)} {e : ElemR
 
 /-- **The values a narrowed item carries are the narrowings of its values** — or, for a normality
 condition and a record, the item's own, the replacement leaving those alone. -/
-theorem XItem.sysVals_narrows {it it' : XItem S α ι}
-    (h : XItem.Narrows e it it') (w' : XVal S α ι) (hw' : w' ∈ XItem.sysVals it') :
-    (∃ w : Val S α ι w'.1, (⟨w'.1, w⟩ : XVal S α ι) ∈ XItem.measVals it ∧
-        ∀ j : ι, SynReplaces e (w j) (w'.2 j)) ∨
+theorem XItem.sysVals_narrows {it it' : XItem S α}
+    (h : XItem.Narrows e it it') (w' : XVal S α) (hw' : w' ∈ XItem.sysVals it') :
+    (∃ w : Term S α w'.1, (⟨w'.1, w⟩ : XVal S α) ∈ XItem.measVals it ∧
+        SynReplaces e w w'.2) ∨
       XItem.norm w'.2 = it ∨ ∃ x : α w'.1, XItem.solFo x w'.2 = it := by
   cases h with
   | pub w => exact absurd hw' (by simp [XItem.sysVals])
@@ -550,19 +548,19 @@ theorem XItem.sysVals_narrows {it it' : XItem S α ι}
     exact Or.inl ⟨t, by simp [XItem.measVals], hr⟩
   | eqn Zs M N => exact absurd hw' (by simp [XItem.sysVals])
   | @norm τ t =>
-    obtain rfl : w' = (⟨τ, t⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hw'
+    obtain rfl : w' = (⟨τ, t⟩ : XVal S α) := by simpa [XItem.sysVals] using hw'
     exact Or.inr (Or.inl rfl)
   | @solFo τ x t =>
-    obtain rfl : w' = (⟨τ, t⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hw'
+    obtain rfl : w' = (⟨τ, t⟩ : XVal S α) := by simpa [XItem.sysVals] using hw'
     exact Or.inr (Or.inr ⟨x, rfl⟩)
   | solSo X M => exact absurd hw' (by simp [XItem.sysVals])
 
 /-- **And so for the whole system.** -/
 theorem exists_sysVals_of_forall₂_narrows :
-    ∀ {Γ Γ' : XSystem S α ι}, List.Forall₂ (XItem.Narrows e) Γ Γ' →
+    ∀ {Γ Γ' : XSystem S α}, List.Forall₂ (XItem.Narrows e) Γ Γ' →
       ∀ w' ∈ Γ'.flatMap XItem.sysVals,
-        (∃ w : Val S α ι w'.1, (⟨w'.1, w⟩ : XVal S α ι) ∈ Γ.flatMap XItem.measVals ∧
-            ∀ j : ι, SynReplaces e (w j) (w'.2 j)) ∨
+        (∃ w : Term S α w'.1, (⟨w'.1, w⟩ : XVal S α) ∈ Γ.flatMap XItem.measVals ∧
+            SynReplaces e w w'.2) ∨
           XItem.norm w'.2 ∈ Γ ∨ ∃ x : α w'.1, XItem.solFo x w'.2 ∈ Γ := by
   intro Γ Γ' h w' hw'
   obtain ⟨it', hit', hw'it⟩ := List.mem_flatMap.mp hw'
@@ -575,9 +573,9 @@ theorem exists_sysVals_of_forall₂_narrows :
 /-- **The normality conditions a `Narrowing` step appends carry the redex's arguments** — the one
 place the wide reading differs from `xSt`'s, where they carry nothing (`xSt_xNorms`). -/
 theorem mem_flatMap_sysVals_xNorms (e : ElemRepl S α) :
-    ∀ q ∈ (xNorms (ι := ι) e).flatMap XItem.sysVals,
+    ∀ q ∈ (xNorms e).flatMap XItem.sysVals,
       ∃ k : Fin (S.arity e.head),
-        q = (⟨S.argSort e.head k, fun _ => e.args k⟩ : XVal S α ι) := by
+        q = (⟨S.argSort e.head k, e.args k⟩ : XVal S α) := by
   intro q hq
   obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
   obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hit
@@ -586,19 +584,18 @@ theorem mem_flatMap_sysVals_xNorms (e : ElemRepl S α) :
 /-- **A rule of what a `Narrowing` leaves comes from a rule of the source**, with the same recipe:
 the step adds no environment rule, so the only `know` items of its target are the images of those of
 the source. -/
-theorem exists_xRule_of_narrowing {Γ Γ₁ : XSystem S α ι}
+theorem exists_xRule_of_narrowing {Γ Γ₁ : XSystem S α}
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
-    {τ : S.Srt} {M : Term S α τ} {t' : Val S α ι τ}
+    {τ : S.Srt} {M : Term S α τ} {t' : Term S α τ}
     (hr : XRule (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) M t') :
-    ∃ t : Val S α ι τ, XRule Γ M t ∧ ∀ j : ι, t' j = (synRep e (t j)).subst μ := by
+    ∃ t : Term S α τ, XRule Γ M t ∧ t' = (synRep e t).subst μ := by
   rcases List.mem_append.mp hr with h1 | h1
   · obtain ⟨t'', ht'', rfl⟩ := mem_know_of_mem_xSubstFo h1
     rcases List.mem_append.mp ht'' with h2 | h2
     · obtain ⟨it, hit, hrel⟩ := exists_mem_of_forall₂_right hnar h2
       cases hrel with
       | @know τ₂ N u u' hrep =>
-        refine ⟨u, hit, fun j => ?_⟩
-        rw [isubst_diag_apply, eq_synRep_of_synReplaces (hrep j)]
+        exact ⟨u, hit, by rw [eq_synRep_of_synReplaces hrep]⟩
     · obtain ⟨k, hk⟩ := List.mem_ofFn.mp h2
       exact absurd hk (by simp)
   · obtain ⟨p, -, heq⟩ := List.mem_map.mp h1
@@ -606,17 +603,15 @@ theorem exists_xRule_of_narrowing {Γ Γ₁ : XSystem S α ι}
 
 /-- **And a constraint the replacement fixes has its image there**, which is what the two negative
 clauses of a secret are read through. -/
-theorem mem_ded_narrowing {Γ Γ₁ : XSystem S α ι}
+theorem mem_ded_narrowing {Γ Γ₁ : XSystem S α}
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
-    {τ : S.Srt} {X : α τ} {s : Val S α ι τ} (hs : XItem.ded X s ∈ Γ)
-    (hrf : ∀ j : ι, synRep e (s j) = s j) :
-    XItem.ded X (Val.isubst (diag μ) s)
+    {τ : S.Srt} {X : α τ} {s : Term S α τ} (hs : XItem.ded X s ∈ Γ)
+    (hrf : synRep e s = s) :
+    XItem.ded X (s.subst μ)
       ∈ xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ := by
   obtain ⟨jt, hjt, hnjt⟩ := exists_mem_of_forall₂_narrows hnar hs
   obtain ⟨s'', hjteq, hrep⟩ := hnjt.ded_fwd
-  have hfix : s'' = s := by
-    funext j
-    rw [eq_synRep_of_synReplaces (hrep j), hrf j]
+  have hfix : s'' = s := by rw [eq_synRep_of_synReplaces hrep, hrf]
   rw [hjteq, hfix] at hjt
   exact List.mem_append_left _ (List.mem_map.mpr
     ⟨XItem.ded X s, List.mem_append_left _ hjt, rfl⟩)
@@ -626,30 +621,30 @@ replacement followed by the unifier — and two sets are left over: the nodes of
 at most `|ℛ|_st` of them, and the source nodes the replacement **moves**, which are narrowable and
 so at most `narr(Σ)`. Every other secret of the target is the image of a secret of the source.
 
-The proof is the two analyses of a node of `(synRep(t₀ i))μ`. Either it is the image of a node of
-`t₀ i` — strict, the whole value's image being the secret's own ancestor — and then the node is a
+The proof is the two analyses of a node of `(synRep(t₀))μ`. Either it is the image of a node of
+`t₀` — strict, the whole value's image being the secret's own ancestor — and then the node is a
 secret of the source unless the replacement moves it: its clause (ii) is vacuous at a pre-resolved
 system, and its clause (iii) is the replay read backwards, at the *same* recipe, the step moving
 none. Or it is a node of the reduct, hence of `ℛ`. Or it lies inside a record `μ z`, and then
-either the replacement fixes `t₀ i`, so `z` is a variable of it and stratification covers it by a
+either the replacement fixes `t₀`, so `z` is a variable of it and stratification covers it by a
 constraint `X ▷? z` with `X ≺ M₀` whose image in the target carries `μ z` — which kills the secret
 by its own clause (ii), or by clause (iii) when the node *is* `μ z`; or the replacement moves
-`t₀ i`, so the redex is a node of it, and `MguClosed` puts the node at `pμ` for `p` a node of the
+`t₀`, so the redex is a node of it, and `MguClosed` puts the node at `pμ` for `p` a node of the
 redex or of `l` — a node of `l` is a node of `ℛ`, `p` the redex itself gives `t₀μ = lμ`, and a
-strict node of the redex is a strict node of `t₀ i`, which is the first case again. -/
-theorem xSecrSet_narrowing_subset [Kinds S] [DecidableEq (Sigma α)] [Finite ι] [Subsingleton ι]
-    {R' : Rules S α} {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι}
+strict node of the redex is a strict node of `t₀`, which is the first case again. -/
+theorem xSecrSet_narrowing_subset [Kinds S] [DecidableEq (Sigma α)]
+    {R' : Rules S α} {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α}
     (hwf : XSysWF Γ) (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
     (hstrat : XStrat Γ) (hpre : XPreResolved Γ)
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R')
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
-    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ)
     (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
     xSecrSet R (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) ⊆
       ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α)) '' xSecrSet R Γ)
         ∪ (((fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStRules R')
           ∪ ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α))
-              '' xNarrSet R Γ i)) := by
+              '' xNarrSet R Γ)) := by
   classical
   set t₀ : STerm S α := ⟨S.resSort e.head, Term.app e.head rfl e.args⟩ with ht₀def
   have hlv : XLevelsOk Γ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) :=
@@ -662,42 +657,40 @@ theorem xSecrSet_narrowing_subset [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
     intro τ τ' M N hleg h
     have h' := xPrec_subst (ρ := Term.idSubst) hwf' hlv hrec hleg h
     simpa using h'
-  rintro ⟨υ, u⟩ ⟨τ₀r, M₀, t₀', hrule', ⟨j₀, hsub'⟩, hno₂, hno₃⟩
+  rintro ⟨υ, u⟩ ⟨τ₀r, M₀, t₀', hrule', hsub', hno₂, hno₃⟩
   dsimp only at hno₂ hno₃ hsub'
-  rw [Subsingleton.elim j₀ i] at hsub'
   obtain ⟨v, hruleΓ, hveq⟩ := exists_xRule_of_narrowing hnar hrule'
-  rw [hveq i] at hsub'
+  rw [hveq] at hsub'
   -- the shared half: a strict node of the rule's value is a secret of the source, or is moved
-  have hmain : ∀ (τw : S.Srt) (tw : Term S α τw), IsProperSubterm tw (v i) →
+  have hmain : ∀ (τw : S.Srt) (tw : Term S α τw), IsProperSubterm tw v →
       (⟨τw, (synRep e tw).subst μ⟩ : STerm S α) = ⟨υ, u⟩ →
       (⟨υ, u⟩ : STerm S α) ∈
         ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α)) '' xSecrSet R Γ)
           ∪ (((fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStRules R')
             ∪ ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α))
-                '' xNarrSet R Γ i)) := by
+                '' xNarrSet R Γ)) := by
     intro τw tw hwsub heq
-    have hwst : (⟨τw, tw⟩ : STerm S α) ∈ xSt Γ i :=
+    have hwst : (⟨τw, tw⟩ : STerm S α) ∈ xSt Γ :=
       mem_xSt_of_mem_subterms (mem_xSt_of_mem_measVals hruleΓ
-        (by rw [XItem.measVals]; exact List.mem_singleton_self _) i)
+        (by rw [XItem.measVals]; exact List.mem_singleton_self _))
         (mem_subterms_of_isProperSubterm hwsub)
     by_cases hrf : RedexFree e tw
-    · refine Or.inl ⟨⟨τw, tw⟩, ⟨τ₀r, M₀, v, hruleΓ, ⟨i, hwsub⟩, ?_, ?_⟩, heq⟩
-      · exact fun υ₂ Y s hY _ j hps => not_isProperSubterm_of_preResolved hpre hY tw j hps
+    · refine Or.inl ⟨⟨τw, tw⟩, ⟨τ₀r, M₀, v, hruleΓ, hwsub, ?_, ?_⟩, heq⟩
+      · exact fun υ₂ Y s hY _ hps => not_isProperSubterm_of_preResolved hpre hY tw hps
       · intro N hpN hNd
         have hleg := varFinset_subset_of_xDedNorm hwf hNd
-        have hrp := xDed_narrowing_of_redexFree (R := R) (μ := μ) (xs := xs) i hnar hNd hrf
+        have hrp := xDed_narrowing_of_redexFree (R := R) (μ := μ) (xs := xs) hnar hNd hrf
         obtain ⟨rfl, hu⟩ := Sigma.mk.inj_iff.mp heq
-        have h2 : Val.isubst (diag μ) (fun _ : ι => tw) = fun _ : ι => u := by
-          funext j
-          rw [isubst_diag_apply, ← eq_of_heq hu, synRep_eq_of_redexFree hrf]
+        have h2 : tw.subst μ = u := by
+          rw [← eq_of_heq hu, synRep_eq_of_redexFree hrf]
         rw [h2] at hrp
         exact hno₃ N (hprecT N M₀ hleg hpN) hrp
     · refine Or.inr (Or.inr ⟨⟨τw, tw⟩, ?_, heq⟩)
       exact mem_xNarrSet_of_mem_subterms hwst ht₀ (mem_subterms_of_not_redexFree hrf)
   -- and the two analyses of a node of the image value
-  rcases subterms_subst_cases (synRep e (v i)) μ (mem_subterms_of_isProperSubterm hsub') with
+  rcases subterms_subst_cases (synRep e v) μ (mem_subterms_of_isProperSubterm hsub') with
     ⟨p, hp, rfl⟩ | ⟨⟨τz, tz⟩, hz, hq⟩
-  · rcases subterms_synRep_cases (v i) hp with ⟨⟨τw, tw⟩, hw, hweq⟩ | htgt
+  · rcases subterms_synRep_cases v hp with ⟨⟨τw, tw⟩, hw, hweq⟩ | htgt
     · obtain ⟨hτ, hpw⟩ := Sigma.mk.inj_iff.mp hweq
       subst hτ
       refine hmain _ tw ?_ (by rw [← eq_of_heq hpw])
@@ -709,19 +702,14 @@ theorem xSecrSet_narrowing_subset [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
         exact absurd (Term.size_lt_of_isProperSubterm hsub') (lt_irrefl _)
       · exact hprop
     · exact Or.inr (Or.inl ⟨⟨υ, p⟩, Set.mem_biUnion hRmem (Or.inr htgt), rfl⟩)
-  · by_cases hfix : synRep e (v i) = v i
+  · by_cases hfix : synRep e v = v
     · -- the replacement fixes the value: `tz` is one of its variables, stratification covers it
       rw [hfix] at hz
-      have hzv : (⟨τz, tz⟩ : Sigma α) ∈ Val.vars v := by
-        simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe]
-        exact ⟨i, hz⟩
+      have hzv : (⟨τz, tz⟩ : Sigma α) ∈ (↑v.varFinset : Set (Sigma α)) := Finset.mem_coe.mpr hz
       obtain ⟨pc, hcov, hprec⟩ := xPrec_of_xRuleOk hwf (hstrat _ hruleΓ) hzv
       obtain ⟨s₀, hit₀, hzs₀⟩ := exists_ded_of_xCovers hcov
       obtain ⟨y, rfl⟩ := hpre.varRhs _ hit₀
-      have hzy : (⟨τz, tz⟩ : Sigma α) = ⟨pc.1, y⟩ := by
-        simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe] at hzs₀
-        obtain ⟨j, hj⟩ := hzs₀
-        simpa using hj
+      have hzy : (⟨τz, tz⟩ : Sigma α) = ⟨pc.1, y⟩ := by simpa using hzs₀
       obtain ⟨hτz, hty⟩ := Sigma.mk.inj_iff.mp hzy
       subst hτz
       obtain rfl := eq_of_heq hty
@@ -731,30 +719,23 @@ theorem xSecrSet_narrowing_subset [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
         rw [Finset.coe_singleton, Set.mem_singleton_iff] at hw
         subst hw
         exact Or.inr (mem_xDed_of_xCovers hcov)
-      have hmemT : XItem.ded pc.2 (Val.isubst (diag μ) (fun _ : ι => Term.var tz))
+      have hmemT : XItem.ded pc.2 ((Term.var tz).subst μ)
           ∈ xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ :=
-        mem_ded_narrowing hnar hit₀ fun j => synRep_var tz
-      have hval : Val.isubst (diag μ) (fun _ : ι => Term.var tz) = fun _ : ι => μ pc.1 tz := by
-        funext j
-        rw [isubst_diag_apply]
-        simp
-      rw [hval] at hmemT
+        mem_ded_narrowing hnar hit₀ (synRep_var tz)
+      rw [Term.subst_var] at hmemT
       rcases eq_or_isProperSubterm_of_mem_subterms hq with heqq | hprop
       · exfalso
         obtain ⟨hτq, hqq⟩ := Sigma.mk.inj_iff.mp heqq
         subst hτq
         refine hno₃ (Term.var pc.2) (hprecT _ M₀ hleg hprec) ?_
         refine XDed.fact (Or.inl ⟨pc.2, rfl, ?_⟩)
-        have h2 : (fun _ : ι => μ pc.1 tz) = fun _ : ι => u := by
-          funext j
-          exact (eq_of_heq hqq).symm
-        rw [← h2]
+        rw [eq_of_heq hqq]
         exact hmemT
-      · exact absurd hprop (hno₂ pc.1 pc.2 _ hmemT (hprecT _ M₀ hleg hprec) i)
+      · exact absurd hprop (hno₂ pc.1 pc.2 _ hmemT (hprecT _ M₀ hleg hprec))
     · -- the replacement moves the value: the redex is a node of it, and the unifier is closed
-      have hredex : t₀ ∈ (v i).subterms := mem_subterms_of_synRep_ne (v i) hfix
+      have hredex : t₀ ∈ v.subterms := mem_subterms_of_synRep_ne v hfix
       have hsubv : ∀ {τx : S.Srt} {tx : Term S α τx},
-          IsProperSubterm tx (Term.app e.head rfl e.args) → IsProperSubterm tx (v i) := by
+          IsProperSubterm tx (Term.app e.head rfl e.args) → IsProperSubterm tx v := by
         intro τx tx hx
         rcases eq_or_isProperSubterm_of_mem_subterms hredex with heqv | hp'
         · rw [ht₀def] at heqv
@@ -768,10 +749,10 @@ theorem xSecrSet_narrowing_subset [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
       · rw [hzz, Term.subterms_var, Set.mem_singleton_iff] at hq
         obtain ⟨hτ, hqv⟩ := Sigma.mk.inj_iff.mp hq
         subst hτ
-        rcases Finset.mem_union.mp (varFinset_synRep_subset (v i) hz) with hcase | hcase
+        rcases Finset.mem_union.mp (varFinset_synRep_subset v hz) with hcase | hcase
         · refine hmain _ (Term.var tz) ?_ ?_
           · rcases eq_or_isProperSubterm_of_mem_subterms
-              (Term.var_mem_subterms (t := v i) hcase) with heqv | hprop
+              (Term.var_mem_subterms (t := v) hcase) with heqv | hprop
             · exfalso
               obtain ⟨hτv, hvv⟩ := Sigma.mk.inj_iff.mp heqv
               subst hτv
@@ -823,45 +804,44 @@ narrowable, so there are at most `narr(Σ)` of them. Every other secret keeps it
 ```
 
 with every quantity read at the input, `narr` never rising and `k₀` being an invariant. -/
-theorem xLevelSum_le_narrowing [Kinds S] [DecidableEq (Sigma α)] [Finite ι] [Subsingleton ι]
-    {R' : Rules S α} {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι}
+theorem xLevelSum_le_narrowing [Kinds S] [DecidableEq (Sigma α)]
+    {R' : Rules S α} {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α}
     (hR' : R'.Finite)
     (hwf : XSysWF Γ) (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
     (hstrat : XStrat Γ) (hpre : XPreResolved Γ)
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R')
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
-    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ)
     (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
     xLevelSum R (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ)
-      ≤ xLevelSum R Γ + ((xStRules R').ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) := by
+      ≤ xLevelSum R Γ + ((xStRules R').ncard + 2 * xNarr R Γ) * (nPars Γ + 1) := by
   classical
-  have hfinN : (xNarrSet R Γ i).Finite := xNarrSet_finite Γ i
+  have hfinN : (xNarrSet R Γ).Finite := xNarrSet_finite Γ
   have hfinR : (xStRules R').Finite := xStRules_finite hR'
   refine le_trans (xLevelSum_le_add_of_map
     (g := fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α))
     (T := ((fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStRules R')
       ∪ ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α))
-          '' xNarrSet R Γ i))
-    (U := xNarrSet R Γ i) ((hfinR.image _).union (hfinN.image _)) hfinN
+          '' xNarrSet R Γ))
+    (U := xNarrSet R Γ) ((hfinR.image _).union (hfinN.image _)) hfinN
     (xSecrSet_narrowing_subset hwf hwf' hstrat hpre hRmem hnar ht₀ hmgu) ?_) ?_
   · intro q hq hqU
-    obtain ⟨τ₀r, M₀, v, hruleΓ, ⟨j₀, hsub⟩, -, -⟩ := hq
-    rw [Subsingleton.elim j₀ i] at hsub
-    have hqst : q ∈ xSt Γ i :=
-      mem_xSt_of_mem_subterms (q := (⟨τ₀r, v i⟩ : STerm S α))
+    obtain ⟨τ₀r, M₀, v, hruleΓ, hsub, -, -⟩ := hq
+    have hqst : q ∈ xSt Γ :=
+      mem_xSt_of_mem_subterms (q := (⟨τ₀r, v⟩ : STerm S α))
         (mem_xSt_of_mem_measVals hruleΓ
-          (by rw [XItem.measVals]; exact List.mem_singleton_self _) i)
+          (by rw [XItem.measVals]; exact List.mem_singleton_self _))
         (mem_subterms_of_isProperSubterm hsub)
     have hrf : RedexFree e q.2 := by
       by_contra hc
       exact hqU (mem_xNarrSet_of_mem_subterms hqst ht₀ (mem_subterms_of_not_redexFree hc))
     rw [synRep_eq_of_redexFree hrf]
-    exact xLevel_le_narrowing_of_redexFree i hwf hwf' hnar hrf
+    exact xLevel_le_narrowing_of_redexFree hwf hwf' hnar hrf
   · rw [nPars_narrowing hnar]
     refine Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _
     have h1 := Set.ncard_union_le
       ((fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStRules R')
-      ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
+      ((fun q : STerm S α => (⟨q.1, (synRep e q.2).subst μ⟩ : STerm S α)) '' xNarrSet R Γ)
     have h2 := Set.ncard_image_le (f := fun w : STerm S α =>
       (⟨w.1, w.2.subst μ⟩ : STerm S α)) hfinR
     have h3 := Set.ncard_image_le (f := fun q : STerm S α =>
@@ -876,54 +856,54 @@ secrets along. Beside the narrow bound's ingredients it needs exactly one more t
 thesis' one-line justification (procedure.tex:6952–6955, marked with a query of its own) does not
 name it: `prop:inv_calN`, which keeps the records inside `st(𝒩)` and so inside the part the redex is
 excluded from. -/
-theorem xStSys_narrowing_subset [Finite ι] [Subsingleton ι]
-    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι}
+theorem xStSys_narrowing_subset
+    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α}
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
-    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ)
     (hok : XNpsOk Γ)
-    (hnorm : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ xStNorm Γ i)
+    (hnorm : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ xStNorm Γ)
     (hxsupp : ∀ p ∈ xs, μ p.1 p.2 ≠ Term.var p.2)
     (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
-    xStSys (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i ⊆
+    xStSys (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) ⊆
       (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) ''
-        (((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ i)
+        (((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ)
           ∪ xStRules R) := by
   classical
   have hnarf : ∀ w : STerm S α, SynReplaces e w.2 (synRep e w.2) :=
     fun w => synReplaces_synRep e w.2
   set t₀ : STerm S α := ⟨S.resSort e.head, Term.app e.head rfl e.args⟩ with ht₀def
   set W : Set (STerm S α) :=
-    ((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ i) ∪ xStRules R with hW
+    ((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ) ∪ xStRules R with hW
   -- the replacement fixes every node the redex does not sit inside
   have hfix : ∀ w : STerm S α, t₀ ∉ w.2.subterms →
       (⟨w.1, synRep e w.2⟩ : STerm S α) = w := fun w hw => by
     change (⟨w.1, synRep e w.2⟩ : STerm S α) = ⟨w.1, w.2⟩
     rw [Replaces.unique (hnarf w) (synReplaces_self_of_not_mem_subterms hw)]
   -- so it fixes every node of `𝒩`, the rule's side condition keeping the redex out of it …
-  have hold : ∀ w ∈ xStNorm Γ i, w ∈ W := fun w hw =>
+  have hold : ∀ w ∈ xStNorm Γ, w ∈ W := fun w hw =>
     Or.inl ⟨w, by rw [xStSys_eq_union]; exact Or.inl (Or.inr hw),
       hfix w fun hc => hnorm (mem_xStNorm_of_mem_subterms hw hc)⟩
   -- … and every node smaller than the redex, in particular every proper node of it
   have hsmall : ∀ w ∈ t₀.2.subterms, w.2.size < t₀.2.size → w ∈ W := fun w hw hlt =>
-    Or.inl ⟨w, xSt_subset_xStSys Γ i (mem_xSt_of_mem_subterms ht₀ hw), hfix w fun hc => by
+    Or.inl ⟨w, xSt_subset_xStSys Γ (mem_xSt_of_mem_subterms ht₀ hw), hfix w fun hc => by
       have h1 := Term.size_le_of_mem_subterms hc
       omega⟩
-  have hsub : xStSys (Γ₁ ++ xNorms e) i ⊆ W := by
+  have hsub : xStSys (Γ₁ ++ xNorms e) ⊆ W := by
     rw [xStSys_append]
     rintro q (hq | hq)
     · obtain ⟨w', hw', hqw⟩ := Set.mem_iUnion₂.mp hq
       rcases exists_sysVals_of_forall₂_narrows hnar w' hw' with ⟨w, hw, hall⟩ | hc | ⟨x, hc⟩
-      · rcases mem_subterms_of_replaces (hall i) q hqw with ⟨p, hp, p', hrep, rfl⟩ | hc
-        · refine Or.inl ⟨p, xSt_subset_xStSys Γ i
-            (mem_xSt_of_mem_subterms (mem_xSt_of_mem_flatMap hw i) hp), ?_⟩
+      · rcases mem_subterms_of_replaces hall q hqw with ⟨p, hp, p', hrep, rfl⟩ | hc
+        · refine Or.inl ⟨p, xSt_subset_xStSys Γ
+            (mem_xSt_of_mem_subterms (mem_xSt_of_mem_flatMap hw) hp), ?_⟩
           change (⟨p.1, synRep e p.2⟩ : STerm S α) = ⟨p.1, p'⟩
           rw [Replaces.unique (hnarf p) hrep]
         · exact Or.inr (Set.mem_biUnion hRmem (Or.inr hc))
       · exact hold q (mem_xStNorm_of_mem_subterms
-          (mem_xStNorm_of_mem_xNormVals (Γ := Γ) hc i) hqw)
+          (mem_xStNorm_of_mem_xNormVals (Γ := Γ) hc) hqw)
       · exact hold q (xStSol_subset_xStNorm hok (mem_xStSol_of_mem_subterms
-          (mem_xStSol_of_mem_xSolVals (Γ := Γ) ⟨x, hc⟩ i) hqw))
+          (mem_xStSol_of_mem_xSolVals (Γ := Γ) ⟨x, hc⟩) hqw))
     · obtain ⟨w', hw', hqw⟩ := Set.mem_iUnion₂.mp hq
       obtain ⟨k, rfl⟩ := mem_flatMap_sysVals_xNorms e w' hw'
       have hargs : (⟨S.argSort e.head k, e.args k⟩ : STerm S α) ∈ t₀.2.subterms := by
@@ -963,41 +943,41 @@ theorem xStSys_narrowing_subset [Finite ι] [Subsingleton ι]
 /-- **So `Narrowing` adds at most `st(ℛ)`-many nodes to the thesis' dag**, which is
 `lem:term_princ`'s third conclusion at the rule and at the size the thesis defines. It is also the
 `Narrowing` half of clause (3) of `lem:term_raffine`. -/
-theorem ncard_xStSys_le_narrowing [Finite ι] [Subsingleton ι]
-    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι} (hR : R.Finite)
+theorem ncard_xStSys_le_narrowing
+    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α} (hR : R.Finite)
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
-    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ)
     (hok : XNpsOk Γ)
-    (hnorm : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ xStNorm Γ i)
+    (hnorm : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ xStNorm Γ)
     (hxsupp : ∀ p ∈ xs, μ p.1 p.2 ≠ Term.var p.2)
     (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
-    (xStSys (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i).ncard
-      ≤ (xStSys Γ i).ncard + (xStRules R).ncard := by
+    (xStSys (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ)).ncard
+      ≤ (xStSys Γ).ncard + (xStRules R).ncard := by
   classical
-  have hfin : (((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ i)
-      ∪ xStRules R).Finite := ((xStSys_finite Γ i).image _).union (xStRules_finite hR)
+  have hfin : (((fun w : STerm S α => (⟨w.1, synRep e w.2⟩ : STerm S α)) '' xStSys Γ)
+      ∪ xStRules R).Finite := ((xStSys_finite Γ).image _).union (xStRules_finite hR)
   refine le_trans (Set.ncard_le_ncard
     (xStSys_narrowing_subset hRmem hnar ht₀ hok hnorm hxsupp hmgu) (hfin.image _)) ?_
   refine le_trans (Set.ncard_image_le hfin) (le_trans (Set.ncard_union_le _ _) ?_)
-  exact Nat.add_le_add_right (Set.ncard_image_le (xStSys_finite Γ i)) _
+  exact Nat.add_le_add_right (Set.ncard_image_le (xStSys_finite Γ)) _
 
 /-- **The same with the step's rule taken from the closure**, which is the form §4.6's count is
 read at: the inequality is applied at the **singleton** rule set holding the fresh copy — all the
 statement above asks of a rule set — and the copy's own dag is bounded by `|ℛ|_st`, a renaming
 putting no node a rule does not have
 (`ncard_subterms_le_xStRules_of_mem_renClosureInj`, `PLAN-CH4.md`'s finding 144). -/
-theorem xLevelSum_le_narrowing_renClosureInj [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
-    [Subsingleton ι] {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι} {i : ι}
+theorem xLevelSum_le_narrowing_renClosureInj [Kinds S] [DecidableEq (Sigma α)]
+    {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α}
     (hR : R.Finite)
     (hwf : XSysWF Γ) (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
     (hstrat : XStrat Γ) (hpre : XPreResolved Γ)
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ renClosureInj R)
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
-    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ)
     (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
     xLevelSum R (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ)
-      ≤ xLevelSum R Γ + ((xStRules R).ncard + 2 * xNarr R Γ i) * (nPars Γ + 1) := by
+      ≤ xLevelSum R Γ + ((xStRules R).ncard + 2 * xNarr R Γ) * (nPars Γ + 1) := by
   refine le_trans (xLevelSum_le_narrowing
     (R' := ({⟨S.resSort e.head, l, e.target⟩} : Rules S α)) (Set.finite_singleton _) hwf hwf'
     hstrat hpre rfl hnar ht₀ hmgu) (Nat.add_le_add_left (Nat.mul_le_mul_right _
@@ -1017,11 +997,11 @@ through `xMguClosed_of_project`.
 -/
 
 /-- **Nor does `Discard`**: the equation it leaves in the rule's place carries no value. -/
-theorem ncard_xStSys_le_discard [Finite ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
-    {M N : Term S α τ} {t : Val S α ι τ} {i : ι} :
-    (xStSys (Γ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Γ₂) i).ncard
-      ≤ (xStSys (Γ₁ ++ XItem.know M t :: Γ₂) i).ncard := by
-  refine Set.ncard_le_ncard (xStSys_mono_of_items fun it hit => ?_) (xStSys_finite _ i)
+theorem ncard_xStSys_le_discard {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt}
+    {M N : Term S α τ} {t : Term S α τ} :
+    (xStSys (Γ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Γ₂)).ncard
+      ≤ (xStSys (Γ₁ ++ XItem.know M t :: Γ₂)).ncard := by
+  refine Set.ncard_le_ncard (xStSys_mono_of_items fun it hit => ?_) (xStSys_finite _)
   simp only [List.mem_append, List.mem_cons] at hit
   rcases hit with hc | rfl | hc
   · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
@@ -1033,11 +1013,11 @@ section Prio
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
 /-- **A pre-resolution step does not raise the thesis' size.** -/
-theorem ncard_xStSys_le_of_xStep [Finite ι] [Subsingleton ι] {Γ Δ : XSystem S α ι} {i : ι}
-    (hstep : XStep Γ (some Δ)) : (xStSys Δ i).ncard ≤ (xStSys Γ i).ncard := by
+theorem ncard_xStSys_le_of_xStep {Γ Δ : XSystem S α}
+    (hstep : XStep Γ (some Δ)) : (xStSys Δ).ncard ≤ (xStSys Γ).ncard := by
   cases hstep with
   | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
-    refine Set.ncard_le_ncard ?_ (xStSys_finite _ i)
+    refine Set.ncard_le_ncard ?_ (xStSys_finite _)
     rw [xStSys_xSubstSo]
     refine xStSys_mono_of_items fun it hit => ?_
     simp only [List.mem_append, List.mem_cons] at hit
@@ -1048,53 +1028,46 @@ theorem ncard_xStSys_le_of_xStep [Finite ι] [Subsingleton ι] {Γ Δ : XSystem 
     · exact Or.inr rfl
     · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
   | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
-    set Γ : XSystem S α ι :=
-      Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂ with hΓ
-    have hded : XItem.ded X (fun j => Term.app f hf fun k => ts k j) ∈ Γ := by
+    set Γ : XSystem S α := Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ with hΓ
+    have hded : XItem.ded X (Term.app f hf ts) ∈ Γ := by
       rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_self ..)
     have hargs : ∀ k : Fin (S.arity f),
-        (⟨S.argSort f k, ts k i⟩ : STerm S α) ∈ xStSys Γ i := by
+        (⟨S.argSort f k, ts k⟩ : STerm S α) ∈ xStSys Γ := by
       intro k
       refine mem_xStSys_of_mem_subterms (mem_xStSys_of_mem_flatMap
-        (q := (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι))
-        (List.mem_flatMap.mpr ⟨_, hded, by simp [XItem.sysVals]⟩) i) ?_
+        (q := (⟨τ, Term.app f hf ts⟩ : XVal S α))
+        (List.mem_flatMap.mpr ⟨_, hded, by simp [XItem.sysVals]⟩)) ?_
       rw [Term.subterms_app]
       exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨k, Term.self_mem_subterms _⟩)
-    refine Set.ncard_le_ncard ?_ (xStSys_finite _ i)
+    refine Set.ncard_le_ncard ?_ (xStSys_finite _)
     rw [xStSys_xSubstSo]
     refine xStSys_mono_of_mem fun q hq => ?_
     obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
     simp only [List.mem_append, List.mem_cons, List.mem_ofFn] at hit
     rcases hit with (hc | ⟨k, rfl⟩) | rfl | hc
     · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it,
-        by rw [hΓ]; exact List.mem_append_left _ hc, hqit⟩) i
+        by rw [hΓ]; exact List.mem_append_left _ hc, hqit⟩)
     · obtain rfl : q = ⟨S.argSort f k, ts k⟩ := by simpa [XItem.sysVals] using hqit
       exact hargs k
     · exact absurd hqit (by simp [XItem.sysVals])
     · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it,
-        by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hc), hqit⟩) i
+        by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hc), hqit⟩)
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
       hμimg hμvars hmgu =>
-    set Γ : XSystem S α ι :=
-      Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂ with hΓ
-    have hmemt : (⟨τ, t⟩ : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+    set Γ : XSystem S α := Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ with hΓ
+    have hmemt : (⟨τ, t⟩ : XVal S α) ∈ Γ.flatMap XItem.sysVals :=
       List.mem_flatMap.mpr ⟨XItem.know M t, hrule, by simp [XItem.sysVals]⟩
-    have hmemc : (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι) ∈
-        Γ.flatMap XItem.sysVals :=
+    have hmemc : (⟨τ, Term.app f hf ts⟩ : XVal S α) ∈ Γ.flatMap XItem.sysVals :=
       List.mem_flatMap.mpr ⟨_, by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_self ..),
         by simp [XItem.sysVals]⟩
     refine ncard_xStSys_le_of_subset
-      (image_mono_of_subset (xSt_subset_xStSys Γ i) (xMguClosed_of_project hrule hmgu))
+      (image_mono_of_subset (xSt_subset_xStSys Γ) (xMguClosed_of_project hrule hmgu))
       (fun p hp _ => ?_) ?_
-    · rcases hxs p hp with hc | hc
-      · obtain ⟨i', hi'⟩ := Set.mem_iUnion.mp hc
-        rw [Subsingleton.elim i' i] at hi'
-        exact mem_xStSys_of_mem_subterms (mem_xStSys_of_mem_flatMap hmemt i)
-          (Term.var_mem_subterms (Finset.mem_coe.mp hi'))
-      · obtain ⟨i', hi'⟩ := Set.mem_iUnion.mp hc
-        rw [Subsingleton.elim i' i] at hi'
-        exact mem_xStSys_of_mem_subterms (mem_xStSys_of_mem_flatMap hmemc i)
-          (Term.var_mem_subterms (Finset.mem_coe.mp hi'))
+    · rcases Finset.mem_union.mp (hxs p hp) with hc | hc
+      · exact mem_xStSys_of_mem_subterms (mem_xStSys_of_mem_flatMap hmemt)
+          (Term.var_mem_subterms hc)
+      · exact mem_xStSys_of_mem_subterms (mem_xStSys_of_mem_flatMap hmemc)
+          (Term.var_mem_subterms hc)
     · rw [xStSys_xSubstSo]
       refine xStSys_mono_of_items fun it hit => ?_
       simp only [List.mem_append, List.mem_cons] at hit
@@ -1105,14 +1078,14 @@ theorem ncard_xStSys_le_of_xStep [Finite ι] [Subsingleton ι] {Γ Δ : XSystem 
 
 /-- **So a priority step does not**, and neither does a whole run of them — which is the tail
 `lem:term_princ` composes each case with. -/
-theorem ncard_xStSys_le_of_prioStep [Finite ι] [Subsingleton ι] {Γ Δ : XSystem S α ι} {i : ι}
-    (hstep : XPrioStep Γ Δ) : (xStSys Δ i).ncard ≤ (xStSys Γ i).ncard := by
+theorem ncard_xStSys_le_of_prioStep {Γ Δ : XSystem S α}
+    (hstep : XPrioStep Γ Δ) : (xStSys Δ).ncard ≤ (xStSys Γ).ncard := by
   cases hstep with
   | pre h => exact ncard_xStSys_le_of_xStep h
   | discard hded hN hprec => exact ncard_xStSys_le_discard
 
-theorem ncard_xStSys_le_of_prioStar [Finite ι] [Subsingleton ι] {Γ Γ' : XSystem S α ι} {i : ι}
-    (hrun : XPrioStar Γ Γ') : (xStSys Γ' i).ncard ≤ (xStSys Γ i).ncard := by
+theorem ncard_xStSys_le_of_prioStar {Γ Γ' : XSystem S α}
+    (hrun : XPrioStar Γ Γ') : (xStSys Γ').ncard ≤ (xStSys Γ).ncard := by
   induction hrun with
   | refl => exact le_rfl
   | tail hrun hstep ih => exact le_trans (ncard_xStSys_le_of_prioStep hstep) ih
@@ -1137,36 +1110,34 @@ variable [DecidableEq (Sigma α)]
 of the system mention a variable the system binds, and a record `x ↦ x` is a value mentioning the
 variable its own item binds. So the thesis' notation `supp(σ)σ` is an invariant here, not an extra
 assumption — which is what the size clause needs of the records. -/
-theorem ne_var_of_mem_xs_of_sep [Nonempty ι] {L : XSystem S α ι} {μ : Subst S α α}
+theorem ne_var_of_mem_xs_of_sep {L : XSystem S α} {μ : Subst S α α}
     {xs : List (Sigma α)}
-    (hsep : ∀ p ∈ xValVars (L ++ xRecordsFo (ι := ι) xs μ),
-      p ∉ xIntro (L ++ xRecordsFo (ι := ι) xs μ)) :
+    (hsep : ∀ p ∈ xValVars (L ++ xRecordsFo xs μ),
+      p ∉ xIntro (L ++ xRecordsFo xs μ)) :
     ∀ p ∈ xs, μ p.1 p.2 ≠ Term.var p.2 := by
   intro p hp hc
-  have hitem : XItem.solFo p.2 (fun _ : ι => μ p.1 p.2) ∈ L ++ xRecordsFo (ι := ι) xs μ :=
+  have hitem : XItem.solFo p.2 (μ p.1 p.2) ∈ L ++ xRecordsFo xs μ :=
     List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)
   refine hsep p (Set.mem_biUnion hitem ?_) (Set.mem_biUnion hitem ?_)
-  · rw [XItem.valVars]
-    refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
-    rw [hc]
+  · rw [XItem.valVars, hc]
     simp
-  · exact (rfl : XItem.bound (XItem.solFo p.2 (fun _ : ι => μ p.1 p.2)) = some p)
+  · exact (rfl : XItem.bound (XItem.solFo p.2 (μ p.1 p.2)) = some p)
 
 end Records
 
 section Phase
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
   {Z : (q : Sigma (Hole S α)) → α q.1}
 
 /-- **`lem:term_princ`'s third conclusion at the size the thesis defines**: along the phase the
 whole dag — the frame, the constraints, the normality conditions and the records — rises by at most
 `|ℛ|_st`. This is `ncard_xSt_le_of_phase` read at `xStSys`; the narrow statement is the sub-dag
 version of it, and §4.6 is where the difference between them matters. -/
-theorem ncard_xStSys_le_of_phase [Nonempty ι] (i : ι) (hR : R.Finite)
-    {Γ Θ Δ Δ' : XSystem S α ι} (hside : XTermSide R i Γ Θ Δ Δ') (hok : XSysOk Γ)
+theorem ncard_xStSys_le_of_phase (hR : R.Finite)
+    {Γ Θ Δ Δ' : XSystem S α} (hside : XTermSide R Γ Θ Δ Δ') (hok : XSysOk Γ)
     (hoktgt : XSysOk Θ) (hphase : XPreStar Θ Δ) (hdis : XDiscardStar Δ Δ') :
-    (xStSys Δ' i).ncard ≤ (xStSys Γ i).ncard + (xStRules R).ncard := by
+    (xStSys Δ').ncard ≤ (xStSys Γ).ncard + (xStRules R).ncard := by
   refine le_trans (ncard_xStSys_le_of_prioStar
     (hphase.toPrioStar.trans hdis.toPrioStar)) ?_
   cases hside with
@@ -1177,23 +1148,23 @@ theorem ncard_xStSys_le_of_phase [Nonempty ι] (i : ι) (hR : R.Finite)
     refine le_trans (ncard_xStSys_le_constrain (xMguClosed_of_mgu ?_ ?_ hmgu)
       (ne_var_of_mem_xs_of_sep hoktgt.sep)) (Nat.le_add_right _ _)
     · exact mem_xSt_of_mem_measVals (q := ⟨τ, u⟩)
-        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals])
     · exact mem_xSt_of_mem_measVals (q := ⟨τ, v⟩)
-        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals])
   | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
-    refine le_trans (Set.ncard_le_ncard ?_ (xStSys_finite Γ i)) (Nat.le_add_right _ _)
+    refine le_trans (Set.ncard_le_ncard ?_ (xStSys_finite Γ)) (Nat.le_add_right _ _)
     refine xStSys_mono_of_mem fun q hq => ?_
     obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hit
     rcases hit with hc | rfl | rfl | rfl
-    · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩) i
-    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+    · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩)
+    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
       exact mem_xStSys_of_mem_flatMap
-        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩) i
+        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩)
     · exact absurd hqit (by simp [XItem.sysVals])
-    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
       exact mem_xStSys_of_mem_flatMap
-        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩) i
+        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩)
   | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
     exact ncard_xStSys_le_context₂ d hR hRmem hrules (ne_var_of_mem_xs_of_sep hoktgt.sep) hmgu
   | context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg hsuppl
@@ -1209,10 +1180,10 @@ which is all those statements ask of a rule set, the copy being the only rule th
 `xStRules_singleton` then turns their bound into the copy's own dag, which
 `ncard_subterms_le_xStRules_of_mem_renClosureInj` bounds by `|ℛ|_st`: a renaming puts no node a
 rule does not have. The other two branches never name a rule and pay nothing. -/
-theorem ncard_xStSys_le_of_phase_renClosureInj [Nonempty ι] (i : ι) (hR : R.Finite)
-    {Γ Θ Δ Δ' : XSystem S α ι} (hside : XTermSideW (renClosureInj R) i Γ Θ Δ Δ') (hok : XSysOk Γ)
+theorem ncard_xStSys_le_of_phase_renClosureInj (hR : R.Finite)
+    {Γ Θ Δ Δ' : XSystem S α} (hside : XTermSideW (renClosureInj R) Γ Θ Δ Δ') (hok : XSysOk Γ)
     (hoktgt : XSysOk Θ) (hphase : XPreStar Θ Δ) (hdis : XDiscardStar Δ Δ') :
-    (xStSys Δ' i).ncard ≤ (xStSys Γ i).ncard + (xStRules R).ncard := by
+    (xStSys Δ').ncard ≤ (xStSys Γ).ncard + (xStRules R).ncard := by
   refine le_trans (ncard_xStSys_le_of_prioStar
     (hphase.toPrioStar.trans hdis.toPrioStar)) ?_
   cases hside with
@@ -1226,23 +1197,23 @@ theorem ncard_xStSys_le_of_phase_renClosureInj [Nonempty ι] (i : ι) (hR : R.Fi
     refine le_trans (ncard_xStSys_le_constrain (xMguClosed_of_mgu ?_ ?_ hmgu)
       (ne_var_of_mem_xs_of_sep hoktgt.sep)) (Nat.le_add_right _ _)
     · exact mem_xSt_of_mem_measVals (q := ⟨τ, u⟩)
-        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals])
     · exact mem_xSt_of_mem_measVals (q := ⟨τ, v⟩)
-        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals])
   | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
-    refine le_trans (Set.ncard_le_ncard ?_ (xStSys_finite Γ i)) (Nat.le_add_right _ _)
+    refine le_trans (Set.ncard_le_ncard ?_ (xStSys_finite Γ)) (Nat.le_add_right _ _)
     refine xStSys_mono_of_mem fun q hq => ?_
     obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hit
     rcases hit with hc | rfl | rfl | rfl
-    · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩) i
-    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+    · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩)
+    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
       exact mem_xStSys_of_mem_flatMap
-        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩) i
+        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩)
     · exact absurd hqit (by simp [XItem.sysVals])
-    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
       exact mem_xStSys_of_mem_flatMap
-        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩) i
+        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩)
   | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
       hqfresh hYnew hsuppl hzone =>
     refine le_trans (ncard_xStSys_le_context₂ (R := ({⟨τ₀, l, r⟩} : Rules S α)) d
@@ -1262,20 +1233,20 @@ theorem ncard_xStSys_le_of_phase_renClosureInj [Nonempty ι] (i : ι) (hR : R.Fi
 is read through the `XStBut` invariant and is not here: at the wide reading it would have to be
 re-proved for the normality conditions and the records, and its one consumer — §4.6's polynomial
 bound — is blocked anyway (`PLAN-CH4.md`'s finding 120). -/
-inductive XTermPhaseStar (R R₀ : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
-    ℕ → XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XTermPhaseStar R R₀ Z i 0 Γ Γ
-  | tail {k : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermPhaseStar R R₀ Z i k Γ Δ)
-      (hph : XTermPhase R R₀ Z i Δ Λ) : XTermPhaseStar R R₀ Z i (k + 1) Γ Λ
+inductive XTermPhaseStar (R R₀ : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) :
+    ℕ → XSystem S α → XSystem S α → Prop
+  | refl (Γ : XSystem S α) : XTermPhaseStar R R₀ Z 0 Γ Γ
+  | tail {k : ℕ} {Γ Δ Λ : XSystem S α} (h : XTermPhaseStar R R₀ Z k Γ Δ)
+      (hph : XTermPhase R R₀ Z Δ Λ) : XTermPhaseStar R R₀ Z (k + 1) Γ Λ
 
-theorem ncard_xStSys_le_of_phaseStar [Nonempty ι] (i : ι) (hR : R.Finite) {k : ℕ}
-    {Γ Λ : XSystem S α ι} (h : XTermPhaseStar R R Z i k Γ Λ) :
-    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard + k * (xStRules R).ncard := by
+theorem ncard_xStSys_le_of_phaseStar (hR : R.Finite) {k : ℕ}
+    {Γ Λ : XSystem S α} (h : XTermPhaseStar R R Z k Γ Λ) :
+    (xStSys Λ).ncard ≤ (xStSys Γ).ncard + k * (xStRules R).ncard := by
   induction h with
   | refl Γ => simp
   | @tail k Γ Δ Λ h hph ih =>
     obtain ⟨Θ, Δ₀, hside, hokΔ, hresΔ, hoktgt, hconv, hpre, hresΔ₀, hdis, hstop⟩ := hph
-    refine le_trans (ncard_xStSys_le_of_phase i hR hside hokΔ hoktgt hpre hdis)
+    refine le_trans (ncard_xStSys_le_of_phase hR hside hokΔ hoktgt hpre hdis)
       (le_trans (Nat.add_le_add_right ih _) ?_)
     rw [Nat.succ_mul]
     omega
@@ -1295,45 +1266,42 @@ sharpening of `lem:term_princ`'s second conclusion that the size bound needs in 
 
 section NonRefining
 
-variable [DecidableEq (Sigma α)] [Subsingleton ι] {μ : Subst S α α} {xs : List (Sigma α)}
+variable [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
 
-omit [Subsingleton ι] in
 /-- The variables a value of the system mentions are variables of the system. -/
-theorem varFinset_subset_xVars_of_mem_sysVals {Γ : XSystem S α ι} {q : XVal S α ι}
-    (hq : q ∈ Γ.flatMap XItem.sysVals) (i : ι) :
-    (↑(q.2 i).varFinset : Set (Sigma α)) ⊆ xVars Γ := by
+theorem varFinset_subset_xVars_of_mem_sysVals {Γ : XSystem S α} {q : XVal S α}
+    (hq : q ∈ Γ.flatMap XItem.sysVals) :
+    (↑q.2.varFinset : Set (Sigma α)) ⊆ xVars Γ := by
   intro p hp
   obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
   refine mem_xVars_of_mem_xValVars (Set.mem_biUnion hit ?_)
-  have hp' : p ∈ Val.vars q.2 := Set.mem_iUnion.mpr ⟨i, hp⟩
   cases it with
   | ded X t =>
     obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.sysVals] using hqit
-    exact hp'
+    exact hp
   | know M t =>
     obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.sysVals] using hqit
-    exact hp'
+    exact hp
   | norm t =>
     obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.sysVals] using hqit
-    exact hp'
+    exact hp
   | solFo x t =>
     obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.sysVals] using hqit
-    exact hp'
+    exact hp
   | eq u v =>
     simp only [XItem.sysVals, List.mem_cons, List.not_mem_nil, or_false] at hqit
-    change p ∈ Val.vars u ∪ Val.vars v
+    change p ∈ (↑u.varFinset : Set (Sigma α)) ∪ ↑v.varFinset
     rcases hqit with rfl | rfl
-    · exact Or.inl hp'
-    · exact Or.inr hp'
+    · exact Or.inl hp
+    · exact Or.inr hp
   | neq u v =>
     simp only [XItem.sysVals, List.mem_cons, List.not_mem_nil, or_false] at hqit
-    change p ∈ Val.vars u ∪ Val.vars v
+    change p ∈ (↑u.varFinset : Set (Sigma α)) ∪ ↑v.varFinset
     rcases hqit with rfl | rfl
-    · exact Or.inl hp'
-    · exact Or.inr hp'
+    · exact Or.inl hp
+    · exact Or.inr hp
   | _ => simp [XItem.sysVals] at hqit
 
-omit [Subsingleton ι] in
 /-- A term all of whose variables the substitution fixes is left alone. -/
 theorem Term.subst_eq_self_of_fix {τ : S.Srt} {t : Term S α τ}
     (h : ∀ p ∈ t.varFinset, μ p.1 p.2 = Term.var p.2) : t.subst μ = t := by
@@ -1343,32 +1311,30 @@ theorem Term.subst_eq_self_of_fix {τ : S.Srt} {t : Term S α τ}
 /-- **A substituted list whose values are, once substituted, nodes of the system adds no node**:
 with the unifier fixing the system's variables, the dag of the list substituted, records included,
 lies inside the dag of the system. -/
-theorem xStSys_substFo_subset_of_fix {Γ L : XSystem S α ι} {i : ι}
+theorem xStSys_substFo_subset_of_fix {Γ L : XSystem S α}
     (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
     (hL : ∀ q ∈ L.flatMap XItem.sysVals, q ∈ Γ.flatMap XItem.sysVals ∨
-      ∃ w ∈ xStSys Γ i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms)
-    (hxs : ∀ p ∈ xs, ∃ w ∈ xStSys Γ i, (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ w.2.subterms) :
-    xStSys (xSubstFo μ L ++ xRecordsFo (ι := ι) xs μ) i ⊆ xStSys Γ i := by
+      ∃ w ∈ xStSys Γ, (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ w.2.subterms)
+    (hxs : ∀ p ∈ xs, ∃ w ∈ xStSys Γ, (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ w.2.subterms) :
+    xStSys (xSubstFo μ L ++ xRecordsFo xs μ) ⊆ xStSys Γ := by
   intro q hq
   rw [xStSys_append] at hq
   rcases hq with hq | hq
   · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
     rw [flatMap_sysVals_xSubstFo] at hw
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
-    have hqw' : q ∈ ((v.2 i).subst μ).subterms := by
-      rw [← isubst_diag_eq μ v.2 i i]
-      exact hqw
+    have hqw' : q ∈ (v.2.subst μ).subterms := hqw
     rcases hL v hv with hvΓ | ⟨w', hw', hsub⟩
-    · have hsame : (v.2 i).subst μ = v.2 i :=
+    · have hsame : v.2.subst μ = v.2 :=
         Term.subst_eq_self_of_fix fun p hp =>
-          hfix p (varFinset_subset_xVars_of_mem_sysVals hvΓ i hp)
+          hfix p (varFinset_subset_xVars_of_mem_sysVals hvΓ hp)
       rw [hsame] at hqw'
       exact Set.mem_biUnion hvΓ hqw'
     · exact mem_xStSys_of_mem_subterms hw' (Term.subterms_subset hsub hqw')
   · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
     obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hit
-    obtain rfl : w = ⟨p.1, fun _ => μ p.1 p.2⟩ := by simpa [XItem.sysVals] using hwit
+    obtain rfl : w = ⟨p.1, μ p.1 p.2⟩ := by simpa [XItem.sysVals] using hwit
     obtain ⟨w', hw', hsub⟩ := hxs p hp
     exact mem_xStSys_of_mem_subterms hw' (Term.subterms_subset hsub hqw)
 
@@ -1376,56 +1342,54 @@ variable [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀}
 
 /-- **At a `Context` step whose unifier fixes the system's variables, `lᵢμ = tᵢ`**, a node of the
 system. -/
-theorem ls_subst_eq_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
-    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+theorem ls_subst_eq_of_fix {Γ : XSystem S α} (d : Decomp l)
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
     (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ)
     {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
-    (⟨q.1, tv q.1 q.2 i⟩ : STerm S α) ∈ xStSys Γ i ∧ (q.2).subst μ = tv q.1 q.2 i := by
-  have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+    (⟨q.1, tv q.1 q.2⟩ : STerm S α) ∈ xStSys Γ ∧ (q.2).subst μ = tv q.1 q.2 := by
+  have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α) ∈ Γ.flatMap XItem.sysVals :=
     List.mem_flatMap.mpr ⟨_, hrules q hq, by simp [XItem.sysVals]⟩
-  refine ⟨mem_xStSys_of_mem_flatMap hmem i, ?_⟩
-  have h1 := congrFun (hunif q hq) i
-  rw [isubst_diag_eq μ _ i i, isubst_diag_eq μ _ i i] at h1
+  refine ⟨mem_xStSys_of_mem_flatMap hmem, ?_⟩
+  have h1 := hunif q hq
   rw [Term.subst_eq_self_of_fix fun p hp =>
-    hfix p (varFinset_subset_xVars_of_mem_sysVals hmem i hp)] at h1
+    hfix p (varFinset_subset_xVars_of_mem_sysVals hmem hp)] at h1
   exact h1.symm
 
 /-- **The records of such a step are subterms of the `tᵢ`**: a record binds a variable of some
 `lᵢ`, whose image sits inside `lᵢμ = tᵢ`. -/
-theorem records_subterms_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
-    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+theorem records_subterms_of_fix {Γ : XSystem S α} (d : Decomp l)
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
     (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ)
     (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
-      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+      p ∈ (↑(tv q.1 q.2).varFinset : Set (Sigma α)) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hnoref : ∀ p ∈ xs, p ∉ xVars Γ) :
-    ∀ p ∈ xs, ∃ w ∈ xStSys Γ i, (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ w.2.subterms := by
+    ∀ p ∈ xs, ∃ w ∈ xStSys Γ, (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ w.2.subterms := by
   intro p hp
   obtain ⟨q, hq, hpq⟩ := hxs p hp
   obtain ⟨hw, heq⟩ := ls_subst_eq_of_fix d hfix hrules hunif hq
   rcases hpq with hpv | hpl
   · exfalso
-    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hpv
-    have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+    have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α) ∈ Γ.flatMap XItem.sysVals :=
       List.mem_flatMap.mpr ⟨_, hrules q hq, by simp [XItem.sysVals]⟩
-    exact hnoref p hp (varFinset_subset_xVars_of_mem_sysVals hmem j hj)
+    exact hnoref p hp (varFinset_subset_xVars_of_mem_sysVals hmem hpv)
   · refine ⟨_, hw, ?_⟩
     have h := Term.mem_subterms_subst μ (Term.var_mem_subterms (Finset.mem_coe.mp hpl))
     rw [heq] at h
     exact h
 
 /-- **The values of a `Context-2` block are, once substituted, subterms of the `tᵢ`.** -/
-theorem block₂_subterms_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
+theorem block₂_subterms_of_fix {Γ : XSystem S α} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
     (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)) :
-    ∀ q ∈ (d.block₂ (ι := ι) Ys rcp ctx').flatMap XItem.sysVals,
-      ∃ w ∈ xStSys Γ i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms := by
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ) :
+    ∀ q ∈ (d.block₂ Ys rcp ctx').flatMap XItem.sysVals,
+      ∃ w ∈ xStSys Γ, (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ w.2.subterms := by
   intro q hq
   obtain ⟨p, hp, rfl⟩ := mem_flatMap_sysVals_block₂ d Ys rcp ctx' q hq
   rcases List.mem_append.mp hp with hy | hl
@@ -1444,15 +1408,15 @@ theorem block₂_subterms_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
     exact Term.self_mem_subterms _
 
 /-- **And those of a `Context-1` block**, its right-hand side included. -/
-theorem block₁_subterms_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
+theorem block₁_subterms_of_fix {Γ : XSystem S α} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {r : Term S α τ₀}
     (hfix : ∀ p ∈ xVars Γ, μ p.1 p.2 = Term.var p.2)
     (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ)
     (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms) :
-    ∀ q ∈ (d.block₁ (ι := ι) Ys rcp rcp' r).flatMap XItem.sysVals,
-      ∃ w ∈ xStSys Γ i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms := by
+    ∀ q ∈ (d.block₁ Ys rcp rcp' r).flatMap XItem.sysVals,
+      ∃ w ∈ xStSys Γ, (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ w.2.subterms := by
   intro q hq
   rcases mem_flatMap_sysVals_block₁ d Ys rcp rcp' r q hq with ⟨p, hp, rfl⟩ | rfl
   · rcases List.mem_append.mp hp with hy | hl
@@ -1476,13 +1440,13 @@ theorem block₁_subterms_of_fix {Γ : XSystem S α ι} {i : ι} (d : Decomp l)
     rw [heq] at h
     exact h
 
-omit [DecidableEq (Sigma α)] [Subsingleton ι] [Kinds S] in
+omit [DecidableEq (Sigma α)] [Kinds S] in
 /-- The values of a list the block is inserted into, read against the system without the block. -/
-theorem mem_sysVals_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α ι} {i : ι}
+theorem mem_sysVals_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α}
     (hB : ∀ q ∈ B.flatMap XItem.sysVals,
-      ∃ w ∈ xStSys (Γ₁ ++ Γ₂) i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms) :
+      ∃ w ∈ xStSys (Γ₁ ++ Γ₂), (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ w.2.subterms) :
     ∀ q ∈ (Γ₁ ++ B ++ Γ₂).flatMap XItem.sysVals, q ∈ (Γ₁ ++ Γ₂).flatMap XItem.sysVals ∨
-      ∃ w ∈ xStSys (Γ₁ ++ Γ₂) i, (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ w.2.subterms := by
+      ∃ w ∈ xStSys (Γ₁ ++ Γ₂), (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ w.2.subterms := by
   intro q hq
   rw [List.flatMap_append, List.flatMap_append, List.mem_append, List.mem_append] at hq
   rw [List.flatMap_append, List.mem_append]
@@ -1494,39 +1458,39 @@ theorem mem_sysVals_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α ι} {i : �
 /-- **A `Context-2` step whose unifier binds no variable of the system adds no node to the
 first-order dag.** This is clause (2) of `lem:term_raffine`, the phase not being *refining* in its
 sense. -/
-theorem ncard_xStSys_le_context₂_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
-    {i : ι} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+theorem ncard_xStSys_le_context₂_of_fix (d : Decomp l) {Γ₁ Γ₂ : XSystem S α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
-      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+      p ∈ (↑(tv q.1 q.2).varFinset : Set (Sigma α)) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hnoref : ∀ p ∈ xs, p ∉ xVars (Γ₁ ++ Γ₂)) :
-    (xStSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
-      ≤ (xStSys (Γ₁ ++ Γ₂) i).ncard := by
+    (xStSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)).ncard
+      ≤ (xStSys (Γ₁ ++ Γ₂)).ncard := by
   have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
     fun p hp => hsupp p fun hx => hnoref p hx hp
-  refine Set.ncard_le_ncard (xStSys_substFo_subset_of_fix hfix ?_ ?_) (xStSys_finite _ i)
+  refine Set.ncard_le_ncard (xStSys_substFo_subset_of_fix hfix ?_ ?_) (xStSys_finite _)
   · exact mem_sysVals_of_mem_block_insert (block₂_subterms_of_fix d hfix hrules hunif)
   · exact records_subterms_of_fix d hfix hrules hunif hxs hnoref
 
 /-- **And so does a `Context-1` step.** Clause (2) of `lem:term_raffine` again. -/
-theorem ncard_xStSys_le_context₁_of_fix [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
-    {i : ι} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
+theorem ncard_xStSys_le_context₁_of_fix (d : Decomp l) {Γ₁ Γ₂ : XSystem S α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {r : Term S α τ₀}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ)
     (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
-      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+      p ∈ (↑(tv q.1 q.2).varFinset : Set (Sigma α)) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hnoref : ∀ p ∈ xs, p ∉ xVars (Γ₁ ++ Γ₂)) :
-    (xStSys (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
-      ≤ (xStSys (Γ₁ ++ Γ₂) i).ncard := by
+    (xStSys (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)).ncard
+      ≤ (xStSys (Γ₁ ++ Γ₂)).ncard := by
   have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
     fun p hp => hsupp p fun hx => hnoref p hx hp
-  refine Set.ncard_le_ncard (xStSys_substFo_subset_of_fix hfix ?_ ?_) (xStSys_finite _ i)
+  refine Set.ncard_le_ncard (xStSys_substFo_subset_of_fix hfix ?_ ?_) (xStSys_finite _)
   · exact mem_sysVals_of_mem_block_insert (block₁_subterms_of_fix d hfix hrules hunif hr)
   · exact records_subterms_of_fix d hfix hrules hunif hxs hnoref
 
@@ -1551,16 +1515,16 @@ variable {μ : Subst S α α} {xs : List (Sigma α)}
 
 /-- **The nodes a substituting step can leave**: the images of the source's nodes, and the interiors
 of the records it writes. -/
-def xStImg (Γ : XSystem S α ι) (i : ι) (μ : Subst S α α) (xs : List (Sigma α)) :
+def xStImg (Γ : XSystem S α) (μ : Subst S α α) (xs : List (Sigma α)) :
     Set (STerm S α) :=
-  (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStSys Γ i
+  (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xStSys Γ
     ∪ ⋃ p ∈ {p : Sigma α | p ∈ xs}, Term.subterms (μ p.1 p.2)
 
 /-- **It is closed under subterms.** A node's image has its own nodes among the images and the
 records (`Term.subterms_subst`), and a variable the unifier fixes is its own image. -/
-theorem subterms_subset_xStImg {Γ : XSystem S α ι} {i : ι}
+theorem subterms_subset_xStImg {Γ : XSystem S α}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    {w : STerm S α} (hw : w ∈ xStImg Γ i μ xs) : w.2.subterms ⊆ xStImg Γ i μ xs := by
+    {w : STerm S α} (hw : w ∈ xStImg Γ μ xs) : w.2.subterms ⊆ xStImg Γ μ xs := by
   classical
   rcases hw with ⟨v, hv, rfl⟩ | hw
   · intro q hq
@@ -1583,53 +1547,49 @@ theorem subterms_subset_xStImg {Γ : XSystem S α ι} {i : ι}
 step's own block has to satisfy is that its values, once substituted, are already among the
 possibilities: at the two `Context` rules that is `lᵢμ = tᵢμ` together with the holes' variables and
 the reduct, all nodes of `tᵢμ`; at `Narrowing` it is the redex's arguments. -/
-theorem xStSys_subset_xStImg [Subsingleton ι] {Γ L : XSystem S α ι} {i : ι}
+theorem xStSys_subset_xStImg {Γ L : XSystem S α}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hL : ∀ q ∈ L.flatMap XItem.sysVals,
-      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs) :
-    xStSys (xSubstFo μ L ++ xRecordsFo (ι := ι) xs μ) i ⊆ xStImg Γ i μ xs := by
+      (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xStImg Γ μ xs) :
+    xStSys (xSubstFo μ L ++ xRecordsFo xs μ) ⊆ xStImg Γ μ xs := by
   intro q hq
   rw [xStSys_append] at hq
   rcases hq with hq | hq
   · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
     rw [flatMap_sysVals_xSubstFo] at hw
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
-    have hqw' : q ∈ ((v.2 i).subst μ).subterms := by
-      rw [← isubst_diag_eq μ v.2 i i]
-      exact hqw
-    exact subterms_subset_xStImg hsupp (hL v hv) hqw'
+    exact subterms_subset_xStImg hsupp (hL v hv) hqw
   · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
     obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hit
-    obtain rfl : w = (⟨p.1, fun _ => μ p.1 p.2⟩ : XVal S α ι) := by
+    obtain rfl : w = (⟨p.1, μ p.1 p.2⟩ : XVal S α) := by
       simpa [XItem.sysVals] using hwit
     exact Or.inr (Set.mem_biUnion hp hqw)
 
 /-- **An old item's values are among the possibilities**, which is how the two halves of a block
 step's system are discharged. -/
-theorem mem_xStImg_of_mem_sysVals {Γ : XSystem S α ι} {i : ι} {q : XVal S α ι}
+theorem mem_xStImg_of_mem_sysVals {Γ : XSystem S α} {q : XVal S α}
     (hq : q ∈ Γ.flatMap XItem.sysVals) :
-    (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs :=
-  Or.inl ⟨⟨q.1, q.2 i⟩, Set.mem_biUnion hq (Term.self_mem_subterms _), rfl⟩
+    (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xStImg Γ μ xs :=
+  Or.inl ⟨⟨q.1, q.2⟩, Set.mem_biUnion hq (Term.self_mem_subterms _), rfl⟩
 
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {τ₀ : S.Srt} {l : Term S α τ₀}
+variable [Kinds S] [DecidableEq (Sigma α)] {τ₀ : S.Srt} {l : Term S α τ₀}
 
 /-- **A `Context` step's normality conditions are the images of its own rules' values.** This is the
 refining counterpart of `ls_subst_eq_of_fix`: the equation `lᵢμ = tᵢμ` the step unifies holds
 whatever the unifier binds, so the node `tᵢ` of the source carries `lᵢμ` as its image, and no
 condition on `μ` is needed. -/
-theorem ls_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
-    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+theorem ls_mem_xStImg (d : Decomp l) {Γ : XSystem S α}
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ)
     {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
-    (⟨q.1, (q.2).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs ∧
-      (q.2).subst μ = (tv q.1 q.2 i).subst μ := by
-  have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α ι) ∈ Γ.flatMap XItem.sysVals :=
+    (⟨q.1, (q.2).subst μ⟩ : STerm S α) ∈ xStImg Γ μ xs ∧
+      (q.2).subst μ = (tv q.1 q.2).subst μ := by
+  have hmem : (⟨q.1, tv q.1 q.2⟩ : XVal S α) ∈ Γ.flatMap XItem.sysVals :=
     List.mem_flatMap.mpr ⟨_, hrules q hq, by simp [XItem.sysVals]⟩
-  have heq : (q.2).subst μ = (tv q.1 q.2 i).subst μ :=
-    (subst_val_eq_of_mem_ls hunif hq).symm
+  have heq : (q.2).subst μ = (tv q.1 q.2).subst μ := (hunif q hq).symm
   refine ⟨?_, heq⟩
   rw [heq]
   exact mem_xStImg_of_mem_sysVals hmem
@@ -1637,14 +1597,14 @@ theorem ls_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
 /-- **A `Context-2` block's values are all among the possibilities**, with no condition on the
 unifier: its normality conditions are the images of the `tᵢ` and its constraints ask for the holes'
 variables, which sit inside those images. -/
-theorem block₂_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
+theorem block₂_mem_xStImg (d : Decomp l) {Γ : XSystem S α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)) :
-    ∀ q ∈ (d.block₂ (ι := ι) Ys rcp ctx').flatMap XItem.sysVals,
-      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs := by
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ) :
+    ∀ q ∈ (d.block₂ Ys rcp ctx').flatMap XItem.sysVals,
+      (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xStImg Γ μ xs := by
   intro q hq
   obtain ⟨p, hp, rfl⟩ := mem_flatMap_sysVals_block₂ d Ys rcp ctx' q hq
   change (⟨p.1, (p.2).subst μ⟩ : STerm S α) ∈ _
@@ -1659,15 +1619,15 @@ theorem block₂_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
 /-- **And a `Context-1` block's**, once its reduct is a node of one of the `lᵢ` — the one place a
 `Context` step can write a term the source did not hold, and so the one branch §4.6's invariant has
 to discharge on its own, by the rewrite rule's subterm property or by discarding the rule. -/
-theorem block₁_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
+theorem block₁_mem_xStImg (d : Decomp l) {Γ : XSystem S α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {r : Term S α τ₀}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ)
     (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms) :
-    ∀ q ∈ (d.block₁ (ι := ι) Ys rcp rcp' r).flatMap XItem.sysVals,
-      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg Γ i μ xs := by
+    ∀ q ∈ (d.block₁ Ys rcp rcp' r).flatMap XItem.sysVals,
+      (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xStImg Γ μ xs := by
   intro q hq
   rcases mem_flatMap_sysVals_block₁ d Ys rcp rcp' r q hq with ⟨p, hp, rfl⟩ | rfl
   · change (⟨p.1, (p.2).subst μ⟩ : STerm S α) ∈ _
@@ -1682,13 +1642,13 @@ theorem block₁_mem_xStImg (d : Decomp l) {Γ : XSystem S α ι} {i : ι}
     obtain ⟨hmem, -⟩ := ls_mem_xStImg (xs := xs) d hrules hunif hq'
     exact subterms_subset_xStImg hsupp hmem (Term.mem_subterms_subst μ hrq')
 
-omit [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] in
+omit [Kinds S] [DecidableEq (Sigma α)] in
 /-- The values of a list a block is inserted into, read against the system without the block. -/
-theorem mem_xStImg_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α ι} {i : ι}
+theorem mem_xStImg_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α}
     (hB : ∀ q ∈ B.flatMap XItem.sysVals,
-      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg (Γ₁ ++ Γ₂) i μ xs) :
+      (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xStImg (Γ₁ ++ Γ₂) μ xs) :
     ∀ q ∈ (Γ₁ ++ B ++ Γ₂).flatMap XItem.sysVals,
-      (⟨q.1, (q.2 i).subst μ⟩ : STerm S α) ∈ xStImg (Γ₁ ++ Γ₂) i μ xs := by
+      (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xStImg (Γ₁ ++ Γ₂) μ xs := by
   intro q hq
   rw [List.flatMap_append, List.flatMap_append, List.mem_append, List.mem_append] at hq
   rcases hq with (hq | hq) | hq
@@ -1700,27 +1660,27 @@ theorem mem_xStImg_of_mem_block_insert {Γ₁ Γ₂ B : XSystem S α ι} {i : ι
 
 /-- **A `Context-2` step leaves no node outside the possibilities**, whether or not its unifier
 binds a variable of the system. -/
-theorem xStSys_subset_xStImg_context₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+theorem xStSys_subset_xStImg_context₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)) :
-    xStSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i
-      ⊆ xStImg (Γ₁ ++ Γ₂) i μ xs :=
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ) :
+    xStSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      ⊆ xStImg (Γ₁ ++ Γ₂) μ xs :=
   xStSys_subset_xStImg hsupp
     (mem_xStImg_of_mem_block_insert (block₂_mem_xStImg d hsupp hrules hunif))
 
 /-- **And a `Context-1` step, once its reduct is a node of one of the `lᵢ`.** -/
-theorem xStSys_subset_xStImg_context₁ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+theorem xStSys_subset_xStImg_context₁ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
-    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {r : Term S α τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Term S α τ} {r : Term S α τ₀}
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
-    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hunif : ∀ q ∈ d.ls, (tv q.1 q.2).subst μ = q.2.subst μ)
     (hr : ∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms) :
-    xStSys (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i
-      ⊆ xStImg (Γ₁ ++ Γ₂) i μ xs :=
+    xStSys (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      ⊆ xStImg (Γ₁ ++ Γ₂) μ xs :=
   xStSys_subset_xStImg hsupp
     (mem_xStImg_of_mem_block_insert (block₁_mem_xStImg d hsupp hrules hunif hr))
 end StImg
@@ -1748,15 +1708,15 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Z : (q : Sigma (Ho
 /-- **A step refines a variable of its source** when it records a value variable of the source: the
 unifier bound a first-order variable the system's values already had, rather than a variable of the
 rewrite rule it imported. This is the computable `Tool.refines` as a predicate. -/
-def XRefines (Γ Θ : XSystem S α ι) : Prop :=
-  ∃ p : Sigma α, p ∈ xValVars Γ ∧ ∃ t : Val S α ι p.1, XItem.solFo p.2 t ∈ Θ
+def XRefines (Γ Θ : XSystem S α) : Prop :=
+  ∃ p : Sigma α, p ∈ xValVars Γ ∧ ∃ t : Term S α p.1, XItem.solFo p.2 t ∈ Θ
 
 /-- **One phase of a standard derivation respecting the stopping condition, with its step named**:
 `XTermPhase`'s bundle with the step's target and the pre-resolved system exposed, which is what
 reading the step needs. -/
-structure XTermPhaseAt (R : Rules S α) (i : ι)
-    (Γ Θ Δ Δ' : XSystem S α ι) : Prop where
-  side : XTermSideW (renClosureInj R) i Γ Θ Δ Δ'
+structure XTermPhaseAt (R : Rules S α)
+    (Γ Θ Δ Δ' : XSystem S α) : Prop where
+  side : XTermSideW (renClosureInj R) Γ Θ Δ Δ'
   ok : XSysOk Γ
   pre : XPreResolved Γ
   oktgt : XSysOk Θ
@@ -1766,16 +1726,16 @@ structure XTermPhaseAt (R : Rules S α) (i : ι)
 
 /-- **The first component never rises along a phase**, whatever the step: `le_of_termRun`'s
 monotonicity on its own. -/
-theorem xNarr_le_of_phaseAt [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finite)
-    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermPhaseAt R i Γ Θ Δ Δ') :
-    xNarr R Δ' i ≤ xNarr R Γ i := by
+theorem xNarr_le_of_phaseAt (hR : R.Finite)
+    {Γ Θ Δ Δ' : XSystem S α} (h : XTermPhaseAt R Γ Θ Δ Δ') :
+    xNarr R Δ' ≤ xNarr R Γ := by
   obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
-  have htail : XTermPreStep R i Θ Δ' :=
-    xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+  have htail : XTermPreStep R Θ Δ' :=
+    xTermPreStep_of_prioStar (R := R) hR hoktgt.wf hoktgt.strat hoktgt.nps
       (hphase.toPrioStar.trans hdis.toPrioStar)
   cases side with
   | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnar ht₀ hsupp hrm =>
-    have h1 := xNarr_lt_of_narrowing (R := R) hnar (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀)
+    have h1 := xNarr_lt_of_narrowing (R := R) hnar (xNarrSet_renClosureInj (R := R) _ ▸ ht₀)
       hsupp (hrm.imp id closedRed_renClosureInj_iff.mp)
     have := htail.pre.narr
     omega
@@ -1784,18 +1744,18 @@ theorem xNarr_le_of_phaseAt [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finit
     have := htail.pre.narr
     omega
   | relate X₀ hrule hX₀ =>
-    have hstep := (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf
+    have hstep := (xTermPreStep_relate (R := R) hR X₀ hrule hok.wf
       (hok.relate hrule hX₀).wf hok.strat hX₀).pre
     exact le_trans htail.pre.narr hstep.narr
   | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
       hqfresh hYnew hsuppl hzone =>
-    have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+    have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (tv := tv)
       (B := d.block₂ Ys rcp ctx') (xs := xs)
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
     exact le_trans htail.pre.narr (xNarr_le_of_context₂ d Ys rcp ctx' hnorm)
   | @context₁ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
       hunif hsupp hxs hqfresh hYnew hsuppl hpol hdisc hzone =>
-    have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+    have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (tv := tv)
       (B := d.block₁ Ys rcp rcp' r) (xs := xs)
       (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
     exact le_trans htail.pre.narr (xNarr_le_of_context₁ d Ys rcp rcp' hr hnorm)
@@ -1805,19 +1765,19 @@ theorem xNarr_le_of_phaseAt [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finit
 `Context` step whose unifier binds no value variable of the system adds no node
 (`ncard_xStSys_le_context₂_of_fix`, `ncard_xStSys_le_context₁_of_fix`); the pre-resolution rules
 and `Discard` never raise it. -/
-theorem ncard_xStSys_le_of_phaseAt_keep [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
+theorem ncard_xStSys_le_of_phaseAt_keep
     (hR : R.Finite)
-    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermPhaseAt R i Γ Θ Δ Δ')
-    (hnar : xNarr R Δ' i = xNarr R Γ i) (hnr : ¬ XRefines Γ Θ) :
-    (xStSys Δ' i).ncard ≤ (xStSys Γ i).ncard := by
+    {Γ Θ Δ Δ' : XSystem S α} (h : XTermPhaseAt R Γ Θ Δ Δ')
+    (hnar : xNarr R Δ' = xNarr R Γ) (hnr : ¬ XRefines Γ Θ) :
+    (xStSys Δ').ncard ≤ (xStSys Γ).ncard := by
   obtain ⟨side, hok, -, hoktgt, hphase, -, hdis⟩ := h
-  have htail : XTermPreStep R i Θ Δ' :=
-    xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+  have htail : XTermPreStep R Θ Δ' :=
+    xTermPreStep_of_prioStar (R := R) hR hoktgt.wf hoktgt.strat hoktgt.nps
       (hphase.toPrioStar.trans hdis.toPrioStar)
   refine le_trans (ncard_xStSys_le_of_prioStar (hphase.toPrioStar.trans hdis.toPrioStar)) ?_
   cases side with
   | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnar' ht₀ hsupp hrm =>
-    have h1 := xNarr_lt_of_narrowing (R := R) hnar' (xNarrSet_renClosureInj (R := R) _ i ▸ ht₀)
+    have h1 := xNarr_lt_of_narrowing (R := R) hnar' (xNarrSet_renClosureInj (R := R) _ ▸ ht₀)
       hsupp (hrm.imp id closedRed_renClosureInj_iff.mp)
     have := htail.pre.narr
     omega
@@ -1825,28 +1785,28 @@ theorem ncard_xStSys_le_of_phaseAt_keep [Subsingleton ι] [Finite ι] [Nonempty 
     refine ncard_xStSys_le_constrain (xMguClosed_of_mgu ?_ ?_ hmgu)
       (ne_var_of_mem_xs_of_sep hoktgt.sep)
     · exact mem_xSt_of_mem_measVals (q := ⟨τ, u⟩)
-        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals])
     · exact mem_xSt_of_mem_measVals (q := ⟨τ, v⟩)
-        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals])
   | @relate Γ _ _ τ X₀ M₀ t₀ hrule hX₀ =>
-    refine Set.ncard_le_ncard ?_ (xStSys_finite Γ i)
+    refine Set.ncard_le_ncard ?_ (xStSys_finite Γ)
     refine xStSys_mono_of_mem fun q hq => ?_
     obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hit
     rcases hit with hc | rfl | rfl | rfl
-    · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩) i
-    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+    · exact mem_xStSys_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩)
+    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
       exact mem_xStSys_of_mem_flatMap
-        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩) i
+        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩)
     · exact absurd hqit (by simp [XItem.sysVals])
-    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α ι) := by simpa [XItem.sysVals] using hqit
+    · obtain rfl : q = (⟨τ, t₀⟩ : XVal S α) := by simpa [XItem.sysVals] using hqit
       exact mem_xStSys_of_mem_flatMap
-        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩) i
+        (List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, by simp [XItem.sysVals]⟩)
   | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
       hqfresh hYnew hsuppl hzone =>
     refine ncard_xStSys_le_context₂_of_fix d hrules hunif hsupp hxs fun p hp hx => hnr ?_
     obtain ⟨q, hq, hpq⟩ := hxs p hp
-    refine ⟨p, ?_, fun _ => μ p.1 p.2, List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)⟩
+    refine ⟨p, ?_, μ p.1 p.2, List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)⟩
     rcases hpq with hpv | hpl
     · exact Set.mem_biUnion (hrules q hq) hpv
     · exact absurd hx (hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
@@ -1857,7 +1817,7 @@ theorem ncard_xStSys_le_of_phaseAt_keep [Subsingleton ι] [Finite ι] [Nonempty 
     · obtain ⟨q, hq, h1, -⟩ := hr
       exact ⟨q, hq, h1⟩
     · obtain ⟨q, hq, hpq⟩ := hxs p hp
-      refine ⟨p, ?_, fun _ => μ p.1 p.2, List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)⟩
+      refine ⟨p, ?_, μ p.1 p.2, List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)⟩
       rcases hpq with hpv | hpl
       · exact Set.mem_biUnion (hrules q hq) hpv
       · exact absurd hx (hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
@@ -1867,55 +1827,55 @@ theorem ncard_xStSys_le_of_phaseAt_keep [Subsingleton ι] [Finite ι] [Nonempty 
 counted** — the two kinds that can raise the first-order dag. A phase that drops the first
 component is a narrowing one whatever its step; the others leave it where it was, and are refining
 or not. -/
-inductive XTermRunP (R : Rules S α) (i : ι) :
-    ℕ → ℕ → XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XTermRunP R i 0 0 Γ Γ
+inductive XTermRunP (R : Rules S α) :
+    ℕ → ℕ → XSystem S α → XSystem S α → Prop
+  | refl (Γ : XSystem S α) : XTermRunP R 0 0 Γ Γ
   | /-- A phase that drops the first component — every `Narrowing` does. -/
-    narrowing {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermRunP R i n u Γ Δ)
-      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (hdrop : xNarr R Λ i < xNarr R Δ i) :
-      XTermRunP R i (n + 1) u Γ Λ
+    narrowing {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α} (h : XTermRunP R n u Γ Δ)
+      (hph : XTermPhaseAt R Δ Θ Δ₀ Λ) (hdrop : xNarr R Λ < xNarr R Δ) :
+      XTermRunP R (n + 1) u Γ Λ
   | /-- A phase whose step refines a variable of its source. -/
-    refining {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermRunP R i n u Γ Δ)
-      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (href : XRefines Δ Θ) :
-      XTermRunP R i n (u + 1) Γ Λ
+    refining {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α} (h : XTermRunP R n u Γ Δ)
+      (hph : XTermPhaseAt R Δ Θ Δ₀ Λ) (href : XRefines Δ Θ) :
+      XTermRunP R n (u + 1) Γ Λ
   | /-- Any other phase. -/
-    keep {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α ι} (h : XTermRunP R i n u Γ Δ)
-      (hph : XTermPhaseAt R i Δ Θ Δ₀ Λ) (hnar : xNarr R Λ i = xNarr R Δ i)
-      (href : ¬ XRefines Δ Θ) : XTermRunP R i n u Γ Λ
+    keep {n u : ℕ} {Γ Δ Θ Δ₀ Λ : XSystem S α} (h : XTermRunP R n u Γ Δ)
+      (hph : XTermPhaseAt R Δ Θ Δ₀ Λ) (hnar : xNarr R Λ = xNarr R Δ)
+      (href : ¬ XRefines Δ Θ) : XTermRunP R n u Γ Λ
 
 /-- **The dag rises by at most `|ℛ|_st` per narrowing or refining phase, and not at all at the
 others.** -/
-theorem ncard_xStSys_le_of_termRunP [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
-    (hR : R.Finite) {n u : ℕ} {Γ Λ : XSystem S α ι} (h : XTermRunP R i n u Γ Λ) :
-    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard + (n + u) * (xStRules R).ncard := by
+theorem ncard_xStSys_le_of_termRunP
+    (hR : R.Finite) {n u : ℕ} {Γ Λ : XSystem S α} (h : XTermRunP R n u Γ Λ) :
+    (xStSys Λ).ncard ≤ (xStSys Γ).ncard + (n + u) * (xStRules R).ncard := by
   induction h with
   | refl Γ => simp
   | @narrowing n u Γ Δ Θ Δ₀ Λ h hph hdrop ih =>
-    have h1 := ncard_xStSys_le_of_phase_renClosureInj i hR hph.side hph.ok hph.oktgt hph.phase
+    have h1 := ncard_xStSys_le_of_phase_renClosureInj hR hph.side hph.ok hph.oktgt hph.phase
       hph.dis
     have e : (n + 1 + u) * (xStRules R).ncard
         = (n + u) * (xStRules R).ncard + (xStRules R).ncard := by ring
     omega
   | @refining n u Γ Δ Θ Δ₀ Λ h hph href ih =>
-    have h1 := ncard_xStSys_le_of_phase_renClosureInj i hR hph.side hph.ok hph.oktgt hph.phase
+    have h1 := ncard_xStSys_le_of_phase_renClosureInj hR hph.side hph.ok hph.oktgt hph.phase
       hph.dis
     have e : (n + (u + 1)) * (xStRules R).ncard
         = (n + u) * (xStRules R).ncard + (xStRules R).ncard := by ring
     omega
   | keep h hph hnar href ih =>
-    have h1 := ncard_xStSys_le_of_phaseAt_keep i hR hph hnar href
+    have h1 := ncard_xStSys_le_of_phaseAt_keep hR hph hnar href
     omega
 
 /-- **The narrowing phases of a run are at most `narr(Σ₀)`**: the first component never rises and
 each of them drops it. -/
-theorem narrowings_le_of_termRunP [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finite)
-    {n u : ℕ} {Γ Λ : XSystem S α ι} (h : XTermRunP R i n u Γ Λ) :
-    n + xNarr R Λ i ≤ xNarr R Γ i := by
+theorem narrowings_le_of_termRunP (hR : R.Finite)
+    {n u : ℕ} {Γ Λ : XSystem S α} (h : XTermRunP R n u Γ Λ) :
+    n + xNarr R Λ ≤ xNarr R Γ := by
   induction h with
   | refl Γ => simp
   | narrowing h hph hdrop ih => omega
   | refining h hph href ih =>
-    have := xNarr_le_of_phaseAt i hR hph
+    have := xNarr_le_of_phaseAt hR hph
     omega
   | keep h hph hnar href ih => omega
 
@@ -1923,12 +1883,12 @@ theorem narrowings_le_of_termRunP [Subsingleton ι] [Finite ι] (i : ι) (hR : R
 is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number of phases whose step bound a
 value variable of its source. A polynomial bound on `u` is exactly what §4.6 needs. The count `u` is
 `lem:term_raffine`'s notion of a refining phase. -/
-theorem ncard_xStSys_le_of_termRunP_narr [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
-    (hR : R.Finite) {n u : ℕ} {Γ Λ : XSystem S α ι} (h : XTermRunP R i n u Γ Λ) :
-    (xStSys Λ i).ncard ≤ (xStSys Γ i).ncard + (xNarr R Γ i + u) * (xStRules R).ncard := by
-  have h1 := ncard_xStSys_le_of_termRunP i hR h
-  have h2 := narrowings_le_of_termRunP i hR h
-  have h3 : (n + u) * (xStRules R).ncard ≤ (xNarr R Γ i + u) * (xStRules R).ncard :=
+theorem ncard_xStSys_le_of_termRunP_narr
+    (hR : R.Finite) {n u : ℕ} {Γ Λ : XSystem S α} (h : XTermRunP R n u Γ Λ) :
+    (xStSys Λ).ncard ≤ (xStSys Γ).ncard + (xNarr R Γ + u) * (xStRules R).ncard := by
+  have h1 := ncard_xStSys_le_of_termRunP hR h
+  have h2 := narrowings_le_of_termRunP hR h
+  have h3 : (n + u) * (xStRules R).ncard ≤ (xNarr R Γ + u) * (xStRules R).ncard :=
     Nat.mul_le_mul_right _ (by omega)
   omega
 
@@ -1952,62 +1912,62 @@ premises about a `Discard` step out of the pre-resolved system for the same reas
 So the phases of §4.5's own relation are phases of this one (`XStdTermPhase.toSizePhase`), and
 what the size bound asks of a derivation is two conditions rather than four, the first of them
 weaker than `XCtxSideOwed`. -/
-def XSizePhase (R : Rules S α) (i : ι) (Δ Λ : XSystem S α ι) : Prop :=
-  ∃ Θ Λ₁ : XSystem S α ι, XPreResolved Δ ∧ XMainStep R Δ Θ ∧ XPreStar Θ Λ₁ ∧
-    XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSideW R i Δ Θ Λ₁ Λ
+def XSizePhase (R : Rules S α) (Δ Λ : XSystem S α) : Prop :=
+  ∃ Θ Λ₁ : XSystem S α, XPreResolved Δ ∧ XMainStep R Δ Θ ∧ XPreStar Θ Λ₁ ∧
+    XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ ∧ XTermSideW R Δ Θ Λ₁ Λ
 
 /-- **A phase of §4.5's relation is one of these**, the two conventions dropped and the step's
 reading weakened to what the count uses (`XTermSide.toW`, finding 167). -/
-theorem XStdTermPhase.toSizePhase {R₀ : Rules S α} {i : ι} {Δ Λ : XSystem S α ι}
-    (h : XStdTermPhase R R₀ Z i Δ Λ) : XSizePhase R i Δ Λ := by
+theorem XStdTermPhase.toSizePhase {R₀ : Rules S α} {Δ Λ : XSystem S α}
+    (h : XStdTermPhase R R₀ Z Δ Λ) : XSizePhase R Δ Λ := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdis, hside, -, -⟩ := h
   exact ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdis, hside.toW⟩
 
 /-- **Such a phase extends a standard derivation**, which is the half soundness and completeness
 speak of. -/
-theorem XSizePhase.toStdStar {i : ι} {Γ Δ Λ : XSystem S α ι} (h : XStdStar R Γ Δ)
-    (hph : XSizePhase R i Δ Λ) : XStdStar R Γ Λ := by
+theorem XSizePhase.toStdStar {Γ Δ Λ : XSystem S α} (h : XStdStar R Γ Δ)
+    (hph : XSizePhase R Δ Λ) : XStdStar R Γ Λ := by
   obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdis, -⟩ := hph
   exact h.phase hpre hstep hrun hres hdis
 
 /-- **And the invariants travel across it.** -/
-theorem XSysOk.sizePhase {i : ι} {Δ Λ : XSystem S α ι} (hok : XSysOk Δ)
-    (hph : XSizePhase R i Δ Λ) : XSysOk Λ := by
+theorem XSysOk.sizePhase {Δ Λ : XSystem S α} (hok : XSysOk Δ)
+    (hph : XSizePhase R Δ Λ) : XSysOk Λ := by
   obtain ⟨Θ, Λ₁, -, hstep, hrun, -, hdis, -⟩ := hph
   exact ((hok.mainStep hstep).preStar hrun).discardStar hdis
 
 /-- **A phase is one of the counted ones**, with its step's target and its pre-resolved system
 named — which is what reading the step for `XRefines` needs. -/
-theorem exists_phaseAt_of_sizePhase {i : ι} {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
-    (hph : XSizePhase (renClosureInj R) i Γ Λ) :
-    ∃ Θ Δ : XSystem S α ι, XTermPhaseAt R i Γ Θ Δ Λ := by
+theorem exists_phaseAt_of_sizePhase {Γ Λ : XSystem S α} (hok : XSysOk Γ)
+    (hph : XSizePhase (renClosureInj R) Γ Λ) :
+    ∃ Θ Δ : XSystem S α, XTermPhaseAt R Γ Θ Δ Λ := by
   obtain ⟨Θ, Δ, hpre, hstep, hrun, hres, hdis, hside⟩ := hph
   exact ⟨Θ, Δ, hside, hok, hpre, hok.mainStep hstep, hrun, hres, hdis⟩
 
 /-- **A run of phases of a standard derivation**, each satisfying §4.5's readings of its step. This
 is the relation §4.6's count is read along. -/
-inductive XStdTermStar (R : Rules S α) (i : ι) :
-    XSystem S α ι → XSystem S α ι → Prop
+inductive XStdTermStar (R : Rules S α) :
+    XSystem S α → XSystem S α → Prop
   | /-- The empty run. -/
-    refl (Γ : XSystem S α ι) : XStdTermStar R i Γ Γ
+    refl (Γ : XSystem S α) : XStdTermStar R Γ Γ
   | /-- One phase more, at the run's end. -/
-    tail {Γ Δ Λ : XSystem S α ι} (h : XStdTermStar R i Γ Δ)
-      (hph : XSizePhase (renClosureInj R) i Δ Λ) : XStdTermStar R i Γ Λ
+    tail {Γ Δ Λ : XSystem S α} (h : XStdTermStar R Γ Δ)
+      (hph : XSizePhase (renClosureInj R) Δ Λ) : XStdTermStar R Γ Λ
 
 /-- **A phase in front of a run is a run**, which is how a search that recurses into the phase's
 end reads the derivation it walked: the claim is carried at the end and the phase is put in front
 of it. -/
-theorem XStdTermStar.head {i : ι} {Γ Δ Λ : XSystem S α ι}
-    (hph : XSizePhase (renClosureInj R) i Γ Δ) (h : XStdTermStar R i Δ Λ) :
-    XStdTermStar R i Γ Λ := by
+theorem XStdTermStar.head {Γ Δ Λ : XSystem S α}
+    (hph : XSizePhase (renClosureInj R) Γ Δ) (h : XStdTermStar R Δ Λ) :
+    XStdTermStar R Γ Λ := by
   induction h with
   | refl => exact (XStdTermStar.refl Γ).tail hph
   | tail _ hph' ih => exact ih.tail hph'
 
 /-- **Such a run extends a standard derivation**, which is the half soundness and completeness
 speak of. -/
-theorem XStdTermStar.toStdStar {i : ι} {Γ Δ Λ : XSystem S α ι}
-    (h : XStdStar (renClosureInj R) Γ Δ) (hrun : XStdTermStar R i Δ Λ) :
+theorem XStdTermStar.toStdStar {Γ Δ Λ : XSystem S α}
+    (h : XStdStar (renClosureInj R) Γ Δ) (hrun : XStdTermStar R Δ Λ) :
     XStdStar (renClosureInj R) Γ Λ := by
   induction hrun with
   | refl => exact h
@@ -2015,8 +1975,8 @@ theorem XStdTermStar.toStdStar {i : ι} {Γ Δ Λ : XSystem S α ι}
 
 /-- **And the invariants travel along it**, so a run from a system they hold of stays inside them
 and every one of its phases is read. -/
-theorem XSysOk.stdTermStar {i : ι} {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
-    (h : XStdTermStar R i Γ Λ) : XSysOk Λ := by
+theorem XSysOk.stdTermStar {Γ Λ : XSystem S α} (hok : XSysOk Γ)
+    (h : XStdTermStar R Γ Λ) : XSysOk Λ := by
   induction h with
   | refl => exact hok
   | tail _ hph ih => exact ih.sizePhase hph
@@ -2026,16 +1986,16 @@ of phases that drop the first component and some number `u` of refining phases. 
 is by excluded middle on two readings of the phase — whether the first component drops, which it
 can only do (`xNarr_le_of_phaseAt`), and whether the step refines a variable of its source — and
 nothing else is needed: `XTermRunP`'s three constructors cover the three cases. -/
-theorem exists_termRunP_of_stdTermStar [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Finite)
-    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ) :
-    ∃ n u : ℕ, XTermRunP R i n u Γ Λ := by
+theorem exists_termRunP_of_stdTermStar (hR : R.Finite)
+    {Γ Λ : XSystem S α} (hok : XSysOk Γ) (h : XStdTermStar R Γ Λ) :
+    ∃ n u : ℕ, XTermRunP R n u Γ Λ := by
   classical
   induction h with
   | refl => exact ⟨0, 0, .refl Γ⟩
   | @tail Δ Λ h hph ih =>
     obtain ⟨n, u, hrun⟩ := ih
     obtain ⟨Θ, Δ₀, hat⟩ := exists_phaseAt_of_sizePhase (hok.stdTermStar h) hph
-    rcases lt_or_eq_of_le (xNarr_le_of_phaseAt i hR hat) with hlt | heq
+    rcases lt_or_eq_of_le (xNarr_le_of_phaseAt hR hat) with hlt | heq
     · exact ⟨n + 1, u, hrun.narrowing hat hlt⟩
     · by_cases href : XRefines Δ Θ
       · exact ⟨n, u + 1, hrun.refining hat href⟩
@@ -2047,12 +2007,12 @@ dag is at most `|Σ₀|¹_st + (narr(Σ₀) + u)·|ℛ|_st`, with `u` the number
 value variable of its source. This is `prop:terminaison`'s second clause at the relation the
 procedure's derivations satisfy, rather than at §4.5's premise bundle; §4.6's size bound is exactly
 a polynomial bound on `u`. The count `u` is `lem:term_raffine`'s notion of a refining phase. -/
-theorem ncard_xStSys_le_of_stdTermStar [Subsingleton ι] [Finite ι] [Nonempty ι] (i : ι)
-    (hR : R.Finite) {Γ Λ : XSystem S α ι} (hok : XSysOk Γ) (h : XStdTermStar R i Γ Λ) :
-    ∃ u : ℕ, (xStSys Λ i).ncard
-      ≤ (xStSys Γ i).ncard + (xNarr R Γ i + u) * (xStRules R).ncard := by
-  obtain ⟨n, u, hrun⟩ := exists_termRunP_of_stdTermStar i hR hok h
-  exact ⟨u, ncard_xStSys_le_of_termRunP_narr i hR hrun⟩
+theorem ncard_xStSys_le_of_stdTermStar
+    (hR : R.Finite) {Γ Λ : XSystem S α} (hok : XSysOk Γ) (h : XStdTermStar R Γ Λ) :
+    ∃ u : ℕ, (xStSys Λ).ncard
+      ≤ (xStSys Γ).ncard + (xNarr R Γ + u) * (xStRules R).ncard := by
+  obtain ⟨n, u, hrun⟩ := exists_termRunP_of_stdTermStar hR hok h
+  exact ⟨u, ncard_xStSys_le_of_termRunP_narr hR hrun⟩
 
 end Refining
 

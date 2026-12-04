@@ -22,7 +22,7 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
   [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 
 /-- **The term a replacement replaces**: the thesis' `t₀`. -/
@@ -112,43 +112,41 @@ theorem synReplaces_replaceSyn (ρ : ElemRepl S α) :
 
 `XItem.Narrows` relates two items when the replacement has been applied to the item's **values** —
 its recipes, its bound variables and its records are untouched, which is what the constructors say
-item by item. So the function is `Val.isubst`-shaped, and the relation between a system and its
-image is `List.Forall₂`, which a `map` satisfies by induction.
+item by item. So the function applies `replaceSyn` field by field, and the relation between a
+system and its image is `List.Forall₂`, which a `map` satisfies by induction.
 -/
 
 /-- **The replacement on an item.** -/
-def narrowItem (ρ : ElemRepl S α) : XItem S α ι → XItem S α ι
+def narrowItem (ρ : ElemRepl S α) : XItem S α → XItem S α
   | .pub w => .pub w
-  | .ded X t => .ded X fun i => replaceSyn ρ (t i)
-  | .eq u v => .eq (fun i => replaceSyn ρ (u i)) fun i => replaceSyn ρ (v i)
-  | .neq u v => .neq (fun i => replaceSyn ρ (u i)) fun i => replaceSyn ρ (v i)
-  | .know M t => .know M fun i => replaceSyn ρ (t i)
+  | .ded X t => .ded X (replaceSyn ρ t)
+  | .eq u v => .eq (replaceSyn ρ u) (replaceSyn ρ v)
+  | .neq u v => .neq (replaceSyn ρ u) (replaceSyn ρ v)
+  | .know M t => .know M (replaceSyn ρ t)
   | .eqn Zs M N => .eqn Zs M N
   | .norm t => .norm t
   | .solFo x t => .solFo x t
   | .solSo X M => .solSo X M
 
-theorem narrows_narrowItem (ρ : ElemRepl S α) (it : XItem S α ι) :
-    XItem.Narrows ρ it (narrowItem (ι := ι) ρ it) := by
+theorem narrows_narrowItem (ρ : ElemRepl S α) (it : XItem S α) :
+    XItem.Narrows ρ it (narrowItem ρ it) := by
   cases it with
   | pub w => exact .pub w
-  | ded X t => exact .ded X fun i => synReplaces_replaceSyn ρ (t i)
-  | eq u v =>
-    exact .eq (fun i => synReplaces_replaceSyn ρ (u i)) fun i => synReplaces_replaceSyn ρ (v i)
-  | neq u v =>
-    exact .neq (fun i => synReplaces_replaceSyn ρ (u i)) fun i => synReplaces_replaceSyn ρ (v i)
-  | know M t => exact .know M fun i => synReplaces_replaceSyn ρ (t i)
+  | ded X t => exact .ded X (synReplaces_replaceSyn ρ t)
+  | eq u v => exact .eq (synReplaces_replaceSyn ρ u) (synReplaces_replaceSyn ρ v)
+  | neq u v => exact .neq (synReplaces_replaceSyn ρ u) (synReplaces_replaceSyn ρ v)
+  | know M t => exact .know M (synReplaces_replaceSyn ρ t)
   | eqn Zs M N => exact .eqn Zs M N
   | norm t => exact .norm t
   | solFo x t => exact .solFo x t
   | solSo X M => exact .solSo X M
 
 /-- **The replacement on a system.** -/
-def narrowSys (ρ : ElemRepl S α) (Γ : XSystem S α ι) : XSystem S α ι := Γ.map (narrowItem ρ)
+def narrowSys (ρ : ElemRepl S α) (Γ : XSystem S α) : XSystem S α := Γ.map (narrowItem ρ)
 
 /-- **And it is the relation the rule asks for.** -/
 theorem forall₂_narrowSys (ρ : ElemRepl S α) :
-    ∀ Γ : XSystem S α ι, List.Forall₂ (XItem.Narrows ρ) Γ (narrowSys ρ Γ)
+    ∀ Γ : XSystem S α, List.Forall₂ (XItem.Narrows ρ) Γ (narrowSys ρ Γ)
   | [] => List.Forall₂.nil
   | it :: rest => List.Forall₂.cons (narrows_narrowItem ρ it) (forall₂_narrowSys ρ rest)
 
@@ -161,27 +159,25 @@ nothing of the step's conclusion is left to guess but the unifier.
 -/
 
 /-- **So the item the step replaces into is the one the enumerator builds.** -/
-theorem eq_narrowItem_of_narrows {ρ : ElemRepl S α} {it jt : XItem S α ι}
+theorem eq_narrowItem_of_narrows {ρ : ElemRepl S α} {it jt : XItem S α}
     (h : XItem.Narrows ρ it jt) : jt = narrowItem ρ it := by
   cases h with
   | pub w => rfl
-  | ded X h =>
-    exact congrArg _ (funext fun i => eq_of_replaces (h i) (synReplaces_replaceSyn ρ _))
+  | ded X h => exact congrArg _ (eq_of_replaces h (synReplaces_replaceSyn ρ _))
   | eq hu hv =>
-    exact congrArg₂ _ (funext fun i => eq_of_replaces (hu i) (synReplaces_replaceSyn ρ _))
-      (funext fun i => eq_of_replaces (hv i) (synReplaces_replaceSyn ρ _))
+    exact congrArg₂ _ (eq_of_replaces hu (synReplaces_replaceSyn ρ _))
+      (eq_of_replaces hv (synReplaces_replaceSyn ρ _))
   | neq hu hv =>
-    exact congrArg₂ _ (funext fun i => eq_of_replaces (hu i) (synReplaces_replaceSyn ρ _))
-      (funext fun i => eq_of_replaces (hv i) (synReplaces_replaceSyn ρ _))
-  | know M h =>
-    exact congrArg _ (funext fun i => eq_of_replaces (h i) (synReplaces_replaceSyn ρ _))
+    exact congrArg₂ _ (eq_of_replaces hu (synReplaces_replaceSyn ρ _))
+      (eq_of_replaces hv (synReplaces_replaceSyn ρ _))
+  | know M h => exact congrArg _ (eq_of_replaces h (synReplaces_replaceSyn ρ _))
   | eqn Zs M N => rfl
   | norm t => rfl
   | solFo x t => rfl
   | solSo X M => rfl
 
 /-- **And the system too.** -/
-theorem eq_narrowSys_of_forall₂ {ρ : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α ι},
+theorem eq_narrowSys_of_forall₂ {ρ : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α},
     List.Forall₂ (XItem.Narrows ρ) Γ Γ' → Γ' = narrowSys ρ Γ
   | [], [], _ => rfl
   | it :: rest, jt :: rest', h => by
@@ -204,26 +200,24 @@ and they are what `freshRenList` and `xStFinset` are for.
 
 section Step
 
-variable [Inhabited ι] [Fintype ι]
-
 /-- Whether a normality condition already contains the redex, which `Narrowing` forbids. -/
-def normHits (ρ : ElemRepl S α) (i : ι) : XItem S α ι → Bool
-  | .norm t => decide ((⟨S.resSort ρ.head, redex ρ⟩ : STerm S α) ∈ Term.subtermsFinset (t i))
+def normHits (ρ : ElemRepl S α) : XItem S α → Bool
+  | .norm t => decide ((⟨S.resSort ρ.head, redex ρ⟩ : STerm S α) ∈ Term.subtermsFinset t)
   | _ => false
 
 /-- The six finite checks the system has to pass. -/
-def NarrowOk (Γ : XSystem S α ι) (ρ : ElemRepl S α) (l : Term S α (S.resSort ρ.head))
+def NarrowOk (Γ : XSystem S α) (ρ : ElemRepl S α) (l : Term S α (S.resSort ρ.head))
     (σ : Assoc S α) : Prop :=
-  (∀ it ∈ Γ, normHits ρ (default : ι) it = false) ∧
+  (∀ it ∈ Γ, normHits ρ it = false) ∧
   (∀ p ∈ (redex ρ).varFinset ∪ l.varFinset, p ∉ xSolvedFinset Γ) ∧
   (∀ p ∈ (redex ρ).varFinset, p ∈ xPhiVarsFinset Γ) ∧
   (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset Γ) ∧
   (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ xSolvedFinset Γ) ∧
   (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (narrowSys ρ Γ ++ xNorms ρ))
 
-instance decidableNarrowOk {Γ : XSystem S α ι} {ρ : ElemRepl S α}
+instance decidableNarrowOk {Γ : XSystem S α} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)} {σ : Assoc S α} : Decidable (NarrowOk Γ ρ l σ) :=
-  decidable_of_iff ((∀ it ∈ Γ, normHits ρ (default : ι) it = false) ∧
+  decidable_of_iff ((∀ it ∈ Γ, normHits ρ it = false) ∧
     (∀ p ∈ (redex ρ).varFinset ∪ l.varFinset, p ∉ xSolvedFinset Γ) ∧
     (∀ p ∈ (redex ρ).varFinset, p ∈ xPhiVarsFinset Γ) ∧
     (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset Γ) ∧
@@ -231,8 +225,8 @@ instance decidableNarrowOk {Γ : XSystem S α ι} {ρ : ElemRepl S α}
     (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (narrowSys ρ Γ ++ xNorms ρ))) Iff.rfl
 
 /-- **The step itself**, with the rule's left side and the redex at one sort. -/
-def narrowOne (Γ : XSystem S α ι) (ρ : ElemRepl S α)
-    (l : Term S α (S.resSort ρ.head)) : List (XSystem S α ι) :=
+def narrowOne (Γ : XSystem S α) (ρ : ElemRepl S α)
+    (l : Term S α (S.resSort ρ.head)) : List (XSystem S α) :=
   match unify [⟨S.resSort ρ.head, redex ρ, l⟩] [] with
   | .success σ =>
     if NarrowOk Γ ρ l σ then
@@ -241,7 +235,7 @@ def narrowOne (Γ : XSystem S α ι) (ρ : ElemRepl S α)
     else []
   | _ => []
 
-theorem narrowOne_success {Γ : XSystem S α ι} {ρ : ElemRepl S α}
+theorem narrowOne_success {Γ : XSystem S α} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)} {σ : Assoc S α}
     (h : unify [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .success σ) :
     narrowOne Γ ρ l =
@@ -251,7 +245,7 @@ theorem narrowOne_success {Γ : XSystem S α ι} {ρ : ElemRepl S α}
       else []) := by
   rw [narrowOne, h]
 
-theorem narrowOne_fail {Γ : XSystem S α ι} {ρ : ElemRepl S α}
+theorem narrowOne_fail {Γ : XSystem S α} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)}
     (h : unify [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .fail) : narrowOne Γ ρ l = [] := by
   rw [narrowOne, h]
@@ -261,14 +255,14 @@ the nose there, as `Constrain` and `Project` do: the unifier is determined by th
 records (`Mgu.eq_of_suppIn`, both hypotheses being premises of the rule), and the system it replaces
 into is determined by the replacement (`eq_of_replaces`). The six checks are the rule's own
 premises, read through layer 0's twins. -/
-theorem narrowOne_complete [Subsingleton ι] {Γ : XSystem S α ι} {ρ : ElemRepl S α}
+theorem narrowOne_complete {Γ : XSystem S α} {ρ : ElemRepl S α}
     {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {σa : Assoc S α}
     (hu : unify [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] = .success σa)
     (hmgu : Mgu μ [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)])
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
-    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
-      (⟨S.resSort ρ.head, redex ρ⟩ : STerm S α) ∉ (t i).subterms)
+    (hnorm : ∀ (υ : S.Srt) (t : Term S α υ), XItem.norm t ∈ Γ →
+      (⟨S.resSort ρ.head, redex ρ⟩ : STerm S α) ∉ t.subterms)
     (hvfo : ∀ p ∈ (redex ρ).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
     (ht₀vars : ∀ p ∈ (redex ρ).varFinset, p ∈ xPhiVars Γ)
     (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro Γ)
@@ -291,18 +285,18 @@ theorem narrowOne_complete [Subsingleton ι] {Γ : XSystem S α ι} {ρ : ElemRe
     cases it with
     | norm t =>
       rw [normHits, decide_eq_false_iff_not, Term.mem_subtermsFinset]
-      exact hnorm _ t hit default
+      exact hnorm _ t hit
     | _ => rfl
 
 /-- **Soundness of the step**, given what the dispatch knows about the rule. -/
-theorem narrowOne_sound [Kinds S] [Subsingleton ι] {R : Rules S α}
-    {Γ : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
-    {Δ : XSystem S α ι}
+theorem narrowOne_sound [Kinds S] {R : Rules S α}
+    {Γ : XSystem S α} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
+    {Δ : XSystem S α}
     (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
     (hl : ∀ y : α (S.resSort ρ.head), l ≠ Term.var y)
     (hrvars : ρ.target.varFinset ⊆ l.varFinset)
     (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
-    (hst : ⟨S.resSort ρ.head, redex ρ⟩ ∈ xSt Γ (default : ι))
+    (hst : (⟨S.resSort ρ.head, redex ρ⟩ : STerm S α) ∈ xSt Γ)
     (h : Δ ∈ narrowOne Γ ρ l) : XMainStep R Γ Δ := by
   cases hu : unify [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] with
   | fail => rw [narrowOne_fail hu] at h; exact absurd h (by simp)
@@ -317,7 +311,7 @@ theorem narrowOne_sound [Kinds S] [Subsingleton ι] {R : Rules S α}
       obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hu
       refine XMainStep.narrowing hR hl hrvars ?_ (forall₂_narrowSys ρ Γ) ?_
         (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) ?_ ?_ (unify_dom_nodup hu)
-        ?_ ?_ ?_ hlfresh ?_ ?_ hmgu ⟨default, hst⟩
+        ?_ ?_ ?_ hlfresh ?_ ?_ hmgu hst
       · exact hmgu.unifies _ (List.mem_cons_self ..)
       · intro p hp
         refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
@@ -326,12 +320,10 @@ theorem narrowOne_sound [Kinds S] [Subsingleton ι] {R : Rules S α}
         have := unify_dom_subset hu hp
         rw [eqnVars_cons, eqnVars_nil, Finset.union_empty] at this
         exact this
-      · intro υ t ht i hc
+      · intro υ t ht hc
         have hfalse := hnorm (XItem.norm t) ht
-        rw [normHits, decide_eq_false_iff_not] at hfalse
-        refine hfalse ?_
-        rw [Term.mem_subtermsFinset, val_apply_eq t default i]
-        exact hc
+        rw [normHits, decide_eq_false_iff_not, Term.mem_subtermsFinset] at hfalse
+        exact hfalse hc
       · exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr hc)
       · exact fun p hp q hq => ⟨unify_img_not_mem_dom hu hp hq,
           fun hc => himgsol p hp q hq (mem_xSolvedFinset.mpr hc)⟩
@@ -353,8 +345,8 @@ node's head's result sort, and the two casts it produces are the only transport 
 variable [Fresh S α]
 
 /-- **`Narrowing` at a rule and a node of the system.** -/
-def narrowAt (Γ : XSystem S α ι) (p : Rule S α) {υ : S.Srt} (t : Term S α υ) :
-    List (XSystem S α ι) := by
+def narrowAt (Γ : XSystem S α) (p : Rule S α) {υ : S.Srt} (t : Term S α υ) :
+    List (XSystem S α) := by
   cases t with
   | var _ => exact []
   | app f hf args =>
@@ -369,7 +361,7 @@ def narrowAt (Γ : XSystem S α ι) (p : Rule S α) {υ : S.Srt} (t : Term S α 
       else []
 
 /-- Its equation at a rule whose sort is the node's. -/
-theorem narrowAt_app (Γ : XSystem S α ι) {f : S.Op} {υ : S.Srt}
+theorem narrowAt_app (Γ : XSystem S α) {f : S.Op} {υ : S.Srt}
     (hf : S.resSort f = υ) (args : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
     (l₀ r₀ : Term S α (S.resSort f)) :
     narrowAt Γ ⟨S.resSort f, l₀, r₀⟩ (Term.app f hf args) =
@@ -378,15 +370,15 @@ theorem narrowAt_app (Γ : XSystem S α ι) {f : S.Op} {υ : S.Srt}
       else []) := by
   simp [narrowAt]
 
-theorem narrowAt_of_ne (Γ : XSystem S α ι) {p : Rule S α} {f : S.Op} {υ : S.Srt}
+theorem narrowAt_of_ne (Γ : XSystem S α) {p : Rule S α} {f : S.Op} {υ : S.Srt}
     (hf : S.resSort f = υ) (args : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
     (h : p.1 ≠ S.resSort f) : narrowAt Γ p (Term.app f hf args) = [] := by
   simp [narrowAt, h]
 
 /-- **Soundness at a rule and a node.** -/
-theorem narrowAt_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α}
-    {Γ : XSystem S α ι} {p : Rule S α} {υ : S.Srt} {t : Term S α υ} {Δ : XSystem S α ι}
-    (hp : p ∈ R₀) (hst : (⟨υ, t⟩ : STerm S α) ∈ xSt Γ (default : ι))
+theorem narrowAt_sound [Kinds S] {R₀ : RuleList S α}
+    {Γ : XSystem S α} {p : Rule S α} {υ : S.Srt} {t : Term S α υ} {Δ : XSystem S α}
+    (hp : p ∈ R₀) (hst : (⟨υ, t⟩ : STerm S α) ∈ xSt Γ)
     (h : Δ ∈ narrowAt Γ p t) : XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
   obtain ⟨υ₀, l₀, r₀⟩ := p
   cases t with
@@ -409,16 +401,16 @@ theorem narrowAt_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α}
       exact absurd h (by simp)
 
 /-- **The enumerator**: every rule of the list against every node of the system. -/
-def stepNarrow (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  R₀.flatMap fun p => (xStList Γ (default : ι)).flatMap fun q => narrowAt Γ p q.2
+def stepNarrow (R₀ : RuleList S α) (Γ : XSystem S α) : List (XSystem S α) :=
+  R₀.flatMap fun p => (xStList Γ).flatMap fun q => narrowAt Γ p q.2
 
 /-- **And the enumerator's list contains the step**, at the rule and the node the step names: the
 dispatch is the two finite checks on the rule and the position of the redex among the system's
 nodes, which the rule's own premises give. -/
-theorem mem_narrowAt_of_mem_narrowOne {Γ : XSystem S α ι} {f : S.Op} {υ : S.Srt}
+theorem mem_narrowAt_of_mem_narrowOne {Γ : XSystem S α} {f : S.Op} {υ : S.Srt}
     (hf : S.resSort f = υ) {args : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {l₀ r₀ : Term S α (S.resSort f)} (happ : isApp l₀ = true)
-    (hrv : r₀.varFinset ⊆ l₀.varFinset) {Δ : XSystem S α ι}
+    (hrv : r₀.varFinset ⊆ l₀.varFinset) {Δ : XSystem S α}
     (h : Δ ∈ narrowOne Γ ⟨f, args, r₀.subst (ruleRen Γ l₀)⟩ (l₀.subst (ruleRen Γ l₀))) :
     Δ ∈ narrowAt Γ ⟨S.resSort f, l₀, r₀⟩ (Term.app f hf args) := by
   rw [narrowAt_app]
@@ -426,14 +418,14 @@ theorem mem_narrowAt_of_mem_narrowOne {Γ : XSystem S α ι} {f : S.Op} {υ : S.
   · exact h
   · next hc => exact absurd ⟨happ, hrv⟩ hc
 
-theorem mem_stepNarrow_of_mem_narrowAt {R₀ : RuleList S α} {Γ : XSystem S α ι}
-    {p : Rule S α} {q : STerm S α} (hp : p ∈ R₀) (hq : q ∈ xStList Γ (default : ι))
-    {Δ : XSystem S α ι} (h : Δ ∈ narrowAt Γ p q.2) : Δ ∈ stepNarrow R₀ Γ :=
+theorem mem_stepNarrow_of_mem_narrowAt {R₀ : RuleList S α} {Γ : XSystem S α}
+    {p : Rule S α} {q : STerm S α} (hp : p ∈ R₀) (hq : q ∈ xStList Γ)
+    {Δ : XSystem S α} (h : Δ ∈ narrowAt Γ p q.2) : Δ ∈ stepNarrow R₀ Γ :=
   List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨q, hq, h⟩⟩
 
 /-- **Soundness.** -/
-theorem stepNarrow_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α}
-    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow R₀ Γ) :
+theorem stepNarrow_sound [Kinds S] {R₀ : RuleList S α}
+    {Γ Δ : XSystem S α} (h : Δ ∈ stepNarrow R₀ Γ) :
     XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
   rw [stepNarrow, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h

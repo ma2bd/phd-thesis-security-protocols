@@ -38,7 +38,7 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## The domain of the assignment -/
 
@@ -46,42 +46,42 @@ section SoDom
 
 /-- **The second-order variables a system has introduced**: those its constraints bind and those
 `σ` has resolved — the thesis' `dom(λ)`, read off the encoding. -/
-def xSoDom (Γ : XSystem S α ι) : Set (Sigma α) := xDed Γ ∪ xSolvedSo Γ
+def xSoDom (Γ : XSystem S α) : Set (Sigma α) := xDed Γ ∪ xSolvedSo Γ
 
-theorem xSoDom_subset_xRcDom [DecidableEq (Sigma α)] (Γ : XSystem S α ι) :
+theorem xSoDom_subset_xRcDom [DecidableEq (Sigma α)] (Γ : XSystem S α) :
     xSoDom Γ ⊆ XRcDom Γ := fun _ hp =>
   hp.elim (fun h => Or.inl (Or.inl (Or.inr h))) fun h => Or.inl (Or.inr h)
 
-theorem xSoDom_mono {Γ Δ : XSystem S α ι} (h : Γ ⊆ Δ) : xSoDom Γ ⊆ xSoDom Δ := by
+theorem xSoDom_mono {Γ Δ : XSystem S α} (h : Γ ⊆ Δ) : xSoDom Γ ⊆ xSoDom Δ := by
   rintro p (hp | hp)
   · obtain ⟨it, hit, he⟩ := List.mem_map.mp hp
     exact Or.inl (List.mem_map.mpr ⟨it, h hit, he⟩)
   · exact Or.inr (xSolvedSo_mono h hp)
 
-@[simp] theorem mem_xDed_cons {it : XItem S α ι} {Δ : XSystem S α ι} {p : Sigma α} :
+@[simp] theorem mem_xDed_cons {it : XItem S α} {Δ : XSystem S α} {p : Sigma α} :
     p ∈ xDed (it :: Δ) ↔ XItem.dedVar it = some p ∨ p ∈ xDed Δ := by
   simp only [xDed, Set.mem_ofPred_eq, List.map_cons, List.mem_cons, eq_comm]
 
-@[simp] theorem XItem.solvedSo_substFo (μ : Subst S α α) (it : XItem S α ι) :
+@[simp] theorem XItem.solvedSo_substFo (μ : Subst S α α) (it : XItem S α) :
     (XItem.substFo μ it).solvedSo = it.solvedSo := by cases it <;> rfl
 
-@[simp] theorem xSolvedSo_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+@[simp] theorem xSolvedSo_xSubstFo (μ : Subst S α α) (Γ : XSystem S α) :
     xSolvedSo (xSubstFo μ Γ) = xSolvedSo Γ := by
   ext p
   simp only [xSolvedSo, Set.mem_ofPred_eq, xSubstFo, List.map_map, Function.comp_def,
     XItem.solvedSo_substFo]
 
-theorem XItem.solvedSo_narrows {ρ : ElemRepl S α} {it jt : XItem S α ι}
+theorem XItem.solvedSo_narrows {ρ : ElemRepl S α} {it jt : XItem S α}
     (h : XItem.Narrows ρ it jt) : jt.solvedSo = it.solvedSo := by cases h <;> rfl
 
-theorem xSolvedSo_forall₂ {ρ : ElemRepl S α} {B A : XSystem S α ι}
+theorem xSolvedSo_forall₂ {ρ : ElemRepl S α} {B A : XSystem S α}
     (h : List.Forall₂ (XItem.Narrows ρ) B A) : xSolvedSo A = xSolvedSo B := by
   ext p
   rw [xSolvedSo, xSolvedSo, Set.mem_ofPred_eq, Set.mem_ofPred_eq,
     map_forall₂_eq (fun _ _ => XItem.solvedSo_narrows) h]
 
 /-- The recipes an item mentions are read by the assignment. -/
-theorem recipeVars_subset_xRcDom [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {it : XItem S α ι}
+theorem recipeVars_subset_xRcDom [DecidableEq (Sigma α)] {Γ : XSystem S α} {it : XItem S α}
     (hit : it ∈ Γ) :
     XItem.recipeVars it ⊆ XRcDom Γ := fun _ hp => Or.inr ⟨it, hit, hp⟩
 
@@ -94,8 +94,8 @@ section LinkStep
 /-- **The link survives a step**: the equations still identify what they identified, the new
 assignment is identified with the old one on the second-order variables the system has introduced,
 and those are still introduced. -/
-structure XLinkStep (rc : Subst S α α) (Γ : XSystem S α ι) (rc' : Subst S α α)
-    (Δ : XSystem S α ι) : Prop where
+structure XLinkStep (rc : Subst S α α) (Γ : XSystem S α) (rc' : Subst S α α)
+    (Δ : XSystem S α) : Prop where
   /-- Whatever the equations identified they still identify. -/
   eqv : ∀ {τ : S.Srt} {M N : Term S α τ}, XEqv (xSubstSo rc Γ) M N → XEqv (xSubstSo rc' Δ) M N
   /-- On the second-order variables the system has introduced the new assignment is identified
@@ -104,10 +104,10 @@ structure XLinkStep (rc : Subst S α α) (Γ : XSystem S α ι) (rc' : Subst S �
   /-- And the step keeps every one of them. -/
   dom : xSoDom Γ ⊆ xSoDom Δ
 
-theorem XLinkStep.refl (rc : Subst S α α) (Γ : XSystem S α ι) : XLinkStep rc Γ rc Γ :=
+theorem XLinkStep.refl (rc : Subst S α α) (Γ : XSystem S α) : XLinkStep rc Γ rc Γ :=
   ⟨fun h => h, fun _ _ => .refl _, fun _ hp => hp⟩
 
-theorem XLinkStep.trans {rc rc' rc'' : Subst S α α} {Γ Δ Λ : XSystem S α ι}
+theorem XLinkStep.trans {rc rc' rc'' : Subst S α α} {Γ Δ Λ : XSystem S α}
     (h₁ : XLinkStep rc Γ rc' Δ) (h₂ : XLinkStep rc' Δ rc'' Λ) : XLinkStep rc Γ rc'' Λ :=
   ⟨fun h => h₂.eqv (h₁.eqv h),
     fun p hp => (h₂.eqv (h₁.rc p hp)).trans (h₂.rc p (h₁.dom hp)),
@@ -117,25 +117,25 @@ theorem XLinkStep.trans {rc rc' rc'' : Subst S α α} {Γ Δ Λ : XSystem S α �
 system has introduced: `θ` was identified with the old recipe, which is identified with the new one.
 -/
 theorem XLinkStep.linked [Kinds S] {Y : Set (Sigma α)}
-    {θ rc rc' : Subst S α α} {Γ Δ : XSystem S α ι} (h : XLinkStep rc Γ rc' Δ)
+    {θ rc rc' : Subst S α α} {Γ Δ : XSystem S α} (h : XLinkStep rc Γ rc' Δ)
     (hY : Y ⊆ xSoDom Γ) (hl : XLinked Y θ rc Γ) : XLinked Y θ rc' Δ :=
   fun p hp => (h.eqv (hl p hp)).trans (h.rc p (hY hp))
 
 /-- An assignment is linked to itself, by reflexivity. -/
-theorem xLinked_self [Kinds S] (Y : Set (Sigma α)) (rc : Subst S α α) (Γ : XSystem S α ι) :
+theorem xLinked_self [Kinds S] (Y : Set (Sigma α)) (rc : Subst S α α) (Γ : XSystem S α) :
     XLinked Y rc rc Γ := fun _ _ => .refl _
 
 /-- **The solution a run keeps** (`def:solutions_sce`): a `θ` linked to the assignment at the start
 is a solution of the system the run reaches, with the assignment the run arrives at. -/
 theorem XLinkStep.xSol [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {Y : Set (Sigma α)}
     {θ rc rc' : Subst S α α}
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ Δ : XSystem S α ι} (h : XLinkStep rc Γ rc' Δ)
+    {lv : Subst S α α} {Γ Δ : XSystem S α} (h : XLinkStep rc Γ rc' Δ)
     (hY : Y ⊆ xSoDom Γ) (hl : XLinked Y θ rc Γ) (hrc : RcOk rc' Δ)
     (hsat : XSatBy E R false rc' lv Δ) : XSol E R false Y θ Δ :=
   ⟨rc', lv, hrc, hsat, h.linked hY hl⟩
 
 /-- **The link survives a permutation of the new system**: it reads membership only. -/
-theorem XLinkStep.perm {rc rc' : Subst S α α} {Γ Δ Δ' : XSystem S α ι} (h : XLinkStep rc Γ rc' Δ)
+theorem XLinkStep.perm {rc rc' : Subst S α α} {Γ Δ Δ' : XSystem S α} (h : XLinkStep rc Γ rc' Δ)
     (hp : Δ.Perm Δ') : XLinkStep rc Γ rc' Δ' :=
   ⟨fun he => XEqv.mono (fun _ hit => (hp.map _).mem_iff.mp hit) (h.eqv he),
     fun p hpd => XEqv.mono (fun _ hit => (hp.map _).mem_iff.mp hit) (h.rc p hpd),
@@ -148,18 +148,18 @@ end LinkStep
 
 section Eqns
 
-variable {rc : Subst S α α} {Γ : XSystem S α ι}
+variable {rc : Subst S α α} {Γ : XSystem S α}
 
 /-- An item that is an equation is an `eqn`. -/
-theorem XItem.IsEqn.exists {it : XItem S α ι} (h : XItem.IsEqn it) :
+theorem XItem.IsEqn.exists {it : XItem S α} (h : XItem.IsEqn it) :
     ∃ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ), it = XItem.eqn Zs A B := by
   cases it <;> simp [XItem.IsEqn] at h
   exact ⟨_, _, _, _, rfl⟩
 
 /-- An equation of the substituted system is an equation of the system, substituted. -/
 theorem exists_of_eqn_mem_xSubstSo {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ}
-    (h : (XItem.eqn Zs M N : XItem S α ι) ∈ xSubstSo rc Γ) :
-    ∃ A B : Term S α τ, (XItem.eqn Zs A B : XItem S α ι) ∈ Γ ∧
+    (h : (XItem.eqn Zs M N : XItem S α) ∈ xSubstSo rc Γ) :
+    ∃ A B : Term S α τ, (XItem.eqn Zs A B : XItem S α) ∈ Γ ∧
       A.subst rc = M ∧ B.subst rc = N := by
   obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
   cases it with
@@ -173,7 +173,7 @@ theorem exists_of_eqn_mem_xSubstSo {Zs : List (Sigma α)} {τ : S.Srt} {M N : Te
 
 /-- An item of a system other than the one at a cut is in the system with another item at the
 cut. -/
-theorem mem_replace_of_mem_of_ne {Γ₁ Γ₂ : XSystem S α ι} {it jt kt : XItem S α ι}
+theorem mem_replace_of_mem_of_ne {Γ₁ Γ₂ : XSystem S α} {it jt kt : XItem S α}
     (h : it ∈ Γ₁ ++ jt :: Γ₂) (hne : it ≠ jt) : it ∈ Γ₁ ++ kt :: Γ₂ := by
   rcases List.mem_append.mp h with h | h
   · exact List.mem_append_left _ h
@@ -182,7 +182,7 @@ theorem mem_replace_of_mem_of_ne {Γ₁ Γ₂ : XSystem S α ι} {it jt kt : XIt
     · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
 
 /-- And in the system without it. -/
-theorem mem_remove_of_mem_of_ne {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι}
+theorem mem_remove_of_mem_of_ne {Γ₁ Γ₂ : XSystem S α} {it jt : XItem S α}
     (h : it ∈ Γ₁ ++ jt :: Γ₂) (hne : it ≠ jt) : it ∈ Γ₁ ++ Γ₂ := by
   rcases List.mem_append.mp h with h | h
   · exact List.mem_append_left _ h
@@ -202,9 +202,9 @@ theorem compSo_oneSubst_eq [DecidableEq (Sigma α)] {τ : S.Srt} {X : α τ} {M 
 
 /-- The equations of a system are those of its narrowing. -/
 theorem eqn_mem_of_forall₂_narrows {ρ : ElemRepl S α} :
-    ∀ {Γ Γ' : XSystem S α ι}, List.Forall₂ (XItem.Narrows ρ) Γ Γ' →
+    ∀ {Γ Γ' : XSystem S α}, List.Forall₂ (XItem.Narrows ρ) Γ Γ' →
       ∀ {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ},
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ'
+        (XItem.eqn Zs A B : XItem S α) ∈ Γ → (XItem.eqn Zs A B : XItem S α) ∈ Γ'
   | _, _, .nil, _, _, _, _, h => absurd h List.not_mem_nil
   | _, _, .cons hhd htl, _, _, _, _, h => by
     rcases List.mem_cons.mp h with rfl | h
@@ -218,14 +218,14 @@ end Eqns
 
 section Constructors
 
-variable [DecidableEq (Sigma α)] {rc rc' : Subst S α α} {Γ Δ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {rc rc' : Subst S α α} {Γ Δ : XSystem S α}
 
 /-- **The assignment moves only where the system does not read it**, and each equation of the
 system, substituted by the new assignment, is an equation of the new system substituted by it. -/
 theorem xLinkStep_of_agree (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2)
     (heqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ →
-        (XItem.eqn Zs (A.subst rc') (B.subst rc') : XItem S α ι) ∈ xSubstSo rc' Δ)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ →
+        (XItem.eqn Zs (A.subst rc') (B.subst rc') : XItem S α) ∈ xSubstSo rc' Δ)
     (hdom : xSoDom Γ ⊆ xSoDom Δ) : XLinkStep rc Γ rc' Δ := by
   refine ⟨fun h => XEqv.mono_eqn (fun it hit hEqn => ?_) h,
     fun p hp => by rw [hagree p (xSoDom_subset_xRcDom Γ hp)]; exact .refl _, hdom⟩
@@ -233,10 +233,10 @@ theorem xLinkStep_of_agree (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p
   have hEqn' : XItem.IsEqn jt := by cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
   obtain ⟨Zs, υ, A, B, rfl⟩ := hEqn'.exists
   have hsub : ∀ C : Term S α υ,
-      ↑C.varFinset ⊆ XItem.recipeVars (XItem.eqn Zs A B : XItem S α ι) →
+      ↑C.varFinset ⊆ XItem.recipeVars (XItem.eqn Zs A B : XItem S α) →
       C.subst rc = C.subst rc' := fun C hC => subst_congr_of_vars fun υ y hy =>
     (hagree ⟨υ, y⟩ (recipeVars_subset_xRcDom hjt (hC (Finset.mem_coe.mpr hy)))).symm
-  have heq : XItem.substSo rc (XItem.eqn Zs A B : XItem S α ι)
+  have heq : XItem.substSo rc (XItem.eqn Zs A B : XItem S α)
       = XItem.eqn Zs (A.subst rc') (B.subst rc') := by
     rw [XItem.substSo, hsub A Set.subset_union_left, hsub B Set.subset_union_right]
   rw [heq]
@@ -249,12 +249,12 @@ are instantiated the same way on both sides, and the free variables, which the i
 alone, carry recipes the equations identify. -/
 theorem xLinkStep_of_eqv
     (heqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ →
-        (XItem.eqn Zs (A.subst rc') (B.subst rc') : XItem S α ι) ∈ xSubstSo rc' Δ)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ →
+        (XItem.eqn Zs (A.subst rc') (B.subst rc') : XItem S α) ∈ xSubstSo rc' Δ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → SoAvoids rc Zs)
     (havoid' : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc' Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → SoAvoids rc' Zs)
     (heqv : ∀ p ∈ XRcDom Γ, XEqv (xSubstSo rc' Δ) (rc p.1 p.2) (rc' p.1 p.2))
     (hdom : xSoDom Γ ⊆ xSoDom Δ) : XLinkStep rc Γ rc' Δ := by
   refine ⟨fun h => ?_, fun p hp => heqv p (xSoDom_subset_xRcDom Γ hp), hdom⟩
@@ -264,7 +264,7 @@ theorem xLinkStep_of_eqv
     obtain ⟨A, B, hAB, rfl, rfl⟩ := exists_of_eqn_mem_xSubstSo hit
     -- a side of the old instance is identified with the same side of the new one
     have hside : ∀ C : Term S α τ,
-        ↑C.varFinset ⊆ XItem.recipeVars (XItem.eqn Zs A B : XItem S α ι) →
+        ↑C.varFinset ⊆ XItem.recipeVars (XItem.eqn Zs A B : XItem S α) →
         XEqv (xSubstSo rc' Δ) ((C.subst rc).subst σ) ((C.subst rc').subst σ) := by
       intro C hC
       rw [Term.subst_subst, Term.subst_subst]
@@ -287,11 +287,11 @@ theorem xLinkStep_of_eqv
 /-- **Equations read the same under two assignments agreeing on their variables**, so whatever a
 family of them identifies under one it identifies under the other, in any system carrying the
 family. -/
-theorem xEqv_mono_of_agree {rc₁ rc₂ : Subst S α α} {Ψ Δ : XSystem S α ι}
+theorem xEqv_mono_of_agree {rc₁ rc₂ : Subst S α α} {Ψ Δ : XSystem S α}
     (hsub : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Δ)
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ → (XItem.eqn Zs A B : XItem S α) ∈ Δ)
     (hagree : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → ∀ p ∈ A.varFinset ∪ B.varFinset,
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ → ∀ p ∈ A.varFinset ∪ B.varFinset,
         rc₂ p.1 p.2 = rc₁ p.1 p.2)
     {τ : S.Srt} {M N : Term S α τ} (h : XEqv (xSubstSo rc₁ Ψ) M N) : XEqv (xSubstSo rc₂ Δ) M N := by
   refine XEqv.mono_eqn (fun it hit hEqn => ?_) h
@@ -309,10 +309,10 @@ end Constructors
 
 section Same
 
-variable {rc : Subst S α α} {Γ Δ : XSystem S α ι}
+variable {rc : Subst S α α} {Γ Δ : XSystem S α}
 
 /-- **Instances of a context are identified when its fillers are**, hole by hole. -/
-theorem XEqv.subst_congr_holes {β : S.Srt → Type} {Γ : XSystem S α ι} {σ σ' : Subst S β α} :
+theorem XEqv.subst_congr_holes {β : S.Srt → Type} {Γ : XSystem S α} {σ σ' : Subst S β α} :
     ∀ {τ : S.Srt} (t : Term S β τ),
       (∀ q : Sigma β, HoleIn q t → XEqv Γ (σ q.1 q.2) (σ' q.1 q.2)) →
       XEqv Γ (t.subst σ) (t.subst σ')
@@ -324,7 +324,7 @@ theorem XEqv.subst_congr_holes {β : S.Srt → Type} {Γ : XSystem S α ι} {σ 
 /-- **The assignment does not move** and the equations are kept as items. -/
 theorem xLinkStep_same
     (heqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → (XItem.eqn Zs A B : XItem S α ι) ∈ Δ)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ → (XItem.eqn Zs A B : XItem S α) ∈ Δ)
     (hdom : xSoDom Γ ⊆ xSoDom Δ) : XLinkStep rc Γ rc Δ := by
   classical
   exact xLinkStep_of_agree (fun _ _ => rfl)
@@ -339,8 +339,8 @@ section Rules
 variable [DecidableEq (Sigma α)] {rc rc' : Subst S α α}
 
 /-- **`Project`**: the assignment does not move, and it absorbs the record. -/
-theorem xLinkStep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
-    {t : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)} (hXrec : rc τ X = M.subst rc) :
+theorem xLinkStep_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {t : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} (hXrec : rc τ X = M.subst rc) :
     XLinkStep rc (Γ₁ ++ XItem.ded X t :: Γ₂) rc
       (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
         ++ xRecordsFo xs μ) := by
@@ -349,7 +349,7 @@ theorem xLinkStep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
   · refine List.mem_map.mpr ⟨XItem.substFo μ (XItem.substSo (oneSubst X M) (XItem.eqn Zs A B)),
       List.mem_append_left _ (List.mem_map.mpr ⟨XItem.substSo (oneSubst X M) (XItem.eqn Zs A B),
         List.mem_map.mpr ⟨XItem.eqn Zs A B, mem_replace_of_mem_of_ne h nofun, rfl⟩, rfl⟩), ?_⟩
-    have hfo : XItem.substFo μ (XItem.substSo (oneSubst X M) (XItem.eqn Zs A B : XItem S α ι))
+    have hfo : XItem.substFo μ (XItem.substSo (oneSubst X M) (XItem.eqn Zs A B : XItem S α))
         = XItem.substSo (oneSubst X M) (XItem.eqn Zs A B) := rfl
     rw [hfo, XItem.substSo_substSo, hcomp]
     rfl
@@ -360,20 +360,20 @@ theorem xLinkStep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
     tauto
 
 /-- **`Imitate`**: the assignment moves only on the fresh variables, and it absorbs the record. -/
-theorem xLinkStep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem xLinkStep_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     (hf : S.resSort f = τ) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hagree : ∀ p ∈ XRcDom (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hagree : ∀ p ∈ XRcDom (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂),
       rc' p.1 p.2 = rc p.1 p.2)
     (hX : rc' τ X = Term.app f hf fun i => rc' _ (Xs i)) :
-    XLinkStep rc (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc'
+    XLinkStep rc (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) rc'
       (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
   have hcomp : compSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) rc' = rc' :=
     compSo_oneSubst_eq (by rw [hX, Term.subst_app]; rfl)
   refine xLinkStep_of_agree hagree (fun Zs υ A B h => ?_) ?_
-  · have hmem : (XItem.eqn Zs A B : XItem S α ι)
+  · have hmem : (XItem.eqn Zs A B : XItem S α)
         ∈ Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i))
           ++ XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂ := by
       rcases List.mem_append.mp h with h | h
@@ -392,25 +392,25 @@ theorem xLinkStep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
 
 /-- **`Coalesce`**: the assignment moves, each recipe identified with the one it replaces by
 equations the system already has (`exists_xSatBy_eqns_coalesce`), and it absorbs the record. -/
-theorem xLinkStep_coalesce {Γ₁ Γ₂ Γ₃ Ψ₀ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ} (heq : rc' τ X₂ = rc' τ X₁)
+theorem xLinkStep_coalesce {Γ₁ Γ₂ Γ₃ Ψ₀ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Term S α τ} (heq : rc' τ X₂ = rc' τ X₁)
     (hΨ₀ : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₀ →
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (XItem.eqn Zs A B : XItem S α) ∈ Ψ₀ →
+        (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
     (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
         SoAvoids rc Zs)
     (havoid' : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
         SoAvoids rc' Zs) :
     XLinkStep rc (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) rc'
       (xSubstSo (oneSubst X₂ (Term.var X₁))
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
   have hcomp : compSo (oneSubst X₂ (Term.var X₁)) rc' = rc' := compSo_oneSubst_eq heq
   have hmem : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
-      (XItem.eqn Zs A B : XItem S α ι)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
+      (XItem.eqn Zs A B : XItem S α)
         ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃) := by
     intro Zs υ A B h
     rcases List.mem_append.mp h with h | h
@@ -419,8 +419,8 @@ theorem xLinkStep_coalesce {Γ₁ Γ₂ Γ₃ Ψ₀ : XSystem S α ι} {τ : S.S
       · cases h
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ (mem_replace_of_mem_of_ne h nofun))
   have heqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
-      (XItem.eqn Zs (A.subst rc') (B.subst rc') : XItem S α ι)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
+      (XItem.eqn Zs (A.subst rc') (B.subst rc') : XItem S α)
         ∈ xSubstSo rc' (xSubstSo (oneSubst X₂ (Term.var X₁))
           (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
     intro Zs υ A B h
@@ -441,14 +441,14 @@ theorem xLinkStep_coalesce {Γ₁ Γ₂ Γ₃ Ψ₀ : XSystem S α ι} {τ : S.S
 
 /-- **`Discard`**: the assignment moves, each recipe identified with the one it replaces by the
 equation the step records (`exists_xSatBy_discard`). -/
-theorem xLinkStep_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : Term S α τ₀}
-    {t₀ : Val S α ι τ₀}
-    (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' ([XItem.eqn [] N M₀] : XSystem S α ι))
+theorem xLinkStep_discard {Γ₁ Γ₂ : XSystem S α} {τ₀ : S.Srt} {M₀ N : Term S α τ₀}
+    {t₀ : Term S α τ₀}
+    (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' ([XItem.eqn [] N M₀] : XSystem S α))
       (rc' p.1 p.2) (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ → SoAvoids rc Zs)
     (havoid' : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ → SoAvoids rc' Zs) :
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ → SoAvoids rc' Zs) :
     XLinkStep rc (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) := by
   refine xLinkStep_of_eqv (fun Zs υ A B h =>
     List.mem_map.mpr ⟨_, mem_replace_of_mem_of_ne h nofun, rfl⟩) havoid havoid'
@@ -462,8 +462,8 @@ theorem xLinkStep_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ 
     tauto
 
 /-- **`Relate`**: the assignment moves only on the fresh variable the step introduces. -/
-theorem xLinkStep_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
-    {t₀ : Val S α ι τ} (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
+theorem xLinkStep_relate {Γ : XSystem S α} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Term S α τ} (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
     (hagree : ∀ p : Sigma α, p ≠ (⟨τ, X₀⟩ : Sigma α) → rc' p.1 p.2 = rc p.1 p.2) :
     XLinkStep rc Γ rc' (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) :=
   xLinkStep_of_agree (fun p hp => hagree p fun hc => hX₀ (hc ▸ mem_xVars_of_mem_xRcDom hp))
@@ -473,14 +473,14 @@ theorem xLinkStep_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M�
 /-- **The `Context` rules**: the assignment moves, each recipe identified with the one it replaces
 by the equation the block records (`exists_rc_replace_hole`'s equivalence), the equations of the
 system being kept around the block. -/
-theorem xLinkStep_context {Γ₁ Γ₂ B : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+theorem xLinkStep_context {Γ₁ Γ₂ B : XSystem S α} {μ : Subst S α α} {xs : List (Sigma α)}
     (heqv : ∀ p ∈ XRcDom (Γ₁ ++ Γ₂),
       XEqv (xSubstSo rc' (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ))
         (rc p.1 p.2) (rc' p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ Γ₂ → SoAvoids rc Zs)
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ Γ₂ → SoAvoids rc Zs)
     (havoid' : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ Γ₂ → SoAvoids rc' Zs) :
+      (XItem.eqn Zs A B : XItem S α) ∈ Γ₁ ++ Γ₂ → SoAvoids rc' Zs) :
     XLinkStep rc (Γ₁ ++ Γ₂) rc' (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) := by
   refine xLinkStep_of_eqv (fun Zs υ A B h =>
     List.mem_map.mpr ⟨XItem.substFo μ (XItem.eqn Zs A B), List.mem_append_left _
@@ -500,7 +500,7 @@ section RulesPlain
 variable {rc : Subst S α α}
 
 /-- **`Constrain`**: the assignment does not move and the equations are untouched. -/
-theorem xLinkStep_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+theorem xLinkStep_constrain {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {u v : Term S α τ}
     {μ : Subst S α α} {xs : List (Sigma α)} :
     XLinkStep rc (Γ₁ ++ XItem.eq u v :: Γ₂) rc
       (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
@@ -513,7 +513,7 @@ theorem xLinkStep_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : 
   tauto
 
 /-- **`Narrowing`**: the assignment does not move and the equations are untouched. -/
-theorem xLinkStep_narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {μ : Subst S α α}
+theorem xLinkStep_narrowing {Γ Γ' : XSystem S α} {ρ : ElemRepl S α} {μ : Subst S α α}
     {xs : List (Sigma α)} (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') :
     XLinkStep rc Γ rc (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
   refine xLinkStep_same (fun Zs υ A B h => List.mem_append_left _
@@ -525,7 +525,7 @@ theorem xLinkStep_narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {μ 
 
 /-- **A `Narrowing` step**, read off its premises. -/
 theorem XNarrowStep.linkStep [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
-    {Γ Δ : XSystem S α ι} (h : XNarrowStep R Γ Δ) : XLinkStep rc Γ rc Δ := by
+    {Γ Δ : XSystem S α} (h : XNarrowStep R Γ Δ) : XLinkStep rc Γ rc Δ := by
   cases h with
   | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
       hμvars hmgu ht₀st =>
@@ -543,14 +543,14 @@ a derivation's coverings (`Compute/Complete.lean`). -/
 section SoDomMono
 
 /-- A record resolves a variable the item binds. -/
-theorem XItem.bound_of_solvedSo {it : XItem S α ι} {p : Sigma α} (h : it.solvedSo = some p) :
+theorem XItem.bound_of_solvedSo {it : XItem S α} {p : Sigma α} (h : it.solvedSo = some p) :
     it.bound = some p := by
   cases it <;> simp_all [XItem.solvedSo, XItem.bound]
 
 variable [DecidableEq (Sigma α)]
 
 /-- **The domain is made of the system's variables.** -/
-theorem xSoDom_subset_xVars (Γ : XSystem S α ι) : xSoDom Γ ⊆ xVars Γ := by
+theorem xSoDom_subset_xVars (Γ : XSystem S α) : xSoDom Γ ⊆ xVars Γ := by
   rintro p (hp | hp)
   · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp))
   · obtain ⟨it, hit, he⟩ := List.mem_map.mp hp
@@ -560,7 +560,7 @@ theorem xSoDom_subset_xVars (Γ : XSystem S α ι) : xSoDom Γ ⊆ xVars Γ := b
 variable [Kinds S]
 
 /-- **A pre-resolution step keeps it.** -/
-theorem xSoDom_mono_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) :
+theorem xSoDom_mono_of_xStep {Γ Δ : XSystem S α} (h : XStep Γ (some Δ)) :
     xSoDom Γ ⊆ xSoDom Δ := by
   intro p hp
   cases h with
@@ -581,14 +581,14 @@ theorem xSoDom_mono_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) 
     tauto
 
 /-- **So does a run of them.** -/
-theorem xSoDom_mono_of_xPreStar {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
+theorem xSoDom_mono_of_xPreStar {Γ Δ : XSystem S α} (h : XPreStar Γ Δ) :
     xSoDom Γ ⊆ xSoDom Δ := by
   induction h with
   | refl => exact fun _ hp => hp
   | tail _ hstep ih => exact ih.trans (xSoDom_mono_of_xStep hstep)
 
 /-- **A `Discard` step keeps it**, the rule it removes binding nothing. -/
-theorem xSoDom_mono_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+theorem xSoDom_mono_of_xDiscardStep {Γ Δ : XSystem S α} (h : XDiscardStep Γ Δ) :
     xSoDom Γ ⊆ xSoDom Δ := by
   intro p hp
   cases h with
@@ -598,14 +598,14 @@ theorem xSoDom_mono_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep 
     tauto
 
 /-- **And a run of them.** -/
-theorem xSoDom_mono_of_xDiscardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+theorem xSoDom_mono_of_xDiscardStar {Γ Δ : XSystem S α} (h : XDiscardStar Γ Δ) :
     xSoDom Γ ⊆ xSoDom Δ := by
   induction h with
   | refl => exact fun _ hp => hp
   | tail _ hstep ih => exact ih.trans (xSoDom_mono_of_xDiscardStep hstep)
 
 /-- **A main step keeps it.** -/
-theorem xSoDom_mono_of_xMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XMainStep R Γ Δ) :
+theorem xSoDom_mono_of_xMainStep {R : Rules S α} {Γ Δ : XSystem S α} (h : XMainStep R Γ Δ) :
     xSoDom Γ ⊆ xSoDom Δ := by
   intro p hp
   cases h with
@@ -646,9 +646,9 @@ the two substitute to the same item (`XItem.substSo_substSo` with `compSo_oneSub
 section Absorbs
 
 theorem solSo_mem_of_forall₂_narrows {ρ : ElemRepl S α} :
-    ∀ {Γ Γ' : XSystem S α ι}, List.Forall₂ (XItem.Narrows ρ) Γ Γ' →
+    ∀ {Γ Γ' : XSystem S α}, List.Forall₂ (XItem.Narrows ρ) Γ Γ' →
       ∀ {τ : S.Srt} {X : α τ} {M : Term S α τ},
-        (XItem.solSo X M : XItem S α ι) ∈ Γ → (XItem.solSo X M : XItem S α ι) ∈ Γ'
+        (XItem.solSo X M : XItem S α) ∈ Γ → (XItem.solSo X M : XItem S α) ∈ Γ'
   | _, _, .nil, _, _, _, h => absurd h List.not_mem_nil
   | _, _, .cons hhd htl, _, _, _, h => by
     rcases List.mem_cons.mp h with rfl | h
@@ -659,25 +659,25 @@ theorem solSo_mem_of_forall₂_narrows {ρ : ElemRepl S α} :
 variable {rc : Subst S α α}
 
 /-- **`rc` absorbs the records of `Γ`**: each `X ↦ M` of `σ` reads `rc X = M rc`. -/
-def XAbsorbs (rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
+def XAbsorbs (rc : Subst S α α) (Γ : XSystem S α) : Prop :=
   ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), XItem.solSo X M ∈ Γ → rc τ X = M.subst rc
 
-theorem XAbsorbs.mono {Γ Δ : XSystem S α ι}
+theorem XAbsorbs.mono {Γ Δ : XSystem S α}
     (h : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), XItem.solSo X M ∈ Γ → XItem.solSo X M ∈ Δ)
     (hΔ : XAbsorbs rc Δ) : XAbsorbs rc Γ := fun τ X M hit => hΔ τ X M (h τ X M hit)
 
-theorem XAbsorbs.append_left {Γ Δ : XSystem S α ι} (h : XAbsorbs rc (Γ ++ Δ)) : XAbsorbs rc Γ :=
+theorem XAbsorbs.append_left {Γ Δ : XSystem S α} (h : XAbsorbs rc (Γ ++ Δ)) : XAbsorbs rc Γ :=
   h.mono fun _ _ _ hit => List.mem_append_left _ hit
 
 /-- A first-order substitution leaves the records alone. -/
-theorem XAbsorbs.of_substFo {μ : Subst S α α} {Γ : XSystem S α ι}
+theorem XAbsorbs.of_substFo {μ : Subst S α α} {Γ : XSystem S α}
     (h : XAbsorbs rc (xSubstFo μ Γ)) : XAbsorbs rc Γ :=
   fun _ X M hit => h _ X M (List.mem_map.mpr ⟨XItem.solSo X M, hit, rfl⟩)
 
 variable [DecidableEq (Sigma α)]
 
 /-- **Through a record the assignment absorbs**: the records of `Γ{X ↦ M}` read as those of `Γ`. -/
-theorem XAbsorbs.of_substSo {τ : S.Srt} {X : α τ} {M : Term S α τ} {Γ : XSystem S α ι}
+theorem XAbsorbs.of_substSo {τ : S.Srt} {X : α τ} {M : Term S α τ} {Γ : XSystem S α}
     (hX : rc τ X = M.subst rc) (h : XAbsorbs rc (xSubstSo (oneSubst X M) Γ)) : XAbsorbs rc Γ := by
   intro υ Y N hit
   have h' := h υ Y (N.subst (oneSubst X M)) (List.mem_map.mpr ⟨XItem.solSo Y N, hit, rfl⟩)
@@ -693,7 +693,7 @@ theorem subst_oneSubst_self {τ : S.Srt} {X : α τ} {M : Term S α τ}
 variable [Kinds S]
 
 /-- **Backwards along a pre-resolution step.** -/
-theorem xAbsorbs_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) (hΔ : XAbsorbs rc Δ) :
+theorem xAbsorbs_of_xStep {Γ Δ : XSystem S α} (h : XStep Γ (some Δ)) (hΔ : XAbsorbs rc Δ) :
     XAbsorbs rc Γ := by
   cases h with
   | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
@@ -735,14 +735,14 @@ theorem xAbsorbs_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) (h�
     tauto
 
 /-- **And along a run of them.** -/
-theorem xAbsorbs_of_xPreStar {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) (hΔ : XAbsorbs rc Δ) :
+theorem xAbsorbs_of_xPreStar {Γ Δ : XSystem S α} (h : XPreStar Γ Δ) (hΔ : XAbsorbs rc Δ) :
     XAbsorbs rc Γ := by
   induction h with
   | refl => exact hΔ
   | tail _ hstep ih => exact ih (xAbsorbs_of_xStep hstep hΔ)
 
 /-- **Backwards along a `Discard` step**, which touches no record. -/
-theorem xAbsorbs_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ)
+theorem xAbsorbs_of_xDiscardStep {Γ Δ : XSystem S α} (h : XDiscardStep Γ Δ)
     (hΔ : XAbsorbs rc Δ) : XAbsorbs rc Γ := by
   cases h with
   | mk =>
@@ -750,7 +750,7 @@ theorem xAbsorbs_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ 
     simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hit ⊢
     exact hit
 
-theorem xAbsorbs_of_xDiscardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ)
+theorem xAbsorbs_of_xDiscardStar {Γ Δ : XSystem S α} (h : XDiscardStar Γ Δ)
     (hΔ : XAbsorbs rc Δ) : XAbsorbs rc Γ := by
   induction h with
   | refl => exact hΔ
@@ -758,7 +758,7 @@ theorem xAbsorbs_of_xDiscardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ 
 
 /-- **Backwards along a main step**: the rules that substitute recipes are the pre-resolution ones;
 a main rule moves the records only by a first-order substitution, which leaves them alone. -/
-theorem xAbsorbs_of_xMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XMainStep R Γ Δ)
+theorem xAbsorbs_of_xMainStep {R : Rules S α} {Γ Δ : XSystem S α} (h : XMainStep R Γ Δ)
     (hΔ : XAbsorbs rc Δ) : XAbsorbs rc Γ := by
   cases h with
   | narrowing _ _ _ _ hnar =>

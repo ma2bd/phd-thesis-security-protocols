@@ -27,49 +27,43 @@ namespace Procedure
 
 open Preliminaires Specification
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type}
 
-/-! ## Values reduce componentwise -/
+/-! ## Values reduce -/
 
 section Reduces
 
-/-- `u ←*_R t` of §4.3.4, read componentwise on the components of a value. -/
-def XReduces (R : Rules S α) {τ : S.Srt} (t u : Val S α ι τ) : Prop :=
-  ∀ i, Relation.ReflTransGen (Step R) (t i) (u i)
+/-- `u ←*_R t` of §4.3.4. -/
+def XReduces (R : Rules S α) {τ : S.Srt} (t u : Term S α τ) : Prop :=
+  Relation.ReflTransGen (Step R) t u
 
-theorem XReduces.refl (R : Rules S α) {τ : S.Srt} (t : Val S α ι τ) : XReduces R t t :=
-  fun _ => .refl
+theorem XReduces.refl (R : Rules S α) {τ : S.Srt} (t : Term S α τ) : XReduces R t t :=
+  Relation.ReflTransGen.refl
 
-theorem XReduces.trans {R : Rules S α} {τ : S.Srt} {t u v : Val S α ι τ} (h : XReduces R t u)
-    (h' : XReduces R u v) : XReduces R t v := fun i => (h i).trans (h' i)
+theorem XReduces.trans {R : Rules S α} {τ : S.Srt} {t u v : Term S α τ} (h : XReduces R t u)
+    (h' : XReduces R u v) : XReduces R t v :=
+  Relation.ReflTransGen.trans h h'
 
 /-- A reduction survives substituting the values. -/
-theorem XReduces.isubst {R : Rules S α} {τ : S.Srt} {t u : Val S α ι τ} (h : XReduces R t u)
+theorem XReduces.isubst {R : Rules S α} {τ : S.Srt} {t u : Term S α τ} (h : XReduces R t u)
     (μ : Subst S α α) :
-    XReduces R (Val.isubst (diag μ) t) (Val.isubst (diag μ) u) := fun i => by
-  have h1 := Step.reflTransGen_subst (h i) μ
-  exact h1
+    XReduces R (t.subst μ) (u.subst μ) :=
+  Step.reflTransGen_subst h μ
 
 /-- And a public symbol applied to reducing values reduces. -/
 theorem XReduces.app {R : Rules S α} {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
-    {ts us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     (h : ∀ i, XReduces R (ts i) (us i)) :
-    XReduces R (fun j => .app f hf fun i => ts i j) (fun j => .app f hf fun i => us i j) :=
-  fun j => Step.reflTransGen_congr_all fun i => h i j
-
-/-- Substituting the values of a system by the identity changes nothing. -/
-@[simp] theorem isubst_diag_id {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst (diag (Term.idSubst : Subst S α α)) t = t := by
-  funext i
-  exact Term.subst_id (t i)
+    XReduces R (.app f hf ts) (.app f hf us) :=
+  Step.reflTransGen_congr_all h
 
 /-- Substituting the recipes by the identity leaves an item alone. -/
-@[simp] theorem XItem.substSo_id (it : XItem S α ι) :
+@[simp] theorem XItem.substSo_id (it : XItem S α) :
     XItem.substSo (Term.idSubst : Subst S α α) it = it := by
   cases it <;> simp [XItem.substSo]
 
 /-- Substituting the values by the identity leaves an item alone. -/
-@[simp] theorem XItem.substFo_id (it : XItem S α ι) :
+@[simp] theorem XItem.substFo_id (it : XItem S α) :
     XItem.substFo (Term.idSubst : Subst S α α) it = it := by
   cases it <;> simp [XItem.substFo]
 
@@ -79,7 +73,7 @@ variable [DecidableEq (Sigma α)]
 
 /-- **A record that fixes an item's recipe variables fixes the item**: those are exactly the
 variables substituting the recipes touches. -/
-theorem XItem.substSo_eq_self_of_fix {ρ : Subst S α α} {it : XItem S α ι}
+theorem XItem.substSo_eq_self_of_fix {ρ : Subst S α α} {it : XItem S α}
     (h : ∀ p ∈ XItem.recipeVars it, ρ p.1 p.2 = Term.var p.2) : XItem.substSo ρ it = it := by
   cases it with
   | know M t =>
@@ -95,7 +89,7 @@ theorem XItem.substSo_eq_self_of_fix {ρ : Subst S α α} {it : XItem S α ι}
 /-- **And so it fixes every item of a system whose variables it fixes** — which is what the
 endgame's list equality compares, the record of a unification-free run being the identity on the
 system the step it follows started from. -/
-theorem xSubstSo_eq_self_of_fix {Γ : XSystem S α ι} {ρ : Subst S α α}
+theorem xSubstSo_eq_self_of_fix {Γ : XSystem S α} {ρ : Subst S α α}
     (h : ∀ p ∈ xVars Γ, ρ p.1 p.2 = Term.var p.2) : xSubstSo ρ Γ = Γ := by
   rw [xSubstSo]
   refine (List.map_congr_left fun it hit => ?_).trans (List.map_id _)
@@ -105,28 +99,28 @@ end Fix
 
 /-- A `pub` item is narrowed to itself: it carries no value. -/
 theorem XItem.Narrows.pub_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {w : α τ}
-    {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.pub w) jt) :
+    {jt : XItem S α} (h : XItem.Narrows ρ₀ (XItem.pub w) jt) :
     jt = XItem.pub w := by
   cases h with
   | pub w₀ => rfl
 
 /-- A rule of `Φ` keeps its recipe. -/
-theorem XItem.Narrows.know_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}
-    {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.know N t) jt) :
-    ∃ t' : Val S α ι τ, jt = XItem.know N t' ∧ ∀ i, SynReplaces ρ₀ (t i) (t' i) := by
+theorem XItem.Narrows.know_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {N : Term S α τ} {t : Term S α τ}
+    {jt : XItem S α} (h : XItem.Narrows ρ₀ (XItem.know N t) jt) :
+    ∃ t' : Term S α τ, jt = XItem.know N t' ∧ SynReplaces ρ₀ t t' := by
   cases h with
   | know N₀ h₀ => exact ⟨_, rfl, h₀⟩
 
 /-- A constraint keeps its variable. -/
-theorem XItem.Narrows.ded_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {Y : α τ} {t : Val S α ι τ}
-    {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.ded Y t) jt) :
-    ∃ t' : Val S α ι τ, jt = XItem.ded Y t' ∧ ∀ i, SynReplaces ρ₀ (t i) (t' i) := by
+theorem XItem.Narrows.ded_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {Y : α τ} {t : Term S α τ}
+    {jt : XItem S α} (h : XItem.Narrows ρ₀ (XItem.ded Y t) jt) :
+    ∃ t' : Term S α τ, jt = XItem.ded Y t' ∧ SynReplaces ρ₀ t t' := by
   cases h with
   | ded Y₀ h₀ => exact ⟨_, rfl, h₀⟩
 
 /-- An equation is left alone. -/
 theorem XItem.Narrows.eqn_fwd {ρ₀ : ElemRepl S α} {Zs : List (Sigma α)} {τ : S.Srt}
-    {N₁ N₂ : Term S α τ} {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.eqn Zs N₁ N₂) jt) :
+    {N₁ N₂ : Term S α τ} {jt : XItem S α} (h : XItem.Narrows ρ₀ (XItem.eqn Zs N₁ N₂) jt) :
     jt = XItem.eqn Zs N₁ N₂ := by
   cases h with
   | eqn Zs₀ M₀ N₀ => rfl
@@ -136,20 +130,13 @@ to what it puts there, by the rule of `R` the step uses. -/
 theorem xReduces_of_synReplaces {R : Rules S α} {μ : Subst S α α} {ρ₀ : ElemRepl S α}
     {l : Term S α (S.resSort ρ₀.head)} (hR : (⟨S.resSort ρ₀.head, l, ρ₀.target⟩ : Rule S α) ∈ R)
     (hunif : (Term.app ρ₀.head rfl ρ₀.args).subst μ = l.subst μ) {τ : S.Srt}
-    {u u' : Val S α ι τ} (h : ∀ i, SynReplaces ρ₀ (u i) (u' i)) :
-    XReduces R (Val.isubst (diag μ) u) (Val.isubst (diag μ) u') := by
-  intro i
+    {u u' : Term S α τ} (h : SynReplaces ρ₀ u u') :
+    XReduces R (u.subst μ) (u'.subst μ) := by
   have hkey : Relation.ReflTransGen (Step R) ((Term.app ρ₀.head rfl ρ₀.args).subst μ)
       (ρ₀.target.subst μ) := by
     rw [hunif]
     exact .single (Step.rule μ hR)
-  exact reflTransGen_synReplaces hkey (h i)
-
-/-- The two readings of a substituted value agree: substituting twice is substituting once. -/
-theorem isubst_diag_comp (μ μ' : Subst S α α) {τ : S.Srt} (t : Val S α ι τ) :
-    Val.isubst (diag μ') (Val.isubst (diag μ) t) = Val.isubst (diag (compSo μ μ')) t := by
-  funext i
-  simp only [Val.isubst, diag, compSo, Term.subst_subst]
+  exact reflTransGen_synReplaces hkey h
 
 end Reduces
 
@@ -157,59 +144,59 @@ end Reduces
 
 section Facts
 
-variable {Γ Γ' : XSystem S α ι}
+variable {Γ Γ' : XSystem S α}
 
 /-- **What a syntactic fact of a system is**: an environment rule, or a constraint. -/
-theorem mem_xFactsSyn_iff {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} :
-    (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ ↔
+theorem mem_xFactsSyn_iff {τ : S.Srt} {M : Term S α τ} {t : Term S α τ} :
+    (⟨τ, M, t⟩ : XFact S α) ∈ xFactsSyn Γ ↔
       XItem.know M t ∈ Γ ∨ ∃ X : α τ, M = .var X ∧ XItem.ded X t ∈ Γ := by
   constructor
   · intro h
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp h
     cases it with
     | @ded τ' X u =>
-      have hf : some (⟨τ', (Term.var X, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι)
+      have hf : some (⟨τ', (Term.var X, u.subst Term.idSubst)⟩ : XFact S α)
         = some ⟨τ, (M, t)⟩ := hfact
       simp only [Option.some.injEq, Sigma.mk.injEq] at hf
       obtain ⟨rfl, h2⟩ := hf
       have h3 := eq_of_heq h2
       rw [Prod.ext_iff] at h3
       obtain ⟨hM, hu⟩ := h3
-      simp only [Val.isubst_dsubstVars] at hM hu
+      simp only [Term.subst_id] at hu
       subst hM
       subst hu
       exact Or.inr ⟨X, rfl, hit⟩
     | @know τ' N u =>
-      have hf : some (⟨τ', (N.subst Term.idSubst,
-          Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some ⟨τ, (M, t)⟩ := hfact
+      have hf : some (⟨τ', (N.subst Term.idSubst, u.subst Term.idSubst)⟩ : XFact S α)
+        = some ⟨τ, (M, t)⟩ := hfact
       simp only [Option.some.injEq, Sigma.mk.injEq] at hf
       obtain ⟨rfl, h2⟩ := hf
       have h3 := eq_of_heq h2
       rw [Prod.ext_iff] at h3
       obtain ⟨hM, hu⟩ := h3
-      simp only [Val.isubst_dsubstVars, Term.subst_id] at hM hu
+      simp only [Term.subst_id] at hM hu
       subst hM
       subst hu
       exact Or.inl hit
     | _ => exact absurd hfact (by simp [XItem.factC, XItem.fact])
   · rintro (hit | ⟨X, rfl, hit⟩)
     · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC, XItem.fact]⟩
-    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC]⟩
+    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC, Term.idSubst]⟩
 
 variable [Kinds S]
 
 /-- The value of an environment rule is deducible by its recipe. -/
-theorem xDed_of_know {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XItem.know M t ∈ Γ) :
+theorem xDed_of_know {τ : S.Srt} {M : Term S α τ} {t : Term S α τ} (h : XItem.know M t ∈ Γ) :
     XDed (xFactsSyn Γ) M t :=
   .fact (mem_xFactsSyn_iff.mpr (Or.inl h))
 
 /-- And the value of a constraint, by its variable. -/
-theorem xDed_of_ded {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (h : XItem.ded X t ∈ Γ) :
+theorem xDed_of_ded {τ : S.Srt} {X : α τ} {t : Term S α τ} (h : XItem.ded X t ∈ Γ) :
     XDed (xFactsSyn Γ) (.var X) t :=
   .fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨X, rfl, h⟩))
 
 /-- An environment rule of the system is a fact of it. -/
-theorem xDed_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XRule Γ M t) :
+theorem xDed_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Term S α τ} (h : XRule Γ M t) :
     XDed (xFactsSyn Γ) M t := xDed_of_know h
 
 end Facts
@@ -218,7 +205,7 @@ end Facts
 
 section Eqns
 
-variable {Γ Γ' : XSystem S α ι}
+variable {Γ Γ' : XSystem S α}
 
 /-- What an equation binds, the system introduces. -/
 theorem mem_xIntro_of_binder {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ)
@@ -238,15 +225,15 @@ theorem eqn_mem_substSo {ρ : Subst S α α} {Zs : List (Sigma α)} {τ : S.Srt}
 
 /-- **What a rule does to the equations of its system**: every equation of the old one, substituted,
 is an equation of the new one. -/
-def XCarriesEqns (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
+def XCarriesEqns (Γ Γ' : XSystem S α) (ρ : Subst S α α) : Prop :=
   ∀ {τ : S.Srt} {M N : Term S α τ}, XEqv Γ M N → XEqv Γ' (M.subst ρ) (N.subst ρ)
 
 /-- Carrying the equations is reflexive. -/
-theorem xCarriesEqns_rfl (Γ : XSystem S α ι) : XCarriesEqns Γ Γ Term.idSubst := fun heqv => by
+theorem xCarriesEqns_rfl (Γ : XSystem S α) : XCarriesEqns Γ Γ Term.idSubst := fun heqv => by
   rwa [Term.subst_id, Term.subst_id]
 
 /-- And transitive, the substitutions composing. -/
-theorem XCarriesEqns.trans {ρ ρ' : Subst S α α} {Γ'' : XSystem S α ι} (h : XCarriesEqns Γ Γ' ρ)
+theorem XCarriesEqns.trans {ρ ρ' : Subst S α α} {Γ'' : XSystem S α} (h : XCarriesEqns Γ Γ' ρ)
     (h' : XCarriesEqns Γ' Γ'' ρ') : XCarriesEqns Γ Γ'' (compSo ρ ρ') := fun heqv => by
   have h1 := h' (h heqv)
   rw [Term.subst_subst, Term.subst_subst] at h1
@@ -284,7 +271,7 @@ theorem xCarriesEqns_of_eqn (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
     (XEqv.substSo hav heqv)
 
 /-- The equations a rule keeps, read off the items it keeps. -/
-theorem xCarriesEqns_of_keep {it₀ : XItem S α ι} (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
+theorem xCarriesEqns_of_keep {it₀ : XItem S α} (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
     (hkeep : ∀ it ∈ Γ, it = it₀ ∨ XItem.substFo μ (XItem.substSo ρ it) ∈ Γ')
     (hit₀ : ∀ (Zs : List (Sigma α)) {τ : S.Srt} (N₁ N₂ : Term S α τ),
       XItem.eqn Zs N₁ N₂ ≠ it₀) :
@@ -328,37 +315,32 @@ is still one, with its recipe and its value substituted by what the step records
 
 section Rules
 
-variable {Γ Γ' Γ'' : XSystem S α ι} {ρ μ ρ' μ' : Subst S α α}
+variable {Γ Γ' Γ'' : XSystem S α} {ρ μ ρ' μ' : Subst S α α}
 
 /-- **Every environment rule travels**, its recipe substituted by what the step records and its
 value by the unifier. -/
-def XRuleTo (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
-  ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
-    XRule Γ' (M.subst ρ) (Val.isubst (diag μ) t)
+def XRuleTo (Γ Γ' : XSystem S α) (ρ μ : Subst S α α) : Prop :=
+  ∀ {τ : S.Srt} (M : Term S α τ) (t : Term S α τ), XRule Γ M t →
+    XRule Γ' (M.subst ρ) (t.subst μ)
 
-theorem xRuleTo_rfl (Γ : XSystem S α ι) : XRuleTo Γ Γ Term.idSubst Term.idSubst := by
+theorem xRuleTo_rfl (Γ : XSystem S α) : XRuleTo Γ Γ Term.idSubst Term.idSubst := by
   intro τ M t hrule
-  rw [Term.subst_id, isubst_diag_id]
+  rw [Term.subst_id, Term.subst_id]
   exact hrule
 
 theorem XRuleTo.trans (h : XRuleTo Γ Γ' ρ μ) (h' : XRuleTo Γ' Γ'' ρ' μ') :
     XRuleTo Γ Γ'' (compSo ρ ρ') (compSo μ μ') := by
   intro τ M t hrule
   have h1 := h' _ _ (h M t hrule)
-  rw [Term.subst_subst] at h1
-  have h2 : Val.isubst (diag μ') (Val.isubst (diag μ) t) = Val.isubst (diag (compSo μ μ')) t := by
-    funext i
-    rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, Term.subst_subst]
-    rfl
-  rw [h2] at h1
+  rw [Term.subst_subst, Term.subst_subst] at h1
   exact h1
 
 /-- **And so does every equation**, its two recipes substituted and its binders left alone. -/
-def XEqnTo (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
+def XEqnTo (Γ Γ' : XSystem S α) (ρ : Subst S α α) : Prop :=
   ∀ (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ), XItem.eqn Zs M N ∈ Γ →
     XItem.eqn Zs (M.subst ρ) (N.subst ρ) ∈ Γ'
 
-theorem xEqnTo_rfl (Γ : XSystem S α ι) : XEqnTo Γ Γ Term.idSubst := by
+theorem xEqnTo_rfl (Γ : XSystem S α) : XEqnTo Γ Γ Term.idSubst := by
   intro Zs τ M N hmem
   rw [Term.subst_id, Term.subst_id]
   exact hmem
@@ -378,8 +360,8 @@ theorem mem_xBinders_of_xEqnTo (h : XEqnTo Γ Γ' ρ) {Zs : List (Sigma α)}
 
 /-- It is enough to carry the two kinds of item an environment rule can be. -/
 theorem xRuleTo_of_items
-    (hknow : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∈ Γ →
-      XItem.know (N.subst ρ) (Val.isubst (diag μ) u) ∈ Γ') : XRuleTo Γ Γ' ρ μ := by
+    (hknow : ∀ (υ : S.Srt) (N : Term S α υ) (u : Term S α υ), XItem.know N u ∈ Γ →
+      XItem.know (N.subst ρ) (u.subst μ) ∈ Γ') : XRuleTo Γ Γ' ρ μ := by
   intro τ M t hrule
   exact hknow τ M t hrule
 
@@ -387,19 +369,19 @@ end Rules
 
 section Carry
 
-variable [Kinds S] {R : Rules S α} {Γ Γ' Γ'' : XSystem S α ι}
+variable [Kinds S] {R : Rules S α} {Γ Γ' Γ'' : XSystem S α}
   {ρ μ ρ' μ' : Subst S α α}
 
 /-- **What a rule does to the equations and to the deducibility of its system**
 (`lem:inv_deduc_local`): the equations carry over substituted, and so do the deducibilities — the
 recipe up to an equation of the new system, the value up to a reduction. -/
-structure XCarries (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop where
+structure XCarries (R : Rules S α) (Γ Γ' : XSystem S α) (ρ μ : Subst S α α) : Prop where
   /-- Every equation of the old system, substituted, is an equation of the new one. -/
   eqns : XCarriesEqns Γ Γ' ρ
   /-- And what the old system computes, the new one computes. -/
-  ded : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
-    ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (M.subst ρ) M' ∧
-      XDed (xFactsSyn Γ') M' t' ∧ XReduces R (Val.isubst (diag μ) t) t'
+  ded : ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsSyn Γ) M t →
+    ∃ (M' : Term S α τ) (t' : Term S α τ), XEqv Γ' (M.subst ρ) M' ∧
+      XDed (xFactsSyn Γ') M' t' ∧ XReduces R (t.subst μ) t'
 
 /-- **Carrying composes**, which is `lem:inv_deduc_global`'s induction step: the substitutions
 compose, the equations of the middle system are carried by the second step, and the reductions
@@ -417,51 +399,41 @@ theorem XCarries.trans (h : XCarries R Γ Γ' ρ μ) (h' : XCarries R Γ' Γ'' �
     · have h1 := (h'.eqns heq₁).trans heq₂
       rw [Term.subst_subst] at h1
       exact h1
-    · rw [← isubst_diag_comp]
-      exact (hred₁.isubst μ').trans hred₂
+    · have h2 := (hred₁.isubst μ').trans hred₂
+      rw [Term.subst_subst] at h2
+      exact h2
 
 /-- **The sharp form of `lem:inv_deduc_local` for the pre-resolution rules**: they carry a deduction
 exactly, the recipe substituted by what the step records and the value by its unifier — no equation
 and no reduction, which the `Context-1` case of `prop:total_strat_regles` needs, since it reads the
 *variables* of the recipe the phase built. -/
-def XCarriesDed (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
-  ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
-    XDed (xFactsSyn Γ') (M.subst ρ) (Val.isubst (diag μ) t)
+def XCarriesDed (Γ Γ' : XSystem S α) (ρ μ : Subst S α α) : Prop :=
+  ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsSyn Γ) M t →
+    XDed (xFactsSyn Γ') (M.subst ρ) (t.subst μ)
 
 /-- To carry a deduction it is enough to carry its facts. -/
-theorem XDed.map_of_facts {F F' : Set (XFact S α ι)}
-    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F →
-      XDed F' (M.subst ρ) (Val.isubst (diag μ) t)) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
-      XDed F' (M.subst ρ) (Val.isubst (diag μ) t) := by
+theorem XDed.map_of_facts {F F' : Set (XFact S α)}
+    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Term S α τ), (⟨τ, M, t⟩ : XFact S α) ∈ F →
+      XDed F' (M.subst ρ) (t.subst μ)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed F M t →
+      XDed F' (M.subst ρ) (t.subst μ) := by
   intro τ M t h
   induction h with
   | fact hk => exact hmap _ _ _ hk
   | @app υ f hf hpub Ms ts _ ih =>
-    rw [Term.subst_app]
-    have h1 : Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j)
-        = fun j => Term.app f hf fun i => Val.isubst (diag μ) (ts i) j := by
-      funext j
-      rw [isubst_diag_apply, Term.subst_app]
-      rfl
-    rw [h1]
+    rw [Term.subst_app, Term.subst_app]
     exact .app hf hpub _ _ fun i => ih i
 
-theorem xCarriesDed_rfl (Γ : XSystem S α ι) : XCarriesDed Γ Γ Term.idSubst Term.idSubst := by
+theorem xCarriesDed_rfl (Γ : XSystem S α) : XCarriesDed Γ Γ Term.idSubst Term.idSubst := by
   intro τ M t h
-  rw [Term.subst_id, isubst_diag_id]
+  rw [Term.subst_id, Term.subst_id]
   exact h
 
 theorem XCarriesDed.trans (h : XCarriesDed Γ Γ' ρ μ) (h' : XCarriesDed Γ' Γ'' ρ' μ') :
     XCarriesDed Γ Γ'' (compSo ρ ρ') (compSo μ μ') := by
   intro τ M t hded
   have h1 := h' (h hded)
-  rw [Term.subst_subst] at h1
-  have h2 : Val.isubst (diag μ') (Val.isubst (diag μ) t) = Val.isubst (diag (compSo μ μ')) t := by
-    funext i
-    rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, Term.subst_subst]
-    rfl
-  rw [h2] at h1
+  rw [Term.subst_subst, Term.subst_subst] at h1
   exact h1
 
 variable [DecidableEq (Sigma α)]
@@ -471,10 +443,10 @@ equation and the reduction going through the congruence. -/
 theorem xCarries_of_facts (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
     (heqn : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (N₁ N₂ : Term S α τ),
       XItem.eqn Zs N₁ N₂ ∈ Γ → XItem.eqn Zs (N₁.subst ρ) (N₂.subst ρ) ∈ Γ')
-    (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ),
-      (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ →
-        ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (M.subst ρ) M' ∧
-          XDed (xFactsSyn Γ') M' t' ∧ XReduces R (Val.isubst (diag μ) t) t') :
+    (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : Term S α τ),
+      (⟨τ, M, t⟩ : XFact S α) ∈ xFactsSyn Γ →
+        ∃ (M' : Term S α τ) (t' : Term S α τ), XEqv Γ' (M.subst ρ) M' ∧
+          XDed (xFactsSyn Γ') M' t' ∧ XReduces R (t.subst μ) t') :
     XCarries R Γ Γ' ρ μ where
   eqns := xCarriesEqns_of_eqn hav heqn
   ded := by
@@ -483,19 +455,15 @@ theorem xCarries_of_facts (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
     | @fact υ N u hmem => exact hfact N u hmem
     | @app υ f hf hpubf Ms ts _ ih =>
       choose Ms' ts' heqv hded hred using ih
-      refine ⟨.app f hf Ms', fun j => .app f hf fun i => ts' i j, ?_, .app hf hpubf _ _ hded, ?_⟩
+      refine ⟨.app f hf Ms', .app f hf ts', ?_, .app hf hpubf _ _ hded, ?_⟩
       · rw [Term.subst_app]
         exact .app hf _ _ heqv
-      · have hval : Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j)
-            = fun j => Term.app f hf fun i => Val.isubst (diag μ) (ts i) j := by
-          funext j
-          simp only [Val.isubst, Term.subst_app]
-        rw [hval]
+      · rw [Term.subst_app]
         exact XReduces.app hf hred
 
 /-- A well-formed system binds each variable once, so two items binding the same variable are the
 same item. -/
-theorem eq_of_bound_eq (hwf : XSysWF Γ) {it jt : XItem S α ι} (hit : it ∈ Γ) (hjt : jt ∈ Γ)
+theorem eq_of_bound_eq (hwf : XSysWF Γ) {it jt : XItem S α} (hit : it ∈ Γ) (hjt : jt ∈ Γ)
     {p : Sigma α} (hp : XItem.bound it = some p) (hq : XItem.bound jt = some p) : it = jt := by
   by_contra hne
   obtain ⟨Δ₁, Δ₂, Δ₃, hs⟩ := exists_split hit hjt hne
@@ -504,7 +472,7 @@ theorem eq_of_bound_eq (hwf : XSysWF Γ) {it jt : XItem S α ι} (hit : it ∈ �
   · exact hwf.intro_ne hs (XItem.mem_intro_of_bound hq) (XItem.mem_intro_of_bound hp)
 
 /-- In particular a constraint's variable determines its value. -/
-theorem ded_val_eq (hwf : XSysWF Γ) {τ : S.Srt} {X : α τ} {t u : Val S α ι τ}
+theorem ded_val_eq (hwf : XSysWF Γ) {τ : S.Srt} {X : α τ} {t u : Term S α τ}
     (ht : XItem.ded X t ∈ Γ) (hu : XItem.ded X u ∈ Γ) : t = u := by
   have h := eq_of_bound_eq hwf ht hu (p := ⟨τ, X⟩) rfl rfl
   simpa using h
@@ -514,11 +482,11 @@ the record `X ↦ M` and substitutes `M` for `X`, keeping every other item up to
 All that is left to check, at the resolved constraint, is that the new system computes `v` by
 `M`. -/
 theorem xCarries_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
-    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    {v : Term S α τ₀} (hXv : XItem.ded X v ∈ Γ)
     (hMZ : ∀ Zs ∈ xBinders Γ, ∀ p ∈ M.varFinset, p ∉ Zs)
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
-    (hres : XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v)) :
+    (hres : XDed (xFactsSyn Γ') M (v.subst μ)) :
     XCarries R Γ Γ' (oneSubst X M) μ := by
   refine xCarries_of_facts
     (fun Zs hZs => soAvoids_oneSubst hwf (mem_xDed_of_mem hXv) hZs (hMZ Zs hZs))
@@ -528,7 +496,7 @@ theorem xCarries_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : T
     · simp only [XItem.substSo, XItem.substFo] at hc
       exact hc
   rcases mem_xFactsSyn_iff.mp hmem with hit | ⟨Y, rfl, hit⟩
-  · refine ⟨N.subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_, XReduces.refl R _⟩
+  · refine ⟨N.subst (oneSubst X M), u.subst μ, .refl _, ?_, XReduces.refl R _⟩
     refine xDed_of_know ?_
     rcases hkeep _ hit with hc | hc
     · exact absurd hc (by simp)
@@ -541,11 +509,11 @@ theorem xCarries_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : T
       have hit' : XItem.ded X u ∈ Γ := by
         rw [← hYX']
         exact hit
-      refine ⟨(Term.var Y).subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_,
+      refine ⟨(Term.var Y).subst (oneSubst X M), u.subst μ, .refl _, ?_,
         XReduces.refl R _⟩
       rw [Term.subst_var, hYX', oneSubst_self, ded_val_eq hwf hit' hXv]
       exact hres
-    · refine ⟨(Term.var Y).subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_,
+    · refine ⟨(Term.var Y).subst (oneSubst X M), u.subst μ, .refl _, ?_,
         XReduces.refl R _⟩
       rw [Term.subst_var, oneSubst_of_ne X M Y hYX]
       refine xDed_of_ded ?_
@@ -562,10 +530,10 @@ pre-resolution rules the carrying holds on the nose — every fact travels to a 
 and no reduction in the way — so the *variables* of the recipe the new system deduces can be read
 off. -/
 theorem xCarriesDed_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
-    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    {v : Term S α τ₀} (hXv : XItem.ded X v ∈ Γ)
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
-    (hres : XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v)) :
+    (hres : XDed (xFactsSyn Γ') M (v.subst μ)) :
     XCarriesDed Γ Γ' (oneSubst X M) μ := by
   refine XDed.map_of_facts (fun τ N u hmem => ?_)
   rcases mem_xFactsSyn_iff.mp hmem with hit | ⟨Y, rfl, hit⟩
@@ -596,7 +564,7 @@ theorem xCarriesDed_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M 
 /-- **A pre-resolution step carries the environment rules**, since it keeps every item but the
 constraint it resolves, and an environment rule is never that constraint. -/
 theorem xRuleTo_of_resolve (_hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
-    {v : Val S α ι τ₀} (_hXv : XItem.ded X v ∈ Γ)
+    {v : Term S α τ₀} (_hXv : XItem.ded X v ∈ Γ)
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ') :
     XRuleTo Γ Γ' (oneSubst X M) μ := by
@@ -609,10 +577,10 @@ theorem xRuleTo_of_resolve (_hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M 
 /-- **The two halves together**, which is how a step's package states them: one record and one
 unifier carry the environment rules and the deductions alike. -/
 theorem xRuleTo_carries_of_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
-    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    {v : Term S α τ₀} (hXv : XItem.ded X v ∈ Γ)
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
-    (hres : XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v)) :
+    (hres : XDed (xFactsSyn Γ') M (v.subst μ)) :
     XRuleTo Γ Γ' (oneSubst X M) μ ∧ XCarriesDed Γ Γ' (oneSubst X M) μ ∧
       XEqnTo Γ Γ' (oneSubst X M) :=
   ⟨xRuleTo_of_resolve hwf hXv hkeep, xCarriesDed_resolve hwf hXv hkeep hres,
@@ -629,11 +597,11 @@ fresh constraints it inserts, `Project` to the recipe of an environment rule its
 and keeps every other item substituted, so the whole of `lem:inv_deduc_local` for these rules
 follows from the resolved constraint itself. -/
 theorem exists_resolve_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
-    ∃ (τ₀ : S.Srt) (X : α τ₀) (M : Term S α τ₀) (v : Val S α ι τ₀) (μ : Subst S α α),
+    ∃ (τ₀ : S.Srt) (X : α τ₀) (M : Term S α τ₀) (v : Term S α τ₀) (μ : Subst S α α),
       XItem.ded X v ∈ Γ ∧ (∀ Zs ∈ xBinders Γ, ∀ p ∈ M.varFinset, p ∉ Zs) ∧
         (∀ it ∈ Γ, it = XItem.ded X v ∨
           XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ') ∧
-        XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v) := by
+        XDed (xFactsSyn Γ') M (v.subst μ) := by
   cases h with
   | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
     have hX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
@@ -658,15 +626,15 @@ theorem exists_resolve_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
       · exact Or.inl rfl
       · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _
           (List.mem_append_right _ (List.mem_cons_of_mem _ h2))))
-    · rw [isubst_diag_id]
+    · rw [Term.subst_id]
       refine xDed_of_ded (List.mem_map.mpr ⟨XItem.ded X₁ t, ?_, rfl⟩)
       exact List.mem_append_right _ (List.mem_cons_self ..)
   | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
-    have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
-        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
+    have hXt : XItem.ded X (Term.app f hf ts) ∈
+        Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ :=
       List.mem_append_right _ (List.mem_cons_self ..)
     refine ⟨τ, X, Term.app f hf fun i => Term.var (Xs i),
-      (fun j => Term.app f hf fun i => ts i j), Term.idSubst, hXt, fun Zs hZs p hp => ?_,
+      (Term.app f hf ts), Term.idSubst, hXt, fun Zs hZs p hp => ?_,
       fun it hit => ?_, ?_⟩
     · rw [Term.varFinset_app, Finset.mem_biUnion] at hp
       obtain ⟨i, -, hp⟩ := hp
@@ -680,31 +648,31 @@ theorem exists_resolve_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
       rcases List.mem_cons.mp h1 with rfl | h1
       · exact Or.inl rfl
       · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
-    · rw [isubst_diag_id]
+    · rw [Term.subst_id]
       refine .app hf hpub _ _ fun i => xDed_of_ded (List.mem_map.mpr
         ⟨XItem.ded (Xs i) (ts i), ?_, rfl⟩)
       exact List.mem_append_left _ (List.mem_append_right _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
-    have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
-        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
+    have hXt : XItem.ded X (Term.app f hf ts) ∈
+        Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ :=
       List.mem_append_right _ (List.mem_cons_self ..)
     have hMfix : M.subst (oneSubst X M) = M :=
       Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne X M p.2 fun hc => hX (by
         rw [← hc]
         exact hp)
-    refine ⟨τ, X, M, (fun j => Term.app f hf fun i => ts i j), μ, hXt, fun Zs hZs p hp => ?_,
+    refine ⟨τ, X, M, (Term.app f hf ts), μ, hXt, fun Zs hZs p hp => ?_,
       fun it hit => ?_, ?_⟩
     · rcases hleg.2 hp with hpar | hded
       · refine fun hc => not_mem_xPars_of_binder hwf hZs hc ?_
         refine (by
-          rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
-            = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+          rw [show Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂
+            = Γ₁ ++ [XItem.ded X (Term.app f hf ts)] ++ Γ₂ by simp,
             xPars_append, xPars_append]
           exact Or.inl (Or.inl hpar))
       · refine fun hc => not_mem_xDed_of_binder hwf hZs hc ?_
         refine (by
-          rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
-            = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+          rw [show Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂
+            = Γ₁ ++ [XItem.ded X (Term.app f hf ts)] ++ Γ₂ by simp,
             xDed_append, xDed_append]
           exact Or.inl (Or.inl hded))
     · refine Or.imp_right (fun h1 => List.mem_append_left _ (List.mem_map.mpr
@@ -742,7 +710,7 @@ end Carry
 
 section MainCarry
 
-variable [Kinds S] {R : Rules S α} {Γ Γ' : XSystem S α ι} {μ : Subst S α α}
+variable [Kinds S] {R : Rules S α} {Γ Γ' : XSystem S α} {μ : Subst S α α}
 
 /-- **A main rule carries the facts.** It substitutes no recipe, so each fact of the old system is a
 fact of the new one with its value substituted — and, for `Narrowing`, reduced. `Discard` is the one
@@ -751,11 +719,11 @@ rule that replaces a fact's *recipe*, by one the equation it records relates to 
 theorem xCarries_of_facts_id
     (heqn : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (N₁ N₂ : Term S α τ),
       XItem.eqn Zs N₁ N₂ ∈ Γ → XItem.eqn Zs N₁ N₂ ∈ Γ')
-    (hknow : ∀ {τ : S.Srt} (N : Term S α τ) (u : Val S α ι τ), XItem.know N u ∈ Γ →
-      ∃ (N' : Term S α τ) (u' : Val S α ι τ), XEqv Γ' N N' ∧ XDed (xFactsSyn Γ') N' u' ∧
-        XReduces R (Val.isubst (diag μ) u) u')
-    (hded : ∀ {τ : S.Srt} (Y : α τ) (u : Val S α ι τ), XItem.ded Y u ∈ Γ →
-      ∃ u' : Val S α ι τ, XItem.ded Y u' ∈ Γ' ∧ XReduces R (Val.isubst (diag μ) u) u') :
+    (hknow : ∀ {τ : S.Srt} (N : Term S α τ) (u : Term S α τ), XItem.know N u ∈ Γ →
+      ∃ (N' : Term S α τ) (u' : Term S α τ), XEqv Γ' N N' ∧ XDed (xFactsSyn Γ') N' u' ∧
+        XReduces R (u.subst μ) u')
+    (hded : ∀ {τ : S.Srt} (Y : α τ) (u : Term S α τ), XItem.ded Y u ∈ Γ →
+      ∃ u' : Term S α τ, XItem.ded Y u' ∈ Γ' ∧ XReduces R (u.subst μ) u') :
     XCarries R Γ Γ' Term.idSubst μ := by
   classical
   refine xCarries_of_facts (fun Zs _ => soAvoids_id Zs) (fun Zs τ N₁ N₂ hit => ?_)
@@ -775,7 +743,7 @@ end MainCarry
 
 section MainRules
 
-variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α}
 
 /-- **`lem:inv_deduc_local` for the main rules.** `Narrowing` reduces the values, `Constrain` solves
 an equality constraint, the two `Context` rules and `Relate` only add items, and `Discard` replaces
@@ -792,12 +760,12 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
         ⟨XItem.eqn Zs N₁ N₂, List.mem_append_left _ hjt, rfl⟩)
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       obtain ⟨u', rfl, hrep⟩ := hnarrow.know_fwd
-      exact ⟨N, Val.isubst (diag μ) u', .refl _, xDed_of_know (List.mem_append_left _
+      exact ⟨N, u'.subst μ, .refl _, xDed_of_know (List.mem_append_left _
         (List.mem_map.mpr ⟨XItem.know N u', List.mem_append_left _ hjt, rfl⟩)),
         xReduces_of_synReplaces hR hunif hrep⟩
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       obtain ⟨u', rfl, hrep⟩ := hnarrow.ded_fwd
-      exact ⟨Val.isubst (diag μ) u', List.mem_append_left _ (List.mem_map.mpr
+      exact ⟨u'.subst μ, List.mem_append_left _ (List.mem_map.mpr
         ⟨XItem.ded Y u', List.mem_append_left _ hjt, rfl⟩),
         xReduces_of_synReplaces hR hunif hrep⟩
   | @constrain Γ₁ Γ₂ τ u v μ xs hunif hμ hsupp hxs hnd hfresh =>
@@ -817,19 +785,19 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
       · simpa [XItem.substFo] using hc
     · rcases hkeep _ hit with hc | hc
       · exact absurd hc (by simp)
-      · refine ⟨N, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
+      · refine ⟨N, u'.subst μ, .refl _, xDed_of_know ?_, XReduces.refl R _⟩
         simpa [XItem.substFo] using hc
     · rcases hkeep _ hit with hc | hc
       · exact absurd hc (by simp)
-      · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hc, XReduces.refl R _⟩
+      · exact ⟨u'.subst μ, by simpa [XItem.substFo] using hc, XReduces.refl R _⟩
   | relate X₀ hrule hX₀ =>
     refine ⟨Term.idSubst, Term.idSubst, xCarries_of_facts_id
       (fun Zs τ' N₁ N₂ hit => List.mem_append_left _ hit)
       (fun N u' hit => ⟨N, u', .refl _, xDed_of_know (List.mem_append_left _ hit), by
-        rw [isubst_diag_id]
+        rw [Term.subst_id]
         exact XReduces.refl R _⟩)
       (fun Y u' hit => ⟨u', List.mem_append_left _ hit, by
-        rw [isubst_diag_id]
+        rw [Term.subst_id]
         exact XReduces.refl R _⟩)⟩
   | @discard Γ₁ Γ₂ τ M N t hded hN =>
     have hsub : xFactsSyn (Γ₁ ++ Γ₂) ⊆ xFactsSyn (Γ₁ ++ XItem.eqn [] N M :: Γ₂) :=
@@ -858,17 +826,17 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
         have hu : u' = t := eq_of_heq hc2
         subst hM
         subst hu
-        refine ⟨N, u', ?_, hded.mono hsub, by rw [isubst_diag_id]; exact XReduces.refl R _⟩
+        refine ⟨N, u', ?_, hded.mono hsub, by rw [Term.subst_id]; exact XReduces.refl R _⟩
         refine XEqv.symm ?_
         have h1 : XEqv (Γ₁ ++ XItem.eqn [] N N₀ :: Γ₂) (N.subst Term.idSubst)
             (N₀.subst Term.idSubst) :=
           .step (List.mem_append_right _ (List.mem_cons_self ..)) Term.idSubst
             (fun _ _ _ => rfl)
         rwa [Term.subst_id, Term.subst_id] at h1
-      · exact ⟨N₀, u', .refl _, xDed_of_know hc, by rw [isubst_diag_id]; exact XReduces.refl R _⟩
+      · exact ⟨N₀, u', .refl _, xDed_of_know hc, by rw [Term.subst_id]; exact XReduces.refl R _⟩
     · rcases hkeep _ hit with hc | hc
       · exact absurd hc (by simp)
-      · exact ⟨u', hc, by rw [isubst_diag_id]; exact XReduces.refl R _⟩
+      · exact ⟨u', hc, by rw [Term.subst_id]; exact XReduces.refl R _⟩
   | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo =>
     have hkeep : ∀ it ∈ Γ₁ ++ Γ₂,
@@ -882,9 +850,9 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
     refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
       (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
     · simpa [XItem.substFo] using hkeep _ hit
-    · refine ⟨N₀, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
+    · refine ⟨N₀, u'.subst μ, .refl _, xDed_of_know ?_, XReduces.refl R _⟩
       simpa [XItem.substFo] using hkeep _ hit
-    · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
+    · exact ⟨u'.subst μ, by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
   | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo =>
     have hkeep : ∀ it ∈ Γ₁ ++ Γ₂,
@@ -898,9 +866,9 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
     refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
       (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
     · simpa [XItem.substFo] using hkeep _ hit
-    · refine ⟨N₀, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
+    · refine ⟨N₀, u'.subst μ, .refl _, xDed_of_know ?_, XReduces.refl R _⟩
       simpa [XItem.substFo] using hkeep _ hit
-    · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
+    · exact ⟨u'.subst μ, by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
 
 end MainRules
 
@@ -908,30 +876,30 @@ end MainRules
 
 section Global
 
-variable [Kinds S] {R : Rules S α} {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+variable [Kinds S] {R : Rules S α} {Γ Γ' : XSystem S α} {ρ μ : Subst S α α}
 
 /-- Carrying is reflexive. -/
-theorem xCarries_rfl (R : Rules S α) (Γ : XSystem S α ι) :
+theorem xCarries_rfl (R : Rules S α) (Γ : XSystem S α) :
     XCarries R Γ Γ Term.idSubst Term.idSubst where
   eqns := fun heqv => by rwa [Term.subst_id, Term.subst_id]
   ded := fun {_ M t} hded => ⟨M, t, by rw [Term.subst_id]; exact .refl _, hded, by
-    rw [isubst_diag_id]
+    rw [Term.subst_id]
     exact XReduces.refl R _⟩
 
 /-- **What the later sections read off it**: a constraint of a system the derivation passed through
 is still computed, at the end, by the recipe its variable receives. -/
-theorem XCarries.ded_item (hc : XCarries R Γ Γ' ρ μ) {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem XCarries.ded_item (hc : XCarries R Γ Γ' ρ μ) {τ : S.Srt} {X : α τ} {t : Term S α τ}
     (hit : XItem.ded X t ∈ Γ) :
-    ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (ρ τ X) M' ∧ XDed (xFactsSyn Γ') M' t' ∧
-      XReduces R (Val.isubst (diag μ) t) t' := by
+    ∃ (M' : Term S α τ) (t' : Term S α τ), XEqv Γ' (ρ τ X) M' ∧ XDed (xFactsSyn Γ') M' t' ∧
+      XReduces R (t.subst μ) t' := by
   have h := hc.ded (xDed_of_ded hit)
   rwa [Term.subst_var] at h
 
 /-- And so is the value of an environment rule, by the recipe that rule's own recipe becomes. -/
 theorem XCarries.know_item (hc : XCarries R Γ Γ' ρ μ) {τ : S.Srt} {N : Term S α τ}
-    {t : Val S α ι τ} (hit : XItem.know N t ∈ Γ) :
-    ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (N.subst ρ) M' ∧
-      XDed (xFactsSyn Γ') M' t' ∧ XReduces R (Val.isubst (diag μ) t) t' :=
+    {t : Term S α τ} (hit : XItem.know N t ∈ Γ) :
+    ∃ (M' : Term S α τ) (t' : Term S α τ), XEqv Γ' (N.subst ρ) M' ∧
+      XDed (xFactsSyn Γ') M' t' ∧ XReduces R (t.subst μ) t' :=
   hc.ded (xDed_of_know hit)
 
 variable [DecidableEq (Sigma α)]
@@ -946,7 +914,7 @@ theorem xCarries_of_step (hwf : XSysWF Γ) (h : XTrans R Γ Γ') :
 
 /-- **`lem:inv_deduc_global`(1)**: and so does a derivation, as soon as the systems it passes
 through are well formed. -/
-theorem xCarries_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R Γ Δ → XSysWF Δ)
+theorem xCarries_of_derivation (hwf : ∀ Δ : XSystem S α, XTransStar R Γ Δ → XSysWF Δ)
     (hder : XTransStar R Γ Γ') : ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
   induction hder with
   | refl => exact ⟨_, _, xCarries_rfl R _⟩
@@ -957,7 +925,7 @@ theorem xCarries_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R Γ 
 
 /-- **And a derivation from an initial system is such a derivation** (`prop:inv_strat`), so
 `lem:inv_deduc_global`(1) holds of it with nothing assumed. -/
-theorem xCarries_of_derivation_initial [Nonempty ι] {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
+theorem xCarries_of_derivation_initial {Γ₀ : CSystem S α Unit} (hwf₀ : SysWF Γ₀)
     (hder : XTransStar R (ofCSystem Γ₀) Γ) :
     ∃ ρ μ : Subst S α α, XCarries R (ofCSystem Γ₀) Γ ρ μ :=
   xCarries_of_derivation (fun _ hd => xSysWF_of_derivation hwf₀ hd) hder
@@ -1013,22 +981,22 @@ theorem normal_of_mem_subterms {R : Rules S α} {τ : S.Srt} {t : Term S α τ} 
       rw [Function.update_eq_self] at h1
       exact ht _ h1
 
-variable [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+variable [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α} {ρ μ : Subst S α α}
 
 /-- `t ∈ st(𝒩) ∪ 𝓕[∅]↓_R`: the values `Φ^𝒩` keeps. -/
-def XNormBased (R : Rules S α) (Γ : XSystem S α ι) {τ : S.Srt} (t : Val S α ι τ) : Prop :=
-  ValsIn {(⟨τ, t⟩ : XVal S α ι)} (xNormVals Γ) ∨ (Val.Closed t ∧ ∀ i, Normal R (t i))
+def XNormBased (R : Rules S α) (Γ : XSystem S α) {τ : S.Srt} (t : Term S α τ) : Prop :=
+  ValsIn {(⟨τ, t⟩ : XVal S α)} (xNormVals Γ) ∨ (t.varFinset = ∅ ∧ Normal R t)
 
 /-- The constraints of `𝒞`, as facts. -/
-def xFactsDed (Γ : XSystem S α ι) : Set (XFact S α ι) :=
+def xFactsDed (Γ : XSystem S α) : Set (XFact S α) :=
   {F | ∃ X : α F.1, F.2.1 = Term.var X ∧ XItem.ded X F.2.2 ∈ Γ}
 
 /-- The rules of `Φ^𝒩`, as facts. -/
-def xFactsPhiNorm (R : Rules S α) (Γ : XSystem S α ι) : Set (XFact S α ι) :=
+def xFactsPhiNorm (R : Rules S α) (Γ : XSystem S α) : Set (XFact S α) :=
   {F | XRule Γ F.2.1 F.2.2 ∧ XNormBased R Γ F.2.2}
 
 /-- `Φ^𝒩, 𝒞` as a set of facts, so that `▷_{Φ^𝒩,𝒞}` is `XDed` over it. -/
-def xFactsNorm (R : Rules S α) (Γ : XSystem S α ι) : Set (XFact S α ι) :=
+def xFactsNorm (R : Rules S α) (Γ : XSystem S α) : Set (XFact S α) :=
   xFactsDed Γ ∪ xFactsPhiNorm R Γ
 
 /-- A fact of `Φ^𝒩, 𝒞` is a fact of `Φ, 𝒞`. -/
@@ -1039,18 +1007,18 @@ theorem xFactsNorm_subset : xFactsNorm R Γ ⊆ xFactsSyn Γ := by
 
 /-- **What keeps a value inside `Φ^𝒩`**: the normalisation constraints only grow, up to the
 substitution the rule applies — and a closed value in normal form is untouched by it. -/
-theorem XNormBased.map {τ : S.Srt} {t : Val S α ι τ} (h : XNormBased R Γ t)
+theorem XNormBased.map {τ : S.Srt} {t : Term S α τ} (h : XNormBased R Γ t)
     (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ') :
-    XNormBased R Γ' (Val.isubst (diag μ) t) := by
+    XNormBased R Γ' (t.subst μ) := by
   rcases h with h | ⟨hcl, hnf⟩
   · refine Or.inl (ValsIn.mono_left ?_ ((h.subst μ).mono_right hnorms))
     rintro p rfl
     exact mem_valImg (Set.mem_singleton _)
-  · rw [Val.isubst_closed hcl]
+  · rw [subst_eq_self_of_varFinset_empty hcl]
     exact Or.inr ⟨hcl, hnf⟩
 
 /-- And when the rule adds normalisation constraints without substituting. -/
-theorem XNormBased.mono {τ : S.Srt} {t : Val S α ι τ} (h : XNormBased R Γ t)
+theorem XNormBased.mono {τ : S.Srt} {t : Term S α τ} (h : XNormBased R Γ t)
     (hnorms : xNormVals Γ ⊆ xNormVals Γ') : XNormBased R Γ' t := by
   rcases h with h | h
   · exact Or.inl (h.mono_right hnorms)
@@ -1059,17 +1027,17 @@ theorem XNormBased.mono {τ : S.Srt} {t : Val S α ι τ} (h : XNormBased R Γ t
 variable [Kinds S]
 
 /-- So `▷_{Φ^𝒩,𝒞}` is stronger than `▷_{Φ,𝒞}`. -/
-theorem xDed_of_xDedNorm {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+theorem xDed_of_xDedNorm {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}
     (h : XDed (xFactsNorm R Γ) M t) : XDed (xFactsSyn Γ) M t :=
   h.mono xFactsNorm_subset
 
 /-- A constraint is a fact of `Φ^𝒩, 𝒞`. -/
-theorem xDedNorm_of_ded {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (h : XItem.ded X t ∈ Γ) :
+theorem xDedNorm_of_ded {τ : S.Srt} {X : α τ} {t : Term S α τ} (h : XItem.ded X t ∈ Γ) :
     XDed (xFactsNorm R Γ) (.var X) t :=
   .fact (Or.inl ⟨X, rfl, h⟩)
 
 /-- As is a rule of `Φ` whose value `𝒩` covers. -/
-theorem xDedNorm_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XRule Γ M t)
+theorem xDedNorm_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Term S α τ} (h : XRule Γ M t)
     (hnb : XNormBased R Γ t) : XDed (xFactsNorm R Γ) M t :=
   .fact (Or.inr ⟨h, hnb⟩)
 
@@ -1078,15 +1046,15 @@ theorem xDedNorm_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (
 /-- **`lem:inv_deduc_local`'s second line**, as a relation between two systems: what the restricted
 system computes, the next one computes, the recipe substituted and up to an equation, the value
 merely substituted. -/
-def XCarriesNorm (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
-  ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
+def XCarriesNorm (R : Rules S α) (Γ Γ' : XSystem S α) (ρ μ : Subst S α α) : Prop :=
+  ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsNorm R Γ) M t →
     ∃ M' : Term S α τ, XEqv Γ' (M.subst ρ) M' ∧
-      XDed (xFactsNorm R Γ') M' (Val.isubst (diag μ) t)
+      XDed (xFactsNorm R Γ') M' (t.subst μ)
 
 /-- To carry it, it is enough to carry each of its facts. -/
-theorem xCarriesNorm_of_facts (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ),
-    (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsNorm R Γ → ∃ M' : Term S α τ, XEqv Γ' (M.subst ρ) M' ∧
-      XDed (xFactsNorm R Γ') M' (Val.isubst (diag μ) t)) : XCarriesNorm R Γ Γ' ρ μ := by
+theorem xCarriesNorm_of_facts (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : Term S α τ),
+    (⟨τ, M, t⟩ : XFact S α) ∈ xFactsNorm R Γ → ∃ M' : Term S α τ, XEqv Γ' (M.subst ρ) M' ∧
+      XDed (xFactsNorm R Γ') M' (t.subst μ)) : XCarriesNorm R Γ Γ' ρ μ := by
   intro τ M t h
   induction h with
   | @fact υ N u hmem => exact hfact N u hmem
@@ -1095,11 +1063,7 @@ theorem xCarriesNorm_of_facts (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : 
     refine ⟨.app f hf Ms', ?_, ?_⟩
     · rw [Term.subst_app]
       exact .app hf _ _ heqv
-    · have hval : Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j)
-          = fun j => Term.app f hf fun i => Val.isubst (diag μ) (ts i) j := by
-        funext j
-        simp only [Val.isubst, Term.subst_app]
-      rw [hval]
+    · rw [Term.subst_app]
       exact .app hf hpubf _ _ hded
 
 /-- **`lem:inv_deduc_local`(1) for `Φ^𝒩`, as a condition on the two systems.** The rules other than
@@ -1113,12 +1077,12 @@ carries the environment rules with their recipes substituted, and that what a co
 is still derivable — by the *substituted* recipe, which is where `Coalesce` sends one constraint's
 variable to the other's and `Imitate` sends one to a public symbol over its fresh ones. -/
 theorem xDedNorm_subst_of_items (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ')
-    (hknow : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ →
-      XItem.know (M.subst ρ) (Val.isubst (diag μ) t) ∈ Γ')
-    (hded : ∀ {τ : S.Srt} (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
-      XDed (xFactsNorm R Γ') ((Term.var X : Term S α τ).subst ρ) (Val.isubst (diag μ) t)) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
-      XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t) := by
+    (hknow : ∀ {τ : S.Srt} (M : Term S α τ) (t : Term S α τ), XItem.know M t ∈ Γ →
+      XItem.know (M.subst ρ) (t.subst μ) ∈ Γ')
+    (hded : ∀ {τ : S.Srt} (X : α τ) (t : Term S α τ), XItem.ded X t ∈ Γ →
+      XDed (xFactsNorm R Γ') ((Term.var X : Term S α τ).subst ρ) (t.subst μ)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsNorm R Γ) M t →
+      XDed (xFactsNorm R Γ') (M.subst ρ) (t.subst μ) := by
   intro τ M t h
   induction h with
   | @fact υ N u hmem =>
@@ -1129,11 +1093,7 @@ theorem xDedNorm_subst_of_items (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals
     · dsimp only at hrule hnb
       exact xDedNorm_of_xRule (hknow N u hrule) (hnb.map hnorms)
   | @app υ f hf hpubf Ms ts _ ih =>
-    have hval : Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j)
-        = fun j => Term.app f hf fun i => Val.isubst (diag μ) (ts i) j := by
-      funext j
-      simp only [Val.isubst, Term.subst_app]
-    rw [Term.subst_app, hval]
+    rw [Term.subst_app, Term.subst_app]
     exact .app hf hpubf _ _ ih
 
 /-- **`lem:inv_deduc_local`(3) for `Φ^𝒩`, as a condition on the two systems**: the replay lowers the
@@ -1141,11 +1101,11 @@ recipe instead of substituting it — `M ⪰ N ▷_{Φ'^𝒩',𝒞'} t` — whic
 hypothesis (3b) of `lem:secrets` asks for. Since `⪯` passes through a public application
 (`lem:ordering`(2)), it is enough to lower it at each fact. -/
 theorem xDedNorm_lower_of_items
-    (hded : ∀ {τ : S.Srt} (X : α τ) (w : Val S α ι τ), XItem.ded X w ∈ Γ →
+    (hded : ∀ {τ : S.Srt} (X : α τ) (w : Term S α τ), XItem.ded X w ∈ Γ →
       ∃ N : Term S α τ, XPrec Γ' N (Term.var X) ∧ XDed (xFactsNorm R Γ') N w)
-    (hknow : ∀ {τ : S.Srt} (M : Term S α τ) (w : Val S α ι τ), XItem.know M w ∈ Γ →
+    (hknow : ∀ {τ : S.Srt} (M : Term S α τ) (w : Term S α τ), XItem.know M w ∈ Γ →
       XNormBased R Γ w → ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N w) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsNorm R Γ) M t →
       ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N t := by
   intro τ M t h
   induction h with
@@ -1165,13 +1125,13 @@ by the record `X ↦ M` and substitutes `M` for `X`, keeping every other item up
 substitutions — `xCarries_resolve`'s shape, read for `Φ^𝒩`. All that is left to check at the
 resolved constraint is that the new system computes `vμ` by `M`. -/
 theorem xDedNorm_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
-    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    {v : Term S α τ₀} (hXv : XItem.ded X v ∈ Γ)
     (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ')
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
-    (hres : XDed (xFactsNorm R Γ') M (Val.isubst (diag μ) v)) :
-    ∀ {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) N t →
-      XDed (xFactsNorm R Γ') (N.subst (oneSubst X M)) (Val.isubst (diag μ) t) := by
+    (hres : XDed (xFactsNorm R Γ') M (v.subst μ)) :
+    ∀ {τ : S.Srt} {N : Term S α τ} {t : Term S α τ}, XDed (xFactsNorm R Γ) N t →
+      XDed (xFactsNorm R Γ') (N.subst (oneSubst X M)) (t.subst μ) := by
   refine xDedNorm_subst_of_items hnorms (fun N u hN => ?_) (fun Y u hY => ?_)
   · rcases hkeep _ hN with hc | hc
     · exact absurd hc (by simp)
@@ -1190,12 +1150,12 @@ theorem xDedNorm_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : T
         simpa [XItem.substSo, XItem.substFo] using hc
 
 /-- It is reflexive. -/
-theorem xCarriesNorm_rfl (R : Rules S α) (Γ : XSystem S α ι) :
+theorem xCarriesNorm_rfl (R : Rules S α) (Γ : XSystem S α) :
     XCarriesNorm R Γ Γ Term.idSubst Term.idSubst := fun {_ M _} hded =>
-  ⟨M, by rw [Term.subst_id]; exact .refl _, by rwa [isubst_diag_id]⟩
+  ⟨M, by rw [Term.subst_id]; exact .refl _, by rwa [Term.subst_id]⟩
 
 /-- And it composes, the equations of the middle system carried by the second step. -/
-theorem XCarriesNorm.trans {ρ' μ' : Subst S α α} {Γ'' : XSystem S α ι}
+theorem XCarriesNorm.trans {ρ' μ' : Subst S α α} {Γ'' : XSystem S α}
     (he : XCarriesEqns Γ' Γ'' ρ') (h : XCarriesNorm R Γ Γ' ρ μ)
     (h' : XCarriesNorm R Γ' Γ'' ρ' μ') : XCarriesNorm R Γ Γ'' (compSo ρ ρ') (compSo μ μ') := by
   intro τ M t hded
@@ -1205,7 +1165,8 @@ theorem XCarriesNorm.trans {ρ' μ' : Subst S α α} {Γ'' : XSystem S α ι}
   · have h1 := (he heq₁).trans heq₂
     rw [Term.subst_subst] at h1
     exact h1
-  · rwa [← isubst_diag_comp]
+  · rw [Term.subst_subst] at hded₂
+    exact hded₂
 
 end NormBased
 
@@ -1213,34 +1174,34 @@ end NormBased
 
 section NormVals
 
-variable {R : Rules S α} {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+variable {R : Rules S α} {Γ Γ' : XSystem S α} {ρ μ : Subst S α α}
 
 /-- Substituting the values of a system substitutes its normalisation constraints. -/
-theorem valImg_xNormVals_substFo (μ : Subst S α α) (Δ : XSystem S α ι) :
+theorem valImg_xNormVals_substFo (μ : Subst S α α) (Δ : XSystem S α) :
     valImg μ (xNormVals Δ) ⊆ xNormVals (xSubstFo μ Δ) := by
   rintro q ⟨p, hp, rfl⟩
   exact List.mem_map.mpr ⟨XItem.norm p.2, hp, rfl⟩
 
 /-- Substituting the recipes changes none of them. -/
-theorem xNormVals_substSo (ρ : Subst S α α) (Δ : XSystem S α ι) :
+theorem xNormVals_substSo (ρ : Subst S α α) (Δ : XSystem S α) :
     xNormVals Δ ⊆ xNormVals (xSubstSo ρ Δ) := fun p hp =>
   List.mem_map.mpr ⟨XItem.norm p.2, hp, rfl⟩
 
 /-- The identity substitution leaves the values alone. -/
-theorem valImg_id (T : Set (XVal S α ι)) : valImg (Term.idSubst : Subst S α α) T = T := by
+theorem valImg_id (T : Set (XVal S α)) : valImg (Term.idSubst : Subst S α α) T = T := by
   ext q
   constructor
   · rintro ⟨p, hp, rfl⟩
-    rw [isubst_diag_id]
+    rw [Term.subst_id]
     exact hp
   · intro hq
     refine ⟨q, hq, ?_⟩
-    rw [isubst_diag_id]
+    rw [Term.subst_id]
 
 /-- A rule that keeps the items keeps the normalisation constraints. -/
-theorem valImg_xNormVals_of_keep {it₀ : XItem S α ι}
+theorem valImg_xNormVals_of_keep {it₀ : XItem S α}
     (hkeep : ∀ it ∈ Γ, it = it₀ ∨ XItem.substFo μ (XItem.substSo ρ it) ∈ Γ')
-    (hit₀ : ∀ {τ : S.Srt} (t : Val S α ι τ), XItem.norm t ≠ it₀) :
+    (hit₀ : ∀ {τ : S.Srt} (t : Term S α τ), XItem.norm t ≠ it₀) :
     valImg μ (xNormVals Γ) ⊆ xNormVals Γ' := by
   rintro q ⟨p, hp, rfl⟩
   rcases hkeep _ hp with hc | hc
@@ -1256,21 +1217,21 @@ replaces reduces under the unifier, so it is a subterm of no normal term. -/
 theorem not_mem_subterms_of_normBased {ρ₀ : ElemRepl S α} {l : Term S α (S.resSort ρ₀.head)}
     (hR : (⟨S.resSort ρ₀.head, l, ρ₀.target⟩ : Rule S α) ∈ R)
     (hunif : (Term.app ρ₀.head rfl ρ₀.args).subst μ = l.subst μ)
-    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+    (hnorm : ∀ (υ : S.Srt) (t : Term S α υ), XItem.norm t ∈ Γ →
       (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ : (ω : S.Srt) × Term S α ω)
-        ∉ (t i).subterms)
-    {τ : S.Srt} {t : Val S α ι τ} (hnb : XNormBased R Γ t) (i : ι) :
+        ∉ t.subterms)
+    {τ : S.Srt} {t : Term S α τ} (hnb : XNormBased R Γ t) :
     (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ : (ω : S.Srt) × Term S α ω)
-      ∉ (t i).subterms := by
+      ∉ t.subterms := by
   rcases hnb with h | ⟨hcl, hnf⟩
   · intro hc
-    obtain ⟨q, hq, j, hj⟩ := h ⟨τ, t⟩ (Set.mem_singleton _) i
-    exact hnorm q.1 q.2 hq j (Term.subterms_subset hj hc)
+    obtain ⟨q, hq, hj⟩ := h ⟨τ, t⟩ (Set.mem_singleton _)
+    exact hnorm q.1 q.2 hq (Term.subterms_subset hj hc)
   · intro hc
-    have hnf₀ : Normal R (Term.app ρ₀.head rfl ρ₀.args) := normal_of_mem_subterms (hnf i) hc
+    have hnf₀ : Normal R (Term.app ρ₀.head rfl ρ₀.args) := normal_of_mem_subterms hnf hc
     have hcl₀ : (Term.app ρ₀.head rfl ρ₀.args).varFinset = ∅ := by
       refine Finset.subset_empty.mp ?_
-      rw [← hcl i]
+      rw [← hcl]
       exact varFinset_of_mem_subterms hc
     have hfix : (Term.app ρ₀.head rfl ρ₀.args).subst μ = Term.app ρ₀.head rfl ρ₀.args :=
       subst_eq_self_of_varFinset_empty hcl₀ μ
@@ -1279,24 +1240,24 @@ theorem not_mem_subterms_of_normBased {ρ₀ : ElemRepl S α} {l : Term S α (S.
     exact Step.rule μ hR
 
 /-- **A value `𝒩` covers, or that is closed and in normal form, has only such subterms.** -/
-theorem XNormBased.sub {τ υ : S.Srt} {t : Val S α ι τ} {u : Val S α ι υ} (h : XNormBased R Γ t)
-    (hsub : ∀ i, (⟨υ, u i⟩ : (ω : S.Srt) × Term S α ω) ∈ (t i).subterms) :
+theorem XNormBased.sub {τ υ : S.Srt} {t : Term S α τ} {u : Term S α υ} (h : XNormBased R Γ t)
+    (hsub : (⟨υ, u⟩ : (ω : S.Srt) × Term S α ω) ∈ t.subterms) :
     XNormBased R Γ u := by
   rcases h with h | ⟨hcl, hnf⟩
-  · refine Or.inl fun p hp i => ?_
+  · refine Or.inl fun p hp => ?_
     obtain rfl := hp
-    exact mem_termSubs_of_mem_subterms (h ⟨τ, t⟩ (Set.mem_singleton _) i) (hsub i)
-  · refine Or.inr ⟨fun i => ?_, fun i => normal_of_mem_subterms (hnf i) (hsub i)⟩
+    exact mem_termSubs_of_mem_subterms (h ⟨τ, t⟩ (Set.mem_singleton _)) hsub
+  · refine Or.inr ⟨?_, normal_of_mem_subterms hnf hsub⟩
     refine Finset.subset_empty.mp ?_
-    rw [← hcl i]
-    exact varFinset_of_mem_subterms (hsub i)
+    rw [← hcl]
+    exact varFinset_of_mem_subterms hsub
 
 variable [Kinds S]
 
 /-- **The thesis' remark**: a value `Φ^𝒩` keeps, computed from `Φ` and `𝒞`, is computed from `Φ^𝒩`
 and `𝒞` — because the rules a public context uses have values that are subterms of what it
 computes. -/
-theorem xDedNorm_of_xDed : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ},
+theorem xDedNorm_of_xDed : ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ},
     XDed (xFactsSyn Γ) M t → XNormBased R Γ t → XDed (xFactsNorm R Γ) M t := by
   intro τ M t h
   induction h with
@@ -1307,7 +1268,7 @@ theorem xDedNorm_of_xDed : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι 
     · exact xDedNorm_of_ded hit
   | @app υ f hf hpubf Ms ts _ ih =>
     intro hnb
-    refine .app hf hpubf _ _ fun i => ih i (hnb.sub fun j => ?_)
+    refine .app hf hpubf _ _ fun i => ih i (hnb.sub ?_)
     rw [Term.subterms_app]
     exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
 
@@ -1317,10 +1278,10 @@ end NormVals
 
 section NormKeep
 
-variable [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α}
 
 /-- **The items `Coalesce` keeps.** -/
-theorem keep_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ} :
+theorem keep_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ} {t : Term S α τ} :
     ∀ it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃),
       it = XItem.ded X₂ t ∨
         XItem.substFo Term.idSubst (XItem.substSo (oneSubst X₂ (Term.var X₁)) it) ∈
@@ -1336,18 +1297,18 @@ theorem keep_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X
   tauto
 
 /-- **The items `Imitate` keeps.** -/
-theorem keep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem keep_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
-    ∀ it ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂,
-      it = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∨
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} :
+    ∀ it ∈ Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂,
+      it = XItem.ded X (Term.app f hf ts) ∨
         XItem.substFo Term.idSubst
             (XItem.substSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) it) ∈
           xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
             ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
               XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) := by
   intro it hit
-  by_cases hc : it = XItem.ded X (fun j => Term.app f hf fun i => ts i j)
+  by_cases hc : it = XItem.ded X (Term.app f hf ts)
   · exact Or.inl hc
   refine Or.inr ?_
   rw [XItem.substFo_id]
@@ -1356,8 +1317,8 @@ theorem keep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
   tauto
 
 /-- **The items `Project` keeps.** -/
-theorem keep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
-    {v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)} :
+theorem keep_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {v : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} :
     ∀ it ∈ Γ₁ ++ XItem.ded X v :: Γ₂, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈
         xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
@@ -1373,33 +1334,29 @@ theorem keep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M
 /-- **`prop:inv_calN` at a constraint whose value is not a variable**: `𝒩` covers it, so `Φ^𝒩` keeps
 it. This is what `lem:inv_deduc_local` needs of `Project` — the one place it asks `Σ` to be
 accessible — and nothing else in the three rules needs it. -/
-theorem xNormBased_of_xNpsOk (hok : XNpsOk Γ) {τ : S.Srt} {X : α τ} {v : Val S α ι τ}
-    (hit : XItem.ded X v ∈ Γ) (hnv : ∀ (i : ι) (x : α τ), v i ≠ Term.var x) :
+theorem xNormBased_of_xNpsOk (hok : XNpsOk Γ) {τ : S.Srt} {X : α τ} {v : Term S α τ}
+    (hit : XItem.ded X v ∈ Γ) (hnv : ∀ x : α τ, v ≠ Term.var x) :
     XNormBased R Γ v := by
-  by_cases hι : Nonempty ι
-  · refine Or.inl (ValsIn.mono_left ?_ hok.nps)
-    rintro p rfl
-    refine Or.inl ⟨X, hit, fun x hx => ?_⟩
-    obtain ⟨i⟩ := hι
-    exact hnv i x (congrFun hx i)
-  · exact Or.inl fun p hp i => absurd (⟨i⟩ : Nonempty ι) hι
+  refine Or.inl (ValsIn.mono_left ?_ hok.nps)
+  rintro p rfl
+  exact Or.inl ⟨X, hit, hnv⟩
 
 end NormKeep
 
 section NormRules
 
-variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α}
   {ρ μ : Subst S α α}
 
 /-- **The shape of a pre-resolution rule's carrying of `Φ^𝒩`.** As for `Φ`, all that is left to
 check is the resolved constraint; what is new is that the values the rule keeps stay inside `Φ^𝒩`,
 which they do because the normalisation constraints are kept, substituted. -/
 theorem xCarriesNorm_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
-    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    {v : Term S α τ₀} (hXv : XItem.ded X v ∈ Γ)
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
     (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ')
-    (hres : XDed (xFactsNorm R Γ') M (Val.isubst (diag μ) v)) :
+    (hres : XDed (xFactsNorm R Γ') M (v.subst μ)) :
     XCarriesNorm R Γ Γ' (oneSubst X M) μ :=
   fun {_ _ _} hded => ⟨_, .refl _, xDedNorm_resolve hwf hXv hnorms hkeep hres hded⟩
 
@@ -1407,11 +1364,11 @@ theorem xCarriesNorm_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M
 facts are only substituted — `Narrowing` included, since it reaches neither the constraints nor the
 rules `Φ^𝒩` keeps. -/
 theorem xCarriesNorm_keep
-    (hknow : ∀ {τ : S.Srt} (N : Term S α τ) (u : Val S α ι τ), XItem.know N u ∈ Γ →
+    (hknow : ∀ {τ : S.Srt} (N : Term S α τ) (u : Term S α τ), XItem.know N u ∈ Γ →
       XNormBased R Γ u → ∃ N' : Term S α τ, XEqv Γ' N N' ∧
-        XDed (xFactsNorm R Γ') N' (Val.isubst (diag μ) u))
-    (hded : ∀ {τ : S.Srt} (Y : α τ) (u : Val S α ι τ), XItem.ded Y u ∈ Γ →
-      XItem.ded Y (Val.isubst (diag μ) u) ∈ Γ')
+        XDed (xFactsNorm R Γ') N' (u.subst μ))
+    (hded : ∀ {τ : S.Srt} (Y : α τ) (u : Term S α τ), XItem.ded Y u ∈ Γ →
+      XItem.ded Y (u.subst μ) ∈ Γ')
     (_hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ') :
     XCarriesNorm R Γ Γ' Term.idSubst μ := by
   refine xCarriesNorm_of_facts (fun N u hmem => ?_)
@@ -1437,10 +1394,10 @@ than `lem:inv_deduc_local` needs.
 
 /-- **`Coalesce` replays a derivation of `Φ^𝒩`**: its record sends the resolved constraint's
 variable to the one of smaller arity, which asks for the **same value**. -/
-theorem xDedNorm_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ}
+theorem xDedNorm_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Term S α τ}
     (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
-    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Term S α υ},
       XDed (xFactsNorm R (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) N u →
         XDed (xFactsNorm R (xSubstSo (oneSubst X₂ (Term.var X₁))
             (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
@@ -1448,25 +1405,25 @@ theorem xDedNorm_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
   have hkeep := keep_coalesce (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Γ₃ := Γ₃) (X₁ := X₁) (X₂ := X₂) (t := t)
   have hres : XDed (xFactsNorm R (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
-      (Term.var X₁) (Val.isubst (diag (Term.idSubst : Subst S α α)) t) := by
-    rw [isubst_diag_id]
+      (Term.var X₁) (t.subst Term.idSubst) := by
+    rw [Term.subst_id]
     exact xDedNorm_of_ded (List.mem_map.mpr ⟨XItem.ded X₁ t,
       List.mem_append_right _ (List.mem_cons_self ..), rfl⟩)
   intro υ N u h
   have hk := xDedNorm_resolve hwf (X := X₂) (M := Term.var X₁) (v := t) (by simp)
     (valImg_xNormVals_of_keep hkeep (by simp)) hkeep hres h
-  rwa [isubst_diag_id] at hk
+  rwa [Term.subst_id] at hk
 
 /-- **`Imitate` replays a derivation of `Φ^𝒩`**: the public symbol applied to its fresh
 constraints computes what the resolved constraint asked for. -/
-theorem xDedNorm_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+theorem xDedNorm_imitate {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {f : S.Op}
     (hf : S.resSort f = τ) (hpub : Kinds.Pub f)
     {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
-    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Term S α υ},
       XDed (xFactsNorm R
-          (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) N u →
+          (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) N u →
         XDed (xFactsNorm R (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
             ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
               XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
@@ -1477,45 +1434,43 @@ theorem xDedNorm_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
         ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
       (Term.app f hf fun i => Term.var (Xs i))
-      (Val.isubst (diag (Term.idSubst : Subst S α α))
-        fun j => Term.app f hf fun i => ts i j) := by
-    rw [isubst_diag_id]
+      ((Term.app f hf ts).subst Term.idSubst) := by
+    rw [Term.subst_id]
     refine .app hf hpub _ ts fun i => xDedNorm_of_ded (List.mem_map.mpr
       ⟨XItem.ded (Xs i) (ts i), ?_, rfl⟩)
     exact List.mem_append_left _ (List.mem_append_right _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
   intro υ N u h
   have hk := xDedNorm_resolve hwf (X := X) (M := Term.app f hf fun i => Term.var (Xs i))
-    (v := fun j => Term.app f hf fun i => ts i j) (by simp)
+    (v := Term.app f hf ts) (by simp)
     (valImg_xNormVals_of_keep hkeep (by simp)) hkeep hres h
-  rwa [isubst_diag_id] at hk
+  rwa [Term.subst_id] at hk
 
 /-- **`Project` replays a derivation of `Φ^𝒩`**: the environment rule it uses computes, after the
 unifier, exactly what the resolved constraint asked for — and lands in `Φ'^𝒩'` because
 `prop:inv_calN` puts that value inside `st(𝒩)`. -/
-theorem xDedNorm_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+theorem xDedNorm_project {Γ₁ Γ₂ : XSystem S α} {τ : S.Srt} {X : α τ} {t : Term S α τ}
     {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {μ : Subst S α α}
     {xs : List (Sigma α)}
-    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
-    (hok : XNpsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
-    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
+    (hok : XNpsOk (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂))
+    (hrule : XRule (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂) M t)
     (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
-    (hunif : Val.isubst (diag μ) t
-      = Val.isubst (diag μ) fun j => Term.app f hf fun i => ts i j) :
-    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+    (hunif : t.subst μ = (Term.app f hf ts).subst μ) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Term S α υ},
       XDed (xFactsNorm R
-          (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) N u →
+          (Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂)) N u →
         XDed (xFactsNorm R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
-          xRecordsFo xs μ)) (N.subst (oneSubst X M)) (Val.isubst (diag μ) u) := by
-  have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
-      Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by simp
+          xRecordsFo xs μ)) (N.subst (oneSubst X M)) (u.subst μ) := by
+  have hXt : XItem.ded X (Term.app f hf ts) ∈
+      Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ := by simp
   have hMfix : M.subst (oneSubst X M) = M :=
     Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne X M p.2 fun hc => hX (by
       rw [← hc]
       exact hp)
-  have hnb := xNormBased_of_xNpsOk (R := R) hok hXt (fun i x => by simp)
+  have hnb := xNormBased_of_xNpsOk (R := R) hok hXt (fun x => by simp)
   have hkeep := keep_project (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (M := M)
-    (v := fun j => Term.app f hf fun i => ts i j) (μ := μ) (xs := xs)
+    (v := Term.app f hf ts) (μ := μ) (xs := xs)
   intro υ N u h
   refine xDedNorm_resolve hwf hXt
     (valImg_xNormVals_of_keep hkeep (by simp)) hkeep ?_ h
@@ -1535,8 +1490,8 @@ theorem xDedNorm_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
 /-- **The three together**, with the substitutions each rule applies. -/
 theorem xDedNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some Γ')) :
     ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧
-      ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
-        XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t) := by
+      ∀ {τ : S.Srt} {M : Term S α τ} {t : Term S α τ}, XDed (xFactsNorm R Γ) M t →
+        XDed (xFactsNorm R Γ') (M.subst ρ) (t.subst μ) := by
   cases h with
   | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
     have hX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by simp
@@ -1546,20 +1501,20 @@ theorem xDedNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some 
         keep_coalesce (by simp),
       fun hded => by
         have hk := xDedNorm_coalesce hwf hded
-        rwa [isubst_diag_id]⟩
+        rwa [Term.subst_id]⟩
     intro p hp
     rw [Term.varFinset_var, Finset.mem_singleton] at hp
     subst hp
     exact fun hc => not_mem_xDed_of_binder hwf hZs hc (mem_xDed_of_mem hX₁)
   | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
-    have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
-        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by simp
+    have hXt : XItem.ded X (Term.app f hf ts) ∈
+        Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ := by simp
     refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), Term.idSubst,
       xCarriesEqns_of_keep (fun Zs hZs => soAvoids_oneSubst hwf (mem_xDed_of_mem hXt) hZs ?_)
         keep_imitate (by simp),
       fun hded => by
         have hk := xDedNorm_imitate hf hpub (Xs := Xs) hwf hded
-        rwa [isubst_diag_id]⟩
+        rwa [Term.subst_id]⟩
     intro p hp
     rw [Term.varFinset_app, Finset.mem_biUnion] at hp
     obtain ⟨i, -, hp⟩ := hp
@@ -1567,8 +1522,8 @@ theorem xDedNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some 
     subst hp
     exact fun hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_binder hZs hc))
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
-    have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
-        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by simp
+    have hXt : XItem.ded X (Term.app f hf ts) ∈
+        Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂ := by simp
     refine ⟨oneSubst X M, μ,
       xCarriesEqns_of_keep (fun Zs hZs => soAvoids_oneSubst hwf (mem_xDed_of_mem hXt) hZs ?_)
         keep_project (by simp),
@@ -1576,13 +1531,13 @@ theorem xDedNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some 
     intro p hp
     rcases hleg.2 hp with hpar | hded
     · refine fun hc => not_mem_xPars_of_binder hwf hZs hc ?_
-      rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
-        = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+      rw [show Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂
+        = Γ₁ ++ [XItem.ded X (Term.app f hf ts)] ++ Γ₂ by simp,
         xPars_append, xPars_append]
       exact Or.inl (Or.inl hpar)
     · refine fun hc => not_mem_xDed_of_binder hwf hZs hc ?_
-      rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
-        = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+      rw [show Γ₁ ++ XItem.ded X (Term.app f hf ts) :: Γ₂
+        = Γ₁ ++ [XItem.ded X (Term.app f hf ts)] ++ Γ₂ by simp,
         xDed_append, xDed_append]
       exact Or.inl (Or.inl hded)
 
@@ -1619,15 +1574,15 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
         ⟨XItem.eqn Zs N₁ N₂, List.mem_append_left _ hjt, rfl⟩)
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       obtain ⟨u', rfl, hrep⟩ := hnarrow.know_fwd
-      have hfix : u' = u := funext fun i =>
-        eq_of_synReplaces (hrep i) (not_mem_subterms_of_normBased hR hunif hnorm hnb i)
+      have hfix : u' = u :=
+        eq_of_synReplaces hrep (not_mem_subterms_of_normBased hR hunif hnorm hnb)
       subst hfix
       refine ⟨N, .refl _, xDedNorm_of_xRule (List.mem_append_left _ (List.mem_map.mpr
         ⟨XItem.know N u', List.mem_append_left _ hjt, rfl⟩)) (hnb.map hnorms)⟩
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       obtain ⟨u', rfl, hrep⟩ := hnarrow.ded_fwd
-      have hfix : u' = u := funext fun i =>
-        eq_of_synReplaces (hrep i) (not_mem_subterms_of_ded hok hnorm hit i)
+      have hfix : u' = u :=
+        eq_of_synReplaces hrep (not_mem_subterms_of_ded hok hnorm hit)
       subst hfix
       exact List.mem_append_left _ (List.mem_map.mpr
         ⟨XItem.ded Y u', List.mem_append_left _ hjt, rfl⟩)
@@ -1643,8 +1598,8 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
       rcases List.mem_cons.mp h1 with rfl | h1
       · exact Or.inl rfl
       · exact Or.inr (List.mem_append_left _ (List.mem_append_right _ h1))
-    have hmem : ∀ (it : XItem S α ι), it ∈ Γ₁ ++ XItem.eq u v :: Γ₂ →
-        (∀ {τ' : S.Srt} (u₀ v₀ : Val S α ι τ'), it ≠ XItem.eq u₀ v₀) →
+    have hmem : ∀ (it : XItem S α), it ∈ Γ₁ ++ XItem.eq u v :: Γ₂ →
+        (∀ {τ' : S.Srt} (u₀ v₀ : Term S α τ'), it ≠ XItem.eq u₀ v₀) →
         XItem.substFo μ it ∈
           xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ := by
       intro it hit hne
@@ -1665,10 +1620,10 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
     · rw [Term.subst_id, Term.subst_id]
       exact List.mem_append_left _ hit
     · refine ⟨N, .refl _, ?_⟩
-      rw [isubst_diag_id]
+      rw [Term.subst_id]
       exact xDedNorm_of_xRule (List.mem_append_left _ hit)
         (hnb.mono (xNormVals_mono fun _ h => List.mem_append_left _ h))
-    · rw [isubst_diag_id]
+    · rw [Term.subst_id]
       exact List.mem_append_left _ hit
     · rw [valImg_id]
       exact xNormVals_mono fun _ h => List.mem_append_left _ h
@@ -1717,12 +1672,12 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
             .step (List.mem_append_right _ (List.mem_cons_self ..)) Term.idSubst
               (fun _ _ _ => rfl)
           rwa [Term.subst_id, Term.subst_id] at h1
-        · rw [isubst_diag_id]
+        · rw [Term.subst_id]
           exact xDedNorm_of_xDed (hded.mono hsub) (hnb.mono hnormsub)
       · refine ⟨N₀, .refl _, xDedNorm_of_xRule ?_ (hnb.map hnorms)⟩
-        rw [isubst_diag_id]
+        rw [Term.subst_id]
         rwa [XItem.substSo_id, XItem.substFo_id] at hc
-    · rw [isubst_diag_id]
+    · rw [Term.subst_id]
       rcases hkeep _ hit with hc | hc
       · exact absurd hc (by simp)
       · rwa [XItem.substSo_id, XItem.substFo_id] at hc
@@ -1775,7 +1730,7 @@ end NormRules
 
 section NormGlobal
 
-variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α}
 
 /-- **`lem:inv_deduc_local`'s second line**: every rule carries `▷_{Φ^𝒩,𝒞}` as well. -/
 theorem xCarriesNorm_of_step (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XTrans R Γ Γ') :
@@ -1786,8 +1741,8 @@ theorem xCarriesNorm_of_step (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XTrans R �
 
 /-- **`lem:inv_deduc_global`(2)**: and so does a derivation, as soon as the systems it passes
 through are well formed and satisfy the invariant of §4.3.1. -/
-theorem xCarriesNorm_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R Γ Δ → XSysWF Δ)
-    (hok : ∀ Δ : XSystem S α ι, XTransStar R Γ Δ → XNpsOk Δ) (hder : XTransStar R Γ Γ') :
+theorem xCarriesNorm_of_derivation (hwf : ∀ Δ : XSystem S α, XTransStar R Γ Δ → XSysWF Δ)
+    (hok : ∀ Δ : XSystem S α, XTransStar R Γ Δ → XNpsOk Δ) (hder : XTransStar R Γ Γ') :
     ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧ XCarriesNorm R Γ Γ' ρ μ := by
   induction hder with
   | refl => exact ⟨_, _, xCarriesEqns_rfl _, xCarriesNorm_rfl R _⟩
@@ -1800,7 +1755,7 @@ theorem xCarriesNorm_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R
 `prop:inv_calN`), so both lines of `lem:inv_deduc_local` hold of it with nothing assumed: what an
 intruder constraint system computes, every system the procedure reaches from it still computes — and
 what the normalisation constraints cover, it computes from the rules they cover. -/
-theorem xCarriesNorm_of_derivation_initial [Nonempty ι] {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
+theorem xCarriesNorm_of_derivation_initial {Γ₀ : CSystem S α Unit} (hwf₀ : SysWF Γ₀)
     (hder : XTransStar R (ofCSystem Γ₀) Γ) :
     ∃ ρ μ : Subst S α α, XCarriesEqns (ofCSystem Γ₀) Γ ρ ∧ XCarriesNorm R (ofCSystem Γ₀) Γ ρ μ :=
   xCarriesNorm_of_derivation (fun _ hd => xSysWF_of_derivation hwf₀ hd)
